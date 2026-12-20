@@ -22,6 +22,9 @@
 // rules, every file it changes kept as it was here. So is any commit signed by a
 // server's key (0099: a server changes nothing), now or after its drop; its
 // merges, as anyone's, are judged only by what they hold beyond the merge.
+// In a space the removal left open (0959: its maker held nothing of it), its
+// readers' cutoffs of it count too; until one has come, such a commit waits,
+// as for policy operations not here yet, and is not refused.
 //
 // Whoever made it, a change that would put a link (a symlink) in the workspace,
 // or a path that differs from another in it only by case or Unicode form (one
@@ -47,7 +50,7 @@ import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
-import { commitCounts, cutOf, type Cut } from './cuts.js';
+import { commitUnder, cutOf, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
 import { SPACES } from '../base/spaceRefs.js';
@@ -108,6 +111,12 @@ export interface GateContext {
    * enough. None: never waited for.
    */
   waitForPerson?(person: string): boolean;
+  /**
+   * Whether to wait still for a reader's cutoff of a space a removal left open (0959), rather than refuse what the
+   * removed person did there; asked once for each (`<person or key>/<space>`), it says no once waited on long enough.
+   * None: never waited for, refused.
+   */
+  waitForCutoff?(wait: string): boolean;
   /** As membersOnly found it: the person a key is, in the workspace or not (0121). */
   rawPersonOf?(signingKey: string): string | null;
   /** A person's name, to say whose a refused change is. */
@@ -193,17 +202,21 @@ function membersOnly(ctx: GateContext): GateContext {
  * server or no one in the workspace. The same for every commit judged, and for
  * the changes a merge says it kept out (mergeChanges).
  */
-async function attribute(git: Repository, c: string, ctx: GateContext): Promise<{ by: string | null; cut: boolean; stranger: string | null }> {
+async function attribute(git: Repository, c: string, ctx: GateContext): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null }> {
   const signer = await commitSigner(git, c);
   let by = signer ? ctx.personOf(signer) : null;
   // Someone the records say the key is, but not in the workspace, at least not yet (0121).
   const raw = signer && !by ? ctx.rawPersonOf?.(signer) ?? null : null;
   const stranger = raw && !ctx.cutKeys?.has(signer!) ? raw : null;
   let cut = false;
-  // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps.
+  let waits: string | null = null;
+  // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps; in a
+  // space its removal left open, waiting for its readers' cutoff, it waits (0959), and is cut where it waits no longer.
   const gone = signer ? ctx.cutKeys?.get(signer) : undefined;
   const out = cutOf(ctx.cutKeys, ctx.policy.out.people, signer, by);
-  if (out && !(await commitCounts(git, c, out))) cut = true;
+  const under = out ? await commitUnder(git, c, out, ctx.space ?? null) : 'counts';
+  if (under === 'waits' && ctx.waitForCutoff?.(`${gone ? signer : by}/${ctx.space}`)) waits = `${gone ? signer : by}/${ctx.space}`;
+  if (under !== 'counts') cut = true;
   else if (gone) by = gone.person;
   // A server's (0099): no change of its counts, whatever the rules.
   if (signer && ctx.servers?.has(signer)) {
@@ -216,7 +229,7 @@ async function attribute(git: Repository, c: string, ctx: GateContext): Promise<
     if (ctx.from === null || ctx.servers?.has(ctx.from)) cut = true;
     if (ctx.from !== null) by = ctx.from;
   }
-  return { by, cut, stranger };
+  return { by, cut, stranger, waits };
 }
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
@@ -298,6 +311,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // the same space and the same device bringing it, the same; asked again for every merge and both sides of it, else.
   // People whose keys signed work here but who are not in the workspace yet, waited for (0121).
   const waitPeople = new Set<string>();
+  // Spaces' cutoffs waited for (0959), as `<person or key>/<space>`.
+  const waitCutoffs = new Set<string>();
   for (const [c, ...parents] of list as [string, ...string[]][]) {
     const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
@@ -308,13 +323,13 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       for (const [path, t] of known) tainted.set(path, t);
     } else {
       const said: [string, Taint][] = [];
-      const strangerBefore = waitPeople.size;
+      const strangerBefore = waitPeople.size + waitCutoffs.size;
       await judgeOne(c, parents, (path, t) => {
         tainted.set(path, t);
         said.push([path, t]);
       });
       // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over.
-      if (key && waitPeople.size === strangerBefore) {
+      if (key && waitPeople.size + waitCutoffs.size === strangerBefore) {
         ctx.cache!.set(key, said);
         // The oldest let go of, past so many.
         if (ctx.cache!.size > GATE_CACHE_MAX) ctx.cache!.delete(ctx.cache!.keys().next().value!);
@@ -341,11 +356,16 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       return;
     }
     const message = messages.get(c) ?? (await git.commit(c))?.message ?? '';
-    const { by, cut, stranger } = await attribute(git, c, ctx);
+    const { by, cut, stranger, waits } = await attribute(git, c, ctx);
     // Signed by someone not in the workspace, at least not here yet (0121): waited for, not refused for good (merged, a
     // refusal is in the history for ever), while their join may still come; then judged as any.
     if (stranger && ctx.waitForPerson?.(stranger)) {
       waitPeople.add(stranger);
+      return;
+    }
+    // By someone removed, in a space whose readers have not said its cutoff yet (0959): waited for, as a join is.
+    if (waits) {
+      waitCutoffs.add(waits);
       return;
     }
     // A merge a server made (0099) is made again here whatever version of merging it names: else, naming another, it
@@ -366,7 +386,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     }
   }
   // Waiting for someone's join (0121): said as waiting, as for policy operations not here yet.
-  if (waitPeople.size) return { ...none, waitFor: [...waitPeople].sort().map((p) => `person:${p}`) };
+  if (waitPeople.size || waitCutoffs.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`)].sort() };
   const keeps = new Map<string, string | null>();
   const refused: GateResult['refused'] = [];
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {

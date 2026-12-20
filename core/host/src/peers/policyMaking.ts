@@ -47,6 +47,14 @@ export interface PolicyMakingContext {
 
 type Removal = Extract<PolicyOp, { t: 'revoke' | 'drop' }>;
 
+/** A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, and the spaces it leaves open. */
+export interface Cutoff {
+  cutoff: string[];
+  open?: string[];
+}
+/** The cutoff this device makes for a removal of someone (a person; null, no one's: a server's key). */
+export type CutoffFor = (person: string | null) => Promise<Cutoff>;
+
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
 
@@ -132,25 +140,30 @@ export class PolicyMaking {
   /**
    * Make again, on purpose, an operation that lost a clash (0078): the same
    * change, as this person's, after everything this device holds (so after
-   * both), with the commits this device has (`tips`) as a removal's cutoff. A
+   * both), with the commits this device has as a removal's cutoff (`cutoffFor`, 0959). A
    * join, which only its maker makes, is made again as a grant of the same place.
    * Refused if this person may not make it now; checked after.
    */
-  async redo(op: string, key: KeyPair, tips: string[]): Promise<void> {
+  async redo(op: string, key: KeyPair, cutoffFor: CutoffFor | string[]): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const records = await this.ctx.records();
     const r = records.find((x) => x.kind === 'policy' && x.subject === op);
     const was = r?.op;
     if (!r || !was) throw new Error('No such change');
-    const by = (await this.ctx.who(records)).personOf.get(r.signer!)?.key ?? null;
-    const cutoff = [...new Set(tips)].sort();
+    const who = await this.ctx.who(records);
+    const by = who.personOf.get(r.signer!)?.key ?? null;
+    // A removal's (0959): of whom it takes out, a person (none for a server, whose signing counts for nothing anyway).
+    const policy = await this.ctx.policy();
+    const removed = was.t === 'revoke' ? (policy.servers.has(was.who) ? null : was.who) : was.t === 'drop' ? (who.personOf.get(was.key)?.key ?? null) : null;
+    const { cutoff, open }: Cutoff = was.t !== 'revoke' && was.t !== 'drop' ? { cutoff: [] } : Array.isArray(cutoffFor) ? { cutoff: cutoffFor } : await cutoffFor(removed);
+    const opened = open?.length && (was.t === 'drop' || (was.t === 'revoke' && was.group === WORKSPACE)) ? { open } : {};
     // A server's join is its own to make (0099): no one makes it again for it.
     if (was.t === 'join' && was.role === 'server') throw new Error('A server’s joining is the server’s own: invite it again');
     if (was.t === 'genesis' || was.t === 'start' || was.t === 'admit') throw new Error('That change is not one to make again');
     // A removal made again carries a secret of its own (0916), never the one it lost with.
     const again: PolicyOp = was.t === 'join' ? { t: 'grant', group: was.group, who: by ?? '', role: was.role as Role }
-      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, cutoff })
-        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff })
+      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, cutoff: [...new Set(cutoff)].sort(), ...opened })
+        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff: [...new Set(cutoff)].sort(), ...opened })
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
     const made = await this.makePolicy(again, key, { mustCount: true });
@@ -298,12 +311,13 @@ export class PolicyMaking {
   /**
    * Drop one of a person's signing keys here (0072): the computer that signs
    * with it stops syncing, and what it signs from now on counts for nothing; what
-   * it signed among `cutoff` (the commits this device has) still counts. Its own
-   * person's to do, or an admin's (the owner's, for an admin's computer).
+   * it signed among `cutoff` (the commits this device has) still counts, and in the spaces it leaves `open`, what their
+   * readers say (0959). Its own person's to do, or an admin's (the owner's, for an admin's computer).
    */
-  async dropKey(target: string, cutoff: string[], key: KeyPair): Promise<void> {
+  async dropKey(target: string, cut: Cutoff | string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
-    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }), key);
+    const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
+    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(c.cutoff)].sort(), ...(c.open?.length ? { open: c.open } : {}) }), key);
     if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
   }
 }

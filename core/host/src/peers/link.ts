@@ -145,9 +145,12 @@ export const CONTROL = 'kuraa/control/1';
  * revocation undo it, and reads a former owner's chain): each would read another policy from the same records:
  * MIN_PROTOCOL; and, in the same release, 0938 (spaces sealed in a workspace not sealed, by the owner's `private-sealed`
  * or a genesis saying so: an older device would drop the setting as unreadable, and a genesis that says it, and send its
- * servers every space plain: SPACES_SEALED_PROTOCOL, there alone, which the floor everywhere has reached).
+ * servers every space plain: SPACES_SEALED_PROTOCOL, there alone, which the floor everywhere has reached); 33: 0959
+ * (a removal saying which spaces its cutoff leaves to their readers, `open`, and a reader's `cutoff` of one: an older
+ * device reads such a removal as signed wrongly, and the cutoff as no known operation, so it would read another policy
+ * from the same records: MIN_PROTOCOL).
  */
-export const PROTOCOL = 32;
+export const PROTOCOL = 33;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -169,9 +172,10 @@ export const PROTOCOL = 32;
  * policy's order by its base, not the checkpoints, and can't read a genesis
  * that carries its state. 32 since the plan after the audit of 19 December
  * (0931, 0939 to 0942): a device from before reads another policy from the
- * same records, a handover undone among it.
+ * same records, a handover undone among it. 33 since 0959: a device from before
+ * would not read a removal that leaves spaces to their readers, nor their cutoffs.
  */
-export const MIN_PROTOCOL = 32;
+export const MIN_PROTOCOL = 33;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by

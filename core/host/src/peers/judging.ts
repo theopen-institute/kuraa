@@ -152,17 +152,38 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   // Those out of the workspace now (0712, 4.2: cuts.ts): what each removal of theirs said still counts, together; taken
   // out by someone else, or gone by themselves, as the last of them has it.
   const people = new Map<string, Cut>();
-  const out = (who: string, commits: readonly string[] | undefined) =>
-    people.set(who, { person: who, commits: together(people.get(who)?.commits, commits), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' });
-  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits);
+  // The spaces a removal left to their readers (0959): each with their cutoffs together, or waiting for one, owed.
+  const owed: { of: string; space: string }[] = [];
+  const readersSaid = (removal: string | null, cut: Cut): Cut => {
+    const open = removal ? s.opens.get(removal) : undefined;
+    if (!open) return cut;
+    const spaces = new Map(cut.spaces ?? []);
+    const waiting = new Set(cut.waiting ?? []);
+    for (const space of open) {
+      const heads = s.spaceCuts.get(removal!)?.get(space);
+      if (heads) spaces.set(space, together(spaces.get(space), heads));
+      else {
+        waiting.add(space);
+        owed.push({ of: removal!, space });
+      }
+    }
+    return { ...cut, ...(spaces.size ? { spaces } : {}), ...(waiting.size ? { waiting: [...waiting].sort() } : {}) };
+  };
+  const out = (who: string, commits: readonly string[] | undefined, removal: string | null) => {
+    const had = people.get(who);
+    people.set(who, readersSaid(removal, { ...had, person: who, commits: together(had?.commits, commits), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' }));
+  };
+  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits, null);
   const appliedSet = new Set(s.applied);
+  const keys = new Map(s.dropped);
   for (const e of judged) {
     const op = e.op;
+    if (op.t === 'drop' && appliedSet.has(e.id) && keys.has(op.key)) keys.set(op.key, readersSaid(e.id, keys.get(op.key)!));
     if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
-    out(op.who, op.cutoff);
+    out(op.who, op.cutoff, e.id);
   }
   return new Policy({
-    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
+    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
@@ -247,6 +268,10 @@ interface State {
   unpublished: Set<string>;
   /** People taken out of the workspace by someone else, and not put back since (0702, M13). */
   takenOut: Set<string>;
+  /** Removals (a `revoke` of the workspace, a `drop`) whose cutoff left spaces to their readers, by ID: those spaces (0959). */
+  opens: Map<string, string[]>;
+  /** Readers' cutoffs of those spaces (0959): by removal, each space's heads, every reader's together. */
+  spaceCuts: Map<string, Map<string, string[]>>;
 }
 
 /** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
@@ -265,6 +290,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
+    opens: new Map(), spaceCuts: new Map(),
   };
 }
 
@@ -446,6 +472,12 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (!now.isAdmin(by)) return 'notAdmin';
       return !ofAdmin || now.mayAssignAdmins(by) ? null : 'ownersOnly';
     }
+    case 'cutoff': {
+      // A space's cutoff (0959): by someone in the workspace who reads the space, for a removal that left it open.
+      if (!now.role(by)) return 'notIn';
+      if (!s.opens.get(op.of)?.includes(op.space)) return 'other';
+      return now.mayRead(by, op.space) ? null : 'notTheirs';
+    }
     case 'unlink':
       return now.isAdmin(by, op.group) ? null : notAdmin();
     case 'admit':
@@ -517,6 +549,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       }
       if (!s.groups.get(op.group)?.has(op.who)) return false;
       s.groups.get(op.group)!.delete(op.who);
+      if (op.group === WORKSPACE && op.open?.length) s.opens.set(e.id, op.open);
       // Out of the workspace: out of every group; taken out by someone else, kept out of links for anyone (M13).
       if (op.group === WORKSPACE) {
         for (const g of s.groups.values()) g.delete(op.who);
@@ -609,7 +642,15 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
     case 'drop':
       s.dropped.set(op.key, droppedCut(op.cutoff ?? []));
       s.servers.delete(op.key);
+      if (op.open?.length) s.opens.set(e.id, op.open);
       return true;
+    case 'cutoff': {
+      // Every reader's together (0959).
+      const said = s.spaceCuts.get(op.of) ?? new Map<string, string[]>();
+      said.set(op.space, together(said.get(op.space), op.heads));
+      s.spaceCuts.set(op.of, said);
+      return true;
+    }
     case 'unlink':
       // An admin of the workspace's shuts the link whatever group it names (0931): the group says only who may, and a
       // device unlinking a link it did not make can only guess it.

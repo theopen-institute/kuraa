@@ -43,7 +43,7 @@ import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
-import { NO_POLICY, PolicyMaking } from './policyMaking.js';
+import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
 
@@ -1128,8 +1128,8 @@ export class Identity {
   }
 
   /** Make again, on purpose, an operation that lost a clash (0078: policyMaking.ts). */
-  redo(op: string, key: KeyPair, tips: string[]): Promise<void> {
-    return this.making.redo(op, key, tips);
+  redo(op: string, key: KeyPair, cutoffFor: CutoffFor | string[]): Promise<void> {
+    return this.making.redo(op, key, cutoffFor);
   }
 
   /**
@@ -1266,7 +1266,7 @@ export class Identity {
   }
 
   /** Drop one of a person's signing keys here (0072: policyMaking.ts). */
-  dropKey(target: string, cutoff: string[], key: KeyPair): Promise<void> {
+  dropKey(target: string, cutoff: Cutoff | string[], key: KeyPair): Promise<void> {
     return this.making.dropKey(target, cutoff, key);
   }
 

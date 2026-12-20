@@ -118,7 +118,7 @@ export function pathForTitle(title: string, extension: string, folder: string, t
  * @since feature-kit 5.0
  */
 export function folderName(title: string, taken: Iterable<string> = []): string {
-  let s = title.normalize('NFC').replace(/[<>:"\\|?*/\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  let s = title.normalize('NFC').replace(/[<>:"\\|?*/\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (s.length > 80) s = s.slice(0, 80).replace(/\s+\S*$/, '') || s.slice(0, 80);
   s = s.replace(/^[.\s]+/, '').replace(/[.\s]+$/, '');
   if (!s) s = 'Untitled';

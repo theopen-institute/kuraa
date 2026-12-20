@@ -745,6 +745,15 @@ describe('the gate, on what a commit brings', () => {
     const plain = commitOf(r.dir, r.base, [['100644', 'other.md', 'Fine.\n']]);
     expect((await gate(r.git, r.base, plain, ctx())).keeps.size).toBe(0);
   });
+
+  it('refuses a path with a backslash or a control character, which the host would write as another (0966)', async () => {
+    const r = repo();
+    // protected\doc.md is protected/doc.md where a backslash parts names (Windows, the host's paths), round the rule on
+    // protected/; \notes.md, the workspace's own notes.md.
+    const odd = commitOf(r.dir, r.base, [['100644', 'protected\\doc.md', 'Mine.\n'], ['100644', '\\notes.md', 'Mine.\n'], ['100644', 'tab\there.md', 'Mine.\n'], ['100644', 'other.md', 'Fine.\n']]);
+    const g = await gate(r.git, r.base, odd, ctx({ t: 'rule', path: 'protected/', by: ['admins'] }));
+    expect([...g.keeps.keys()].sort()).toEqual(['\\notes.md', 'protected\\doc.md', 'tab\there.md']);
+  });
 });
 
 describe('a device on the local network', () => {

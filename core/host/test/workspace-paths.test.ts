@@ -127,3 +127,15 @@ describe('a workspace file opened', () => {
     }
   });
 });
+
+describe('a workspace path', () => {
+  // 0966: a backslash was taken for a slash, so that a space's `\Chapter 1.md` or `protected\doc.md`, a name a tree may
+  // hold on a Mac, was written over the workspace's own Chapter 1.md or protected/doc.md.
+  it('with a backslash or a control character is refused, never taken for another', () => {
+    const w = workspace();
+    for (const path of ['\\one.md', 'chapters\\one.md', 'chapters/one\nmd', 'chapters/one\x7f.md']) {
+      expect(() => w.paths.resolve(path), JSON.stringify(path)).toThrow(/backslash or a control character/);
+    }
+    expect(w.paths.resolve('chapters/one.md')).toBe(join(w.paths.dir, 'chapters', 'one.md'));
+  });
+});

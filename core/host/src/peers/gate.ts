@@ -54,6 +54,7 @@ import { commitUnder, cutOf, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
 import { SPACES } from '../base/spaceRefs.js';
+import { unnameable } from '../base/files.js';
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
@@ -462,10 +463,14 @@ const prefixes = (path: string) => path.split('/').map((_, i, parts) => parts.sl
  * The paths a commit changes that no one may bring in this way: a link (a
  * symlink: git checks it out as one, and it can point anywhere), or a path new
  * in it that is another in it, or one a rule names, but for case or Unicode
- * form (on a disk that tells them apart by neither, the same file).
+ * form (on a disk that tells them apart by neither, the same file); or one with
+ * a backslash or a control character in it (0966: Windows, and the host's own
+ * paths, take a backslash for a folder's separator, so the rules would judge
+ * another file than the one written; refused as the pack comes too).
  */
 async function unsafePaths(git: Repository, commit: string, parents: string[], changed: string[], policy: Policy): Promise<Set<string>> {
   const out = new Set<string>();
+  for (const p of changed) if (unnameable(p)) out.add(p);
   if (!changed.length) return out;
   const modes = await entries(git, commit, changed);
   for (const [path, mode] of modes) if (mode === '120000') out.add(path);

@@ -99,6 +99,7 @@ import NavDivider from './NavDivider.vue';
 import PaneGroup from './PaneGroup.vue';
 import { makePaneApp } from './paneApp.js';
 import { usePaneViews } from './paneViews.js';
+import WaitingMark from './WaitingMark.vue';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
@@ -221,8 +222,17 @@ const savingBattery = () => deviceBudget.budget().battery === 'save';
 // askWhoAgain, which then lets go of its hold too) made an identity of it all the same, someone else's name, unasked.
 watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
   if (!isKnown || !name.trim()) return;
-  void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined);
+  void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined).then(askRecovery);
 }, { immediate: true });
+// Your recovery key on this device only (0577, 0949): said in the window's row, with what else waits for you, until it is
+// saved elsewhere. Asked once there is an identity, and again as Settings closes, where it is saved.
+const recoveryHere = ref(false);
+function askRecovery() {
+  if (!hubKnown.value) return;
+  void personShellFor(api.value)
+    .then((p) => p?.get())
+    .then((i) => (recoveryHere.value = i?.identity?.recovery === 'here'), () => undefined);
+}
 // Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
 // folder or an address that is now another person's (someone new who left before saying who they are). Held back from
 // the start (no identity made from it here or in Settings › You), the host asked, with a workspace open or not; and
@@ -765,6 +775,10 @@ const { copyLink } = useExternalOpen({
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
+// Your recovery key asked again as Settings closes, the window or the first-run dialog, where it may have been saved.
+watch(() => settingsOpen.value || editingSettings.value, (open, was) => {
+  if (was && !open) askRecovery();
+});
 
 
 /**
@@ -1440,6 +1454,8 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   status,
   docMenu,
   updateWaiting,
+  recoveryHere,
+  openRecovery: () => openSettingsAt({ section: 'you', open: 'save-recovery' }),
   severalSignedIn,
   paneApp: () => paneApp,
 });
@@ -1736,7 +1752,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         </div>
         <!-- At the window's lower right (0564; in the window's row before, 0514): who else has the open document open, by
              their monograms in their colours, overlapping a little; and, where the row is not over navigation, what waits
-             for you (an update), pressed, said again. -->
+             for you (an update; your recovery key, 0949), pressed, said again. -->
         <div v-if="cornerShown" class="window-corner">
           <button
             v-if="cornerWaiting"
@@ -1746,7 +1762,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             data-testid="window-waiting"
             @click="sayWaiting"
           >
-            <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 4.75v5M5.75 7.75 8 10l2.25-2.25" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <WaitingMark :kind="cornerWaiting.kind" />
             {{ cornerWaiting.label }}
           </button>
           <span

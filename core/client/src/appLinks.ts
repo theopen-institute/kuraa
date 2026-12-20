@@ -4,8 +4,9 @@
 //   kuraa://open?workspace=…&doc=…             a document by its id (0182: Links gives them), found wherever it was moved
 //   kuraa://settings?section=…&kind=…&id=…     Settings at a place (0502: 0183's), nothing changed
 //   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
-//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`,
-//                                              with a server account at `&server=`, 0642: as its page links to it)
+//                                              (`add-browser`, `&server=` its address), Sign in here (`sign-in`,
+//                                              with a server account at `&server=`, 0642: as its page links to it), or
+//                                              your recovery key's Save it… (`save-recovery`, 0949)
 //   kuraa://account?ask=…&code=…               a server's page sending you back (0643), your passkey used there: its
 //                                              code, to what this app asked it (accountAsk.ts); no use to any other
 //
@@ -29,8 +30,8 @@ import type { ComponentKind } from './settingsSections.js';
 import { S } from './strings.js';
 
 /** In You, what a link may open (0502): where pairing words or a server's code are shown or typed, never filled in. */
-export type YouPart = 'add-device' | 'add-browser' | 'sign-in';
-const YOU_PARTS: readonly YouPart[] = ['add-device', 'add-browser', 'sign-in'];
+export type YouPart = 'add-device' | 'add-browser' | 'sign-in' | 'save-recovery';
+const YOU_PARTS: readonly YouPart[] = ['add-device', 'add-browser', 'sign-in', 'save-recovery'];
 const SECTIONS = ['you', 'device', 'document', 'workspace', 'host', 'components'] as const;
 const KINDS: readonly ComponentKind[] = ['formats', 'blocks', 'features'];
 

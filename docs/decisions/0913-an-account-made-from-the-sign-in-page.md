@@ -5,6 +5,10 @@ changes: [0643]
 ---
 # 0913 · An account made from the sign-in page
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0948](0948-sign-in-by-situation.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18); built.** Looking at kuraa.theopen.institute's sign-in page, which keeps
 accounts open to anyone: *"how do i create a new account from the front page? Everything there seems to assume I've
 already got an account"*, then, on the proposal, *"yes, build the Make an account button"*.

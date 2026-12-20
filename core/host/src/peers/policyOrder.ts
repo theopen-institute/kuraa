@@ -259,7 +259,7 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
 }
 
 /**
- * Who could own the workspace at all, as the records hold them (P-3 of the audit of 20 December, 0971): the genesis's
+ * Who could own the workspace at all, as the records hold them (P-3 of the audit of 20 December, 0974): the genesis's
  * owner, and whoever a handover on record names that a key of one of these signed, whether it counted or not. Only a
  * key of theirs could write a checkpoint that counts (readChain, ChainJudge.mayWrite), and a device of theirs a
  * checkpoint that is taken (records.ts, judge). A handover made by anyone else names no one: a member's own handover to

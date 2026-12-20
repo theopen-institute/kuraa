@@ -19,7 +19,7 @@
 // gave it in the order of the log: so what a thief floods under the key they hold never outranks a recovery's word.
 // Revocations (revoke-key) are not counted at all: every one is taken (judge says by whom).
 //
-// Checkpoints (0903) too, each signing key's (a device's, for one from before naming none) apart (CHECKPOINTS_MOST, 0971):
+// Checkpoints (0903) too, each signing key's (a device's, for one from before naming none) apart (CHECKPOINTS_MOST, 0974):
 // only a device of someone who could own the workspace writes one that is taken (records.ts, judge), and far fewer than
 // this, as each places at least one record of the order; past it, those of the chain this device reads kept first.
 //
@@ -32,11 +32,11 @@ import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
 
-/** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0971). */
+/** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
 export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'checkpoint']);
 
 /**
- * Checkpoints said with one signing key (0971): far more than a chain places, as each places at least one of the order's
+ * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
  * records (at most OPERATIONS_KEPT_MOST operations, with key revocations and claims), and a device says each once.
  */
 export const CHECKPOINTS_MOST = 100_000;
@@ -135,7 +135,7 @@ function past(ranked: [string, MemberRecord][], most: number, out: Set<MemberRec
  */
 export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEOPLE_MOST, chain?: ReadonlySet<string>): { over: Set<MemberRecord>; kept: Map<MemberRecord, string> } {
   const over = new Set<MemberRecord>();
-  // Checkpoints, each signing key's apart (0971): those of `chain` (the IDs of the chain read here) first, then by ID.
+  // Checkpoints, each signing key's apart (0974): those of `chain` (the IDs of the chain read here) first, then by ID.
   for (const l of checkpointsByKey(list).values()) past(l.map((r) => [`${chain?.has(r.subject) ? 0 : 1}${r.subject}\0${r.sig}`, r]), most.checkpoints ?? CHECKPOINTS_MOST, over);
   const events = new Map<string, MemberRecord[]>();
   const said = new Map<string, MemberRecord[]>();
@@ -193,7 +193,7 @@ function checkpointsByKey(list: readonly MemberRecord[]): Map<string, MemberReco
   return out;
 }
 
-/** Whether a signing key's checkpoints among `list` are past its share (0971): then which to keep asks for the chain read. */
+/** Whether a signing key's checkpoints among `list` are past its share (0974): then which to keep asks for the chain read. */
 export function checkpointsPast(list: readonly MemberRecord[], most: PeopleMost = PEOPLE_MOST): boolean {
   return [...checkpointsByKey(list).values()].some((l) => l.length > (most.checkpoints ?? CHECKPOINTS_MOST));
 }

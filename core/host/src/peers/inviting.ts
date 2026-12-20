@@ -22,7 +22,7 @@ import { signHex, type SigningKey } from '../signer.js';
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
 /**
- * Of those, at most this many of one person's (the latest), before the cap of all (0971): a member who writes dozens of
+ * Of those, at most this many of one person's (the latest), before the cap of all (0974): a member who writes dozens of
  * links no longer pushes everyone else's out of what every device announces.
  */
 const LINKS_EACH = 8;
@@ -350,7 +350,7 @@ export class Inviting {
     const makerOf = (r: MemberRecord) => inside.get(r.by)?.person || r.by;
     const groups = [...policy.groups.keys()];
     const mayMake = (r: MemberRecord) => r.by === self || !policy.founded || groups.some((g) => policy.isAdmin(makerOf(r), g));
-    // Each maker's latest few (LINKS_EACH), those of people who may make links first, then the latest (0971).
+    // Each maker's latest few (LINKS_EACH), those of people who may make links first, then the latest (0974).
     const each = (list: MemberRecord[]) => {
       const counted = new Map<string, number>();
       const kept = list.filter((r) => {

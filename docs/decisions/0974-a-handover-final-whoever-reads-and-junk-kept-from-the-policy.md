@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0903, 0916, 0942, 0945, 0659]
 ---
-# 0971 · A handover final whoever reads, and junk kept from the policy's records
+# 0974 · A handover final whoever reads, and junk kept from the policy's records
 
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings P-1 to P-4 of the
 policy's area. The owner chose P-2's rule the same day, for the next release. Built.**
@@ -71,7 +71,7 @@ What it does:
 - **A handover by a revoked key is no reason for another branch to lose.** A handover counts for this rule only where
   the key that signed it is cut by no revocation of its own person's (`judge.cut`), and the checkpoint making it final
   is not a revoked key's (every key it counts by so cut). Where it is either, the rule says nothing between those two
-  branches, and the order is as before 0971: the handover the device kept, then no checkpoint by a revoked key, then
+  branches, and the order is as before 0974: the handover the device kept, then no checkpoint by a revoked key, then
   the longer, then the least ID. So a stolen device of the owner's, revoked, whose holder writes a branch from before
   the revocation handing the workspace to someone of theirs, takes nothing: a device that keeps no handover reads the
   owner's branch, as before. Only a device that followed the thief's handover (one placed before the revocation came,
@@ -81,7 +81,7 @@ What it does:
   identity revokes that key and goes on. No rule over the records can tell the two, and one must win; a lost phone
   taking everything from everyone is the worse failure than a former owner misleading only those they invite
   themselves. So a former owner who revokes the key that made their handover and forks from before it is read as
-  owner by a device that kept no handover (a newcomer by their link, a device away since before it), as before 0971.
+  owner by a device that kept no handover (a newcomer by their link, a device away since before it), as before 0974.
   A device that followed the handover stays with it (0942). The way to close it is under *Not decided*.
 - **Claiming a workspace (0753)** begins under a genesis of its own, pinned: its chain is never compared with the old
   workspace's, and nothing here reaches it.

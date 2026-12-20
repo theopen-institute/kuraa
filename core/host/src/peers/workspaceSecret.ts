@@ -51,7 +51,7 @@ export interface CurrentSecret {
  * which every device reads alike): the last record carrying a secret that takes someone out and counts: a removal from
  * the workspace (`revoke` of its group, not of another: anyone may leave a group) or a `drop` the policy counted
  * (`counted`), or a key's revocation made by a device in (`devicesIn`) that may carry one (`carries`: revocationCarries,
- * 0971). Null where none is on record: the secret stays what the config holds (founded, or handed with the welcome).
+ * 0974). Null where none is on record: the secret stays what the config holds (founded, or handed with the welcome).
  * Nothing depends on a clock.
  */
 export function currentSecret(order: readonly MemberRecord[], workspace: string, policy: Policy, devicesIn: ReadonlySet<string>, carries: (r: MemberRecord) => boolean): CurrentSecret | null {
@@ -67,7 +67,7 @@ export function currentSecret(order: readonly MemberRecord[], workspace: string,
 }
 
 /**
- * Whether a key's revocation may carry the workspace's secret (P-1 of the audit of 20 December, 0971), as an honest
+ * Whether a key's revocation may carry the workspace's secret (P-1 of the audit of 20 December, 0974), as an honest
  * device makes one (keyRecords.ts, revokeKey): it counts by its identity's log (who.ts, revocationsCounting), of a key
  * that is or was its person's and that a device of the workspace signed with, passed on by another device of that
  * person's or by an admin's. A member's device revoking a key of no one's with a secret of noise made it the one that

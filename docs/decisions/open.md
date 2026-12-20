@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-305 not decided and 435 left for later, in 359 records.
-309 not decided and 435 left for later, in 361 records.
+311 not decided and 439 left for later, in 362 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -18,9 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 103
-- [Identity, keys and permissions](#identity-keys-and-permissions): 94
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
@@ -2103,19 +2100,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
 - A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
 
-### [0971](0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
-
-*Not decided* ([Not decided](0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
-
-- A handover signed as the identity's own act, by the identity's key, asked for with the person there, as a key's revocation is, and not by a device's key alone.
-- A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
-
-*Later* ([Later](0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
-
-- The plain reference proves nothing about the rules yet: `test/policyPlain.ts` calls the same `evaluateInOrder` (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never…
-- A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
-- Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
-- Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
 ### [0971](0971-the-keys-boundary-closed.md) The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
 
 *Not decided* ([Not decided](0971-the-keys-boundary-closed.md#not-decided)):
@@ -2126,6 +2110,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0971-the-keys-boundary-closed.md#later)):
 
 - `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
+
+### [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
+
+*Not decided* ([Not decided](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
+
+- A handover signed as the identity's own act, by the identity's key, asked for with the person there, as a key's revocation is, and not by a device's key alone.
+- A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
+
+*Later* ([Later](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
+
+- The plain reference proves nothing about the rules yet: `test/policyPlain.ts` calls the same `evaluateInOrder` (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never…
+- A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
+- Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
+- Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
 
 ## Hosts, hubs and servers
 

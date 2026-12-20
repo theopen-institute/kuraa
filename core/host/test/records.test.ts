@@ -81,7 +81,7 @@ describe('signed records', () => {
     expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]) }))).toBe('take');
   });
 
-  it('making an invite link are taken from a device of someone who may make one; checkpoints, of someone who could own the workspace (0971)', () => {
+  it('making an invite link are taken from a device of someone who may make one; checkpoints, of someone who could own the workspace (0974)', () => {
     const link = signRecord({ kind: 'link', workspace: WS, subject: '12'.repeat(8), topic: 'ee'.repeat(32) }, bo);
     const persons = new Map([[hex(bo), 'p1']]);
     expect(judge(link, standing({ managers: new Set(), persons, linkMakers: new Set() }))).toBe('wait');
@@ -1020,7 +1020,7 @@ describe('a device and its records', () => {
     expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
   });
 
-  it('announces each maker’s latest few links, so someone writing dozens pushes no one else’s out (0971)', async () => {
+  it('announces each maker’s latest few links, so someone writing dozens pushes no one else’s out (0974)', async () => {
     const { id } = repo();
     const ws = await id.found();
     await id.addRemote(hex(bo), 'bo');

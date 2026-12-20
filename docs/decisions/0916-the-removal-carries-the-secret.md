@@ -7,7 +7,7 @@ replaces: [0517]
 # 0916 · The removal carries the secret
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0971](0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md).
+> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md).
 <!-- /made -->
 
 > Changes [0050](0050-networking-review.md), whose secret is made anew as a record when a device is removed;

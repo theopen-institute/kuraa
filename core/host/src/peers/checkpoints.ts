@@ -268,7 +268,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const following = handover === null ? ends : ends.filter((e) => finalOf(e.step).includes(handover));
   following.sort((a, b) => compare(a.step, b.step));
   /**
-   * A handover is final, whoever reads (P-2 of the audit of 20 December, 0971): of two branches, the part of each after
+   * A handover is final, whoever reads (P-2 of the audit of 20 December, 0974): of two branches, the part of each after
    * what they share, one written by someone who gave the workspace away on the other (a checkpoint of it said by a key
    * of theirs: one they had at the fork, or stated since), and not making that handover final, loses to it, whatever
    * their lengths, and whether or not this device followed a handover. Where each loses to the other (the giver gave it
@@ -276,7 +276,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
    * count for it where its key's own person has revoked that key (judge.cut), or the checkpoint making it final is a
    * revoked key's (`revoked`): a stolen device of the owner's, revoked, handing the workspace over on a branch from
    * before its revocation would otherwise take it from every device. The records cannot tell that from a giver who
-   * revokes the key that handed over and forks from before it: both are read by the rest of the order, as before 0971. `ends`: sorted
+   * revokes the key that handed over and forks from before it: both are read by the rest of the order, as before 0974. `ends`: sorted
    * (compare); those that lose to another so, and win against it by nothing, left out, the order kept. A function of
    * the records alone: what a branch places, who wrote it, whose each key is.
    */

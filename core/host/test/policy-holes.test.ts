@@ -112,7 +112,7 @@ describe('a handover is final (0942)', () => {
       previous = c.subject;
     }
     expect(w.policy().owner).toBe(bo.id);
-    // A device that joined by a link naming the handover reads the same; and since 0971 one that never followed it too:
+    // A device that joined by a link naming the handover reads the same; and since 0974 one that never followed it too:
     // the giver's chain loses to the one making her handover final, however long.
     const handover = w.read().final.at(-1)!;
     expect(policyRead(recordOrder(w.records, WS, w.genesis.id, undefined, handover), WS, w.genesis.id).owner).toBe(bo.id);
@@ -156,7 +156,7 @@ describe('a handover is final (0942)', () => {
     const cut = revocation(w, w.laptop.signing, phone, [w.genesis.id]);
     w.records.push(cut, checkpoint({ previous: first.subject, placed: [recordKey(cut), `p:${handover.id}`] }, phone));
     // The chain that made the handover final was written by the key now revoked, and so loses to the other wherever
-    // no handover is asked for: a device that never followed it reads the giver as owner (0971 leaves this so: the
+    // no handover is asked for: a device that never followed it reads the giver as owner (0974 leaves this so: the
     // records are those of a stolen device's handover, revoked).
     expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(w.ada.id);
     expect(w.policy().owner).toBe(bo.id);
@@ -229,11 +229,11 @@ describe('a handover is final (0942)', () => {
   });
 });
 
-// The audit of 20 December (0971, P-2): a former owner, an admin still, wrote a longer chain from before their
+// The audit of 20 December (0974, P-2): a former owner, an admin still, wrote a longer chain from before their
 // handover and showed it to whoever they invited by a link naming no handover. Of two branches, one written by the
 // person who gave the workspace away on the other, and not making that handover final, now loses to it, whatever their
 // lengths, on every device.
-describe('a handover is final, whoever reads (0971)', () => {
+describe('a handover is final, whoever reads (0974)', () => {
   /** A device reading `w`'s records as they come, keeping the latest handover its chain made final; `followed`: from its link. */
   const newcomer = (w: ReturnType<typeof workspace>, followed: string | null = null) => {
     let kept = followed;
@@ -370,9 +370,9 @@ describe('a handover is final, whoever reads (0971)', () => {
     expect(r.chain).toHaveLength(3);
   });
 
-  // Its mirror, not closed (0971, What is decided): a giver who revokes the key that made their handover, and forks from
+  // Its mirror, not closed (0974, What is decided): a giver who revokes the key that made their handover, and forks from
   // before it, has records like the owner above; a device that kept no handover reads the giver as owner, as before
-  // 0971. A device that followed the handover stays with it.
+  // 0974. A device that followed the handover stays with it.
   it('a giver who revokes the key that handed over, and forks from before it: read as owner by a device that kept no handover', () => {
     const w = workspace();
     const phone = device();
@@ -393,7 +393,7 @@ describe('a handover is final, whoever reads (0971)', () => {
     expect(newcomer(w, handover.id)().owner).toBe(bo.id);
   });
 
-  // What the rule cannot tell (0971, Not decided): the giver handing the workspace to someone else on a branch of their
+  // What the rule cannot tell (0974, Not decided): the giver handing the workspace to someone else on a branch of their
   // own makes the two branches alike, each written by her and making a handover of hers final that the other does not.
   // A device that followed hers stays; one that follows none reads as before (the longer).
   it('the giver handing it to an accomplice on her own branch: a device that followed the handover stays', () => {
@@ -410,9 +410,9 @@ describe('a handover is final, whoever reads (0971)', () => {
   });
 });
 
-// The audit of 20 December (0971, P-3): a member's device wrote thousands of first checkpoints, each a policy worked
+// The audit of 20 December (0974, P-3): a member's device wrote thousands of first checkpoints, each a policy worked
 // out on every device at every read before its signers were looked at.
-describe('junk checkpoints (0971)', () => {
+describe('junk checkpoints (0974)', () => {
   /** How many policies reading `records` works out (the chain's judge, counted). */
   const evaluations = (records: MemberRecord[], pin: string) => {
     const real = judgeFor(records.filter((r) => r.workspace === WS && ORDERED_KINDS.has(r.kind)), WS, pin);

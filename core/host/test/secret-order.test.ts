@@ -56,9 +56,9 @@ describe('the secret that counts (0916)', () => {
   });
 });
 
-// The audit of 20 December (0971, P-1): a member's device made a key's revocation carrying a secret of noise, or left a
+// The audit of 20 December (0974, P-1): a member's device made a key's revocation carrying a secret of noise, or left a
 // group with one, and it was the secret that counts: every join refused, the devices split between secrets.
-describe('a secret counts only from a removal that counts (0971)', () => {
+describe('a secret counts only from a removal that counts (0974)', () => {
   type Key = ReturnType<typeof crypto.keyPair>;
   interface Person { id: string; key: Key; events: KeyEvent[] }
   interface Device { device: Key; signing: Key }

@@ -68,7 +68,7 @@ export interface IntakeContext {
   forgetPolicy(): void;
   /** Whether an identity, or a key, is in the workspace (0793): in it, taken out of it, or a server, as the policy has it; or the person of a device in. */
   inWorkspace(): Promise<(who: string) => boolean>;
-  /** The IDs of the chain of checkpoints read from `list` (recordOrder): kept first where a key's checkpoints are past its share (0971). */
+  /** The IDs of the chain of checkpoints read from `list` (recordOrder): kept first where a key's checkpoints are past its share (0974). */
   chainRead?(list: MemberRecord[]): Promise<ReadonlySet<string>>;
 }
 

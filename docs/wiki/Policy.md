@@ -105,7 +105,7 @@ removal in the order that counts carries it ([0916](../decisions/0916-the-remova
 secret made before someone was taken out never counts over one made after, and no clock decides. A removal is one
 from the workspace (not from a group, which anyone may leave), a dropped key, or a key's revocation that counts, of
 a key its person's devices signed with, passed on by another device of theirs or an admin's
-([0971](../decisions/0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Placed too is
+([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Placed too is
 each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
 identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
@@ -127,7 +127,7 @@ names the signing key it is said with and carries that key's signature
   nothing, counts for nothing. A device takes one only from a device of someone who could own the workspace (its
   genesis's owner, or someone a handover made by one of them names), and passes over one said by no key of theirs
   before judging anything for it; each signing key's count in a share of their own
-  ([0971](../decisions/0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Servers and
+  ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
 - **Written as changes come.** Whichever of the owner's devices holds records the chain does not place writes the
   next checkpoint after a wait of a second or two at random, unless one placing them came meanwhile; at most 500
@@ -147,7 +147,7 @@ names the signing key it is said with and carries that key's signature
   they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
   chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
   link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given. And whatever
-  a device followed ([0971](../decisions/0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)): of
+  a device followed ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)): of
   two branches, one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them

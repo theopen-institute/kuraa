@@ -1026,7 +1026,7 @@ export class Identity {
       if (id) persons.set(d, id);
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
-      // Who may make an invite link (inviting.ts, createLink): an admin of the workspace, or of a group (0971).
+      // Who may make an invite link (inviting.ts, createLink): an admin of the workspace, or of a group (0974).
       if (groups.some((g) => policy.isAdmin(id, g))) linkMakers.add(d);
     }
     // Whose each device's key is or was (records.ts, judge: a revocation it passes on).
@@ -1035,7 +1035,7 @@ export class Identity {
       const id = personOfKey(w, key);
       if (id) once.set(d, id);
     }
-    // Who could own the workspace at all (0971): only a device of theirs writes a checkpoint that is taken.
+    // Who could own the workspace at all (0974): only a device of theirs writes a checkpoint that is taken.
     const ws = await this.workspace();
     const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
     return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers };

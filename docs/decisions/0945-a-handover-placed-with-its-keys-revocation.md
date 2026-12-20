@@ -6,7 +6,7 @@ changes: [0942]
 # 0945 · A handover placed with its key's revocation, and a lost one said
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0971](0971-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md).
+> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md).
 <!-- /made -->
 
 **Status: what [0942](0942-a-handover-is-final.md) left open, taken up at the owner's word (2026-12-19). Built

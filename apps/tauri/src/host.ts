@@ -10,6 +10,8 @@
 // the Electron app does: decision 0053).
 //
 //   start      this app's hub, started if it is not running: { url, token, root }
+//   once       a code good once and for a minute that a page at the hub's address trades for its access code (0974):
+//              Open in Browser's, so the browser's command line carries no lasting code: { url, code }
 //   stop       the hub stopped (it writes and commits pending edits): joining another host, or leaving
 //   inspect    a folder, before it is added: { dir, repoRoot, entries }
 //   add        a folder added to the workspaces (made a repository if `init`), the hub started: { id, path }
@@ -342,6 +344,10 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   start: async () => {
     const h = await ensureHub();
     return { url: h.url, token: h.token, root: h.hub.root };
+  },
+  once: async () => {
+    const h = await ensureHub();
+    return { url: h.url, code: h.hub.onceCode() };
   },
   stop: async () => {
     await stopHub();

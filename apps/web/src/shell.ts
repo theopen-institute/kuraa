@@ -7,12 +7,15 @@
 //   web           a host or hub serves this page; a link may carry ?token=… (with
 //                 ?host=… if it is another server's, asked about first where this browser
 //                 does not know it; on a hub ?w=<workspace>), remembered
-//                 for this tab so reloads work
+//                 for this tab so reloads work; or #once=… (the desktop app's Open in
+//                 Browser, 0974), a code good once that the page trades for the hub's
 import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
+import { ONCE_PARAM } from '@kuraa-writer/kernel/once';
 import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
 import { leaveGuards } from './leave.js';
 import { linkConnection } from './link.js';
+import { tradeOnce } from './once.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
 
@@ -110,8 +113,10 @@ export async function resolveShell(): Promise<ResolvedShell> {
 
   // Host and token from the link override stored settings; name and email only
   // fill gaps. They leave the address bar so the token does not linger in history.
-  // In the query, or in the fragment (`#token=…`: the desktop app's Open in Browser, 0613 L23), which the browser never
-  // sends to the server.
+  // In the query, or in the fragment (`#token=…`: a person's page, the iPhone's, the command's address; 0613 L23, 0972),
+  // which the browser never sends to the server. The desktop app's Open in Browser gives `#once=…` instead (0974): a code
+  // good once and for a minute, traded below for this page's hub's access code, as the browser's command line, which
+  // other accounts can read, has it.
   const url = new URL(location.href);
   const fragment = new URLSearchParams(url.hash.slice(1));
   const take = (param: string) => {
@@ -125,12 +130,16 @@ export async function resolveShell(): Promise<ResolvedShell> {
   };
   // A code is for the server named with it, else for this page's own (link.ts); a server this browser does not know is
   // connected to only once the person says so (M4, 0613), else the link is as if it named none.
+  const once = take(ONCE_PARAM);
   const link = linkConnection(take('host'), take('token'), location.origin, (host) => knownHost(host, location.origin));
   const defaults = { name: take('name'), email: take('email') };
   // On a hub, ?w=<id> opens that workspace.
   const workspace = take('w');
   if (url.href !== location.href) history.replaceState(null, '', url);
-  const fromLink: Partial<Settings> = link.hostUrl && link.token && (!link.ask || (await askConnectTo(link.ask))) ? { hostUrl: link.hostUrl, token: link.token } : {};
+  // A code good once, out of the address already: traded at this page's own hub, which made it. One refused goes on as
+  // given, so that the hub refuses it as any wrong access code, and the page says so as it does for one.
+  const fromOnce: Partial<Settings> | null = once ? { hostUrl: location.origin, token: (await tradeOnce(once, location.origin)) ?? once } : null;
+  const fromLink: Partial<Settings> = fromOnce ?? (link.hostUrl && link.token && (!link.ask || (await askConnectTo(link.ask))) ? { hostUrl: link.hostUrl, token: link.token } : {});
 
   // Remembered for this tab, so a reload keeps the connection and the suggested name.
   let tab: { overrides: Partial<Settings>; defaults: Partial<Settings> };

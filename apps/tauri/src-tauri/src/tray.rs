@@ -328,24 +328,28 @@ pub fn before_restart(app: &AppHandle) {
     std::env::set_var(WINDOW_ENV, if shown { "shown" } else { "hidden" });
 }
 
-/// The browser's address for your workspaces: the hub's, its access code in the link's fragment (`#token=…`), which the
-/// browser never sends and the page takes out of the address bar at once, keeping it for the address
-/// (apps/web/src/shell.ts): in the query it went to the hub in the request, and into the browser's history (0613 L23).
-fn browser_link(url: &str, token: &str) -> Result<Url, String> {
+/// The browser's address for your workspaces: the hub's, with a code good once and for a minute in the link's fragment
+/// (`#once=…`, 0974), which the page trades for the hub's access code at once and takes out of the address bar
+/// (apps/web/src/shell.ts). Never the access code itself: what starts a browser has the address on its command line
+/// (`open` on a Mac, `xdg-open` and then the browser on Linux, for as long as it runs; the browser on Windows), which
+/// every account on the computer can read; in the fragment it is never sent with the request (0613 L23).
+fn browser_link(url: &str, code: &str) -> Result<Url, String> {
     let mut link = Url::parse(&format!("{}/", url.trim_end_matches('/'))).map_err(|e| e.to_string())?;
-    let fragment = url::form_urlencoded::Serializer::new(String::new()).append_pair("token", token).finish();
+    let fragment = url::form_urlencoded::Serializer::new(String::new()).append_pair("once", code).finish();
     link.set_fragment(Some(&fragment));
     Ok(link)
 }
 
 /// Your workspaces in a browser: the default one (`with` None), or the browser at that path (the page's Open in Your
-/// Browser, where the window's engine is too old for it: 0848, browsers.rs).
+/// Browser, where the window's engine is too old for it: 0848, browsers.rs). The hub is started first, then asked for a
+/// code good once (0974: the host's `once`).
 pub async fn open_in_browser(app: &AppHandle, with: Option<String>) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
-    let hub = shell.start_hub(app).await?;
-    let url = hub["url"].as_str().ok_or("The host gave no address.")?;
-    let token = hub["token"].as_str().unwrap_or_default();
-    let link = browser_link(url, token)?;
+    shell.start_hub(app).await?;
+    let once = shell.host()?.ask("once", json!({})).await?;
+    let url = once["url"].as_str().ok_or("The host gave no address.")?;
+    let code = once["code"].as_str().filter(|c| !c.is_empty()).ok_or("The host gave no code to open it with.")?;
+    let link = browser_link(url, code)?;
     use tauri_plugin_opener::OpenerExt;
     app.opener().open_url(link.as_str(), with).map_err(|e| e.to_string())
 }
@@ -435,11 +439,11 @@ mod tests {
     }
 
     #[test]
-    fn the_browser_gets_the_hubs_page_with_its_code() {
+    fn the_browser_gets_the_hubs_page_with_a_code_good_once_never_the_access_code() {
         let link = browser_link("http://127.0.0.1:4321", "a+b/c=").unwrap();
-        // In the fragment, which the browser never sends (0613 L23).
-        assert_eq!(link.as_str(), "http://127.0.0.1:4321/#token=a%2Bb%2Fc%3D");
-        assert_eq!(link.query(), None);
-        assert_eq!(browser_link("http://127.0.0.1:4321/", "t").unwrap().as_str(), "http://127.0.0.1:4321/#token=t");
+        // In the fragment, under a name of its own (0974): the page trades it; `#token=` is the access code's alone.
+        assert_eq!(link.as_str(), "http://127.0.0.1:4321/#once=a%2Bb%2Fc%3D");
+        assert!(!link.as_str().contains("token"));
+        assert_eq!(browser_link("http://127.0.0.1:4321/", "t").unwrap().as_str(), "http://127.0.0.1:4321/#once=t");
     }
 }

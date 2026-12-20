@@ -6,7 +6,7 @@ changes: [0066, 0068, 0071]
 # 0072 · Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) and [0830](0830-your-servers-carry-your-settings-sealed.md).
+> Changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md), [0830](0830-your-servers-carry-your-settings-sealed.md) and [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* changes made at the same time are no longer settled by rank: the one that gives less counts, whoever made it, and each clash is shown; with an owner always an admin, the rule keeping an admin (and its disputes) is gone.
@@ -147,4 +147,4 @@ and nothing is put in order.
   *Dropped: the owner's checkpoints put changes in order ([0903](0903-the-policy-settled-by-checkpoints.md)), whose Later holds a server that settles.*
 - Encryption (0073). *Done in [0073](0073-encrypted-spaces.md)* (spaces sealed for their readers; the workspace's own
   history by [0757](0757-the-workspaces-own-history-sealed.md)).
-- Cutoffs for spaces the remover cannot read (0066).
+- Cutoffs for spaces the remover cannot read (0066). *Done in [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).*

@@ -135,6 +135,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     case 'owner-reads': return op.on ? 'made the owner read everything, as the workspace’s rule' : 'let the owner read only what names them';
     case 'private-sealed': return op.on ? 'sealed the private files' : 'stopped sealing new private files';
     case 'drop': return 'removed a computer';
+    case 'cutoff': return 'said what of someone removed still counts in some files';
     case 'unlink': return 'revoked an invite link';
     case 'admit': return 'let someone in by an invite link';
     default: return 'made a change';

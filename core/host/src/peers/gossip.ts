@@ -122,6 +122,8 @@ export interface GossipContext {
   dial(key: string): void;
   letGo(link: PeerLink): void;
   secretChanged(): Promise<void>;
+  /** Say the cutoffs of spaces removals left to their readers that this device holds (0959: node.ts, sayCutoffs). */
+  sayCutoffs(): Promise<void>;
   /** An identity's events taken (0454): this device's person's log may go on from its own (a move, a recovery). */
   keyEvents(): Promise<void>;
   /** A key revoked as lost or stolen (0454), as the record says: said in each workspace, its links closed (members.ts, lostHere). */
@@ -395,6 +397,8 @@ export class Gossip {
     await this.ctx.refresh();
     // How much of the policy this device holds, if that changed (0072): its person confirms the removals in it.
     await this.ctx.identity.acknowledge().catch((e: Error) => this.ctx.log(`peers: could not acknowledge the policy: ${e.message}`));
+    // A removal that left a space this device holds to its readers (0959): its cutoff said, with what it holds of it.
+    await this.ctx.sayCutoffs().catch((e: Error) => this.ctx.log(`peers: could not say what still counts in a space of someone removed: ${e.message}`));
     // The secret that counts may be another's now, its maker out (0136).
     await this.ctx.secretChanged();
     // Links made, revoked or used: announced, or no longer.

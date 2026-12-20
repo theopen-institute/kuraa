@@ -27,6 +27,13 @@ export interface Cut {
    */
   ops: string[] | null;
   why: CutWhy;
+  /**
+   * The spaces its removal left to their readers (0959), each with the commits of it that still count: every reader's
+   * cutoff of it, together. Beside `commits`, which count in every space.
+   */
+  spaces?: Map<string, string[]>;
+  /** Spaces its removal left open that no reader has said a cutoff of yet (0959): its commits there wait. */
+  waiting?: string[];
 }
 
 /** What is out: signing keys, and people (or servers taken out, by their key). */
@@ -45,11 +52,16 @@ export function cutOf(keys: ReadonlyMap<string, Cut> | undefined, people: Readon
   return (signer ? keys?.get(signer) : undefined) ?? (by ? people.get(by) : undefined);
 }
 
-/** Whether a commit still counts under a cut: one of the commits it keeps, or in their history. */
-export async function commitCounts(git: Repository, c: string, cut: Cut): Promise<boolean> {
-  if (!cut.commits) return true;
-  for (const h of cut.commits) if (h === c || (await git.isAncestor(c, h))) return true;
-  return false;
+/**
+ * What becomes of a commit in a history (`space`, null: the workspace's own) under a cut: it counts where it is one of
+ * the commits the cut keeps, or in their history, there (its readers' cutoff of the space too, 0959); else it waits
+ * where the space is one no reader has said a cutoff of yet, and is cut otherwise.
+ */
+export async function commitUnder(git: Repository, c: string, cut: Cut, space: string | null = null): Promise<'counts' | 'waits' | 'cut'> {
+  if (!cut.commits) return 'counts';
+  const heads = space ? together(cut.commits, cut.spaces?.get(space)) : cut.commits;
+  for (const h of heads) if (h === c || (await git.isAncestor(c, h))) return 'counts';
+  return space && cut.waiting?.includes(space) ? 'waits' : 'cut';
 }
 
 /** Whether a policy operation still counts under a cut, by what is in each one's past (`past`: judging.ts's). */

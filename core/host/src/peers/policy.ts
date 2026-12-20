@@ -61,6 +61,11 @@
 //   and what it signs from then on counts for nothing. Its own person's to make,
 //   or an admin's (the owner's, for an admin's computer). For good.
 //
+// - cutoff (0959): a removal (a `revoke` of the workspace, a `drop`) says which spaces its cutoff leaves open, those
+//   the person reads of which the remover held nothing (`open`); a reader of such a space says its cutoff, the space's
+//   tips as their device held them (`cutoff`, naming the removal). Anyone in the workspace who reads the space may;
+//   several count together.
+//
 // - servers (0099): a key no person vouched for, in the workspace as itself,
 //   by its own `join` with an owner's invite link for a server (role `server`,
 //   for one). Of a key that is no one's, only that counts, a server's `admit`
@@ -241,6 +246,11 @@ export interface PolicyParts {
    */
   out?: Cuts;
   /**
+   * The spaces removals left to their readers (0959) that no reader has said a cutoff of yet: by the removal (`of`, the
+   * operation's ID). A device of a reader holding one says it (spaceCutoffs.ts).
+   */
+  cutoffsOwed?: { of: string; space: string }[];
+  /**
    * Spaces (step 5): ID → who may read it, and who made it; in a sealed workspace, `agreed`, the audience its readers
    * last agreed to, where it is not the audience itself (0073, step 2b).
    */
@@ -288,6 +298,8 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly out: Cuts;
+  /** The spaces removals left to their readers that no reader has said a cutoff of yet (0959): PolicyParts.cutoffsOwed. */
+  readonly cutoffsOwed: { of: string; space: string }[];
   readonly spaces: Map<string, SpaceEntry>;
   readonly owner: string | null;
   readonly judged: string[];
@@ -336,6 +348,7 @@ export class Policy {
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
     this.out = p.out ?? noCuts();
+    this.cutoffsOwed = p.cutoffsOwed ?? [];
     this.spaces = p.spaces ?? new Map();
     this.owner = p.owner ?? null;
     this.judged = p.judged ?? [];

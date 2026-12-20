@@ -521,8 +521,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
         });
         const kept = accounts;
-        // TRANSITION(0713, until 0.31): a server device's passkeys from before 0713 joined to its account's; joining as an identity moves here stays
-        // Passkeys an account's person's server device kept in its own folder before 0713, joined to the account's, once.
+        // Passkeys given back to a server device's folder while accounts were off here (giveBackPasskeys), joined to its
+        // person's account's again.
         await serverDevices.joinPasskeys().catch((e: Error) => o.log?.(`server devices: passkeys not joined to their accounts' (tried again at the next start): ${e.message}`));
         given = new GivenWorkspaces({
           file: join(data, 'given.json'), log: o.log,

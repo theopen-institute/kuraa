@@ -266,12 +266,10 @@ export async function unlocked(p: Person): Promise<Person & { key: SigningKey }>
 async function vouchOwn(p: Person, file: string): Promise<void> {
   if (!identityInHand(p) || identityHome(file) !== 'store') return;
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  // As a device, naming its box key (0702); made again where an older one does not.
+  // As a device, naming its box key (0702: made again where its box key was, damaged), numbered past the one kept (0713).
   const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
-  // TRANSITION(0713, until 0.31): a vouch from before numbering, or naming no box (0702), made again: those clauses go
-  // Numbered (0713): one from before made again, past the number of the one kept.
-  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box && now.n !== undefined) return;
+  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box) return;
   await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box, after: now?.n })));
 }
 

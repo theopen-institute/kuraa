@@ -472,7 +472,7 @@ export class ServerDevices {
 
   /**
    * Passkeys kept in a server device's own folder joined to its person's account's, where they have one (0713: one store): as
-   * the server starts, for passkeys kept so before 0713; and as an identity moves here, for its person's server device. The
+   * the server starts with accounts on, for those given back while they were off; and as an identity moves here, for its person's server device. The
    * file is read, joined, then removed, so this is done once whatever stops it half way. How many server devices' were.
    */
   async joinPasskeys(person?: string): Promise<number> {

@@ -17,9 +17,10 @@ import { join } from 'node:path';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import type { ParametersSet } from '@kuraa-writer/core-routes';
 import { stable } from './featureFiles.js';
+import { FORMAT_FILE } from './base/formatFile.js';
 
-/** The file, in the workspace. */
-export const FORMAT_FILE = '.kuraa/format.json';
+/** The file, in the workspace (the sync core judges who changes it: peers/gate.ts, mayChange). */
+export { FORMAT_FILE };
 
 /** A name in it: lowercase words joined by `-`, a component's begun with its id and `:` (`sets:typed-columns`, `acme.cards:decks`). */
 export const FORMAT_NAME = /^(?:[a-z][a-z0-9.-]*:)?[a-z][a-z0-9-]*$/;

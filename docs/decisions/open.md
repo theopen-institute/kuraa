@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-311 not decided and 439 left for later, in 362 records.
+314 not decided and 442 left for later, in 363 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 103
+- [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
@@ -1745,6 +1745,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0970-what-a-device-serves-and-what-it-takes-first.md#later)):
 
 - A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
+
+### [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
+
+*Not decided* ([Not decided](0975-the-gate-and-commits-bound-to-their-workspace.md#not-decided)):
+
+- Commits from before this release, judged whole or naming no policy: Someone in two workspaces with Bo can still bring Bo's older commits of the other into a history judged whole here (a space they make, whose first…
+- Older history judged commit by commit: A commit from before this release naming operations no device holds (from before the fresh start, or a claim) that a device takes in for the first time onto history it holds (an…
+- A workspace claimed (0753) keeps its ID: A commit made in the copy left behind, after the claim, names the same workspace: caught by the policy it names (the old one's, never held in the claim), unless the history is…
+
+*Later* ([Later](0975-the-gate-and-commits-bound-to-their-workspace.md#later)):
+
+- A name taken out of `.kuraa/format.json` comes back: from any copy that still has it, as the file merges as the union of its sides' names (0208).
+- A name its admins' hosts have not written yet: Where someone not an admin turns a component on, or updates to a Kuraa with a new name of the core's before any admin does, their host no longer writes the name into the…
+- A history judged whole that holds an older change to the file by someone not an admin (a copy taken by a link from before links said their tip; a merge of the file made by another version of merging, by a member) is…
 
 ## Identity, keys and permissions
 

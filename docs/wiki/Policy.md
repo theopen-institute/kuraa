@@ -177,6 +177,13 @@ holds that much of the policy, asking the device they came from (an `ops` messag
 lacks, with everything that operation descends from. So no device judges a commit by less than its maker
 knew. An operation the sending device says it does not hold is no one's, and is not waited for.
 
+**Commits name the workspace they were made in** ([0975](../decisions/0975-the-gate-and-commits-bound-to-their-workspace.md)).
+A person signs with one key in every workspace they are in, so each commit the host signs carries a
+`Kuraa-Workspace` trailer, its workspace's ID. A commit naming another workspace counts as one no one
+known signed: the device bringing it in answers for it. One from before commits named their workspace
+counts as its signer's where the policy operations it names are all held here (another workspace's never
+are), or where the history is a first one, judged whole.
+
 ## How a device works it out
 
 The order a device judges by is the chain's (what the checkpoints place), and after it whatever has come here
@@ -257,7 +264,8 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   change nothing. Every device holding the same policy judges the same commits alike.
 - **Who is sent what.** A space's history goes only to the devices of the people who read it.
 - **Live editing.** A document opens read only for whoever may not change it, and a person's own files
-  (their comments, say) take changes only from them.
+  (their comments, say) take changes only from them. Who leads a session is read from each device's view,
+  taken only from that device or passed on by one that may change the document (0975).
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.
 

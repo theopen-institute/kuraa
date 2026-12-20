@@ -861,6 +861,8 @@ export class Members {
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;
     if (!me) throw new NotAllowed('This computer has no identity');
+    // Closed by the caller once what it said is held (Peers.reachedSince), not by what it takes meanwhile.
+    this.node.leaving();
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, cutoff: await this.node.branchTips() });
   }
 

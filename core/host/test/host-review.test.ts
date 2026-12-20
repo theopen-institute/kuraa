@@ -502,12 +502,13 @@ describe('what the review of the host found', () => {
     expect(lines().filter((l) => /^co-authored-by:/i.test(l))).toHaveLength(1);
     expect(git(dir, 'log', '-1', '--format=%s')).toContain('Mallory');
     expect(await running.host.notKept('notes.md')).toEqual([]);
-    // A named version's message: its own words, on as many lines as it likes, but no trailer.
+    // A named version's message: its own words, on as many lines as it likes, but no trailer of them: only the host's
+    // naming its document (0922).
     mallory.write(insertAt(mallory.read(), 'The tide', 'By then '));
     const res = await api('/api/versions', { method: 'POST', body: JSON.stringify({ path: 'notes.md', message: `Draft two\n\nSent to Bo.\nKuraa-Kind: autosave\r\n${refused}\nkuraa-kind : autosave` }) });
     expect(res.status).toBe(200);
     expect(lines().slice(0, 3)).toEqual(['Draft two', '', 'Sent to Bo.']);
-    expect(lines().filter((l) => /^kuraa-/i.test(l))).toEqual([]);
+    expect(lines().filter((l) => /^kuraa-/i.test(l))).toEqual(['Kuraa-Version-Of: notes.md']);
     expect((await kinds())[0]).toMatchObject({ kind: 'commit', subject: 'Draft two' });
     expect(await running.host.notKept('notes.md')).toEqual([]);
   });

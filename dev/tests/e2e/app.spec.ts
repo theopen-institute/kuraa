@@ -455,6 +455,9 @@ test('a named version is committed; a past version reads as rendered or source',
   await page.keyboard.press(MAC ? 'Meta+ArrowRight' : 'End');
   await page.waitForTimeout(100);
   await page.keyboard.type(' Clearer by noon.');
+  // Named once the autosave has taken the edit, as it had on CI's WebKit when this failed: the version an empty commit
+  // (0922), which History shows all the same, by its name, above that save.
+  await expect.poll(() => execFileSync('git', ['show', `HEAD:${path}`], { cwd: E2E.dir, encoding: 'utf8' }), { timeout: 15_000 }).toContain('Clearer by noon.');
 
   await page.getByTestId('document-menu-button').click();
   await page.getByTestId('document-menu').getByRole('menuitem', { name: 'Save version…' }).click();

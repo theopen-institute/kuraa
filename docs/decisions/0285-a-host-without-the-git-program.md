@@ -4,6 +4,10 @@ area: sync
 ---
 # 0285 · A host without the git program
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0968](0968-the-git-program-runs-nothing-a-repository-names.md).
+<!-- /made -->
+
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s end state, after [0283](0283-libgit2-and-packs-the-default.md):
 libgit2 is the host's git, and the git program, where there is one, does beside it what it does better. This record
 is what a host with **libgit2 alone** does about each thing the program did: a phone (0260), a computer with no git

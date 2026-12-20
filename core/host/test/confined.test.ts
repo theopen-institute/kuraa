@@ -83,7 +83,7 @@ describe('a server device’s backup, kept from its server’s own git set-up (0
     try {
       expect(credentialFor('git@github.com:ada/notes.git')).toMatchObject({ type: 'SSHKeyFromAgent' });
       expect(credentialFor('git@github.com:ada/notes.git', undefined, true)).toBeUndefined();
-      expect(credentialFor('https://github.com/ada/notes.git', { username: 'oauth2', password: 't' }, true)).toEqual({ type: 'Plain', username: 'oauth2', password: 't' });
+      expect(credentialFor('https://github.com/ada/notes.git', { username: 'oauth2', password: 't', protocol: 'https', host: 'github.com' }, true)).toEqual({ type: 'Plain', username: 'oauth2', password: 't' });
     } finally {
       if (was === undefined) delete process.env.SSH_AUTH_SOCK;
       else process.env.SSH_AUTH_SOCK = was;

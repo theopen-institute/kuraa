@@ -31,7 +31,8 @@ declare function emptiedDir(dir: string, empty?: (dir: string) => Promise<void>)
  * A program on PATH or in one of `dirs` (apps started from the macOS Dock get a short PATH), found as `which`
  * finds one: a file that may be run (on Windows, with one of PATHEXT's extensions); a path is taken if it is one.
  * Only in the folders listed: on Windows `which` looks in the current folder first, as cmd.exe does, which is
- * not where a program was asked for.
+ * not where a program was asked for. Nor in a folder PATH names relatively (`.`, `bin`): that is the current folder
+ * too (Kuraa 0968).
  */
 declare function findExecutable(name: string, dirs?: string[]): string | null;
 /**

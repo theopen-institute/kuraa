@@ -4,6 +4,10 @@ area: apps
 ---
 # 0321 · The host's Node-only edges, named
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0968](0968-the-git-program-runs-nothing-a-repository-names.md).
+<!-- /made -->
+
 [0221](0221-a-host-on-phones.md)'s step 4: *only what step 0 finds Bare lacks, each behind a small interface with the
 Node version as its first*. [0265](0265-the-host-under-bare-in-the-tests.md) got the host running under Bare with a
 handful of fills, put in by the phone's build for Node's names where Bare's module has none, and said they were *a

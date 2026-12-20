@@ -9,18 +9,13 @@ import genesisFromStart from './genesis-from-start.js';
 import settingsCheckpointFromBase from './settings-checkpoint-from-base.js';
 import settingsCheckpointsSigned from './settings-checkpoints-signed.js';
 import settingsGenesisFromStart from './settings-genesis-from-start.js';
-import settingsSealed from './settings-sealed.js';
-import workspaceSealed from './workspace-sealed.js';
 
-// The pin moved (genesisFromStart) before the first checkpoint is carried from the base: it reaches the pin. In your
-// settings both before settingsSealed: from the old genesis it reads them as never sealed. The checkpoints signed
-// again after the first is carried from the base: there is a chain to sign then.
+// The pin moved (genesisFromStart) before the first checkpoint is carried from the base: it reaches the pin. The
+// checkpoints signed again after the first is carried from the base: there is a chain to sign then.
 export const CARRIES: readonly AnyCarry[] = [
   settingsGenesisFromStart,
   settingsCheckpointFromBase,
   settingsCheckpointsSigned,
-  settingsSealed,
-  workspaceSealed,
   backupXwingNamed,
   genesisFromStart,
   checkpointFromBase,

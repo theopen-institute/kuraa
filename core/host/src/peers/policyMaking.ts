@@ -186,7 +186,7 @@ export class PolicyMaking {
   }
 
   /**
-   * Whether the workspace waits to be sealed by this device (0778, carries/workspace-sealed): its policy written down and
+   * Whether the workspace waits to be sealed by this device (0778): its policy written down and
    * followed, not sealed yet, and this device's person its owner. Not one founded unsealed by its owner's choice (0914:
    * its start says so), which only their word seals. From the records alone: nothing made.
    */

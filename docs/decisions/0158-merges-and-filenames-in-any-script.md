@@ -4,6 +4,10 @@ area: sync
 ---
 # 0158 · Merges and filenames in any script
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0946](0946-file-names-in-the-titles-own-script.md).
+<!-- /made -->
+
 > Follows [0025](0025-merging.md) (prose merged word by word), [0022](0022-titles-and-filenames.md)
 > (filenames made from titles), [0094](0094-word-counts-and-document-details.md) (words counted one
 > way everywhere) and [0154](0154-search-by-words.md) (search's words, by ICU).

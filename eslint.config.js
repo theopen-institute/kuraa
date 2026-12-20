@@ -224,7 +224,7 @@ const SEALED = COMPONENTS.map(({ dir, at, p }) => {
 // What the host asks of a runtime that one has and another may not, each through one module of its own (0221's step 4, 0321).
 const noCrypto = restrict(['node:crypto', 'crypto'], "The host's cryptography goes through its one interface, src/base/crypto.ts (0321): Node's on a computer, Bare's on a phone.");
 const noPrograms = restrict(['node:child_process', 'child_process'], 'The host starts programs only through ./programs.ts (0321), which says where none starts (a phone).');
-// The kernel's one entry brings all of it, file names with any-ascii and date-fns among it: the sync core takes it by
+// The kernel's one entry brings all of it, file names with date-fns among it: the sync core takes it by
 // part (0601 §5 step 3).
 const KERNEL_BY_PART = { name: '@kuraa-writer/kernel', allowTypeImports: true, message: 'The sync core takes the kernel by part (@kuraa-writer/kernel/signed, /references, /semantics, /merge: 0601 §5 step 3), not its entry, which brings all of it; its types are free.' };
 const hostCore = [

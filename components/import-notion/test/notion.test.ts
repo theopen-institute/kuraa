@@ -105,6 +105,7 @@ describe('names and values', () => {
     expect(keyFor('Due date', used)).toBe('due-date-2');
     expect(keyFor('Title', used)).toBe('notion-title');
     expect(keyFor('✨', used)).toBe('property');
+    expect(keyFor('Срок сдачи', used)).toBe('срок-сдачи');
     expect(columnType('date', ['2024-01-05'])).toBe('date');
     expect(columnType('date', ['2024-01-05 → 2024-01-08'])).toBe('text');
     expect(columnType('number', [3, '12%'])).toBe('text');

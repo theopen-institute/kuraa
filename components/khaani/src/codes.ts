@@ -194,7 +194,12 @@ export function pathRetitled(path: string, was: string, title: string, taken: re
   const ext = extensionOf(path);
   const folder = folderOf(path);
   const slug = slugify(was);
-  if (stem === slug || new RegExp(`^${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(stem)) return pathForTitle(title, ext, folder, [...taken], path);
+  const named =
+    stem === slug ||
+    new RegExp(`^${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(stem) ||
+    // TRANSITION(0946, until 0.38): named for its title before 0946, which pathForTitle given its path knows.
+    pathForTitle(was, ext, folder, [], path) === path;
+  if (named) return pathForTitle(title, ext, folder, [...taken], path);
   if (stem.toLowerCase() === was.trim().toLowerCase()) {
     // Named as its title: named as the new one, as safely as a filename may be.
     const safe = title.normalize('NFC').replace(/[<>:"\\|?*/\x00-\x1f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[.\s]+|[.\s]+$/g, '');

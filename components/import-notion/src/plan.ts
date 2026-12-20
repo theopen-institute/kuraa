@@ -34,7 +34,9 @@ const RESERVED = new Set(['title', 'body', 'bibliography', 'references', 'lang',
 export function keyFor(name: string, used: Set<string>): string {
   // (slugify calls a name with no letters `untitled`: here, a property.)
   const slug = slugify(name);
-  let base = (slug === 'untitled' && !/untitled/i.test(name) ? '' : slug).replace(/[^a-z0-9_-]/g, '').replace(/^-+/, '').slice(0, 50) || 'property';
+  // In the name's own script, as file names are (0946): a set shows the property's name, the header keeps this.
+  const kept = (slug === 'untitled' && !/untitled/i.test(name) ? '' : slug).replace(/[^\p{L}\p{M}\p{N}_-]/gu, '').replace(/^-+/, '');
+  let base = [...kept].slice(0, 50).join('') || 'property';
   if (RESERVED.has(base) || base.startsWith(KURAA_FIELD_PREFIX)) base = `notion-${base}`;
   let key = base;
   for (let n = 2; used.has(key); n++) key = `${base}-${n}`;

@@ -79,7 +79,12 @@ const stemOfPath = (p: string) => p.slice(p.lastIndexOf('/') + 1).replace(/\.md$
 const namedFor = (p: string, title: string) => {
   const base = slugify(title);
   const stem = stemOfPath(p);
-  return stem === base || new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(stem);
+  return (
+    stem === base ||
+    new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d+$`).test(stem) ||
+    // TRANSITION(0946, until 0.38): named for its title before 0946, which pathForTitle given its path knows.
+    pathForTitle(title, '.md', folderOfPath(p), [], p) === p
+  );
 };
 
 /** A link file's declaration read; null where it is not one. */

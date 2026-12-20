@@ -203,13 +203,13 @@ describe('a server in a workspace (0099)', () => {
   it('is remembered by what it runs: listed where a release would no longer sync with it, unless it updates itself (0293)', async () => {
     setKuraaVersion('0.99.1');
     try {
-      const { a, s, dirA, dirS, serverKey } = await withServer();
+      const { a, s, dirA, dirS, serverKey, sk } = await withServer();
       const node = a.host.peers!.node;
       // Its device's key, by which a device remembers it (not the key it signs with).
       const device = s.host.peers!.node.myKey;
       const beyond = { protocol: PROTOCOL + 1, min: PROTOCOL + 1 };
       await until(async () => (await node.serversLeftBehind(beyond)).length > 0, 15_000, 'the server heard from');
-      expect(await node.serversLeftBehind(beyond)).toEqual([{ key: device, name: 'srv', release: '0.99.1' }]);
+      expect(await node.serversLeftBehind(beyond)).toEqual([{ key: device, server: sk, name: 'srv', release: '0.99.1' }]);
       // A release that still speaks its protocol leaves it behind no more than this one does.
       expect(await node.serversLeftBehind({ protocol: PROTOCOL + 1, min: PROTOCOL })).toEqual([]);
       expect(await node.serversLeftBehind({ protocol: PROTOCOL, min: MIN_PROTOCOL })).toEqual([]);

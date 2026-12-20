@@ -125,7 +125,7 @@ defineExpose({ pending, themeUnsaved });
     </section>
     <!-- Your servers (0442): paired once, handed your new workspaces; shown, card and all, where your settings are kept here.
          A server's own view (0647) opens in the card's place, the rest of You hidden meanwhile. -->
-    <YourServersSetting v-if="hub" :hub="hub" :hidden="keysSub" @sub="(open) => (serverSub = open)" />
+    <YourServersSetting v-if="hub" :hub="hub" :hidden="keysSub" :open-at="at?.open === 'your-server' ? at : null" @sub="(open) => (serverSub = open)" />
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
     <div v-show="!serverSub" class="settings-you-keys">

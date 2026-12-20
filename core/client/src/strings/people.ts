@@ -127,7 +127,14 @@ export const peopleStrings = {
       open: '',
       router: '',
       hard: 'This network slows direct connections. Connecting can take a minute.',
-      unreachable: 'This computer can’t reach others over the internet. Devices on this network, and servers, still sync.',
+    },
+    /**
+     * Direct connections over the internet blocked here (0953: the DHT not reached, UDP blocked), said by what still
+     * syncs: a server connected, or devices on this network alone. Nothing connected: nothing said, the light says it (0666).
+     */
+    blocked: {
+      servers: 'This network blocks direct connections. Syncing through your servers.',
+      lan: 'This network blocks direct connections. Only devices on this network sync.',
     },
     tooLarge: 'This device no longer gets changes to who is in the workspace. You can still edit everything.',
     removed: 'This device was removed from the workspace and no longer syncs. Your work is still here. To rejoin, ask for a new invite link.',
@@ -293,14 +300,14 @@ export const peopleStrings = {
     title: 'Privacy',
     about: 'Who can read the workspace besides the people its files are shared with.',
     /** Unsealed, as a workspace is unless its owner chose sealed: it stays so until they seal it. */
-    unsealed: 'Unsealed. The servers can read everything.',
-    sealed: 'Sealed. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
+    unsealed: 'Not end-to-end encrypted. The servers can read everything.',
+    sealed: 'End-to-end encrypted. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
     ownerReads: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
     ownerReadsNot: 'The owner reads only what is shared with them.',
-    seal: 'Seal (experimental)…',
-    sealAbout: 'Experimental. Sealed, each file is read only by the people chosen for it, and servers can’t read what is in the workspace. It can’t be unsealed again.',
-    sealAsk: 'Seal this workspace? It is experimental. Servers stop reading it, and so do you, but for files shared with you. It can’t be undone.',
-    sealButton: 'Seal',
+    seal: 'Encrypt end to end (experimental)…',
+    sealAbout: 'Experimental. End-to-end encrypted, each file is read only by the people chosen for it, and servers can’t read what is in the workspace. It can’t be undone.',
+    sealAsk: 'Encrypt this workspace end to end? It is experimental. Servers stop reading it, and so do you, but for files shared with you. It can’t be undone.',
+    sealButton: 'Encrypt',
   }, 'privacy'),
 
   rules: messages('core', {
@@ -340,11 +347,10 @@ export const peopleStrings = {
     ownerReadsOffAsk: 'Stop reading everything? You keep what you have, and from now on read only what is shared with you.',
     ownerReadsOffButton: 'Stop',
     /** Sealed refs, switched to by the owner (0868, Tried first 6): experimental, once, for good. */
-    sealedRefsSwitch: 'Switch to sealed refs (experimental)…',
-    sealedRefsAbout: 'Experimental. Sends sealed work between devices in a new way. Devices on older versions of Kuraa can’t sync until they update.',
-    sealedRefsAsk: 'Switch this workspace to sealed refs? It is experimental and can’t be undone. Devices on older versions of Kuraa stop syncing until they update.',
+    sealedRefsSwitch: 'Switch to the new encrypted sync (experimental)…',
+    sealedRefsAbout: 'Experimental. Sends encrypted work between devices in a new way. Devices on older versions of Kuraa can’t sync until they update.',
+    sealedRefsAsk: 'Switch this workspace to the new encrypted sync? It is experimental and can’t be undone. Devices on older versions of Kuraa stop syncing until they update.',
     sealedRefsButton: 'Switch',
-    sealedRefsLine: 'Uses sealed refs (experimental).',
     /** Readers asked about whom their files' audiences propose (0073, step 5). */
     asked: (n: number) => (n === 1 ? 'Can someone else read a file you read?' : `Can others read ${n} files you read?`),
     askedRow: (proposed: string, readers: string) => `${proposed.charAt(0).toUpperCase()}${proposed.slice(1)} would read it too. Now: ${readers}.`,
@@ -487,9 +493,9 @@ export const peopleStrings = {
     offer: (count: number) => `Offer everyone their places back as they join (${count === 1 ? '1 place' : `${count} places`})`,
     offerNone: 'No one else had a place in it.',
     notOffered: 'Whoever joins comes in as a member.',
-    sealedWaits: (path: string, readers: string) => `${path} is sealed: it comes along once ${readers} joins.`,
-    sealedNoReader: (path: string) => `${path} is sealed, and no one who reads it is in the workspace: it can’t come along.`,
-    sealedSpace: 'A sealed space',
+    sealedWaits: (path: string, readers: string) => `${path} is encrypted: it comes along once ${readers} joins.`,
+    sealedNoReader: (path: string) => `${path} is encrypted, and no one who reads it is in the workspace: it can’t come along.`,
+    sealedSpace: 'An encrypted space',
     linksStop: (count: number) => (count === 1 ? 'Your invite link stops working.' : `Your ${count} invite links stop working.`),
     serversAgain: (names: string[]) => `${list(names)} ${names.length === 1 ? 'stays' : 'stay'} with the old workspace. Add ${names.length === 1 ? 'it' : 'them'} to yours again if you want.`,
     confirmTitle: 'Confirm',

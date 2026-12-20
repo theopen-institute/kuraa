@@ -192,3 +192,22 @@ export function mayBlock(i: Info, p: Someone | undefined, d: Device): boolean {
   if (p?.you) return true;
   return isAdmin(i) && (!p || p.role === 'member' || !!i.people?.assignsAdmins);
 }
+
+/**
+ * Direct connections blocked on this network (0953: the DHT not reached, UDP blocked), said by what still syncs: through
+ * a server connected (by its own device, or over TCP to one), else with devices on this network alone; '' where nothing
+ * is connected, which the sync light says already (0666).
+ */
+export function blockedSaid(i: Pick<Info, 'devices'>): string {
+  const online = i.devices.filter((d) => d.online && !d.related);
+  if (online.some((d) => d.server || d.via === 'tcp')) return S.devices.blocked.servers;
+  if (online.some((d) => d.via === 'lan')) return S.devices.blocked.lan;
+  return '';
+}
+
+/** What People says of this computer's network (0053), where it says anything: blocked said by cause (0953). */
+export function networkSaid(i: Info): string {
+  const kind = i.network?.kind;
+  if (!kind) return '';
+  return kind === 'unreachable' ? blockedSaid(i) : S.devices.network[kind];
+}

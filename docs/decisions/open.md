@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 467 left for later, in 383 records.
+352 not decided and 466 left for later, in 383 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 110
+- [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47
 - [Components and the core](#components-and-the-core): 78
@@ -1740,7 +1740,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0868-sealed-packs-on-refs-of-their-own.md#later)):
 
 - A let-go version fetched back from the sealed copies: A device that let a past version go (0756) finds its copy by the envelopes it opened (`sealed-copies.json`) and fetches that copy's parts from any device holding…
-- A chain that keeps too much of others': A quiet device's chain keeps what it built on until a whole pack it never comes to (step 1: about 1.7 times the history where 17 devices write).
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 
 ### [0892](0892-merge-version-12-fewer-conflicts-kept.md) Merge version 12: fewer conflicts kept for nothing

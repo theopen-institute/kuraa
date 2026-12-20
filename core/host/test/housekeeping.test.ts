@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
-import { dropObjects, gather, indexIds, looseIds, packsIn } from '../src/housekeeping.js';
+import { dropObjects, gather, indexIds, looseIds, packedAgain, packsIn, prunePacked } from '../src/housekeeping.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { rm } from 'node:fs/promises';
@@ -268,4 +268,46 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(gather(o)).toBeNull();
     expect(written).toBe(0);
   });
+
+  it('takes away loose objects a pack holds too, and nothing else, as git’s prune-packed (0956)', async () => {
+    const { dir, objects } = repository();
+    const before = everything(dir);
+    git(dir, 'repack', '-q');
+    const packed = looseIds(objects);
+    expect(packed.length).toBeGreaterThan(0);
+    // One loose object no pack holds: kept.
+    writeFileSync(join(dir, 'loose.txt'), 'only loose\n');
+    const extra = git(dir, 'hash-object', '-w', 'loose.txt');
+    expect(prunePacked(objects)).toBe(packed.length);
+    expect(looseIds(objects)).toEqual([extra]);
+    expect(everything(dir).filter((l) => !l.startsWith(extra))).toEqual(before);
+    git(dir, 'fsck', '--no-dangling');
+  });
+
+  it('gathers packs that hold the same objects again into one, the largest too, a multi-pack index with them (0956)', async () => {
+    const { dir, objects, repo } = repository();
+    const before = everything(dir);
+    git(dir, 'repack', '-q', '-d');
+    // The history taken in again, twice, as another device's whole pack is.
+    for (const o of [['--window=0'], ['-c', 'pack.compression=0', '--window=0']]) {
+      const settings = o[0] === '-c' ? o.slice(0, 2) : [];
+      const pack = execFileSync('git', [...settings, 'pack-objects', '--all', '--stdout', '-q', ...o.slice(settings.length)], { cwd: dir, input: '' });
+      execFileSync('git', ['index-pack', '--stdin'], { cwd: dir, input: pack });
+    }
+    expect(packsIn(objects).length).toBeGreaterThan(1);
+    git(dir, 'multi-pack-index', 'write');
+    expect(packedAgain(objects).again).toBeGreaterThan(0);
+    const done = gather({ objects, looseLimit: 0, all: true, write: (ids) => writePack(repo, dir, ids) })!;
+    expect(done.packsRemoved).toBeGreaterThan(0);
+    expect(packsIn(objects)).toHaveLength(1);
+    expect(packedAgain(objects).again).toBe(0);
+    expect(readdirSync(join(objects, 'pack')).some((f) => f.startsWith('multi-pack-index'))).toBe(false);
+    expect(everything(dir)).toEqual(before);
+    git(dir, 'fsck', '--no-dangling');
+  });
 });
+
+/** A pack of these objects written by git into the pack folder: its name. */
+function writePack(_repo: LibgitRepository, dir: string, ids: string[]): string {
+  return `pack-${execFileSync('git', ['pack-objects', '-q', join(dir, '.git', 'objects', 'pack', 'pack')], { cwd: dir, input: `${ids.join('\n')}\n`, encoding: 'utf8' }).trim()}`;
+}

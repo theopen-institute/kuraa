@@ -457,11 +457,17 @@ describe('a hub', () => {
     const root = temp('kuraa-hub-');
     let h = await hub(root);
     for (const name of ['Thesis', 'Diary', 'Letters']) await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
+    // Asked without the access code (any web page can make the request): refused, and nothing noted.
+    expect((await fetch(`${h.url}/w/diary/api/tree?shown=1`)).status).toBe(401);
     expect((await call(h, '/w/letters/api/tree?shown=1')).status).toBe(200);
     // Another's list asked for, not as the page's own (a dialog listing another workspace's files): not kept.
     expect((await call(h, '/w/thesis/api/tree')).status).toBe(200);
     const kept = join(dirname((h.hub as unknown as { registry: string }).registry), '.kuraa-shown-workspace');
     await until(() => existsSync(kept) && readFileSync(kept, 'utf8').trim() === 'letters', 5000, 'the shown workspace kept');
+    // Asked without the code after it: Letters still the one kept.
+    expect((await fetch(`${h.url}/w/thesis/api/tree?shown=1`)).status).toBe(401);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(readFileSync(kept, 'utf8').trim()).toBe('letters');
     await h.close();
     running.splice(running.indexOf(h), 1);
     h = await hub(root, h.token);

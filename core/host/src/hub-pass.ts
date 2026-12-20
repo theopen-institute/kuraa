@@ -61,7 +61,9 @@ export class HubPass {
     const h = this.p.hosts.get(id);
     // A path that is no URL's ('//', '//['): handed on as it is, for its host to answer 400 (nothing thrown here).
     const asked = URL.canParse(path, 'http://hub') ? new URL(path, 'http://hub') : null;
-    if (req.method === 'GET' && asked?.pathname === '/api/tree' && asked.searchParams.get('shown') === '1') this.p.shown(id);
+    // Noted only for whoever may ask (the token checked here first, as the host checks it): a request anyone can make
+    // (a web page's <img src>) neither writes the note nor gives a workspace its turn.
+    if (req.method === 'GET' && asked?.pathname === '/api/tree' && asked.searchParams.get('shown') === '1' && sameToken(tokenOf(req), this.p.token)) this.p.shown(id);
     // Still opening, and already answering what is read from disk (EARLY): handed on now; its host checks the token.
     const early = !h && req.method === 'GET' && asked && EARLY.has(asked.pathname) ? this.p.early(id) : undefined;
     if (early) {

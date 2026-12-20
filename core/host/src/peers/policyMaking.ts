@@ -25,6 +25,25 @@ export class NotCounted extends Error {
   }
 }
 
+/**
+ * What a handover's giver's identity is asked to sign (0979: handoverMessage), and its word: its key, and its signature.
+ * Asked with the person there, as a key's revocation is (identityAct), or of the server keeping their identity.
+ */
+export interface HandoverAsk {
+  workspace: string;
+  genesis: string;
+  who: string;
+  /** A link for one person (0862): whoever joins by it, in place of `who` (an empty string until then). */
+  link?: string;
+  n: number;
+  signer: string;
+}
+export interface HandoverWord {
+  personKey: string;
+  given: string;
+}
+export type HandoverGiver = (ask: HandoverAsk) => Promise<HandoverWord>;
+
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
 
@@ -62,13 +81,13 @@ export class PolicyMaking {
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
    * naming its maker's statement for the key (0918), where the workspace has one.
    */
-  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean } = {}): Promise<string> {
+  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[] } = {}): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
-    const parents = policy?.heads ?? [];
+    const parents = o.parents ?? policy?.heads ?? [];
     const by = await this.statementFor(key.publicKey.toString('hex'));
     const e = makeOp(ws.id, op, parents, key, by);
     const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
@@ -113,12 +132,11 @@ export class PolicyMaking {
    * A change to the policy that only an admin may make (`group`'s, or the
    * workspace's): refused here first if this person may not, and checked after.
    */
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>, key: KeyPair): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.founded) throw new Error(NO_POLICY);
-    // The owner's (0070): giving the role; making, unmaking or taking out admins; the owner is never made a member or taken out.
-    if (op.t === 'owner' && !policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
+    // The owner's (0070): making, unmaking or taking out admins; the owner is never made a member or taken out.
     if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
       if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error('The owner must first give the owner’s role to someone else');
       const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
@@ -126,14 +144,39 @@ export class PolicyMaking {
         throw new Error('Only the workspace’s owner makes, unmakes or takes out admins');
       }
     }
-    if (op.t === 'owner') {
-      // Checked above.
-    } else if (op.t === 'rule' || op.t === 'perm') {
+    if (op.t === 'rule' || op.t === 'perm') {
       if (!policy.isAdmin(me)) throw new Error('Only an admin can change who can change what');
     } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
       throw new Error(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
     const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
+  }
+
+  /**
+   * The owner's role handed to `who` (0070), by the owner's identity's own act (0979): `give` asks their identity to sign
+   * it (with them there, as a key's revocation is asked), for this workspace, its genesis, the handover's number and the
+   * signing key it is made with; then it is made with that key, after what this device held as it asked. `link`: by an
+   * invite link for one person (0862), to whoever its join let in, `who`, with the word `given` when it was made.
+   * Refused here first if this person may not, and checked after.
+   */
+  async handOver(who: string, key: KeyPair, give: HandoverGiver | { link: string; word: HandoverWord & { n: number; signer: string } }): Promise<void> {
+    const ws = await this.ctx.workspace();
+    const genesis = await this.ctx.pin();
+    const policy = await this.ctx.policy();
+    const signer = key.publicKey.toString('hex');
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(signer)?.key ?? null;
+    if (!ws || !genesis || !policy.founded) throw new Error(NO_POLICY);
+    if (!policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
+    if (who === me) throw new Error('You are the owner already');
+    if (!policy.role(who)) throw new Error('Whoever takes it must be in the workspace: invite them first');
+    const parents = policy.heads;
+    // By a link's word (0862), with the key it was given for: this device's signing key changed since, it is given anew.
+    if (typeof give !== 'function' && give.word.signer !== signer) throw new Error('This device’s key changed since the link was made: make a new one');
+    const op: PolicyOp = typeof give === 'function'
+      ? { t: 'owner', who, n: policy.handovers + 1, ...(await give({ workspace: ws.id, genesis, who, n: policy.handovers + 1, signer })) }
+      : { t: 'owner', who, n: give.word.n, link: give.link, personKey: give.word.personKey, given: give.word.given };
+    const id = await this.makePolicy(op, key, { mustCount: true, parents });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
   }
 

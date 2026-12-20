@@ -7,7 +7,7 @@ import type { KeyEvent } from './kel.js';
 import type { SecretPair } from '../base/keys.js';
 import type { SigningKey } from '../signer.js';
 import {
-  createPerson, deleteKeys, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
+  createPerson, deleteKeys, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
   renamePerson, revokeKey, sayName, signingFile, signingKey, vouchedHere, type KeysKnown, type Person, type Vouched,
 } from './person.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
@@ -48,6 +48,7 @@ export class PersonKeys {
   readonly keepRevoked = (entry: Revoked) => keepRevoked(entry, revokedFile(this.file));
   readonly ownRevocation = () => ownRevocation(this.file);
   readonly revokeKey = (key: string, o: { lost?: boolean } = {}) => revokeKey(key, this.file, o);
+  readonly handoverWord = (ask: Parameters<typeof handoverWord>[0], given?: Person | null) => handoverWord(ask, this.file, given);
   readonly vouchedHere = () => vouchedHere(this.file);
   readonly requestKey = () => requestKey(this.file);
   readonly keepVouched = (v: unknown, asked: AskedKey) => keepVouched(v, asked, asked.file ?? this.file);

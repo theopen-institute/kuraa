@@ -10,6 +10,7 @@
 //   - `add` a device: those, for the key added;
 //   - `move` the identity: its move, to the key moved to;
 //   - `remove` a device: its key's revocation, and the server keeping the identity told of it;
+//   - `owner`: a workspace handed on (0979), to the one it names (`to`: their identity's ID, or `l:` and a link's);
 //   - `server`: a request to one of your servers, as you (its proof on the connection);
 //   - `server-device`: a server made one of your devices (its requests, and the key it gives vouched for: not known
 //     before it is given);
@@ -26,10 +27,13 @@ export type ActSaid =
   | { t: 'add'; name: string; key: string }
   | { t: 'move'; name: string; key: string }
   | { t: 'remove'; name: string; key: string }
+  | { t: 'owner'; name: string; to: string }
   | { t: 'server'; server: string; what: string }
   | { t: 'server-device'; server: string };
 
 const KEY = /^[0-9a-f]{64}([0-9a-f]{2})?$/;
+/** Whom a handover is to (0979): an identity's ID, or `l:` and a link's ID. */
+const HANDED_TO = /^(?:[0-9a-f]{64}|l:[0-9a-f]{16})$/;
 const ED25519 = /^[0-9a-f]{64}$/;
 const XWING = /^[0-9a-f]{2432}$/;
 const SIGNATURE = /^[0-9a-f]{128}$/;
@@ -64,6 +68,8 @@ export function actOf(v: unknown): ActSaid | null {
     case 'move':
     case 'remove':
       return text('name') !== null && key && KEY.test(key) ? { t: o.t, name: text('name')!, key } : null;
+    case 'owner':
+      return text('name') !== null && HANDED_TO.test(text('to') ?? '') ? { t: 'owner', name: text('name')!, to: text('to')! } : null;
     case 'server':
       return text('server') !== null && text('what') !== null ? { t: 'server', server: text('server')!, what: text('what')! } : null;
     case 'server-device':
@@ -84,6 +90,8 @@ export function actWords(a: ActSaid): string {
       return `move your identity to “${plain(a.name)}” (${short(a.key)})`;
     case 'remove':
       return `remove “${plain(a.name)}” (${short(a.key)}) from your devices`;
+    case 'owner':
+      return `make “${plain(a.name)}” the owner of a workspace`;
     case 'server':
       return `act as you on ${plain(a.server)}: ${plain(a.what)}`;
     case 'server-device':
@@ -104,6 +112,7 @@ export function actPermits(a: ActSaid, message: Buffer, own: (key: string) => bo
   if (kind && ABOUT_A_KEY.has(kind)) return (!!subject && own(subject)) || (a.t === 'add' && subject === a.key) || a.t === 'server-device';
   if (kind === 'kuraa-xwing') return xwingSaidByKey(f);
   if (kind === 'kuraa-revoke-key') return a.t === 'remove' && subject === a.key;
+  if (kind === 'kuraa-handover') return a.t === 'owner' && f.length === 6 && f[3] === a.to;
   if (kind === 'kuraa-account-gone') return a.t === 'remove' && f[3] === a.key;
   if (kind === 'kuraa-identity') return a.t === 'move' && f[2] === 'mov' && f[7] === a.key;
   if (kind === 'kuraa-server-add/1') return a.t === 'server' || a.t === 'server-device';

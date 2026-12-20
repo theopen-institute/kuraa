@@ -16,6 +16,7 @@ import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
+import { handoverMessage } from './policyOps.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './backupKey.js';
@@ -1076,6 +1077,18 @@ export async function revokeKey(key: string, file = personFile(), o: { lost?: bo
   if (key === (await signingKey(signingFile(file))).publicKey.toString('hex')) throw new Error('That is this computer\'s key');
   // Lost or stolen (0454): said with the revocation, so every workspace the device was in makes its secret anew.
   await keepRevoked({ key, proof: signHex('identity', await identityKey(p), revokeKeyMessage(key)), by: p.publicKey.toString('hex'), ...(o.lost ? { lost: true as const } : {}) }, revokedFile(file));
+}
+
+/**
+ * A workspace handed on by this person's identity (0979): its word for the handover asked (`ask`), signed by its key,
+ * in the act in hand (identityAct: the person's presence asked where the key store keeps it). IdentityKeyNeeded where
+ * this computer does not hold it. `given`: the person in memory, in place of the one kept at `file` (a test's host).
+ */
+export async function handoverWord(ask: { workspace: string; genesis: string; who: string; link?: string; n: number; signer: string }, file = personFile(), given?: Person | null): Promise<{ personKey: string; given: string }> {
+  const p = given ?? (await readPerson(file));
+  if (!p) throw new IdentityKeyNeeded();
+  const m = handoverMessage(ask.workspace, ask.genesis, { who: ask.who, ...(ask.link ? { link: ask.link } : {}) }, ask.n, ask.signer);
+  return { personKey: p.publicKey.toString('hex'), given: signHex('identity', await identityKey(p), m) };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

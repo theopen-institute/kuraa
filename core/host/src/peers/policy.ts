@@ -231,6 +231,8 @@ export interface PolicyParts {
   applied: string[];
   /** The operations no other names as a parent: what a new one names. */
   heads: string[];
+  /** How many handovers have counted (0979): the next one's identity signs the number after. */
+  handovers?: number;
   /** Links for one person that let someone in. */
   usedLinks?: Set<string>;
   /** Of those, whom each let in: a person, or a server (0099). */
@@ -337,6 +339,8 @@ export class Policy {
   /** Pages published (0268), by ID: those not unpublished. */
   readonly publications: Map<string, Publication>;
   readonly unpublished: Set<string>;
+  /** How many handovers have counted (0979): the next one's identity signs the number after. */
+  readonly handovers: number;
 
   constructor(p: PolicyParts) {
     this.groups = p.groups;
@@ -365,6 +369,7 @@ export class Policy {
     this.privateSealed = !this.sealed && p.privateSealed === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
+    this.handovers = p.handovers ?? 0;
   }
 
   /**

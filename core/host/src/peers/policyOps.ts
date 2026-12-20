@@ -6,7 +6,8 @@ import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import type { KeyPair } from '../base/keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
-import { signedList, signedText } from '@kuraa-writer/kernel/signed';
+import { identityKey } from './keyKinds.js';
+import { handoverText, signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { WORKSPACE, type Perm, type Publication, type Role } from './policy.js';
 import { signHex } from '../signer.js';
 
@@ -57,7 +58,14 @@ export type PolicyOp =
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
   | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
-  | { t: 'owner'; who: string }
+  /**
+   * The owner's role handed on to `who` (0070). Since 0979 the giver's identity's own act: `n`, which handover of the
+   * workspace's it is (1 the first), and `given`, their identity's signature (by `personKey`, its key) of handoverText,
+   * over the workspace, its genesis, `who` (or, with `link`, the link for one person whose join names `who`), `n` and the
+   * operation's signing key. Without them, as made before 0979, by a device's key alone (judging.ts reads those as
+   * before, until 0.37).
+   */
+  | { t: 'owner'; who: string; n?: number; link?: string; personKey?: string; given?: string }
   | { t: 'drop'; key: string; cutoff?: string[]; secret?: SealedSecret; open?: string[] }
   /**
    * A space's cutoff, said by one of its readers (0959) for a removal (`of`, a `revoke` or `drop`) that left it open: the
@@ -243,7 +251,7 @@ function encodeOp(op: SignedOp): string {
     case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
-    case 'owner': return signedText('owner', op.who);
+    case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
     case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'cutoff': return signedText('cutoff', op.of, op.space, signedList(op.heads));
     case 'unlink': return signedText('unlink', op.link, op.group);
@@ -279,6 +287,14 @@ export const opHash = (workspace: string, op: SignedOp, parents: string[], signe
  */
 export const boundGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string, linkKey: string, reads: string) =>
   Buffer.from(signedText('kuraa-grant/4', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer, linkKey, reads));
+
+/** A handover by its giver's identity's own act (0979), as against one by a device's key alone, made before. */
+export type HandoverByIdentity = Extract<PolicyOp, { t: 'owner' }> & { n: number; personKey: string; given: string };
+export const byIdentity = (op: PolicyOp | SignedOp): op is HandoverByIdentity => op.t === 'owner' && op.given !== undefined && op.personKey !== undefined && op.n !== undefined;
+
+/** What the giver's identity signs to hand the workspace on (0979: handoverText): to `who`, or by a link for one person. */
+export const handoverMessage = (workspace: string, genesis: string, to: { who: string; link?: string }, n: number, signer: string) =>
+  Buffer.from(handoverText(workspace, genesis, to.link ? `l:${to.link}` : to.who, n, signer));
 
 /** What a link's own key signs (0121): that the holder of this signing key joins by the link. */
 export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(signedText('kuraa-link-proof', workspace, link, signer));
@@ -386,7 +402,9 @@ export const policyOp = z.discriminatedUnion('t', [
     .refine((o) => o.reads === undefined || o.role === 'server'),
   z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
   z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
-  z.object({ t: z.literal('owner'), who: hexKey }),
+  z.object({ t: z.literal('owner'), who: hexKey, n: z.int().positive().optional(), link: linkId.optional(), personKey: identityKey.optional(), given: signature.optional() })
+    // The identity's word (0979): its key, signature and number together, or none (made before); a link only with them.
+    .refine((o) => (o.n === undefined) === (o.personKey === undefined) && (o.n === undefined) === (o.given === undefined) && (o.link === undefined || o.n !== undefined)),
   z.object({ t: z.literal('drop'), key: hexKey, cutoff, secret: sealedSecret.optional(), open }),
   z.object({ t: z.literal('cutoff'), of: hexKey, space: spaceId, heads: sortedUnique(commit, { min: 1 }) }),
   z.object({ t: z.literal('unlink'), link: linkId, group }),

@@ -8,6 +8,8 @@
 .quickopen-list { list-style: none; margin: 0; padding: 0 var(--sp-6) var(--sp-8); overflow: auto; }
 .quickopen-list li { display: grid; grid-template-columns: 16px minmax(0, auto) minmax(0, 1fr); align-items: baseline; gap: var(--sp-8); padding: var(--sp-6) var(--sp-8); border-radius: var(--r-6); cursor: pointer; }
 .quickopen-list li.quickopen-chosen { background: var(--selected); }
+/* The files opened lately listed first (0955): a line between them and the rest, by name. */
+.quickopen-list li.quickopen-after-recent { margin-top: var(--sp-4); border-top: 1px solid var(--border); border-top-left-radius: 0; border-top-right-radius: 0; }
 .quickopen-list :is(.file-icon, .doc-icon) { align-self: center; }
 .quickopen-list .doc-icon-text { width: 14px; flex: 0 0 auto; font-size: var(--fs-12); line-height: 1; text-align: center; font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif; }
 .quickopen-shown { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -332,3 +332,17 @@ describe('an account’s person’s passkeys (0713: one store)', () => {
     expect(await signsIn(again)).toBe(true);
   });
 });
+
+describe('a new server device’s own vault key (0709)', () => {
+  it('opens it only for the way it was made for, never for whichever passkey signs in meanwhile (0969, S-4)', async () => {
+    const { serverDevices: s, dir } = await serverDevices();
+    const made = newServerDeviceVault(ID);
+    await writeServerDeviceVault(dir, made.file);
+    // As approve() keeps it, for the first passkey its person makes by their device's link, or their account.
+    (s as unknown as { fresh: Map<string, { vault: Buffer; at: number }> }).fresh.set(ID, { vault: made.vault, at: Date.now() });
+    await s.addPasskey(ID, passkey('other'));
+    await expect(s.unlock(ID, { passkey: 'other', prf: randomBytes(32) })).rejects.toThrow();
+    await expect(s.unlock(ID, { prf: randomBytes(32) })).rejects.toThrow();
+    expect((await s.unlock(ID, { prf: randomBytes(32), fresh: true }))?.equals(made.vault)).toBe(true);
+  });
+});

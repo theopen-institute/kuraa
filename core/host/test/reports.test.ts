@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { homeAsTilde, LOG_TAIL, makeReport, packReport, reportsOrigin, sealReport, sendReport, unpackReport, type Report } from '../src/reports.js';
 import { openReport, xwingMake } from '../src/signerCore.js';
 import { HubReports } from '../src/hub-reports.js';
@@ -61,6 +62,32 @@ describe('a report', () => {
     expect(openReport(key.secretKey, sealed)).toEqual(packed);
     expect(openReport(xwingMake().secretKey, sealed)).toBeNull();
     expect(() => sealReport('ab'.repeat(32), packed)).toThrow();
+  });
+
+  it('is opened at most so large, each field checked and its text printable, as anyone may send one (0969, S-5)', async () => {
+    // A report of 70 MiB unpacked, gzipped to almost nothing: not opened, nor unpacked past the most.
+    const bomb = Buffer.concat([Buffer.from([1]), gzipSync(JSON.stringify({ format: 1, why: 'asked', logs: [{ name: 'kuraa.log', text: 'a'.repeat(70 * 1024 * 1024) }] }))]);
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+    expect(await unpackReport(bomb)).toBeNull();
+    // Escape sequences in every field (a terminal's clipboard set, a link, the screen cleared), a carriage return, a
+    // character that turns text around: said as their codes, the lines kept.
+    const bad = '\x1b]52;c;aGk=\x07\x1b]8;;https://example.org\x1b\\\x9b2J\roverwritten\u202e';
+    const packed = (r: unknown) => Buffer.concat([Buffer.from([0]), Buffer.from(JSON.stringify(r))]);
+    const r = (await unpackReport(packed({
+      format: 1, made: bad, why: 'asked', what: `${bad}\nsecond line\r\n`, device: { name: bad, release: bad, platform: bad, system: bad },
+      workspaces: [{ id: bad, name: bad }, { id: 7 }], logs: [{ name: bad, text: `${bad}\n\tindented` }, null], console: [bad, 3],
+    })))!;
+    const all = JSON.stringify(r);
+    for (const c of ['\x1b', '\x07', '\x9b', '\r', '\u202e']) expect(all.includes(JSON.stringify(c).slice(1, -1))).toBe(false);
+    expect(r.what).toBe(`${r.made}\nsecond line\n`);
+    expect(r.made).toContain('\\u{1b}]52;c;aGk=\\u{7}');
+    expect(r.logs).toEqual([{ name: r.made, text: `${r.made}\n\tindented` }]);
+    expect(r.workspaces).toHaveLength(1);
+    expect(r.console).toEqual([r.made]);
+    // One that leaves fields out opens still, said as not said; one with no logs, or not a report's kind, does not.
+    expect((await unpackReport(packed({ format: 1, why: 'daily', logs: [] })))!.device).toEqual({ name: '(not said)', release: null, platform: '', system: '' });
+    expect(await unpackReport(packed({ format: 1, why: 'daily' }))).toBeNull();
+    expect(await unpackReport(packed({ format: 1, why: 'whatever', logs: [] }))).toBeNull();
   });
 
   it('goes to a server over HTTPS, or to this computer over HTTP', () => {

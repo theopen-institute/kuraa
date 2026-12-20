@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +16,7 @@ import { accountAskMessage, signHex } from '@kuraa-writer/host';
 import { requestKey } from '../../host/src/peers/holder.js';
 import { Accounts, AccountRefused, PASSKEY_WAIT_MS, type Account, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
-import type { Passkey } from '../src/serverDevices.js';
+import { ServerDevices, type Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
 import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 
@@ -305,5 +305,70 @@ describe('on the server’s page (0805)', { timeout: 60_000 }, () => {
     // Gone: it signs in to no account here.
     expect((await used(theirs, { app: await ask() })).status).toBe(403);
     expect(mails.at(-1)!.subject).toBe('A passkey for your account on Field server was stopped');
+  });
+});
+
+describe('at a server device’s sign-in (0969, S-4)', { timeout: 60_000 }, () => {
+  it('signs a passkey that waits in to nothing, not even a server device whose keys no passkey seals yet; nor confirms by it', async () => {
+    const mails: Mail[] = [];
+    const clock = { now: Date.now() };
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const data = tmp();
+    const accounts = new Accounts({ file: join(data, 'accounts.json'), mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin, now: () => clock.now, recoveryKey: randomBytes(32) });
+    const serverDevices = new ServerDevices({ data, server: {} as never, name: 'Field server', peers: {}, passkeysOf: (p) => accounts.passkeyStore(p) });
+    await serverDevices.start();
+    closing.push(serverDevices);
+    const web = new Web({ accounts, serverDevices, domain: 'localhost', origin, host: '127.0.0.1', port, staticDir: '/nonexistent', server: {} as never, serverKey: SERVER, name: 'Field server' });
+    await web.start();
+    closing.push(web);
+    let cookie = '';
+    const at = async <T = Record<string, unknown>>(path: string, body: unknown): Promise<{ status: number; body: T & { error?: string } }> => {
+      const r = await fetch(`${origin}/auth/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(sentWithPrf(body)) });
+      const set = r.headers.get('set-cookie');
+      if (set) cookie = set.split(';')[0]!;
+      return { status: r.status, body: (await r.json()) as T & { error?: string } };
+    };
+    const prove = async (email: string) => {
+      clock.now += 7 * 60_000;
+      const { body: { id } } = await at<{ id: string }>('/account/passcode', { email });
+      return (await at<{ proof: string }>('/account/confirm', { id, code: codeIn(mails.at(-1)!) })).body.proof;
+    };
+    const made = async (auth: SoftAuthenticator, proof: string, extra: Record<string, unknown> = {}) => {
+      const { body: { challenge, options } } = await at<{ challenge: string; options: never }>('/account/passkey/new', { proof });
+      return at<{ waits?: number }>('/account/passkey/made', { challenge, response: auth.create(options, origin), proof, ...extra });
+    };
+    const signIn = async (auth: SoftAuthenticator) => {
+      const { body: { ask, options } } = await at<{ ask: string; options: never }>('/signin', {});
+      return at<{ waits?: number; name?: string }>('/signin/finish', { ask, response: auth.get(options, origin) });
+    };
+
+    // Ada's account, made on the page with her phone's passkey; then one added by someone with her mailbox, which waits.
+    const phone = new SoftAuthenticator();
+    expect((await made(phone, await prove('ada@example.org'), { name: 'Ada', recovery: crypto.keyPair().publicKey.toString('hex') })).status).toBe(200);
+    const theirs = new SoftAuthenticator();
+    const byMail = await made(theirs, await prove('ada@example.org'));
+    expect(byMail.body.waits).toBeGreaterThan(clock.now);
+    const person = (await accounts.byCredential(phone.credentials[0]!.id.toString('base64url')))!.account.person;
+    // Her server device, made before 0709: its keys in their files, no vault, so the first passkey with a PRF to sign in seals it.
+    const id = 'ab12'.repeat(4);
+    mkdirSync(join(data, 'server-devices', id), { recursive: true });
+    writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify([{ id, person, name: 'Ada', kind: 'vouched', created: 1 }]));
+    await serverDevices.start();
+
+    // The passkey that waits signs in to nothing there, saying until when; nothing is sealed by it, no session given.
+    const tried = await signIn(theirs);
+    expect(tried.status).toBe(403);
+    expect(tried.body.waits).toBe(byMail.body.waits);
+    expect(cookie).toBe('');
+    expect(await serverDevices.sealedBy(id)).toMatchObject({ sealed: false });
+    // Her own signs in, and seals it; a session's confirming asks for none that waits, and takes none.
+    const hers = await signIn(phone);
+    expect(hers.status).toBe(200);
+    expect(cookie).not.toBe('');
+    const confirm = await at<{ ask: string; options: { allowCredentials: { id: string }[] } }>('/confirm', {});
+    expect(confirm.body.options.allowCredentials.map((c) => c.id)).toEqual([phone.credentials[0]!.id.toString('base64url')]);
+    const confirmed = await at('/confirm/finish', { ask: confirm.body.ask, response: theirs.get({ ...confirm.body.options, allowCredentials: [] } as never, origin) });
+    expect(confirmed.status).toBe(403);
   });
 });

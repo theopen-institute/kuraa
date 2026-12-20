@@ -183,7 +183,7 @@ to its owner and its admins, each in a card of its own:
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
-says which are waiting at its top, with **Restart…** where a service runs it (it waits for a workspace it is
+says which are waiting in a banner at its top that stays in view as you scroll, with **Restart…** where a service runs it (it waits for a workspace it is
 copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.

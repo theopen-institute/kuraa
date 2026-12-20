@@ -67,8 +67,7 @@ export function libgit(): Libgit | null {
     loaded.module.setServerTimeouts(30_000, 120_000);
     // What it writes on the disk itself before a ref names it, as git's own is (core.fsync): a power cut leaves no branch
     // naming an object cut short (0809).
-    // TRANSITION(0809, until 0.33): a libgit2 pinned before 0809 has no enableFsync.
-    (loaded.module as { enableFsync?: () => void }).enableFsync?.();
+    loaded.module.enableFsync();
   }
   return loaded.module;
 }

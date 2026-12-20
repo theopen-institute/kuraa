@@ -362,7 +362,8 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .devtools(true)
         // The page's console sent to the app's stderr too, where it was started with KURAA_PAGE_CONSOLE (bridge.rs).
         .initialization_script(format!(
-            "window.__kuraaPlatform={};window.__kuraaFrame={};window.__kuraaConsole={};\n{}",
+            // (And the page marked as an app's, 0967: what it shows before it is drawn is shown at once.)
+            "document.documentElement&&document.documentElement.classList.add('in-app');window.__kuraaPlatform={};window.__kuraaFrame={};window.__kuraaConsole={};\n{}",
             bridge::platform_report(),
             frame,
             bridge::page_console_on(),

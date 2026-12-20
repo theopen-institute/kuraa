@@ -845,11 +845,16 @@ export class Host implements HostPorts, HostServed {
     await this.ensureIdentity();
     // What a Kuraa must know to change it (0208), said before anything here writes what an older one would misread.
     await this.serial((turn) => this.following.ensureFormat(turn));
+    // Each written only where it is not so already (0967): a setting written has the repository opened again and its
+    // memory collected, at every start, in every workspace, for what the first start wrote.
+    const settle = async (key: string, value: string) => {
+      if ((await this.git.setting(key)) !== value) await this.git.setSetting(key, value);
+    };
     // Pushes from other clones update the working tree, so open rooms see them.
-    await this.git.setSetting('receive.denyCurrentBranch', 'updateInstead');
+    await settle('receive.denyCurrentBranch', 'updateInstead');
     // A link that comes in a commit (from a push, a device or the online copy) is
     // checked out as a plain file holding where it points: never followed (0037).
-    await this.git.setSetting('core.symlinks', 'false');
+    await settle('core.symlinks', 'false');
   }
 
   /** Its requests, rooms and change feed served (by its port, or by its hub), the folder watched and git looked at. */

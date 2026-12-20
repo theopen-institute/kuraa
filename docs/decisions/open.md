@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-300 not decided and 428 left for later, in 354 records.
+300 not decided and 429 left for later, in 355 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 144
+- [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 94
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 39
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -1218,6 +1218,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
+
+### [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) A document's room asked for at once, and a first screen before the page's code has run
+
+*Later* ([Later](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md#later)):
+
+- The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
+- A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
 ## Rendering, export and publishing
 
@@ -2545,11 +2552,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0966-a-start-timed-and-the-iphones-host-started-first.md#later)):
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
-- The document's text asked for at once: it waits for the file list (its type) and for the host to say which features are on, or 3 s, before it is asked for at all.
 - The work that starts beside the first screen held back until it is answered: your settings' workspace, the other workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s).
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
-- The page before its code has run: its HTML is empty, so it is blank in the system's colours until then; a static outline in the person's own colours.
+- The text's place kept as the editor takes the preview's place.
 
 ## How Kuraa is made
 

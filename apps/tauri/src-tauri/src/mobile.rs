@@ -191,7 +191,7 @@ pub fn run() {
             // Where each download was asked to go: the finished event has no path on Apple's platforms.
             let kept: Arc<Mutex<HashMap<String, PathBuf>>> = Default::default();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("starting.html".into()))
-                .initialization_script(format!("window.__kuraaPlatform={report};\n{PHONE_BRIDGE_JS}"))
+                .initialization_script(format!("document.documentElement&&document.documentElement.classList.add('in-app');window.__kuraaPlatform={report};\n{PHONE_BRIDGE_JS}"))
                 // A link elsewhere in the page's frame would take the page away, with no way back: opened in its own app.
                 // (Told of any frame's, not only the page's: a frame of the page going elsewhere opens there too.)
                 .on_navigation(move |url| {

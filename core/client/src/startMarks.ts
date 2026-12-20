@@ -26,6 +26,8 @@ function marks(): Record<string, number> {
     const step = m.name.startsWith(PREFIX) ? m.name.slice(PREFIX.length) : '';
     if (step && !(step in out)) out[step] = Math.round(m.startTime);
   }
+  // A preview shown after the first editor was ready is another document's: not a step of this start.
+  if (out.text !== undefined && out[LAST] !== undefined && out.text > out[LAST]) delete out.text;
   const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   if (navigation && navigation.responseEnd > 0) out.read = Math.round(navigation.responseEnd);
   const painted = performance.getEntriesByName('first-contentful-paint')[0];

@@ -163,7 +163,8 @@ class KuraaPlugin: Plugin {
     // may have died without a word; the page would otherwise wait out its tries, saying it is offline meanwhile.
     view.evaluateJavaScript("window.dispatchEvent(new Event('kuraa:back'))", completionHandler: nil)
     // Drawn: something to see or press in the app's root (the tester's blank window had not even the sidebar's button).
-    let drawnScript = "(() => { const r = document.getElementById('root'); return !!r && (r.innerText.trim().length > 0 || !!r.querySelector('button')) })()"
+    // (Not what the page shows before it is drawn, 0967: its "Starting Kuraa…".)
+    let drawnScript = "(() => { const r = document.getElementById('root'); return !!r && !r.querySelector('.starting') && (r.innerText.trim().length > 0 || !!r.querySelector('button')) })()"
     view.evaluateJavaScript(drawnScript) { [weak self] drawn, error in
       guard let self, let view = self.view, self.page == page, !view.isLoading else { return }
       if error == nil, drawn as? Bool == true {

@@ -5,7 +5,7 @@ area: interface
 # 0910 · The first screen loads less: what it does not draw comes when first used
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0946](0946-file-names-in-the-titles-own-script.md).
+> Changed by [0946](0946-file-names-in-the-titles-own-script.md) and [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md).
 <!-- /made -->
 
 > Follows [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) (the PDF viewer loaded when a PDF is shown) for

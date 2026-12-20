@@ -43,7 +43,9 @@ under Make a copy…, for a copy that is end-to-end encrypted
 keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,
 on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositories` on the computer's own disk, or in
 `.kuraa/<account>/people/<folder>/repositories` at the top of another disk (that disk's `.kuraa/<account>` is to it what
-`~/.kuraa` is to the computer's own, as a disk is shared by every account that mounts it), the folder holding a small
+`~/.kuraa` is to the computer's own, as a disk is shared by every account that mounts it; used only where it is this
+account's alone, never a link nor another account's, else the computer's own as for a network share:
+[0972](../decisions/0972-the-rest-of-the-audit-closed.md)), the folder holding a small
 `.git` file that points to it. Histories kept where everyone's were before each person had their own
 (`~/.kuraa/repositories`) are moved over as their workspaces open, unless another Kuraa on the computer has them open
 ([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). A workspace made before 0.28 and not opened since keeps

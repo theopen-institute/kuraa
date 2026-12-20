@@ -5,7 +5,7 @@ area: process
 # 0237 · A release candidate fixed out of line
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0272](0272-every-release-from-its-candidate.md).
+> Changed by [0272](0272-every-release-from-its-candidate.md) and [0972](0972-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 Follows [0228](0228-against-a-main-that-moves.md) (a release is of a commit tested, and nothing

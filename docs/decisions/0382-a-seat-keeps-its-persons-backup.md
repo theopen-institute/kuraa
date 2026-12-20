@@ -6,7 +6,7 @@ changes: [0115, 0170]
 # 0382 · A seat keeps its person's backup
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0385](0385-a-seat-keeps-its-persons-devices.md), [0422](0422-the-personal-backup-a-persons-feature.md) and [0950](0950-who-uses-a-server-from-a-browser.md).
+> Changed by [0385](0385-a-seat-keeps-its-persons-devices.md), [0422](0422-the-personal-backup-a-persons-feature.md), [0950](0950-who-uses-a-server-from-a-browser.md) and [0972](0972-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 > Changes [0115](0115-a-personal-backup.md) (*A server keeps none*) for seats, which [0170](0170-signing-in-to-a-server-from-a-browser.md)

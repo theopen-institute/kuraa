@@ -34,6 +34,13 @@ export async function dataRefs(git: Repository): Promise<Record<string, string>>
   return refs;
 }
 
+/** Whose a device is (host-kit's DeviceWhose, 0978): its person's identity ID and name, and the paths asked they may change. */
+export interface DeviceWhose {
+  person: string;
+  name: string;
+  mayChange: string[];
+}
+
 /** What the peer layer gives the host's device data while it syncs: the channel, and what it knows of the devices. */
 export interface DataChannel {
   /** This device's key. */
@@ -44,6 +51,8 @@ export interface DataChannel {
   members: () => Promise<{ key: string; name: string }[]>;
   /** The signing key a device says it signs with (hex), or null if it has not said. */
   signerOf: (device: string) => Promise<string | null>;
+  /** Whose a device is, and which of `paths` its person may change (DeviceDataShelf.whose, 0978); null where no one's known. */
+  whose: (device: string, paths: readonly string[]) => Promise<DeviceWhose | null>;
   /** This device's data refs, or what it took of others', changed: tell the other devices. */
   announce: () => void;
   /** Send the connected devices a channel's message as it happens: to those with `path` open, or, with null, to every one. */

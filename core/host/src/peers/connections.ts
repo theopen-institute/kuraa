@@ -49,17 +49,39 @@ const LOCAL_RANGES = new Set(['private', 'uniqueLocal', 'linkLocal', 'loopback',
 /** Ranges no one is at: dialled never. */
 const NO_ONE = new Set(['unspecified', 'multicast', 'broadcast', 'reserved']);
 
+/** This computer's network interfaces, as node:os gives them. */
+type Interfaces = ReturnType<typeof networkInterfaces>;
+
 /**
- * Whether a device may dial an address a member's word gave (0243): any public address; one in a private or local
- * range (10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16, 127/8, fc00::/7, fe80::/10, ::1) only where this device
- * is on that network (an interface of its own is in it); never an address no one is at (0/8, multicast, reserved).
- * `interfaces`: this computer's (tests give others). The ranges as ipaddr.js names them (0340).
+ * Whether an address is this computer's own (0977): its loopback (127/8, ::1), or an address one of its interfaces has.
+ * `interfaces`: this computer's (tests give others).
  */
-export function mayDialHint(address: string, interfaces: ReturnType<typeof networkInterfaces> = networkInterfaces()): boolean {
+export function isThisComputer(address: string, interfaces: Interfaces = networkInterfaces()): boolean {
+  const ip = addressOf(address);
+  if (!ip) return false;
+  if (ip.range() === 'loopback') return true;
+  const said = ip.toNormalizedString();
+  return Object.values(interfaces).flat().some((i) => {
+    const own = i?.address ? addressOf(i.address) : null;
+    return !!own && own.kind() === ip.kind() && own.toNormalizedString() === said;
+  });
+}
+
+/**
+ * Whether a device may dial an address another device's word gave (0243): any public address; one in a private or
+ * local range (10/8, 172.16/12, 192.168/16, 100.64/10, 169.254/16, fc00::/7, fe80::/10) only where this device is on
+ * that network (an interface of its own is in it); never an address no one is at (0/8, multicast, reserved); and never
+ * this computer's own (its loopback, 127/8 and ::1, or an address of one of its interfaces: 0977) unless `thisComputer`
+ * (NodeOptions.dialThisComputer: tests, and a server and a device on one computer). `interfaces`: this computer's
+ * (tests give others). The ranges as ipaddr.js names them (0340).
+ */
+export function mayDialHint(address: string, o: { interfaces?: Interfaces; thisComputer?: boolean } = {}): boolean {
+  const interfaces = o.interfaces ?? networkInterfaces();
   const ip = addressOf(address);
   if (!ip) return false;
   const range = ip.range();
   if (NO_ONE.has(range)) return false;
+  if (isThisComputer(address, interfaces)) return !!o.thisComputer;
   if (!LOCAL_RANGES.has(range)) return true;
   return Object.values(interfaces).flat().some((i) => {
     if (!i?.cidr) return false;
@@ -95,6 +117,11 @@ export interface ConnectionsContext {
   isOut(key: string): boolean;
   /** Tests: whether this device can reach a device directly (NodeOptions.direct). */
   direct(key: string): boolean | undefined;
+  /**
+   * Whether a member's address for a device may be this computer's own (0977): where the node is told it may
+   * (NodeOptions.dialThisComputer), or where this computer named that address itself (NodeOptions.ownHints).
+   */
+  mayDialThisComputer(key: string, address: string): boolean;
   /** A connection whose other end proved its key: a link (nodeTransport.ts, connected). */
   connected(conn: SwarmConnection): void;
   log(m: string): void;
@@ -188,7 +215,8 @@ export class Connections {
 
   /**
    * Dial an address a member's word gave (its hello's servers, an invite link's): every device takes them, so one
-   * member could have them all dial what it names (0243). Only where `mayDialHint` lets it (a name looked up first),
+   * member could have them all dial what it names (0243). Only where `mayDialHint` lets it (a name looked up first;
+   * this computer's own address only where `mayDialThisComputer` says, 0977),
    * a few at a time, and at most so many a minute.
    */
   dialHint(key: string, address: string): void {
@@ -205,9 +233,11 @@ export class Connections {
     const at = parseAddress(address);
     if (!at) return;
     const found = isIP(at.host) ? [at.host] : (await lookup(at.host, { all: true }).catch(() => [])).map((r) => r.address);
-    const ip = found.find((a) => mayDialHint(a));
+    const thisComputer = this.ctx.mayDialThisComputer(key, address);
+    const ip = found.find((a) => mayDialHint(a, { thisComputer }));
     if (!ip) {
-      if (!this.hintsRefused.has(address)) this.ctx.log(`peers: not dialling ${address}, said to reach ${key.slice(0, 8)}…: ${found.length ? 'an address on a network this device is not on' : 'not found'}`);
+      const why = !found.length ? 'not found' : !thisComputer && found.some((a) => isThisComputer(a)) ? 'this computer\'s own address' : 'an address on a network this device is not on';
+      if (!this.hintsRefused.has(address)) this.ctx.log(`peers: not dialling ${address}, said to reach ${key.slice(0, 8)}…: ${why}`);
       this.hintsRefused.add(address);
       return;
     }

@@ -49,6 +49,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 147 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
+- [Running code](#running-code): 18 records
+- [Sync, history and backups](#sync-history-and-backups): 148 records, 3 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 168 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records
@@ -497,8 +500,8 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done; changed by [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) |
 | [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done; changed by [0842](0842-a-sessions-state-named-and-kept.md) |
 | [0045](0045-tools.md) | Tools: downloaded on demand, stored once per computer, used only where code runs | done |
-| [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done |
-| [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done |
+| [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
+| [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
 | [0081](0081-what-outputs-were-made-from.md) | What an output was made from | done |
 | [0092](0092-running-code-is-a-component.md) | Running code is a component | done |
 | [0320](0320-behind-the-code-components.md) | Whether a chunk is behind, the code component's | done; changed by [0322](0322-a-chunks-run-controls-the-code-components.md), [0842](0842-a-sessions-state-named-and-kept.md) |
@@ -507,6 +510,7 @@ Engines, environments and sandboxes, R sessions, chunks and their outputs, tools
 | [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
 | [0797](0797-what-runs-code-never-keeps-a-workspace-shut.md) | What runs code never keeps a workspace shut | done |
 | [0842](0842-a-sessions-state-named-and-kept.md) | A session's state named, and kept | done |
+| [0978](0978-whose-device-on-a-shelf.md) | Whose device on a shelf: a clearing counts where its person may change, a run shown as by them | done |
 
 ## Sync, history and backups
 
@@ -668,8 +672,9 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done |
 | [0966](0966-names-from-other-devices-taken-one-way.md) | Names from other devices taken one way everywhere | done |
 | [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
-| [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done |
+| [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done; changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
+| [0977](0977-this-computer-not-dialled-at-another-devices-word.md) | This computer not dialled at another device's word | done |
 
 ## Identity, keys and permissions
 
@@ -883,7 +888,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0849](0849-a-sealed-server-says-it-holds-your-work.md), [0850](0850-joining-through-the-workspaces-server.md), [0896](0896-behind-since-the-oldest-work-it-lacks.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0819](0819-a-start-held-whole-by-its-genesis.md), [0919](0919-the-reactions-in-one-place.md), [0932](0932-a-space-made-only-with-a-nonce.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
-| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md), [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0173](0173-each-person-their-own-storage-in-a-browser.md) | Each person their own storage in a browser, and shared computers | done |
 | [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) | A server follows its devices to a newer protocol, synced or not | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0284](0284-a-server-takes-every-release.md) | A server that updates itself takes every release | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md) |
@@ -933,7 +938,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0951](0951-a-newer-server-said-and-taken-from-the-app.md) | A newer server said, and taken, from the app | done |
 | [0952](0952-accounts-by-who-and-new-accounts.md) | Accounts said by who can make one, what each starts with apart, and a new computer always by email | done |
-| [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done |
+| [0973](0973-the-rest-of-the-audit-closed.md) | The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps | done; changed by [0978](0978-whose-device-on-a-shelf.md) |
 
 ## Components and the core
 
@@ -977,7 +982,7 @@ and [0586](0586-shapes.md).
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0305](0305-a-components-word-to-every-page.md) | A component's word to every page | done |
 | [0311](0311-small-moves-out-of-the-core.md) | Small moves out of the core | done |
-| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md) |
+| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done; changed by [0934](0934-device-data-signed-again-after-a-key-change.md), [0978](0978-whose-device-on-a-shelf.md) |
 | [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
 | [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
@@ -1116,7 +1121,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
 | [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md), [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done; changed by [0921](0921-a-network-sim.md) |
-| [0243](0243-the-audits-small-findings.md) | The audit's small findings, and what changed | done; changed by [0624](0624-the-device-apps-glue-said-once.md) |
+| [0243](0243-the-audits-small-findings.md) | The audit's small findings, and what changed | done; changed by [0624](0624-the-device-apps-glue-said-once.md), [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
 | [0261](0261-release-notes-written-before-releasing.md) | Release notes written before releasing | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
 | [0265](0265-the-host-under-bare-in-the-tests.md) | The host under Bare, in the tests | done |
@@ -1169,7 +1174,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0916](0916-the-removal-carries-the-secret.md), [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md), [0966](0966-names-from-other-devices-taken-one-way.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0906](0906-callout-kinds-components-add.md) |
-| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md), [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |

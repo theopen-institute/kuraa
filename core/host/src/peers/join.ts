@@ -59,6 +59,11 @@ export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   serveDht?: boolean;
   /** A server's web side (0268): where its pages published are, said to the members once it is in. */
   webOrigin?: string;
+  /**
+   * Dial this computer's own addresses where another device's word names them (NodeOptions.dialThisComputer, 0977):
+   * tests, and a server and a device on one computer. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
   /** How long to look for a device to let this one in. Default 2 minutes. */
   timeoutMs?: number;
   log?: (m: string) => void;
@@ -170,7 +175,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -533,6 +538,16 @@ export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<Devi
   lan?: boolean;
   maxFetchBytes?: number;
   /**
+   * Dial this computer's own addresses where another device's word names them (NodeOptions.dialThisComputer, 0977):
+   * tests, and a server and a device on one computer. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
+  /**
+   * `from` is a device on this computer, its `tcp` this computer's own word (0170: a server device's copy from the
+   * server it is on): dialled even at this computer's own address (NodeOptions.ownHints, 0977).
+   */
+  fromHere?: boolean;
+  /**
    * How long to wait for the device copied from to let this one in. Default 2 minutes. Only the wait: once let in,
    * the copy has its 2 minutes from the start to fetch (COPY_MS), however short this (0445: shortened where a backup
    * is there to fall back on).
@@ -583,6 +598,8 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
     ...(o.branchesSealedOnly ? { branchesSealedOnly: true } : {}),
+    ...(o.dialThisComputer ? { dialThisComputer: true } : {}),
+    ...(o.fromHere && o.from.tcp && !o.servers ? { ownHints: [`${o.from.key}@${o.from.tcp}`] } : {}),
     ...deviceFor(o, o.keys),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
     ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}),

@@ -41,6 +41,7 @@ import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
+import { mayChange as mayChangeAt } from './gate.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -101,6 +102,11 @@ export interface PeerOptions {
   publicAddress?: string;
   /** A server's: its DHT node on this port, for members to start from (with publicAddress). */
   dhtPort?: number;
+  /**
+   * Dial this computer's own addresses where another device's word names them (NodeOptions.dialThisComputer, 0977):
+   * tests, and a server and a device on one computer. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */
   webOrigin?: string;
   /** false: never serve the public DHT. */
@@ -432,6 +438,7 @@ export class Peers {
       publicAddress: opts.publicAddress,
       dhtPort: opts.dhtPort,
       serveDht: opts.serveDht,
+      ...(opts.dialThisComputer ? { dialThisComputer: true } : {}),
       webOrigin: opts.webOrigin,
       direct: opts.direct,
       tunnelAfterMs: opts.tunnelAfterMs,
@@ -554,6 +561,15 @@ export class Peers {
       signing: () => this.node.signingKey(),
       members: () => identity.members(),
       signerOf: (key) => identity.signingKeyOf(key),
+      // Whose a device is by the records of its key, and what its person may change as every device's gate judges it
+      // (0978): what a device's data asks of the others counts only where its person may.
+      whose: async (device, paths) => {
+        const person = await identity.personOf(device);
+        if (!person) return null;
+        const { policy } = await this.node.policy();
+        const mayChange = paths.filter((p) => !policy.founded || mayChangeAt(policy, person.key, p, this.host.spaceOf(p)));
+        return { person: person.key, name: person.name, mayChange };
+      },
       announce: () => this.announce(DATA_ANNOUNCE_MS),
       // As it happens (0062): about a document, to the devices with it open; anything else, to every one.
       // None to a server of a sealed workspace, which reads no shelf (0757).

@@ -104,6 +104,11 @@ export interface ServerOptions {
   serveDht?: boolean;
   bootstrap?: PeerOptions['bootstrap'];
   relays?: string[];
+  /**
+   * Dial this computer's own addresses where a member's word names them (PeerOptions.dialThisComputer, 0977): tests,
+   * and servers and devices on one computer that reach each other so. Its server devices too. Refused otherwise.
+   */
+  dialThisComputer?: boolean;
   log?: (m: string) => void;
   /** How long it keeps its copy of a workspace it was taken out of, in days (0121: a week by default). */
   keepRemovedDays?: number;
@@ -274,6 +279,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     webOrigin: webAt,
     bootstrap: o.bootstrap,
     relays: o.relays,
+    dialThisComputer: o.dialThisComputer,
     // Each member device said as it connects and goes: a server's log is how whoever runs it sees it working.
     sayConnections: true,
   }).filter(([, v]) => v !== undefined));
@@ -455,7 +461,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       const name = w.name ?? w.domain;
       // What it sets for the people using it (0699): for every server device here (0950), and its accounts' people's apps.
       forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => given?.changed(), reportsAt });
-      serverDevices = new ServerDevices({ data, server: hub.hub.nodes, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
+      serverDevices = new ServerDevices({ data, server: hub.hub.nodes, ...(o.runCode ? { runCode: o.runCode } : {}), staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays, ...(o.dialThisComputer ? { dialThisComputer: true } : {}) }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, ...(w.deviceMemory ? { deviceMemory: w.deviceMemory } : {}),
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         // With what its owner sets for the people using it (0699, 0950), laid over their settings there.
         here: async (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person), ...(forPeople ? { sets: await forPeople.forYou() } : {}) }),

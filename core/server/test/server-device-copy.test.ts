@@ -222,7 +222,8 @@ describe('a server device (0170)', () => {
     // to it names the DHT node from the first (to a device it does not yet know, only later).
     const signing = crypto.keyPair();
     const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'), ada.name, { box: newBoxKeys().publicKey.toString('hex') });
-    const adaServerDevice = await serverDevice('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
+    // The server on this computer: its DHT node, at `localhost`, started from only where the device may dial it (0977).
+    const adaServerDevice = await serverDevice('ada', { vouched, signing, dialThisComputer: true }, { deviceKey: crypto.keyPair() });
     const src = await s.hub.hub.nodes.source((await s.hub.hub.nodes.workspacesOf(ada.id))[0]!.workspace);
     const first = await adaServerDevice.hub.joining.copyFrom(src!);
     expect(readFileSync(join(first.path, 'later.md'), 'utf8')).toBe('# Later\n');

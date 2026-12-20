@@ -66,8 +66,9 @@ runs in a container (privileged, as it makes networks): on a Mac in Podman's mac
 
 `node dev/netsim/netsim.mjs [scenario...]` (`--list` names them; `--keep` leaves the last running to look at). It sends
 the checkout as it is into the container, whose volume keeps the Linux dependencies between runs, and writes
-`test-results/netsim/report.md` and each scenario's logs. Development's page in the wiki says how to set up the
-machine.
+`test-results/netsim/report.md` and each scenario's logs. On a Mac the run has a Podman machine of its own (`netsim`),
+made, started and removed when the run ends, however it ends, as its disk grew to some 12 GB in a day; the image and
+the volume go with it, so a run makes them afresh, and `--keep-machine` leaves it for the next.
 
 ## What it found first (2026-12-19)
 

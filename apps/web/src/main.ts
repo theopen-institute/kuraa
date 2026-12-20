@@ -22,6 +22,8 @@ const { shell, overrides, defaults: given } = await resolveShell();
 // Someone added to a device several people use (0402), or the device signed out: no name taken from the computer (its
 // git identity, a link's): the welcome asks who it is, and offers those kept here.
 const defaults = personHere() ? {} : given;
+// The page's code read and run, the first step of its start that it times itself (0966).
+performance.mark('kuraa:start:scripts');
 // Their manifests with them (0403), for the parts started before the host has said (the editor's: 0423 step 4); and the
 // formats', whose own points the page gathers the contributions to (0906).
 mountApp(document.getElementById('root')!, { types: standardTypes, formats: standardPages, features, manifests: [...standardManifests, ...standardFormatManifests], blocks: standardBlocks, shell, overrides, defaults });

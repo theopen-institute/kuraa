@@ -51,9 +51,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 165 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 59 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records
 - [How Kuraa is made](#how-kuraa-is-made): 58 records
-- [Open](#open): 58 records proposed, decided or in progress
+- [Open](#open): 59 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -917,7 +917,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 | [0838](0838-the-program-an-app-the-server-a-package.md) | The program an app, the server a package | done |
 | [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0937](0937-a-testers-seventh-round.md) |
-| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
+| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) |
 | [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) | A server taken out joins again as a new device | done |
 | [0947](0947-a-servers-settings-saved-as-changed.md) | A server's settings saved as they are changed | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md), [0951](0951-a-newer-server-said-and-taken-from-the-app.md) |
 | [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
@@ -1054,7 +1054,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md) |
 | [0391](0391-the-platform-for-the-host.md) | The platform for the host: notifications, Shortcuts, search, a key store | done; changed by [0651](0651-sync-noticed-again-once-back-online.md), [0666](0666-the-light-says-how-it-syncs.md) |
 | [0398](0398-edit-undo-in-the-menu-bar.md) | Edit › Undo in the menu bar | done; changed by [0405](0405-a-theme-saved-as-it-changes.md) |
-| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
+| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress; changed by [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) |
 | [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) | Memory let go of when it runs short; large files fetched on demand wait for libgit2 | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done; changed by [0864](0864-repositories-let-go-of-are-collected.md) |
@@ -1079,6 +1079,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done; changed by [0953](0953-a-testers-reports-of-20-december.md) |
 | [0943](0943-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done |
 | [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) | Looking for updates can be turned off, and Kuraa's source is linked | done |
+| [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
 
 ## How Kuraa is made
 
@@ -1174,7 +1175,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0780](0780-a-testers-third-round-small-faults.md) |
-| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
+| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress; changed by [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) |
 | [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0770](0770-no-settings-in-the-workspace-menu.md) |
@@ -1204,9 +1205,10 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) |
-| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
+| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress; changed by [0931](0931-three-holes-in-the-policys-reading-mended.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md) |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |

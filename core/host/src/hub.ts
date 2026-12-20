@@ -45,6 +45,7 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
+import { startLine } from './startTimeline.js';
 import { openingTurns, type OpeningTurns } from './openingTurns.js';
 import { redeemed } from './pairing-routes.js';
 import { localUrl, sameToken, send } from './http-core.js';
@@ -706,6 +707,8 @@ export class Hub implements HubServed, HubParts {
     this.address = this.server.address() as AddressInfo;
     const listed = this.table.entries().length;
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
+    const serving = startLine('the hub serving');
+    if (serving) this.log(serving);
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
@@ -859,6 +862,8 @@ export class Hub implements HubServed, HubParts {
   private get shownFile(): string {
     return join(dirname(this.registry), '.kuraa-shown-workspace');
   }
+  /** Whether the first workspace's opening has been said in the start's timeline (0966). */
+  private firstOpenSaid = false;
   /** The workspace a page showed last (its file list asked for), as written in shownFile. */
   private shownLast: string | null = null;
 
@@ -1016,6 +1021,12 @@ export class Hub implements HubServed, HubParts {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
+      // The first to open as the app starts (0741: the one shown), in its start's timeline (0966).
+      if (!this.firstOpenSaid) {
+        this.firstOpenSaid = true;
+        const first = startLine('the first workspace open');
+        if (first) this.log(`[${e.id}] ${first}`);
+      }
       // Its meeting place (0828), where it syncs: waited at from now.
       if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).

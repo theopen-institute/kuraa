@@ -23,7 +23,7 @@ import { mkdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
@@ -62,6 +62,13 @@ const logFile = keepConsole({
   ...(env.KURAA_APP_DIR ? { file: join(env.KURAA_APP_DIR, 'host.log') } : {}),
   ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
 });
+
+// How its start went (0966): when the app began, as it says, and how long after the host's code had been read.
+appBegan(env.KURAA_APP_STARTED);
+{
+  const read = startLine('the host’s code read');
+  if (read) console.log(read);
+}
 
 /**
  * The device's hubs, with what they share (deviceEntry.ts): what the device saves (0389), its memory (0401), and what

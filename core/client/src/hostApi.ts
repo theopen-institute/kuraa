@@ -202,6 +202,8 @@ export class HostApi {
   }
 
   workspace() { return this.call(WORKSPACE.info); }
+  /** How the page's start went, for the host's log (0966): its steps in milliseconds from `origin`, when it began to load. */
+  async started(origin: number, marks: Record<string, number>) { await this.call(WORKSPACE.started, { body: { origin, marks } }); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.call(WORKSPACE.rename, { body: { name, by } })).name;

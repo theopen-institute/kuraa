@@ -80,6 +80,10 @@ pub(crate) fn start_host(app: &AppHandle, again: bool) -> Result<(), String> {
     if let Some(logs) = code::logs_folder() {
         env.push(("KURAA_LOGS", logs.to_string_lossy().into_owned()));
     }
+    // When the app began (0966), for the host's log of how long its start took: not of a host started again later.
+    if let (false, Some(began)) = (again, BEGAN.get().filter(|b| **b > 0)) {
+        env.push(("KURAA_APP_STARTED", began.to_string()));
+    }
     let on_event = {
         let app = app.clone();
         move |event: &str, message: &serde_json::Value| {
@@ -547,8 +551,13 @@ fn instance_name(identifier: &str, data: Option<&std::path::Path>) -> String {
     format!("{identifier}.data{hash:016x}")
 }
 
+/// When the app began (0966), in milliseconds: as `run` starts, the first of its own code. Told to its host
+/// (KURAA_APP_STARTED), which says in its log how long after it each step of the start came.
+static BEGAN: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
+
 /// The desktop app: its window, its hub in the Node it carries, its menus and updates.
 pub fn run() {
+    let _ = BEGAN.set(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0));
     // Tests run the app out of sight: its windows never shown, and on a Mac out of the Dock, never coming to the front.
     let hidden = std::env::var("KURAA_HIDDEN_WINDOWS").is_ok_and(|v| v == "1");
     let shell = Shell::new(hidden);

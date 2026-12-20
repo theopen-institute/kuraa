@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 422 left for later, in 353 records.
+300 not decided and 428 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2535,6 +2535,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
+
+### [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) A start timed in the log, and the iPhone's host started as the app begins
+
+*Not decided* ([Not decided](0966-a-start-timed-and-the-iphones-host-started-first.md#not-decided)):
+
+- Whether the page keeps its last file list and tabs to draw before the host answers.
+
+*Later* ([Later](0966-a-start-timed-and-the-iphones-host-started-first.md#later)):
+
+- Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
+- The document's text asked for at once: it waits for the file list (its type) and for the host to say which features are on, or 3 s, before it is asked for at all.
+- The work that starts beside the first screen held back until it is answered: your settings' workspace, the other workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s).
+- What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
+- The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
+- The page before its code has run: its HTML is empty, so it is blank in the system's colours until then; a static outline in the person's own colours.
 
 ## How Kuraa is made
 

@@ -160,6 +160,18 @@ writeFileSync(join(icons, 'Contents.json'), JSON.stringify({
   info: { author: 'xcode', version: 1 },
 }, null, 2));
 writeFileSync(join(catalog, 'Contents.json'), JSON.stringify({ info: { author: 'xcode', version: 1 } }, null, 2));
+// The launch screen's background (0966): the colours the app's first page has (apps/tauri/ios/pages/starting.html) and
+// Kuraa's own page after it, light and dark, so the app does not start white or black and then change. The web view
+// is given it too, until its first page is drawn (KuraaPlugin.swift).
+const launchColour = (hex) => ({ 'color-space': 'srgb', components: { red: `0x${hex.slice(0, 2)}`, green: `0x${hex.slice(2, 4)}`, blue: `0x${hex.slice(4, 6)}`, alpha: '1.000' } });
+mkdirSync(join(catalog, 'LaunchBackground.colorset'), { recursive: true });
+writeFileSync(join(catalog, 'LaunchBackground.colorset/Contents.json'), JSON.stringify({
+  colors: [
+    { idiom: 'universal', color: launchColour('FBFAF8') },
+    { idiom: 'universal', appearances: [{ appearance: 'luminosity', value: 'dark' }], color: launchColour('171716') },
+  ],
+  info: { author: 'xcode', version: 1 },
+}, null, 2));
 const frameworks = join(OUT, 'Frameworks');
 rmSync(frameworks, { recursive: true, force: true });
 cpSync(join(ios, 'addons'), frameworks, { recursive: true });
@@ -317,7 +329,7 @@ const project = [
   '        CFBundleDisplayName: Kuraa',
   '        CFBundleShortVersionString: $(MARKETING_VERSION)',
   '        CFBundleVersion: $(CURRENT_PROJECT_VERSION)',
-  '        UILaunchScreen: {}',
+  '        UILaunchScreen: { UIColorName: LaunchBackground }',
   '        # One window, on the scene lifecycle, as UIKit is to require (Tauri\'s tao takes it where this asks for it).',
   '        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }',
   '        # Every way round on an iPad, as its multitasking asks.',

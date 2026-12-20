@@ -79,6 +79,7 @@ import { usePeopleSignedIn } from './peopleSignedIn.js';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import type SettingsWindowView from './SettingsWindow.vue';
 import { later } from './later.js';
+import { tellStart } from './startMarks.js';
 // Settings on their own, the first time the welcome: with the page, the first thing it may show.
 import SettingsDialog from './SettingsDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, waitingWords } from './navigation.js';
@@ -164,6 +165,8 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+// How the page's start went, told to the workspace's host once (0966).
+tellStart(() => (ready.value ? api.value : null));
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the

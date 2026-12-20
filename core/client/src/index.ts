@@ -11,6 +11,7 @@ import { trackLastInput } from './focusRing.js';
 import { trackScrollBars } from './scrollBars.js';
 import type { AppProps } from './types.js';
 import { keepPageConsole } from './pageConsole.js';
+import { startMark } from './startMarks.js';
 
 export { App };
 export type { AppProps };
@@ -41,6 +42,7 @@ export function mountApp(element: HTMLElement, props: AppProps): () => void {
   // components' parts read too, through feature-ui's useForHost, in whatever app they mount (0524).
   app.use(VueQueryPlugin, { queryClient: pageQueryClient() });
   app.mount(element);
+  startMark('mounted');
   // The page fitted above the on-screen keyboard (0314).
   const stopKeyboard = keyboardFit(element.ownerDocument.defaultView ?? window);
   // Files dropped where nothing takes them refused, not opened in place of the app (0447).

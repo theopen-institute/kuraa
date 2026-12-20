@@ -10,6 +10,7 @@ import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
+import { startMark } from './startMarks.js';
 
 /**
  * The window's shared state (0635) gives the rest: the host, whether the workspace is open and whether your settings are
@@ -72,6 +73,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         const before = new Set(files.value.map((f) => f.path));
         state.workspace.value = ws;
         files.value = tree.files;
+        startMark('files');
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
         state.error.value = null;

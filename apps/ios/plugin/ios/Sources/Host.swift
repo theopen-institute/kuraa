@@ -95,6 +95,22 @@ final class KuraaHost {
 
   private init() {}
 
+  /** How long ago the app began, in milliseconds, for the app's own log. */
+  nonisolated static var sinceAppBegan: Int64 { Int64(Date().timeIntervalSince1970 * 1000) - appBegan }
+
+  /**
+   * When the app's process began (0966), in milliseconds since 1970, as the system kept it: before any of the app's
+   * code ran, so what loading the app itself took is counted. 0 where the system does not say.
+   */
+  nonisolated static let appBegan: Int64 = {
+    var info = kinfo_proc()
+    var size = MemoryLayout<kinfo_proc>.stride
+    var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+    guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0 else { return 0 }
+    let at = info.kp_proc.p_starttime
+    return Int64(at.tv_sec) * 1000 + Int64(at.tv_usec) / 1000
+  }()
+
   private func say(_ said: Said) {
     last = said
     onSaid?(said)
@@ -144,6 +160,8 @@ final class KuraaHost {
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
         // What the app offers its host of the platform (0391): the host takes those its side has, and asks them here.
         "KURAA_PLATFORM=\(PlatformServices.reportJson)",
+        // When the app began (0966): the host says in its log how long after it each step of its start came.
+        "KURAA_APP_STARTED=\(Self.appBegan)",
       ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
         + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
@@ -154,7 +172,7 @@ final class KuraaHost {
       if CommandLine.arguments.contains(where: { $0.hasPrefix("KURAA_BENCH=") }) {
         UIApplication.shared.isIdleTimerDisabled = true
       }
-      appLog.info("host starting: \(Memory.said, privacy: .public)")
+      appLog.info("host starting, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
       Task { await listen(ipc) }
       // What the device says of its power and network (0389): the host told at once, then as it changes, and makes
       // its budget from it (what it does on its own, paced).
@@ -256,7 +274,7 @@ final class KuraaHost {
       pagePorts = Set(pages.compactMap { URL(string: $0)?.port })
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
-      appLog.info("host serving in \(took) ms: \(Memory.said, privacy: .public)")
+      appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
       guard let page = URL(string: "\(url)/?token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)
       say(.served(page: page, renders: renders))

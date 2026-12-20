@@ -53,7 +53,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -97,6 +97,12 @@ function tell(message: object): void {
 const logFile = keepConsole({ file: join(process.env.KURAA_LOGS || join(DATA, 'logs'), 'kuraa.log') });
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
+// How its start went (0966): when the app began, as it says, and how long after the host's code had been read.
+appBegan(process.env.KURAA_APP_STARTED);
+{
+  const read = startLine('the host’s code read');
+  if (read) console.log(`[desktop] ${read}`);
+}
 
 // --format and --feature are taken and do nothing (0201): every format and feature the host has is on.
 for (const flag of ['format', 'feature'] as const) if (list(flags[flag])) console.log(`[desktop] --${flag} no longer turns anything off: every one the host has is on`);

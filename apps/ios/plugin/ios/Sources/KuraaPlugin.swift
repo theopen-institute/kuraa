@@ -29,6 +29,11 @@ class KuraaPlugin: Plugin {
   /** The render page (0300), a web view of the plugin's own under Tauri's. */
   private var renders: WKWebView?
   private let rendersDelegate = RenderPageDelegate()
+  /** The render page to load once the app's own page has (0966), and what watches for that. */
+  private var rendersDue: URL?
+  private var rendersWaiting: NSKeyValueObservation?
+  /** How long the render page waits for the app's own page to load, at most, in seconds. */
+  private static let rendersWaitS: TimeInterval = 5
   /** The host's page, as it last said (each start of the host a new address): the one page answered. */
   private var page: URL?
   /** What the app tells the page (the device's facts as they change, a notification clicked, links waiting). */
@@ -68,11 +73,25 @@ class KuraaPlugin: Plugin {
       // Told to the host (0401), which lets go of what it can make again: iOS ends an app that keeps too much.
       MainActor.assumeIsolated { KuraaHost.shared.memoryShort() }
     })
+    // The host started now (0966), as the app begins, so that it reads its code and opens its workspaces while
+    // UIKit and the web view start, in place of after them (load(webview:) started it, and still does where this did
+    // not). What it says before the web view is there is kept for it (KuraaHost.onSaid). Not when launched to measure
+    // (KURAA_BENCH), which asks the running app to keep the screen on.
+    if Thread.isMainThread, !CommandLine.arguments.contains(where: { $0.hasPrefix("KURAA_BENCH=") }) {
+      MainActor.assumeIsolated { KuraaHost.shared.start() }
+    }
   }
 
   /** Tauri's web view for the app's window: set as the Swift app's Page was, and the host started. */
   @objc override func load(webview: WKWebView) {
     view = webview
+    appLog.info("web view made, \(KuraaHost.sinceAppBegan) ms after the app began")
+    // The launch screen's colour under it until its first page is drawn (0966), in place of a web view's white.
+    if let colour = UIColor(named: "LaunchBackground") {
+      webview.isOpaque = false
+      webview.backgroundColor = colour
+      webview.scrollView.backgroundColor = colour
+    }
     webview.allowsBackForwardNavigationGestures = false
     // A long press on a link is the page's (0342: its menu, or a word selected in the text), not Safari's preview of
     // where the link goes, which opened over it, in competition.
@@ -120,8 +139,8 @@ class KuraaPlugin: Plugin {
     switch said {
     case .served(let page, let renderPage):
       self.page = page
-      showRenderPage(renderPage, beside: view)
       view.load(URLRequest(url: page))
+      showRenderPageLater(renderPage, beside: view)
       #if DEBUG
       tryScript(in: view)
       #endif
@@ -192,10 +211,30 @@ class KuraaPlugin: Plugin {
   }
 
   /**
+   * The render page once the app's own page has loaded (0966), or after a while: a second web view and its process
+   * started beside the first took from it as the app started, and nothing renders before there is a page to ask.
+   */
+  private func showRenderPageLater(_ url: URL, beside view: WKWebView) {
+    rendersDue = url
+    let show: @MainActor () -> Void = { [weak self, weak view] in
+      // Once, and only this start's: a host started again says its render page anew.
+      guard let self, let view, self.rendersDue == url else { return }
+      self.rendersDue = nil
+      self.rendersWaiting = nil
+      self.showRenderPage(url, beside: view)
+    }
+    rendersWaiting = view.observe(\.isLoading, options: [.new]) { _, change in
+      if change.newValue == false { DispatchQueue.main.async { MainActor.assumeIsolated(show) } }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.rendersWaitS) { MainActor.assumeIsolated(show) }
+  }
+
+  /**
    * The render page (0300): under Tauri's web view, never seen, never touched (a point's size, as WebKit runs a page it
    * does not lay out less readily), kept running while the app is in front, and loaded again if iOS ends its process.
    */
   private func showRenderPage(_ url: URL, beside view: WKWebView) {
+    appLog.info("render page asked for, \(KuraaHost.sinceAppBegan) ms after the app began")
     renders?.removeFromSuperview()
     let configuration = WKWebViewConfiguration()
     // Not throttled for being out of sight: it is where renders run.

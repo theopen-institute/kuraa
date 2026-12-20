@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 418 left for later, in 352 records.
+298 not decided and 418 left for later, in 352 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 95
-- [Identity, keys and permissions](#identity-keys-and-permissions): 86
+- [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
@@ -1867,7 +1867,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0830-your-servers-carry-your-settings-sealed.md#not-decided)):
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
-- A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
 
 ### [0836](0836-pairing-failures-say-what-was-seen.md) Pairing that failed says what it saw of the network
 

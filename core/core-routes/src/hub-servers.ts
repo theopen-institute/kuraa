@@ -19,6 +19,12 @@ export interface YourServer {
   account?: boolean;
 }
 
+/** A server that carries your settings, sealed (0830), and is not on your list (0963): removed before, or never paired here. */
+export interface CarryingServer {
+  key: string;
+  name: string;
+}
+
 /** One of the hub's workspaces as a server of yours sees it (0718): it holds it, or you may add it, or why not. */
 export interface ServerWorkspace {
   id: string;
@@ -204,8 +210,11 @@ const FOR_PEOPLE = wire<{ forPeople: YourServerForPeople }>();
 const GIVEN = wire<{ given: YourServerGiven[] }>();
 
 export const HUB_SERVERS = {
-  /** The servers paired with you (0442); in a browser signed in to a server (0539), none, and what it may know of them (`serverDevice`). */
-  list: coreRoute({ method: 'GET', path: '/hub/api/servers', reply: wire<{ servers: YourServer[] | null; serverDevice?: DeviceServers }>() }),
+  /**
+   * The servers paired with you (0442); in a browser signed in to a server (0539), none, and what it may know of them
+   * (`serverDevice`). `carrying`: servers not on the list that still carry your settings, sealed (0963), where any do.
+   */
+  list: coreRoute({ method: 'GET', path: '/hub/api/servers', reply: wire<{ servers: YourServer[] | null; serverDevice?: DeviceServers; carrying?: CarryingServer[] }>() }),
   /** A server paired by the words it shows (kuraa server pair, 201). */
   pair: coreRoute({ method: 'POST', path: '/hub/api/servers/pair', body: wire<{ code: string }>(), reply: wire<{ server: YourServer }>() }),
   /** Each of the hub's workspaces as a server of yours sees it (0718): which it holds, and which you may add it to. */
@@ -216,8 +225,13 @@ export const HUB_SERVERS = {
   set: coreRoute({ method: 'PATCH', path: '/hub/api/servers/:key', params: SERVER, body: wire<{ newWorkspaces?: boolean }>(), reply: wire<{ server: YourServer }>() }),
   /** Your server device there opened by this device, for a while, without a browser (0073, step 4b): until when (ms). */
   open: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/open', params: SERVER, reply: wire<{ until: number }>() }),
-  /** Removed from your servers, and you taken off it there where it was reached (`left`; 0456: its owner too). */
+  /**
+   * Removed from your servers, and you taken off it there where it was reached (`left`; 0456: its owner too); taken out
+   * of your settings, which it carried (0963).
+   */
   remove: coreRoute({ method: 'DELETE', path: '/hub/api/servers/:key', params: SERVER, reply: wire<{ left: boolean }>() }),
+  /** A server not on your list taken out of your settings (0963), which it carried, sealed: it lets go of its copy. */
+  stopCarrying: coreRoute({ method: 'DELETE', path: '/hub/api/servers/:key/carries', params: SERVER, reply: OK }),
   /** Its owner and admins (0451), asked of it, or as it said them within the minute (0528) unless `fresh`. */
   people: coreRoute({ method: 'GET', path: '/hub/api/servers/:key/people', params: SERVER, query: wire<{ fresh?: '1' }>(), reply: wire<YourServerPeople>() }),
   /** Whether it is reached (0520), asked of it: up to 15 seconds. */

@@ -19,6 +19,13 @@ export interface ServerPartOptions {
    * server is not lost at once. A server whose key the owner blocked keeps nothing.
    */
   keepRemovedMs?: number;
+  /**
+   * Whether a workspace (its own id) is someone's settings' store, carried sealed (0830): taken out, its copy goes as
+   * soon as it hears, as its person's devices hold it whole (0963); and `letGoOf` told.
+   */
+  settingsStore?: (workspace: string) => boolean;
+  /** A settings' store taken out of, its copy let go of (0963): no longer kept as its person's. */
+  letGoOf?: (workspace: string) => Promise<void>;
 }
 
 /** Where its start moves a folder it cannot tell for a workspace of its own (0832), beside its workspaces. */
@@ -419,21 +426,24 @@ export class ServerPart implements ServerRole {
         }
         continue;
       }
-      if (out === 'removed' && !removedAt) {
+      // Someone's settings, taken out (0963): their devices hold them whole, and they took it out to have it go.
+      const settings = out === 'removed' && this.o.settingsStore ? await this.workspaceOf(e).then((w) => (w && this.o.settingsStore!(w) ? w : null)) : null;
+      if (out === 'removed' && !removedAt && !settings) {
         this.removals.set(e.id, { at: new Date(now).toISOString(), added: e.added });
         changed = true;
         this.hub.log(`[${e.id}] taken out of ${e.name} by its owner: its copy here goes on ${new Date(now + keep).toISOString().slice(0, 10)}, unless it is in again by then`);
         continue;
       }
       // Blocked: at once. Taken out: once kept long enough, and still out (looked at again just now).
-      if (out === 'blocked' || (removedAt && now - Date.parse(removedAt) >= keep)) {
+      if (out === 'blocked' || settings || (removedAt && now - Date.parse(removedAt) >= keep)) {
         const workspace = await this.workspaceOf(e);
         await this.hub.remove(e.id);
         await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
         // Its device key there too (0933): that device is out, refused by every member before its hello; invited back, it
         // joins as a new one.
         if (workspace) await this.hub.forgetDeviceKey(workspace).catch((err: Error) => this.hub.log(`[${e.id}] could not let go of its device key: ${err.message}`));
-        this.hub.log(`[${e.id}] ${out === 'blocked' ? 'its key blocked in' : 'taken out of'} ${e.name} by its owner: its copy here deleted`);
+        if (settings) await this.o.letGoOf?.(settings).catch((err: Error) => this.hub.log(`[${e.id}] could not stop keeping it as someone's settings: ${err.message}`));
+        this.hub.log(`[${e.id}] ${out === 'blocked' ? 'its key blocked in' : settings ? 'someone’s settings, taken out of' : 'taken out of'} ${e.name} by its owner: its copy here deleted`);
         if (this.removals.delete(e.id)) changed = true;
       }
     }

@@ -580,10 +580,13 @@ const yoursRoutes: HubRoute[] = [
  * A server device's page (0539) is told what it may know of them, and does nothing with them.
  */
 const serverRoutes: HubRoute[] = [
-  served(HUB_SERVERS.list, 'yours', async ({ hub, parts, res }) => {
+  served(HUB_SERVERS.list, 'yours', async ({ hub, parts, own, res }) => {
     if (hub.profile.isServerDevice) return { servers: null, serverDevice: await parts.giving.deviceServers() };
     const servers = await parts.giving.yourServers();
-    return servers ? { servers } : refused(res, 404, NOT_KEPT);
+    if (!servers) return refused(res, 404, NOT_KEPT);
+    // Still carrying your settings, off your list (0963): said where any do.
+    const carrying = (await own.servers()?.carrying().catch(() => [])) ?? [];
+    return carrying.length ? { servers, carrying } : { servers };
   }),
   served(HUB_SERVERS.pair, 'owner', async (c) => {
     const servers = serversOr404(c);
@@ -614,6 +617,12 @@ const serverRoutes: HubRoute[] = [
   served(HUB_SERVERS.remove, 'owner', async (c) => {
     const servers = serversOr404(c);
     return servers ? servers.remove(c.params.key) : SENT;
+  }),
+  served(HUB_SERVERS.stopCarrying, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return SENT;
+    await servers.stopCarrying(c.params.key, { asked: true });
+    return { ok: true as const };
   }),
   // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
   served(HUB_SERVERS.people, 'owner', async (c) => {

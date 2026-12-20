@@ -36,6 +36,11 @@ describe('an address, as pasted (0788)', () => {
   it('takes https, ssh, git’s own and file addresses; refuses anything else, saying what one looks like', () => {
     for (const a of ['https://github.com/ada/notes', ' https://gitlab.com/ada/notes.git ', 'git@github.com:ada/notes.git', 'ssh://git@example.org/ada/notes', 'file:///tmp/notes']) expect(repositoryAddress(a)).toBe(a.trim());
     for (const a of ['', 'notes', 'github.com/ada/notes', 'https://github.com', 'ftp://example.org/notes']) expect(() => repositoryAddress(a)).toThrow(/address of a git repository|not a git repository’s address/);
+    // Security audit 2026-12-20, I-1 (0968): none that could be read two ways (git goes to evil.example).
+    for (const a of ['https://evil.example?@github.com/x/y.git', 'https://evil.example#@github.com/x/y.git', 'https://evil.example\\@github.com/x/y.git', 'ssh://evil.example?@github.com/x/y.git']) {
+      expect(() => repositoryAddress(a)).toThrow(/not a git repository’s address/);
+    }
+    expect(repositoryAddress('https://ada@github.com/ada/notes.git')).toBe('https://ada@github.com/ada/notes.git');
   });
 
   it('names the copy after the repository, and takes main, else master, else the only branch', () => {

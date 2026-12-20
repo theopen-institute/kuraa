@@ -945,9 +945,15 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
   });
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {
-    const login = { username: 'oauth2', password: 'tok' };
+    const login = { username: 'oauth2', password: 'tok', protocol: 'https' as const, host: 'github.com' };
     expect(credentialFor('https://github.com/ada/notes.git', login)).toEqual({ type: 'Plain', username: 'oauth2', password: 'tok' });
+    expect(credentialFor('https://GitHub.com:443/ada/notes.git', login)).toEqual({ type: 'Plain', username: 'oauth2', password: 'tok' });
     expect(credentialFor('/srv/git/notes.git', login)).toBeUndefined();
+    // Security audit 2026-12-20, I-1 (0968): only where libgit2 connects to the site the token is for. An address
+    // rewritten to another (insteadOf), one read two ways, or the same host over http: nothing.
+    for (const elsewhere of ['https://evil.example/ada/notes.git', 'https://evil.example?@github.com/ada/notes.git', 'https://evil.example#@github.com/ada/notes.git', 'https://evil.example\\@github.com/ada/notes.git', 'http://github.com/ada/notes.git', 'https://github.com.evil.example/ada/notes.git']) {
+      expect(credentialFor(elsewhere, login)).toBeUndefined();
+    }
   });
 
   it('offers a remote over SSH the agent or the person\'s key, and nothing over https', () => {

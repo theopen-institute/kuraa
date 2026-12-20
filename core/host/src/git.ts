@@ -1,8 +1,7 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
 import { hashing } from './base/crypto.js';
-import { runProgramSync, startProgram, type Program } from './programs.js';
+import { programPath, runProgramSync, startProgram, type Program } from './programs.js';
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
 
 export interface GitResult { stdout: string; stderr: string; code: number; /** stdout as bytes (a blob may not be text). */ bytes: Buffer }
 
@@ -69,6 +68,18 @@ const AS_STORED = ['-c', 'core.autocrlf=false', '-c', 'core.eol=lf'];
 export const NOTHING = '/dev/null';
 
 /**
+ * What a repository's own settings could make git run with this person's rights, never taken from them (0968): a folder
+ * opened with a `.git` someone else made (a zip, a shared drive) keeps that repository's config and hooks. Settings given
+ * on the command line are read after the repository's, so these count on every command: no hook (Kuraa's own for pushes
+ * to it are given after them: http-backend), no file system monitor (empty: off, in every git), no pager or editor, and
+ * never git's `ext::` transport, which runs a command (an address the repository rewrites to one, `url.<x>.insteadOf`,
+ * with a `protocol.ext.allow` of its own). No proxy program for git's own protocol either, by the environment, which
+ * comes before any config (`GIT_PROXY_COMMAND`, empty: none, where the environment names none). The rest that names a
+ * program is for fetching, pushing and signing, and there is taken from the person's own settings alone (gitProgram.ts).
+ */
+const NOT_THE_REPOSITORYS = ['-c', `core.hooksPath=${NOTHING}`, '-c', 'core.fsmonitor=', '-c', 'core.pager=cat', '-c', 'core.editor=:', '-c', 'sequence.editor=:', '-c', 'protocol.ext.allow=never'];
+
+/**
  * A repository inside the workspace is never looked into (0136): its own settings name programs
  * git would run (core.fsmonitor, filters), with this person's rights. Status and diff pass
  * over every one; what is staged leaves them out (nestedRepos).
@@ -103,9 +114,7 @@ export function gitVersion(): string {
  */
 function macStub(command: string): boolean {
   if (process.platform !== 'darwin' || command !== 'git') return false;
-  // eslint-disable-next-line kuraa/read-not-absent -- a program looked for: libgit2 does the work
-  const found = (process.env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'git')).find((p) => existsSync(p));
-  if (found !== '/usr/bin/git') return false;
+  if (programPath('git') !== '/usr/bin/git') return false;
   try {
     runProgramSync('/usr/bin/xcode-select', ['-p'], { quiet: true, timeout: 5000 });
     return false;
@@ -127,7 +136,7 @@ function notStarted(e: NodeJS.ErrnoException, dir: string | undefined): Error {
 
 /** Start git with `args`, its input and output piped. */
 export function spawnGit(args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv; detached?: boolean } = {}): Program {
-  return startProgram(program.command, [...AS_STORED, ...args], { detached: OWN_GROUP, ...opts });
+  return startProgram(program.command, [...AS_STORED, ...NOT_THE_REPOSITORYS, ...args], { detached: OWN_GROUP, ...opts, env: { GIT_PROXY_COMMAND: '', ...(opts.env ?? gitEnv()) } });
 }
 
 /**

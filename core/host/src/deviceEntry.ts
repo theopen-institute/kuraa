@@ -116,10 +116,24 @@ const LEVELS: ConsoleLevel[] = ['log', 'info', 'warn', 'error', 'debug'];
 export const LOG_MAX = 5 * 1024 * 1024;
 
 /**
+ * A line of the console as it is written out and kept (0966): a control character but a tab and a new line written as an
+ * escape (`\x1b`), a line break of any other kind (`\r`, U+0085, U+2028, U+2029) made a new line, and each line after the
+ * first indented, the first never beginning `@kuraa`: so that no line of it begins as one an app reading the host's
+ * output takes for its own (the desktop app's), whatever it holds (a name of a file another device sent).
+ */
+export function consoleLine(text: string): string {
+  const out = text
+    .replace(/\r\n?|[\u0085\u2028\u2029]/g, '\n')
+    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
+    .replace(/\n/g, '\n  ');
+  return out.startsWith('@kuraa') ? ` ${out}` : out;
+}
+
+/**
  * What the console says, from now on, also in a log file (`file`: put aside at its start where it has grown past
  * LOG_MAX, at most that written by this process, each line with its time) and to `also` (a phone's app, whose worklet
- * has no console anyone sees). Returns the log file, or null where it could not be opened (the console is then teed
- * to `also` alone).
+ * has no console anyone sees); and on, as consoleLine writes it. Returns the log file, or null where it could not be
+ * opened (the console is then teed to `also` alone).
  */
 export function keepConsole(o: { file?: string; also?: (line: string, level: ConsoleLevel) => void; max?: number }): string | null {
   const max = o.max ?? LOG_MAX;
@@ -141,8 +155,9 @@ export function keepConsole(o: { file?: string; also?: (line: string, level: Con
   for (const level of LEVELS) {
     const was = console[level].bind(console);
     console[level] = (...args: unknown[]) => {
-      was(...args);
-      const line = format(...args);
+      // As one text, made safe (consoleLine), whatever it was given.
+      const line = consoleLine(format(...args));
+      was(line);
       if (out && written <= max) {
         const kept = `${new Date().toISOString()} ${line}\n`;
         written += kept.length;

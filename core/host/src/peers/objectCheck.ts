@@ -8,6 +8,8 @@
 // Checked is everything the new refs reach that the device did not have: their commits, and the trees and
 // `.gitmodules` of each. A pack that fails is not taken: no ref is set to anything it brought.
 import type { Repository } from '../repository.js';
+import { unnameable } from '../base/files.js';
+import { saidByPeer } from './said.js';
 
 /** Code points HFS+ ignores in a name, so that `.g‌it` is `.git` there (git's is_hfs_dotgit). */
 const HFS_IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/g;
@@ -53,20 +55,29 @@ function sortKey(e: StoredEntry): Buffer {
   return Buffer.from(e.mode === '40000' || e.mode === '040000' ? `${e.name}/` : e.name, 'utf8');
 }
 
-/** What is wrong with a tree, or null (git's fsck_tree, its errors). */
+/**
+ * A name a tree from another device holds, as a problem says it (0966): in quotes, its control characters made spaces and
+ * cut short (saidByPeer), so that a name never adds a line to the log, nor anything to what reads the log.
+ */
+const shown = (name: string) => `“${saidByPeer(name, 100)}”`;
+
+/** What is wrong with a tree, or null (git's fsck_tree, its errors; a backslash as git's under core.protectNTFS). */
 export function treeProblem(data: Buffer, idBytes = 20): string | null {
   const entries = readTree(data, idBytes);
   if (typeof entries === 'string') return entries;
   let before: StoredEntry | null = null;
   for (const e of entries) {
     if (!e.name) return 'a tree with an entry without a name';
-    if (e.name.includes('/')) return `a tree with an entry named with a slash (${e.name})`;
+    if (e.name.includes('/')) return `a tree with an entry named with a slash (${shown(e.name)})`;
     if (e.name === '.' || e.name === '..') return `a tree with an entry named ${e.name}`;
-    if (isDotgit(e.name)) return `a tree with an entry named as .git (${e.name})`;
-    if (!MODE.test(e.mode)) return `a tree with an entry whose mode is not a number (${e.name})`;
+    if (isDotgit(e.name)) return `a tree with an entry named as .git (${shown(e.name)})`;
+    // A backslash or a control character (0966, base/files.ts unnameable): no file made in the app has one, Windows takes
+    // a backslash for a folder's separator, and a new line would split a log line.
+    if (unnameable(e.name)) return `a tree with an entry named with a backslash or a control character (${shown(e.name)})`;
+    if (!MODE.test(e.mode)) return `a tree with an entry whose mode is not a number (${shown(e.name)})`;
     if (isDotgitmodules(e.name) && e.mode === '120000') return 'a .gitmodules that is a link';
     if (before) {
-      if (before.name === e.name) return `a tree with ${e.name} twice`;
+      if (before.name === e.name) return `a tree with ${shown(e.name)} twice`;
       if (Buffer.compare(sortKey(before), sortKey(e)) > 0) return 'a tree whose entries are out of order';
     }
     before = e;

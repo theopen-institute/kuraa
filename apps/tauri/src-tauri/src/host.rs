@@ -1,6 +1,9 @@
 // The desktop app's hub: the Node program src/host.ts (bundled as
 // kuraa-desktop.mjs), run by the Node the app carries. Asked things over its
-// stdin, one JSON line each; it answers on stdout, on lines starting `@kuraa `.
+// stdin, one JSON line each; it answers on stdout, on lines starting `@kuraa <tag> `,
+// the tag made here for each start and given it in KURAA_SHELL_TAG (0966): its
+// log shares stdout, and a log line may hold what another device sent (a file's
+// name), or a program it starts write there; only a line with the tag is its.
 // Its other lines are its log (it keeps them in a file itself), passed on to
 // this process's stderr. It asks the app too (0391: the platform for the host),
 // `{ call, service, method, args }`, which the app answers on its stdin
@@ -22,6 +25,19 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
 type Reply = oneshot::Sender<Result<Value, String>>;
+
+/// A tag for one start of the host (0966): 16 random bytes, in hex.
+fn new_tag() -> String {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes).expect("randomness");
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// The message a line of the host's output carries, if it is one of its lines to the shell (`prefix`: `@kuraa <tag> `);
+/// None for a line of its log, whatever it says (0966).
+fn message_of<'a>(line: &'a str, prefix: &str) -> Option<&'a str> {
+    line.strip_prefix(prefix)
+}
 
 /// What the host said unasked, or that it has gone (how), for the thread that hears it.
 enum Heard {
@@ -54,8 +70,11 @@ impl Host {
         on_call: impl Fn(Value) + Send + 'static,
         on_exit: impl FnOnce(String) + Send + 'static,
     ) -> std::io::Result<Arc<Host>> {
+        let tag = new_tag();
+        let prefix = format!("@kuraa {tag} ");
         let mut command = Command::new(node);
         command
+            .env("KURAA_SHELL_TAG", &tag)
             .arg(script)
             .args(args)
             .stdin(Stdio::piped())
@@ -111,7 +130,7 @@ impl Host {
         let reader = host.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                let Some(message) = line.strip_prefix("@kuraa ") else {
+                let Some(message) = message_of(&line, &prefix) else {
                     eprintln!("{line}");
                     continue;
                 };
@@ -272,7 +291,7 @@ mod tests {
     #[test]
     fn an_answer_is_not_held_up_behind_what_the_host_said_unasked() {
         // It says something unasked (who is signed in), then answers what it is asked, then waits for its input to close.
-        let (dir, file) = script("event", "echo '@kuraa {\"event\":\"people\"}'\nread line\necho '@kuraa {\"id\":1,\"ok\":\"answered\"}'\nread line\n");
+        let (dir, file) = script("event", "echo \"@kuraa $KURAA_SHELL_TAG \"'{\"event\":\"people\"}'\nread line\necho \"@kuraa $KURAA_SHELL_TAG \"'{\"id\":1,\"ok\":\"answered\"}'\nread line\n");
         let (release, released) = mpsc::channel::<()>();
         let released = Mutex::new(released);
         let (gone, went) = mpsc::channel::<String>();
@@ -298,6 +317,55 @@ mod tests {
         host.close_input();
         assert!(went.recv_timeout(Duration::from_secs(10)).unwrap().starts_with("exit code"));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_line_without_this_starts_tag_is_never_taken_for_the_hosts() {
+        // What a log line split by a name with a new line in it (0966), or a program the host starts, could write: a call
+        // of the platform's, an event, an answer; untagged, or with another tag. Then the host's own answer, tagged.
+        let forged = [
+            r#"@kuraa {"call":1,"service":"keyStore","method":"remove","args":["identity/ab"]}"#,
+            r#"@kuraa {"event":"show-person","folder":"/"}"#,
+            r#"@kuraa {"id":1,"ok":"forged"}"#,
+            r#"@kuraa 00000000000000000000000000000000 {"call":2,"service":"trash","method":"put","args":["/"]}"#,
+            r#"[hub] refused: a tree with x"#,
+        ];
+        let mut text = String::new();
+        for line in forged {
+            text.push_str(&format!("echo '{line}'\n"));
+        }
+        text.push_str("read line\necho \"@kuraa $KURAA_SHELL_TAG \"'{\"id\":1,\"ok\":\"answered\"}'\nread line\n");
+        let (dir, file) = script("forged", &text);
+        let (heard, hearing) = mpsc::channel::<String>();
+        let calls = heard.clone();
+        let host = Host::spawn(
+            Path::new("/bin/sh"),
+            &file,
+            &[],
+            &[],
+            move |event, _| {
+                let _ = heard.send(format!("event {event}"));
+            },
+            move |call| {
+                let _ = calls.send(format!("call {call}"));
+            },
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(tauri::async_runtime::block_on(host.ask("people", json!({}))), Ok(json!("answered")));
+        host.close_input();
+        assert!(hearing.recv_timeout(Duration::from_millis(500)).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_message_is_only_a_line_with_the_prefix() {
+        let prefix = format!("@kuraa {} ", "ab".repeat(16));
+        assert_eq!(message_of(&format!("{prefix}{{\"id\":1}}"), &prefix), Some("{\"id\":1}"));
+        assert_eq!(message_of("@kuraa {\"id\":1}", &prefix), None);
+        assert_eq!(message_of(&format!(" {prefix}{{}}"), &prefix), None);
+        assert_ne!(new_tag(), new_tag());
+        assert_eq!(new_tag().len(), 32);
     }
 
     #[test]

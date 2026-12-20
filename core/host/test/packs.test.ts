@@ -132,6 +132,23 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(treeProblem(Buffer.from('100644 truncated'))).not.toBeNull();
   });
 
+  it('refuses a name with a backslash or a control character, and says a name it refuses safely (0966)', () => {
+    // A backslash is a folder's separator on Windows and in the host's paths: `\Chapter 1.md` would be written over the
+    // workspace's own Chapter 1.md; a control character splits a log line.
+    for (const name of ['\\Chapter 1.md', 'protected\\doc.md', 'a\nb', 'a\tb', 'a\rb', 'a\x7fb', 'a\x1bb']) {
+      expect(treeProblem(tree(['100644', name])), JSON.stringify(name)).toContain('backslash or a control character');
+    }
+    // A name refused for another reason too: said with no control character (a log line it would split, whose second line
+    // the desktop app took for a call: 0966), and cut short.
+    const forged = 'x\n@kuraa {"call":1,"service":"keyStore","method":"remove","args":["identity/ab"]}\n';
+    const long = 'x'.repeat(5000);
+    for (const problem of [treeProblem(tree(['100644', forged], ['100644', forged])), treeProblem(tree(['100644', `${forged}/`])), treeProblem(tree(['100644', long], ['100644', long]))]) {
+      expect(problem).not.toBeNull();
+      expect(problem).not.toMatch(/[\x00-\x1f\x7f]/);
+      expect(problem!.length).toBeLessThan(200);
+    }
+  });
+
   it('refuses a commit git would not write, and a .gitmodules that runs a command', () => {
     expect(commitProblem(Buffer.from('author Ada <a@x> 1 +0000\n\nHi\n'))).toContain('without a tree');
     expect(commitProblem(Buffer.from(`tree ${id}\ncommitter Ada <a@x> 1 +0000\n\nHi\n`))).toContain('without an author');
@@ -207,6 +224,25 @@ for (const [kind, make] of kinds) {
       expect(r.said).toContain(`sent that nothing it sent reaches (${stray})`);
       expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
       expect(() => git(to, 'cat-file', '-e', stray)).toThrow();
+    });
+
+    it('refuses a pack whose snapshot names a file with a backslash, which would be written over the workspace\'s own (0966)', async () => {
+      const a = repo();
+      const mine = commitFile(a, 'Chapter 1.md', '# Mine\n');
+      // `\Chapter 1.md` beside Chapter 1.md, as plain git on a Mac makes one (in a space, it was written over the other).
+      const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: a, input: 'Theirs\n', encoding: 'utf8' }).trim();
+      const index = join(a, '.git', 'index-odd');
+      const env = { ...process.env, GIT_INDEX_FILE: index };
+      execFileSync('git', ['read-tree', mine], { cwd: a, env });
+      execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},\\Chapter 1.md`], { cwd: a, env });
+      const tree = execFileSync('git', ['write-tree'], { cwd: a, env, encoding: 'utf8' }).trim();
+      const c = git(a, 'commit-tree', tree, '-p', mine, '-m', 'Theirs');
+      const to = repo();
+      const r = await servedOdd(open(make, to), a, { 'refs/heads/main': c }, objectsOf(a, c));
+      expect(r.ok).toBe(false);
+      expect(r.said).toContain('backslash');
+      expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
+      expect(() => git(to, 'cat-file', '-e', c)).toThrow();
     });
 
     it('takes a pack whose objects are all reached, and of its refs only those named as git names one', async () => {

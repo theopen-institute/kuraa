@@ -8,8 +8,8 @@
 // not a document this renders, is not served.
 import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
-import { writeAtomic } from './base/files.js';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { unnameable, writeAtomic } from './base/files.js';
 import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { hashedPath, type Publication } from './peers/policy.js';
@@ -45,7 +45,8 @@ export async function publishedPath(host: PublishedHost, workspace: string, pub:
 export async function publishedPage(host: PublishedHost, workspace: string, pub: Publication): Promise<PublishedPage | null> {
   if (!(await host.git.has(pub.version))) return { waiting: 'This page is on its way to this server. Try again in a minute.' };
   const path = await publishedPath(host, workspace, pub);
-  if (!path) return null;
+  // Not a path of the workspace's (0966): none to render, nor any place to render it.
+  if (!path || !insideRender(sep, path)) return null;
   // In the space it was published from, still: a file moved where fewer read it is not shown through an old link.
   if ((host.spaceOf(path) ?? null) !== pub.space) return null;
   const renderer = host.runner.standaloneFor(path, host.typeFor(path));
@@ -62,6 +63,20 @@ export async function publishedPage(host: PublishedHost, workspace: string, pub:
   // Whole or not at all (0818): a page cut short would be served as it is from then on.
   await writeAtomic(kept, made);
   return { html: made, version: pub.version, path };
+}
+
+/**
+ * Where a workspace path is under `root` (the render's folder standing for the workspace), or null where it is not a
+ * path of the workspace's (0966): an empty name, `.`, `..`, a backslash (which Windows' `join` takes for a separator,
+ * so that `..\..\x.md`, one name in a tree, was written outside the render's folder) or a control character; and
+ * never anywhere but inside `root`, whatever the path.
+ */
+export function insideRender(root: string, path: string): string | null {
+  const parts = path.split('/');
+  if (unnameable(path) || parts.some((p) => !p || p === '.' || p === '..')) return null;
+  const at = join(root, ...parts);
+  const rel = relative(root, at);
+  return !rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel) ? null : at;
 }
 
 /** Pages being made: one render of each version at a time, however many ask. */
@@ -84,7 +99,8 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
   // The document alone in a folder standing for the workspace; what it refers to is read as the snapshot has it.
   const root = join(work, 'workspace');
   const scratch = join(work, 'scratch');
-  const input = join(root, ...path.split('/'));
+  const input = insideRender(root, path);
+  if (!input) return null;
   await mkdir(dirname(input), { recursive: true });
   await mkdir(scratch, { recursive: true });
   // As Pandoc's Markdown, to a renderer that reads it (0428 §4), where its type writes it otherwise.
@@ -134,7 +150,7 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
  */
 function snapshotReader(host: PublishedHost, pub: Publication): (file: string) => Promise<Buffer | null> {
   return async (file) => {
-    if (!file || file.split('/').some((p) => !p || p === '.' || p === '..' || p === '.git')) return null;
+    if (!file || unnameable(file) || file.split('/').some((p) => !p || p === '.' || p === '..' || p === '.git')) return null;
     const mine = await host.git.fileAt(pub.version, file).catch(() => null);
     if (mine) return mine.length > MOST_READ ? null : mine;
     if (!pub.space || host.spaceOf(file) !== null) return null;

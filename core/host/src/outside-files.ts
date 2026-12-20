@@ -8,7 +8,7 @@ import { dirname } from 'node:path';
 import type { Stats } from 'node:fs';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { pausedBecause, type GitState } from './git-state.js';
-import { exists, MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath, writeAtomic } from './base/files.js';
+import { exists, MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unnameable, unportablePath, writeAtomic } from './base/files.js';
 import { describeEdit } from './messages.js';
 import type { Peers } from './peers/peers.js';
 import type { OutsideMove } from './outside-moves.js';
@@ -222,6 +222,13 @@ export class OutsideFiles {
     const settled: { f: Found; st: Stats | null }[] = [];
     for (const f of found) {
       if (SYSTEM_FILE.test(f.path) || this.port.held(f.path)) continue;
+      // A name with a backslash or a control character, made outside the app (a Mac's or Linux's file browser, git): no
+      // path of the workspace's (workspace-paths.ts, 0966), neither committed nor taken for deleted; said, as any name
+      // other computers could not have.
+      if (unnameable(f.path)) {
+        this.notSynced.set(f.path, `Not synced: ${unportablePath(f.path)}. Rename it to sync it`);
+        continue;
+      }
       let st: Stats | null = null;
       try {
         st = await lstat(this.host.resolvePath(f.path, { link: 'self' }));

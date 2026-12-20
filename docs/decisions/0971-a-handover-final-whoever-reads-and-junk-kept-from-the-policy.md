@@ -68,9 +68,21 @@ What it does:
   alike: the rule cannot tell which was meant, and says nothing (*Not decided*). A device that followed Bo's (every
   device in when it was placed, and anyone joining by a link Bo or an honest admin makes) stays with it (0942); one
   that keeps no handover reads the longer.
-- **A stolen device's handover** placed without the revocation that had not seen it is final (0942), now against the
-  owner's branch from before it too, on a device that never followed it. The owner takes the workspace back by
-  claiming it (0753), as 0942 said.
+- **A handover by a revoked key is no reason for another branch to lose.** A handover counts for this rule only where
+  the key that signed it is cut by no revocation of its own person's (`judge.cut`), and the checkpoint making it final
+  is not a revoked key's (every key it counts by so cut). Where it is either, the rule says nothing between those two
+  branches, and the order is as before 0971: the handover the device kept, then no checkpoint by a revoked key, then
+  the longer, then the least ID. So a stolen device of the owner's, revoked, whose holder writes a branch from before
+  the revocation handing the workspace to someone of theirs, takes nothing: a device that keeps no handover reads the
+  owner's branch, as before. Only a device that followed the thief's handover (one placed before the revocation came,
+  and without it: 0942, 0945) keeps it, and the owner takes the workspace back by claiming it (0753), as 0942 said.
+- **The limit this leaves: a giver who revokes the key that handed over.** Those records are the stolen device's with
+  the names swapped: one branch hands the workspace over by a device key of the giver's, and on the other the giver's
+  identity revokes that key and goes on. No rule over the records can tell the two, and one must win; a lost phone
+  taking everything from everyone is the worse failure than a former owner misleading only those they invite
+  themselves. So a former owner who revokes the key that made their handover and forks from before it is read as
+  owner by a device that kept no handover (a newcomer by their link, a device away since before it), as before 0971.
+  A device that followed the handover stays with it (0942). The way to close it is under *Not decided*.
 - **Claiming a workspace (0753)** begins under a genesis of its own, pinned: its chain is never compared with the old
   workspace's, and nothing here reaches it.
 - **The same on every device:** what each branch places, what counts at each checkpoint and whose each key is are the
@@ -121,6 +133,11 @@ device's clock counts as made now. A link record is taken only from a device of 
 else's it waits. *Built.*
 
 ## Not decided
+
+- **A handover signed as the identity's own act**, by the identity's key, asked for with the person there, as a key's
+  revocation is, and not by a device's key alone. A stolen device could then hand nothing over, and the rule could
+  put a handover above a later revocation of the key that made it: the limit above would close, and with it the
+  giver's way back by revoking. Not built: it changes how a handover is made, and what devices of protocol 33 read.
 
 - **A giver who hands the workspace over on two branches** (to Bo on one, and on a branch of their own to someone
   else, an accomplice or an identity of their own making): the two branches are alike in the records, and no rule over

@@ -155,9 +155,10 @@ describe('a handover is final (0942)', () => {
     expect(w.policy().owner).toBe(bo.id);
     const cut = revocation(w, w.laptop.signing, phone, [w.genesis.id]);
     w.records.push(cut, checkpoint({ previous: first.subject, placed: [recordKey(cut), `p:${handover.id}`] }, phone));
-    // The chain that made the handover final was written by the key now revoked; before 0971 it lost to the other
-    // wherever no handover was asked for. Now the giver's chain loses to it, for a device that never followed it too.
-    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
+    // The chain that made the handover final was written by the key now revoked, and so loses to the other wherever
+    // no handover is asked for: a device that never followed it reads the giver as owner (0971 leaves this so: the
+    // records are those of a stolen device's handover, revoked).
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(w.ada.id);
     expect(w.policy().owner).toBe(bo.id);
     expect(w.read().chain.length).toBe(3);
   });
@@ -343,6 +344,53 @@ describe('a handover is final, whoever reads (0971)', () => {
     const read = recordOrder(w.records, WS, w.genesis.id);
     expect(read.chain.map((c) => c.id)).toContain(onPhone.subject);
     expect(policyRead(read, WS, w.genesis.id).owner).toBe(bo.id);
+  });
+
+  // A stolen device of the owner's, revoked: its holder forks from before the revocation and hands the workspace to
+  // an identity of their own. The handover's key, and the checkpoint's, are cut by their own person: it is no reason
+  // for the owner's branch to lose, and the order reads it as before (a revoked key's branch loses).
+  it('a stolen device’s handover, on a branch from before its key’s revocation, takes nothing', () => {
+    const w = workspace();
+    const phone = device();
+    w.records.push(statement(phone, w.ada), signs(phone));
+    const mal = person();
+    w.records.push(...who(mal, device()));
+    const base = w.op(member(mal), w.laptop);
+    w.settle(w.laptop);
+    w.records.push(revocation(w, phone.signing, w.laptop, [w.tip()]));
+    const honest = w.settle(w.laptop)!;
+    w.op(member(person()), w.laptop);
+    w.settle(w.laptop);
+    const taken = makeOp(WS, { t: 'owner', who: mal.id }, [base.id], phone.signing);
+    w.records.push(record(taken, phone), checkpoint({ previous: w.read().chain[0]!.id, placed: [`p:${taken.id}`] }, phone));
+    const read = newcomer(w);
+    expect(read().owner).toBe(w.ada.id);
+    const r = recordOrder(w.records, WS, w.genesis.id);
+    expect(r.chain.map((c) => c.id)).toContain(honest.subject);
+    expect(r.chain).toHaveLength(3);
+  });
+
+  // Its mirror, not closed (0971, What is decided): a giver who revokes the key that made their handover, and forks from
+  // before it, has records like the owner above; a device that kept no handover reads the giver as owner, as before
+  // 0971. A device that followed the handover stays with it.
+  it('a giver who revokes the key that handed over, and forks from before it: read as owner by a device that kept no handover', () => {
+    const w = workspace();
+    const phone = device();
+    const bo = person();
+    const bos = device();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    const grant = w.op(member(bo), w.laptop);
+    const first = w.settle(w.laptop)!;
+    const handover = w.op({ t: 'owner', who: bo.id }, w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), bos);
+    w.settle(bos);
+    // Ada's identity revokes the laptop's key, passed on by her phone; the phone writes on from before the handover.
+    w.records.push(revocation(w, w.laptop.signing, phone, [grant.id]));
+    const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, phone, [grant.id]);
+    chainOf(w, first.subject, [out], phone);
+    expect(newcomer(w)().owner).toBe(w.ada.id);
+    expect(newcomer(w, handover.id)().owner).toBe(bo.id);
   });
 
   // What the rule cannot tell (0971, Not decided): the giver handing the workspace to someone else on a branch of their

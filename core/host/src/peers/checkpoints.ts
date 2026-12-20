@@ -153,8 +153,9 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   }
   // Each step of a chain: its checkpoint and records, the step before it, and the policy at its end (null: judged when asked).
   // `writers`: of its signing keys, those it counts by (the owner's, cut and dropped by nothing before it).
-  // `final`: the handovers it places that count at its end; `givers`: who gave each (the owner just before it).
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; writers: string[]; final: string[]; givers: string[]; before: Step | null; depth: number; after: Policy | null }
+  // `final`: the handovers it places that count at its end; `givers`: who gave each (the owner just before it);
+  // `handedBy`: the signing key each was made with.
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; claims: string[]; cuts: MemberRecord[]; writers: string[]; final: string[]; givers: string[]; handedBy: string[]; before: Step | null; depth: number; after: Policy | null }
   const along = <T>(s: Step | null, of: (s: Step) => T[]): T[] => {
     const parts: T[][] = [];
     for (let at = s; at; at = at.before) parts.push(of(at));
@@ -181,7 +182,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const ends: { step: Step; waitingFor: string | null }[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], claims: [], cuts: [], writers: [], final: [], givers: [], before: null, depth: 0, after: null };
+  const root: Step = { c: null, records: [], claims: [], cuts: [], writers: [], final: [], givers: [], handedBy: [], before: null, depth: 0, after: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -211,7 +212,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       continue;
     }
     const placed = records as MemberRecord[];
-    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), writers: [], final: [], givers: [], before: step, depth: step.depth + 1, after: null };
+    const next: Step = { c, records: placed, claims, cuts: placed.filter((r) => r.kind === 'revoke-key' && judge.revokes(r)), writers: [], final: [], givers: [], handedBy: [], before: step, depth: step.depth + 1, after: null };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
     next.writers = writersOf(c, step.c ? judged(step) : judged(next));
     if (!next.writers.length) continue;
@@ -229,6 +230,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
         const i = placed.findIndex((r) => r.kind === 'policy' && r.subject === id);
         if (!next.givers.length) owner = step.c ? judged(step).owner : judge.policy(placed.slice(0, i), claims, []).owner;
         next.givers.push(owner ?? '');
+        next.handedBy.push(placed[i]!.signer ?? '');
         const op = placed[i]!.op;
         owner = op?.t === 'owner' ? op.who : null;
       }
@@ -270,7 +272,11 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
    * what they share, one written by someone who gave the workspace away on the other (a checkpoint of it said by a key
    * of theirs: one they had at the fork, or stated since), and not making that handover final, loses to it, whatever
    * their lengths, and whether or not this device followed a handover. Where each loses to the other (the giver gave it
-   * away on both, to two people), the rule says nothing: the rest of the order decides, as before. `ends`: sorted
+   * away on both, to two people), the rule says nothing: the rest of the order decides, as before. Nor does a handover
+   * count for it where its key's own person has revoked that key (judge.cut), or the checkpoint making it final is a
+   * revoked key's (`revoked`): a stolen device of the owner's, revoked, handing the workspace over on a branch from
+   * before its revocation would otherwise take it from every device. The records cannot tell that from a giver who
+   * revokes the key that handed over and forks from before it: both are read by the rest of the order, as before 0971. `ends`: sorted
    * (compare); those that lose to another so, and win against it by nothing, left out, the order kept. A function of
    * the records alone: what a branch places, who wrote it, whose each key is.
    */
@@ -285,7 +291,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     // Whether the branch whose own part is `x` loses to the one whose own part is `y`.
     const losesTo = (x: Step[], y: Step[]) => {
       const own = new Set(x.flatMap((st) => st.final));
-      return y.some((st) => st.final.some((h, i) => !own.has(h) && writes(x, st.givers[i]!)));
+      return y.some((st) => !revoked(st) && st.final.some((h, i) => !own.has(h) && !(st.handedBy[i] && judge.cut(st.handedBy[i]!)) && writes(x, st.givers[i]!)));
     };
     const lose = new Set<{ step: Step; waitingFor: string | null }>();
     for (const e of ends) {

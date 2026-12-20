@@ -151,7 +151,10 @@ names the signing key it is said with and carries that key's signature
   two branches, one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them
-  apart, and a device that followed neither reads the longer.
+  apart, and a device that followed neither reads the longer. Nor does a handover made by a key its own person has
+  revoked since (or placed by a revoked key's checkpoint) count for this: a stolen device's holder writing a branch
+  from before its revocation takes nothing, and so a giver who revokes the key that made their handover and forks
+  from before it is read as owner by a device that followed no handover, as before.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

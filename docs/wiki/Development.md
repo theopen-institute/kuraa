@@ -151,19 +151,19 @@ change their port for each connection, a carrier's NAT above a home's, an office
 a server with a public address, all made of Linux's network namespaces, with a DHT of the sim's own; then it has one
 device join another's workspace by a link, and says whether each scenario did what the design promises, how long it
 took, and how the two met (on the local network, directly through the routers, through a relay, over TCP). It runs in a
-container: on a Mac, in a Podman machine made once (`podman machine init --rootful --cpus 4 --memory 4096`, then
-`podman machine start`).
+container: on a Mac, in a Podman machine of its own (`netsim`), which each run makes, starts and removes when it ends,
+as its disk grows to some 12 GB; `--keep-machine` leaves it for the next run.
 
 ```sh
 node dev/netsim/netsim.mjs --list                      # the scenarios
 node dev/netsim/netsim.mjs                             # every one (a few minutes), through ~/.claude/bin/test-gate here
 node dev/netsim/netsim.mjs two-hotspots-server --times 5   # one, five times: how often, and how long
 node dev/netsim/netsim.mjs two-homes --join-by cli     # joined by `kuraa join`, not as the app joins (its hub asked)
-node dev/netsim/netsim.mjs same-lan --keep             # left running, to look at (podman exec -it kuraa-netsim bash); Ctrl+C ends it
+node dev/netsim/netsim.mjs same-lan --keep             # left running, to look at (podman --connection netsim-root exec -it kuraa-netsim bash); Ctrl+C ends it
 ```
 
-The checkout goes in as it is, uncommitted changes too; the first run installs the Linux dependencies (kept in the
-`kuraa-netsim-work` volume after). The report and each scenario's logs (each device's, the server's, the DHT's) are in
+The checkout goes in as it is, uncommitted changes too; a run makes the image and installs the Linux dependencies (a
+few minutes), as the machine they are kept in goes with it, unless it was kept (`--keep-machine`). The report and each scenario's logs (each device's, the server's, the DHT's) are in
 `test-results/netsim/`. Run it for a question about finding, connecting, relays or joining, or to reproduce a report
 from the field as a scenario of its own (`dev/netsim/scenarios.ts`), as tests are run. On GitHub, the *CI: Network sim* workflow
 runs every scenario on each release candidate, nightly on `main` where it has moved, and by hand (**Run workflow**, with

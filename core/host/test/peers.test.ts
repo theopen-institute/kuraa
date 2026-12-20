@@ -289,6 +289,53 @@ describe('annotations are their authors’ own (0082)', () => {
   });
 });
 
+// 0966: a branch a device had no commit of was taken as another device had it, unjudged (bring-in.ts: made at their
+// commit): a member who may change little could so hand others files they may not change. Judged now, as a space's
+// first history is.
+describe('a branch new to a device (0966)', () => {
+  it('is judged before it is taken: one holding a change its maker may not make is not taken, one that holds none is', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const adaId = (await personFor(dirA)).id;
+    await a.host.peers!.setRule('notes.md', [adaId]);
+    await until(async () => ((await (await api(b, '/api/access?path=notes.md')).json()) as { canWrite: boolean }).canWrite === false, 20_000, 'the rule on Bo’s device');
+    // Two branches Bo's device makes beside main, as plain git would (unsigned: his device's, so his): one changing
+    // the notes, which only Ada may; one adding a file of his own.
+    git(dirB, 'branch', 'draft');
+    git(dirB, 'branch', 'mine');
+    const work = mkdtempSync(join(tmpdir(), 'kuraa-branch-'));
+    dirs.push(work);
+    git(work, 'clone', '-q', dirB, '.');
+    git(work, 'config', 'user.name', 'Bo');
+    git(work, 'config', 'user.email', 'bo@example.org');
+    git(work, 'checkout', '-q', 'draft');
+    writeFileSync(join(work, 'notes.md'), `${NOTES}\nNot Bo’s to write.\n`);
+    git(work, 'commit', '-qam', 'Bo changes the notes');
+    git(work, 'checkout', '-q', 'mine');
+    writeFileSync(join(work, 'bo.md'), '# Bo\n');
+    git(work, 'add', '-A');
+    git(work, 'commit', '-qm', 'Bo adds his own');
+    git(work, 'push', '-q', 'origin', 'draft', 'mine');
+    const has = (dir: string, ref: string) => {
+      try {
+        git(dir, 'rev-parse', '--verify', '-q', ref);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    // Ada's device fetches both, and takes the one that holds nothing refused.
+    await until(async () => {
+      await b.host.syncNow();
+      await a.host.syncNow();
+      return has(dirA, 'refs/heads/mine');
+    }, 30_000 * SLOW, 'Bo’s branch on Ada’s device');
+    expect(git(dirA, 'show', 'mine:bo.md')).toBe('# Bo');
+    const bee = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/remotes/').split('\n').find((r) => r.endsWith('/draft'));
+    expect(bee).toBeTruthy();
+    expect(has(dirA, 'refs/heads/draft')).toBe(false);
+  });
+});
+
 describe('a personal backup (0115)', () => {
   it('judges what its backup holds as work from its person’s own device, and every other device judges it alike', async () => {
     // Ada's settings keep her backups; Bo's device keeps none of hers.

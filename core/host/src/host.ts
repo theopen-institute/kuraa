@@ -893,7 +893,7 @@ export class Host implements HostPorts, HostServed {
     this.relay.onUpdate((room, update, source) => {
       const rec = this.desk.records.named(room);
       if (!rec || !leads(rec)) return;
-      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}) };
+      const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
       this.desk.roomCache.journal.took(head, update, () => this.relay.diff(room, new Uint8Array()), source.from !== 'host');
     });
     // What this host's person does in rooms (0082): their own clients' changes, their devices' edits, and their seeding, never a sync's.

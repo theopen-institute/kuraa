@@ -420,7 +420,7 @@ export interface Repository {
    */
   dropVersions(ids: string[]): Promise<number>;
   /**
-   * Only these objects kept, every other taken away (0955: the sealed repository's collection, by what Kuraa keeps of its
+   * Only these objects kept, every other taken away (0956: the sealed repository's collection, by what Kuraa keeps of its
    * chains, where git's reachability keeps every whole pack a chain ever named): packs holding one not kept written again
    * without it, kept loose objects packed, loose ones not kept taken away once older than `graceMs` (an hour where not
    * said: a fetch writes each as it comes, before a ref names it). Never in the history people read.

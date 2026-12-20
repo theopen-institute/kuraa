@@ -754,7 +754,7 @@ describe('sealed refs, whole packs standing on their own (0868, step 6)', () => 
   });
 });
 
-describe('sealed refs, collected by what is kept (0955)', () => {
+describe('sealed refs, collected by what is kept (0956)', () => {
   const BO = '12'.repeat(32);
   const CY = 'bc'.repeat(32);
   const SERVER = '9a'.repeat(32);

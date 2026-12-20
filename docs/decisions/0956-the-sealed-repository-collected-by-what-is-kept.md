@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0868, 0256]
 ---
-# 0955 · The sealed repository collected by what is kept, and copies of the history taken in once
+# 0956 · The sealed repository collected by what is kept, and copies of the history taken in once
 
 > Changes [0868](0868-sealed-packs-on-refs-of-their-own.md) (item 7: what clears a chain's old line; *Taking a sealed
 > ref*: what another chain reaches through its parents; item 5: what a fetch serves) and

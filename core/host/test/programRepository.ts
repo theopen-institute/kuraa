@@ -831,7 +831,7 @@ export class ProgramRepository implements Repository {
   }
 
   async keepOnly(keep: string[], o: { graceMs?: number } = {}): Promise<KeptOnly> {
-    // As Kuraa's own housekeeping does it (0955), with git's pack-objects.
+    // As Kuraa's own housekeeping does it (0956), with git's pack-objects.
     const objects = join(await this.gitDir(), 'objects');
     const dir = this.dir;
     return keepOnlyObjects({

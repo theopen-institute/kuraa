@@ -134,11 +134,11 @@ function packEntryHead(kind: number, size: number): Buffer {
   return Buffer.from(out);
 }
 
-/** How often a repository's loose objects a pack holds too are taken away (tidy, 0955), at most. */
+/** How often a repository's loose objects a pack holds too are taken away (tidy, 0956), at most. */
 const PRUNE_PACKED_EVERY_MS = 60 * 60_000;
-/** The fewest entries packs hold again before they are gathered into one (tidy, 0955). */
+/** The fewest entries packs hold again before they are gathered into one (tidy, 0956). */
 const GATHER_COPIES_LEAST = 1000;
-/** How old a loose object not kept is before keepOnly takes it away, where not said (0955). */
+/** How old a loose object not kept is before keepOnly takes it away, where not said (0956). */
 const KEEP_GRACE_MS = 60 * 60_000;
 
 /** Calls made of each repository opened (`repo()`), by whoever holds it: one for merging shares its repository's. */
@@ -1652,7 +1652,7 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  /** When loose objects a pack holds too were last taken away here (tidy, 0955). */
+  /** When loose objects a pack holds too were last taken away here (tidy, 0956). */
   private prunedAt = 0;
 
   async tidy(): Promise<boolean> {
@@ -1661,7 +1661,7 @@ export class LibgitRepository implements Repository {
     await this.boundPacks();
     // A pack whose index was lost, indexed again (0832): read from now on.
     if (packsWithoutIndex(join(await this.gitDir(), 'objects'), (await this.packing()).index)) this.reopen();
-    // Loose objects a pack holds too taken away, now and then (0955): neither git's housekeeping nor Kuraa's does until
+    // Loose objects a pack holds too taken away, now and then (0956): neither git's housekeeping nor Kuraa's does until
     // there are thousands, and a pack taken in often holds what was written here loose (App Testing's: 1,336 of 1,610).
     // And packs that hold again what others do (another device's whole sealed pack taken in, the history entire: five
     // copies of it in App Testing's) gathered into one, where more than half their entries are copies.
@@ -1761,7 +1761,7 @@ export class LibgitRepository implements Repository {
   }
 
   /**
-   * A pack of these objects each as it is, whole and stored, not compressed (0955: keepOnly's, for the sealed
+   * A pack of these objects each as it is, whole and stored, not compressed (0956: keepOnly's, for the sealed
    * repository, whose objects are sealed, so that neither a delta nor deflate finds anything in them, and looking took
    * 8 s of 9 for App Testing's 91 MB). Taken in through libgit2's indexer, as a fetched pack is, an object at a time.
    * Its name, or null where none was written (none here, or one as it already is).

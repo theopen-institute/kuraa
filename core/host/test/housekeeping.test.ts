@@ -269,7 +269,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     expect(written).toBe(0);
   });
 
-  it('takes away loose objects a pack holds too, and nothing else, as git’s prune-packed (0955)', async () => {
+  it('takes away loose objects a pack holds too, and nothing else, as git’s prune-packed (0956)', async () => {
     const { dir, objects } = repository();
     const before = everything(dir);
     git(dir, 'repack', '-q');
@@ -284,7 +284,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     git(dir, 'fsck', '--no-dangling');
   });
 
-  it('gathers packs that hold the same objects again into one, the largest too, a multi-pack index with them (0955)', async () => {
+  it('gathers packs that hold the same objects again into one, the largest too, a multi-pack index with them (0956)', async () => {
     const { dir, objects, repo } = repository();
     const before = everything(dir);
     git(dir, 'repack', '-q', '-d');

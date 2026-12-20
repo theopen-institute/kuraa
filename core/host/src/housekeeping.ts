@@ -31,7 +31,7 @@ export interface Gathering {
   write(ids: string[]): string | null;
   /** A pack's file whose index was lost indexed again, its index written beside it (0832): whether it was. */
   index?(packFile: string): boolean;
-  /** Every pack gathered (but those kept), the largest too: where they hold the same objects again (0955). */
+  /** Every pack gathered (but those kept), the largest too: where they hold the same objects again (0956). */
   all?: boolean;
 }
 
@@ -156,7 +156,7 @@ export function gather(o: Gathering): Gathered | null {
 }
 
 /**
- * Loose objects a pack holds too, taken away, as git's `prune-packed` (0955): a pack taken in (a fetch, another device's
+ * Loose objects a pack holds too, taken away, as git's `prune-packed` (0956): a pack taken in (a fetch, another device's
  * sealed pack) holds objects this device wrote loose before, which no housekeeping takes away until `gc --auto` comes
  * to its 6,700, nor libgit2's ever (0248, 0256). Only what an index lists, read whole, is taken away, so nothing is lost,
  * whether or not past versions were let go of here (0756). How many.
@@ -180,7 +180,7 @@ export function prunePacked(objects: string): number {
 }
 
 /**
- * How many of the packs' entries another, larger pack holds too (0955): a pack taken in whole (another device's whole
+ * How many of the packs' entries another, larger pack holds too (0956): a pack taken in whole (another device's whole
  * sealed pack, the history entire) holds again what is here, and neither git's housekeeping nor Kuraa's gathers packs
  * until there are 50. Each pack's ids looked up in those after it, never all held at once. Of all the entries.
  */
@@ -236,7 +236,7 @@ function removeLoose(objects: string, ids: Iterable<string>): number {
 export interface Keeping {
   /** The repository's objects folder. */
   objects: string;
-  /** The objects to keep: every other is taken away (0955: the sealed repository's, by what Kuraa keeps of its chains). */
+  /** The objects to keep: every other is taken away (0956: the sealed repository's, by what Kuraa keeps of its chains). */
   keep: ReadonlySet<string>;
   /**
    * A loose object not kept, younger than this, left: a fetch writes each object as it comes, before a ref names it
@@ -261,7 +261,7 @@ export interface KeptOnly {
 }
 
 /**
- * Only `keep` kept (0955), where what git reaches is not what is to be kept: the sealed repository's commits name other
+ * Only `keep` kept (0956), where what git reaches is not what is to be kept: the sealed repository's commits name other
  * chains' commits as parents (0868, item 3), so git's own collection keeps every whole pack any chain ever named, and its
  * repack fails once one is taken away. Every pack holding an object not kept is written again without it (with the kept
  * loose objects, into one new pack), and taken away once the new pack holds every kept object it held; kept loose objects
@@ -425,7 +425,7 @@ export function dropObjects(o: Dropping): { dropped: number; packsRewritten: num
  */
 function takePackAway(packDir: string, name: string): boolean {
   // A multi-pack index (git's maintenance writes one) names the pack: taken away first, as one naming a pack that is
-  // gone fails git's reads of it (0955, App Testing's). git makes it again as it needs; each pack has its own index.
+  // gone fails git's reads of it (0956, App Testing's). git makes it again as it needs; each pack has its own index.
   for (const f of safeList(packDir)) {
     if (!f.startsWith('multi-pack-index')) continue;
     try {

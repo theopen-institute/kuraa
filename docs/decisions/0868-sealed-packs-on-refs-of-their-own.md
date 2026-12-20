@@ -6,7 +6,7 @@ changes: [0073, 0756, 0757, 0769, 0859]
 # 0868 · Sealed packs on refs of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) and [0955](0955-the-sealed-repository-collected-by-what-is-kept.md).
+> Changed by [0876](0876-the-invite-and-move-pages-say-less.md), [0924](0924-every-health-line-said-plainly.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) and [0956](0956-the-sealed-repository-collected-by-what-is-kept.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-17), reading how sealed pack logs work: *"It seems like a lot of infrastructure built on
@@ -131,7 +131,7 @@ and the libraries, stay; the pack logs' store goes.
    A whole pack packs the history afresh, each version's delta against the best of all the others, so it is mostly
    smaller than the packs it replaces; a new device fetches one commit and its blobs; and once nothing reaches the old
    chain (its `sealed-before` moved on, and each chain that built on it has written a whole pack since), the sealed
-   repository's collection clears it. (Changed by [0955](0955-the-sealed-repository-collected-by-what-is-kept.md):
+   repository's collection clears it. (Changed by [0956](0956-the-sealed-repository-collected-by-what-is-kept.md):
    something always reached it, a quiet chain most of all, so the collection is Kuraa's, by each chain's own line from
    its tip to its whole pack; a chain's line it has passed goes, whoever names it.) What it costs: the whole history sent again to every carrier and every device
    holding the chain, two copies held until the next, and one whole copy for each chain until new packs share again
@@ -181,7 +181,7 @@ commit signed by a cut key; a reader may, and judges each plain commit inside it
 
 Who passed it on does not count, as device data has it (deviceData.ts, `adoptNow`). A ref of a signer who reads the
 space no more is let go of a week after (UNREAD_GRACE_MS), and collected; what another chain reaches through its
-parents stays until that chain's next whole pack (and only that, since [0955](0955-the-sealed-repository-collected-by-what-is-kept.md):
+parents stays until that chain's next whole pack (and only that, since [0956](0956-the-sealed-repository-collected-by-what-is-kept.md):
 not what a chain still held reaches of its own past line).
 
 ### Reading a sealed ref
@@ -477,6 +477,6 @@ others; step 7 ends the trial.
 - **A chain that keeps too much of others'.** A quiet device's chain keeps what it built on until a whole pack it never
   comes to (step 1: about 1.7 times the history where 17 devices write). Should that grow further, item 7 could count
   what a chain keeps of others' old commits beside its own packs, at the cost of a quiet device sending a whole history.
-  *Done in [0955](0955-the-sealed-repository-collected-by-what-is-kept.md)*: collected by each chain's own line, a
+  *Done in [0956](0956-the-sealed-repository-collected-by-what-is-kept.md)*: collected by each chain's own line, a
   chain keeps nothing of others' older than their whole packs.
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, *Elsewhere*).

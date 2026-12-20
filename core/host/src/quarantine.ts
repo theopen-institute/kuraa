@@ -70,7 +70,7 @@ export async function quarantineOf(main: Repository, make: (gitDir: string) => R
           continue;
         }
         // Mostly what is here already (another device's whole sealed pack, the history entire, 0868 item 7): only what is
-        // new kept, as its own objects, where that is few (0955). Kept whole, each was the history once again.
+        // new kept, as its own objects, where that is few (0956). Kept whole, each was the history once again.
         const fresh = await main.missing(ids);
         if (fresh.length < UNPACK_BELOW) {
           if (fresh.length) await main.unpack(fresh, repo);

@@ -11,7 +11,15 @@
 // A **whole pack** (item 7) is a commit with no parent (`Kuraa-Sealed: whole`) holding the whole history: a chain's first,
 // and the next once the packs since come to as much as it, and to WHOLE_LEAST at least. The previous whole pack is kept on
 // `refs/sealed-before/<space>/<device key>` until the next, that commit alone, as a pack log keeps its older snapshot
-// (step 1); what nothing reaches then, git's collection clears.
+// (step 1).
+//
+// **Collected by what is kept** (0956): git's collection keeps what any ref reaches, and every chain's commits name
+// other chains' commits as parents (item 3), so it kept every whole pack any chain ever named (App Testing's: 9 of them
+// under each tip, 235 MB where 96 were needed). So the sealed repository is collected by Kuraa: it keeps each chain's own
+// line, from its tip back by first parents to its latest whole pack; the previous whole packs on `sealed-before`; and of
+// the commits of other chains those name, the lines of those whose chain no ref here holds, or holds behind them. A
+// commit of a chain held here that its line has passed (made whole since) goes: that chain's whole pack holds what it
+// left. Offered, what is kept is what is served, and a commit's parents are followed only as far as they are here.
 //
 // **Offering and taking them** (step 3): a device says its sealed refs beside its branches (`sealed` in its hello and
 // `refs` messages), and serves the sealed repository on the link (`kuraa-sealed-pack`, packs.ts's protocol) to every
@@ -113,6 +121,30 @@ const IDLE_MS = 60_000;
 const AGAIN_MS = 3_000;
 /** The sealed repository's folder, in the workspace's git folder's `kuraa`. */
 export const SEALED_REPOSITORY = 'sealed.git';
+/** Said by shapeOf where a sealed commit's parts are not all here. */
+const PART_NOT_HERE = 'a part of it is not here yet';
+/**
+ * The sealed repository collected (0956): soon after a whole pack is written or taken here (its chain's old line let go
+ * of), no sooner than COLLECT_APART_MS after the last, and once loose objects come to about COLLECT_LOOSE; and as it is
+ * first opened where the last was more than COLLECT_EVERY_MS ago, or never, COLLECT_START_MS after.
+ */
+const COLLECT_SOON_MS = 10_000;
+const COLLECT_APART_MS = 10 * 60_000;
+const COLLECT_START_MS = 2 * 60_000;
+const COLLECT_EVERY_MS = 24 * 60 * 60_000;
+const COLLECT_LOOSE = 2048;
+/** A loose object not kept, younger than this, left by a collection: a fetch writes each as it comes, before a ref names it. */
+const COLLECT_GRACE_MS = 60 * 60_000;
+
+/** What a collection of the sealed repository did (0956): when, what it kept and took away. */
+export interface SealedCollected {
+  at: number;
+  /** The commits kept, and all objects kept. */
+  commits: number;
+  objects: number;
+  dropped: number;
+  packed: number;
+}
 
 export interface SealedRefsContext {
   /** The workspace's git folder's `kuraa`, where the sealed repository and this device's state of its chains are. */
@@ -153,7 +185,7 @@ export interface SealedRefsContext {
  * How far each chain is read here (step 4): `<space>/<device>` → its last commit read, the key it was signed by, and the
  * commits its pack left the space at (its branches and shelves), which this device's next pack builds on (item 3).
  */
-type Read = Record<string, { commit: string; by: string; left?: string[] }>;
+type Read = Record<string, { commit: string; by: string; left?: string[]; seq?: number }>;
 
 /** An envelope as opened, checked for its shape; null where it is not one. */
 export function readEnvelope(v: unknown): RefEnvelope | null {
@@ -291,6 +323,7 @@ export class SealedRefs {
       const repo = repositoryAt(dir);
       await repo.init(undefined, { bare: true });
       this.repo = repo;
+      void this.collectOnStart().catch((e: Error) => this.ctx.log(`peers: the sealed repository not collected: ${e.message}`));
       return repo;
     })().finally(() => {
       this.opening = null;
@@ -435,8 +468,10 @@ export class SealedRefs {
       };
       await writePrivate(this.file, JSON.stringify(state));
       if (copies.length) await this.saveCopies();
-      // Housekeeping as git's own where it is due: loose objects packed, what nothing reaches cleared in time (item 1).
-      await sealed.tidy().catch((e: Error) => this.ctx.log(`peers: the sealed repository not tidied: ${e.message}`));
+      // Collected by what is kept (0956), not by git's housekeeping, which keeps every whole pack a chain ever named and
+      // fails once one is taken away: soon after a whole pack (the line before it let go of), or once loose objects pile up.
+      if (whole && before) this.collectSoon();
+      else void this.collectIfLoose();
       this.ctx.moved();
       return commit;
     });
@@ -624,19 +659,22 @@ export class SealedRefs {
       const sealed = await this.sealed();
       const ask = (await reader.frame()) as { have?: unknown };
       const refs = await sealed.refs(SEALED_REFS);
-      const tips = [...new Set(refs.map((r) => r.oid))];
       const asked = Array.isArray(ask.have) ? [...new Set(ask.have.filter((h): h is string => typeof h === 'string' && ID.test(h)))].slice(0, MAX_HAVES) : [];
-      // A have counts only where one of these chains reaches it: the asking device learns nothing of commits it is not
-      // given, and what it is sent is never cut by them.
-      const gone = new Set(await sealed.missing(asked));
-      const counted: string[] = [];
-      for (const h of asked) if (!gone.has(h) && (tips.includes(h) || (tips.length && (await sealed.mergeBases(h, tips)).includes(h)))) counted.push(h);
+      // What is served is what is kept (0956): each chain's line, and the lines of other chains its commits name that are
+      // kept here. A have counts only where it is one of those: the asking device learns nothing of commits it is not
+      // given. It holds its line, from it back to its whole pack, and that is not sent; nothing more is taken from it,
+      // as what it reaches through other chains' commits may have been collected there.
+      const served = await this.keptCommits(sealed);
+      const had = new Set<string>();
+      for (const h of asked) if (served.has(h) && !had.has(h) && (await sealed.has(h))) for (const c of await this.lineOf(sealed, h)) had.add(c);
+      const sending = (await this.reach(sealed, [...served])).filter((c) => served.has(c) && !had.has(c));
       const objects: { type: 'commit' | 'tree'; data: Buffer }[] = [];
       const blobs = new Set<string>();
       // Each blob's size, said with the commits (0927): a git tree names its blobs but not their sizes, and the asking
       // device has none of them yet.
       const sizes: Record<string, number> = {};
-      for (const { oid } of tips.length ? await sealed.walk(tips, counted) : []) {
+      for (const oid of sending) {
+        if (!(await sealed.treeAt(oid))) continue;
         objects.push({ type: 'commit', data: (await sealed.rawCommit(oid))! });
         const trees = [(await sealed.treeAt(oid))!, ...(await this.treesUnder(sealed, oid, ''))];
         const got = await sealed.readMany(trees);
@@ -780,8 +818,8 @@ export class SealedRefs {
       for (const w of wanted) {
         if (!(await sealed.has(w.oid))) continue;
         const held = mine[`${w.space}/${w.device}`];
-        const not = held && (await sealed.isAncestor(held, w.oid).catch(() => false)) ? [held] : [];
-        for (const { oid } of await sealed.walk([w.oid], not)) {
+        const not = held && (await this.lineOf(sealed, w.oid)).includes(held) ? [held] : [];
+        for (const oid of await this.reach(sealed, [w.oid], not)) {
           const blobs = (await sealed.list(oid, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob');
           const missing = new Set(await sealed.missing(blobs.map((e) => e.oid)));
           for (const id of missing) needed.add(id);
@@ -815,11 +853,14 @@ export class SealedRefs {
       clearTimeout(timer);
       clearTimeout(idle);
       if (!stream.destroyed) stream.end();
+      // What is here changed: what is kept is worked out again (a commit another names may have come).
+      this.keptMemo = null;
     }
     // Each taken that came whole, the rest left for the next fetch, which asks only for what is still missing.
     let taken = 0;
     for (const w of wanted) if (await this.take(w.space, w.device, w.oid)) taken++;
     if (taken) {
+      void this.collectIfLoose();
       this.ctx.moved();
       this.ctx.taken?.();
       void this.read().catch((e: Error) => this.ctx.log(`peers: sealed refs not read: ${e.message}`));
@@ -889,7 +930,10 @@ export class SealedRefs {
       if (!signer) return refused('it is no one’s here');
       const tip = await sealed.commit(oid);
       if (!tip) return refused('its commit is not here');
-      const forward = !held || (await sealed.isAncestor(held, oid));
+      // Forward where what is held is on its line (its first parents): what joins them through other chains' commits
+      // may have been collected (0956).
+      const ownLine = await this.lineOf(sealed, oid);
+      const forward = !held || ownLine.includes(held);
       const raw = await sealed.rawCommit(oid);
       const whole = !tip.parents.length && !!raw && /\n\nKuraa-Sealed: whole\n/.test(raw.toString('latin1'));
       const seq = seqOf(raw);
@@ -905,7 +949,7 @@ export class SealedRefs {
       // be, where that is newer than what is held by its device's number; one no newer is a fork (item 8), refused.
       let root: { oid: string; seq: number | null; whole: boolean } | null = null;
       if (!forward && !whole) {
-        const first = (await this.lineOf(sealed, oid))[0]!;
+        const first = ownLine[0]!;
         const at = await sealed.commit(first);
         const rawFirst = await sealed.rawCommit(first);
         root = { oid: first, seq: seqOf(rawFirst), whole: !!at && !at.parents.length && !!rawFirst && /\n\nKuraa-Sealed: whole\n/.test(rawFirst.toString('latin1')) };
@@ -921,10 +965,12 @@ export class SealedRefs {
       // Each commit new to it on the chain itself (its first parents) signed by that device's key now, as that device's
       // (author), and said a sealed pack; each commit of other chains it names as parents (item 3) here whole, as made.
       const line = new Set(await this.lineOf(sealed, oid, held && forward ? held : undefined));
-      for (const { oid: c } of await sealed.walk([oid], held && forward ? [held] : [])) {
+      for (const c of await this.reach(sealed, [oid], held && forward ? [held] : [])) {
         if (!line.has(c)) {
+          // Not whole here, another chain's commit is passed over (0956): served only while it is kept where it came from,
+          // it is that chain's to bring, its whole pack since holding what it left.
           const shape = await this.shapeOf(sealed, c);
-          if (shape) return refused(shape);
+          if (shape && shape !== PART_NOT_HERE) return refused(shape);
           continue;
         }
         const bytes = await sealed.rawCommit(c);
@@ -939,6 +985,8 @@ export class SealedRefs {
       const others = (await this.heldOf(device)) - (held ? await this.chainBytes(sealed, held) : 0);
       if (others + (await this.chainBytes(sealed, oid)) > this.carryMost) return refused(this.overSaid);
       if (!(await sealed.setRef(ref, oid, { expect: held ?? null, mayFail: true }))) return false;
+      // Made whole since what was held: the line before let go of, collected soon (0956).
+      if (held && !forward) this.collectSoon();
       // Its own chain, further elsewhere (item 8): this device's state of it set aside, so its next is whole on it.
       if (device === this.ctx.myKey()) {
         const state = await this.load();
@@ -978,7 +1026,7 @@ export class SealedRefs {
         }
       }
     }
-    if ((await sealed.missing(blobs.map((e) => e.oid))).length) return 'a part of it is not here yet';
+    if ((await sealed.missing(blobs.map((e) => e.oid))).length) return PART_NOT_HERE;
     return null;
   }
 
@@ -1079,14 +1127,18 @@ export class SealedRefs {
     if (!by || depth > 32) return 0;
     const last = state[name]?.commit;
     if (last === tip) return 0;
-    const forward = !!last && (await sealed.has(last)) && (await sealed.isAncestor(last, tip).catch(() => false));
+    // From the commit after the last read where that is on its line, else from its whole pack.
+    const line = await this.lineOf(sealed, tip);
+    const after = last ? line.indexOf(last) : -1;
     const failed = (why: string) => {
       this.ctx.log(`peers: a sealed ref of ${device.slice(0, 8)}… not read: ${why}`);
       this.unreadable.add(tip);
       return 0;
     };
     let taken = 0;
-    for (const commit of await this.lineOf(sealed, tip, forward ? last : undefined)) {
+    for (const commit of after >= 0 ? line.slice(after + 1) : line) {
+      // Not all here (a chain another names, its parts not brought): waits.
+      if (await this.shapeOf(sealed, commit)) return taken;
       const raw = await sealed.rawCommit(commit);
       const signed = raw ? splitSignature(raw) : null;
       if (!signed || sshSigner(signed.payload, signed.armored) !== by) return failed('a commit not signed by its device’s key now');
@@ -1095,8 +1147,13 @@ export class SealedRefs {
       for (const parent of head?.parents.slice(1) ?? []) {
         const other = await this.deviceOf(sealed, parent);
         if (!other || other === this.ctx.myKey() || other === device) continue;
-        const read = state[`${space}/${other}`]?.commit;
-        if (read === parent || (read && (await sealed.isAncestor(parent, read).catch(() => false)))) continue;
+        const read = state[`${space}/${other}`];
+        if (read?.commit === parent) continue;
+        // Read as far already, by the number its device signed (0956): what joins the two may have been collected. And a
+        // commit not here, or not whole here, is passed over: its own chain brings what it left.
+        const seq = seqOf(await sealed.rawCommit(parent));
+        const readSeq = read ? (read.seq ?? seqOf(await sealed.rawCommit(read.commit))) : null;
+        if (seq === null || (readSeq !== null && seq <= readSeq) || (await this.shapeOf(sealed, parent))) continue;
         taken += await this.readChain(space, other, parent, depth + 1);
       }
       const entries = await sealed.list(commit, { recursive: true });
@@ -1171,17 +1228,206 @@ export class SealedRefs {
       } catch (e) {
         return failed((e as Error).message);
       }
-      state[name] = { commit, by, left: [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])] };
+      state[name] = { commit, by, left: [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], ...(seqOf(raw) !== null ? { seq: seqOf(raw)! } : {}) };
       await writePrivate(this.readFile, JSON.stringify(state));
       taken++;
     }
     return taken;
   }
 
+  /**
+   * The commits `from` reach that `not` do not, each after its parents, by the parents that are here (0956): a commit
+   * may name another chain's commit a collection took away, where git's own walks stop, failing.
+   */
+  private async reach(sealed: Repository, from: string[], not: string[] = []): Promise<string[]> {
+    const parents = new Map<string, string[] | null>();
+    const parentsOf = async (c: string): Promise<string[] | null> => {
+      if (!parents.has(c)) parents.set(c, (await sealed.commit(c))?.parents ?? null);
+      return parents.get(c)!;
+    };
+    const done = new Set<string>();
+    for (const stack = [...not]; stack.length; ) {
+      const c = stack.pop()!;
+      if (done.has(c)) continue;
+      done.add(c);
+      stack.push(...((await parentsOf(c)) ?? []));
+    }
+    const out: string[] = [];
+    for (const start of from) {
+      const stack: [string, boolean][] = [[start, false]];
+      while (stack.length) {
+        const [c, parentsOut] = stack.pop()!;
+        if (done.has(c)) continue;
+        if (parentsOut) {
+          done.add(c);
+          out.push(c);
+          continue;
+        }
+        const ps = await parentsOf(c);
+        if (!ps) {
+          done.add(c);
+          continue;
+        }
+        stack.push([c, true]);
+        for (const p of ps) if (!done.has(p)) stack.push([p, false]);
+      }
+    }
+    return out;
+  }
+
+  /** The commits kept and served, as last worked out, by the refs they were worked out from. */
+  private keptMemo: { refs: string; commits: Set<string> } | null = null;
+
+  /**
+   * The commits kept here, and served (0956): each chain's own line, from its tip back by its first parents to its
+   * latest whole pack; and, of the commits of other chains those name as parents (item 3), each whose chain no ref here
+   * holds (let go of, or not taken: this chain alone keeps it, until its next whole pack, item 7), or holds behind it
+   * (to be taken next), with its own line, and so on. A commit of a chain held here that its line has passed (made whole
+   * since, by the number its device signed) is not kept: that chain's whole pack holds what it left. Not the previous
+   * whole packs on `sealed-before`, kept by a collection but never served.
+   */
+  private async keptCommits(sealed: Repository): Promise<Set<string>> {
+    const refs = await sealed.refs(SEALED_REFS);
+    const key = refs.map((r) => `${r.name} ${r.oid}`).sort().join('\n');
+    if (this.keptMemo?.refs === key) return this.keptMemo.commits;
+    const tipOf = new Map(refs.map((r) => [r.name.slice(SEALED_REFS.length), r.oid]));
+    const kept = new Set<string>();
+    const todo: { space: string; commit: string }[] = [];
+    const keepLine = async (space: string, tip: string) => {
+      for (const c of await this.lineOf(sealed, tip)) {
+        if (kept.has(c)) continue;
+        kept.add(c);
+        todo.push({ space, commit: c });
+      }
+    };
+    for (const [name, tip] of tipOf) await keepLine(name.slice(0, name.indexOf('/')), tip);
+    const seqs = new Map<string, number | null>();
+    const seq = async (c: string) => {
+      if (!seqs.has(c)) seqs.set(c, seqOf(await sealed.rawCommit(c)));
+      return seqs.get(c)!;
+    };
+    while (todo.length) {
+      const { space, commit } = todo.pop()!;
+      for (const p of (await sealed.commit(commit))?.parents.slice(1) ?? []) {
+        if (kept.has(p) || !(await sealed.has(p))) continue;
+        const device = await this.deviceOf(sealed, p);
+        const held = device ? tipOf.get(`${space}/${device}`) : undefined;
+        if (held) {
+          const [mine, theirs] = [await seq(p), await seq(held)];
+          if (mine !== null && theirs !== null && mine <= theirs) continue;
+        }
+        await keepLine(space, p);
+      }
+    }
+    this.keptMemo = { refs: key, commits: kept };
+    return kept;
+  }
+
+  /** A sealed commit's objects: itself, its trees, and the blobs they name; those of its trees not here left out. */
+  private async objectsOf(sealed: Repository, commit: string): Promise<string[]> {
+    const out = [commit];
+    const top = await sealed.treeAt(commit);
+    if (!top) return out;
+    for (const stack = [top]; stack.length; ) {
+      const tree = stack.pop()!;
+      out.push(tree);
+      if (!(await sealed.has(tree))) continue;
+      for (const e of await sealed.list(tree)) {
+        if (e.type === 'tree') stack.push(e.oid);
+        else out.push(e.oid);
+      }
+    }
+    return out;
+  }
+
+  private get collectedFile(): string {
+    return join(this.ctx.stateDir(), 'sealed-collected.json');
+  }
+
+  private collectTimer: ReturnType<typeof setTimeout> | null = null;
+  private collectedAt = 0;
+
+  /**
+   * The sealed repository collected by what is kept (0956), every other object taken away (a loose one once older than
+   * `graceMs`, an hour where not said) and what is kept packed: what it did, or null where closed. In the order of its
+   * writing and reading, so that nothing it takes away is written or read meanwhile but by a fetch, whose objects are
+   * young.
+   */
+  collect(o: { graceMs?: number } = {}): Promise<SealedCollected | null> {
+    if (this.closed) return Promise.resolve(null);
+    return this.writing(() => this.reading(async () => {
+      if (this.closed) return null;
+      const sealed = await this.sealed();
+      const commits = await this.keptCommits(sealed);
+      const before = (await sealed.refs(SEALED_BEFORE)).map((r) => r.oid);
+      const keep = new Set<string>();
+      for (const c of [...commits, ...before]) if (await sealed.has(c)) for (const id of await this.objectsOf(sealed, c)) keep.add(id);
+      // Any other ref (none is made here): all it reaches, as git keeps it.
+      for (const r of await sealed.refs('refs/')) {
+        if (r.name.startsWith(SEALED_REFS) || r.name.startsWith(SEALED_BEFORE)) continue;
+        for (const c of await this.reach(sealed, [r.oid])) for (const id of await this.objectsOf(sealed, c)) keep.add(id);
+      }
+      const done = await sealed.keepOnly([...keep], { graceMs: o.graceMs ?? COLLECT_GRACE_MS });
+      this.keptMemo = null;
+      this.collectedAt = Date.now();
+      const said: SealedCollected = { at: this.collectedAt, commits: commits.size, objects: keep.size, dropped: done.dropped, packed: done.packed };
+      await writePrivate(this.collectedFile, JSON.stringify(said));
+      // The binary files' copies no longer here forgotten: sealed again where a pack next leaves one out.
+      const copies = await this.loadCopies();
+      let forgot = false;
+      for (const of of Object.values(copies)) {
+        for (const [oid, copy] of Object.entries(of)) {
+          if (keep.has(copy.tree)) continue;
+          delete of[oid];
+          forgot = true;
+        }
+      }
+      if (forgot) await this.saveCopies();
+      this.bytesOf.clear();
+      if (done.dropped) this.ctx.log(`peers: the sealed repository collected: ${done.dropped} objects taken away, ${keep.size} kept`);
+      return said;
+    }));
+  }
+
+  /** A collection soon (COLLECT_SOON_MS, or `ms`), no sooner than COLLECT_APART_MS after the last; one for all asked meanwhile. */
+  private collectSoon(ms = COLLECT_SOON_MS): void {
+    if (this.closed || this.collectTimer) return;
+    this.collectTimer = setTimeout(() => {
+      this.collectTimer = null;
+      void this.collect().catch((e: Error) => this.ctx.log(`peers: the sealed repository not collected: ${e.message}`));
+    }, Math.max(ms, this.collectedAt + COLLECT_APART_MS - Date.now()));
+    (this.collectTimer as { unref?: () => void }).unref?.();
+  }
+
+  /** A collection soon where loose objects have piled up (about COLLECT_LOOSE): they are packed by it. */
+  private async collectIfLoose(): Promise<void> {
+    if (this.closed || this.collectTimer || !this.repo) return;
+    const objects = join(await this.repo.gitDir(), 'objects');
+    // A sixteenth of the folders counted, as git's gc --auto counts one in 256.
+    let n = 0;
+    // eslint-disable-next-line kuraa/read-not-absent -- a count only: a folder not read counts none
+    for (let i = 0; i < 16; i++) n += (await readdir(join(objects, `0${i.toString(16)}`)).catch(() => [])).length;
+    if (n * 16 > COLLECT_LOOSE) this.collectSoon();
+  }
+
+  /** Once the sealed repository is first opened: a collection where none was made for a day, or ever (0956). */
+  private async collectOnStart(): Promise<void> {
+    let last: Partial<SealedCollected> | null = null;
+    try {
+      last = JSON.parse((await readIfThere(this.collectedFile)) ?? 'null') as Partial<SealedCollected> | null;
+    } catch {
+      // Not read: collected as one never collected.
+    }
+    if (typeof last?.at === 'number') this.collectedAt = Math.min(last.at, Date.now());
+    if (!last?.at || Date.now() - last.at > COLLECT_EVERY_MS) this.collectSoon(COLLECT_START_MS);
+  }
+
   private closed = false;
 
   close(): void {
     this.closed = true;
+    if (this.collectTimer) clearTimeout(this.collectTimer);
+    this.collectTimer = null;
     this.repo?.close();
     this.repo = null;
   }

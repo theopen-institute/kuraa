@@ -885,9 +885,13 @@ export class PeerNode {
     return this.membership.heldBack(device);
   }
 
-  /** Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts, refresh). */
-  refresh(steps?: StepTimer): Promise<void> {
-    return this.membership.refresh(steps);
+  /**
+   * Read the removed devices again (after a change), and tell git which keys sign for which devices (nodeMembership.ts,
+   * refresh); then the history told the policy was read (a switch to sealed refs taken: nodeHistory.ts, policyRead).
+   */
+  async refresh(steps?: StepTimer): Promise<void> {
+    await this.membership.refresh(steps);
+    this.history.policyRead();
   }
 
   /** A link on a connection, to the device whose it is (`key`). */

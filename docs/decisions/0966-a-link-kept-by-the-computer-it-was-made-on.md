@@ -90,6 +90,8 @@ person whose Kuraa read it (identity IDs are known to every member), was taken a
     reaching this computer and its next round, two minutes for a tablet, fifteen for a site, a declaration at another
     place with files named as the link's documents looks like the folder moved whole), which only the commit that made
     it can tell; and a link whose declaration is on another branch for a while, now forgotten here as one deleted is;
+  - getting back a link this computer forgot (its declaration gone for a while and put back, or on another branch):
+    today by unlinking and linking again, which brings its documents in anew beside the copies;
   - what *Change it from Kuraa* lets a change in the workspace reach on the device or the site;
   - every kind of outside link under one rule: the Library's notes, Links' imports, pdf-links, and any kind added later
     through the core's outside-links.

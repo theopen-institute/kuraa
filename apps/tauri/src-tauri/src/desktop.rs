@@ -484,11 +484,18 @@ fn downloads_folder(app: &AppHandle) -> std::io::Result<std::path::PathBuf> {
 /// `base`, both private to this person (0969).
 fn taking_in(base: &std::path::Path, name: &str) -> std::io::Result<std::path::PathBuf> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = NEXT.fetch_add(1, Ordering::SeqCst);
     std::fs::create_dir_all(base)?;
-    let folder = base.join(format!("{}-{n}", std::process::id()));
-    private_folder(base, &folder)?;
-    Ok(folder.join(name))
+    loop {
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let folder = base.join(format!("{}-{n}", std::process::id()));
+        match private_folder(base, &folder) {
+            Ok(()) => return Ok(folder.join(name)),
+            // One an earlier run left, which had this process's number (a download it did not finish; the cache is not
+            // cleared as the temporary folder was): never used, the next name tried.
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// `folder` made anew in `base` (never one already there), readable by this person alone; refused where `base` is not
@@ -815,8 +822,13 @@ mod tests {
         std::fs::create_dir_all(&base).unwrap();
         std::fs::set_permissions(&base, std::fs::Permissions::from_mode(0o777)).unwrap();
         let one = taking_in(&base, "book.pdf").unwrap();
+        // A folder an earlier run left under the next name: passed over, not used and not a failure.
+        let n: u64 = one.parent().unwrap().file_name().unwrap().to_string_lossy().rsplit('-').next().unwrap().parse().unwrap();
+        let left = base.join(format!("{}-{}", std::process::id(), n + 1));
+        std::fs::create_dir(&left).unwrap();
         let two = taking_in(&base, "book.pdf").unwrap();
         assert_ne!(one, two);
+        assert_ne!(two.parent().unwrap(), left);
         assert_eq!(one.file_name().unwrap(), "book.pdf");
         let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode(&base), 0o700);

@@ -12,7 +12,8 @@
 // its rows' properties as words, not their kinds: a column's kind is guessed
 // from what all its values are (guessType).
 import Papa from 'papaparse';
-import { day, target, type Target } from './page.js';
+import { day, toldOrder, type DateOrder } from './dates.js';
+import { target, type Target } from './page.js';
 import type { ColumnType } from './plan.js';
 
 /** A page: its title (its first `# ` line), its properties' lines (only those of `keys` where given), and the text after them. */
@@ -120,16 +121,17 @@ const isLabel = (v: string) => v.length <= 40 && !/[.!?]$/.test(v);
 
 /**
  * A column's kind, from what all its values are, as no CSV says: a checkbox where each is Yes or No; a number,
- * a date where each is one; tags where they are lists of short words that recur (`a, b`); a select where they are
+ * a date where each is one (those written with slashes in `order`, else the one they say, else month first); tags where they are lists of short words that recur (`a, b`); a select where they are
  * single short words that recur; else text. A relation's values (pages by their titles) are text.
  */
-export function guessType(name: string, raw: string[]): { type: ColumnType; options: string[] } {
+export function guessType(name: string, raw: string[], order?: DateOrder): { type: ColumnType; options: string[] } {
   const values = raw.map((v) => v.trim()).filter(Boolean);
+  const dates = order ?? toldOrder(values) ?? 'mdy';
   if (!values.length) return { type: 'text', options: [] };
   if (values.some((v) => HAS_LINK.test(v))) return { type: 'text', options: [] };
   if (values.every((v) => /^(yes|no)$/i.test(v))) return { type: 'checkbox', options: [] };
   if (values.every(isNumber)) return { type: 'number', options: [] };
-  if (values.every((v) => !v.includes('→') && day(v) !== null)) return { type: 'date', options: [] };
+  if (values.every((v) => !v.includes('→') && day(v, dates) !== null)) return { type: 'date', options: [] };
   const items = values.flatMap((v) => v.split(/\s*,\s*/)).filter(Boolean);
   const recur = new Set(items).size < items.length;
   if (items.every(isLabel) && (values.some((v) => v.includes(',')) || /^tags?$/i.test(name)) && (recur || /^tags?$/i.test(name))) return { type: 'tags', options: [] };
@@ -137,8 +139,8 @@ export function guessType(name: string, raw: string[]): { type: ColumnType; opti
   return { type: 'text', options: [] };
 }
 
-/** A cell as its column's kind writes it in a header; null for none (a checkbox unchecked is its default). */
-export function cellValue(type: ColumnType, raw: string): boolean | number | string | string[] | null {
+/** A cell as its column's kind writes it in a header (a date written with slashes in `order`); null for none (a checkbox unchecked is its default). */
+export function cellValue(type: ColumnType, raw: string, order?: DateOrder): boolean | number | string | string[] | null {
   const v = valueWords(raw);
   if (!v) return null;
   switch (type) {
@@ -147,7 +149,7 @@ export function cellValue(type: ColumnType, raw: string): boolean | number | str
     case 'number':
       return Number(v.replace(/,/g, ''));
     case 'date':
-      return day(v) ?? v;
+      return day(v, order) ?? v;
     case 'tags':
       return v.split(/\s*,\s*/).filter(Boolean);
     default:

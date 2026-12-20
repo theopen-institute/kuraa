@@ -11,7 +11,7 @@ import { notionColour, pageBody } from '../src/page.js';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { columnType, day, guessType, idInUrl, keyFor, notionId, planMarkdownExport, planNotion, readCsv, splitPage, stripId, target } from '../src/index.js';
+import { cellValue, columnType, dateOrders, DATES_QUESTION, day, guessType, idInUrl, keyFor, localeOrder, notionId, planMarkdownExport, planNotion, readCsv, splitPage, stripId, target, toldOrder } from '../src/index.js';
 import { recognizeNotion } from '../src/recognize.js';
 
 const hex = (n: number) => n.toString(16).padStart(32, 'a');
@@ -362,5 +362,73 @@ describe('Notion’s colours (0439)', () => {
       + '<mark class="highlight-default">plain</mark> and <mark class="highlight-blue_background"><mark class="highlight-red">both</mark></mark>.</p></div>';
     const body = pageBody(html, 'Page.html', { link: () => null, file: () => null }).html;
     expect(body).toBe('<p>A <span class="red">red</span>, <span class="yellow-background">marked</span>, plain and <span class="red blue-background">both</span>.</p>');
+  });
+});
+
+describe('dates written with slashes (0957)', () => {
+  it('are read by hand, day or month first, never as the system would', () => {
+    expect(day('05/01/2024', 'dmy')).toBe('2024-01-05');
+    expect(day('13/01/2024', 'dmy')).toBe('2024-01-13');
+    expect(day('@05/01/2024 3:14 PM', 'mdy')).toBe('2024-05-01');
+    expect(day('13/01/2024', 'mdy')).toBeNull();
+    expect(day('31/02/2024', 'dmy')).toBeNull();
+    expect(day('2024/1/5')).toBe('2024-01-05');
+    expect(day('05/01/2024 and more')).toBeNull();
+  });
+  it('guess a column’s order from its values', () => {
+    expect(toldOrder(['05/01/2024', '13/01/2024'])).toBe('dmy');
+    expect(toldOrder(['05/01/2024', '01/13/2024'])).toBe('mdy');
+    expect(toldOrder(['05/01/2024', '06/01/2024'])).toBeNull();
+    expect(guessType('Due', ['05/01/2024', '13/01/2024'])).toEqual({ type: 'date', options: [] });
+    expect(cellValue('date', '05/01/2024', 'dmy')).toBe('2024-01-05');
+    expect(localeOrder('en-GB')).toBe('dmy');
+    expect(localeOrder('en-US')).toBe('mdy');
+  });
+  it('take the rest of the export’s order where a column’s cannot tell, else ask', () => {
+    const cols = (...cs: string[][]) => new Map(cs.map((c, i) => [i, c]));
+    expect(dateOrders(cols(['05/01/2024', '13/01/2024'], ['05/01/2024'])).orders).toEqual(new Map([[0, 'dmy'], [1, 'dmy']]));
+    expect(dateOrders(cols(['05/01/2024'], ['06/01/2024']))).toEqual({ orders: new Map(), unclear: '05/01/2024' });
+    expect(dateOrders(cols(['05/01/2024', '01/13/2024'], ['13/01/2024'], ['06/01/2024'])).unclear).toBe('06/01/2024');
+    expect(dateOrders(cols(['06/01/2024']), 'dmy').orders).toEqual(new Map([[0, 'dmy']]));
+    // Where the order changes nothing, nothing is asked.
+    expect(dateOrders(cols(['05/05/2024'])).unclear).toBeNull();
+  });
+
+  const csvExport = (...columns: [string, string[]][]) => {
+    const head = ['Name', ...columns.map(([n]) => n)].join(',');
+    const rows = columns[0]![1].map((_, i) => [`Row ${i + 1}`, ...columns.map(([, v]) => v[i])].join(','));
+    return new Map([[`Tasks ${DB}.csv`, new TextEncoder().encode(`${head}\n${rows.join('\n')}\n`)]]);
+  };
+  const headers = (r: Awaited<ReturnType<typeof planMarkdownExport>>) => {
+    if (!r.ok) throw new Error(r.message ?? 'asked');
+    return (r.folder.items as { header?: Record<string, unknown> }[]).map((x) => x.header);
+  };
+
+  it('in a CSV: each column in its own order', async () => {
+    const r = await planMarkdownExport({ files: csvExport(['Due', ['05/01/2024', '13/01/2024']], ['Start', ['05/01/2024', '01/13/2024']]), name: 'x', convert }, ids());
+    expect(headers(r).map((h) => [h?.due, h?.start])).toEqual([['2024-01-05', '2024-05-01'], ['2024-01-13', '2024-01-13']]);
+  });
+
+  it('in a CSV that cannot tell: asked, the locale’s order suggested, and the answer taken', async () => {
+    const files = csvExport(['Due', ['05/01/2024', '06/01/2024']]);
+    const asked = await planMarkdownExport({ files, name: 'x', convert, locale: 'en-GB' }, ids());
+    expect(asked).toEqual({ ok: false, ask: [{ id: DATES_QUESTION, text: 'Dates like 05/01/2024: day or month first?', choices: [{ value: 'dmy', label: 'Day first (5 January 2024)' }, { value: 'mdy', label: 'Month first (May 1, 2024)' }], suggested: 'dmy' }] });
+    const r = await planMarkdownExport({ files, name: 'x', convert, answers: { [DATES_QUESTION]: 'dmy' } }, ids());
+    expect(headers(r).map((h) => h?.due)).toEqual(['2024-01-05', '2024-01-06']);
+    const set = parse(writePlan((r as { folder: PlannedFolder }).folder, '', []).files.find((f) => f.path === 'Tasks/.kuraa-set.yml')!.text!) as { properties: { key: string; type: string }[] };
+    expect(set.properties).toMatchObject([{ key: 'due', type: 'date' }]);
+  });
+
+  it('in the HTML export: a database’s dates asked about where none tells, then read in the answer’s order', async () => {
+    const t = new TextEncoder();
+    const files = new Map([
+      [`Tasks ${DB}.html`, t.encode(page('Tasks', `<table class="collection-content"><tbody><tr><td class="cell-title"><a href="${enc(`Tasks ${DB}/First ${FIRST}.html`)}">First</a></td></tr></tbody></table>`))],
+      [`Tasks ${DB}/First ${FIRST}.html`, t.encode(page('First', '', prop('date', 'Due', '<time>@05/01/2024 → 06/01/2024</time>')))],
+    ]);
+    const asked = await planNotion({ files, name: 'x', convert, locale: 'en-US' }, ids());
+    expect(asked).toMatchObject({ ok: false, ask: [{ id: DATES_QUESTION, suggested: 'mdy' }] });
+    const r = await planNotion({ files, name: 'x', convert, answers: { [DATES_QUESTION]: 'dmy' } }, ids());
+    if (!r.ok) throw new Error(r.message ?? 'asked');
+    expect((r.folder.items[0] as { header?: Record<string, unknown> }).header?.due).toBe('2024-01-05 → 2024-01-06');
   });
 });

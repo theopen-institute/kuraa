@@ -5,7 +5,7 @@ area: formats
 # 0194 · Importing from Notion
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0200](0200-notion-markdown-and-csv.md) and [0439](0439-text-colour-and-alignment-by-named-classes.md).
+> Changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md) and [0957](0957-notion-dates-day-or-month-first.md).
 <!-- /made -->
 
 *Since [0200](0200-notion-markdown-and-csv.md):* a Markdown & CSV export is imported too, no longer
@@ -151,4 +151,4 @@ cannot be converted at all keeps its words without their formatting, and the res
 - Toggles keep their contents but not their folding: a toggle's title is a paragraph.
 - Text colours, page icons and covers, comments, and Notion's database views (only a list is made).
 - A relation as links rather than titles, and people as more than names.
-- Dates written day first (`05/01/2024`) are read month first, as JavaScript reads them.
+- Dates written day first (`05/01/2024`) are read month first, as JavaScript reads them. *Done in [0957](0957-notion-dates-day-or-month-first.md).*

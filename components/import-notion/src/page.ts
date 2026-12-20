@@ -17,7 +17,7 @@ import { baseName, dirName, stripId } from './export.js';
 /** Where an address in a page goes: a file of the export (and a place in it), or somewhere else. */
 export type Target = { path: string; anchor: string | null } | { url: string };
 
-/** A property's value, as read: a checkbox's, a number, a day (YYYY-MM-DD), a range of days, words, or a list. */
+/** A property's value, as read: a checkbox's, a number, a date's words (made days by the plan), words, or a list. */
 export type Value = boolean | number | string | string[];
 
 export interface Property {
@@ -68,27 +68,11 @@ export function target(href: string, from: string): Target {
 
 const text = (el: El | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-const MONTH_FIRST = /^\d{1,2}\/\d{1,2}\/\d{4}/;
-/** A date as Notion writes it (`January 5, 2024`, `2024/01/05`, `Jan 5, 2024 3:14 PM`, `2024-01-05`) as its day, or null. */
-export function day(s: string): string | null {
-  const t = s.replace(/^@/, '').trim();
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
-  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  if (!/\d/.test(t) || (!/[A-Za-z]{3}/.test(t) && !/^\d{4}\//.test(t) && !MONTH_FIRST.test(t))) return null;
-  const ms = Date.parse(t);
-  if (Number.isNaN(ms)) return null;
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** A date property's value: a day, a range of days (`2024-01-05 → 2024-01-08`), or its words where they are not dates. */
+/** A date property's value: its words (a day, a range of days: `05/01/2024 → 08/01/2024`), made days by the plan, which knows each property's order (dates.ts). */
 function dateValue(cell: El): string {
   const times = [...cell.querySelectorAll('time')];
   const said = times.length ? times.map((t) => t.getAttribute('datetime') || text(t)).join(' → ') : text(cell);
-  const parts = said.split(/\s*→\s*/).filter(Boolean);
-  const days = parts.map(day);
-  return days.length && days.every(Boolean) ? days.join(' → ') : said.replace(/^@/, '');
+  return said.split(/\s*→\s*/).filter(Boolean).map((p) => p.replace(/^@/, '')).join(' → ');
 }
 
 /** One property's value, by its kind; null for none. */

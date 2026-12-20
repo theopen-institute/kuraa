@@ -214,7 +214,7 @@ test('a Notion export’s folder imported (0194): its pages, a page’s pages in
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });
 
-test('a Notion export as Markdown & CSV imported (0200): its pages, its database a set from its CSV, its columns’ kinds guessed, links kept', async ({ page }) => {
+test('a Notion export as Markdown & CSV imported (0200): its pages, its database a set from its CSV, its columns’ kinds guessed, its dates’ order asked (0957), links kept', async ({ page }) => {
   const id = Date.now().toString(36);
   const hex = (n: number) => `${n}`.padStart(32, 'd');
   const [H, Q, L, M] = [hex(1), hex(2), hex(3), hex(4)];
@@ -227,20 +227,24 @@ test('a Notion export as Markdown & CSV imported (0200): its pages, its database
   const enc = (s: string) => encodeURIComponent(s).replace(/%2F/g, '/');
   put(`${top}.md`, `# Harbour ${id}\n\nWe walk to [the quay](${enc(`${top}/Quay ${Q}.md`)}).\n\n[Log](${enc(`${top}/Log ${L}.csv`)})\n`);
   put(`${top}/Quay ${Q}.md`, '# Quay\n\nBoats.\n');
-  put(`${top}/Log ${L}.csv`, 'Name,Status,Rough\nMonday,Done,Yes\nTuesday,Done,No\n');
-  put(`${top}/Log ${L}/Monday ${M}.md`, '# Monday\n\nStatus: Done\nRough: Yes\n\nCalm.\n');
+  put(`${top}/Log ${L}.csv`, 'Name,Status,Rough,Due\nMonday,Done,Yes,05/01/2024\nTuesday,Done,No,06/01/2024\n');
+  put(`${top}/Log ${L}/Monday ${M}.md`, '# Monday\n\nStatus: Done\nRough: Yes\nDue: 05/01/2024\n\nCalm.\n');
 
   await openThenImport(page, page.getByTestId('new-menu'));
   await chooseFiles(page.getByTestId('import-choose-project'), exported);
   await expect(page.getByTestId('import-chosen')).toContainText(`“Harbour ${id}”, a Notion export (4 files to send)`);
   await page.getByTestId('import-run').click();
+  // Its dates could be either: asked, and made in the order chosen.
+  await expect(page.getByTestId('import-question')).toContainText('Dates like 05/01/2024: day or month first?', { timeout: 30_000 });
+  await page.getByTestId('import-answer-dmy').check();
+  await page.getByTestId('import-run').click();
   await expect(page.getByTestId('import-made')).toContainText(`Made “Harbour ${id}”: 4 documents, 1 folder in it.`, { timeout: 30_000 });
   const root = `Harbour ${id}`;
   const quayId = /^kuraa-document-id: (\S+)$/m.exec(readIn(`${root}/quay.md`))?.[1];
   expect(readIn(`${root}/index.md`)).toContain(`We walk to [the quay](doc:${quayId}).\n\nLog\n`);
-  expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox/);
-  expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\n---\n\nCalm\.\n$/m);
-  expect(readIn(`${root}/Log/tuesday.md`)).toMatch(/^title: Tuesday\n[\s\S]*^status: Done\n---\n$/m);
+  expect(readIn(`${root}/Log/.kuraa-set.yml`)).toMatch(/key: status\n\s+name: Status\n\s+type: select[\s\S]*key: rough\n\s+name: Rough\n\s+type: checkbox[\s\S]*key: due\n\s+name: Due\n\s+type: date/);
+  expect(readIn(`${root}/Log/monday.md`)).toMatch(/^status: Done\nrough: true\ndue: 2024-01-05\n---\n\nCalm\.\n$/m);
+  expect(readIn(`${root}/Log/tuesday.md`)).toMatch(/^title: Tuesday\n[\s\S]*^status: Done\ndue: 2024-01-06\n---\n$/m);
   await page.getByTestId('import-open').click();
   await expect(page.getByTestId('editor')).toContainText('We walk to the quay.');
 });

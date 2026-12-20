@@ -233,6 +233,9 @@ async function main(): Promise<void> {
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
   let leaving = 0;
+  // Gone away and said so, until back: the system stops the app then, which the watch of the thread below is not to
+  // take for the thread held.
+  let stopped = false;
   bare?.on?.('suspend', () => {
     const started = Date.now();
     const was = back;
@@ -244,11 +247,13 @@ async function main(): Promise<void> {
       (e: Error) => say(`could not suspend: ${e.message}`),
     ).finally(() => {
       if (leaving === started) leaving = 0;
+      if (back === was) stopped = true;
       tell({ suspended: true });
     });
   });
   bare?.on?.('resume', () => {
     back++;
+    stopped = false;
     say(leaving ? `back from the background, ${Date.now() - leaving} ms into going away, which is not done` : 'back from the background');
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
@@ -258,6 +263,7 @@ async function main(): Promise<void> {
   // Everyone's signed in (0479), side by side in the time given. The app told how it went, which ends its time.
   let rounding = false;
   bare?.on?.('wakeup', (deadline) => {
+    stopped = false;
     if (rounding) return;
     rounding = true;
     const was = back;
@@ -278,6 +284,7 @@ async function main(): Promise<void> {
       if (back === was) await Promise.all(device.all().map((h) => h.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`))));
     })().finally(() => {
       rounding = false;
+      if (back === was) stopped = true;
       tell({ round: true, back: back !== was });
     });
   });
@@ -292,7 +299,7 @@ async function main(): Promise<void> {
     const late = Date.now() - ticked - 250;
     ticked = Date.now();
     // While going away the system may have stopped the app instead: said so, as the two look the same from here.
-    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms${leaving ? ` (or the app stopped by the system: ${Date.now() - leaving} ms into going away)` : ''}`);
+    if (late >= 1000 && late < 30_000 && !stopped) say(`slow: the host's thread was held for ${late} ms${leaving ? ` (or the app stopped by the system: ${Date.now() - leaving} ms into going away)` : ''}`);
   }, 250);
   tell({ url: started.url, token: started.token });
   say(`serving ${started.url}`);

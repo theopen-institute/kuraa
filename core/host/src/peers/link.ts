@@ -596,8 +596,12 @@ export const readData = (v: unknown): Record<string, string> | null => (tooMany(
 
 /** What a link is made with besides its connection (node.ts). */
 export interface LinkOptions {
-  /** What the other end may send before it is let in or shows it knows the secret, in bytes (BEFORE_LET_IN; a device joining, which takes its welcome from a device it has not let in yet, JOINING_BEFORE_LET_IN). */
-  beforeLetIn?: number;
+  /**
+   * What the other end may send before it is let in or shows it knows the secret, in bytes (BEFORE_LET_IN; a device
+   * joining, which takes its welcome from a device it has not let in yet, JOINING_BEFORE_LET_IN): as it is when each
+   * message comes (0966: a link made while the device joined kept a join's allowance after it was in).
+   */
+  beforeLetIn?: number | (() => number);
   /** Where to say what was not sent, or why the link was closed (0615). */
   log?(m: string): void;
   /** What all the node's links may hold at once (0807): shared by them; none, this link's own. */
@@ -698,7 +702,7 @@ export class PeerLink {
   private readonly sizes = { control: measured(c.json, (n) => this.taking(n)), rooms: measured(roomFrame, (n) => this.taking(n)), data: measured(roomFrame, (n) => this.taking(n)) };
   /** What the other end has sent before it was let in, in bytes (BEFORE_LET_IN). */
   private before = 0;
-  private readonly beforeLetIn: number;
+  private readonly beforeLetIn: () => number;
   private readonly log: (m: string) => void;
   /** What all the node's links hold at once (0807). */
   private readonly budget: LinkBudget;
@@ -715,7 +719,8 @@ export class PeerLink {
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
     this.key = o.key ?? conn.remotePublicKey.toString('hex');
-    this.beforeLetIn = o.beforeLetIn ?? BEFORE_LET_IN;
+    const most = o.beforeLetIn ?? BEFORE_LET_IN;
+    this.beforeLetIn = typeof most === 'function' ? most : () => most;
     this.log = o.log ?? (() => undefined);
     this.budget = o.budget ?? new LinkBudget();
     this.budget.links.add(this);
@@ -791,8 +796,9 @@ export class PeerLink {
     this.coming = bytes;
     if (this.accepted_ || this.belongs || this.closed) return;
     this.before += bytes;
-    if (this.before <= this.beforeLetIn) return;
-    this.log(`peers: ${this.key.slice(0, 8)}… sent more than ${Math.round(this.beforeLetIn / 1024)} KB before it was let in; closed`);
+    const most = this.beforeLetIn();
+    if (this.before <= most) return;
+    this.log(`peers: ${this.key.slice(0, 8)}… sent more than ${Math.round(most / 1024)} KB before it was let in; closed`);
     this.close();
     // Not parsed (protomux, which ends the connection, closed already).
     throw new Error('sent too much before it was let in');

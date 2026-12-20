@@ -473,6 +473,29 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     y.destroy();
   }, 30_000);
 
+  // 0966: a link made while the device joined kept a join's allowance for as long as it stayed open, after the join.
+  it('takes a join’s allowance only while the device joins: a link made then takes a stranger’s once it is in', async () => {
+    const [x, y] = duplexPair();
+    const said: string[] = [];
+    let joining = true;
+    const a = raw(x, 1, { beforeLetIn: () => (joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN), log: (m) => said.push(m) });
+    let got = 0;
+    a.onMessage(() => void got++);
+    const { send } = other(y);
+    for (let i = 0; i < 2; i++) send.send({ type: 'refs', heads: { pad: 'x'.repeat(BEFORE_LET_IN * 0.6) } });
+    for (let i = 0; i < 200 && got < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toBe(2);
+    expect(a.closed).toBe(false);
+    // In: what it sent before counts against a stranger's allowance, and the next message closes it.
+    joining = false;
+    send.send({ type: 'refs', heads: { pad: 'y' } });
+    for (let i = 0; i < 200 && !a.closed; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(a.closed).toBe(true);
+    expect(got).toBe(2);
+    expect(said.join('\n')).toMatch(/sent more than 1024 KB before it was let in; closed/);
+    y.destroy();
+  });
+
   it('takes as much as it is sent from a device let in, or shown to know the workspace’s secret', async () => {
     for (const how of ['accepted', 'belongs'] as const) {
       const [x, y] = duplexPair();

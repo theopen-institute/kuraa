@@ -143,17 +143,16 @@ export class Bringing {
   private gateCache: { digest: string; ctx: Promise<Omit<import('./gate.js').GateContext, 'remake' | 'mergeTrailer'> | null> } | null = null;
 
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
-  async gate(x: string | null, y: string, space: string | null = null, ours = false, sender?: string): Promise<GateResult> {
+  async gate(x: string | null, y: string, space: string | null = null, ours = false, fromKey?: string): Promise<GateResult> {
     const ctx = await this.gateContext();
     if (!ctx) return { keeps: new Map(), refused: [], waitFor: [] };
     // Who the device bringing them is (0099): what no one known signed is its. Not for this device's own commits.
-    // `sender`: whose it is, where the caller has told (firstHistoryRefused).
-    const from = sender ?? (this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined);
+    const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
     // Each commit counted as its signer's only where it was made in this workspace (0975: madeHere), by the operations held whole.
     const ws = this.node.ws;
-    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
+    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
@@ -928,7 +927,8 @@ export class Bringing {
    *
    * A device whose key is out (left behind by its person's recovery, or revoked) is no one's now, but what it sends comes
    * from what it wrote while it was its person's (0830, step 5: a carrier's copy of its packs): what no one known signed
-   * there is that person's, as what the key signed is, by its cut (gate.ts, attribute). Else a
+   * there is judged as the key's own, its person's only among the commits its cut keeps (gate.ts, fromKey), so nothing
+   * written after the key went out counts, signed or not. Else a
    * recovery on a computer with nothing of yours refused the whole history its lost devices wrote, whose first commits
    * no one signs (*Initialise workspace*, a folder's history from before Kuraa).
    */
@@ -944,9 +944,9 @@ export class Bringing {
       const me = await id.whoIs(this.node.myKey);
       if (me && me === them) return null;
     }
+    // No one's now: its signing key, if out, judges what no one signed there, under its cut (gate.ts, fromKey).
     const signs = them ? null : await id.signingKeyOf(source.key);
-    const was = signs ? ((await id.cutKeys()).get(signs)?.person ?? undefined) : undefined;
-    const g = await this.gate(base, oid, null, false, was);
+    const g = await this.gate(base, oid, null, false, signs ?? undefined);
     if (g.waitFor.length) throw new WaitingForPolicy(g.waitFor);
     for (const r of g.refused) {
       if ((await git.objectAt(oid, r.path)) === (await git.objectAt(r.commit, r.path))) return `holds a change no one who may made (${r.path})`;

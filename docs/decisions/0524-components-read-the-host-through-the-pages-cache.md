@@ -4,6 +4,10 @@ area: components
 ---
 # 0524 · Components read the host through the page's cache
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md).
+<!-- /made -->
+
 > Asked for by the owner (2026-12-08). Carries [0363](0363-settings-reads-on-tanstack-query.md)'s rule, as
 > [0497](0497-libraries-review-2026-12-08.md) kept it ("a part that reads a host anew uses `useForApi`"), to components'
 > page parts, which cannot import the client. Weighed against [0350](0350-the-reviews-library-rows-weighed.md) (a

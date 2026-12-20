@@ -572,7 +572,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // the person was. Not if the editor was closed or moved on meanwhile: that would open a room nobody closes.
   // Held by the pane of its tab (`tab`: its standing the shell's, its word about the workspace the core's), or by none
   // inside a component's view, which is told where its file went (`onGone`).
-  const live = ctx.service(KURAA_ROOMS).open(path, { draft, ...(props.embedded ? {} : { tab: frame }) });
+  // Its first opening takes the room asked for as the editor was mounted, and its text (0982: `ahead`).
+  // Not one replaced meanwhile (another device's room taken in its place, the access code changed): asked for anew.
+  const early = !place && !held && !ahead?.replaced ? ahead : null;
+  if (early) ahead = null;
+  else closeAhead();
+  const live = early?.live ?? ctx.service(KURAA_ROOMS).open(path, { draft, ...(props.embedded ? {} : { tab: frame }) });
   room = live;
   const stopGone = props.onGone ? live.onGone((to) => props.onGone?.(to)) : () => undefined;
   const stopReplaced = live.onReplaced(() => {
@@ -586,8 +591,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   // The file from disk, apart from the room (which can wait behind the host's other work): shown until the room is ready.
   // A draft (0097) has no file yet: nothing to read. Nor is the file shown for a document opened again where the
   // person was: it is the page they were on a moment ago, and the file may not have their last words yet.
-  if (!draft && !place) live.fileText().then((text) => {
-    if (!cancelled && loading.value) preview.value = text;
+  if (!draft && !place) (early?.text ?? live.fileText()).then((text) => {
+    if (!cancelled && loading.value) {
+      preview.value = text;
+      // A step of the page's start (0981: the first mark of a name is the one its host is told).
+      performance.mark('kuraa:start:text');
+    }
   }, () => undefined);
 
   // Its chunks as its type reads them (0428 §3: `semantics.code`).
@@ -786,6 +795,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     await nextTick();
     if (cancelled) return;
     view.value = markRaw(pmView);
+    performance.mark('kuraa:start:editor');
     // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
     if (!showSource.value) drawOvers(pmView);
     const withoutOvers = disposeFeatures;
@@ -941,7 +951,27 @@ onBeforeUnmount(() => {
 /** How long a document waits for the host to say which features are on before it opens without them (0341). */
 const FEATURES_WAIT_MS = 3000;
 let featuresWait: (() => void) | null = null;
+/**
+ * The document's room and its file's text, asked for as the editor is mounted (0982), ahead of its opening: the
+ * opening waits for the host to say which features are on (0341), which neither needs, and takes them then, already
+ * on their way or come. Closed where the editor goes before it opens.
+ */
+let ahead: { live: Room; text: Promise<string> | null; replaced: boolean } | null = null;
+function closeAhead() {
+  ahead?.live.close();
+  ahead = null;
+}
 onMounted(() => {
+  {
+    const draft = frame.draft();
+    const live = props.ctx.service(KURAA_ROOMS).open(frame.path, { draft, ...(props.embedded ? {} : { tab: frame }) });
+    const text = draft ? null : live.fileText();
+    // Said by the opening, which takes it; none here.
+    text?.catch(() => undefined);
+    const asked = { live, text, replaced: false };
+    live.onReplaced(() => (asked.replaced = true));
+    ahead = asked;
+  }
   // Opened once, with its features: not without them and again as they come (0341). The shell says when the host has
   // said which are on (its frame's `known`).
   const start = () => {
@@ -973,6 +1003,7 @@ onBeforeUnmount(() => {
   featuresWait = null;
   close?.();
   close = null;
+  closeAhead();
   frame.opened(null);
 });
 

@@ -2,6 +2,7 @@
 // never asked twice at once, once more after where asked again meanwhile; a list a page at a time.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, shallowRef } from 'vue';
+import { onlineManager } from '@tanstack/vue-query';
 import { useForHost, useForHostPages } from '../src/query.js';
 import { pageQueryClient, showHost } from '../src/page-queries.js';
 
@@ -21,6 +22,21 @@ function inScope<T>(fn: () => T): T {
 afterEach(() => {
   for (const s of scopes.splice(0)) s.stop();
   pageQueryClient().clear();
+});
+
+describe('the page’s cache', () => {
+  it('asks whatever the browser says of its network: a host on the device answers in airplane mode too (0985)', async () => {
+    onlineManager.setOnline(false);
+    try {
+      const answer = await Promise.race([
+        pageQueryClient().fetchQuery({ queryKey: ['offline-all-the-same'], queryFn: async () => 'answered' }),
+        new Promise((r) => setTimeout(() => r('held back'), 300)),
+      ]);
+      expect(answer).toBe('answered');
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
 });
 
 describe('useForHost', () => {

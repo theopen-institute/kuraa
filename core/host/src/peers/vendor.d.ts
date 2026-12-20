@@ -49,7 +49,7 @@ declare module 'hyperswarm' {
     /** `force`: its topics left without taking back its notices on the DHT (no round trips), and its DHT node destroyed at once. */
     destroy(opts?: { force?: boolean }): Promise<void>;
     /** Its connections closed, its discovery and the DHT node suspended: an app going to the background. */
-    suspend(): Promise<void>;
+    suspend(o?: { log?: (m: string) => void }): Promise<void>;
     /** The DHT node and discovery again, and connecting to peers. */
     resume(o?: { log?: (message: string) => void }): Promise<void>;
     on(event: 'connection', fn: (conn: SwarmConnection, info: PeerInfo) => void): this;

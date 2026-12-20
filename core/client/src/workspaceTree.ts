@@ -1,6 +1,7 @@
 // The open workspace's file list as the page has it (App.vue's): asked of the host as it opens and as it says its
 // files changed (0204's feed), the answers that overlap told apart (0134), the tabs of files gone closed (0178, 0136),
 // and a move shown at once while the host makes it (0093).
+import { HERE_MOST_MS, hostOnThisDevice } from '@kuraa-writer/session/client';
 import { onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
 import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
@@ -10,6 +11,7 @@ import { filesChanged } from './filesChanged.js';
 import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
+import { startMark } from './startMarks.js';
 
 /**
  * The window's shared state (0635) gives the rest: the host, whether the workspace is open and whether your settings are
@@ -72,6 +74,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         const before = new Set(files.value.map((f) => f.path));
         state.workspace.value = ws;
         files.value = tree.files;
+        startMark('files');
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
         state.error.value = null;
@@ -165,7 +168,8 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       // A component's word to its client halves (0305; 0298: its part for the person, a device synced): a set's list, the
       // corkboard, a device's marks, shown with no document open too.
       feature: (feature, message) => ctx.featureMessage(feature, message as Json),
-    }));
+      // A host on this device come to again every few seconds at the most (0985).
+    }, hostOnThisDevice(host.baseUrl) ? { mostMs: HERE_MOST_MS } : {}));
   }, { immediate: true });
 
   /**

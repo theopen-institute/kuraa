@@ -139,3 +139,4 @@ export async function linkBoundTo(code: string, signer: string) {
 export async function readInviteLink(code: string) {
   return (await import('./peers/invite.js')).decodeLink(code);
 }
+export { appBegan, pageStartLine, sinceAppBegan, startLine } from './startTimeline.js';

@@ -9,9 +9,19 @@ import * as zlibModule from 'node:zlib';
 import sirv from 'sirv';
 import { requestUrl } from './http-core.js';
 
-/** How long a file of the web client is kept by the browser: those Vite names by their content (assets/) for good, the rest asked again. */
+/**
+ * The answers to requests that named a file by its content (`keptForGood`), which sirv's `setHeaders` is not told: it
+ * gets the path alone, and a shared module's hash is in the query (`?v=`).
+ */
+const NAMED_BY_CONTENT = new WeakSet<ServerResponse>();
+
+/**
+ * How long a file of the web client is kept by the browser: those named by their content for good (Vite's assets/, and
+ * the shared modules and chunks, 0981: on this computer too, where each was asked about again at every start), the rest
+ * asked again.
+ */
 function cacheFor(res: ServerResponse, pathname: string): void {
-  res.setHeader('cache-control', pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache');
+  res.setHeader('cache-control', pathname.startsWith('/assets/') || NAMED_BY_CONTENT.has(res) ? 'public, max-age=31536000, immutable' : 'no-cache');
   // The render page and its worker (0300), which a worker takes from its own headers, not from the page.
   if (pathname === '/render.html' || /^\/assets\/render-worker-[\w-]+\.js$/.test(pathname)) res.setHeader('content-security-policy', RENDER_PAGE_CSP);
 }
@@ -146,6 +156,8 @@ export class StaticFiles {
       s = { serve: sirv(base, { single: true, etag: true, setHeaders: cacheFor }), index: index.mtimeMs };
       this.listed = s;
     }
+    const url = requestUrl(req);
+    if (url && keptForGood(url.pathname, url.search)) NAMED_BY_CONTENT.add(res);
     s.serve(req, res, () => {
       res.writeHead(404);
       res.end('Not found');

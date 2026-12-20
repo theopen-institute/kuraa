@@ -61,6 +61,37 @@ describe('Links: ids', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  // 0983: what each document was read as is kept on the device, and a host started again reads only what changed.
+  it('keeps what it read of each document between starts, and reads one changed meanwhile anew', async () => {
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Storm\nkuraa-document-id: k7f3q2ab\n---\n\n# Rain\n\nRain.\n');
+    git(dir, 'commit', '-qam', 'A heading');
+    await running.close();
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, features: [linksFeature] });
+    const first = await lookup();
+    expect(first.ids).toEqual({ k7f3q2ab: 'storm.md' });
+    expect(first.headings?.['storm.md']?.map((h) => h.anchor)).toEqual(['rain']);
+    // Written a moment after the round, or as the host closes.
+    await running.close();
+    const kept = join(dir, '.git/kuraa/features/links/readings.json');
+    type Kept = { docs: Record<string, { mark: string; read: { carried: { id: string; title: string | null } | null; headings: { anchor: string }[] | null } }> };
+    const saved = await until(async () => (existsSync(kept) ? (JSON.parse(readFileSync(kept, 'utf8')) as Kept) : null), (k) => !!k?.docs['storm.md']?.read.headings?.length, 'the readings written') as Kept;
+    expect(saved.docs['storm.md']?.read.carried).toEqual({ id: 'k7f3q2ab', title: 'The Storm' });
+
+    // What is kept is what an unchanged document is read as: said here with a title its text does not have.
+    saved.docs['storm.md']!.read.carried!.title = 'As kept';
+    writeFileSync(kept, JSON.stringify(saved));
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, features: [linksFeature] });
+    expect((await lookup()).titles['storm.md']).toBe('As kept');
+
+    // Changed while the host was closed: its text is another, so it is read anew, whatever was kept of it.
+    await running.close();
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: The Gale\nkuraa-document-id: k7f3q2ab\n---\n\n# Wind\n\nWind.\n');
+    running = await startHost({ manifests: standardManifests, dir, timings: FAST, features: [linksFeature] });
+    const after = await lookup();
+    expect(after.titles['storm.md']).toBe('The Gale');
+    expect(after.headings?.['storm.md']?.map((h) => h.anchor)).toEqual(['wind']);
+  });
+
   it('gives a document made here its id as it is made, in the commit that adds it', async () => {
     await make('new.md', '---\ntitle: New\n---\n');
     const id = ID_LINE.exec(read('new.md'))?.[1];

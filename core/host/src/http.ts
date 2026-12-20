@@ -33,6 +33,7 @@ import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, reques
 import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type CompanionFile, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
+import { pageStartLine } from './startTimeline.js';
 import { personRoutes } from './person-routes.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { exists, writeAtomic } from './base/files.js';
@@ -203,6 +204,13 @@ const workspaceRoutes: Route[] = [
   served(WORKSPACE.rename, async ({ host, body: read }) => {
     const b = await read(body({ name: opaque, by: opaque }));
     return { name: await host.rename(b.name, personOf(b.by) ?? undefined) };
+  }),
+
+  // How the page's start went (0981), said in the log beside the host's own.
+  served(WORKSPACE.started, async ({ host, body: read }) => {
+    const b = await read(body({ origin: z.number(), marks: z.record(z.string().max(24), z.number()) }));
+    host.log(pageStartLine(b.marks, b.origin));
+    return { ok: true as const };
   }),
 
   // Components: which engines and formats are on. Set by the host's flags; the app only shows them.

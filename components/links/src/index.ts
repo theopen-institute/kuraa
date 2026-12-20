@@ -16,7 +16,7 @@
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type Json, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -34,6 +34,29 @@ export type { IdLookup } from './contract.js';
 
 /** A header is at a document's start: a file larger than this is not read for one (a book's worth of text). */
 const MAX_BYTES = 4_000_000;
+
+/** A document as read (readDoc): what its header carries, its headings, where it was imported from. */
+type DocRead = { carried: Carried | null; headings: Heading[] | null; imported?: Imported | null };
+/**
+ * How a document's text is read into a DocRead (readDoc, headingsOf, the header's id, title and import): raised when
+ * that changes what a text is read as, so that what was kept of every document before (0983) is read anew.
+ */
+const READS = 1;
+/** How long after a reading changed what is kept of the readings is written, so a round of them is written once. */
+const READINGS_SAVE_MS = 2000;
+
+/** What was kept of the readings, where it is as this version keeps it: each document's, by path. Anything else, none. */
+function keptReadings(saved: Json | null): [string, { mark: string; read: DocRead }][] {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.reads !== READS) return [];
+  const docs = saved.docs;
+  if (!docs || typeof docs !== 'object' || Array.isArray(docs)) return [];
+  const out: [string, { mark: string; read: DocRead }][] = [];
+  for (const [path, r] of Object.entries(docs)) {
+    if (!r || typeof r !== 'object' || Array.isArray(r) || typeof r.mark !== 'string' || !r.read || typeof r.read !== 'object') continue;
+    out.push([path, r as unknown as { mark: string; read: DocRead }]);
+  }
+  return out;
+}
 
 /** A path that names no file of a type with a header: a folder, most likely, or something the app does not open. */
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
@@ -122,6 +145,42 @@ export const linksFeature = defineHost({
     /** Linked documents' headings, and what they were renamed from, as this device saw them (the aliases kept on it). */
     let book = new HeadingBook();
     const loaded = ctx.kept('aliases').json().then((saved) => void (book = new HeadingBook(saved)), () => undefined);
+    /**
+     * What each document was last read as, by its text (0983), kept on this device: a document whose text is the same
+     * is not read again as the host starts, where each was parsed whole at every start for its headings. Not what is
+     * known of the workspace (the ids and the book are): only what reading a text gave, so one that no longer fits
+     * (the text, its type, how it is read: READS) is read anew.
+     */
+    const readings = new Map<string, { mark: string; read: DocRead }>();
+    let readingsChanged = false;
+    let readingsSaving: ReturnType<typeof setTimeout> | undefined;
+    const readingsLoaded = ctx.kept('readings').json().then((saved) => {
+      for (const [path, r] of keptReadings(saved)) readings.set(path, r);
+    }, () => undefined);
+    const saveReadings = () => {
+      if (!readingsChanged || readingsSaving !== undefined) return;
+      readingsSaving = setTimeout(() => {
+        readingsSaving = undefined;
+        readingsChanged = false;
+        void ctx.kept('readings').setJson({ reads: READS, docs: Object.fromEntries(readings) } as unknown as Json).catch(() => undefined);
+      }, READINGS_SAVE_MS);
+    };
+    /** A document as read now (readDoc), from what its text was read as before where it is the same. */
+    const reading = async (path: string, given?: string): Promise<DocRead> => {
+      const type = ctx.typeOf(path);
+      const text = !type?.header || ctx.belongsTo(path) !== null ? null : (given ?? (await ctx.live(path)) ?? (await ctx.read(path, { maxBytes: MAX_BYTES })));
+      if (!type || text === null) {
+        if (readings.delete(path)) readingsChanged = true;
+        return { carried: null, headings: null };
+      }
+      const mark = `${type.id}@${type.version}:${createHash('sha1').update(text).digest('hex')}`;
+      const was = readings.get(path);
+      if (was?.mark === mark) return was.read;
+      const read = await readDoc(ctx, path, text);
+      readings.set(path, { mark, read: { carried: read.carried, headings: read.headings, imported: read.imported ?? null } });
+      readingsChanged = true;
+      return read;
+    };
     /** Where each id is, each such document's title, headings and what they were renamed from. */
     const lookup = (): IdLookup => {
       const l = ids.lookup(firstOwn);
@@ -165,16 +224,23 @@ export const linksFeature = defineHost({
     const settled = () => inTurn(async () => undefined);
     const readAll = () => then(async () => {
       await loaded;
+      await readingsLoaded;
       ids.clear();
       imports.clear();
       book.clear();
-      for (const path of await ctx.list()) note(path, await readDoc(ctx, path));
+      const paths = await ctx.list();
+      for (const path of paths) note(path, await reading(path));
+      // What was read of documents no longer here is let go of.
+      const here = new Set(paths);
+      for (const path of [...readings.keys()]) if (!here.has(path) && readings.delete(path)) readingsChanged = true;
+      saveReadings();
     });
     const read = (paths: readonly string[]) => {
       // A folder renamed or deleted outside the app is said as the folder alone: everything is read again.
       if (paths.some(looksLikeFolder)) return readAll();
       return then(async () => {
-        for (const path of paths) note(path, await readDoc(ctx, path));
+        for (const path of paths) note(path, await reading(path));
+        saveReadings();
       });
     };
     /** Whether every document has been read once: until then, which ids are taken is not known (0189). */
@@ -212,12 +278,12 @@ export const linksFeature = defineHost({
       const copies: { path: string; of: string }[] = [];
       return then(async () => {
         const before = ids.lookup().ids;
-        for (const path of paths) note(path, await readDoc(ctx, path));
+        for (const path of paths) note(path, await reading(path));
         for (const path of paths) {
           const id = ids.idOf(path);
           const of = id ? before[id] : undefined;
           if (!id || !of || of === path) continue;
-          const there = await readDoc(ctx, of);
+          const there = await reading(of);
           if (there.carried?.id === id) {
             copies.push({ path, of });
             continue;
@@ -238,7 +304,10 @@ export const linksFeature = defineHost({
     };
 
     const stops = [
-      ctx.on('save', ({ path, text }) => then(async () => note(path, await readDoc(ctx, path, text)))),
+      ctx.on('save', ({ path, text }) => then(async () => {
+        note(path, await reading(path, text));
+        saveReadings();
+      })),
       // What links to what may have changed too (a document's text): its client halves' Linked from asks again.
       ctx.on('commit', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
       ctx.on('merge', ({ paths }) => read(paths).then(() => ctx.tell({ texts: true }))),
@@ -353,7 +422,14 @@ export const linksFeature = defineHost({
           return lookup();
         }),
       ],
-      close: () => stops.forEach((s) => s()),
+      close: () => {
+        stops.forEach((s) => s());
+        // What was read since it was last written, written now.
+        clearTimeout(readingsSaving);
+        readingsSaving = undefined;
+        if (readingsChanged) void ctx.kept('readings').setJson({ reads: READS, docs: Object.fromEntries(readings) } as unknown as Json).catch(() => undefined);
+        readingsChanged = false;
+      },
     };
   },
 });

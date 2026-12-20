@@ -322,6 +322,9 @@ final class DeviceWatch {
   private var onBattery: Bool?
   private var path: (online: Bool, expensive: Bool, constrained: Bool)?
   private var listeners: [UUID: ([String: Bool]) -> Void] = [:]
+  /** The interfaces and gateways the network's path last went through, while online. */
+  private var through: String?
+  private var pathListeners: [UUID: () -> Void] = [:]
   private let monitor = NWPathMonitor()
 
   private init() {
@@ -337,9 +340,18 @@ final class DeviceWatch {
       self?.changed()
     }
     monitor.pathUpdateHandler = { [weak self] p in
+      // What it goes through now (0985): Wi-Fi to cellular, or one Wi-Fi to another, online all the while, changes none
+      // of the facts, and the host's connections to the other devices are on the network that went. The interface it
+      // prefers, not each one there is: a hotspot or a VPN appearing beside it is no change of network.
+      let through = p.status == .satisfied
+        ? (p.availableInterfaces.first.map { "\($0.type):\($0.name)" } ?? "") + "|" + p.gateways.map { "\($0)" }.joined(separator: ",")
+        : nil
       DispatchQueue.main.async {
-        self?.path = (p.status == .satisfied, p.isExpensive, p.isConstrained)
-        self?.changed()
+        guard let self else { return }
+        self.path = (p.status == .satisfied, p.isExpensive, p.isConstrained)
+        self.changed()
+        if let through, let was = self.through, was != through { for fn in self.pathListeners.values { fn() } }
+        if through != nil { self.through = through }
       }
     }
     monitor.start(queue: DispatchQueue(label: "org.kuraa.device.network"))
@@ -370,6 +382,13 @@ final class DeviceWatch {
   func onChange(_ fn: @escaping ([String: Bool]) -> Void) -> Token {
     let token = Token { [weak self] id in DispatchQueue.main.async { self?.listeners[id] = nil } }
     listeners[token.id] = fn
+    return token
+  }
+
+  /** Be told each time the network the device is on changes while it stays online (0985), while the token is kept. */
+  func onPathChange(_ fn: @escaping () -> Void) -> Token {
+    let token = Token { [weak self] id in DispatchQueue.main.async { self?.pathListeners[id] = nil } }
+    pathListeners[token.id] = fn
     return token
   }
 

@@ -36,6 +36,9 @@ export interface WorkspaceSyncContext {
   openSettings: (place: SettingsPlace) => void;
 }
 
+/** How long a sync under way keeps another from starting (syncNow). */
+const SYNC_LEFT_MS = 120_000;
+
 /** Synced with its online copies at most this often by the moments that ask for it (the window to the front, the menu). */
 const FETCH_AGAIN_MS = 30_000;
 
@@ -170,10 +173,12 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
    * The open workspace synced now, with its devices and online copies: quiet, saying only where its merges kept
    * conflicts; one that fails says so in its trouble (0377).
    */
-  let syncing = false;
+  let syncing = 0;
   async function syncNow() {
-    if (syncing) return;
-    syncing = true;
+    // One under way is left to it, but not for ever (0985): one never answered kept every later sync from starting.
+    const began = Date.now();
+    if (syncing && began - syncing < SYNC_LEFT_MS) return;
+    syncing = began;
     const asked = api.value;
     try {
       const r = await asked.sync();
@@ -182,7 +187,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     } catch {
       // Refused, or not reached: what keeps it from syncing is in its trouble, asked next.
     } finally {
-      syncing = false;
+      if (syncing === began) syncing = 0;
       if (asked === api.value) void loadLink();
     }
   }

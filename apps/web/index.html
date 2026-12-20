@@ -20,9 +20,22 @@
     <!-- The app icon (0141): the tile for a tab, and the iPhone's icon for a home screen. -->
     <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!--
+      What the page shows until its code has run and the app is drawn in its place (0982): the words and colours of
+      the apps' own first pages (apps/tauri/ios/pages/starting.html), so an app goes from one to the other with nothing
+      changing, where it went blank between. In an app (its bridge marks the page `in-app`) at once; in a browser only
+      after a moment, so a quick opening shows nothing of it (as 0911's loading lines).
+    -->
+    <style>
+      .starting { position: fixed; inset: 0; margin: 0; display: grid; place-items: center; background: #fbfaf8; color: #6b6a66; font: 15px -apple-system, system-ui, sans-serif; }
+      .starting span { opacity: 0; animation: starting-in 0.2s 0.5s forwards; }
+      .in-app .starting span { opacity: 1; animation: none; }
+      @keyframes starting-in { to { opacity: 1; } }
+      @media (prefers-color-scheme: dark) { .starting { background: #171716; color: #a3a29e; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="starting"><span>Starting Kuraa…</span></p></div>
     <!-- Before the page's module: a browser too old for it says so, rather than drawing nothing (0845). -->
     <script src="/unsupported.js"></script>
     <script type="module" src="./src/main.ts"></script>

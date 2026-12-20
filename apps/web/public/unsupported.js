@@ -30,6 +30,10 @@
         'Update this browser, or open this page in another.',
       ];
 
+  // In place of what the page shows until it is drawn (0982), which it never will be.
+  var starting = document.querySelector('.starting');
+  if (starting && starting.parentNode) starting.parentNode.removeChild(starting);
+
   var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   var body = document.body;
   body.style.cssText = 'margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font:15px/1.5 -apple-system,system-ui,sans-serif;' +

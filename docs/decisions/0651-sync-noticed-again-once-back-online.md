@@ -5,6 +5,10 @@ changes: [0391]
 ---
 # 0651 · Back online, sync is reached at once and its warnings taken away
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md).
+<!-- /made -->
+
 > Changes [0391](0391-the-platform-for-the-host.md)'s sync notice (said and forgotten): taken away once the trouble
 > is over. Holds to [0389](0389-saving-battery-and-data.md)'s "at once when the network is back", now for a workspace's
 > devices and servers as well as its online copies. Adds `withdraw` to the platform's `notify` (1.3).

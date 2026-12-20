@@ -127,6 +127,15 @@ export class Reaching {
     this.dialling.clear();
   }
 
+  /**
+   * No look while the app is away: one due in a moment would dial on a swarm let go of, and keep the device from being
+   * dialled on coming back (lookAgain starts the schedule then).
+   */
+  stopLooking(): void {
+    clearTimeout(this.lookupTimer);
+    this.soonDue = null;
+  }
+
   /** Whether a member has no connection here that it was let in on. */
   private async missing(): Promise<boolean> {
     // Joining: every device of the workspace is missing, found only by the link's topic since members are under keys
@@ -137,6 +146,8 @@ export class Reaching {
 
   /** Look the workspace up again on the schedule (LOOKUPS_MS), from its start: a member went, this device started, the network changed. */
   lookAgain(): void {
+    // One due in a moment (lookSoon) is sooner than the schedule's first, and goes on with the schedule.
+    if (this.soonDue !== null) return;
     clearTimeout(this.lookupTimer);
     this.lookupStep = 0;
     this.nextLookup();
@@ -149,6 +160,7 @@ export class Reaching {
    */
   lookNow(): void {
     clearTimeout(this.lookupTimer);
+    this.soonDue = null;
     this.lookupStep = 0;
     void this.lookup().catch((e: Error) => {
       this.ctx.log(`peers: looking for the workspace's devices: ${e.message}`);
@@ -156,7 +168,36 @@ export class Reaching {
     });
   }
 
+  /**
+   * Look the workspace up in a moment (`ms`, and up to a half more at random), then on the schedule from its start
+   * (0985): a device that was just here went, or the network changed under this one. The schedule's first wait is for
+   * a device that may be gone for long; one lost while both are in use is most often back at once, on another network
+   * or after a moment's gap. Asked again before it is due, it waits no longer than it did.
+   */
+  lookSoon(ms: number): void {
+    if (this.ctx.closing()) return;
+    const due = Date.now() + ms;
+    if (this.soonDue !== null && this.soonDue <= due) return;
+    clearTimeout(this.lookupTimer);
+    this.lookupStep = 0;
+    this.soonDue = due;
+    this.lookupTimer = setTimeout(() => {
+      this.soonDue = null;
+      void this.lookup().catch((e: Error) => {
+        this.ctx.log(`peers: looking for the workspace's devices: ${e.message}`);
+        this.nextLookup();
+      });
+    }, ms + Math.random() * (ms / 2));
+    this.lookupTimer.unref();
+  }
+  /** When a look in a moment (lookSoon) is due, while one waits. */
+  private soonDue: number | null = null;
+
   private nextLookup(): void {
+    // A look due in a moment goes on with the schedule itself; and one timer only, whichever lookup ends here: two
+    // under way together (a look now, and one a moment on) each started a schedule of its own, for good.
+    if (this.soonDue !== null) return;
+    clearTimeout(this.lookupTimer);
     const delays = this.ctx.lookupsMs() ?? (this.ctx.joining() ? JOINING_LOOKUPS_MS : LOOKUPS_MS);
     if (this.ctx.closing() || !delays.length) return;
     // After the last, the last again: lookup stops the schedule once no one is missing.

@@ -465,8 +465,11 @@ export class Peers {
       this.holdingClock.again();
       this.elsewhere.again();
       if (b.online && !online) this.node.networkBack();
+      // Online or no longer, as the device's app says (0985): the page's light told as it happens, not at its next asking.
+      if (b.online !== online) this.statusChanged();
       online = b.online;
     });
+    this.node.onReachable = () => this.statusChanged();
   }
 
   /** Whether the device saves its battery (0389): what this does on its own, less often. */
@@ -1238,7 +1241,9 @@ export class Peers {
     const removed = (await id.removed()).includes(this.node.myKey);
     return {
       device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null, release: kuraaVersion() },
-      network: this.node.network(),
+      // A device whose app says it has no network (0985: a phone's, in airplane mode) cannot be reached, whatever the
+      // DHT node has noticed: quiet, it may not for minutes.
+      network: this.host.budget.budget().online === false ? { ...this.node.network(), kind: 'unreachable' as const } : this.node.network(),
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
       devices,
       removed,

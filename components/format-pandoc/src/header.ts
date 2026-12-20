@@ -8,16 +8,15 @@ import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField } from '@kuraa-writer/format-kit';
 import { pandocTitle, withTitle } from './title.js';
+import { remembered } from './remembered.js';
 import { inMarkup, quoteFor, quotesFor } from './quotes.js';
 
 const HEADER = /^(\uFEFF?)---[ \t]*\r?\n([\s\S]*?)(\r?\n)(---|\.\.\.)([ \t]*)(?:\r?\n|$)/;
 
-/** The fields in a header's text, or null where they cannot be read as fields. */
-function readFields(text: string): Record<string, unknown> | null {
-  const m = HEADER.exec(text);
-  if (!m) return {};
+/** A header's YAML read as fields, or null where it cannot be read as fields. */
+function fieldsOf(yaml: string): Record<string, unknown> | null {
   try {
-    const doc = parseDocument(m[2]!);
+    const doc = parseDocument(yaml);
     if (doc.errors.length) return null;
     if (doc.contents === null) return {};
     if (!isMap(doc.contents)) return null;
@@ -26,6 +25,25 @@ function readFields(text: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+/**
+ * The same, kept by the YAML read (0983): as a host starts, the files' list, the links, the details and the
+ * workspace's index each read every document's header, and reading YAML is most of what that costs.
+ */
+const fieldsRead = remembered(fieldsOf);
+
+/** A copy of what was read, for whoever asked: what is kept is never handed out, as a reader may change what it gets. */
+function copied<T>(v: T): T {
+  if (Array.isArray(v)) return v.map(copied) as T;
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copied(x)])) as T;
+  return v;
+}
+
+/** The fields in a header's text, or null where they cannot be read as fields. */
+function readFields(text: string): Record<string, unknown> | null {
+  const m = HEADER.exec(text);
+  if (!m) return {};
+  return copied(fieldsRead(m[2]!));
 }
 
 /**

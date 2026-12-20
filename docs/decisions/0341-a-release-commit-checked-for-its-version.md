@@ -5,6 +5,10 @@ changes: [0272]
 ---
 # 0341 · A release commit checked for its version; flaky tests said, and fixed by the release
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md).
+<!-- /made -->
+
 Changes [0272](0272-every-release-from-its-candidate.md) (Check runs on the release commit, and starts the Release
 workflow) and interprets [0238](0238-tests-for-real-questions.md) (tests for real questions) for that commit.
 

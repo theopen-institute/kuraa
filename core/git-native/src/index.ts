@@ -64,7 +64,10 @@ export function libgit(): Libgit | null {
     timed = true;
     // A server that takes a connection and then says nothing does not hold a fetch or push for ever (0804): libgit2
     // waits on none by default. Time to connect, and between reads: long enough for a slow link, as git's own is.
-    loaded.module.setServerTimeouts(30_000, 120_000);
+    // A phone's (0984): an app frozen in the background leaves a fetch or push with a dead connection, found as it comes
+    // back, and its repository's other git work waits behind it: half a minute of nothing there, not two.
+    const [connectMs, ioMs] = isBare() ? [20_000, 30_000] : [30_000, 120_000];
+    loaded.module.setServerTimeouts(connectMs, ioMs);
     // What it writes on the disk itself before a ref names it, as git's own is (core.fsync): a power cut leaves no branch
     // naming an object cut short (0809).
     loaded.module.enableFsync();

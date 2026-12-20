@@ -45,6 +45,7 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
+import { startLine } from './startTimeline.js';
 import { openingTurns, type OpeningTurns } from './openingTurns.js';
 import { redeemed } from './pairing-routes.js';
 import { localUrl, sameToken, send } from './http-core.js';
@@ -139,6 +140,9 @@ export async function shared(dir: string): Promise<boolean> {
 export const OWNER_OFF = 'Settings, folders and your identity key are not available while this host is open to the network. Start it without --host to use them.';
 
 /** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
+/** How long letting go of the devices is waited for as the app goes away, once everything is saved (Hub.suspend). */
+export const LET_GO_MS = 4000;
+
 /** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
 export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its settings and folders are for whoever runs it.';
@@ -722,6 +726,8 @@ export class Hub implements HubServed, HubParts {
     this.address = this.server.address() as AddressInfo;
     const listed = this.table.entries().length;
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
+    const serving = startLine('the hub serving');
+    if (serving) this.log(serving);
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
@@ -735,12 +741,20 @@ export class Hub implements HubServed, HubParts {
   /** Write and commit every workspace's open edits now (each on its own: one failing stops none of the others). */
   async saveAll(): Promise<void> {
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      const began = Date.now();
       try {
         await h.host.serial((turn) => h.host.commitAll(turn));
       } catch (e) {
         this.log(`[${id}] could not save everything: ${(e as Error).message}`);
       }
+      this.tookLong(id, 'saving everything', began);
     }));
+  }
+
+  /** A step of going away that took long, said with its workspace: which of them keeps the app from being let go. */
+  private tookLong(id: string, what: string, began: number): void {
+    const ms = Date.now() - began;
+    if (ms >= 300) this.log(`[${id}] going away: ${what} took ${ms} ms`);
   }
 
   /**
@@ -750,8 +764,14 @@ export class Hub implements HubServed, HubParts {
    */
   async suspend(): Promise<void> {
     this.away = true;
+    // No sync with a backup begun from now (0984): the save below would start a push a few seconds on, as the app is frozen.
+    for (const h of this.hosts.values()) h.host.backups?.away();
+    const began = Date.now();
+    let saved = 0;
+    let done = false;
     const suspending = (async () => {
       await this.saveAll();
+      saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
       await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
@@ -761,9 +781,27 @@ export class Hub implements HubServed, HubParts {
           this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
         }
       }));
+      done = true;
+      this.log(`going away: everything saved in ${saved - began} ms, the devices let go of in ${Date.now() - saved} ms`);
     })();
     this.suspending = suspending;
-    await suspending;
+    // Everything saved is waited for, however long. The devices let go of, only so long (0984): the DHT is told this
+    // device is leaving, which waits on answers that may not come (10 s and more, read on an iPhone), and a phone's
+    // system stops an app that has not said it is done, in the middle of it. Coming back still waits for all of it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([suspending, new Promise<void>((r) => { timer = setTimeout(r, LET_GO_MS); })]);
+    clearTimeout(timer);
+    if (!saved) await suspending;
+    else if (!done && this.away) this.log(`going away: the devices not let go of after ${Date.now() - saved} ms: said to be done all the same`);
+  }
+
+  /**
+   * The network changed under the device, as its app says (0985): each workspace's devices looked up in a moment
+   * (PeerNode.networkChanged), not at the schedule's first wait.
+   */
+  networkChanged(): void {
+    if (this.away) return;
+    for (const h of this.hosts.values()) h.host.peers?.node.networkChanged();
   }
 
   /** Whether the app is away (suspend, and not since back: resume). */
@@ -772,8 +810,10 @@ export class Hub implements HubServed, HubParts {
   private suspending: Promise<void> = Promise.resolve();
 
   /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
-  async resume(): Promise<void> {
+  async resume(o: { round?: boolean } = {}): Promise<void> {
     this.away = false;
+    // What was put off for the backups (0984); a round in the background syncs with them itself, and goes away again.
+    if (!o.round) for (const h of this.hosts.values()) h.host.backups?.back();
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.
     if (this.away) return;
@@ -799,7 +839,7 @@ export class Hub implements HubServed, HubParts {
     const deadline = started + within;
     // Those still opening (an app started by the system for the round) too.
     await this.opened();
-    await this.resume();
+    await this.resume({ round: true });
     const hosts = [...this.hosts.values()].map((h) => h.host);
     const each = await Promise.all(
       hosts.map(async (host) => {
@@ -875,6 +915,8 @@ export class Hub implements HubServed, HubParts {
   private get shownFile(): string {
     return join(dirname(this.registry), '.kuraa-shown-workspace');
   }
+  /** Whether the first workspace's opening has been said in the start's timeline (0981). */
+  private firstOpenSaid = false;
   /** The workspace a page showed last (its file list asked for), as written in shownFile. */
   private shownLast: string | null = null;
 
@@ -1029,6 +1071,12 @@ export class Hub implements HubServed, HubParts {
       void this.places.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
+      // The first to open as the app starts (0741: the one shown), in its start's timeline (0981).
+      if (!this.firstOpenSaid) {
+        this.firstOpenSaid = true;
+        const first = startLine('the first workspace open');
+        if (first) this.log(`[${e.id}] ${first}`);
+      }
       // Its meeting place (0828), where it syncs: waited at from now.
       if (h.host.peers) void this.meeting?.refresh().catch((err: Error) => this.log(`meeting places: ${err.message}`));
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).

@@ -2,6 +2,7 @@
 // part of it, whatever characters it has (0136).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HostApi } from '../src/api.js';
+import { SHARED_FOR_MS } from '../src/hostApi.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -62,5 +63,27 @@ describe('a reading asked again while on its way', () => {
     await api.setOrder('', ['a.md']);
     await Promise.all([first, api.workspace()]);
     expect(asked.filter((x) => x === 'GET http://host.example/api/workspace')).toHaveLength(4);
+  });
+
+  it('is shared no further once it has been on its way for long: one never answered holds nothing up (0970)', async () => {
+    vi.useFakeTimers();
+    try {
+      let n = 0;
+      vi.stubGlobal('fetch', () => {
+        // The first is never answered; any after it is.
+        if (++n === 1) return new Promise<Response>(() => undefined);
+        return Promise.resolve(new Response(JSON.stringify({ name: 'answered' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+      });
+      const api = new HostApi('http://host.example/', 'code');
+      void api.workspace();
+      // Asked again soon: shared with the first, so no more asked of the host.
+      void api.workspace();
+      expect(n).toBe(1);
+      vi.advanceTimersByTime(SHARED_FOR_MS + 1);
+      expect(await api.workspace()).toMatchObject({ name: 'answered' });
+      expect(n).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

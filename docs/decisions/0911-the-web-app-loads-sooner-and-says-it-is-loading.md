@@ -6,7 +6,7 @@ changes: [0061, 0846, 0853]
 # 0911 · The web app loads sooner, and says it is loading
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) and [0966](0966-a-start-timed-and-the-iphones-host-started-first.md).
+> Changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) and [0970](0970-a-lost-device-looked-for-in-a-moment.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18), from a tester's reports; steps 1–4 built, step 5 in 0910.** The tester

@@ -590,6 +590,16 @@ export class PeerNode {
     this.transport.networkBack();
   }
 
+  /** Told when the network can be reached again, or no longer (0970: nodeTransport.ts, onReachable). */
+  set onReachable(fn: (() => void) | null) {
+    this.transport.onReachable = fn;
+  }
+
+  /** The app says the network changed under it (0970): looked up in a moment (nodeTransport.ts, networkChanged). */
+  networkChanged(): void {
+    this.transport.networkChanged();
+  }
+
   /** The port this process takes TCP connections on, once it does (tcp.ts): for a server device on this computer to dial (0170). */
   get tcpPort(): number | null {
     return this.transport.tcpPort;
@@ -960,9 +970,9 @@ export class PeerNode {
       this.transport.hints.seen[key] = Date.now();
       this.transport.hintsStore.save();
       this.events.closed?.(link);
-      // Gone: the others hear it, and the workspace is looked up again on the schedule from its start.
+      // Gone: the others hear it, and the workspace is looked up again in a moment (0970), then on the schedule.
       this.transport.reaching.tellPresence();
-      this.lookAgain();
+      this.transport.lookSoon();
     }, {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
       // may be, and no more (0807).

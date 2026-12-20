@@ -11,7 +11,16 @@ import { QueryClient } from '@tanstack/vue-query';
  * again on an error (a part that polls asks again on its next round), each kept a minute once nothing shows it.
  */
 export function makeQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 60_000 } } });
+  // Asked whatever the browser says of its network (0970): TanStack holds a question back while the browser is
+  // offline, and a host on the device itself (an iPhone's, a computer's) answers all the same. In airplane mode the
+  // light, the devices and each part's own answers stopped, and what waited on one (a new document, where rules
+  // decide who may make it) never came.
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false, gcTime: 60_000, networkMode: 'always' },
+      mutations: { networkMode: 'always' },
+    },
+  });
 }
 
 let client: QueryClient | null = null;

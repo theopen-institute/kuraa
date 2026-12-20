@@ -6,7 +6,7 @@ What a contribution is agreed to be is in [CONTRIBUTING.md](../../CONTRIBUTING.m
 
 Each copy given out (the desktop app, a server's archive, the iPhone app) carries `LICENSES.txt` in its page's folder,
 served at `/LICENSES.txt`: Kuraa's licence and those of everything the copy is built with, made as it is built
-([0962](../decisions/0962-each-copy-carries-its-licences.md)). After adding a dependency, `node
+([0965](../decisions/0965-each-copy-carries-its-licences.md)). After adding a dependency, `node
 dev/scripts/third-party-licences.mjs [--for desktop|server|ios]` says what a copy would list, and any licence not known
 to go with the AGPL (`--check` fails on one).
 

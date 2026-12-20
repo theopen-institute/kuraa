@@ -7,7 +7,7 @@
 //   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
 //      its fonts (dev/scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
 //      app may download no code to run; and in web/, LICENSES.txt, Kuraa's licence and those of everything the app is
-//      built with (0962: dev/scripts/third-party-licences.mjs), with libgit2's build's own beside it (es-git.LICENSES.txt);
+//      built with (0965: dev/scripts/third-party-licences.mjs), with libgit2's build's own beside it (es-git.LICENSES.txt);
 //   4. the app's crate (apps/tauri/src-tauri, the desktop app's) built as a static library for the phone or the
 //      Simulator: its iOS entry (src/mobile.rs), with the page's bridge (apps/tauri/build/phone-bridge.js, staged by
 //      the desktop app's stage.mjs --bridge), and its plugin, the app's Swift (plugin/: the host, what the app offers
@@ -195,7 +195,7 @@ cpSync(join(crate, 'target', rust.triple, rust.profile, 'libkuraa_lib.a'), join(
 
 const bareKit = fetchBareKit();
 
-// Kuraa's licence and those of everything the app is built with (0962), in the page's folder, where the host serves
+// Kuraa's licence and those of everything the app is built with (0965), in the page's folder, where the host serves
 // it with the page: the packages from npm (Bare's modules among them), the crates the app's program links for an
 // iPhone (the Simulator's alike), and what the app carries as others built it. libgit2's build's own beside it, as
 // build-es-git.mjs wrote them (0281): a build of before it wrote an iPhone's is said, and no app for the App Store made
@@ -238,7 +238,7 @@ function fetchBareKit() {
 function fetchOnnxRuntime() {
   const dir = join(OUT, `onnxruntime-${ONNXRUNTIME.version}`);
   const framework = join(dir, 'onnxruntime.xcframework');
-  // With its licence and its notices of what it is built with, which the app carries (0962).
+  // With its licence and its notices of what it is built with, which the app carries (0965).
   if (existsSync(framework) && existsSync(join(dir, 'LICENSE')) && existsSync(join(dir, 'ThirdPartyNotices.txt'))) return framework;
   say(`fetching ONNX Runtime ${ONNXRUNTIME.version}`);
   rmSync(dir, { recursive: true, force: true });

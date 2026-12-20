@@ -5,7 +5,7 @@
 // core/git-native/build/carry.mjs), in one folder that needs only Node 24
 // and git; then that folder as an archive for each platform it ships on, with
 // only that platform's native parts (0492) and, in web/, LICENSES.txt: Kuraa's
-// licence and those of everything that archive is built with (0962:
+// licence and those of everything that archive is built with (0965:
 // third-party-licences.mjs); and, with the release key, their
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
@@ -176,7 +176,7 @@ for (const p of PLATFORMS) {
   rmSync(one, { recursive: true, force: true });
   mkdirSync(one);
   cpSync(dir, join(one, name), { recursive: true, filter: (f) => !f.startsWith(join(dir, 'native') + sep) || f.startsWith(join(dir, 'native', p)) });
-  // Kuraa's licence and those of everything this archive is built with (0962), in the page's folder, where the server
+  // Kuraa's licence and those of everything this archive is built with (0965), in the page's folder, where the server
   // serves it with the page: the packages from npm, the crates the signer links for this platform (where one is
   // carried), and what the archive carries as others built it.
   const made = writeLicences(join(one, name, 'web', LICENCES_FILE), {

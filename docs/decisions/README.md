@@ -51,10 +51,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 165 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 58 records
-- [How Kuraa is made](#how-kuraa-is-made): 58 records
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 59 records
-- [How Kuraa is made](#how-kuraa-is-made): 57 records
+- [How Kuraa is made](#how-kuraa-is-made): 58 records
 - [Open](#open): 58 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -1146,7 +1144,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0886](0886-how-kuraa-is-made-under-dev.md) | How Kuraa is made, under dev/ | done |
 | [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
-| [0962](0962-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
+| [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
 
 ## Open
 

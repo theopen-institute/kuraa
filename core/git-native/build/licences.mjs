@@ -4,7 +4,7 @@
 // libssh2, zlib), whose licences are in the folders they vendor. libgit2 is GPLv2 with its linking exception;
 // OpenSSL Apache 2.0 and libssh2 BSD ask for their notices to go with a build.
 //
-// Its parts are also what a whole distribution's list is made with (dev/scripts/third-party-licences.mjs, 0962): the
+// Its parts are also what a whole distribution's list is made with (dev/scripts/third-party-licences.mjs, 0965): the
 // crates a build links (linkedCrates), a folder's licence files (licenceFiles), and each package's part of the text
 // (licenceParts).
 import { execFileSync } from 'node:child_process';

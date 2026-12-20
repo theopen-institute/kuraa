@@ -1,4 +1,4 @@
-// What a copy of Kuraa is given out with (0962): dev/scripts/third-party-licences.mjs, which each distribution's build
+// What a copy of Kuraa is given out with (0965): dev/scripts/third-party-licences.mjs, which each distribution's build
 // writes LICENSES.txt with. Which licences go with Kuraa's, and the list as a checkout makes it (the packages from npm:
 // pnpm's own account; the crates are cargo's, at a build).
 import { describe, expect, it } from 'vitest';

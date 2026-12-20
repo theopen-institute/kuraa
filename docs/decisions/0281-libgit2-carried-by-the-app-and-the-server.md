@@ -81,4 +81,4 @@ The owner chose the CI time for it (2026-12-03). On each push to `main` and each
 - **Publishing it**: the workflow is run on GitHub, then the release pinned (`release.mjs --pin`) and committed. *Done in [0288](0288-the-desktop-app-brings-no-git-program.md).*
 - **libgit2 the default**, packs too, and `MIN_PROTOCOL` raised to the first release that serves packs (0248's item 4). *Done in [0283](0283-libgit2-and-packs-the-default.md).*
 - **The host's whole suite on a Mac and on Windows**, with either git.
-- **iOS's build** carries no licences yet (`build-es-git.mjs --target aarch64-apple-ios`). *Done in [0962](0962-each-copy-carries-its-licences.md).*
+- **iOS's build** carries no licences yet (`build-es-git.mjs --target aarch64-apple-ios`). *Done in [0965](0965-each-copy-carries-its-licences.md).*

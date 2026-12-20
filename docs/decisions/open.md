@@ -8,9 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-300 not decided and 422 left for later, in 351 records.
-298 not decided and 418 left for later, in 352 records.
-298 not decided and 418 left for later, in 353 records.
+299 not decided and 422 left for later, in 353 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -19,15 +17,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 94
-- [Identity, keys and permissions](#identity-keys-and-permissions): 86
-- [Sync, history and backups](#sync-history-and-backups): 95
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
-- [How Kuraa is made](#how-kuraa-is-made): 30
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
-- [How Kuraa is made](#how-kuraa-is-made): 22
+- [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
 
@@ -2629,14 +2623,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.
 
-### [0962](0962-each-copy-carries-its-licences.md) Each copy of Kuraa carries its licences
+### [0965](0965-each-copy-carries-its-licences.md) Each copy of Kuraa carries its licences
 
-*Not decided* ([Not decided](0962-each-copy-carries-its-licences.md#not-decided)):
+*Not decided* ([Not decided](0965-each-copy-carries-its-licences.md#not-decided)):
 
 - Whether a licence not known to go with the AGPL should stop a merge (a check in `pnpm lint`, for the packages from npm: half a second) or a release, rather than be said.
 - BareKit is carried as its makers built it, and its release has no notices of what is in it (V8, libuv): the list names them and their licences, without their texts.
 
-*Later* ([Later](0962-each-copy-carries-its-licences.md#later)):
+*Later* ([Later](0965-each-copy-carries-its-licences.md#later)):
 
 - Settings › Acknowledgments linking to the list (0267): it is at `LICENSES.txt` beside the page, in a built copy only (not under `pnpm dev`), so a link is shown where a request for it answers.
 - Kuraa Notes (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2.

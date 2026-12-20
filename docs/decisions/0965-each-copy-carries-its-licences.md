@@ -2,7 +2,7 @@
 status: done
 area: process
 ---
-# 0962 · Each copy of Kuraa carries its licences
+# 0965 · Each copy of Kuraa carries its licences
 
 **Status: asked for by the owner (2026-12-20), from [0267](0267-acknowledgments-in-settings.md)'s open item (the full
 list of every package and its licence text) and [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s (the iOS

@@ -158,7 +158,7 @@ better (serving a workspace to `git clone`, git's own housekeeping, your git sig
 Settings › Host turns that off. Its Node is nodejs.org's
 ([0280](../decisions/0280-a-smaller-code-update-and-a-steadier-shell.md)); pandoc and Typst are downloaded the first
 time a document is rendered. Kuraa's licence and those of everything the app is built with are in it, in
-`host/web/LICENSES.txt` ([0962](../decisions/0962-each-copy-carries-its-licences.md)).
+`host/web/LICENSES.txt` ([0965](../decisions/0965-each-copy-carries-its-licences.md)).
 
 Running R still needs Podman installed; everything else works without it, and Settings says
 whether it is ready.

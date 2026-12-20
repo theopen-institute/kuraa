@@ -1,4 +1,4 @@
-// What a copy of Kuraa is given out with (0962): LICENSES.txt, Kuraa's own licence and the licence of everything the
+// What a copy of Kuraa is given out with (0965): LICENSES.txt, Kuraa's own licence and the licence of everything the
 // copy is built with, as one text. Each distribution's build writes it into the page's folder (web/LICENSES.txt: the
 // desktop app's stage.mjs, the server's build-server.mjs, the iPhone app's apps/ios/build.mjs), where the host serves
 // it with the page, so a browser that is given the page can read it too.

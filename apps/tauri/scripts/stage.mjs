@@ -13,7 +13,7 @@
 //                                              (native/): the app's resources, host/ (pandoc and Typst
 //                                              are fetched when first needed: 0135); and in web/, LICENSES.txt:
 //                                              Kuraa's licence and those of everything the app is built with
-//                                              (0962: dev/scripts/third-party-licences.mjs)
+//                                              (0965: dev/scripts/third-party-licences.mjs)
 //
 // No git program (0288): libgit2 is the app's git, carried in native/ (0281), and staging refuses a platform it
 // has none for; the computer's own git program is used beside it where there is one (0283, 0285).
@@ -133,7 +133,7 @@ if (ortCarried) {
   for (const f of runtimeFiles(native)) cpSync(join(binDir(native), f), join(host, 'native', native, f), { dereference: true });
 } else if (!ortPinned) stdout.write(`stage: no ONNX Runtime for ${native}: Kokoro's voices will say they cannot run there\n`);
 cpSync(web, join(host, 'web'), { recursive: true });
-// Kuraa's licence and those of everything the app is built with (0962), in the page's folder, where the host serves
+// Kuraa's licence and those of everything the app is built with (0965), in the page's folder, where the host serves
 // it with the page: the packages from npm, the crates the app's program links for this platform, and what the app
 // carries as others built it. The code's, as the page is (0280): the same list while the shell is the same.
 const nodeLicence = join(APP, 'src-tauri/binaries/NODE-LICENSE');

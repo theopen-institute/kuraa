@@ -52,7 +52,7 @@ what it did. Once it is out, `pnpm release 0.2.0` here brings the candidate's br
 notes, `pnpm release` refuses where GitHub has none, and says when it was set over eleven months ago.
 
 Each copy a release gives out carries `LICENSES.txt`, Kuraa's licence and those of everything it is built with, written
-as it is built ([0962](../decisions/0962-each-copy-carries-its-licences.md)). A dependency whose licence is not known to
+as it is built ([0965](../decisions/0965-each-copy-carries-its-licences.md)). A dependency whose licence is not known to
 go with the AGPL is listed all the same and said as a warning on the build's run (*A licence not known to go with the
 AGPL*): look at it before the release goes out, and add the licence to the script's list or replace the package.
 

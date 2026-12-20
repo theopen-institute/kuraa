@@ -5,7 +5,7 @@ area: sync
 # 0208 · What a Kuraa must know to change a workspace
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-gate-and-commits-bound-to-their-workspace.md).
+> Changed by [0975](0975-the-gate-and-commits-bound-to-their-workspace.md).
 <!-- /made -->
 
 **Status: built.** A workspace says, in `.kuraa/format.json`, what was written into it that an older Kuraa

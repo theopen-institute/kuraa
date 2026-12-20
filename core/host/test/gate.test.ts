@@ -440,7 +440,7 @@ describe('the gate, step 4', () => {
     }
   });
 
-  it('judges a merge that differs from a side on someone’s own file, where there are no rules: kept as its owner made it (0972, PA-3)', async () => {
+  it('judges a merge that differs from a side on someone’s own file, where there are no rules: kept as its owner made it (0975, PA-3)', async () => {
     const r = repo();
     const own = `notes.md.annotations/@${bo.id}.jsonld`;
     const tmp = join(r.dir, '.git', 'tmp');
@@ -464,7 +464,7 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, bos, both.commit, { ...p, from: ada.id })).refused).toEqual([]);
   });
 
-  it('takes a change to .kuraa/format.json from the workspace’s admins alone, rules or none (0972, M-1)', async () => {
+  it('takes a change to .kuraa/format.json from the workspace’s admins alone, rules or none (0975, M-1)', async () => {
     const r = repo();
     mkdirSync(join(r.dir, '.kuraa'));
     // A name no Kuraa will ever know: taken, it would pause saving on every device, for good.
@@ -483,7 +483,7 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, r.base, adas, { ...policy(), from: ada.id })).refused).toEqual([]);
   });
 
-  it('takes a member’s merge of two admins’ changes to .kuraa/format.json, which holds both: the merge’s own is nothing (0972, M-1)', async () => {
+  it('takes a member’s merge of two admins’ changes to .kuraa/format.json, which holds both: the merge’s own is nothing (0975, M-1)', async () => {
     const r = repo();
     const tmp = join(r.dir, '.git', 'tmp');
     const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: tmp })).commit}^{tree}`);
@@ -502,7 +502,7 @@ describe('the gate, step 4', () => {
     for (const ours of [r.base, one, other]) expect((await gate(r.git, ours, signed, { ...ctx, from: bo.id })).refused, ours).toEqual([]);
   });
 
-  it('counts a commit as its signer’s only in the workspace it was made in (0972, PA-5)', async () => {
+  it('counts a commit as its signer’s only in the workspace it was made in (0975, PA-5)', async () => {
     const r = repo();
     const tmp = join(r.dir, '.git', 'tmp');
     // notes.md is Bo's alone to change; Ada, in another workspace with him too, brings in his commits from there.

@@ -779,7 +779,7 @@ export class Rooms {
 
   /**
    * A view of another device of the session, newer than the one held: kept, and passed on to the others there. Whether it
-   * was. Only from the device it is of, or passed on by one that may change the document (0972): a view says who holds the
+   * was. Only from the device it is of, or passed on by one that may change the document (0975): a view says who holds the
    * session's lead (review, holderAmong) and whom each device sees (together), and is not signed, so a device that only
    * reads could otherwise say a writer holds it, or that the one that holds it does not. The devices a session holds
    * together are linked through writers alone (withOf), so a view that came only through a reader names none of them.

@@ -45,7 +45,7 @@ export class Committer {
 
   /**
    * The trailers a commit signed here carries for the gate (peers/gate.ts): the policy it is made under (0066; none where
-   * there is none), and the workspace it is made in (0972), so that it counts as its maker's in no other. None where no
+   * there is none), and the workspace it is made in (0975), so that it counts as its maker's in no other. None where no
    * devices sync, as nothing is signed there.
    */
   async trailersHere(): Promise<string[]> {

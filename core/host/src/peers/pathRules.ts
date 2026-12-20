@@ -163,7 +163,7 @@ export class PathRules {
     const rule = policy.founded ? policy.ruleFor(path) : null;
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
     const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
-    // As other devices judge it (the gate's mayChange): `.kuraa/format.json` its admins' alone (0972).
+    // As other devices judge it (the gate's mayChange): `.kuraa/format.json` its admins' alone (0975).
     const canWrite = !policy.founded || mayChange(policy, me, path);
     // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
     const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'

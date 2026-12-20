@@ -363,7 +363,7 @@ describe('edits passed on in a room', () => {
 
   // The audit of 2026-12: someone taken out on this device kept the link they had to it, and their device went on
   // being sent the room's edits and having its own taken.
-  it('takes a view of a device of the session from it, or passed on by one that may change the document; not from one that only reads (0972, PA-6)', () => {
+  it('takes a view of a device of the session from it, or passed on by one that may change the document; not from one that only reads (0975, PA-6)', () => {
     const { r, inSession, forwarder, links } = rooms({ inSession: [ALLOWED] });
     const reader = inSession(BARRED);
     const views = () => (r as unknown as { local: Map<string, { views: Map<string, { seq: number; holds: boolean }> }> }).local.get(KEY)?.views;

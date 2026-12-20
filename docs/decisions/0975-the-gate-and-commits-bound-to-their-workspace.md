@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0034, 0066, 0082, 0208, 0246, 0898]
 ---
-# 0972 · The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
+# 0975 · The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
 
 > Changes [0034](0034-signatures-are-people.md) (a signature is its person's: now in the workspace it was made in),
 > [0066](0066-permissions-without-a-centre.md) (who may change what: `.kuraa/format.json` its admins'),

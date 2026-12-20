@@ -38,7 +38,7 @@
 // server, or from a device no one in): else anyone could sign as a person of
 // their own making, who may change anything no rule names.
 //
-// A commit counts as its signer's only in the workspace it was made in (0972): a person signs with one key in every
+// A commit counts as its signer's only in the workspace it was made in (0975): a person signs with one key in every
 // workspace they are in, so a commit of theirs from another, brought here by someone in both, would count as their
 // change here. Each commit the host signs names its workspace (`Kuraa-Workspace`); one naming another counts as one no
 // one known signed, the bringing device's. One made before commits named it counts as its signer's where the policy it
@@ -67,7 +67,7 @@ import { unnameable } from '../base/files.js';
 import { FORMAT_FILE } from '../base/formatFile.js';
 
 /**
- * Whether someone may change a path, as every device judges it (0972): as the policy's rules say, and the core's own.
+ * Whether someone may change a path, as every device judges it (0975): as the policy's rules say, and the core's own.
  * What `.kuraa/format.json` requires (0208) pauses saving on every device whose Kuraa does not know it: a name no Kuraa
  * will ever know pauses it for good, so only the workspace's admins change the file, rules or none.
  */
@@ -78,7 +78,7 @@ export function mayChange(policy: Policy, by: string | null, path: string, space
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
-/** The trailer a signed commit names the workspace it was made in with: its ID (0972). */
+/** The trailer a signed commit names the workspace it was made in with: its ID (0975). */
 export const WORKSPACE_TRAILER = 'Kuraa-Workspace';
 /** How many commits' verdicts are kept (GateContext.cache). */
 const GATE_CACHE_MAX = 50_000;
@@ -125,10 +125,10 @@ export interface GateContext {
   mergeTrailer?: string;
   /** The policy operations this device holds; and waits for no more (bringing.ts, knownFrom). */
   known: Set<string>;
-  /** The policy operations this device holds whole (bringing.ts, wholeOps): those a commit's policy line names, for it to count as made here (0972). None: `known`. */
+  /** The policy operations this device holds whole (bringing.ts, wholeOps): those a commit's policy line names, for it to count as made here (0975). None: `known`. */
   held?: Set<string>;
   /**
-   * This workspace's ID, and the one it was forked from (`kuraa fork`), for what a commit says it was made in (0972).
+   * This workspace's ID, and the one it was forked from (`kuraa fork`), for what a commit says it was made in (0975).
    * None: not asked (a commit counts as its signer's wherever it was made, as before).
    */
   workspace?: string;
@@ -229,7 +229,7 @@ function membersOnly(ctx: GateContext): GateContext {
 }
 
 /**
- * Whether a signed commit was made in this workspace (0972), so counts as its signer's here. One naming its workspace,
+ * Whether a signed commit was made in this workspace (0975), so counts as its signer's here. One naming its workspace,
  * where every name is this one's (or, in a history judged whole, the one it was forked from: its past); and, unless the
  * history is judged whole, every policy operation it names held here whole. A commit made in another workspace names
  * that one, or (made before commits named one) that workspace's operations, which are never this one's. An honest
@@ -253,7 +253,7 @@ function madeHere(message: string, ctx: GateContext): boolean {
  */
 async function attribute(git: Repository, c: string, ctx: GateContext, message?: string): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null }> {
   const signed = await commitSigner(git, c);
-  // Made in another workspace (0972): as no one known signed it.
+  // Made in another workspace (0975): as no one known signed it.
   const signer = signed && madeHere(message ?? (await git.commit(c))?.message ?? '', ctx) ? signed : null;
   let by = signer ? ctx.personOf(signer) : null;
   // Someone the records say the key is, but not in the workspace, at least not yet (0121).
@@ -393,7 +393,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   }
   async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<void> {
     // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone. A merge's, as
-    // it differs from any of its parents (0972): from its first alone, which its maker chooses, a merge that keeps the
+    // it differs from any of its parents (0975): from its first alone, which its maker chooses, a merge that keeps the
     // other side's older file would undo its owner's change unjudged.
     // What it takes is what it changes from its first parent, as before: the rest is a side's, judged there.
     const quick = judging ? null : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);

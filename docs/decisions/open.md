@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-303 not decided and 437 left for later, in 357 records.
-301 not decided and 428 left for later, in 354 records.
+303 not decided and 438 left for later, in 357 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -21,9 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 66
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 46
-- [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 47
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor

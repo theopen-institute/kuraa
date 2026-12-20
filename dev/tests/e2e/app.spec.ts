@@ -352,7 +352,7 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   ]);
 });
 
-test('a recovery key on this device only waits in the window: pressed, its Save it… opens; saved, it goes (0947)', async ({ page }) => {
+test('a recovery key on this device only waits in the window: pressed, its Save it… opens; saved, it goes (0949)', async ({ page }) => {
   let identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'here' };
   const person = () => ({ person: { signing: 'f'.repeat(64), identity, keys: [{ key: 'f'.repeat(64), thisComputer: true }] } });
   await page.route(/\/api\/person(\/|$|\?)/, async (route) => {

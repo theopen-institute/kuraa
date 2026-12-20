@@ -38,7 +38,7 @@ export interface WindowRowOptions {
   docMenu: Readonly<Ref<{ anchor: HTMLElement } | null>>;
   /** An update waiting (0514), its notice said again where it is pressed. */
   updateWaiting: Readonly<Ref<UpdateWaiting | null>>;
-  /** Your recovery key on this device only (0577, 0947), and Save it… in Settings › You, where it is pressed. */
+  /** Your recovery key on this device only (0577, 0949), and Save it… in Settings › You, where it is pressed. */
   recoveryHere: Readonly<Ref<boolean>>;
   openRecovery: () => void;
   /** Several people signed in at once (0479), and you. */
@@ -107,7 +107,7 @@ export function useWindowRow(o: WindowRowOptions) {
     });
     return was && was.length === now.length && was.every((o, i) => o.name === now[i]!.name && o.color === now[i]!.color) ? was : now;
   });
-  /** What waits for you (0514): an update first; else your recovery key, until it is saved elsewhere (0947). */
+  /** What waits for you (0514): an update first; else your recovery key, until it is saved elsewhere (0949). */
   const rowWaiting = computed((): Waiting | null => {
     const w = updateWaiting.value;
     if (w) return w.kind === 'ready' ? { kind: 'update', label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { kind: 'update', label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };

@@ -286,7 +286,7 @@ watch(
   () => props.at,
   async (at) => {
     if (!at) return;
-    // Your recovery key's Save it… (0947: the window's sign, pressed), where it is on this device only: opened, and shown.
+    // Your recovery key's Save it… (0949: the window's sign, pressed), where it is on this device only: opened, and shown.
     if (at.open === 'save-recovery') {
       await nextTick();
       await knowMe();

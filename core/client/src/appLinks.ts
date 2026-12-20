@@ -6,7 +6,7 @@
 //   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
 //                                              (`add-browser`, `&server=` its address), Sign in here (`sign-in`,
 //                                              with a server account at `&server=`, 0642: as its page links to it), or
-//                                              your recovery key's Save it… (`save-recovery`, 0947)
+//                                              your recovery key's Save it… (`save-recovery`, 0949)
 //   kuraa://account?ask=…&code=…               a server's page sending you back (0643), your passkey used there: its
 //                                              code, to what this app asked it (accountAsk.ts); no use to any other
 //

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // The mark beside what waits for you (0514), in the window's row or at its lower right: an update's arrow down, your
-// recovery key's key (0947).
+// recovery key's key (0949).
 defineProps<{ kind: 'update' | 'recovery' }>();
 </script>
 

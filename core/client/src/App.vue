@@ -224,7 +224,7 @@ watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) =>
   if (!isKnown || !name.trim()) return;
   void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined).then(askRecovery);
 }, { immediate: true });
-// Your recovery key on this device only (0577, 0947): said in the window's row, with what else waits for you, until it is
+// Your recovery key on this device only (0577, 0949): said in the window's row, with what else waits for you, until it is
 // saved elsewhere. Asked once there is an identity, and again as Settings closes, where it is saved.
 const recoveryHere = ref(false);
 function askRecovery() {
@@ -1752,7 +1752,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         </div>
         <!-- At the window's lower right (0564; in the window's row before, 0514): who else has the open document open, by
              their monograms in their colours, overlapping a little; and, where the row is not over navigation, what waits
-             for you (an update; your recovery key, 0947), pressed, said again. -->
+             for you (an update; your recovery key, 0949), pressed, said again. -->
         <div v-if="cornerShown" class="window-corner">
           <button
             v-if="cornerWaiting"

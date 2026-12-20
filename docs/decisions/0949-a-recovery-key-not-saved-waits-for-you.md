@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0514, 0577]
 ---
-# 0947 · A recovery key not saved waits for you, in the window
+# 0949 · A recovery key not saved waits for you, in the window
 
 > Builds [0577](0577-the-recovery-key-in-the-key-store.md)'s item left for later (a reminder outside Settings › You and
 > the welcome), in the place [0514](0514-the-windows-row.md) keeps for what waits for you.

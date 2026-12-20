@@ -23,7 +23,7 @@ defineProps<{
   beside?: boolean;
   /** The room for the window's buttons alone, over the panes' top left corner (0565). */
   short?: boolean;
-  /** What waits for the person (0514: an update; your recovery key, 0947), in a word and a tooltip; pressed, said again. */
+  /** What waits for the person (0514: an update; your recovery key, 0949), in a word and a tooltip; pressed, said again. */
   waiting: Waiting | null;
   /** The only pane, where its Back, Forward and tabs are the row's. */
   pane: PaneView | null;

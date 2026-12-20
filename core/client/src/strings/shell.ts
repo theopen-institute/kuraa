@@ -209,7 +209,7 @@ export const shellStrings = {
     updateReadySignTip: (version: string) => `Kuraa ${version} is ready. Restart to install it.`,
     updateHeldSign: 'Update waiting',
     updateHeldSignTip: (version: string) => `Kuraa ${version} is waiting for your servers to update`,
-    /** In the window's row, while your recovery key is on this device only (0577, 0947): pressed, Save it… in Settings › You. */
+    /** In the window's row, while your recovery key is on this device only (0577, 0949): pressed, Save it… in Settings › You. */
     recoverySign: 'Save recovery key',
     /** Who else has the open document open, in the window's row (0514). */
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,

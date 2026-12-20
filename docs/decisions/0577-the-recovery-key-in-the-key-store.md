@@ -5,7 +5,7 @@ area: people
 # 0577 · The recovery key in the key store, and said first until it is saved
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0760](0760-the-recovery-key-said-under-your-identity.md) and [0947](0947-a-recovery-key-not-saved-waits-for-you.md).
+> Changed by [0760](0760-the-recovery-key-said-under-your-identity.md) and [0949](0949-a-recovery-key-not-saved-waits-for-you.md).
 <!-- /made -->
 
 Adds to [0576](0576-this-devices-keys-in-the-key-store.md) (this device's keys in the key store) and to 0453's M4 (the
@@ -48,4 +48,4 @@ so in one line under your devices, where few look.
 
 - Where else to keep it (iCloud Keychain, a passkey, a password, the vault), as 0454 left it, with 0455. *Settled by [0702](0702-one-holder-and-devices.md).*
 - No reminder outside Settings › You and the welcome (a notice after some days, a badge on You): to be asked for if the
-  line is not enough. *Done in [0947](0947-a-recovery-key-not-saved-waits-for-you.md)*: the window's sign, Save recovery key.
+  line is not enough. *Done in [0949](0949-a-recovery-key-not-saved-waits-for-you.md)*: the window's sign, Save recovery key.

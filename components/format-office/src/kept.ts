@@ -2,7 +2,8 @@
 // theme's text and page colours by the system's (`<a:sysClr val="windowText" lastClr="000000"/>`): black on white where
 // it was written, but white text where it is shown on a system that is dark (Quick Look, Pages, a phone in dark
 // mode), on a page that stays white. Kept, those colours are the ones they stood for where the file was written: fixed.
-import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate';
+import { strFromU8, strToU8, zipSync, type Zippable } from 'fflate';
+import { officeParts } from './zip.js';
 
 /** A theme's parts, in a Word, Excel or PowerPoint file. */
 const THEME = /^(?:word|xl|ppt)\/theme\/[^/]+\.xml$/;
@@ -25,7 +26,8 @@ export function keptOffice(bytes: Uint8Array): Uint8Array | null {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return null;
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
+    // Within bounds (0972): a file past them is kept as it came.
+    files = officeParts(bytes);
   } catch {
     return null;
   }

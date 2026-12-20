@@ -23,6 +23,8 @@ tauri-build = { version = "2.5", features = [] }
 [dependencies]
 tauri = { version = "2.12", features = ["devtools", "tray-icon"] }
 serde_json = "1"
+# Addresses read as a browser reads them (the player's host, src/player.rs, 0972; the desktop's links and windows).
+url = "2"
 
 # The desktop app's own (src/desktop.rs and its modules: 0399): none of it is built for a phone.
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
@@ -30,7 +32,6 @@ tauri-plugin-dialog = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-updater = "2"
 base64 = "0.22"
-url = "2"
 getrandom = "0.3"
 tokio = { version = "1", features = ["sync", "time"] }
 # deep-link: a link to Kuraa that starts it again reaches the one running (src/links.rs, 0391).

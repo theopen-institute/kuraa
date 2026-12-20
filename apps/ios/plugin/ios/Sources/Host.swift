@@ -255,7 +255,7 @@ final class KuraaHost {
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms: \(Memory.said, privacy: .public)")
-      guard let page = URL(string: "\(url)/?token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
+      guard let page = URL(string: "\(url)/#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)
       say(.served(page: page, renders: renders))
     }

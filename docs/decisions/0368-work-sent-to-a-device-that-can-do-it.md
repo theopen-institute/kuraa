@@ -4,6 +4,10 @@ area: apps
 ---
 # 0368 · Work sent to a device that can do it
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
+<!-- /made -->
+
 > The third of the mobile architecture threads (4 December 2026). Generalises [0300](0300-renders-handed-to-where-webassembly-runs.md)
 > (renders handed to where WebAssembly runs) and [0221](0221-a-host-on-phones.md)'s step 9 (what a server does for a
 > phone), and revisits the hold of 22 November 2026 (a device without Podman asks a **server** to run its chunks, not

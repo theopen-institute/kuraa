@@ -38,6 +38,7 @@ export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
 export { JOINING_MARK } from './hub-joins.js';
 export type { HubQueries } from './hub-nodes.js';
 export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type HubCommonOptions, type AppHubOptions, type ServerHubOptions, type ServerDeviceHubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
+export { readSecretFile, seenOnCommandLine } from './base/secretGiven.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';
@@ -116,7 +117,7 @@ export { personTag } from './person-word.js';
 export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
 export { forServerDevice, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, lockHolder, processAlive } from './processLock.js';
-export { endChildGroups } from './programs.js';
+export { endChildGroups, runProgram, runProgramSync } from './programs.js';
 // A server device's person's present key (0174, step 2): changes to the workspace signed in their browser.
 // What a server keeping an identity signs with it for a device of its person's (0702), one type for both (0713).
 export type { AccountAct } from '@kuraa-writer/kernel/account';

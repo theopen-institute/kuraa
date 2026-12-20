@@ -16,9 +16,10 @@ const RUN: WorkRun = { path: 'notes.Rmd', language: 'r', code: 'x + 1', chunk: {
 function pairOf(doer: Partial<WorkContext> & { forWhom?: OfferedFor; askerPerson?: string | null; doerPerson?: string | null } = {}) {
   const sent: { from: string; m: ControlMessage }[] = [];
   const ran: { asker: Asker; run: WorkRun }[] = [];
+  const anyParts: boolean[] = [];
   const stopped: string[] = [];
   const base = (): WorkContext => ({
-    runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true,
+    runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true,
     run: async () => ({ ok: false, why: 'no' }), stop: () => undefined, log: () => undefined,
     renderFor: () => 'nobody', render: async () => ({ refused: 'no' }),
   });
@@ -28,8 +29,9 @@ function pairOf(doer: Partial<WorkContext> & { forWhom?: OfferedFor; askerPerson
     runFor: () => doer.forWhom ?? 'members',
     myPerson: () => (doer.doerPerson === undefined ? 'p-ada' : doer.doerPerson),
     asker: async (key) => (key === ADA ? { key, person: doer.askerPerson === undefined ? 'p-bo' : doer.askerPerson, name: 'Bo' } : null),
-    run: async (asker, run) => {
+    run: async (asker, run, anyPart) => {
       ran.push({ asker, run });
+      anyParts.push(anyPart);
       return { ok: true, record: { id: 'r1', state: 'queued' } };
     },
     stop: (path) => stopped.push(path),
@@ -38,7 +40,7 @@ function pairOf(doer: Partial<WorkContext> & { forWhom?: OfferedFor; askerPerson
   // The link the asker holds reaches the doer (its key the doer's); the doer's answers reach the asker.
   const toDoer = { key: BO, send: (m: ControlMessage) => (sent.push({ from: ADA, m }), queueMicrotask(() => doing.received(toAsker, m as never))) } as unknown as PeerLink;
   const toAsker = { key: ADA, send: (m: ControlMessage) => (sent.push({ from: BO, m }), queueMicrotask(() => asking.received(toDoer, m as never))) } as unknown as PeerLink;
-  return { asking, doing, toDoer, toAsker, sent, ran, stopped };
+  return { asking, doing, toDoer, toAsker, sent, ran, anyParts, stopped };
 }
 
 describe('a run asked of another device', () => {
@@ -69,6 +71,17 @@ describe('a run asked of another device', () => {
     expect(server.ran.length + unread.ran.length + stranger.ran.length).toBe(0);
   });
 
+  it('is run in part as any piece of a chunk only for someone who may change the document, else as whole lines (security audit of 2026-12-20, PA-4)', async () => {
+    const part = { ...RUN, chunk: { ...RUN.chunk, partial: true } };
+    const writer = pairOf();
+    await writer.asking.ask(writer.toDoer, part);
+    const reader = pairOf({ mayWrite: () => false });
+    await reader.asking.ask(reader.toDoer, part);
+    // A whole chunk is the document's code whoever asks.
+    await reader.asking.ask(reader.toDoer, RUN);
+    expect([...writer.anyParts, ...reader.anyParts]).toEqual([true, false, false]);
+  });
+
   it('is refused when what is asked is not a run of the right shape', async () => {
     const { asking, toDoer, ran } = pairOf();
     for (const bad of [{ ...RUN, path: '' }, { ...RUN, language: 'r; rm' }, { ...RUN, chunk: { ...RUN.chunk, index: -1 } }, { ...RUN, code: 5 }]) {
@@ -95,7 +108,7 @@ describe('a run asked of another device', () => {
 
   it('is answered as not done where the device goes, or does not answer in time', async () => {
     const silent = { key: BO, send: () => undefined } as unknown as PeerLink;
-    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, run: async () => ({ ok: true, record: {} }), stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }) });
+    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true, run: async () => ({ ok: true, record: {} }), stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }) });
     const gone = asking.ask(silent, RUN);
     asking.gone(BO);
     expect(await gone).toEqual({ ok: false, why: 'The other device went offline.' });
@@ -171,7 +184,7 @@ describe('a render asked of another device', () => {
     const serve = async (o: { renderFor: 'nobody' | 'own' | 'members'; runFor: 'nobody' | 'own' | 'members'; person: string }) => {
       const work = new Work({
         runFor: () => o.runFor, renderFor: () => o.renderFor, myPerson: () => 'p-ada',
-        asker: async (key) => ({ key, person: o.person, name: 'Bo' }), mayRead: () => true,
+        asker: async (key) => ({ key, person: o.person, name: 'Bo' }), mayRead: () => true, mayWrite: () => true,
         run: async () => ({ ok: false, why: '' }), stop: () => undefined, log: () => undefined,
         render: async (_a, _ask, mayRunCode) => (asked.push(mayRunCode), { ok: true, message: 'Rendered.', log: '', output: Buffer.from('x') }),
       });

@@ -13,10 +13,29 @@ import type { SerialQueue, Turn } from './base/serial.js';
 import type { KeptHost } from './host-start.js';
 import { renameOver, writeAtomic } from './base/files.js';
 import { OpenHosts } from './workspaces-here.js';
+import { NEWER_DATA_SAID } from './base/newerData.js';
 import type { Entry, HubWorkspace } from './hub-types.js';
 
 /** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 export const GONE = 'Its folder is gone';
+/** Why one is not open, where its history is not on this computer (0700: hub-folders' repositoryChecked). */
+export const NOWHERE = 'Its history is not on this computer';
+/** Why one is not open, where its folder is a copy of another on the same history (hub-folders' repositoryChecked). */
+export const DUPLICATE = 'Its folder is a copy of';
+
+/**
+ * Why a workspace is not open, as told to whoever is not the hub's owner (a person on a server device, one who reaches a
+ * hub open to the network) or did not give its access code: the kind alone, in words that name no folder of this
+ * computer. What it says in full names them (where the folder was, of which it is a copy, the paths git and the file
+ * system name), as the owner's list and the log have it.
+ */
+export function errorKindOf(error: string, newer = false): string {
+  if (newer) return NEWER_DATA_SAID;
+  if (error.startsWith(GONE)) return GONE;
+  if (error.startsWith(NOWHERE)) return NOWHERE;
+  if (error.startsWith(DUPLICATE)) return `${DUPLICATE} another workspace's folder`;
+  return 'It could not be opened';
+}
 
 export interface WorkspaceTableOptions {
   /** The list's file; null where there is no list (a hub of one folder). */
@@ -220,6 +239,12 @@ export class WorkspaceTable {
   /** Why a listed workspace is not open, where it could not. */
   errorOf(id: string): string | undefined {
     return this.errors.get(id);
+  }
+
+  /** The same, as told to whoever is not the hub's owner (errorKindOf): no folder of this computer named. */
+  errorKind(id: string): string | undefined {
+    const error = this.errors.get(id);
+    return error === undefined ? undefined : errorKindOf(error, this.newer.has(id));
   }
 
   /** Its host answering what is read from disk as it opens (hub-pass's EARLY), until it has opened. */

@@ -97,6 +97,8 @@ describe('opening a file in its own app (0301)', () => {
   it('knows what runs when opened', () => {
     expect(runsWhenOpened('a.EXE', 0o644)).toBe(true);
     expect(runsWhenOpened('dir/x.webloc', 0o644)).toBe(true);
+    // Kinds Windows runs through a handler installed beside (security audit of 2026-12-20, F-5).
+    for (const kind of ['pyz', 'pyzw', 'pyc', 'jnlp', 'scf', 'wsc', 'xbap', 'ps1xml', 'psc1', 'XLL']) expect(runsWhenOpened(`a.${kind}`, 0o644)).toBe(true);
     expect(runsWhenOpened('report.xlsx', 0o644)).toBe(false);
     expect(runsWhenOpened('README', 0o644)).toBe(false);
     if (process.platform !== 'win32') expect(runsWhenOpened('README', 0o755)).toBe(true);

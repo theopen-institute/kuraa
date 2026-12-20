@@ -4,6 +4,10 @@ area: components
 ---
 # 0333 · Manifests for Kuraa's own components
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
+<!-- /made -->
+
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row "Kuraa's
 > own components have no `kuraa` manifest … give them manifests, and make the standard lists names of packages".
 > Interprets [0196](0196-components-from-elsewhere.md) (components from elsewhere) for Kuraa's own.

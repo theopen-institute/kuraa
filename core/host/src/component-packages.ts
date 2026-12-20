@@ -441,8 +441,12 @@ const empty = (): LoadedComponents => ({ features: [], themes: [], styles: [], l
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
 async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
   const manifest = found.pkg.kuraa;
+  // Kuraa's own ids only for what came from where Kuraa's own come from: a package of Kuraa's named on the command line
+  // (as it starts, or --component-dev), or fetched from Kuraa's catalogue (catalogue-start.ts, its package's name the
+  // catalogue's); never one put in the Components folder (from a folder, git or a zip), whatever it calls itself.
   const name = typeof found.pkg.name === 'string' ? found.pkg.name : null;
-  const problem = manifestProblem(manifest, name);
+  const own = info.from !== 'folder' && !!name?.startsWith('@kuraa-writer/');
+  const problem = manifestProblem(manifest, own);
   if (problem) throw new Error(`The component ${entry}: ${problem}.`);
   const m = manifestSchema.parse(manifest);
   // Where its host half runs: this runtime among them, or it is not loaded (Node alone where it does not say).

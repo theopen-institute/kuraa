@@ -985,12 +985,15 @@ export class Peers {
   async sealOnRefs(): Promise<void> {
     await this.seal();
     await this.switchSealedRefs();
-    await this.node.membersChanged();
   }
 
-  /** The workspace switched to sealed refs, by its owner (0868, *Tried first* 6). */
+  /**
+   * The workspace switched to sealed refs, by its owner (0868, *Tried first* 6): the others told, and this device's
+   * access read again, which begins its chains (nodeHistory.ts, policyRead), as each other owner's word is.
+   */
   async switchSealedRefs(): Promise<void> {
     await this.node.identity.switchSealedRefs(await this.node.signingKeyNow());
+    await this.node.membersChanged();
   }
 
   /** Whether the owner reads everything, as the sealed workspace's rule (0073, step 5): the owner's word. */

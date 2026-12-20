@@ -1,0 +1,35 @@
+Kuraa-Release: v0.36.0
+
+## Update every device
+
+**Devices on 0.35 and devices on this version can't sync with each other.** Update every device, Kuraa Notes too, to keep syncing. Servers update themselves within hours.
+
+## New
+
+- **The iPhone app starts sooner and comes back at once** (0981–0985). It shows your document before the rest of the app has loaded, doesn't wait when you come back to it from the background, and finds your other devices again within seconds after a network change or after one of them went away.
+- **Turn off looking for updates** (0964). **Look for updates automatically**, in **Settings › This computer**, stops the app and Kuraa's components from checking for new versions on their own. **Check for Updates…** still checks when you ask. Kuraa's source is linked in **Acknowledgments**, and each copy of Kuraa now carries the licences of everything it is built with (0965).
+- **Recent files first in Go to file** (0955). ⌘P then Enter takes you back to the file you were in before.
+- **Notion's dates, day or month first** (0957). Importing from Notion reads dates written either way, and asks you when it can't tell.
+
+## Changed
+
+- **"End-to-end encrypted" in place of "sealed"** (0954). The app now uses the usual words: an end-to-end encrypted workspace is one its servers keep but can't read.
+- **Removing someone keeps their earlier work in files you can't read** (0959). When you remove a person from a workspace, their work from before the removal in private files you don't have is kept, once one of the people who can read those files has seen the removal. A new reader of such files gets them whole.
+- **Links to private files stay** (0960). A link to a file only some people can read is kept, and shows **Not available to you** to everyone else.
+- **Error logging, in one place** (0953). **Settings › You › Reports** is now **Error logging**: tick it to send reports each day and after a crash, then choose where. **Duplicate…** moved to the top of Workspace settings, beside **Rename workspace…**.
+- **A network that blocks direct connections says what still syncs** (0953): through your servers, or only with devices on the same network.
+- **An update held back by a server you own offers to update that server** (0953). A server's old device, replaced since or silent for a month, no longer holds an update back.
+- **Photos from a phone are added without where they were taken** (0976), and HEIC and AVIF images are cleaned of that information too.
+- **Safer throughout** (0966–0979). A security audit of the whole app found gaps in how devices trust what other devices send, how servers handle strangers, how keys are kept, and what pages and imported files can do. They are closed. Among them: **Open in Browser** no longer hands the browser a code another account on the computer could read; git runs nothing a workspace's repository asks it to; a server limits sign-in guesses more strictly; and handing a workspace to a new owner can't be undone by a device key revoked later.
+
+## Fixed
+
+- **A copy of a workspace that can't fill says why** (0961), for example that its history is here but locked, instead of waiting without saying.
+- **Health names a device that is out of step** (0962), whose history has nothing in common with the workspace's, and says that it catches up once it's updated and back on.
+- **Removing a server stops it keeping your settings** (0963). A server removed before still carrying them is listed, with **Stop keeping your settings there…**.
+- **A named version saved just after an edit shows in History** (0922). It used to be left out.
+- **A device leaving a workspace waits until the others have heard it** (0869), and switching a workspace to the new encrypted sync reaches every device sooner (0868).
+
+## Kuraa Notes
+
+- Kuraa Notes 0.36 syncs with Kuraa 0.36, and not with 0.35: update it with your other devices.

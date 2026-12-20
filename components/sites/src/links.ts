@@ -1,7 +1,7 @@
 // A site linked to a place of the workspace, a folder or the whole workspace (decision 0873): declared once, in the
 // place (`.kuraa-link`, as a tablet's folder link is, 0465: the kind, the site's address and name, who linked it, the
 // documents left out), and kept in step by the linker's Kuraa alone, as any link is (0191): by the computer it was linked
-// on (0966), as this computer keeps beside the person's keys (`here`), so that a `.kuraa-link` another member writes,
+// on (0967), as this computer keeps beside the person's keys (`here`), so that a `.kuraa-link` another member writes,
 // whoever it names, has no one's Kuraa read their site into it. The site is canonical: each
 // round, its documents are made, written again, moved or taken away in the place as the site has them now, and its own
 // files (settings, tags, people) written in the site's folder. Step 1 keeps it one way: what is changed here is put
@@ -106,7 +106,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
   const store = () => ctx.kept('sites', { yours: true });
   /**
    * What this computer keeps of its links: what each last had in step (`links`), the links made here (`here`: each
-   * one's place, by `<kind>:<site>`; null where kept before 0966 said them), and the other declarations of each seen
+   * one's place, by `<kind>:<site>`; null where kept before 0967 said them), and the other declarations of each seen
    * beside it (`others`: never its own, so never followed to).
    */
   interface KeptLinks { seen: Record<string, Seen>; here: Record<string, string> | null; others: Record<string, string[]> }
@@ -127,8 +127,8 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     await writeKept({ ...(await readKept()), seen: links });
   };
   /**
-   * The links made here, as kept; else, kept before 0966, those this computer kept in step then.
-   * TRANSITION(0966, until 0.37): before 0966 nothing said which links a computer made. One this computer already keeps
+   * The links made here, as kept; else, kept before 0967, those this computer kept in step then.
+   * TRANSITION(0967, until 0.37): before 0967 nothing said which links a computer made. One this computer already keeps
    * something of (`seen`), that names this person or no one and is the only declaration of its site, is taken as made
    * here; any other is kept in step from now only once linked here again.
    */
@@ -143,7 +143,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     return out;
   };
   /**
-   * Which declaration of each link made here is its own now (0966), as a round finds them: the one at its place, its
+   * Which declaration of each link made here is its own now (0967), as a round finds them: the one at its place, its
    * others remembered (`others`, those of them still there). Its own gone: followed to where its place was moved (here,
    * on another computer, by someone else) where that is the only declaration of its site, none other was seen beside it,
    * and its documents went with it; else forgotten here, never picked up later by another declaration (which would have
@@ -409,7 +409,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
         said(l.path, { state: 'elsewhere', why: [`Synced by ${l.by.name}’s Kuraa.`] });
         continue;
       }
-      // Not made here (0966): left to the computer it was made on, whoever the declaration names. Nothing asked of the site.
+      // Not made here (0967): left to the computer it was made on, whoever the declaration names. Nothing asked of the site.
       if (here[keyOf(l)] !== l.path) {
         said(l.path, { state: 'elsewhere', why: elsewhereWhy(l.by) });
         continue;
@@ -479,7 +479,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const kept = await readKept();
     const here = hereOf(kept, await read(files));
     await ctx.create([{ path: file, text: declared({ kind: kindId, site: account.address, name: account.name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${account.name} (${kind.label}) to ${shownPlace(at)}`, by });
-    // Made here: kept in step here from the next round (0966).
+    // Made here: kept in step here from the next round (0967).
     here[keyOf({ kind: kindId, site: account.address })] = at;
     await writeKept({ ...kept, here });
     await read();
@@ -498,7 +498,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const here = hereOf(kept, links);
     const files = new Set(await ctx.list());
     // Its documents as this computer last wrote them, where it was made here; else those its site's headers name, unless
-    // it is a second declaration of a site linked here (0966), whose documents are that link's.
+    // it is a second declaration of a site linked here (0967), whose documents are that link's.
     const second = here[keyOf(l)] !== undefined && here[keyOf(l)] !== l.path && [...links.values()].some((x) => keyOf(x) === keyOf(l) && here[keyOf(x)] === x.path);
     const docs = second ? new Map<string, string>() : await documentsHere(l, files, here[keyOf(l)] === l.path ? seen[keyOf(l)] : undefined);
     const strip = writingFields({ [documentField(l.kind)]: null, [siteField(l.kind)]: null });
@@ -526,7 +526,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     return [...links.values()].map((l) => {
       const s = statuses.get(l.path);
       const other = !!(l.by && whose(me, l.by) === 'other');
-      // Kept here (0966): made here, as this computer keeps it.
+      // Kept here (0967): made here, as this computer keeps it.
       const mine = !other && here[keyOf(l)] === l.path;
       return {
         path: l.path, kind: { id: l.kind, label: labelOf(l.kind) }, site: l.site, name: l.name,
@@ -544,7 +544,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const here = hereOf(kept, links);
     const files = new Set(await ctx.list());
     const out: { l: SiteLink; doc: Here }[] = [];
-    // By the link made here alone (0966): another declaring the same site has none of its documents.
+    // By the link made here alone (0967): another declaring the same site has none of its documents.
     for (const l of links.values()) {
       if (here[keyOf(l)] !== l.path) continue;
       for (const [id, s] of Object.entries(seen[keyOf(l)]?.docs ?? {})) if (files.has(s.path)) out.push({ l, doc: { id, path: s.path } });

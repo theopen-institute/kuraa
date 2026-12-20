@@ -11,9 +11,9 @@
 // yet committed. Where writing is off, the document is read only here, as before.
 //
 // What this computer keeps of each link (its version last brought in, who linked it; since step 5, the body last in
-// step and the notebook's text then, each character with its id; since 0966, the document it is kept in) is beside the
+// step and the notebook's text then, each character with its id; since 0967, the document it is kept in) is beside the
 // person's keys (`kept('links', { yours: true })`, `features/devices/links/`), never in the workspace. A notebook is kept
-// in step only where this computer keeps something of its link (0966: linked here, by itself or with its folder), and in
+// in step only where this computer keeps something of its link (0967: linked here, by itself or with its folder), and in
 // one document: so a document another member writes naming a notebook, whoever it says linked it, brings nothing in.
 //
 // A round reads only what changed (0465): a notebook whose version is the one last brought in, and whose document was
@@ -45,9 +45,9 @@ export const nameable = (s: string) => s.replace(/[\u0000-\u001f\u007f/\\]+/g, '
 /** What this computer keeps of a link: its version last brought in, and who linked it (credited with what comes in). */
 interface Kept {
   version: string;
-  /** The document it is kept in step in (0966); where unsaid (kept before), the only one naming it. */
+  /** The document it is kept in step in (0967); where unsaid (kept before), the only one naming it. */
   path?: string;
-  /** The other documents naming it seen beside that one (0966): never its own, so never followed to. */
+  /** The other documents naming it seen beside that one (0967): never its own, so never followed to. */
   others?: string[];
   by?: { name: string; email: string };
   /** The document's body last in step (0252, step 5): a body committed otherwise is a change made here. */
@@ -102,7 +102,7 @@ const linkedTo = (device: string) => `Linked to your ${device}`;
 const notebookAbout = (device: string, name: string | null, folder?: string | null) =>
   `${name ? `The notebook ${name}` : 'A notebook'} on your ${device}${folder ? `, linked with ${folder}` : ''}`;
 const othersNotebook = (by: Linker, label: string) => [`Synced by ${by.name}’s Kuraa, from their ${label}.`];
-/** Why a notebook this person may keep is not kept in step here (0966): linked on another computer (Library's words, 0191). */
+/** Why a notebook this person may keep is not kept in step here (0967): linked on another computer (Library's words, 0191). */
 const elsewhereWhy = (me: string | null, by: Linker | null) =>
   [whose(me, by) === 'you' ? 'Synced from your other computer.' : 'Synced from the computer it was linked on.'];
 const credited = (by: { name: string; email: string } | undefined): Person | null => (by && (by.name || by.email) ? { name: by.name, email: by.email, color: '' } : null);
@@ -170,7 +170,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
   };
 
   /**
-   * The document each notebook is kept in step in here (0966), by `<device>:<id>`: only where this computer keeps
+   * The document each notebook is kept in step in here (0967), by `<device>:<id>`: only where this computer keeps
    * something of its link (`links`, changed here as found). The document it was last kept in, the others naming it
    * remembered (`others`, those still there). That one gone: the only one naming it, where none other was seen beside it
    * (moved, here or elsewhere); else what is kept of it forgotten here, never picked up later by another document. Never
@@ -358,7 +358,7 @@ export function notebooks(ctx: WorkspaceContext, devices: () => DeviceConnection
       const keptAt = settle(docs, links, me, deviceIds());
       for (const d of docs) {
         if (d.by && whose(me, d.by) === 'other') continue;
-        // Not linked here (0966): left to the computer it was linked on, whoever its header names. Nothing asked of the device.
+        // Not linked here (0967): left to the computer it was linked on, whoever its header names. Nothing asked of the device.
         if (keptAt.get(`${d.device.id}:${d.id}`) !== d.path) continue;
         try {
           const there = await list(d.device.id);

@@ -214,7 +214,7 @@ describe('a site linked to a place (0873)', () => {
     expect(theirs.host.commits).toEqual([]);
   });
 
-  it('keeps in step only a link made on this computer (0966): another member’s declaration, naming no one or this person, asks nothing of the site', async () => {
+  it('keeps in step only a link made on this computer (0967): another member’s declaration, naming no one or this person, asks nothing of the site', async () => {
     for (const named of [{}, { 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME }]) {
       const forged = setup({ files: { 'Notes/idea.md': 'x', [`Blog/${LINK_FILE}`]: JSON.stringify({ kind: 'ghost', site: SITE, ...named }) } });
       const { links } = await forged.keep();
@@ -225,7 +225,7 @@ describe('a site linked to a place (0873)', () => {
     }
   });
 
-  it('declared again elsewhere, its site’s documents stay where the link made here has them (0966)', async () => {
+  it('declared again elsewhere, its site’s documents stay where the link made here has them (0967)', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
     await t.keep();
     const before = [...t.host.files.keys()].sort();
@@ -238,7 +238,7 @@ describe('a site linked to a place (0873)', () => {
     expect((await outside.statuses()).every((b) => b.path.startsWith('Blog/'))).toBe(true);
   });
 
-  it('follows a link made here when its place is moved whole, as on another computer (0966)', async () => {
+  it('follows a link made here when its place is moved whole, as on another computer (0967)', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
     await t.keep();
     for (const [p, text] of [...t.host.files]) {
@@ -253,7 +253,7 @@ describe('a site linked to a place (0873)', () => {
     expect([...t.host.files.keys()].some((f) => f.startsWith('Blog/'))).toBe(false);
   });
 
-  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0966)', async () => {
+  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0967)', async () => {
     await callRoute(t.part.routes, LINK, { body: { kind: 'ghost', path: 'Blog' } });
     await t.keep();
     const own = t.host.files.get(`Blog/${LINK_FILE}`)!;
@@ -280,7 +280,7 @@ describe('a site linked to a place (0873)', () => {
     expect(t.site.asked.length).toBe(asked);
   });
 
-  it('carries a link kept here before 0966: one this computer kept in step, not one it never did', async () => {
+  it('carries a link kept here before 0967: one this computer kept in step, not one it never did', async () => {
     const kept = JSON.stringify({ links: { [`ghost:${SITE}`]: { docs: {} } } });
     const declaration = JSON.stringify({ kind: 'ghost', site: SITE, 'kuraa-linked-by': 'Ana', 'kuraa-linked-by-id': FAKE_ME });
     const before = setup({ files: { [`Blog/${LINK_FILE}`]: declaration }, yours: { sites: kept } });

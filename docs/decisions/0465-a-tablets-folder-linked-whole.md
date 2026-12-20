@@ -6,7 +6,7 @@ changes: [0191]
 # 0465 · A tablet's folder linked whole, or the whole tablet
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0966](0966-a-link-kept-by-the-computer-it-was-made-on.md).
+> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md).
 <!-- /made -->
 
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md) (a link is one document's) to a folder of documents,

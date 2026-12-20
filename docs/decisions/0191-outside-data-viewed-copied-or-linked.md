@@ -6,7 +6,7 @@ changes: [0177, 0181]
 # 0191 · Outside data: viewed there, copied, or linked
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0465](0465-a-tablets-folder-linked-whole.md), [0873](0873-a-site-linked-whole.md) and [0966](0966-a-link-kept-by-the-computer-it-was-made-on.md).
+> Changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0465](0465-a-tablets-folder-linked-whole.md), [0873](0873-a-site-linked-whole.md) and [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md).
 <!-- /made -->
 
 *Since [0252](0252-a-tablets-pages-written-from-kuraa.md):* a linked notebook is kept in step both ways where its linker

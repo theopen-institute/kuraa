@@ -9,7 +9,7 @@
 // small files kept by their hash), what each document is read once per version of it, the workspace's linked
 // documents from the core's kept headers. Ten documents a commit, as many as five minutes allow, then the next round.
 //
-// Kept in step only by the computer it was linked on, or taken over on (0966): which links those are is kept on this
+// Kept in step only by the computer it was linked on, or taken over on (0967): which links those are is kept on this
 // computer beside the person's keys (`kept('folder-links', { yours: true })`, `here`: each by its folder here), never
 // in the workspace, so that a `.kuraa-link` another member writes, whoever it names, is not kept in step by anyone's Kuraa.
 //
@@ -147,7 +147,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   const seenStore = () => ctx.kept('folder-links', { yours: true });
   /**
    * What this computer keeps of its folder links: what each last had in step (`links`), the links made or taken over
-   * here (`here`: each one's folder in the workspace, by `<device>:<folder>`; null where kept before 0966 said them),
+   * here (`here`: each one's folder in the workspace, by `<device>:<folder>`; null where kept before 0967 said them),
    * and the other declarations of each seen beside it (`others`: never its own, so never followed to).
    */
   interface KeptLinks { seen: Record<string, Seen>; here: Record<string, string> | null; others: Record<string, string[]> }
@@ -164,8 +164,8 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     await seenStore()?.write(JSON.stringify({ links: k.seen, ...(k.here ? { here: k.here } : {}), ...(Object.keys(k.others).length ? { others: k.others } : {}) }));
   };
   /**
-   * The links made here, as kept; else, kept before 0966, those this computer kept in step then.
-   * TRANSITION(0966, until 0.37): before 0966 nothing said which links a computer made. One this computer already keeps
+   * The links made here, as kept; else, kept before 0967, those this computer kept in step then.
+   * TRANSITION(0967, until 0.37): before 0967 nothing said which links a computer made. One this computer already keeps
    * something of (`seen`), that names this person or no one and is the only declaration of its device's folder, is taken
    * as made here; any other is kept in step from now only once linked here again.
    */
@@ -180,7 +180,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     return out;
   };
   /**
-   * Which declaration of each link made here is its own now (0966), as a round finds them: the one at its folder, its
+   * Which declaration of each link made here is its own now (0967), as a round finds them: the one at its folder, its
    * others remembered (`others`, those of them still there). Its own gone: followed to where its folder was moved (here,
    * on another computer, by someone else) where that is the only declaration of its device's folder, none other was
    * seen beside it, and its documents went with it; else forgotten here, never picked up later by another declaration.
@@ -651,7 +651,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         said(l.path, { state: 'elsewhere', why: [`Kept by ${l.by.name}’s Kuraa: what changes on their ${labelOf(l.device)} comes in when theirs next looks.`] });
         continue;
       }
-      // Not made here (0966): left to the computer it was made on, whoever the declaration names. Nothing asked of the device.
+      // Not made here (0967): left to the computer it was made on, whoever the declaration names. Nothing asked of the device.
       if (here[keyOf(l)] !== l.path) {
         said(l.path, { state: 'elsewhere', why: elsewhereWhy(l.by) });
         continue;
@@ -715,7 +715,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     const kept = await readKept();
     const here = hereOf(kept, links);
     await ctx.create([{ path: file, text: declared({ device, folder, name, left: [] }, linkerFields(ctx.me(), by)) }], { message: `Link ${what({ folder, name }, label)} on ${label} to ${at}/`, by });
-    // Made here: kept in step here from the next round (0966).
+    // Made here: kept in step here from the next round (0967).
     here[keyOf({ device, folder })] = at;
     await writeKept({ ...kept, here });
     await read();
@@ -733,7 +733,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     if (!l) throw new Error(`${path} is not linked.`);
     const kept = await readKept();
     const here = hereOf(kept, links);
-    // A second declaration of a folder linked here (0966) taken away alone: the documents are that link's.
+    // A second declaration of a folder linked here (0967) taken away alone: the documents are that link's.
     const second = here[keyOf(l)] !== undefined && here[keyOf(l)] !== l.path && [...links.values()].some((x) => keyOf(x) === keyOf(l) && here[keyOf(x)] === x.path);
     const docs = second ? [] : (await linkedDocs(l.device)).filter((d) => d.folder === l.folder);
     const strip = writingFields({ [notebookField(l.device)]: null, [documentField(l.device)]: null, [folderField(l.device)]: null });
@@ -758,7 +758,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
   const leave = (device: string, folder: string, id: string) => queue(async () => {
     const links = await read();
     const here = hereOf(await readKept(), links);
-    // The declaration made here, where another declares the same folder too (0966).
+    // The declaration made here, where another declares the same folder too (0967).
     const of = [...links.values()].filter((x) => x.device === device && x.folder === folder);
     const l = of.find((x) => here[keyOf(x)] === x.path) ?? of[0];
     if (l) await addLeft(l, [id]);
@@ -785,7 +785,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
     return [...links.values()].map((l) => {
       const s = statuses.get(l.path);
       const other = !!(l.by && whose(me, l.by) === 'other');
-      // Kept here (0966): made or taken over here, as this computer keeps it.
+      // Kept here (0967): made or taken over here, as this computer keeps it.
       const mine = !other && here[keyOf(l)] === l.path;
       return {
         path: l.path, device: { id: l.device, label: labelOf(l.device) }, folder: l.folder, name: l.name,
@@ -817,12 +817,12 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
       if (all.length && !known.size) await read();
       const here = all.length ? hereOf(await readKept(), known) : {};
       for (const d of all) {
-        // The declaration made here, where there are two (0966), else the one there is.
+        // The declaration made here, where there are two (0967), else the one there is.
         const l = [...known.values()].find((x) => x.device === d.device && x.folder === d.folder && here[keyOf(x)] === x.path)
           ?? [...known.values()].find((x) => x.device === d.device && x.folder === d.folder);
         const label = labelOf(d.device);
         const s = l ? statuses.get(l.path) : undefined;
-        // Another's, or not made here (0966): kept in step elsewhere.
+        // Another's, or not made here (0967): kept in step elsewhere.
         const other = !!(l?.by && whose(me, l.by) === 'other') || (!!l && here[keyOf(l)] !== l.path);
         // The banner's link to it (0668): the document's page, shown from the device as Devices shows it, in this pane.
         const format = formats.get(d.id)?.format;

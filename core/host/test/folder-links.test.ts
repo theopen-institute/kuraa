@@ -335,7 +335,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
     // The copies the first link left are the workspace's own: all of it comes in, beside them.
     expect(files().filter((f) => f.startsWith('All of it/') && f.endsWith('.md'))).toEqual(['All of it/Notes/Trips/lisbon.md', 'All of it/Notes/a-paper.md', 'All of it/Notes/monday.md', 'All of it/elsewhere.md']);
   }, 60_000);
-  it('keeps in step only what was linked here (0966): another member’s declaration, naming no one or this person, brings nothing in', async () => {
+  it('keeps in step only what was linked here (0967): another member’s declaration, naming no one or this person, brings nothing in', async () => {
     // A person of this computer's own, so that a declaration can name them.
     const was = process.env.KURAA_PERSON;
     process.env.KURAA_PERSON = join(mkdtempSync(join(tmpdir(), 'kuraa-folder-links-person-')), 'person.json');
@@ -417,7 +417,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
     expect(git(dir, 'status', '--porcelain')).toBe('');
   };
 
-  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0966)', async () => {
+  it('forgets a link here once its own declaration is gone, never following it to one planted beside it (0967)', async () => {
     const commit = (paths: Record<string, string>, message: string) => {
       for (const [path, text] of Object.entries(paths)) {
         mkdirSync(join(dir, path.slice(0, path.lastIndexOf('/'))), { recursive: true });

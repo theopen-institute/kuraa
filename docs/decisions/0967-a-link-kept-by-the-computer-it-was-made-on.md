@@ -3,7 +3,7 @@ status: done
 area: research
 changes: [0191, 0465, 0873]
 ---
-# 0966 · A link to the outside kept in step only by the computer it was made on
+# 0967 · A link to the outside kept in step only by the computer it was made on
 
 > Changes [0191](0191-outside-data-viewed-copied-or-linked.md) (*a notebook needs no taking over*),
 > [0465](0465-a-tablets-folder-linked-whole.md) (*on any of their computers paired with the device*) and
@@ -55,7 +55,7 @@ person whose Kuraa read it (identity IDs are known to every member), was taken a
    site link this computer already kept something of (what was last in step), that names this person or no one, and is
    the only declaration of what it links, is taken as made here; so a person's links go on as they were on the computer
    that kept them. A notebook's record was there already. Any other is elsewhere until linked again. (Marked
-   `TRANSITION(0966, until 0.37)` in `folder-links.ts` and Sites' `links.ts`.) A forged declaration that a computer had
+   `TRANSITION(0967, until 0.37)` in `folder-links.ts` and Sites' `links.ts`.) A forged declaration that a computer had
    already kept in step before this is carried with the rest: nothing tells it from the person's own.
 
 ## What it costs

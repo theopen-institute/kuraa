@@ -179,6 +179,8 @@ export const shellStrings = {
         : `Kuraa ${version} can’t sync with the server ${named}: it runs an older Kuraa and doesn’t update itself. Update the server first, or ${[...by.values()][0]!.length > 1 ? 'those workspaces stop' : 'that workspace stops'} syncing with it. Kuraa updates anyway in a week.`;
     },
     updateAnyway: 'Update anyway',
+    /** In an update held for a server you own (0953): its view opened, where Update… is (0951). */
+    updateServer: (server: string) => `Update ${server}…`,
     /** Shows the update's release notes in the app (0262), or opens them in the browser where it has only their page (0143). */
     releaseNotes: 'Release notes',
     releaseNotesTitle: (version: string) => `What’s new in Kuraa ${version}`,

@@ -20,7 +20,7 @@
 //
 // In a browser signed in to a server (a server device, 0539), which never opens them: the server it is on, what it counts you as
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { ApiError } from './hostApi.js';
@@ -31,8 +31,11 @@ import type { HubApi, DeviceServers, ServerPerson, YourServer, YourServerPeople,
 import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 
-/** `hidden`: kept, but not shown, while You shows a panel of another part (its keys' `sub`). */
-const props = defineProps<{ hub: HubApi; hidden?: boolean }>();
+/**
+ * `hidden`: kept, but not shown, while You shows a panel of another part (its keys' `sub`). `openAt`: one server's own
+ * view asked for (0953: from an update held for it), each asking a new object.
+ */
+const props = defineProps<{ hub: HubApi; hidden?: boolean; openAt?: { key: string } | null }>();
 /** `sub`: a server's own view opened or closed, for You to hide the rest meanwhile. */
 const emit = defineEmits<{ sub: [open: boolean] }>();
 
@@ -195,6 +198,15 @@ function open(s: YourServer) {
   emit('sub', true);
   if (s.role) void loadPeople(s);
 }
+
+/** A server's view asked for (0953), opened once the list is known: none where it is not one of yours. */
+let openedAt: { key: string } | null = null;
+watch([() => props.openAt, servers], ([at, list]) => {
+  if (!at || !list || at === openedAt) return;
+  openedAt = at;
+  const s = list.find((x) => x.key === at.key);
+  if (s && openKey.value !== s.key) open(s);
+}, { immediate: true });
 
 /** Back to the list; what was said in the view goes with it. */
 function back() {

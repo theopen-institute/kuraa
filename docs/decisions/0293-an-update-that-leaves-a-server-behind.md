@@ -5,7 +5,7 @@ area: apps
 # 0293 · The app warns before an update that leaves a server behind
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0937](0937-a-testers-seventh-round.md).
+> Changed by [0937](0937-a-testers-seventh-round.md) and [0953](0953-a-testers-reports-of-20-december.md).
 <!-- /made -->
 
 Follows [0284](0284-a-server-takes-every-release.md) (a server that updates itself takes every release), from the

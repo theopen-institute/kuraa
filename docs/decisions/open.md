@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 469 left for later, in 382 records.
+352 not decided and 466 left for later, in 383 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
 - [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 158
+- [The window](#the-window): 157
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 110
+- [Sync, history and backups](#sync-history-and-backups): 109
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 35
+- [How Kuraa is made](#how-kuraa-is-made): 34
 
 ## Writing in the editor
 
@@ -757,7 +757,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0157-quick-open.md#not-yet)):
 
-- Recent files first: before anything is typed (as editors list them).
 - Going to a heading: inside a document (`#` then the heading).
 
 ### [0164](0164-a-set-only-in-its-list.md) A document set is shown only as its list
@@ -821,7 +820,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a menu of our own there would hide the system's spelling suggestions (native spell check).
-- Recent files first in Go to file before anything is typed.
 
 ### [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) Settings: the host's, the workspace's and yours, overridden on a device
 
@@ -1253,6 +1251,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The host's refusals of under a dozen words, and those it was not plain a page shows, were not gone through one by one.
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
 - The wiki's running text still says kept in step where it describes syncing in its own words.
+
+### [0955](0955-recent-files-first-in-go-to-file.md) Recent files first in Go to file
+
+*Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
+
+- Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 
 ## Rendering, export and publishing
 
@@ -1736,7 +1740,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0868-sealed-packs-on-refs-of-their-own.md#later)):
 
 - A let-go version fetched back from the sealed copies: A device that let a past version go (0756) finds its copy by the envelopes it opened (`sealed-copies.json`) and fetches that copy's parts from any device holding…
-- A chain that keeps too much of others': A quiet device's chain keeps what it built on until a whole pack it never comes to (step 1: about 1.7 times the history where 17 devices write).
 - A `git clone kuraa::…` remote helper that opens a sealed repository with a device's keys (0073, Elsewhere).
 
 ### [0892](0892-merge-version-12-fewer-conflicts-kept.md) Merge version 12: fewer conflicts kept for nothing
@@ -2804,7 +2807,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0188-flaky-tests.md#not-done)):
 
-- Returning to a room the host let go of shows, for a moment, the banner for an access code refused, as the client moves to the file's new room: the refusal is the same answer as a code refused.
 - On a loaded computer the host can take seconds to answer (an order, a set's change), longer than a test's five-second wait; seen here with several runs at once, not yet on CI.
 
 ### [0249](0249-what-the-audit-leaves-open.md) What the audit of the core leaves open

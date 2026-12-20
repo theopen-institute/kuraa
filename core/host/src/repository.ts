@@ -8,6 +8,7 @@
 // Ids are git's object ids, as hex: SHA-1, the only kind libgit2 here opens (and every git, by default). A `rev` is
 // anything git takes for a commit (an id, a ref, HEAD); object ids are what the repository hands back.
 import type { Readable, Writable } from 'node:stream';
+import type { KeptOnly } from './housekeeping.js';
 
 /** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
 export interface Entry { mode: string; oid: string }
@@ -418,6 +419,13 @@ export interface Repository {
    * device's list first (letGo.ts).
    */
   dropVersions(ids: string[]): Promise<number>;
+  /**
+   * Only these objects kept, every other taken away (0956: the sealed repository's collection, by what Kuraa keeps of its
+   * chains, where git's reachability keeps every whole pack a chain ever named): packs holding one not kept written again
+   * without it, kept loose objects packed, loose ones not kept taken away once older than `graceMs` (an hour where not
+   * said: a fetch writes each as it comes, before a ref names it). Never in the history people read.
+   */
+  keepOnly(keep: string[], o?: { graceMs?: number }): Promise<KeptOnly>;
   /**
    * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
    * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.

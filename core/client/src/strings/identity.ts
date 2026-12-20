@@ -80,13 +80,13 @@ export const identityStrings = {
     renewNoKey: 'I don’t have it',
     renewDeclined: 'Kuraa won’t ask again. Without your recovery key, your identity key can’t be recovered if this device is lost.',
     // 0806, step 4: an identity from before its backup key had an X-Wing half, asked for its recovery key once.
-    backupXwing: 'Use your recovery key once more, so a new device can open your sealed spaces if all yours are lost.',
+    backupXwing: 'Use your recovery key once more, so a new device can open your encrypted spaces if all yours are lost.',
     backupXwingHere: 'Confirm…',
     /** Shows the field to paste it in (0900): folded until asked for. */
     backupXwingOpen: 'Use your recovery key…',
     backupXwingPaste: 'Your recovery key',
     backupXwingUse: 'Use it',
-    backupXwingDone: 'Done. Your recovery key now opens your sealed spaces on a new device.',
+    backupXwingDone: 'Done. Your recovery key now opens your encrypted spaces on a new device.',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost identity key can’t be recovered.',
     recoveryHaveIt: 'I have it saved',
@@ -157,7 +157,7 @@ export const identityStrings = {
     /** Your identity kept on a server (0611): signed in again there, on its page. */
     againServer: 'Sign in again…',
     /** Signed in with your account before the server named this device's quantum-safe key (0871). */
-    xwingUnnamed: 'New keys to sealed spaces and to your settings can’t reach this device until you sign in again.',
+    xwingUnnamed: 'New keys to encrypted spaces and to your settings can’t reach this device until you sign in again.',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces. It can come back by signing in again.',
@@ -215,12 +215,12 @@ export const identityStrings = {
       versions: 'Versions in a workspace’s history',
       records: 'A workspace’s records',
       policy: 'Permissions in a workspace',
-      spaces: 'Keys of sealed spaces',
+      spaces: 'Keys of encrypted spaces',
       devices: 'Your devices',
       names: 'Devices’ names',
       removed: 'Devices and accounts removed',
       settings: 'Your settings',
-      sealed: 'Sealed for a device',
+      sealed: 'Encrypted for a device',
       servers: 'Your servers and accounts',
       invitations: 'Invitations and links',
       rooms: 'Rooms',
@@ -630,7 +630,7 @@ export const identityStrings = {
     disk: (free: string, total: string) => `${free} free of ${total}`,
     noWorkspaces: 'It has no workspaces.',
     /** What its size counts (0858): more than the files, by design (0073). */
-    sizeAbout: 'All the server keeps of it: every version, and sealed copies for its members’ devices. Often several times the files’ size.',
+    sizeAbout: 'All the server keeps of it: every version, and encrypted copies for its members’ devices. Often several times the files’ size.',
     /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
       [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size ? `${size} with its history` : null].filter(Boolean).join(' · '),

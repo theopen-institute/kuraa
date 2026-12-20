@@ -5,7 +5,7 @@ area: sync
 # 0256 · Housekeeping without the git program
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [0956](0956-the-sealed-repository-collected-by-what-is-kept.md).
 <!-- /made -->
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 2: a repository kept in order

@@ -97,17 +97,19 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
-**A workspace is unsealed unless its owner chose to seal it**
-([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md)): its owner and its servers can read everything
-in it, a server hands a newcomer its history in the clear, and it keeps no sealed packs. **Sealed (experimental)** is
-the owner's choice ([decision 0073](../decisions/0073-encrypted-spaces.md), step 5): a box, off, under
-**New workspace…**, under **Make a copy…** and under **Duplicate…** at the foot of Workspace settings; or later, for
-good, **Seal (experimental)…** under Privacy. Sealed, a workspace is read by each file's readers alone. A workspace that
-is sealed already stays sealed; one made before Kuraa 0.31.1 and never sealed is no longer sealed by its owner's device
-by itself. Update Kuraa on all your devices before making a workspace: a Kuraa before this one, on a device of the
-owner's, seals a new workspace as the owner opens it there. **Privacy**, under Workspace settings, says whether the
-workspace is sealed and whether its owner can read everything, and is where the owner changes either; a sealed
-workspace stays sealed, and everyone in it needs Kuraa 0.31 or later to keep syncing. In a sealed workspace
+**A workspace is not end-to-end encrypted unless its owner chose it**
+([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); the app said *sealed* until
+[0954](../decisions/0954-end-to-end-encrypted-said-not-sealed.md), and the records and the code still do): its owner and its
+servers can read everything in it, a server hands a newcomer its history in the clear, and it keeps no sealed packs.
+**End-to-end encrypted (experimental)** is the owner's choice ([decision 0073](../decisions/0073-encrypted-spaces.md),
+step 5): a box, off, under **New workspace…**, under **Make a copy…** and under **Duplicate…** beside Rename workspace…
+in Workspace settings; or later, for good, **Encrypt end to end (experimental)…** under Privacy. End-to-end encrypted,
+a workspace is read by each file's readers alone. A workspace that is encrypted already stays so; one made before
+Kuraa 0.31.1 and never sealed is no longer sealed by its owner's device by itself. Update Kuraa on all your devices
+before making a workspace: a Kuraa before this one, on a device of the owner's, seals a new workspace as the owner
+opens it there. **Privacy**, under Workspace settings, says whether the workspace is end-to-end encrypted and whether
+its owner can read everything, and is where the owner changes either; an encrypted workspace stays so, and everyone in
+it needs Kuraa 0.31 or later to keep syncing. In an end-to-end encrypted workspace
 the owner reads only what names them, and the workspace's servers know who is in it, never what is in it: they keep its
 files and history without being able to read them, and members' computers merge each other's changes
 (*Servers*, [0757](../decisions/0757-the-workspaces-own-history-sealed.md)). A new private file is then yours alone, and nothing is said first. The owner may still read everything,

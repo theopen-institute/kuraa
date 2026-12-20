@@ -22,14 +22,16 @@ Touch ID or your Mac's password, Face ID or the passcode, Windows Hello; nothing
 ([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)); where the app has no key store, it is kept until Kuraa closes,
 so copy your identity and paste it when something asks for it, as a device without the key does,
 [0454](../decisions/0454-one-place-holds-your-identity.md)); and, where the app does not run the host itself, the host address and
-access code. **Reports**, where this device runs its host ([0936](../decisions/0936-reports-of-what-went-wrong.md)):
-*Send to*, *Nowhere*, one of your servers that takes reports (its owner turned that on), or *Other server…*, an
-address typed; yours on every device of yours, and where you chose none, the server keeping your identity's where it
-sends its people's there; *Send one each day, and after a crash*, off unless turned on; and **Send a report…**, also in the Help
+access code. **Error logging**, where this device runs its host ([0936](../decisions/0936-reports-of-what-went-wrong.md),
+[0953](../decisions/0953-a-testers-reports-of-20-december.md)): *Send reports automatically each day and after a crash*, off
+unless turned on; while it is on, *Send to*: one of your servers that takes reports (its owner turned that on), or
+*Other…*, an address typed. Turned on with none chosen, they go to the server keeping your identity, else the first of
+your servers listed, else Other… asks for an address. Yours on every device of yours, and where you chose none, the
+server keeping your identity's where it sends its people's there; and **Send a report…**, also in the Help
 menu: *What happened?* (optional), then **Send**, which gives a code to name in an issue, or **Save as file…**, the report
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
 the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never
-what a document says, and your home folder is said as `~`. It is sealed to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
+what a document says, and your home folder is said as `~`. It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each
@@ -41,7 +43,7 @@ A flag given at start wins over its setting, and the window says so. The desktop
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
 `.dev-workspaces/settings.json` ([decision 0047](../decisions/0047-browser-equals-desktop.md)).
 At its foot, **Disk use**, for the host's owner: what each workspace takes on this computer's disk, its folder (with how
-many files), its history (with how many versions, and the sealed copy of it kept for the other devices) and Kuraa's
+many files), its history (with how many versions, and the encrypted copy of it kept for the other devices) and Kuraa's
 records for it (with how many records), the whole, and how much is free on the disk, and on a device with no Trash (a
 phone) what it keeps of workspaces deleted or taken off, for thirty days; added up from the disk each time
 Settings opens ([0742](../decisions/0742-disk-use-in-settings-host.md),
@@ -982,7 +984,8 @@ exact text, or a pattern alone in its case; a result opens the file at the match
 [0154](../decisions/0154-search-by-words.md), [0595](../decisions/0595-a-match-shown-marked-in-the-middle.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
-([0157](../decisions/0157-quick-open.md)). There is no Sync button:
+([0157](../decisions/0157-quick-open.md)); before anything is typed it lists the files you opened lately here first, so
+⌘P then Enter goes back to the one before ([0955](../decisions/0955-recent-files-first-in-go-to-file.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](../decisions/0076-a-quieter-sidebar.md)).
 
@@ -994,7 +997,7 @@ colour, your key, and how each kind of document is edited for you; on this devic
 (the open document's header; in its file), **Workspace** (its name, as its heading, with **Rename
 workspace…**; for its owner and admins, **Health** first, a warning shown only while something is wrong ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)): a line for each thing wrong,
 what the sync light warns of, changes to who is in it not settling, its records growing unusually fast or put in
-their order twice, anything Kuraa could not bring up to its version there, and a workspace your own devices alone keep, with no one else, no server and no personal backup, which losing them would lose ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)), and, where it has sealed refs, a device's full copy of the history found missing a part, which is then not read, or, this device's own, not sent ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)); beneath, quietly, what it did bring up
+their order twice, anything Kuraa could not bring up to its version there, and a workspace your own devices alone keep, with no one else, no server and no personal backup, which losing them would lose ([0862](../decisions/0862-an-owner-who-lost-everything-and-what-comes-back.md)), and, where it uses the new encrypted sync (sealed refs), a device's full copy of the history found missing a part, which is then not read, or, this device's own, not sent ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md)); beneath, quietly, what it did bring up
 to its version since it started ([0754](../decisions/0754-transitions-marked-to-go.md)), and the changes to the workspace itself made in the last 30 days from a server someone made their device or keeps their identity on, each with who, from which server and when ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)); packages, people and computers, its groups and permissions, which feature does what where several
 offer to; for its owner and admins, **How it is kept**: its files, their history, its records, its people and rules,
 and how it syncs, each said in a sentence and counted, with the Kuraa each device runs side by side

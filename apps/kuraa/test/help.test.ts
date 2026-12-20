@@ -24,8 +24,8 @@ describe('the server’s help', () => {
     const declared = [...source.slice(source.indexOf('function parse(')).matchAll(/^\s+'?([a-z][a-z-]*)'?: \{ type: '(string|boolean)'/gm)].map((m) => [m[1]!, m[2]!] as const);
     expect(declared.length).toBeGreaterThan(30);
     const flags = new Set(serverTopics().flatMap(flagsOf));
-    // An old name still taken (0284), not offered.
-    const gone = new Set(['auto-update-all']);
+    // Old names still taken, to be said gone, not offered: 0284's, 0950's switches and 0952's (until 0.38).
+    const gone = new Set(['auto-update-all', 'no-device-backups', 'no-device-credentials', 'accounts-email-passkeys']);
     for (const [name, type] of declared) {
       if (gone.has(name)) continue;
       expect(flags.has(`--${name}`) || (type === 'boolean' && flags.has(`--no-${name}`)) || flags.has(`--${name.replace(/^no-/, '')}`), `--${name}`).toBe(true);

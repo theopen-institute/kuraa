@@ -18,12 +18,13 @@ import type { Peers } from './peers/peers.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './run-environment.js';
-import { isoTime } from './repository.js';
+import { isoTime, type Commit } from './repository.js';
 import { z } from 'zod';
 import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
+import { VERSION_OF_TRAILER } from './messages.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personChanged, personGate, settingsKeyAnew, type PersonGate } from './person-acts.js';
@@ -576,14 +577,31 @@ const historyRoutes: Route[] = [
     // A space's file, from its space's history (0066).
     const ref = host.refFor(path);
     // The file of this name alone (0136): `a*.md` is not every file beginning with a.
-    const log = await host.git.fileLog(ref, path, { max: 200 });
-    const commits = log.map((c): CommitInfo => {
+    const MAX = 200;
+    const log = await host.git.fileLog(ref, path, { max: MAX });
+    const info = (c: Commit, at: string): CommitInfo => {
       const { subject, body } = subjectAndBody(c.message);
       const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
       // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
       const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: c.path, kind };
-    });
+      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: at, kind };
+    };
+    const commits = log.map((c) => info(c, c.path));
+    // Named versions made after the autosave took every edit (0922): empty commits, which the file's log leaves out,
+    // found by the document they name (under each name it has had), each above the commit it was made on, else by date.
+    const names = new Set([path, ...log.map((c) => c.path)]);
+    const listed = new Set(commits.map((c) => c.hash));
+    const oldest = log.length >= MAX ? commits[commits.length - 1]!.date : null;
+    const trailer = new RegExp(`^${VERSION_OF_TRAILER}: (.*)$`, 'm');
+    for (const c of (await host.git.log({ from: [ref], grep: `^${VERSION_OF_TRAILER}: ` })).reverse()) {
+      const of = trailer.exec(c.message)?.[1]?.trim();
+      const date = isoTime(c.author);
+      if (listed.has(c.oid) || !of || !names.has(of) || (oldest && date < oldest)) continue;
+      const parent = commits.findIndex((x) => x.hash === c.parents[0]);
+      const at = parent >= 0 ? parent : commits.findIndex((x) => x.date <= date);
+      commits.splice(at < 0 ? commits.length : at, 0, info(c, of));
+      listed.add(c.oid);
+    }
     // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
     const refused = await host.notKept(path);
     if (refused.length) {

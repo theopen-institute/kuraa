@@ -89,6 +89,8 @@ export class NodeHistory {
   private workOffers: Offer[] = [];
   /** Whether the link this device joined by has opened the workspace's own history here (0757), or holds no key to it. */
   private historyLinkDone = false;
+  /** Whether the policy said sealed refs when this device's access was last read (policyRead); null before it was. */
+  private sealedRefsRead: boolean | null = null;
   /**
    * Links not let in yet when this device's branches moved (broadcastRefs): their hello may have gone before the move,
    * saying where the branches were, and nothing said it since. Told as each is let in (refsMissed).
@@ -421,6 +423,23 @@ export class NodeHistory {
     this.sealedPacks.sayAll();
     void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
     this.sealedRead();
+  }
+
+  /**
+   * The policy read again into this device's access (node.ts, refresh). Where it says sealed refs now and did not when
+   * last read (the owner's switch, 0868 *Tried first* 6, taken here or made here): this device's chains begun, the
+   * others' read, and each device's sealed refs said before fetched. Not left to readersChanged and membersChanged,
+   * which run before the access is read again, so see the policy from before the switch: a device then began no chain
+   * of its own, and took none it heard of, until its branches next moved (the flaky switch test, 2026-12-20).
+   */
+  policyRead(): void {
+    const now = !!this.ctx.access.policy?.sealedRefs;
+    const was = this.sealedRefsRead;
+    this.sealedRefsRead = now;
+    if (!now || was !== false || this.ctx.closing()) return;
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.ctx.logUnlessClosing(e));
+    this.sealedRead();
+    for (const link of this.ctx.links().values()) if (link.accepted && !link.closed && !this.ctx.isOut(link.key)) this.sealedHeard(link);
   }
 
   /** The chains of the spaces this device reads, read from where they were left (0868, step 4), where the workspace chose them. */

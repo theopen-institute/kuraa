@@ -5,6 +5,10 @@ changes: [0050]
 ---
 # 0677 · A device key of the week
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
+<!-- /made -->
+
 > Answers what [0670](0670-the-removals-gaps.md) left in Known limits, and what
 > [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) left (keys that do not change); changes how devices meet
 > on the DHT ([0050](0050-networking-review.md)'s weekly topics).

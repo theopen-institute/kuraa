@@ -769,6 +769,9 @@ export class PeerNode {
       if (link.accepted) events.accepted?.(link);
       else if (link.hello) await this.hearing.hello(link, link.hello);
     }
+    // Links made while it joined, not let in: given their while again from now (0970), as their first passed while it
+    // joined, when none is closed (else kept open for as long as the other end kept them up).
+    for (const link of [...this.links.values()]) if (!link.accepted && !link.closed) this.letInWithin(() => link);
     this.transport.reaching.tellPresence();
     await this.retopic();
     this.lookAgain();
@@ -946,11 +949,8 @@ export class PeerNode {
       }
     }
     // Not let in a while after connecting (no hello, or none that lets it in): closed, not kept up by keepalives for good;
-    // on a server, sooner.
-    const helloTimer = setTimeout(() => {
-      if (!link.accepted && !link.closed && !this.o.joining) link.close();
-    }, this.can(this.myKey, 'exposed') ? SERVER_HELLO_MS : HELLO_MS);
-    helloTimer.unref();
+    // on a server, sooner. While this device joins, not: given its while again once it is in (becomeMember).
+    const helloTimer = this.letInWithin(() => link);
     const link: PeerLink = new PeerLink(conn, () => {
       clearTimeout(helloTimer);
       if (this.links.get(key) === link) this.links.delete(key);
@@ -965,8 +965,8 @@ export class PeerNode {
       this.lookAgain();
     }, {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
-      // may be, and no more (0807).
-      beforeLetIn: this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN,
+      // may be, and no more (0807); and only while it joins (0970), not on a link made then and still open after.
+      beforeLetIn: () => (this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN),
       log: (m) => this.o.log(m),
       budget: this.budget,
       key,
@@ -985,6 +985,19 @@ export class PeerNode {
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
     link.said = this.saying.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
+  }
+
+  /**
+   * A link closed where it is not let in within a while (HELLO_MS; a server's, SERVER_HELLO_MS), unless this device is
+   * joining then: the timer, cleared where the link closes first.
+   */
+  private letInWithin(link: () => PeerLink | undefined): NodeJS.Timeout {
+    const timer = setTimeout(() => {
+      const l = link();
+      if (l && !l.accepted && !l.closed && !this.o.joining) l.close();
+    }, this.can(this.myKey, 'exposed') ? SERVER_HELLO_MS : HELLO_MS);
+    timer.unref();
+    return timer;
   }
 
   /**

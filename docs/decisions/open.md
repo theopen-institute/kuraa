@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 301 not decided and 425 left for later, in 356 records.
+303 not decided and 431 left for later, in 358 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -17,6 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 95
+- [Sync, history and backups](#sync-history-and-backups): 103
 - [Identity, keys and permissions](#identity-keys-and-permissions): 88
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
@@ -1710,6 +1712,30 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`, worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with…
 
+### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
+
+*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
+
+- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
+
+*Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
+
+- The git program's `http.<url>.sslVerify`, `http.<url>.proxy`, `http.<url>.extraHeader`, `http.<url>.cookieFile` and `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes:…
+- A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
+- A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
+- `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
+
+### [0970](0970-what-a-device-serves-and-what-it-takes-first.md) What a device serves, and what it takes first
+
+*Not decided* ([Not decided](0970-what-a-device-serves-and-what-it-takes-first.md#not-decided)):
+
+- A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback): `mayDialHint` lets a private or local address through where the device has an interface in that network, and…
+- Which first history a device prefers where two members offer different ones that both pass: the first that passes, as a join's sources have always been taken in turn.
+
+*Later* ([Later](0970-what-a-device-serves-and-what-it-takes-first.md#later)):
+
+- A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2063,6 +2089,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0968-the-keys-boundary-closed.md#later)):
 
 - `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
+### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+
+*Not decided* ([Not decided](0969-the-servers-limits-against-strangers.md#not-decided)):
+
+- Whether to drop the transitions of 0709 now (`TRANSITION(0709, until 0.31)` in `serverDevices.ts`, a server device made before 0709 sealed by the first passkey with a PRF; and in `accounts.ts`, an account's key kept…
+
+*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
+
+- The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
+- A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
 
 ## Hosts, hubs and servers
 

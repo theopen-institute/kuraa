@@ -23,12 +23,12 @@ import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
 import { HttpError, PUBLISHED_CSP, REPORT_MOST, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
-import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
-import type { ReportInbox } from './reports.js';
-import { AccountRefused, keepCounting, type Account, type Accounts } from './accounts.js';
+import { ReportRefused, type ReportInbox } from './reports.js';
+import { AccountRefused, MAIL_ALL_AN_HOUR, passkeyWaits, type Account, type Accounts } from './accounts.js';
+import { HeldByNetwork, Paced, networksOf } from './networks.js';
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
@@ -83,23 +83,45 @@ export interface WebOptions {
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
-/** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
-const TRIES_A_MINUTE = 60;
 /**
- * The most codes, passkeys' questions and sign-ups waiting at once, and addresses counted: past it, the one waiting
- * longest is let go of. Each address is limited (TRIES_A_MINUTE), an IPv6 one by its /64 (IPv6 gives anyone thousands
- * in one); many networks are not.
+ * Requests to the sign-in API that guess or cost (`counted`), a minute: from one address (an IPv6 one by its /64), and
+ * from one IPv6 /48 (networks.ts, 0969 S-3): four addresses' worth, as a site's few people sign in at once, where by /64
+ * alone a /48 had 65,536 times one's.
+ */
+const TRIES = { per: 60_000, each: 60, site: 240 };
+/** Pages published asked for (0831 R3), a minute, counted apart from the tries: as many. */
+const PAGE_TRIES = TRIES;
+/**
+ * The most codes and sign-ups waiting at once, and passkeys' questions (each kept by the network that asked: networks.ts):
+ * past it, for questions, the oldest of the network holding most let go of.
  */
 const PENDING_MOST = 10_000;
 /**
- * Passcodes mailed (0702, low), an hour: asked from one address (counted as TRIES_A_MINUTE counts them), and from all,
- * so that no one sends this server's mail to address after address.
+ * Passkeys' questions waiting at once from one network (an IPv4 address, an IPv6 /48) or one signed-in server device
+ * (0969, S-3): past it, its own oldest let go of, never anyone else's. As many as a crowd behind one address opens sign-in
+ * pages in the ten minutes a question waits.
  */
-const MAIL_ASKED_AN_HOUR = 10;
-const MAIL_ALL_AN_HOUR = 1000;
+const QUESTIONS_FROM_ONE = 100;
 const HOUR_MS = 60 * 60_000;
-/** Reports (0936) taken from one address in an hour. */
-const REPORTS_AN_HOUR = 20;
+/**
+ * Passcodes mailed (0702, low), an hour: asked from one address (as TRIES counts them), three addresses' worth from one
+ * IPv6 /48 (0969, S-3), and from all (MAIL_ALL_AN_HOUR, the accounts'), so that no one sends this server's mail to
+ * address after address.
+ */
+const MAIL_ASKED = { per: HOUR_MS, each: 10, site: 30 };
+/**
+ * Of MAIL_ALL_AN_HOUR, how many any network may ask for (0969, S-3): the rest only by networks that have asked for none
+ * this hour, so that a flood from a few dozen networks, using up the hour's, leaves the last fifth for everyone else.
+ */
+const MAIL_SHARED_AN_HOUR = MAIL_ALL_AN_HOUR * 0.8;
+/** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0969, S-3). */
+const REPORTS_SENT = { per: HOUR_MS, each: 20, site: 60 };
+/**
+ * Reports being received at once (0969, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
+ * refused at once. A device sends its reports one at a time; each is written to the disk as it comes, so these bound open
+ * files and connections, not memory.
+ */
+const REPORTS_COMING = { each: 2, all: 8 };
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
 function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
@@ -197,15 +219,18 @@ export class Web {
   private server: Server | null = null;
   /** One-time links for a passkey on a server device made its person's device (0702), by the token the link carries. */
   private readonly deviceLinks = new Map<string, { serverDevice: string; created: number }>();
-  private readonly asked = new Map<string, Asked>();
-  private readonly tries = new Map<string, { n: number; since: number }>();
+  /** Passkeys' questions, each kept by the network that asked (or the server device whose session asked: 0969, S-3). */
+  private readonly asked = new HeldByNetwork<Asked>({ most: PENDING_MOST, eachMost: QUESTIONS_FROM_ONE });
+  private readonly tries = new Paced(TRIES);
   /** Pages published asked for, counted apart from the tries (0831 R3): reading them never keeps anyone from signing in. */
-  private readonly pageTries = new Map<string, { n: number; since: number }>();
-  /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
-  private readonly mailAsked = new Map<string, number[]>();
+  private readonly pageTries = new Paced(PAGE_TRIES);
+  /** Passcodes asked for, this last hour: from each network (MAIL_ASKED), and when from all. */
+  private readonly mailAsked = new Paced(MAIL_ASKED);
   private mailAskedAll: number[] = [];
-  /** When reports were sent (0936), this last hour, from each address (REPORTS_AN_HOUR). */
-  private readonly reportsSent = new Map<string, number[]>();
+  /** Reports sent (0936), this last hour, from each network (REPORTS_SENT). */
+  private readonly reportsSent = new Paced(REPORTS_SENT);
+  /** Reports being received now (REPORTS_COMING), by network. */
+  private readonly reportsComing = new Map<string, number>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -308,6 +333,7 @@ export class Web {
     if (call === 'register') {
       const token = await relay.register(body.device, body.sandbox, body.renew);
       if (token === 'full') return send(res, 503, { error: 'This relay has as many phones as it takes' });
+      if (token === 'later') return send(res, 503, { error: 'Apple’s push service could not be reached: try again later' });
       return token ? send(res, 200, { token }) : send(res, 400, { error: 'Not a push token' });
     }
     if (call === 'wake') {
@@ -341,7 +367,7 @@ export class Web {
       send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
     }),
     // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
-    post('/passkey/use', async (_body, { res }) => send(res, 200, await this.accountAuthentication())),
+    post('/passkey/use', async (_body, { req, res }) => send(res, 200, await this.accountAuthentication(this.clientOf(req)))),
     post('/passkey/used', async (body, { req, res, accounts }) => {
       const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
       // Passkeys added by mail stopped before they open anything (0805), by one of the account's that opens: all that
@@ -353,7 +379,7 @@ export class Web {
       await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
     }),
     // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
-    post('/passkey/new', async (body, { res, accounts }) => send(res, 200, await this.accountRegistration(accounts, body.proof))),
+    post('/passkey/new', async (body, { req, res, accounts }) => send(res, 200, await this.accountRegistration(accounts, body.proof, this.clientOf(req)))),
     post('/passkey/made', async (body, { req, res, accounts }) => {
       const said = accounts.proofSays(body.proof);
       if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
@@ -439,11 +465,11 @@ export class Web {
    * passkeys, or that it has none, would say which this server keeps; one of another account's is refused as it
    * approves. User verification asked for: it lends the identity's key.
    */
-  private async accountAuthentication(): Promise<{ challenge: string; options: unknown }> {
+  private async accountAuthentication(from: string): Promise<{ challenge: string; options: unknown }> {
     // Its PRF asked for (0709): what opens the identity's key, kept here sealed for it.
     const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', extensions: prfAsked() as never });
     const challenge = randomBytes(16).toString('base64url');
-    keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now(), account: true });
+    this.asked.set(challenge, { challenge: options.challenge, created: Date.now(), account: true }, from);
     return { challenge, options };
   }
 
@@ -492,7 +518,7 @@ export class Web {
   }
 
   /** The options a browser makes an account's passkey by (0643), for the address a proof says (not used up yet). */
-  private async accountRegistration(accounts: Accounts, proof: unknown): Promise<{ challenge: string; options: unknown }> {
+  private async accountRegistration(accounts: Accounts, proof: unknown, from: string): Promise<{ challenge: string; options: unknown }> {
     const said = accounts.proofSays(proof);
     if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
     const options = await generateRegistrationOptions({
@@ -507,7 +533,7 @@ export class Web {
       extensions: prfAsked() as never,
     });
     const challenge = randomBytes(16).toString('base64url');
-    keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now() });
+    this.asked.set(challenge, { challenge: options.challenge, created: Date.now() }, from);
     return { challenge, options };
   }
 
@@ -529,7 +555,7 @@ export class Web {
   private forget(): void {
     const now = Date.now();
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
-    for (const tries of [this.tries, this.pageTries]) for (const [k, t] of tries) if (now - t.since > 60_000) tries.delete(k);
+    for (const paced of [this.tries, this.pageTries, this.mailAsked, this.reportsSent]) paced.forget(now);
     this.o.accounts?.forget();
   }
 
@@ -545,50 +571,38 @@ export class Web {
   }
 
   /**
-   * What an address is counted by (TRIES_A_MINUTE): itself, or for IPv6 its /64, which one network is given whole, so
-   * that a device's thousands of addresses count as one (0497).
+   * What an address is counted by alone: itself, or for IPv6 its /64, which one network is given whole, so that a device's
+   * thousands of addresses count as one (0497). Its /48 is counted too (networks.ts).
    */
   private static countedAs(who: string): string {
-    if (!ipaddr.IPv6.isValid(who) || ipaddr.IPv4.isValid(who)) return who;
-    const v6 = ipaddr.IPv6.parse(who);
-    if (v6.isIPv4MappedAddress()) return v6.toIPv4Address().toString();
-    return `${ipaddr.IPv6.networkAddressFromCIDR(`${v6.toString()}/64`).toString()}/64`;
+    const n = networksOf(who);
+    return n.each ?? n.site;
   }
 
   /**
    * Whether an address has asked too often this minute (what of the sign-in API guesses or costs, codes looked up), by
-   * the count given: the tries, or pages published asked for (pageTries).
+   * the count given: the tries, or pages published asked for (pageTries). Counted if not.
    */
   private tooOften(req: IncomingMessage, tries = this.tries): boolean {
-    const who = Web.countedAs(this.clientOf(req));
-    const now = Date.now();
-    const t = tries.get(who);
-    if (!t || now - t.since > 60_000) {
-      // Never one address's count let go of for another's (0702, low): full of addresses counted this minute, refused.
-      return !keepCounting(tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
-    }
-    t.n++;
-    return t.n > TRIES_A_MINUTE;
+    return tries.tooOften(this.clientOf(req));
   }
 
-  /** Whether an address has sent too many reports this hour (REPORTS_AN_HOUR, counted as TRIES_A_MINUTE counts them); counted if not. */
+  /** Whether an address has sent too many reports this hour (REPORTS_SENT); counted if not. */
   private reportsTooOften(req: IncomingMessage): boolean {
-    const now = Date.now();
-    const who = Web.countedAs(this.clientOf(req));
-    const mine = (this.reportsSent.get(who) ?? []).filter((t) => now - t < HOUR_MS);
-    if (mine.length >= REPORTS_AN_HOUR) return true;
-    return !keepCounting(this.reportsSent, who, [...mine, now], (ts) => ts.every((t) => now - t >= HOUR_MS), PENDING_MOST);
+    return this.reportsSent.tooOften(this.clientOf(req));
   }
 
-  /** Whether passcodes have been asked for too often this hour, from this address or from all; counted if not. */
+  /**
+   * Whether passcodes have been asked for too often this hour, from this network or from all (past MAIL_SHARED_AN_HOUR,
+   * from one that has asked already this hour); counted if not.
+   */
   private mailTooOften(req: IncomingMessage): boolean {
     const now = Date.now();
+    const who = this.clientOf(req);
     this.mailAskedAll = this.mailAskedAll.filter((t) => now - t < HOUR_MS);
     if (this.mailAskedAll.length >= MAIL_ALL_AN_HOUR) return true;
-    const who = Web.countedAs(this.clientOf(req));
-    const mine = (this.mailAsked.get(who) ?? []).filter((t) => now - t < HOUR_MS);
-    if (mine.length >= MAIL_ASKED_AN_HOUR) return true;
-    if (!keepCounting(this.mailAsked, who, [...mine, now], (ts) => ts.every((t) => now - t >= HOUR_MS), PENDING_MOST)) return true;
+    if (this.mailAskedAll.length >= MAIL_SHARED_AN_HOUR && this.mailAsked.counted(who, now)) return true;
+    if (this.mailAsked.tooOften(who, now)) return true;
     this.mailAskedAll.push(now);
     return false;
   }
@@ -651,17 +665,31 @@ export class Web {
         const key = await this.o.reports?.key();
         if (!key) return send(res, 404, { error: 'This server takes no reports' });
         if (url.pathname === '/reports/key') return send(res, 200, { key });
-        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
-        let sealed: Buffer;
-        try {
-          sealed = await readBytes(req, REPORT_MOST);
-        } catch (e) {
-          return send(res, e instanceof HttpError ? e.status : 400, { error: (e as Error).message });
+        // Refused before anything is counted or read where too many come at once (0969, S-2), or it says it is too large.
+        const site = networksOf(this.clientOf(req)).site;
+        const coming = [...this.reportsComing.values()].reduce((n, c) => n + c, 0);
+        if (coming >= REPORTS_COMING.all || (this.reportsComing.get(site) ?? 0) >= REPORTS_COMING.each) {
+          res.setHeader('retry-after', '60');
+          return send(res, 503, { error: 'Too many reports coming at once: try again later' });
         }
-        if (sealed.length < 1200) return send(res, 400, { error: 'Not a report' });
-        const id = await this.o.reports!.keep(sealed);
-        this.o.log?.(`reports: one kept (${id}, ${Math.ceil(sealed.length / 1024)} KiB)`);
-        return send(res, 201, { id });
+        if (Number(req.headers['content-length'] ?? 0) > REPORT_MOST) return send(res, 413, { error: 'Too large' });
+        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
+        this.reportsComing.set(site, (this.reportsComing.get(site) ?? 0) + 1);
+        try {
+          // Written to the inbox's folder as it comes, never held whole here.
+          const id = await this.o.reports!.keepFrom(req, REPORT_MOST);
+          this.o.log?.(`reports: one kept (${id})`);
+          return send(res, 201, { id });
+        } catch (e) {
+          if (e instanceof ReportRefused) return send(res, e.status, { error: e.message });
+          // The body ended before it was whole (its sender gone): nothing to answer.
+          if (req.destroyed || !req.complete) return void res.destroy();
+          throw e;
+        } finally {
+          const left = (this.reportsComing.get(site) ?? 1) - 1;
+          if (left > 0) this.reportsComing.set(site, left);
+          else this.reportsComing.delete(site);
+        }
       },
     },
     {
@@ -811,7 +839,8 @@ export class Web {
       extensions: prfAsked() as never,
     });
     const id = randomBytes(16).toString('base64url');
-    keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), ...(serverDevice ? { serverDevice: serverDevice.id } : {}), ...(shared ? { shared } : {}) });
+    // Asked by a session of the server device's (a passkey added) or by its device's link: kept as the server device's own.
+    this.asked.set(id, { challenge: options.challenge, created: Date.now(), ...(serverDevice ? { serverDevice: serverDevice.id } : {}), ...(shared ? { shared } : {}) }, `server device ${serverDevice?.id ?? ''}`);
     return { id, options };
   }
 
@@ -874,7 +903,7 @@ export class Web {
       const serverDevice = this.deviceLinkOf(asked.device);
       if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' });
       // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
-      const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf });
+      const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf, fresh: true });
       this.deviceLinks.delete(asked.device!);
       await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
       await this.signIn(res, serverDevice, req, false, { credential: passkey.id, made: true, vault });
@@ -883,10 +912,10 @@ export class Web {
     }),
 
     // Their passkey.
-    call('POST', '/signin', async ({ res }) => {
+    call('POST', '/signin', async ({ req, res }) => {
       const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' })), extensions: prfAsked() };
       const id = randomBytes(16).toString('base64url');
-      keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), signin: true });
+      this.asked.set(id, { challenge: options.challenge, created: Date.now(), signin: true }, this.clientOf(req));
       send(res, 200, { ask: id, options });
     }),
     call('POST', '/signin/finish', async ({ req, res }) => {
@@ -908,6 +937,10 @@ export class Web {
         credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
       }).catch(() => ({ verified: false as const, authenticationInfo: null }));
       if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+      // Added to their account by mail and still waiting (0805): it signs in to nothing yet, here no more than to the
+      // account (0969, S-4), where a server device's keys not sealed by passkeys (from before 0709) would have let it in.
+      const waits = waitsOf(found.passkey);
+      if (waits) return send(res, 403, { error: passkeyWaits(waits), waits });
       // The server device's keys opened by the passkey's PRF (0709); a server device from before sealed by it now. One that cannot open them
       // signs in to nothing.
       const prf = prfOf(given);
@@ -948,10 +981,11 @@ export class Web {
     // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
     call('POST', '/confirm', async ({ res, signedIn }) => {
       const { serverDevice } = await signedIn();
-      const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
+      // Never one that waits (0805, 0969 S-4): it confirms nothing before its time.
+      const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).filter((p) => !waitsOf(p)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
       const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
       const id = randomBytes(16).toString('base64url');
-      keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), serverDevice: serverDevice.id, confirm: true });
+      this.asked.set(id, { challenge: options.challenge, created: Date.now(), serverDevice: serverDevice.id, confirm: true }, `server device ${serverDevice.id}`);
       send(res, 200, { ask: id, options });
     }),
     call('POST', '/confirm/finish', async ({ req, res, cookie, signedIn }) => {
@@ -963,6 +997,8 @@ export class Web {
       if (!asked?.confirm || asked.serverDevice !== serverDevice.id || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
       const passkey = (await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === r.id);
       if (!passkey) return send(res, 403, { error: 'This passkey does not sign in to your place here' });
+      const waits = waitsOf(passkey);
+      if (waits) return send(res, 403, { error: passkeyWaits(waits), waits });
       const v = await verifyAuthenticationResponse({
         response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
         credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
@@ -1090,7 +1126,7 @@ export class Web {
       const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you), got.xwing);
       // The server device's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
       // which then wrap the server device's vault key too, the passkey's wrap kept on it, in the account (0713).
-      const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault });
+      const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault, fresh: true });
       if (vault) await this.o.serverDevices.keepWays(serverDevice.id, vault, { passkey: passkey.id, prf, account: unlocked.vault });
       await this.signIn(res, serverDevice, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }), vault });
       this.log(`${serverDevice.name} signed in to a browser with their account`);
@@ -1274,19 +1310,6 @@ async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promis
   } finally {
     clearInterval(beat);
   }
-}
-
-/** A body's bytes, of at most `max`: refused (413) before any is read where it says it is more, else as it comes. */
-async function readBytes(req: IncomingMessage, max: number): Promise<Buffer> {
-  if (Number(req.headers['content-length'] ?? 0) > max) throw new HttpError(413, 'Too large');
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const c of req) {
-    size += (c as Buffer).length;
-    if (size > max) throw new HttpError(413, 'Too large');
-    chunks.push(c as Buffer);
-  }
-  return Buffer.concat(chunks);
 }
 
 /** A JSON body (the host's readJson, 0831 R4), of at most 256 KiB: `{}` for none, refused as this page refuses. */

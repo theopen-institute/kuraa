@@ -76,7 +76,7 @@ async function made(s: ServerDevices, name: string): Promise<{ id: string; vault
   const box = await s.deviceBox(person.id);
   const e = await s.makeDevice(person.id, keys.vouchFor(person, key, name, { box }), null);
   // A new server device's own vault key, kept for its first passkey: what a session's cookie would open.
-  const vault = await s.unlock(e.id);
+  const vault = await s.unlock(e.id, { fresh: true });
   return { id: e.id, vault: vault! };
 }
 

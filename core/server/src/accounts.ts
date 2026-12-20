@@ -32,6 +32,7 @@ import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
+import { HeldByNetwork } from './networks.js';
 import type { Passkey, PasskeyStore } from './serverDevices.js';
 
 
@@ -53,8 +54,24 @@ const ASK_TRIES = 5;
 /** Mail to one address: one a minute, ten an hour. */
 const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
+/**
+ * Passcodes mailed by this server in an hour, from all who ask (0702, low; counted by the web side as they are asked):
+ * so that no one sends its mail to address after address. What bounds the addresses with wrong passcodes too (WRONG_MOST).
+ */
+export const MAIL_ALL_AN_HOUR = 1000;
+/**
+ * The most addresses whose wrong passcodes are counted at once (0969, S-1): more than a day's passcodes can name (a wrong
+ * try needs a passcode, all of them mailed within MAIL_ALL_AN_HOUR, and each address is counted for a day after its last),
+ * so that the count is never full of others' while one is guessed at.
+ */
+const WRONG_MOST = 25 * MAIL_ALL_AN_HOUR;
 /** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
+/**
+ * Asks waiting at once from one network (an IPv4 address, an IPv6 /48: networks.ts), past which its own oldest is let go
+ * of (0969, S-3): more than a crowd behind one address asks in the ten minutes an ask waits.
+ */
+const ASKS_FROM_ONE = 100;
 /** The most passkeys an account keeps: past it, one waiting let go of first (0805), else the one used longest ago. */
 const PASSKEYS_MOST = 20;
 /**
@@ -234,6 +251,12 @@ export function actOf(v: unknown): AccountAct | null {
 
 const sameAct = (a: AccountAct, b: AccountAct) => JSON.stringify(a) === JSON.stringify(b);
 
+/** What an ask held of the identity, opened as it was approved (0709), wiped as it is let go of. */
+const wipe = (a: AppAsk) => {
+  a.approved?.unlocked?.secret.fill(0);
+  a.approved?.unlocked?.vault?.fill(0);
+};
+
 interface AppAsk {
   for: AskFor;
   /** For 'act': the act the grant signs, and nothing else (0702). */
@@ -325,6 +348,8 @@ export interface AccountsOptions {
   accountMade?: (person: string) => Promise<void>;
   log?: (m: string) => void;
   now?: () => number;
+  /** The most addresses whose wrong passcodes are counted at once (WRONG_MOST); fewer in tests. */
+  wrongMost?: number;
 }
 
 /**
@@ -356,12 +381,16 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
  * still, nothing new is kept (false), and the caller refuses what it counts.
  */
 export function keepCounting<K, V>(map: Map<K, V>, key: K, value: V, stale: (v: V) => boolean, most = MOST): boolean {
-  if (!map.has(key) && map.size >= most) {
-    for (const [k, v] of map) if (stale(v)) map.delete(k);
-    if (map.size >= most) return false;
-  }
+  if (!roomToCount(map, key, stale, most)) return false;
   map.set(key, value);
   return true;
+}
+
+/** Whether `key`'s count can be kept in a map kept to `most` (keepCounting): counted already, or room made by those `stale`. */
+export function roomToCount<K, V>(map: Map<K, V>, key: K, stale: (v: V) => boolean, most = MOST): boolean {
+  if (map.has(key) || map.size < most) return true;
+  for (const [k, v] of map) if (stale(v)) map.delete(k);
+  return map.size < most;
 }
 
 /** Refused where a count a limit rests on could not be kept (keepCounting): asked too much at once, by too many. */
@@ -433,7 +462,11 @@ export class Accounts {
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
   /** Proofs, by their hash: for a passkey link a device asked for (0709), the vault key it gave, to wrap for the passkey. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose; vault?: Buffer }>();
-  private readonly asks = new Map<string, AppAsk>();
+  /**
+   * Apps' asks, each kept by the network it was asked from (0969, S-3: a flood of asks from a few networks pushes out its
+   * own, not one someone is approving); one let go of to make room has what it held wiped.
+   */
+  private readonly asks = new HeldByNetwork<AppAsk>({ most: MOST, eachMost: ASKS_FROM_ONE, letGo: (a) => wipe(a) });
   private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; prf: Buffer | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
@@ -765,6 +798,18 @@ export class Accounts {
     const p = typeof id === 'string' ? this.passcodes.get(id) : undefined;
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode has expired. Ask for a new one');
     this.notLockedOut(p.email);
+    // Its tries spent, or a wrong one that could not be counted for its address (the count full of others'): dropped before
+    // anything is compared (0969, S-1), so that no guess is ever checked that the limits would not count.
+    const now = this.now();
+    const stale = (ts: number[]) => ts.every((t) => now - t >= DAY_MS);
+    if (p.tries >= PASSCODE_TRIES) {
+      this.passcodes.delete(id as string);
+      throw new AccountRefused(400, 'Too many wrong passcodes: ask for a new one');
+    }
+    if (!roomToCount(this.wrong, p.email, stale, this.o.wrongMost ?? WRONG_MOST)) {
+      this.passcodes.delete(id as string);
+      throw new AccountRefused(429, BUSY);
+    }
     p.tries++;
     const typed = typeof code === 'string' ? code.replace(/\D/g, '') : '';
     if (p.hash && typed.length === CODE_DIGITS && sameHash(sha256(typed), p.hash)) {
@@ -775,8 +820,8 @@ export class Accounts {
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
-    const now = this.now();
-    if (!keepCounting(this.wrong, p.email, [...this.wrongToday(p.email), now], (ts) => ts.every((t) => now - t >= DAY_MS))) throw new AccountRefused(429, BUSY);
+    // Room made for it above, nothing awaited since: counted.
+    this.wrong.set(p.email, [...this.wrongToday(p.email), now]);
     this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
@@ -1113,7 +1158,7 @@ export class Accounts {
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
     const id = token();
     const made = this.now();
-    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) });
+    this.asks.set(id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) }, from);
     return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
   }
 
@@ -1653,8 +1698,7 @@ export class Accounts {
    * opened wiped, not left in the heap until it is collected. One used goes to what its grant does, which ends with it.
    */
   private letGo(id: string, a: AppAsk): void {
-    a.approved?.unlocked?.secret.fill(0);
-    a.approved?.unlocked?.vault?.fill(0);
+    wipe(a);
     this.asks.delete(id);
   }
 

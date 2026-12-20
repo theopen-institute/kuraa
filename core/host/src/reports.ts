@@ -24,6 +24,11 @@ export const CONSOLE_MOST = 500;
 export const WHAT_MOST = 2000;
 /** The most a sealed report may be, as an inbox takes it. */
 export const REPORT_MOST = 16 * 1024 * 1024;
+/**
+ * The most a report may be unpacked (0969, S-5): four times what one made here takes (its logs' ends, its console), and
+ * where a stranger's gzipped zeros stop, as the inbox's key is public and anyone may send one.
+ */
+export const REPORT_UNPACKED_MOST = 64 * 1024 * 1024;
 
 /** Why a report was made: asked for, the day's, or after Kuraa stopped unexpectedly. */
 export type ReportWhy = 'asked' | 'daily' | 'stopped';
@@ -95,18 +100,49 @@ export async function packReport(r: Report): Promise<Buffer> {
   return gzip ? Buffer.concat([Buffer.from([GZIPPED]), await gzip(json)]) : Buffer.concat([Buffer.from([PLAIN]), json]);
 }
 
-/** A report unpacked, or null where it is not one. */
+/**
+ * A report unpacked, or null where it is not one: at most REPORT_UNPACKED_MOST, each field as a report has it, and its
+ * text fit to print (`printable`), as whoever sent it may be anyone (0969, S-5).
+ */
 export async function unpackReport(packed: Buffer): Promise<Report | null> {
   try {
     const kind = packed[0];
     const body = packed.subarray(1);
-    const json = kind === GZIPPED ? (gunzip ? await gunzip(body) : null) : kind === PLAIN ? body : null;
+    const json = kind === GZIPPED ? (gunzip ? await gunzip(body, { maxOutputLength: REPORT_UNPACKED_MOST }) : null) : kind === PLAIN && body.length <= REPORT_UNPACKED_MOST ? body : null;
     if (!json) return null;
-    const r = JSON.parse(json.toString('utf8')) as Report;
-    return r && r.format === 1 && Array.isArray(r.logs) ? r : null;
+    return reportOf(JSON.parse(json.toString('utf8')));
   } catch {
     return null;
   }
+}
+
+const WHYS: readonly ReportWhy[] = ['asked', 'daily', 'stopped'];
+
+/** A report as JSON gives it, each field checked and its text made printable; null where it is not one. */
+function reportOf(v: unknown): Report | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const why = WHYS.find((w) => w === o.why);
+  if (o.format !== 1 || !Array.isArray(o.logs) || !why) return null;
+  const d = (o.device && typeof o.device === 'object' ? o.device : {}) as Record<string, unknown>;
+  const text = (x: unknown, none = ''): string => (typeof x === 'string' ? printable(x) : none);
+  const items = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((i): i is Record<string, unknown> => !!i && typeof i === 'object') : []);
+  return {
+    format: 1, made: text(o.made, '(not said)'), why,
+    ...(typeof o.what === 'string' ? { what: printable(o.what) } : {}),
+    device: { name: text(d.name, '(not said)'), release: typeof d.release === 'string' ? printable(d.release) : null, platform: text(d.platform), system: text(d.system) },
+    workspaces: items(o.workspaces).filter((w) => typeof w.id === 'string' && typeof w.name === 'string').map((w) => ({ id: printable(w.id as string), name: printable(w.name as string) })),
+    logs: items(o.logs).filter((l) => typeof l.name === 'string' && typeof l.text === 'string').map((l) => ({ name: printable(l.name as string), text: printable(l.text as string) })),
+    console: (Array.isArray(o.console) ? o.console : []).filter((l): l is string => typeof l === 'string').map(printable),
+  };
+}
+
+/**
+ * Text fit to print to a terminal (0969, S-5): new lines and tabs kept (a log's lines), every other control character
+ * (C0 and C1: escape sequences that set a terminal's clipboard, make links or rewrite the screen; a lone carriage return)
+ * and those that turn text around (0121) or break lines unseen said as their code, `\u{1b}`, never sent as they are.
+ */
+export function printable(text: string): string {
+  return text.replace(/\r\n/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, (c) => `\\u{${c.codePointAt(0)!.toString(16)}}`);
 }
 
 /** A packed report sealed to an inbox's key (hex X-Wing), for reports alone. */

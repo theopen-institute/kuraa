@@ -6,7 +6,8 @@
 // - Each setting saved as it is changed (0947): a box as it is ticked, a field as it is left (or Enter), the Mail card's
 //   as a whole as the card is left (its server, port, user and password go together), or as a test mail is sent. Said in
 //   its card; refused, said there, a box put back.
-// - Saved, a change is in effect once the server starts again: said at the top, with Restart… where a service starts
+// - Saved, a change is in effect once the server starts again: said in a banner at the top of the server's view that
+//   stays in view as it scrolls (in YourServersSetting.vue, put there by a Teleport), with Restart… where a service starts
 //   it again. Restarting, it is said there with a running bar until the server says it started since (or two minutes
 //   pass), and its settings are then asked again. A new name shows on its row once it is back (0645): restarted from here,
 //   its row asks it again until it says it.
@@ -482,28 +483,30 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
 <template>
   <!-- Its settings, its people and how it stands (0638, 0642, 0698, 0699), each part a card under a heading (0722). -->
   <div class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
+    <!-- Saved and waiting for a restart (0947): a banner at the top of the server's view, never scrolled out of it, with
+         Restart… where a service runs it. -->
+    <Teleport v-if="settings && (restarting || settings.pending.length)" to="#your-server-banner" defer>
+      <div class="menu-actions your-server-actions" role="status" data-testid="your-server-restart-banner">
+        <template v-if="restarting">
+          <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
+          <span class="signing-out-bar" aria-hidden="true" />
+          <span class="muted" data-testid="your-server-restarting">{{ T.restarting }}</span>
+        </template>
+        <template v-else>
+          <span data-testid="your-server-settings-pending">
+            {{ T.pending(settings.pending.map(keyName)) }}<template v-if="owner && !settings.canRestart"> {{ T.restartByHand }}</template>
+          </span>
+          <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+        </template>
+      </div>
+    </Teleport>
     <!-- The settings' cards, each setting saved as it is changed (0947); Enter saves them all. -->
     <form class="your-server-settings-cards" @submit.prevent="commitAll">
       <section class="settings-part">
         <fieldset class="pref-group">
           <legend>{{ S.yourServers.settingsHeading }}</legend>
           <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
-          <!-- Saved and waiting for a restart (0947): said here, at the top, with Restart… where a service runs it. -->
-          <div v-if="owner && settings && (restarting || settings.pending.length || restartSaid)" class="menu-actions your-server-actions">
-            <template v-if="restarting">
-              <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
-              <span class="signing-out-bar" aria-hidden="true" />
-              <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
-            </template>
-            <template v-else-if="settings.pending.length">
-              <span class="muted" data-testid="your-server-settings-pending">
-                {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
-              </span>
-              <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
-            </template>
-            <span v-else class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
-          </div>
-          <p v-else-if="settings?.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
+          <p v-if="restartSaid && !restarting && !settings?.pending.length" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</p>
           <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
           <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
           <ErrorBanner v-else-if="!settings && error" :error="error" inline />

@@ -309,6 +309,8 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <span v-if="keyStart(shown)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(shown)!)">{{ keyStart(shown) }}</span>
         <span v-if="release(shown.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(shown.key)!)" :data-testid="`your-server-release:${shown.key}`">{{ release(shown.key) }}</span>
       </div>
+      <!-- What waits for a restart, a banner kept in view as the view scrolls (0947): put here by its settings. -->
+      <div id="your-server-banner" class="your-server-banner" />
       <!-- Its parts each a card of its own, under a heading (0722), what is said of an action in the card it was done in. -->
       <section class="settings-part">
         <fieldset class="pref-group">

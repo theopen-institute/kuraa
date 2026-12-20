@@ -27,8 +27,10 @@ Save, no Revert.
 - **Accounts** are offered once Mail is saved, with *Set up Mail below first.* beneath the box until then, rather than
   refused as they are saved.
 - **Said in the card**: *Saved.*, or *Saved. It takes effect when the server restarts.*; refused, why, and a box put back,
-  as it is not so. What is waiting for a restart is said at the top of the first card, under *Changes take effect when
-  the server restarts.*, with **Restart…** beside it, which saves what is on its way first. Closing the view saves what
+  as it is not so. What is waiting for a restart is said in **a banner at the top of the server's view that never
+  scrolls out of it** (the owner, 2026-12-20: *"there should be a banner to that effect that never scrolls out of
+  view"*), with **Restart…** in it, which saves what is on its way first; restarting, it says so there until the server
+  is back. Closing the view saves what
   was typed.
 - **What it sets for its people** (0699): each component's choice saved as it is chosen, a limit as it is left.
 - **The server's list of changes** makes one person's changes within ten minutes one line, their settings together, as
@@ -38,9 +40,10 @@ Save, no Revert.
 
 Save sat where the form ended, between the Mail card and People with accounts, and read as Mail's alone; the rest of
 Settings saves as it is changed. What 0638 saved together for, a restart taking several changes at once, does not need
-it: changes still wait for the restart, said at the top, and one Restart… takes them all. Its other reasons are met
+it: changes still wait for the restart, said in the banner, and one Restart… takes them all. Its other reasons are met
 card by card: Mail's parts saved together, accounts offered once there is mail.
 
 ## Not decided
 
-- **A restart offered in the card saved**, where the top is scrolled out of view: for later, if it is missed.
+- **A restart offered in the card saved**, where the top is scrolled out of view: for later, if it is missed. *Settled
+  by the banner, kept in view.*

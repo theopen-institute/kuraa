@@ -526,7 +526,7 @@ describe('a private file (0687)', () => {
     // in its space already (as another device of its maker's commits it): no space has its path any more.
     const kept = readFileSync(journal);
     c.destroy();
-    const ref = h.host.spaces.refOf(space);
+    const ref = h.host.spaces.refOf(space!)!;
     const next = await again(() => {
       mkdirSync(dirname(journal), { recursive: true });
       writeFileSync(journal, kept);

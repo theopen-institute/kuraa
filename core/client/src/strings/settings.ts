@@ -60,7 +60,7 @@ export const settingsStrings = {
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
     useServerAbout: 'You have an account on a Kuraa server.',
-    useServerHow: 'You sign in, or make an account, on the server’s page with a passkey.',
+    useServerHow: 'You sign in, or make an account, on the server’s page.',
     signInAbout: 'On your other device, open Settings › You › Add a device… and type these words.',
     /**
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,

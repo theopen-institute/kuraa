@@ -249,7 +249,7 @@ export async function passkeyLink(personFile: string, signing: SigningKey): Prom
 export class AccountActNeeded extends HttpError {
   readonly needIdentity = true;
   constructor(readonly act: AccountAct, server: string) {
-    super(428, `Your identity key is on ${server}. Approve this there with your passkey.`);
+    super(428, `Your identity key is on ${server}. Approve this on its page.`);
   }
 }
 

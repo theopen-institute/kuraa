@@ -61,8 +61,8 @@ export class SoftAuthenticator {
     };
   }
 
-  /** Sign in with a passkey this authenticator has for the server (the first, or one allowed). */
-  get(options: RequestOptions, origin: string, which = 0): Record<string, unknown> {
+  /** Sign in with a passkey this authenticator has for the server (the first, or one allowed); `unverified`: with no PIN or fingerprint asked. */
+  get(options: RequestOptions, origin: string, which = 0, o: { unverified?: boolean } = {}): Record<string, unknown> {
     const rpId = options.rpId ?? new URL(origin).hostname;
     const mine = this.credentials.filter((c) => c.rpId === rpId && (!options.allowCredentials?.length || options.allowCredentials.some((a) => a.id === b64u(c.id))));
     const c = mine[which];
@@ -70,7 +70,7 @@ export class SoftAuthenticator {
     c.counter++;
     const count = Buffer.alloc(4);
     count.writeUInt32BE(c.counter);
-    const authenticatorData = Buffer.concat([sha256(rpId), Buffer.from([0x05]), count]);
+    const authenticatorData = Buffer.concat([sha256(rpId), Buffer.from([o.unverified ? 0x01 : 0x05]), count]);
     const clientDataJSON = JSON.stringify({ type: 'webauthn.get', challenge: options.challenge, origin, crossOrigin: false });
     const signature = createSign('SHA256').update(Buffer.concat([authenticatorData, sha256(clientDataJSON)])).sign(c.key);
     return {

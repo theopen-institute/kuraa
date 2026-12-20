@@ -72,8 +72,16 @@ describe('server settings (0638)', () => {
     // Another user: not given the password kept.
     await s.change({ smtp: { host: 'smtp.example.org', port: 2525, user: 'other' } }, ada);
     expect(readServerSettings(data).settings.smtp).toBe('smtp://other@smtp.example.org:2525');
-    // Nothing changed: nothing kept.
-    expect((await s.change({ name: 'Lab' }, ada)).changes).toHaveLength(3);
+    // Nothing changed: nothing kept. Changed again by the same person within ten minutes: one line, its keys together
+    // (0947), as the app saves each setting as it is changed.
+    expect((await s.change({ name: 'Lab' }, ada)).changes).toEqual([{ at: expect.any(Number), by: ada, what: ['name', 'accounts', 'accountDomains', 'mailFrom', 'smtp'] }]);
+    expect((await s.change({ deviceMemory: 1024 }, ada)).changes).toEqual([{ at: expect.any(Number), by: ada, what: ['name', 'accounts', 'accountDomains', 'mailFrom', 'smtp', 'deviceMemory'] }]);
+    // By someone else, or later: a line of its own.
+    const bea = { id: 'b'.repeat(64), name: 'Bea' };
+    expect((await s.change({ deviceMemory: 2048 }, bea)).changes.map((c) => c.by.name)).toEqual(['Bea', 'Ada']);
+    const file = readServerSettings(data);
+    writeFileSync(join(data, 'settings.json'), JSON.stringify({ ...file, changes: file.changes.map((c) => ({ ...c, at: c.at - 11 * 60_000 })) }));
+    expect((await s.change({ deviceMemory: 1024 }, bea)).changes.map((c) => c.by.name)).toEqual(['Bea', 'Bea', 'Ada']);
     // Put back: the name its default again.
     expect((await s.change({ name: null }, ada)).name).toBeNull();
 

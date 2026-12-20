@@ -79,7 +79,7 @@ describe('the sign-in page’s API (0170, 0702)', () => {
     expect(await said(await ask('POST', '/auth/api/device', { body: JSON.stringify({ token: 'gone' }) }))).toEqual([404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' }]);
     expect(await said(await ask('POST', '/auth/api/device/finish', { body: '{}' }))).toEqual([400, { error: 'Start again' }]);
     expect(await said(await ask('POST', '/auth/api/signin/finish', { body: '{}' }))).toEqual([400, { error: 'This took too long: start again' }]);
-    expect(await said(await ask('POST', '/auth/api/passkeys', { signedIn: true }))).toEqual([403, { error: 'Confirm it is you with your passkey first', confirm: true }]);
+    expect(await said(await ask('POST', '/auth/api/passkeys', { signedIn: true }))).toEqual([403, { error: 'Confirm it’s you first', confirm: true }]);
     expect(await said(await ask('POST', '/auth/api/confirm/finish', { body: '{}', signedIn: true }))).toEqual([400, { error: 'This took too long: start again' }]);
   });
 

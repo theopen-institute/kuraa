@@ -160,13 +160,14 @@ owner's), and **Pair a server…** for one not paired yet.
 *[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings**, in a server's own view under Your servers, shows,
 to its owner and its admins, each in a card of its own:
 
-- **Its settings**, which its owner changes, in four cards saved together (**Settings**, **Server devices**,
-  **Accounts**, **Mail**; their **Save** beneath them stays at the window's foot while there are changes): its **name** (in pairing words, on its sign-in page and in the app, on
+- **Its settings**, which its owner changes, in four cards (**Settings**, **Server devices**, **Accounts**, **Mail**),
+  each saved as it is changed ([0947](../decisions/0947-a-servers-settings-saved-as-changed.md)): a box as it is
+  ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **server devices** may keep (people's personal backups, their credentials) and how much memory
   each may take (`--device-memory`, below), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
-  password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
+  password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
   when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
@@ -176,12 +177,13 @@ to its owner and its admins, each in a card of its own:
   ([0783](../decisions/0783-a-server-holds-a-workspace-once-and-says-why-not-in.md)); but not one that could not open,
   which stays, saying why, for its owner to let go of, as what it holds was never read
   ([0832](../decisions/0832-no-step-taken-on-a-guess.md)).
-- **The last changes** to its settings, by whom and which (never what to).
+- **The last changes** to its settings, by whom and which (never what to); one person's changes within ten minutes
+  are one line.
 - **People with accounts**, where accounts are on: each account and invitation, with **Add a person…** for its
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
-says which are waiting, beside **Save**, with **Restart…** where a service runs it (it waits for a workspace it is
+says which are waiting at its top, with **Restart…** where a service runs it (it waits for a workspace it is
 copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
@@ -258,10 +260,12 @@ there as the server first starts). There is no password, and no sign-up but for 
   server device's key is vouched for as a device of theirs, and the app shows a link, good once for an hour: opened in a
   browser, it makes a passkey there that signs that browser in from then on
   ([0702](../decisions/0702-one-holder-and-devices.md)). For now its owner and admins, and anyone in one of its
-  workspaces; the sign-in page's **I use the Kuraa app** says how. Removing it from their devices ends its server
+  workspaces; the sign-in page's **This computer doesn't know me yet** › **Use the Kuraa app** says how. Removing it from their devices ends its server
   device there;
-- someone with only a browser has an account on a server that keeps accounts (below), and chooses **I have an
-  account here**: its passkey, and the identity the server keeps vouches for their server device's key. A browser no longer
+- someone with only a browser has an account on a server that keeps accounts (below), and signs in with **Sign in**,
+  as everyone does: its passkey, and the identity the server keeps vouches for their server device's key; on a computer
+  that has no passkey of theirs yet, **This computer doesn't know me yet** › **Email me a code**
+  ([0948](../decisions/0948-sign-in-by-situation.md)). A browser no longer
   holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md)). Without one yet, **Make an
   account** makes it there, where the server's accounts are open to them (below,
   [0913](../decisions/0913-an-account-made-from-the-sign-in-page.md));
@@ -276,7 +280,7 @@ the server device's keys and credentials are sealed by their passkeys, each pass
 them, and the cookie of each session signed in by one; the server device starts only as they use it, and stopped, nothing of it
 is open on the server. A server run against its people (its code changed, or taken over while running) could keep
 what it opens as they sign in, and go on acting as them after: signing in to a server trusts it as far as a computer of
-yours, as its sign-in page says. Changes to a workspace itself (who is in it, roles, rules, its owner) signed from a
+yours, as the app says as a server is made one of your devices (the sign-in page no longer says it: [0948](../decisions/0948-sign-in-by-situation.md)). Changes to a workspace itself (who is in it, roles, rules, its owner) signed from a
 server device are listed in the workspace's Health for its owner and admins, so that one not meant is seen and undone
 ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)). It stops a quarter of an hour after its last page closes, unless work they started there is
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
@@ -353,20 +357,22 @@ welcome), which opens that page, or on the server's sign-in page, with **Make an
 ([0913](../decisions/0913-an-account-made-from-the-sign-in-page.md)): their email address, proved by a passcode the
 server mails to it, then a name and a passkey. Made on the sign-in page, the account goes on to the app, as an
 invitation's does (below): the browser signs in by it once a workspace on the server has them in. Where accounts are by
-invitation, the button says so, and where *This is a shared or public computer* is ticked, it says to make the account
-on a device of their own. The
+invitation, the button says so, and where *Not my computer* is ticked, it says to make the account
+on a device of their own. An address that has an account already signs in to it there. The
 server makes their identity and holds its key; its recovery key is made in their browser and shown to save there, the
 server never having it, so they can always take their identity back with it; and each device they sign in on is vouched for by it. Whatever the app
 asks to do as the account (sign in, an act it signs for the identity, move it, change its address) is approved there
 with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
 which only that app can use; nobody is to be given that code.
-Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), the same ones the server's
-page lists for your browsers there, where one is removed (never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
+The app and the page say *passkey* nowhere but the browser's own dialog: a passkey is *a computer that remembers you*
+([0948](../decisions/0948-sign-in-by-situation.md)). Passkeys are listed in Settings › You (*Remembered on*, under the
+server keeping your identity), the same ones the server's page lists for your browsers there, where one is forgotten
+(never the last), and another added by **Remember another computer…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
-passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*: on
+passcode to the address adds one only where its person chose that there (*A code mailed to … can sign in a new computer*: on
 at first where the server keeps a recovery key, below, off at first where it does not), or
-the server's admins chose it for every account (*A code mailed to an account's address adds a passkey* in Accounts,
+the server's admins chose it for every account (*A code mailed to an account's address signs in a new computer* in Accounts,
 or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). An app's ask approved on the page says when and from what network address it came, and warns where that is not the
@@ -465,8 +471,8 @@ choose an account. Accounts are kept in `accounts.json` in the
 server's folder, with the identities' keys and the accounts' passkeys (their public halves), readable only by the
 server's user: back it up with the server's keys, and keep it as safe.
 
-In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
-passcode to its address), and the identity the server keeps vouches for that server device's key, as for a device of theirs;
+In a browser, the server's sign-in page's **Sign in** takes the account's passkey as it takes a server device's (or
+**This computer doesn't know me yet** › **Email me a code** makes one, by a passcode to its address), and the identity the server keeps vouches for that server device's key, as for a device of theirs;
 that passkey signs in there from then on (on a shared computer, for that visit alone). An account is the person's server
 device that also holds their identity, with one set of passkeys
 ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)): the passkeys listed in Settings ›

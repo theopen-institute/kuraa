@@ -985,7 +985,7 @@ exact text, or a pattern alone in its case; a result opens the file at the match
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](../decisions/0157-quick-open.md)); before anything is typed it lists the files you opened lately here first, so
-⌘P then Enter goes back to the one before ([0953](../decisions/0953-recent-files-first-in-go-to-file.md)). There is no Sync button:
+⌘P then Enter goes back to the one before ([0955](../decisions/0955-recent-files-first-in-go-to-file.md)). There is no Sync button:
 devices sync as they connect and the personal backup every few minutes
 ([0076](../decisions/0076-a-quieter-sidebar.md)).
 

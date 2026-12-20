@@ -452,7 +452,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
-  // The files opened lately here (0953), for Go to file to list first: the one shown now, and those gone, left out.
+  // The files opened lately here (0955), for Go to file to list first: the one shown now, and those gone, left out.
   recentFiles: () => recent.listed(recentKey(), path.value, (p) => fileByPath.value.has(p)),
   // The device's other workspaces, open, as a link may import a document of theirs (0415).
   elsewhere: () => importElsewhere.value,
@@ -1113,7 +1113,7 @@ const shownPaths = computed(openPaths);
 const recent = new RecentFiles();
 /** Whose they are: the workspace open, by its own id; a page of one workspace (a host with no hub) has only its own. */
 const recentKey = () => openWorkspaceKey() ?? 'this';
-// Each file shown in the active pane, noted as opened lately in its workspace on this device (0953: recentFiles.ts).
+// Each file shown in the active pane, noted as opened lately in its workspace on this device (0955: recentFiles.ts).
 watch(path, (p) => {
   if (p) recent.shown(recentKey(), p);
 });

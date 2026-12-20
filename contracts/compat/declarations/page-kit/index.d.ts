@@ -980,7 +980,7 @@ interface PageFiles {
      */
     elsewhere(): Elsewhere | null;
     /**
-     * The files opened lately in this workspace on this device (0953), most recent first, the one shown now left out (it
+     * The files opened lately in this workspace on this device (0955), most recent first, the one shown now left out (it
      * is where you are): what Go to file lists first, as editors do. At most twenty, by their paths as they are now.
      * @since kuraa.page.files 1.5
      */

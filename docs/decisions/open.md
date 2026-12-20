@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 468 left for later, in 383 records.
-352 not decided and 468 left for later, in 382 records.
+352 not decided and 467 left for later, in 383 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -1253,9 +1252,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The components have no (?) of their own (HelpTip is the core client's): what was cut from them was shortened or dropped, not moved.
 - The wiki's running text still says kept in step where it describes syncing in its own words.
 
-### [0953](0953-recent-files-first-in-go-to-file.md) Recent files first in Go to file
+### [0955](0955-recent-files-first-in-go-to-file.md) Recent files first in Go to file
 
-*Later* ([Later](0953-recent-files-first-in-go-to-file.md#later)):
+*Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
 

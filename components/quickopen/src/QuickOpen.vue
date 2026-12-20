@@ -17,7 +17,7 @@ const chosen = ref(0);
 const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
-/** The files opened lately (0953), asked as it is shown (it stays mounted between): listed first until something is typed. */
+/** The files opened lately (0955), asked as it is shown (it stays mounted between): listed first until something is typed. */
 const recent = shallowRef<string[]>(props.ctx.files.recent());
 const stopFiles = props.ctx.files.onChange(() => (files.value = props.ctx.files.list()));
 /**

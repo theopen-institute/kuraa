@@ -46,7 +46,7 @@ test('quick open finds a file by letters of its title or path, and opens it', as
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('main')).toContainText('# model');
 
-  // Nothing typed: the files opened lately first, the one shown left out (0953), so Enter goes back to the one before.
+  // Nothing typed: the files opened lately first, the one shown left out (0955), so Enter goes back to the one before.
   await page.keyboard.press(`${MOD}+P`);
   const first = dialog.locator('[data-testid^="quick-open-item:"]').first();
   await expect(first).toHaveAttribute('data-testid', `quick-open-item:${doc}`);

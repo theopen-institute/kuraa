@@ -96,7 +96,7 @@ export interface FeatureApp {
   /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0835). */
   files(): NavigationFile[];
   onFilesChange(fn: (file?: NavigationFile) => void): () => void;
-  /** The files opened lately in this workspace on this device (0953), most recent first, but the one shown now. */
+  /** The files opened lately in this workspace on this device (0955), most recent first, but the one shown now. */
   recentFiles(): string[];
   /** The device's other workspaces, open (0415): null where there are none. */
   elsewhere?(): Elsewhere | null;

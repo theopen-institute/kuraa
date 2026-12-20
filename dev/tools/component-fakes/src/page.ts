@@ -49,7 +49,7 @@ export interface FakePageOptions {
   typeOf?(path: string): DocumentType | undefined;
   folderText?(folder: string, names: readonly string[]): string | null;
   elsewhere?: Elsewhere;
-  /** The files opened lately (0953), most recent first; none by default. */
+  /** The files opened lately (0955), most recent first; none by default. */
   recent?: string[];
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:

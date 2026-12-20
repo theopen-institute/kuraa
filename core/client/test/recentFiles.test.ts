@@ -1,4 +1,4 @@
-// The files opened lately (0953): noted as shown, by workspace, most recent first and once, at most twenty; listed but
+// The files opened lately (0955): noted as shown, by workspace, most recent first and once, at most twenty; listed but
 // for the one shown now and those the workspace no longer has; a store that refuses keeps nothing and breaks nothing.
 import { describe, expect, it } from 'vitest';
 import { RECENT_KEPT, RecentFiles } from '../src/recentFiles.js';
@@ -8,7 +8,7 @@ const memory = () => {
   return { get: (k: string) => m.get(k) ?? null, set: (k: string, v: string) => void m.set(k, v), remove: (k: string) => void m.delete(k) };
 };
 
-describe('files opened lately (0953)', () => {
+describe('files opened lately (0955)', () => {
   it('most recent first, once, by workspace; listed but for the one shown and those gone', () => {
     const store = memory();
     const r = new RecentFiles(() => store);

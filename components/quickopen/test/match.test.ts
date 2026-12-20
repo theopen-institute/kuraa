@@ -58,7 +58,7 @@ describe('quick open (0157)', () => {
     expect(find(many, 'note')).toHaveLength(MAX_LISTED);
   });
 
-  it('lists the files opened lately first before anything is typed, most recent first, then the rest by name (0953)', () => {
+  it('lists the files opened lately first before anything is typed, most recent first, then the rest by name (0955)', () => {
     const listed = find(files, '', ['code/model.R', 'gone.md', 'runs/kelp-survey.md', 'code/model.R']);
     expect(listed.map((f) => [f.shown, !!f.recent])).toEqual([
       ['model.R', true], ['Kelp survey, northern transect', true],

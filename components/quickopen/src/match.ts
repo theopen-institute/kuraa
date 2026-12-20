@@ -25,7 +25,7 @@ export interface Listed {
   whereAt: number[];
   /** A document's own icon (0413), if it has one. */
   icon?: string;
-  /** Listed among the files opened lately (0953), before anything is typed. */
+  /** Listed among the files opened lately (0955), before anything is typed. */
   recent?: boolean;
 }
 
@@ -33,7 +33,7 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
 /**
  * The files the query matches, best first; without a query, those opened lately first (`recent`, most recent first,
- * 0953), then the rest by what they are shown as. At most MAX_LISTED.
+ * 0955), then the rest by what they are shown as. At most MAX_LISTED.
  */
 export function find(files: readonly NavigationFile[], query: string, recent: readonly string[] = []): Listed[] {
   const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path), icon: f.icon }));

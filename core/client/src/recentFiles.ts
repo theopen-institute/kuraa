@@ -1,4 +1,4 @@
-// The files opened lately (0953): each file shown in the active pane, by workspace, on this device, most recent first,
+// The files opened lately (0955): each file shown in the active pane, by workspace, on this device, most recent first,
 // for Go to file to list first before anything is typed (`ctx.files.recent()`, kuraa.page.files 1.5). Kept in the
 // page's own storage (a browser's, the desktop app's webview's), as it is this device's habit, not the workspace's:
 // never synced, and a workspace's are its own. A file renamed as it is shown is shown again by its new name, so noted

@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0157, 0192]
 ---
-# 0953 · Recent files first in Go to file
+# 0955 · Recent files first in Go to file
 
 > Builds the item [0157](0157-quick-open.md) and [0192](0192-one-page-tabs-and-beside.md) left for later: *recent files
 > first in Go to file before anything is typed*, as editors list them.

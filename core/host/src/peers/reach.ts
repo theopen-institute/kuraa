@@ -127,6 +127,15 @@ export class Reaching {
     this.dialling.clear();
   }
 
+  /**
+   * No look while the app is away: one due in a moment would dial on a swarm let go of, and keep the device from being
+   * dialled on coming back (lookAgain starts the schedule then).
+   */
+  stopLooking(): void {
+    clearTimeout(this.lookupTimer);
+    this.soonDue = null;
+  }
+
   /** Whether a member has no connection here that it was let in on. */
   private async missing(): Promise<boolean> {
     // Joining: every device of the workspace is missing, found only by the link's topic since members are under keys
@@ -185,7 +194,10 @@ export class Reaching {
   private soonDue: number | null = null;
 
   private nextLookup(): void {
-    this.soonDue = null;
+    // A look due in a moment goes on with the schedule itself; and one timer only, whichever lookup ends here: two
+    // under way together (a look now, and one a moment on) each started a schedule of its own, for good.
+    if (this.soonDue !== null) return;
+    clearTimeout(this.lookupTimer);
     const delays = this.ctx.lookupsMs() ?? (this.ctx.joining() ? JOINING_LOOKUPS_MS : LOOKUPS_MS);
     if (this.ctx.closing() || !delays.length) return;
     // After the last, the last again: lookup stops the schedule once no one is missing.

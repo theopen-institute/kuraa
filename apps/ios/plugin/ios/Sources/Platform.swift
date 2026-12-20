@@ -341,9 +341,10 @@ final class DeviceWatch {
     }
     monitor.pathUpdateHandler = { [weak self] p in
       // What it goes through now (0985): Wi-Fi to cellular, or one Wi-Fi to another, online all the while, changes none
-      // of the facts, and the host's connections to the other devices are on the network that went.
+      // of the facts, and the host's connections to the other devices are on the network that went. The interface it
+      // prefers, not each one there is: a hotspot or a VPN appearing beside it is no change of network.
       let through = p.status == .satisfied
-        ? p.availableInterfaces.map { "\($0.type):\($0.name)" }.joined(separator: ",") + "|" + p.gateways.map { "\($0)" }.joined(separator: ",")
+        ? (p.availableInterfaces.first.map { "\($0.type):\($0.name)" } ?? "") + "|" + p.gateways.map { "\($0)" }.joined(separator: ",")
         : nil
       DispatchQueue.main.async {
         guard let self else { return }

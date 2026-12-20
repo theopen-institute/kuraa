@@ -389,7 +389,10 @@ export class PeerNode {
       myKey: () => this.myKey,
       links: () => this.links,
       transports: () => this.transport.transports(),
-      letGoDials: () => this.transport.reaching.letGo(),
+      letGoDials: () => {
+        this.transport.reaching.letGo();
+        this.transport.reaching.stopLooking();
+      },
       devicesToDial: () => this.transport.devicesToDial(),
       devicesToMeet: () => this.identity.devicesToMeet(),
       dial: (key) => this.dial(key),

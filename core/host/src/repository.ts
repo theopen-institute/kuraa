@@ -7,6 +7,7 @@
 //
 // Ids are git's object ids, as hex: SHA-1, the only kind libgit2 here opens (and every git, by default). A `rev` is
 // anything git takes for a commit (an id, a ref, HEAD); object ids are what the repository hands back.
+import type { AddressOrigin } from './sites.js';
 import type { Readable, Writable } from 'node:stream';
 import type { KeptOnly } from './housekeeping.js';
 
@@ -67,9 +68,10 @@ export interface NetworkOptions {
   env?: Record<string, string>;
   /**
    * A sign-in for an https remote: a token the person gave Kuraa for its site (its sync's credential by site, credentialed.ts: 0285, 0298). libgit2 signs in
-   * with it; the git program after the person's own credential helper.
+   * with it; the git program after the person's own credential helper. Given only to the site it is for (0968): where
+   * git or libgit2 asks another (an address rewritten, a redirect), not.
    */
-  login?: Login;
+  login?: SiteLogin;
   /**
    * For a server device's personal backup (0382): nothing of this computer's own (its owner's) git set-up is used, neither their
    * credential helpers, SSH keys and settings nor their git config (rewritten addresses, extra headers); https alone,
@@ -83,6 +85,9 @@ export interface Login {
   username: string;
   password: string;
 }
+
+/** A sign-in, with where it may go (0968): the scheme and host of the address it was kept for (sites.ts, addressOrigin). */
+export type SiteLogin = Login & AddressOrigin;
 
 /** Where history is walked from, and what it leaves out. */
 export interface LogOptions {

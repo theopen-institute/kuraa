@@ -9,15 +9,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 301 not decided and 423 left for later, in 354 records.
+301 not decided and 430 left for later, in 357 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
-- [Reading and research](#reading-and-research): 112
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 97
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
+- [Sync, history and backups](#sync-history-and-backups): 100
+- [Identity, keys and permissions](#identity-keys-and-permissions): 88
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
@@ -676,6 +679,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
 
 - Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
+
+### [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) A link to the outside kept in step only by the computer it was made on
+
+*Later* ([Later](0967-a-link-kept-by-the-computer-it-was-made-on.md#later)):
+
+- A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
 ## The window
 
@@ -1708,6 +1717,24 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0966-what-a-device-serves-and-what-it-takes-first.md#later)):
 
 - A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
+### [0966](0966-names-from-other-devices-taken-one-way.md) Names from other devices taken one way everywhere
+
+*Later* ([Later](0966-names-from-other-devices-taken-one-way.md#later)):
+
+- Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`, worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with…
+
+### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
+
+*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
+
+- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
+
+*Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
+
+- The git program's `http.<url>.sslVerify`, `http.<url>.proxy`, `http.<url>.extraHeader`, `http.<url>.cookieFile` and `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes:…
+- A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
+- A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
+- `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
 
 ## Identity, keys and permissions
 
@@ -2051,6 +2078,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0960-links-to-private-files.md#not-decided)):
 
 - Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
+
+### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+
+*Not decided* ([Not decided](0969-the-servers-limits-against-strangers.md#not-decided)):
+
+- Whether to drop the transitions of 0709 now (`TRANSITION(0709, until 0.31)` in `serverDevices.ts`, a server device made before 0709 sealed by the first passkey with a PRF; and in `accounts.ts`, an account's key kept…
+
+*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
+
+- The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
+- A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
 
 ## Hosts, hubs and servers
 

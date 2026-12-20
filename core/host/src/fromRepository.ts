@@ -6,6 +6,7 @@ import { mkdir, readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { repositoryAt } from './repositoryAt.js';
 import type { Login } from './repository.js';
+import { addressOrigin, oddAddress } from './sites.js';
 import { syncGitOf } from './syncGit.js';
 
 /** An address git can copy from, as a person pastes it: https, ssh (`ssh://` or `git@host:path`), or git's own. */
@@ -15,7 +16,8 @@ const ADDRESS = /^(?:file:\/\/\/\S+|https?:\/\/[^\s/]+\/\S+|ssh:\/\/\S+|git:\/\/
 export function repositoryAddress(raw: unknown): string {
   const url = typeof raw === 'string' ? raw.trim() : '';
   if (!url) throw new Error('Paste the address of a git repository: https://github.com/you/notes, for one');
-  if (!ADDRESS.test(url)) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
+  // Nor one that could be read two ways (0968): `https://evil.example?@github.com/x` is evil.example to git.
+  if (!ADDRESS.test(url) || oddAddress(url) || (/^https?:/i.test(url) && !addressOrigin(url))) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
   return url;
 }
 

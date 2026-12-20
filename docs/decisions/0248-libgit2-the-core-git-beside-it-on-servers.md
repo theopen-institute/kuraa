@@ -5,7 +5,7 @@ area: sync
 # 0248 · libgit2 the host's git everywhere; the git program beside it on servers
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [0968](0968-the-git-program-runs-nothing-a-repository-names.md).
 <!-- /made -->
 
 Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-host-on-phones.md)'s step 3 ends in.

@@ -76,6 +76,7 @@ import { frame, NO_ANSWER, Reader } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 import type { CopyProgress } from './copyProgress.js';
+import { saidByPeer } from './said.js';
 
 /** Each device's chain of a space: `<space>/<device key>`. */
 export const SEALED_REFS = 'refs/sealed/';
@@ -811,7 +812,7 @@ export class SealedRefs {
       const mine = Object.fromEntries((await sealed.refs(SEALED_REFS)).map((r) => [r.name.slice(SEALED_REFS.length), r.oid]));
       stream.write(frame({ have: [...new Set(Object.values(mine))].slice(0, MAX_HAVES) }));
       const said = (await reader.frame()) as { refs?: unknown; objects?: unknown; sizes?: unknown; error?: unknown };
-      if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
+      if (typeof said.error === 'string') throw new Error(`the other device said: ${saidByPeer(said.error)}`);
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
       let room = await this.ctx.roomBytes();

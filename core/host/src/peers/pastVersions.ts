@@ -22,6 +22,7 @@ import { proofOf, WORD_BYTES } from './letGo.js';
 import type { Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
 import { frame, isHidden, Reader } from './packs.js';
+import { saidByPeer } from './said.js';
 
 export const VERSIONS_SERVICE = 'kuraa-past-versions';
 export const VERSIONS_VERSION = 'past=1';
@@ -180,7 +181,7 @@ export async function askVersions(
   try {
     stream.write(frame({ kind, items: items.slice(0, MAX_ASKED) }));
     const said = (await reader.frame()) as { versions?: unknown; error?: unknown };
-    if (typeof said.error === 'string') throw new Error(`the other device said: ${said.error}`);
+    if (typeof said.error === 'string') throw new Error(`the other device said: ${saidByPeer(said.error)}`);
     if (!Array.isArray(said.versions)) throw new Error('the other device answered with no versions');
     const answers: VersionAnswer[] = said.versions.slice(0, items.length).map((v, i) => {
       const { has, size, proof } = (v ?? {}) as Record<string, unknown>;

@@ -5,6 +5,10 @@ changes: [0643, 0709]
 ---
 # 0805 · A passkey added by mail waits before it opens anything
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0969](0969-the-servers-limits-against-strangers.md).
+<!-- /made -->
+
 > Does [0792](0792-what-the-architecture-review-of-15-december-found.md)'s F4. Changes [0643](0643-passkeys-not-passwords.md),
 > whose passcode mailed to an account's address added a passkey at once, and [0709](0709-a-servers-keys-open-only-while-you-are-there.md),
 > whose server keeping a recovery key let that passkey open the identity at once (*email restores everything*).

@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events';
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createNetServer, type AddressInfo, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
@@ -812,20 +813,33 @@ describe('host safety', () => {
   });
 
   it('syncing talks to its remote outside the save queue: a slow remote holds up no saving', async () => {
-    git(dir, 'config', 'protocol.ext.allow', 'always');
-    git(dir, 'remote', 'add', 'origin', 'ext::sleep 3');
-    await start(FAST, await backupsWith(ID, 'origin', 'ext::sleep 3'));
-    const a = await connect('notes.md');
-    const syncing = api('/api/sync', { method: 'POST' });
-    await sleep(300);
-    a.write(insertAt(a.read(), 'Light rain', 'While syncing: '));
-    await until(() => record().dirty, 15_000, 'the edit at the host');
-    const t0 = Date.now();
-    await running.host.commitRoom(record());
-    expect(Date.now() - t0).toBeLessThan(2000);
-    expect(git(dir, 'show', 'HEAD:notes.md')).toContain('While syncing: ');
-    // Not synced: said, not thrown (the personal backup).
-    expect((await syncing).status).toBe(409);
+    // A remote that answers nothing for three seconds, then hangs up (git's ext:: transport, which ran a command for
+    // it, is never taken from a repository's settings: 0968).
+    const held: Socket[] = [];
+    const slow = createNetServer((socket) => {
+      held.push(socket);
+      setTimeout(() => socket.destroy(), 3000);
+    });
+    await new Promise<void>((done) => slow.listen(0, '127.0.0.1', done));
+    const url = `http://127.0.0.1:${(slow.address() as AddressInfo).port}/notes.git`;
+    try {
+      git(dir, 'remote', 'add', 'origin', url);
+      await start(FAST, await backupsWith(ID, 'origin', url));
+      const a = await connect('notes.md');
+      const syncing = api('/api/sync', { method: 'POST' });
+      await sleep(300);
+      a.write(insertAt(a.read(), 'Light rain', 'While syncing: '));
+      await until(() => record().dirty, 15_000, 'the edit at the host');
+      const t0 = Date.now();
+      await running.host.commitRoom(record());
+      expect(Date.now() - t0).toBeLessThan(2000);
+      expect(git(dir, 'show', 'HEAD:notes.md')).toContain('While syncing: ');
+      // Not synced: said, not thrown (the personal backup).
+      expect((await syncing).status).toBe(409);
+    } finally {
+      for (const socket of held) socket.destroy();
+      await new Promise((done) => slow.close(done));
+    }
   });
 
   it('removes temporary files a stopped write left behind', async () => {

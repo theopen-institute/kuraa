@@ -5,6 +5,10 @@ changes: [0191]
 ---
 # 0465 · A tablet's folder linked whole, or the whole tablet
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md).
+<!-- /made -->
+
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md) (a link is one document's) to a folder of documents,
 > declared once; keeps 0191's *kept in step by its linker alone* and
 > [0252](0252-a-tablets-pages-written-from-kuraa.md)'s typed text both ways. Uses [0233](0233-the-devices-view-is-for-browsing.md)'s

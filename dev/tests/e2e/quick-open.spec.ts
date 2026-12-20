@@ -46,6 +46,16 @@ test('quick open finds a file by letters of its title or path, and opens it', as
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('main')).toContainText('# model');
 
+  // Nothing typed: the files opened lately first, the one shown left out (0953), so Enter goes back to the one before.
+  await page.keyboard.press(`${MOD}+P`);
+  const first = dialog.locator('[data-testid^="quick-open-item:"]').first();
+  await expect(first).toHaveAttribute('data-testid', `quick-open-item:${doc}`);
+  await expect(first).toHaveAttribute('data-recent', '');
+  await expect(dialog.getByTestId(`quick-open-item:${other}`)).not.toHaveAttribute('data-recent');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('editor')).toContainText('Counted in June.');
+
   // Nothing matching says so; Escape closes it.
   await page.keyboard.press(`${MOD}+P`);
   await dialog.getByTestId('quick-open-input').fill('zzqqxx');

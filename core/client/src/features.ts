@@ -96,6 +96,8 @@ export interface FeatureApp {
   /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0835). */
   files(): NavigationFile[];
   onFilesChange(fn: (file?: NavigationFile) => void): () => void;
+  /** The files opened lately in this workspace on this device (0953), most recent first, but the one shown now. */
+  recentFiles(): string[];
   /** The device's other workspaces, open (0415): null where there are none. */
   elsewhere?(): Elsewhere | null;
   openMatch(path: string, target: MatchTarget): void;
@@ -679,6 +681,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     files: ofPoint<PageFiles>(id, KURAA_PAGE_FILES, 'uses the workspace’s files', points, {
       list: () => app.files(),
       onChange: (fn) => app.onFilesChange(fn),
+      recent: () => app.recentFiles(),
       typeOf: (path) => app.typeOf(path),
       order: (folder) => app.order(folder),
       folderText: (folder, names) => app.folderText(folder, names),

@@ -25,19 +25,31 @@ export interface Listed {
   whereAt: number[];
   /** A document's own icon (0413), if it has one. */
   icon?: string;
+  /** Listed among the files opened lately (0953), before anything is typed. */
+  recent?: boolean;
 }
 
 const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 
-/** The files the query matches, best first; without a query, all of them by what they are shown as. At most MAX_LISTED. */
-export function find(files: readonly NavigationFile[], query: string): Listed[] {
+/**
+ * The files the query matches, best first; without a query, those opened lately first (`recent`, most recent first,
+ * 0953), then the rest by what they are shown as. At most MAX_LISTED.
+ */
+export function find(files: readonly NavigationFile[], query: string, recent: readonly string[] = []): Listed[] {
   const all: Candidate[] = files.map((f) => ({ path: f.path, title: f.title?.trim() || null, name: nameOf(f.path), icon: f.icon }));
   const q = query.trim();
   if (!q) {
-    return all
-      .map((c) => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [], icon: c.icon }))
-      .sort((a, b) => a.shown.localeCompare(b.shown) || a.path.localeCompare(b.path))
-      .slice(0, MAX_LISTED);
+    const listed = (c: Candidate): Listed => ({ path: c.path, shown: c.title ?? c.name, shownAt: [], where: c.path, whereAt: [], icon: c.icon });
+    const byPath = new Map(all.map((c) => [c.path, c]));
+    const lately = [...new Set(recent)].flatMap((p) => {
+      const c = byPath.get(p);
+      return c ? [{ ...listed(c), recent: true }] : [];
+    });
+    const rest = all
+      .filter((c) => !lately.some((l) => l.path === c.path))
+      .map(listed)
+      .sort((a, b) => a.shown.localeCompare(b.shown) || a.path.localeCompare(b.path));
+    return [...lately, ...rest].slice(0, MAX_LISTED);
   }
   // Every match, however weak, is listed (the letters were all there, in order): the best come first.
   return fuzzysort.go(q, all, { keys: ['title', 'name', 'path'], limit: MAX_LISTED, threshold: 0 }).map((r) => {

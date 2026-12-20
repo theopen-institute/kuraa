@@ -97,6 +97,8 @@ export interface FeatureHostOptions {
   /** The workspace's files, as the file tree has them (0157), and being told when they change: of one file edited alone, with it (0835). */
   files?(): NavigationFile[];
   onFilesChange?(fn: (file?: NavigationFile) => void): () => void;
+  /** The files opened lately in this workspace on this device (0953), most recent first, but the one shown now. */
+  recentFiles?(): string[];
   /** The device's other workspaces, open, as a link may import a document of theirs (0415); null where there are none. */
   elsewhere?(): Elsewhere | null;
   moveFile(from: string, to: string): Promise<void>;
@@ -213,6 +215,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     onBudget: (fn) => o.onBudget?.(fn) ?? (() => undefined),
     openMatch: (p, target) => o.openMatch(p, target),
     files: () => o.files?.() ?? [],
+    recentFiles: () => o.recentFiles?.() ?? [],
     elsewhere: () => o.elsewhere?.() ?? null,
     onFilesChange: (fn) => o.onFilesChange?.(fn) ?? (() => undefined),
     host: coreHost,

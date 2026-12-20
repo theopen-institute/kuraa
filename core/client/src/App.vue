@@ -35,6 +35,7 @@ import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
 import { fedBy } from './feedSays.js';
 import { useRenames } from './renames.js';
+import { RecentFiles } from './recentFiles.js';
 import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { useMayMake } from './mayMake.js';
@@ -451,6 +452,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   // The files as the file tree has them, for every component (0157).
   files: () => shownFiles.value,
   onFilesChange: (fn) => navEvents.files.add(fn),
+  // The files opened lately here (0953), for Go to file to list first: the one shown now, and those gone, left out.
+  recentFiles: () => recent.listed(recentKey(), path.value, (p) => fileByPath.value.has(p)),
   // The device's other workspaces, open, as a link may import a document of theirs (0415).
   elsewhere: () => importElsewhere.value,
   filesApi: () => filesApi.value,
@@ -1104,6 +1107,13 @@ roomsLate.value = rooms;
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
 /** The same, followed: a new document is left once none shows it (fileOps.ts). */
 const shownPaths = computed(openPaths);
+const recent = new RecentFiles();
+/** Whose they are: the workspace open, by its own id; a page of one workspace (a host with no hub) has only its own. */
+const recentKey = () => openWorkspaceKey() ?? 'this';
+// Each file shown in the active pane, noted as opened lately in its workspace on this device (0953: recentFiles.ts).
+watch(path, (p) => {
+  if (p) recent.shown(recentKey(), p);
+});
 
 /**
  * A link ⌘-clicked in the document: a web address (or an email's) where the

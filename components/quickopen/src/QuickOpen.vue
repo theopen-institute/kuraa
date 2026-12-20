@@ -17,6 +17,8 @@ const chosen = ref(0);
 const field = ref<HTMLInputElement | null>(null);
 const list = ref<HTMLElement | null>(null);
 
+/** The files opened lately (0953), asked as it is shown (it stays mounted between): listed first until something is typed. */
+const recent = shallowRef<string[]>(props.ctx.files.recent());
 const stopFiles = props.ctx.files.onChange(() => (files.value = props.ctx.files.list()));
 /**
  * The cursor at the end of what is typed: a frame later, after the core's dialog has focused the field as it opens
@@ -33,6 +35,7 @@ function takeAsked(arg: Json | undefined) {
 // Opened again while open: the field ready; what is in it chosen to type over, but for the commands (`>` kept, the
 // cursor after it, so what is typed is a command's name).
 const stopAsk = props.surface.onShown((arg) => {
+  recent.value = props.ctx.files.recent();
   takeAsked(arg);
   field.value?.focus();
   if (query.value.startsWith('>')) toEnd();
@@ -54,7 +57,7 @@ const commands = shallowRef<PaletteCommand[]>([]);
 watch(commanding, (on) => {
   if (on) commands.value = props.ctx.window.commandList();
 }, { immediate: true });
-const listed = computed(() => (commanding.value ? [] : find(files.value, query.value)));
+const listed = computed(() => (commanding.value ? [] : find(files.value, query.value, recent.value)));
 const listedCommands = computed(() => (commanding.value ? findCommands(commands.value, query.value.slice(1)) : []));
 const count = computed(() => (commanding.value ? listedCommands.value.length : listed.value.length));
 watch([listed, listedCommands], () => (chosen.value = 0));
@@ -119,7 +122,8 @@ function onKey(e: KeyboardEvent) {
         :key="f.path"
         role="option"
         :aria-selected="i === chosen"
-        :class="{ 'quickopen-chosen': i === chosen }"
+        :class="{ 'quickopen-chosen': i === chosen, 'quickopen-after-recent': !f.recent && !!listed[i - 1]?.recent }"
+        :data-recent="f.recent ? '' : undefined"
         :data-testid="`quick-open-item:${f.path}`"
         @mousemove="chosen = i"
         @click="open(f.path, openIn($event))"

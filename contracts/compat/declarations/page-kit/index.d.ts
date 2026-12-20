@@ -979,6 +979,12 @@ interface PageFiles {
      * workspace for a link to it. Null where there are none. Asked anew each time: workspaces come and go.
      */
     elsewhere(): Elsewhere | null;
+    /**
+     * The files opened lately in this workspace on this device (0953), most recent first, the one shown now left out (it
+     * is where you are): what Go to file lists first, as editors do. At most twenty, by their paths as they are now.
+     * @since kuraa.page.files 1.5
+     */
+    recent(): string[];
     /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
     open(path: string, at?: {
         from: number;
@@ -2936,7 +2942,7 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.1";
-    readonly 'kuraa.page.files': "1.4";
+    readonly 'kuraa.page.files': "1.5";
     readonly 'kuraa.page.window': "1.2";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.8";

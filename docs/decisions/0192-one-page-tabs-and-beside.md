@@ -6,7 +6,7 @@ changes: [0065, 0094, 0147, 0150, 0178, 0184, 0185]
 # 0192 · One page, tabs by ⌘, two side by side, and each command where it belongs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0489](0489-panes-of-any-shape.md).
+> Changed by [0489](0489-panes-of-any-shape.md) and [0953](0953-recent-files-first-in-go-to-file.md).
 <!-- /made -->
 
 **Status: built** (its two side by side and ⌘' opening or closing the pane beside revised by
@@ -136,5 +136,5 @@ to the two-column view."*
 - Merging several documents chosen together at once (Merge N documents), and New document after on a document's menu.
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a
   menu of our own there would hide the system's spelling suggestions (native spell check).
-- Recent files first in Go to file before anything is typed.
+- Recent files first in Go to file before anything is typed. *Done in [0953](0953-recent-files-first-in-go-to-file.md).*
 - More than two panes, or one over another, in the UI. *Done in [0489](0489-panes-of-any-shape.md).*

@@ -11,12 +11,12 @@ import { openSealedTo, sealToKey } from '../boxKey.js';
 import type { SigningKey } from '../signer.js';
 import type { WorkspaceConfig, WorkspaceIdentity } from './config.js';
 import { secretHashOf, type InviteLink } from './invite.js';
-import type { Policy } from './policy.js';
+import { WORKSPACE, type Policy } from './policy.js';
 import type { SealedSecret } from './policyOps.js';
 import { pinIn, type SettledRecords } from './policyOrder.js';
 import { readRecord, type MemberRecord, type RecordKind } from './records.js';
 import { lockboxFor } from './spaceKeys.js';
-import type { DevicesInOut, Who } from './who.js';
+import { identitiesOf, personOfKey, revocationsCounting, type DevicesInOut, type Who } from './who.js';
 
 /** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
 export const SECRET_PURPOSE = 'kuraa-workspace-secret' as const;
@@ -48,20 +48,43 @@ export interface CurrentSecret {
 
 /**
  * The secret that counts (0916), of the records in the one `order` (recordOrder: the chain's places, then the tail,
- * which every device reads alike): the last record carrying a secret that takes someone out and counts: a `revoke` or
- * `drop` the policy counted (`counted`), or a key's revocation made by a device in (`devicesIn`). Null where none is
- * on record: the secret stays what the config holds (founded, or handed with the welcome). Nothing depends on a clock.
+ * which every device reads alike): the last record carrying a secret that takes someone out and counts: a removal from
+ * the workspace (`revoke` of its group, not of another: anyone may leave a group) or a `drop` the policy counted
+ * (`counted`), or a key's revocation made by a device in (`devicesIn`) that may carry one (`carries`: revocationCarries,
+ * 0971). Null where none is on record: the secret stays what the config holds (founded, or handed with the welcome).
+ * Nothing depends on a clock.
  */
-export function currentSecret(order: readonly MemberRecord[], workspace: string, policy: Policy, devicesIn: ReadonlySet<string>): CurrentSecret | null {
+export function currentSecret(order: readonly MemberRecord[], workspace: string, policy: Policy, devicesIn: ReadonlySet<string>, carries: (r: MemberRecord) => boolean): CurrentSecret | null {
   for (let i = order.length - 1; i >= 0; i--) {
     const r = order[i]!;
     if (r.workspace !== workspace) continue;
     if (r.kind === 'policy') {
       const op = r.op;
-      if (op && (op.t === 'revoke' || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
-    } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by)) return { record: r, sealed: r.secret };
+      if (op && ((op.t === 'revoke' && op.group === WORKSPACE) || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
+    } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by) && carries(r)) return { record: r, sealed: r.secret };
   }
   return null;
+}
+
+/**
+ * Whether a key's revocation may carry the workspace's secret (P-1 of the audit of 20 December, 0971), as an honest
+ * device makes one (keyRecords.ts, revokeKey): it counts by its identity's log (who.ts, revocationsCounting), of a key
+ * that is or was its person's and that a device of the workspace signed with, passed on by another device of that
+ * person's or by an admin's. A member's device revoking a key of no one's with a secret of noise made it the one that
+ * counts: every join refused, and the devices split between secrets. `records`: those the order was read from.
+ */
+export function revocationCarries(records: readonly MemberRecord[], who: Pick<Who, 'signsWith' | 'personOf' | 'cut'>, policy: Pick<Policy, 'isAdmin'>): (r: MemberRecord) => boolean {
+  const signed = new Set(who.signsWith.values());
+  let counting: Set<string> | undefined;
+  return (r) => {
+    if (!r.person || personOfKey(who, r.subject) !== r.person || !signed.has(r.subject)) return false;
+    const wrapping = who.signsWith.get(r.by);
+    if (!wrapping || wrapping === r.subject) return false;
+    const by = personOfKey(who, wrapping);
+    if (by !== r.person && !policy.isAdmin(by)) return false;
+    const list = [...records];
+    return (counting ??= new Set(revocationsCounting(list, identitiesOf(list)).map((x) => x.sig))).has(r.sig);
+  };
 }
 
 export class WorkspaceSecret {
@@ -104,8 +127,8 @@ export class WorkspaceSecret {
   /** The removal whose secret counts, as the records say (currentSecret); null where none carries one. */
   private async current(records: MemberRecord[], workspace: string, pin: string | null): Promise<CurrentSecret | null> {
     const order = this.ctx.orderOf(records, workspace, pin).order;
-    const [policy, devices] = await Promise.all([this.ctx.policy(records), this.ctx.devices(records)]);
-    return currentSecret(order, workspace, policy, new Set(devices.in.keys()));
+    const [policy, devices, who] = await Promise.all([this.ctx.policy(records), this.ctx.devices(records), this.ctx.who(records)]);
+    return currentSecret(order, workspace, policy, new Set(devices.in.keys()), revocationCarries(records, who, policy));
   }
 
   /**

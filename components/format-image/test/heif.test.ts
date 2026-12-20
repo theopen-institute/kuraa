@@ -180,4 +180,20 @@ describe('HEIC and AVIF photos', () => {
     v3[at(file, latin('iloc')) + 4] = 3;
     expect(cleanImage(v3)).toBeNull();
   });
+
+  it('is not read where it is made to take the host’s time or memory: boxes too deep in one another, extents past any photo’s', () => {
+    // A sequence's boxes inside one another, twenty deep.
+    let deep = box('udta', latin('Berlin'));
+    for (let i = 0; i < 20; i++) deep = box('trak', deep);
+    expect(cleanImage(heif({ after: [box('moov', deep)] }))).toBeNull();
+    // Four or five deep, as a sequence is: cleaned.
+    const shallow = cleanImage(heif({ after: [box('moov', box('trak', box('mdia', box('minf', box('udta', latin('Berlin'))))))] }));
+    expect(shallow && has(shallow.bytes, 'Berlin')).toBe(false);
+    // An iloc whose offsets and lengths take no bytes, so that each item may say 65,535 extents in two bytes.
+    const hdlr = full('hdlr', 0, u32(0), latin('pict'), u32(0), u32(0), u32(0), [0]);
+    const entry = (id: number) => [...u16(id), ...u16(0), ...u16(0xffff)];
+    const iloc = full('iloc', 0, [0x00, 0x00], u16(3), entry(1), entry(2), entry(3));
+    const made = new Uint8Array([...box('ftyp', latin('heic'), u32(0), latin('mif1'), latin('heic')), ...full('meta', 0, hdlr, iloc), ...box('mdat', PICTURE)]);
+    expect(cleanImage(made)).toBeNull();
+  });
 });

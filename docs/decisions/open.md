@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-307 not decided and 436 left for later, in 362 records.
+307 not decided and 437 left for later, in 362 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 35
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 36
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2615,6 +2615,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md#later)):
 
+- The code handed to the browser without a command line: An account watching the processes as the browser starts can still trade the code first (above).
 - Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only what the file says is a detail, and free space, is blanked.
 - TIFF cleaned (its directories rewritten without EXIF, GPS and XMP), so that a scan or a camera's raw file can be added; until then it is left out.
 

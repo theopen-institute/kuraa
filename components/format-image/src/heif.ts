@@ -139,6 +139,14 @@ interface Located {
   extents: { offset: number; length: number }[];
 }
 
+/**
+ * The most extents a file's items may have in all, and how deep a sequence's boxes may hold one another: past either
+ * the file is not read (a file made to, with sizes of no bytes or boxes inside boxes, would otherwise take the host's
+ * memory or time). A photo of many tiles has a few thousand extents; a sequence's boxes are four or five deep.
+ */
+const MOST_EXTENTS = 100_000;
+const DEEPEST = 12;
+
 /** `iloc`'s places, versions 0 to 2: each item's construction method and extents (their offsets made whole with its base). */
 function placesOf(b: Uint8Array, iloc: Box): Map<number, Located> {
   const version = b[iloc.body]!;
@@ -163,12 +171,14 @@ function placesOf(b: Uint8Array, iloc: Box): Map<number, Located> {
   };
   const count = read(version < 2 ? 2 : 4);
   const out = new Map<number, Located>();
+  let all = 0;
   for (let k = 0; k < count; k++) {
     const id = read(version < 2 ? 2 : 4);
     const method = version > 0 ? read(2) & 0x0f : 0;
     const dataRef = read(2);
     const base = read(baseSize);
     const n = read(2);
+    if ((all += n) > MOST_EXTENTS) unsure('more extents than a photo has');
     const extents: Located['extents'] = [];
     for (let e = 0; e < n; e++) {
       if (version > 0) read(indexSize);
@@ -370,9 +380,10 @@ function blankAll(b: Uint8Array, removed: Set<ImageDetail>, read: HeifReaders): 
 }
 
 /** A sequence's `moov`: its `udta` and `meta`, wherever they are, made free space. */
-function blankMoov(b: Uint8Array, box: Box, removed: Set<ImageDetail>): void {
+function blankMoov(b: Uint8Array, box: Box, removed: Set<ImageDetail>, depth = 0): void {
+  if (depth > DEEPEST) unsure('boxes too deep in one another');
   for (const inner of boxesIn(b, box.body, box.end)) {
     if (inner.type === 'udta' || inner.type === 'meta') freed(b, inner, 'other', removed);
-    else if (MOOV_HOLDS.has(inner.type)) blankMoov(b, inner, removed);
+    else if (MOOV_HOLDS.has(inner.type)) blankMoov(b, inner, removed, depth + 1);
   }
 }

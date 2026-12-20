@@ -5,9 +5,11 @@
 // not a file), and goes on as if it had been given the access code.
 //
 // A code is 32 random bytes, kept only in memory (as its digest), never written; a few at most at once, the oldest let
-// go of; gone a minute after it is made; compared in time that does not depend on where it differs. Every try spends
-// it: a right code once, and a try that fails (a wrong code, none, a request the hub would not otherwise answer) every
-// code there is, so a guess can be made once for each code the app has asked for. A failed trade says nothing of why.
+// go of; gone a minute after it is made; compared in time that does not depend on where it differs. The right code is
+// spent by its first trade. A try that fails (a wrong code, none, a request the hub would not otherwise answer) spends
+// nothing: a code of 32 random bytes is not guessed in its minute, and were the codes waiting spent by any failed try,
+// a page of any site open in the browser, which can send this request though it cannot read the answer, would keep
+// Open in Browser from ever working. A failed trade says nothing of why.
 // Only a hub the device's app can ask has them (its owner's, on this computer alone): never a server's, nor a server
 // device's, which answer the trade as any request without the code.
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -52,23 +54,20 @@ export class OnceCodes {
   }
 
   /**
-   * Whether `given` is a code made here and still good: spent if so; if not, every code there is spent too (a guess is
-   * one try at all of them). Each waiting code is compared, whichever matches.
+   * Whether `given` is a code made here and still good: spent if so; if not, nothing is (see above). Each waiting code
+   * is compared, whichever matches.
    */
   take(given: unknown): boolean {
     const now = this.now();
     const asked = typeof given === 'string' && given.length > 0 && given.length <= 256 ? digest(given) : null;
-    let found = -1;
-    this.waiting.forEach((w, i) => {
+    let found: Waiting | null = null;
+    for (const w of this.waiting) {
       const same = asked !== null && sameSecret(asked, w.digest);
-      if (same && w.until > now) found = i;
-    });
-    if (found < 0) {
-      this.waiting = [];
-      return false;
+      if (same && w.until > now) found = w;
     }
-    this.waiting.splice(found, 1);
-    return true;
+    // The one traded, and those whose minute is over, let go of.
+    this.waiting = this.waiting.filter((w) => w !== found && w.until > now);
+    return found !== null;
   }
 
   /** How many codes wait (tests). */
@@ -80,7 +79,7 @@ export class OnceCodes {
 /**
  * The trade, a POST of `{ code }`: the access code for a code made here, to a request the hub would answer otherwise
  * (its Host checked before: hub-routes.ts; a page at another origin only where the hub lets it read, as CORS says);
- * anything else refused as a request without the code is (401), every code there is spent.
+ * anything else refused as a request without the code is (401), no code spent.
  */
 export async function tradeOnce(codes: OnceCodes, token: string, gate: RequestGate, req: IncomingMessage, res: ServerResponse): Promise<void> {
   let given: unknown;

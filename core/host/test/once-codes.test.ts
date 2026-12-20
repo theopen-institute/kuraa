@@ -1,6 +1,6 @@
 // Open in Browser's code good once (0974): the desktop app has its hub make it, and the browser is given that, never the
 // access code; the page trades it at the hub's one open path that is not a file. Good once and for a minute, a few at
-// most, every try spending it (a wrong one spends them all); answered only where the hub answers otherwise (its Host,
+// most, spent by its trade (a try that fails spends none); answered only where the hub answers otherwise (its Host,
 // a page it lets read it), and by no hub the device's app does not ask (a server device's, one listening for others).
 import { afterEach, describe, expect, it } from 'vitest';
 import { request } from 'node:http';
@@ -61,19 +61,17 @@ describe('codes good once', () => {
     expect(codes.take(c)).toBe(false);
   });
 
-  it('a try that fails spends every code there is, so a guess is one try at all of them', () => {
+  it('a try that fails spends no code: a page of another site, which can send one, does not keep Open in Browser from working', () => {
     const codes = new OnceCodes();
     const a = codes.mint();
     const b = codes.mint();
     expect(codes.take(`${a}x`)).toBe(false);
-    expect(codes.size).toBe(0);
+    for (const given of [undefined, null, 1, '', {}, 'x'.repeat(10_000)]) expect(codes.take(given), String(given)).toBe(false);
+    expect(codes.size).toBe(2);
+    expect(codes.take(a)).toBe(true);
     expect(codes.take(a)).toBe(false);
-    expect(codes.take(b)).toBe(false);
-    for (const given of [undefined, null, 1, '', {}, 'x'.repeat(10_000)]) {
-      const c = codes.mint();
-      expect(codes.take(given), String(given)).toBe(false);
-      expect(codes.take(c)).toBe(false);
-    }
+    expect(codes.take(b)).toBe(true);
+    expect(codes.size).toBe(0);
   });
 
   it('a few at most: the oldest let go of', () => {
@@ -82,14 +80,14 @@ describe('codes good once', () => {
     expect(codes.size).toBe(ONCE_MOST);
     expect(codes.take(made.at(-1))).toBe(true);
     expect(codes.take(made[1])).toBe(true);
-    // The first, let go of: a try at it fails, and spends the rest.
+    // The first, let go of: a try at it fails, the rest waiting still.
     expect(codes.take(made[0])).toBe(false);
-    expect(codes.take(made[2])).toBe(false);
+    expect(codes.take(made[2])).toBe(true);
   });
 });
 
 describe('the trade, on a hub', () => {
-  it('gives the access code for a code the hub made, once; anything else is refused as a request without the code, and spends it', async () => {
+  it('gives the access code for a code the hub made, once; anything else is refused as a request without the code, and spends none', async () => {
     const h = await startHub({ root: temp('kuraa-once-hub-'), hosts: { timings: FAST } });
     running.push(h);
     expect(HUB_OPEN.filter((o) => o.is('POST', ONCE_PATH, { hub: h.hub, own: null as never, req: null as never, res: null as never }))).toHaveLength(1);
@@ -99,15 +97,16 @@ describe('the trade, on a hub', () => {
     expect(await trade(h.url, code)).toEqual({ status: 200, body: { token: h.token } });
     expect(await trade(h.url, code)).toEqual({ status: 401, body: { error: 'Unauthorized' } });
 
-    // A wrong code: refused, the same words, and the right one waiting spent with it.
+    // A wrong code: refused, the same words; the right one waits still.
     const waiting = h.hub.onceCode();
-    expect(await trade(h.url, `${waiting.slice(0, -1)}A`)).toEqual({ status: 401, body: { error: 'Unauthorized' } });
-    expect((await trade(h.url, waiting)).status).toBe(401);
+    expect(await trade(h.url, `${waiting.slice(0, -1)}${waiting.endsWith('A') ? 'B' : 'A'}`)).toEqual({ status: 401, body: { error: 'Unauthorized' } });
+    expect((await trade(h.url, waiting)).status).toBe(200);
 
-    // From a page at another origin, which the hub does not let read it: refused, and the code spent.
+    // From a page at another origin, which the hub does not let read it: refused, though the code is right, and not
+    // spent (such a page can send the request, so it must not be able to spend the code the browser is about to trade).
     const fromElsewhere = h.hub.onceCode();
     expect((await trade(h.url, fromElsewhere, { origin: 'http://127.0.0.1:9' })).status).toBe(401);
-    expect((await trade(h.url, fromElsewhere)).status).toBe(401);
+    expect((await trade(h.url, fromElsewhere)).status).toBe(200);
     // The page's own origin is the hub's.
     const own = h.hub.onceCode();
     const host = new URL(h.url).host;
@@ -127,7 +126,7 @@ describe('the trade, on a hub', () => {
       req.end(JSON.stringify({ code: plain }));
     });
     expect(asText).toBe(401);
-    expect((await trade(h.url, plain)).status).toBe(401);
+    expect((await trade(h.url, plain)).status).toBe(200);
   }, 60_000);
 
   it('a hub the device’s app does not ask makes none, and answers the trade as any request without the code', async () => {

@@ -31,10 +31,12 @@ that day, N-4 and F-5.
      `HUB_OPEN` with its reason. It is answered only past the Host check every request has (DNS rebinding), and only
      to a page the hub lets read it (its own origin, or one its operator named, as CORS says); and only by a hub the
      device's app can ask (its owner's, on this computer alone): a server's and a server device's make none and answer
-     it as any request without the code. Every try spends it: the right code once; a try that fails (a wrong code,
-     none, a request from elsewhere) spends every code there is, so a guess is one try at all of them. A failed trade
-     is answered as any request without the code (401, *Unauthorized*), saying nothing of why. A code is the hub's
-     that made it: another person's hub on the same computer has its own.
+     it as any request without the code. The right code is spent by its first trade. A try that fails (a wrong code,
+     none, a request from elsewhere) spends nothing: 32 random bytes are not guessed in a minute, and a page of any
+     site open in the browser can send this request, though it cannot read the answer, so were the waiting codes
+     spent by a failed try, such a page would keep Open in Browser from ever working. A failed trade is answered as
+     any request without the code (401, *Unauthorized*), saying nothing of why. A code is the hub's that made it:
+     another person's hub on the same computer has its own.
    - **The page** (`apps/web/src/shell.ts`, `once.ts`) takes it out of the address with the rest, before anything
      else, trades it at its own hub, and connects with what it is given. One refused goes on as given, so the hub
      refuses it as any wrong access code and the page says so as it does for one.
@@ -43,6 +45,12 @@ that day, N-4 and F-5.
 
    After this no lasting secret is in any process's arguments on a Mac, Linux or Windows: what the browser's command
    line holds is spent by the page within a moment of its loading, and good for a minute at most if it never loads.
+
+   **The limit this leaves.** Another account that is watching the list of processes at the moment the browser starts
+   can read the code and trade it before the page does: the browser takes longer to load the page than a program
+   takes to send one request. The page's own trade then fails, and it says the code was refused, which is the sign of
+   it. What is closed is the code read afterwards, for as long as the browser runs; what is not is an account already
+   watching, which nothing passed on a command line can keep out (*Later*).
 
 2. **HEIC, AVIF and TIFF photos were taken in with their location** (F-5). Import and adding files cleaned only the
    images whose names said PNG, JPEG, GIF, WebP or SVG; any other image, or one named otherwise (`photo.dat`), was
@@ -70,7 +78,8 @@ that day, N-4 and F-5.
      a thumbnail, a picture of the same picture. A file not read with certainty is not cleaned: an item kept in another
      file or made of other items' bytes, an extent of no stated length, a detail outside the `mdat` and `idat` or sharing
      bytes with the picture, an `iloc` or `infe` of a version not known, a box not known at the top or in `meta`, a box
-     running past what holds it. No library was found that does this in JavaScript without native code (exifr reads
+     running past what holds it; nor one made to take the host's time or memory (more than 100,000 extents in all, a
+     sequence's boxes more than twelve deep in one another). No library was found that does this in JavaScript without native code (exifr reads
      only; the strippers are JPEG's, or native: libheif, sharp, ExifTool), so it is written here, small. The format
      that cleans AVIF is asked for HEIC too, the two being one container. `CleanedImage`'s kind (`CleanedType`, given
      by format-kit) may now say `heic` and `avif`; `ImageType`, the kinds a document may show, is as it was. For a
@@ -97,8 +106,9 @@ HEIF made box by box for each `iloc` version, the `idat`, the properties, a `uui
 case not read with certainty), and `core/host/test/image-check.test.ts` (new: through `createFiles` and a folder's
 added files), `writing.test.ts`, `other-styles.test.ts`, `audit-low.test.ts` (a document's own files, its host now
 given the image format, which cleans a drawing) and the preview's style tests. `folder-links.test.ts`'s *keeps in step
-only what was linked here (0967)* fails, the same with the host's code as it was before this change (a document made
-twice, `lisbon-2.md`): not this change's, and left. The new host test failed on the code before this (a HEIC, a
+only what was linked here (0967)* failed while this was built, the same with the host's code as it was before this
+change (a document made twice, `lisbon-2.md`), and passed twice when run again at the review: not this change's; a
+test that fails now and then, left. The new host test failed on the code before this (a HEIC, a
 JPEG named `photo.dat` and a TIFF kept with their details). Tried by hand: the cleaned HEIC and AVIF open in macOS's
 ImageIO (`sips`), decoded to the same pixels as before cleaning, with no camera, time or place left. Not run: the
 desktop app itself (Open in Browser on a Mac, Linux or Windows), `tauri.spec.ts`, and HEIC and AVIF from a phone (a
@@ -106,6 +116,10 @@ real iPhone's photo was not at hand: files made by the Mac's ImageIO stood for t
 
 ## Later
 
+- **The code handed to the browser without a command line.** An account watching the processes as the browser starts
+  can still trade the code first (above). Closing that needs a way to the browser that no other account sees: on a
+  Mac, opening the address by the system's own call (`NSWorkspace`) puts nothing in any process's arguments; Linux
+  and Windows have no such way for every browser.
 - Bytes in a HEIF's `mdat` that no item names (left over by an editor that rewrote a file) are not looked at: only
   what the file says is a detail, and free space, is blanked. Zeroing what no item or track names would need a sequence's
   sample tables read too.

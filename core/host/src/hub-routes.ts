@@ -906,7 +906,7 @@ export const HUB_OPEN: readonly OpenPath<HubAsked>[] = [
     serve: ({ own, req, res }) => serveRenderTool((requestUrl(req)?.pathname ?? '').slice(RENDER_TOOLS_PATH.length), res, own.renderPages()),
   },
   {
-    why: 'The one open path that is not a file (0974): a code good once and for a minute, which the desktop app had this hub make for Open in Browser, traded for the access code, so that no lasting code is on the command line that starts a browser, which every account on the computer can read. Spent by its first try (a failed one spends every code there is), answered only past the Host check and to a page this hub lets read it, and only by a hub the device’s app asks (none on a server, nor a server device): elsewhere it asks the code as any request does',
+    why: 'The one open path that is not a file (0974): a code good once and for a minute, which the desktop app had this hub make for Open in Browser, traded for the access code, so that no lasting code is on the command line that starts a browser, which every account on the computer can read. Spent by its first trade (a failed try spends none: a page of another site could otherwise keep it from working), answered only past the Host check and to a page this hub lets read it, and only by a hub the device’s app asks (none on a server, nor a server device): elsewhere it asks the code as any request does',
     is: (method, path, { hub }) => method === 'POST' && path === ONCE_PATH && hub.once !== null,
     serve: ({ hub, own, req, res }) => tradeOnce(hub.once!, hub.token, own.gate(), req, res),
   },

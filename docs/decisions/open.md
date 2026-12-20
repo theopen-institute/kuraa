@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-298 not decided and 420 left for later, in 349 records.
+298 not decided and 418 left for later, in 349 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 94
-- [Identity, keys and permissions](#identity-keys-and-permissions): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
@@ -1969,9 +1969,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
-- leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later recovery keep it (0801): such a recovery's changes go last for good.
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving later is never followed.
-- statementFor (policyMaking.ts) takes the highest number of any vouch naming the person, where judging reads only those by a key ever their identity's.
 - An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait.
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
 

@@ -5,7 +5,7 @@ area: formats
 # 0683 · Word files in fixed colours, drawn as typed, their layout tables read
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0969](0969-the-page-and-the-app-hold-what-they-are-given.md).
+> Changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md).
 <!-- /made -->
 
 > Adds to [0219](0219-office-documents.md) (office documents drawn and edited by LibreOffice), [0297](0297-any-file-dropped-on-the-file-list.md)

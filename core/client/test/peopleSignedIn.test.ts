@@ -16,7 +16,7 @@ describe('the people signed in on this device', () => {
   });
 });
 
-// 0969 (security audit of 2026-12-20): the code in the fragment, never sent to the hub nor kept with the address.
+// 0972 (security audit of 2026-12-20): the code in the fragment, never sent to the hub nor kept with the address.
 describe('a person’s page loaded in the phone’s window', () => {
   it('is at their hub’s address with its code in the fragment', () => {
     expect(personPageAddress({ url: 'http://127.0.0.1:4321/', token: 'a+b/c=' })).toBe('http://127.0.0.1:4321/#token=a%2Bb%2Fc%3D');

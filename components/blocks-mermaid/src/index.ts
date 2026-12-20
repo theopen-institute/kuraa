@@ -55,7 +55,7 @@ function themeVariables(t: BlockRenderOptions['tokens'], dark: boolean): Record<
 /**
  * Mermaid's settings no diagram may change by its own (`%%{init: …}%%`, or `config:` in its front matter): Mermaid's
  * own, and those by which a diagram would have every reader's page load something from the web as it is drawn, before
- * Kuraa's check of the drawing (0969): HTML in its labels (an `<img>`), CSS of its own (`url(…)`), its fonts (CSS too),
+ * Kuraa's check of the drawing (0972): HTML in its labels (an `<img>`), CSS of its own (`url(…)`), its fonts (CSS too),
  * and what DOMPurify lets through. Mermaid takes each out wherever a diagram's settings name it, at any depth
  * (`flowchart.htmlLabels` too).
  */
@@ -135,7 +135,7 @@ function shapeData(text: string): string[] {
  * Whether a diagram's text names something on the web to load as it is drawn: a picture of one of its shapes (an
  * address, or anything not plainly an icon's name or a path, in the shape's own data), or CSS of its own (`classDef`, `style`, its settings)
  * that loads an address. Mermaid would load it in the reader's page as it draws, before Kuraa's check of the drawing:
- * its server would learn who opened the document, and when (0969).
+ * its server would learn who opened the document, and when (0972).
  */
 export function loadsFromOutside(text: string): boolean {
   const css = cssUnescaped(text);

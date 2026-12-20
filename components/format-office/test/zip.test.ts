@@ -1,4 +1,4 @@
-// 0969 (security audit of 2026-12-20, F-4): a small office file whose parts say they unpack to gigabytes stopped each
+// 0972 (security audit of 2026-12-20, F-4): a small office file whose parts say they unpack to gigabytes stopped each
 // host that opened it, listed its fonts or showed its fields. Its parts are counted as they are listed, and the file
 // refused past the bounds, before any is unpacked.
 import { describe, expect, it } from 'vitest';

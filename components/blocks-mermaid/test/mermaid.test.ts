@@ -58,7 +58,7 @@ describe('Mermaid downloaded (0492)', () => {
   });
 });
 
-// 0969 (security audit of 2026-12-20, CP-2): a diagram had every reader's page load an address as it was drawn.
+// 0972 (security audit of 2026-12-20, CP-2): a diagram had every reader's page load an address as it was drawn.
 describe('a diagram loads nothing from the web as it is drawn', () => {
   it('cannot turn on HTML labels, CSS or fonts of its own, by a directive or its front matter', async () => {
     const { default: mermaid } = await import('mermaid');

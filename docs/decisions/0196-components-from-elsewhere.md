@@ -5,7 +5,7 @@ area: components
 # 0196 · Components from elsewhere
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md) and [0969](0969-the-page-and-the-app-hold-what-they-are-given.md).
+> Changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md) and [0972](0972-the-page-and-the-app-hold-what-they-are-given.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 to 14 built, publishing awaiting the owner** (*"Yes, let's move forward with this"*): see [Built](#built). A design for what [0091](0091-the-feature-runtime-commands-and-places.md)

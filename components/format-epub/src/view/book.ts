@@ -37,7 +37,7 @@ const MARKUP = new Set(['application/xhtml+xml', 'text/html', 'image/svg+xml']);
 const CSS = 'text/css';
 /**
  * A media type's essence, as a browser reads one: its case and its parameters left out, so that
- * `APPLICATION/XHTML+XML; charset=utf-8` is `application/xhtml+xml`, which a frame shows as XHTML (0969).
+ * `APPLICATION/XHTML+XML; charset=utf-8` is `application/xhtml+xml`, which a frame shows as XHTML (0972).
  */
 export const essenceOf = (type: string) => (type.split(';')[0] ?? '').trim().toLowerCase();
 /**
@@ -45,7 +45,7 @@ export const essenceOf = (type: string) => (type.split(';')[0] ?? '').trim().toL
  * markup), a sound, a film or a font, which run nothing.
  */
 const INERT = /^(?:image\/(?!svg\+xml$)[\w.+-]+|audio\/[\w.+-]+|video\/[\w.+-]+|font\/[\w.+-]+|application\/(?:font-[\w.+-]+|x-font-[\w.+-]+|vnd\.ms-opentype))$/;
-/** The type of a file of any other kind: shown, if framed, as its text, never as markup (0969). */
+/** The type of a file of any other kind: shown, if framed, as its text, never as markup (0972). */
 export const AS_TEXT = 'text/plain';
 const SCRIPT_TYPE = /\/(?:x-)?(?:javascript|ecmascript)$/;
 const JAVASCRIPT = /^javascript:/i;
@@ -175,7 +175,7 @@ export function scrubbed(text: string, type: string): string {
 /**
  * A file of the book as it is handed to its frame: markup and stylesheets scrubbed, by their type's essence however it
  * is written; a picture, sound, film or font as it is; anything else as text, which runs nothing, so that a type
- * written in a way not foreseen here fails closed (0969).
+ * written in a way not foreseen here fails closed (0972).
  */
 export function handedOn(type: string, data: unknown): { type: string; data: unknown } {
   const essence = essenceOf(type);
@@ -195,7 +195,7 @@ export function handedOn(type: string, data: unknown): { type: string; data: unk
  */
 export function guarded<B extends Book & { transformTarget?: EventTarget }>(book: B): B {
   // Each file's type as a browser would read it, so that foliate-js parses (and this scrubs) a chapter whose type is
-  // written in capitals or with a parameter, as it does one written as it expects (0969).
+  // written in capitals or with a parameter, as it does one written as it expects (0972).
   for (const item of book.resources?.manifest ?? []) if (typeof item.mediaType === 'string') item.mediaType = essenceOf(item.mediaType);
   // A script of the book is never made a URL; markup is drawn without what would run.
   book.transformTarget?.addEventListener('load', (e) => {

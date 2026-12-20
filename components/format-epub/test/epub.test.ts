@@ -173,7 +173,7 @@ describe('nothing in a book runs', () => {
     expect(out).toContain('<p>p</p>');
   });
 
-  // 0969 (security audit of 2026-12-20, CP-1): a chapter whose type was written otherwise went to its frame unscrubbed.
+  // 0972 (security audit of 2026-12-20, CP-1): a chapter whose type was written otherwise went to its frame unscrubbed.
   it('scrubs a chapter and a stylesheet by their type however it is written, and hands on any other kind as text', async () => {
     const page = chapter('', '<script>alert(1)</script><p onclick="alert(2)">p</p>');
     for (const type of ['APPLICATION/XHTML+XML', 'application/xhtml+xml; charset=utf-8', ' Text/HTML ']) {

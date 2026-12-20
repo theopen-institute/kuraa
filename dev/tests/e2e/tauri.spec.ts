@@ -415,7 +415,7 @@ test('saves two downloads asked for at once, each where the person says, and non
     await download(names.map((n) => [n, 'third'] as [string, string]));
     await expect.poll(() => existsSync(join(both, 'three.txt')), { timeout: 30_000 }).toBe(true);
     expect(readFileSync(join(both, 'three.txt'), 'utf8')).toBe('third');
-    // Taken in where only this person reads them (0969): with the app's data given, in that folder.
+    // Taken in where only this person reads them (0972): with the app's data given, in that folder.
     const takenIn = join(data, 'downloads');
     const left = () => {
       try {

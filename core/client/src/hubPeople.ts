@@ -8,7 +8,7 @@ export type { FoundShown, KeysHere, OnlyHere, PeopleHere, PersonHere, PersonPage
 
 /**
  * Where a person's page is loaded, at their hub's address with its code (as the app loads the first): the code in the
- * address's fragment, which is never sent to the hub nor kept in a browser's history with the page's address (0969).
+ * address's fragment, which is never sent to the hub nor kept in a browser's history with the page's address (0972).
  */
 export function personPageAddress(p: PersonPage): string {
   return `${p.url.replace(/\/$/, '')}/#token=${encodeURIComponent(p.token)}`;

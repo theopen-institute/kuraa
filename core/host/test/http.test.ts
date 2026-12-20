@@ -84,7 +84,7 @@ describe('StaticFiles', () => {
     expect((await get('/assets/gone-123.js')).status).toBe(404);
   });
 
-  // 0969 (security audit of 2026-12-20, CP-3): a page of another port on the same site could frame the app, logged in.
+  // 0972 (security audit of 2026-12-20, CP-3): a page of another port on the same site could frame the app, logged in.
   it('says no page of it is to be framed, keeping a policy already given', async () => {
     const root = webClient();
     writeFileSync(join(root, 'render.html'), '<!doctype html><title>Render</title>');

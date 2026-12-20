@@ -71,7 +71,7 @@ function encodingFor(req: IncomingMessage): 'br' | 'gzip' | null {
 export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /**
- * No page of the web client is shown in another's frame (0969): a page of the same site (the same address at another
+ * No page of the web client is shown in another's frame (0972): a page of the same site (the same address at another
  * port) would have it with the person's own storage, their access code and the app in it, and could lead their clicks.
  * The page's own policy is a `<meta>`, where `frame-ancestors` counts for nothing, so it is said in a header:
  * `X-Frame-Options`, and not a policy of `frame-ancestors 'none'`, which WebKit hands on to the frames the page makes

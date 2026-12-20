@@ -6,7 +6,7 @@ changes: [0427, 0695]
 # 0811 · Cloud voices on an iPhone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0969](0969-the-page-and-the-app-hold-what-they-are-given.md).
+> Changed by [0972](0972-the-page-and-the-app-hold-what-they-are-given.md).
 <!-- /made -->
 
 > Takes 0254's step 5 on to the cloud voices: the iPhone reads with ElevenLabs and Speechify as a computer does, and

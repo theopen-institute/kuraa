@@ -1,4 +1,4 @@
-// An office file's parts, unzipped (Word, Excel, PowerPoint, OpenDocument: each a zip of parts), within bounds (0969):
+// An office file's parts, unzipped (Word, Excel, PowerPoint, OpenDocument: each a zip of parts), within bounds (0972):
 // a file of a few megabytes can say its parts unpack to gigabytes (a part of one byte repeated compresses a
 // thousandfold), and unzipping it whole, in one call on the host's thread, stopped the host of each person who opened
 // it or looked at its fields. The parts it would unpack are counted as they are listed, before any is unpacked, and the

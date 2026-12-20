@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0196, 0446, 0613, 0683, 0792, 0811]
 ---
-# 0969 · The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
+# 0972 · The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 > Changes how an EPUB's chapters are scrubbed ([0792](0792-what-the-architecture-review-of-15-december-found.md) A6),
 > what a Mermaid diagram may set ([0196](0196-components-from-elsewhere.md)), where the app's addresses carry a hub's

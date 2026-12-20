@@ -26,7 +26,7 @@ export function keptOffice(bytes: Uint8Array): Uint8Array | null {
   if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return null;
   let files: Record<string, Uint8Array>;
   try {
-    // Within bounds (0969): a file past them is kept as it came.
+    // Within bounds (0972): a file past them is kept as it came.
     files = officeParts(bytes);
   } catch {
     return null;

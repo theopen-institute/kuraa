@@ -40,7 +40,7 @@ export function familiesNamed(bytes: Uint8Array): string[] {
   try {
     parts = officeParts(bytes, (name, size) => NAMING.test(name) && size < 32 * 1024 * 1024);
   } catch {
-    return []; // not a zip (an old binary .doc, .xls, .ppt), or one past the bounds (0969): its fonts are not read
+    return []; // not a zip (an old binary .doc, .xls, .ppt), or one past the bounds (0972): its fonts are not read
   }
   const found = new Set<string>();
   for (const [name, data] of Object.entries(parts)) {

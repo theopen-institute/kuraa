@@ -59,7 +59,7 @@ pub struct HostAsk {
 
 impl HostAsk {
     /// As the core gives it (`{ url, headers, bodies }`): only a host on this device, a body for each passage. The address
-    /// read as the request will read it (0969): http, no name or password before its host (`http://localhost:1@192.168.1.1/`
+    /// read as the request will read it (0972): http, no name or password before its host (`http://localhost:1@192.168.1.1/`
     /// is 192.168.1.1's), and a loopback host.
     fn from_json(v: &Value, passages: usize) -> Option<HostAsk> {
         let url = url::Url::parse(v["url"].as_str()?).ok()?;
@@ -106,7 +106,7 @@ impl Start {
         })
     }
 
-    /// The reading, its host kept only where it is the page's own (0969): the page that started it is this app's hub's
+    /// The reading, its host kept only where it is the page's own (0972): the page that started it is this app's hub's
     /// (`page`, its address; none for a joined host's page or any other), and the route is at that page's origin, the
     /// hub it is served by. Otherwise the passages are asked of the page.
     pub fn asking_only(mut self, page: Option<&url::Url>) -> Start {
@@ -334,7 +334,7 @@ mod apple {
             return;
         }
         static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
-        // Never sent on elsewhere by a redirect: the host's route answers itself (0969).
+        // Never sent on elsewhere by a redirect: the host's route answers itself (0972).
         let client = CLIENT
             .get_or_init(|| reqwest::Client::builder().timeout(HOST_WAIT).redirect(reqwest::redirect::Policy::none()).build().unwrap_or_default())
             .clone();
@@ -1121,7 +1121,7 @@ mod tests {
         assert!(ok.headers.contains(&("authorization".into(), "Bearer t".into())));
         assert!(HostAsk::from_json(&ask("http://localhost:5173/api/features/read-aloud/say", 1), 1).is_some());
         assert!(HostAsk::from_json(&ask("http://[::1]:4321/say", 1), 1).is_some());
-        // 0969 (security audit of 2026-12-20, N-2): a name and password before the host read as the host.
+        // 0972 (security audit of 2026-12-20, N-2): a name and password before the host read as the host.
         for elsewhere in [
             "https://127.0.0.1/say",
             "http://example.com/say",

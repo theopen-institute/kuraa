@@ -468,7 +468,7 @@ fn taken_in() -> std::sync::MutexGuard<'static, std::collections::HashMap<String
 }
 
 /// Where downloads are taken in until the person says where they go: a folder of this person's own, in the app's cache
-/// (0969). Not the system's temporary folder, which on Linux is everyone's: another account could make
+/// (0972). Not the system's temporary folder, which on Linux is everyone's: another account could make
 /// `/tmp/kuraa-downloads` first, and read or swap each download in it. With its data given (KURAA_USER_DATA: the
 /// tests, `pnpm try`), in that folder, as its logs are.
 fn downloads_folder(app: &AppHandle) -> std::io::Result<std::path::PathBuf> {
@@ -481,7 +481,7 @@ fn downloads_folder(app: &AppHandle) -> std::io::Result<std::path::PathBuf> {
 }
 
 /// Where a download is taken in: its own name, in a folder of its own (two of one name never meet), made anew under
-/// `base`, both private to this person (0969).
+/// `base`, both private to this person (0972).
 fn taking_in(base: &std::path::Path, name: &str) -> std::io::Result<std::path::PathBuf> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     std::fs::create_dir_all(base)?;
@@ -810,7 +810,7 @@ mod tests {
     use super::{instance_name, may_restart, taking_in, RESTARTS, RESTART_WITHIN};
     use std::time::{Duration, Instant};
 
-    // 0969 (security audit of 2026-12-20, N-3): downloads were taken in under the shared /tmp, in a folder anyone could make.
+    // 0972 (security audit of 2026-12-20, N-3): downloads were taken in under the shared /tmp, in a folder anyone could make.
     #[cfg(unix)]
     #[test]
     fn downloads_are_taken_in_where_only_this_person_reads_them() {

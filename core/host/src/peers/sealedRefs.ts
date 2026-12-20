@@ -728,7 +728,7 @@ export class SealedRefs {
   private fetching = new Map<string, boolean>();
   /** The devices whose last fetch here was closed unanswered (NO_ANSWER, 0901): asked again, once (heard). */
   private readonly unanswered = new Set<string>();
-  /** The links not fetched from until the other end lets this device in (heard, 0960). */
+  /** The links not fetched from until the other end lets this device in (heard, 0961). */
   private readonly notLetIn = new WeakSet<PeerLink>();
 
   /**
@@ -748,7 +748,7 @@ export class SealedRefs {
       this.fetching.set(link.key, true);
       return;
     }
-    // Not let in there (0960): a device says its sealed refs to any member's device, let in or not, and drops a stream
+    // Not let in there (0961): a device says its sealed refs to any member's device, let in or not, and drops a stream
     // from one it has not let in unanswered. So a server asked a laptop that had not let it in, every time it said its
     // refs, and logged it each time (the App Testing server, 2026-12-19). It waits for the stream's moment (link.ts,
     // LET_IN_THERE_MS) as any fetch does; still not let in, it asks nothing until it is, then fetches what it said.

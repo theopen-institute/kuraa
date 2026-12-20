@@ -140,7 +140,7 @@ export class PeerNode {
 
   /**
    * Whether the workspace's own history is here sealed and waits for its key (sealed refs, 0868): no member's device has
-   * sealed it for this one yet (0960).
+   * sealed it for this one yet (0961).
    */
   get historyKeyAwaited(): boolean {
     const policy = this.membership.access.policy;

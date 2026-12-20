@@ -25,7 +25,7 @@ export interface JoinStatus {
 /**
  * Why a copy waiting for its history (0846) waits: the disk all but full (`room`); the workspace's policy, held by the
  * devices named (`policy`); connected, its history coming (`arriving`); or no device online that has it (`devices`).
- * And (0960): its sealed history here, its key not given it yet by a member's device (`key`); or not waiting at all, a
+ * And (0961): its sealed history here, its key not given it yet by a member's device (`key`); or not waiting at all, a
  * server that carries the workspace sealed and never holds it in the clear (`sealed`, 0757).
  */
 export interface HistoryWait {

@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0846, 0868, 0901, 0911]
 ---
-# 0960 · A copy that cannot fill says why, and sealed refs wait to be let in
+# 0961 · A copy that cannot fill says why, and sealed refs wait to be let in
 
 **Status: asked for by the owner (2026-12-20), from 0911's open item (the copy in the tester's menu that waits) and
 0534's (why the owner's last copy stayed opening); built 2026-12-20.**

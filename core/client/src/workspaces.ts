@@ -119,7 +119,7 @@ export function useWorkspaces(options: {
         // has opened (and to list the one being copied, from as its copy begins).
         if (underWay || list.some((w) => w.opening)) again(asked);
         // A copy waiting for its history (0846): asked again now and then, so the list says why, and when it has come.
-        // Not one a server carries sealed (0960): nothing comes to it.
+        // Not one a server carries sealed (0961): nothing comes to it.
         else if (list.some((w) => w.awaiting && w.waits?.why !== 'sealed')) again(asked, AWAITING_POLL_MS);
         const stored = browserStorage().local.get(chosenKey());
         const ok = (id: string | null | undefined) => !!id && list.some((w) => w.id === id && !w.error);

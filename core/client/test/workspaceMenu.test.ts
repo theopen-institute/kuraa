@@ -79,11 +79,11 @@ describe('the workspaces menu', () => {
     const link = { reachable: true, devices: { online: 0, total: 2 }, online: null, trouble: [] };
     expect(connectionInfo(null, false, link, waiting).waiting).toEqual(waiting);
     expect(connectionInfo(null, false, link)).not.toHaveProperty('waiting');
-    // Its sealed history all here, its key not given it yet (0960): said so, not "All here. Opening…".
+    // Its sealed history all here, its key not given it yet (0961): said so, not "All here. Opening…".
     const all = { came: 480, of: 480, quiet: 60_000 };
     expect(waitingWords({ why: 'key', came: all })).toMatchObject({ heading: 'Still being copied', line: 'Here, but locked. It opens once another of its devices has Kuraa open.' });
     expect(row({ why: 'key', came: all }).pending).toBe(true);
-    // Carried here sealed, by a server that never reads it (0757, 0960): not greyed as waiting, said after its name.
+    // Carried here sealed, by a server that never reads it (0757, 0961): not greyed as waiting, said after its name.
     const sealed = row({ why: 'sealed' });
     expect(sealed.label).toBe('App Testing (end-to-end encrypted)');
     expect(sealed).not.toHaveProperty('pending');

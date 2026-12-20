@@ -6,7 +6,7 @@ changes: [0136, 0615, 0846]
 # 0901 · A fetch waits to be let in, and a refusal says why
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0960](0960-a-copy-that-cannot-fill-says-why.md).
+> Changed by [0961](0961-a-copy-that-cannot-fill-says-why.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18), from the owner's Mac's log; built.** "The stream ended before its frame"

@@ -44,7 +44,7 @@ changes: [0376, 0466, 0467]
 - **Why the owner's last copy stayed opening.** A copy cannot wait forever in any step known here: being let in has
   two minutes, each fetch an idle limit, opening none but its host's start. The server's log of that copy (its
   `[<id>]` lines) would say which step held it; until it is read, these changes make the step seen, and a step that
-  ends make the page follow. *Settled by [0960](0960-a-copy-that-cannot-fill-says-why.md): a copy of a sealed workspace
+  ends make the page follow. *Settled by [0961](0961-a-copy-that-cannot-fill-says-why.md): a copy of a sealed workspace
   whose history had come but not its key; said now, and what stays open (the device that held the server back) is
   there.*
 - **A copy's failure after its request was cut** (a proxy's timeout on a long request) is still said only by its

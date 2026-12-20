@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-298 not decided and 419 left for later, in 350 records.
-299 not decided and 418 left for later, in 350 records.
+299 not decided and 418 left for later, in 351 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -1694,9 +1693,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The sealed pack logs: A workspace sealed before sealed refs (0073) has its history replicated as pack logs, whose blocks are not counted: its copy shows the band as before, without a bar.
 
-### [0960](0960-a-copy-that-cannot-fill-says-why.md) A copy that cannot fill says why, and sealed refs wait to be let in
+### [0961](0961-a-copy-that-cannot-fill-says-why.md) A copy that cannot fill says why, and sealed refs wait to be let in
 
-*Not decided* ([Not decided](0960-a-copy-that-cannot-fill-says-why.md#not-decided)):
+*Not decided* ([Not decided](0961-a-copy-that-cannot-fill-says-why.md#not-decided)):
 
 - Why the laptop held the server back after letting it in, which needs the laptop's log of 19–20 Dec.
 - Whether a joining server, which has a public address, should announce the link's topic as well, so that members' devices dial it rather than it them.

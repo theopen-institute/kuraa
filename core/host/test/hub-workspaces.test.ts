@@ -96,7 +96,7 @@ describe('a hub’s table of workspaces', () => {
     expect(why({ anyConnected: true, came })).toEqual({ why: 'arriving', came });
     expect(why({ came })).toEqual({ why: 'devices', came });
     expect(why({ roomShort: true, came })).toEqual({ why: 'room', came });
-    // Its sealed history here, all of it, but its key not given it (0960): not "coming in", nor "All here".
+    // Its sealed history here, all of it, but its key not given it (0961): not "coming in", nor "All here".
     const all = { came: 480, of: 480, quiet: 60_000 };
     expect(why({ anyConnected: true, keyAwaited: true, came: all })).toEqual({ why: 'key', came: all });
     expect(why({ keyAwaited: true })).toEqual({ why: 'key' });

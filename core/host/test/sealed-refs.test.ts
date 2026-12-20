@@ -87,7 +87,7 @@ async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; g
   return {
     key: from.device,
     sealed: await from.refs.said(),
-    // Let in there (0901, 0960): a fetch waits for it.
+    // Let in there (0901, 0961): a fetch waits for it.
     letInThere: true,
     closed: false,
     answering: async () => undefined,
@@ -299,7 +299,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
-  it('ask nothing of a device that has not let this one in, and fetch once it does (0960: the App Testing server, 2026-12-19)', async () => {
+  it('ask nothing of a device that has not let this one in, and fetch once it does (0961: the App Testing server, 2026-12-19)', async () => {
     const a = workspace();
     const b = workspace(OTHER);
     await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
@@ -325,7 +325,7 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
-  it('say a chain waits for its key while its epoch does not open here, and no more once it does (0960)', async () => {
+  it('say a chain waits for its key while its epoch does not open here, and no more once it does (0961)', async () => {
     const a = workspace();
     const b = workspace(OTHER);
     const first = a.commit('plan.md', 'p\n');

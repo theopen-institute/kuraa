@@ -68,7 +68,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
       // waiting for its history (0846) the same, saying what it waits for. Not one merely opening, as the host starts
       // (0917): it is here, its name kept, and chosen before it has opened it says so in its place ("Opening…").
       // How far it has come, where its host counted it (0927): a bar under its name, with its words.
-      // Carried here sealed (0960): nothing is coming, so not greyed as a copy that waits, but said after its name.
+      // Carried here sealed (0961): nothing is coming, so not greyed as a copy that waits, but said after its name.
       const sealedHere = !w.error && !w.copy && w.awaiting && w.waits?.why === 'sealed';
       const waiting = !w.error && !w.copy && w.awaiting && !sealedHere ? waitingWords(w.waits) : null;
       const pending = !w.error && w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied))

@@ -20,6 +20,26 @@ export const WHOSE_MS = 4000;
 const claim = (hash: Buffer) => Buffer.concat([Buffer.from(`${WHOSE}\0`), hash]);
 
 /**
+ * The most bytes what an end says may take (0966): a key and a signature, as JSON, are under 250. Said by anyone who can
+ * reach this device on the DHT, before it is let in, so measured before it is read: a frame may be 16 MiB, and JSON read
+ * from a stranger frame after frame kept the whole process busy (0615's limit counts only a link's own channels).
+ */
+const MOST_SAID = 1024;
+
+/** What an end says: sent as JSON (compact-encoding's `json`, as ever), taken as its bytes, read only once measured. */
+const saying = { preencode: c.json.preencode, encode: c.json.encode, decode: (state: Parameters<typeof c.raw.decode>[0]) => c.raw.decode(state) };
+
+/** What an end said, read where it is short enough to: null where not, or not JSON. */
+function readSaid(bytes: Buffer): unknown {
+  if (bytes.byteLength > MOST_SAID) return null;
+  try {
+    return JSON.parse(c.decode(c.utf8, bytes));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Whose the connection is: the device key the other end says, where it connected under it or signed for it over this
  * connection's handshake; the key it connected with, where it says nothing in `wait`; null where what it says does not
  * hold, or the connection closed first. Says, meanwhile, whose this end is (`device`: this device's key).
@@ -29,21 +49,30 @@ export function whose(conn: SwarmConnection, device: KeyPair, wait = WHOSE_MS): 
   const hash = (conn as unknown as { handshakeHash?: Buffer | null }).handshakeHash ?? null;
   return new Promise((resolve) => {
     let done = false;
+    let channel: ReturnType<Protomux['createChannel']> = null;
+    // Known once: the channel closed (0966), so nothing more is read on it, however long the connection lasts.
     const end = (key: string | null) => {
       if (done) return;
       done = true;
       clearTimeout(timer);
       resolve(key);
+      try {
+        channel?.close();
+      } catch {
+        // The connection gone already: nothing to close.
+      }
     };
     const timer = setTimeout(() => end(remote), wait);
     timer.unref?.();
     const mux = Protomux.from(conn);
-    const channel = mux.createChannel({ protocol: WHOSE, onclose: () => end(null) });
+    channel = mux.createChannel({ protocol: WHOSE, onclose: () => end(null) });
     if (!channel) return end(null);
     const message = channel.addMessage({
-      encoding: c.json,
-      onmessage: (m) => {
-        const said = m as { key?: unknown; sig?: unknown } | null;
+      encoding: saying,
+      onmessage: (bytes: Buffer) => {
+        // One message: the first decides.
+        if (done) return;
+        const said = readSaid(bytes) as { key?: unknown; sig?: unknown } | null;
         if (!said || !isHexKey(said.key)) return end(null);
         if (said.key === remote) return end(remote);
         end(hash && isSignature(said.sig) && crypto.verify(claim(hash), Buffer.from(said.sig, 'hex'), Buffer.from(said.key, 'hex')) ? said.key : null);

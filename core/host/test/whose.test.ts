@@ -1,7 +1,7 @@
 // Whose a connection through the DHT is (0677, whose.ts): the device key an end signs for over the connection, not the
 // key it connected under; nothing for a claim that does not hold; the key it connected under for an end that says nothing.
 import { createServer, connect, type Socket } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import crypto from 'hypercore-crypto';
 import c from 'compact-encoding';
 import NoiseSecretStream from '@hyperswarm/secret-stream';
@@ -63,5 +63,44 @@ describe('whose a connection is', () => {
     const [one, two] = await ends(ada, bo);
     expect(await whose(two, bo, 200)).toBe(hex(ada.publicKey));
     void one;
+  });
+
+  // 0966: a stranger could have the device read 16 MiB of JSON on this channel, frame after frame, for as long as the
+  // connection lasted: never closed, every message parsed.
+  it('reads only one short message, measured before it is read, and closes the channel once it knows', async () => {
+    const bo = crypto.keyPair();
+    const stranger = crypto.keyPair();
+    const [one, two] = await ends(stranger, bo);
+    const parse = vi.spyOn(JSON, 'parse');
+    try {
+      const heard = whose(two, bo);
+      let closed = false;
+      const ch = Protomux.from(one as never).createChannel({ protocol: WHOSE, onclose: () => void (closed = true) })!;
+      const m = ch.addMessage({ encoding: c.json, onmessage: () => undefined });
+      ch.open();
+      // Long: not read, and no one.
+      const long = { key: hex(stranger.publicKey), pad: 'x'.repeat(2048) };
+      m.send(long);
+      m.send({ key: hex(stranger.publicKey) });
+      expect(await heard).toBeNull();
+      await expect.poll(() => closed, { timeout: 2000 }).toBe(true);
+      expect(parse.mock.calls.some(([text]) => typeof text === 'string' && text.includes('xxxx'))).toBe(false);
+    } finally {
+      parse.mockRestore();
+    }
+  });
+
+  it('closes the channel once the other end has said whose it is, and reads nothing more on it', async () => {
+    const bo = crypto.keyPair();
+    const stranger = crypto.keyPair();
+    const [one, two] = await ends(stranger, bo);
+    const heard = whose(two, bo);
+    let closed = false;
+    const ch = Protomux.from(one as never).createChannel({ protocol: WHOSE, onclose: () => void (closed = true) })!;
+    const m = ch.addMessage({ encoding: c.json, onmessage: () => undefined });
+    ch.open();
+    m.send({ key: hex(stranger.publicKey) });
+    expect(await heard).toBe(hex(stranger.publicKey));
+    await expect.poll(() => closed, { timeout: 2000 }).toBe(true);
   });
 });

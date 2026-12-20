@@ -42,7 +42,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 ## Areas
 
 - [Writing in the editor](#writing-in-the-editor): 68 records, 1 replaced
-- [Formats and files](#formats-and-files): 41 records
+- [Formats and files](#formats-and-files): 42 records
 - [Reading and research](#reading-and-research): 65 records
 - [The window](#the-window): 186 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
@@ -67,7 +67,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0002](0002-declarative-node-views.md) | Declarative node views | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0008](0008-markdown-cues.md) | No toolbar or top bar; formatting comes from typing markdown | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0015](0015-editable-source.md) | The Source view is editable | done |
-| [0022](0022-titles-and-filenames.md) | Documents are known by their title; filenames are made from it | done |
+| [0022](0022-titles-and-filenames.md) | Documents are known by their title; filenames are made from it | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0040](0040-writing-in-the-editor.md) | Writing in the editor: citations, images, math, tables, find, the outline | done |
 | [0055](0055-title-in-the-page.md) | A Pandoc document's title is shown, and typed, in the page | done |
 | [0056](0056-new-files-at-once.md) | New file makes a document at once; Rename… chooses the kind | done; changed by [0080](0080-tester-fixes.md), [0086](0086-plus-makes-files-and-folders.md), [0303](0303-a-new-document-starts-in-its-text.md) |
@@ -182,6 +182,7 @@ headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using
 | [0765](0765-office-documents-drawn-as-printed-in-their-own-fonts.md) | Office documents drawn as printed, in their own fonts | done |
 | [0766](0766-fields-and-settings-for-every-file.md) | Fields and settings for every file | done |
 | [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) | A notes workspace's .txt notes read as Markdown | done |
+| [0946](0946-file-names-in-the-titles-own-script.md) | File names in the title's own script | done |
 
 ## Reading and research
 
@@ -447,7 +448,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
 | [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
 | [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
-| [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done |
+| [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0930](0930-fewer-words-everywhere.md) | Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error | done |
 
 ## Rendering, export and publishing
@@ -536,7 +537,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0101](0101-syncing-any-workspace.md) | Syncing any workspace from the workspaces' menu | done; changed by [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md), [0377](0377-sync-with-nothing-to-press.md) |
 | [0115](0115-a-personal-backup.md) | The online copy is a personal backup | done; changed by [0382](0382-a-seat-keeps-its-persons-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
 | [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
-| [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done |
+| [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done |
 | [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) |
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |

@@ -1,0 +1,14 @@
+// Latin letters that are not a letter with accents (ə, ħ, ɛ, ʃ…), as ASCII: what any-ascii 0.3.3 wrote for each,
+// taken from it once, so that a Latin title names its file as it did when any-ascii wrote every script in Latin letters
+// (0158), without its tables for every other script (0946). Made by a script from any-ascii itself: each letter that
+// `slugify`'s lowercasing, its own few (ß, æ, ł…) and taking accents off leave outside ASCII, then what any-ascii gave
+// for it, lowercased; one letter and its ASCII to each part, the parts parted by tabs.
+const LETTERS = "·-\tÆae\tæae\tðd\tøo\tĦh\tħh\tĸq\tŋng\tœoe\tŧt\tƀb\tƃb\tƅ6\tƈc\tƌd\tƍz\tƎe\tƒf\tƕhw\tƙk\tƚl\tƛl\tƞn\tƣgh\tƥp\tƨ2\tƪsh\tƫt\tƭt\tƴy\tƶz\tƹ`\tƺzh\tƻdz\tƽ5\tƾts\tƿw\tǀc\tǁx\tǂqc\tǃq\tǝe\tǥg\tȝy\tȡd\tȢou\tȣou\tȥz\tȴl\tȵn\tȶt\tȷj\tȸdb\tȹqp\tȼc\tȿs\tɀz\tɂ'\tɇe\tɉj\tɋq\tɍr\tɏy\tɐa\tɑa\tɒa\tɓb\tɔo\tɕc\tɖd\tɗd\tɘe\təe\tɚer\tɛe\tɜe\tɝer\tɞo\tɟj\tɠg\tɡg\tɢg\tɣg\tɤu\tɥy\tɦh\tɧh\tɨi\tɩi\tɪi\tɫl\tɬl\tɭl\tɮlzh\tɯw\tɰw\tɱm\tɲn\tɳn\tɴn\tɵo\tɶoe\tɷu\tɸf\tɹr\tɺr\tɻr\tɼr\tɽr\tɾr\tɿi\tʀr\tʁr\tʂs\tʃsh\tʄj\tʅi\tʆsh\tʇt\tʈt\tʉu\tʊu\tʋv\tʌa\tʍw\tʎy\tʏy\tʐz\tʑz\tʒzh\tʓzh\tʔ'\tʕ`\tʖx\tʗq\tʘpc\tʙb\tʚoe\tʛg\tʜh\tʝj\tʞk\tʟl\tʠq\tʡ'\tʢ`\tʣdz\tʤdzh\tʥdz\tʦts\tʧtsh\tʨtc\tʩfng\tʪls\tʫlz\tʬww\tʭ]]\tʮy\tʯy\tʼ'\tʾ'\tː:\tˑ-\tᴀa\tᴁae\tᴂae\tᴃb\tᴄc\tᴅd\tᴆd\tᴇe\tᴈe\tᴉi\tᴊj\tᴋk\tᴌl\tᴍm\tᴎn\tᴏo\tᴐo\tᴑo\tᴒo\tᴓo\tᴔoe\tᴕou\tᴖo\tᴗo\tᴘp\tᴙr\tᴚr\tᴛt\tᴜu\tᴝu\tᴞu\tᴟw\tᴠv\tᴡw\tᴢz\tᴣzh\tᴤ`\tᴥ`\tᴯb\tᴻn\tᵎi\tᵫue\tᵬb\tᵭd\tᵮf\tᵯm\tᵰn\tᵱp\tᵲr\tᵳr\tᵴs\tᵵt\tᵶz\tᵷg\tᵹg\tᵺth\tᵻi\tᵼi\tᵽp\tᵾu\tᵿu\tᶀb\tᶁd\tᶂf\tᶃg\tᶄk\tᶅl\tᶆm\tᶇn\tᶈp\tᶉr\tᶊs\tᶋsh\tᶌv\tᶍx\tᶎz\tᶏa\tᶐa\tᶑd\tᶒe\tᶓe\tᶔe\tᶕe\tᶖi\tᶗo\tᶘsh\tᶙu\tᶚzh\tẜs.\tẝs.\tẟd\tỻll\tỽv\tỿy\tⅎf\tↀ(|)\tↁ|))\tↂ((|))\tↄc\tↅ6\tↆl\tↇ|)))\tↈ(((|)))\tⱡl\tⱥa\tⱦt\tⱨh\tⱪk\tⱬz\tⱱv\tⱳw\tⱴv\tⱶh\tⱷo\tⱸe\tⱹr\tⱺo\tⱻe\tꜣ'\tꜥ`\tꜧh\tꜩtz\tꜫ3\tꜭ4\tꜯ4,\tꜰf\tꜱs\tꜳaa\tꜵao\tꜷau\tꜹav\tꜻav\tꜽay\tꜿc.\tꝁk.\tꝃk.\tꝅk.\tꝇl\tꝉl.\tꝋo.\tꝍo\tꝏoo\tꝑp.\tꝓp.\tꝕp.\tꝗq.\tꝙq.\tꝛr\tꝝr.\tꝟv.\tꝡvy\tꝣz\tꝥth.\tꝧth.\tꝩv\tꝫ&\tꝭs.\tꝯ'\tꝱd.\tꝲl.\tꝳm.\tꝴn.\tꝵr.\tꝶr.\tꝷt.\tꝸs.\tꝺd\tꝼf\tꝿng\tꞁll\tꞃr\tꞅs\tꞇt\tꞌ'\tꞎl\tꞏ-\tꞑn\tꞓc\tꞔc\tꞕh\tꞗb\tꞙf\tꞛae\tꞝoe\tꞟue\tꞡg\tꞣk\tꞥn\tꞧr\tꞩs\tꞯq\tꞵb\tꞷo\tꞹu\tꞻa\tꞽi\tꞿu\tꟁo\tꟃw\tꟈd\tꟊs\tꟍs\t꟏\tꟑg\tꟓthth\tꟕww\tꟗs\tꟙs\tꟛl\tꟶh\tꟷi\tꟺw\tꟻf\tꟼp\tꟽm\tꟾi\tꟿm'\tꬰa\tꬱae\tꬲe\tꬳe\tꬴe\tꬵf\tꬶg\tꬷl\tꬸl\tꬹl\tꬺm\tꬻn\tꬼng\tꬽo\tꬾo\tꬿo\tꭀoe\tꭁoe\tꭂoe\tꭃoo\tꭄoo\tꭅr\tꭆr\tꭇr\tꭈrr\tꭉr\tꭊrr\tꭋr\tꭌr\tꭍsh\tꭎu\tꭏu\tꭐui\tꭑui\tꭒu\tꭓx\tꭔx\tꭕx\tꭖx\tꭗx\tꭘx\tꭙx\tꭚy\tꭠia\tꭡie\tꭢoe\tꭣuo\tꭤa\tꭦdz\tꭧts\tꭨr\t𐞀aa\t𝼀fng\t𝼁g\t𝼂g\t𝼃k\t𝼄l\t𝼅lzh\t𝼆y\t𝼇ng\t𝼈r\t𝼉t\t𝼊q\t𝼋qc\t𝼌qc\t𝼍t\t𝼎x\t𝼏q\t𝼐k\t𝼑l\t𝼒dzh\t𝼓l\t𝼔ng\t𝼕r\t𝼖r\t𝼗tsh\t𝼘zh\t𝼙dzh\t𝼚i\t𝼛o\t𝼜tsh\t𝼝c\t𝼞s\t𝼥d\t𝼦l\t𝼧n\t𝼨r\t𝼩s\t𝼪t";
+
+/** Each such letter's ASCII (some none, as any-ascii gave none). */
+export const LATIN_ASCII: ReadonlyMap<string, string> = new Map(
+  LETTERS.split('\t').map((part) => {
+    const letter = String.fromCodePoint(part.codePointAt(0)!);
+    return [letter, part.slice(letter.length)];
+  }),
+);

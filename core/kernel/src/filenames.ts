@@ -5,41 +5,55 @@
 //
 // - Lowercase, so two names never differ only in case (which case-insensitive
 //   file systems cannot hold, and git then sees as two files).
-// - ASCII letters and digits, words joined by hyphens: accents are dropped
-//   (é → e, ß → ss), since macOS and Linux store accented names differently
-//   (NFD and NFC) and git treats the two as different files; spaces and
-//   punctuation would need quoting in shells and URLs; underscores are special
-//   in LaTeX.
-// - At most 60 characters, cut at a word, well inside every system's limits
-//   (eCryptfs' 143 bytes; Windows' 260-character paths).
+// - Letters and digits of the title's own script, words joined by hyphens
+//   (0946): Война и мир → война-и-мир, 東京の潮 → 東京の潮, NFC, as the host
+//   compares names. Latin letters lose their accents (é → e, ß → ss), and the
+//   few that are no letter with an accent (ə, ħ) are written in ASCII, so a
+//   Latin title names its file in ASCII as before; spaces and punctuation
+//   would need quoting in shells and URLs; underscores are special in LaTeX.
+// - At most 60 characters and 120 bytes (UTF-8), cut at a word, well inside
+//   every system's limits (eCryptfs' 143 bytes; Windows' 260-character paths).
 // - Never a name Windows reserves (con, nul, com1, …), never starting with a
 //   dot (hidden) or a hyphen (read as an option).
 // - Unique in its folder whatever the extension (notes.md and notes.Rmd would
 //   both render to notes.html): a number is added, notes-2.
-// - Other scripts written in Latin letters first (any-ascii: Война и мир →
-//   voyna-i-mir, 東京 → dongjing; 0158), so a title in any script names its file.
 // - A title with no letters or digits at all (or only emoji) gets "untitled".
-import anyAscii from 'any-ascii';
 import { formatRelative, type Locale } from 'date-fns';
 import { enUS } from 'date-fns/locale/en-US';
+import { LATIN_ASCII } from './latin-ascii.js';
 
 const MAX = 60;
+const MAX_BYTES = 120;
 const RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/;
 const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', đ: 'd', ð: 'd', þ: 'th', ł: 'l', ı: 'i', ŋ: 'n', '&': ' and ' };
+const utf8 = new TextEncoder();
+const fits = (s: string) => s.length <= MAX && utf8.encode(s).length <= MAX_BYTES;
 
-/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study'. @since feature-kit 5.0 */
+/** The filename stem for a title: 'Tidal energy: a study' → 'tidal-energy-a-study', 'Война и мир' → 'война-и-мир'. @since feature-kit 5.0 */
 export function slugify(title: string): string {
   let s = title.toLowerCase().replace(/[ßæœøđðþłıŋ&]/g, (c) => SPECIAL[c] ?? c);
-  // Accents off Latin letters; other scripts' marks kept for any-ascii, whose letters they may be part of (й → y).
-  s = s.normalize('NFKD').replace(/(\p{Script=Latin})[̀-ͯ]+/gu, '$1');
-  // What is left of other scripts, in Latin letters (lowercased again: Chinese comes capitalised by syllable); emoji
-  // dropped, which it would name (:grinning:).
-  if (/[^\x00-\x7f]/.test(s)) s = anyAscii(s.normalize('NFC').replace(/\p{Extended_Pictographic}/gu, ' ')).toLowerCase();
-  // Apostrophes join a word (don't → dont); anything else that is not a letter or digit separates.
-  s = s.replace(/['’]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  if (s.length > MAX) {
-    const cut = s.slice(0, MAX + 1);
-    s = cut.includes('-') ? cut.slice(0, cut.lastIndexOf('-')) : s.slice(0, MAX);
+  // Accents off Latin letters, and the Latin letters left outside ASCII in it (0946); other scripts' marks kept, being
+  // part of their letters (й, हिन्दी's vowel signs, が's voicing), and the whole put back together (NFC), lowercased again
+  // for what taking it apart gave (™ → TM).
+  s = s.normalize('NFKD').replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, '$1');
+  s = s.replace(/[^\x00-\x7f]/gu, (c) => LATIN_ASCII.get(c) ?? c).normalize('NFC').toLowerCase();
+  // Emoji dropped; apostrophes join a word (don't → dont); anything else that is not a letter, a mark or a digit
+  // separates, and a mark with no letter before it goes.
+  s = s.replace(/\p{Extended_Pictographic}/gu, ' ').replace(/['’]/g, '');
+  s = s.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/(^|-)\p{M}+/gu, '$1').replace(/^-+|-+$/g, '');
+  if (!fits(s)) {
+    let cut = '';
+    for (const word of s.split('-')) {
+      const longer = cut ? `${cut}-${word}` : word;
+      if (!fits(longer)) break;
+      cut = longer;
+    }
+    // A first word too long alone: cut inside it.
+    if (!cut) for (const c of s) {
+      if (!fits(cut + c)) break;
+      cut += c;
+    }
+    s = cut;
   }
   if (!s) s = 'untitled';
   if (RESERVED.test(s)) s += '-doc';

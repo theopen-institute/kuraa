@@ -109,6 +109,12 @@ export class NodeMembership {
    */
   private historyAwaited: { came: () => void; most: NodeJS.Timeout; quiet: NodeJS.Timeout | null; spaces: Set<string> } | null = null;
 
+  /** Whether this device holds the workspace yet: not while it joins or copies it, nor waits for its history (historyAwaited). */
+  holdsWorkspace(): boolean {
+    const o = this.ctx.options();
+    return !o.joining && !o.copying && !this.historyAwaited;
+  }
+
   constructor(private readonly ctx: MembershipContext) {
     const o = () => ctx.options();
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
@@ -124,7 +130,7 @@ export class NodeMembership {
       revokedFile: () => o().revokedFile,
       keys: () => o().keys,
       branchTips: () => branchTips(o().git),
-      holdsWorkspace: () => !o().joining && !o().copying && !this.historyAwaited,
+      holdsWorkspace: () => this.holdsWorkspace(),
       unsealed: () => !!o().unsealed,
       sealedRefs: () => !!o().sealedRefs,
     });

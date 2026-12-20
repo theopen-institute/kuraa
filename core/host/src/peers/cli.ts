@@ -28,7 +28,7 @@ import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { ANOTHER_COPY_HERE, Identity } from './identity.js';
 import { decodeLink, type LinkHints } from './invite.js';
-import { branchTips } from './tips.js';
+import { cutoffHere } from './spaceCutoffs.js';
 import { readFile } from 'node:fs/promises';
 import { joinWorkspace } from './join.js';
 import { useDht } from './dht.js';
@@ -275,9 +275,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
       const who = await personNamed(id, arg);
-      const tips = await branchTips(git);
-      // Their devices are out with them (0072); they knew the workspace's secret: the removal carries a new one (0916).
-      await id.adminOp({ t: 'revoke', group: WORKSPACE, who, cutoff: tips }, key);
+      // Their devices are out with them (0072); they knew the workspace's secret: the removal carries a new one (0916). In
+      // the spaces they read that this copy holds nothing of, their readers say what still counts (0959).
+      await id.adminOp({ t: 'revoke', group: WORKSPACE, who, ...(await cutoffHere(git, await id.policy(), who)) }, key);
       return say(`Took ${arg} out of this workspace, with their devices. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-device': {
@@ -295,9 +295,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const target = await id.signingKeyOf(m.key);
       if (!target) throw new Error(`${m.name} has said no key it signs with`);
       if (target === key.publicKey.toString('hex')) throw new Error(ANOTHER_COPY_HERE);
-      const tips = await branchTips(git);
       // It knew the workspace's secret: the drop carries a new one (0050, 0916), so it can no longer find the others.
-      await id.dropKey(target, tips, key);
+      await id.dropKey(target, await cutoffHere(git, await id.policy(), await id.personOfKey(target)), key);
       return say(`Removed ${m.name}, for good: it keeps its copy, but no longer syncs with this workspace, and can no longer find its devices. Other devices learn of it when they next meet this one.`);
     }
     case 'person': {

@@ -6,7 +6,8 @@ import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type Me
 import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { policyInOrder } from '../src/peers/who.js';
+import { identitiesOf, policyInOrder, whoOf } from '../src/peers/who.js';
+import { PolicyMaking, type PolicyMakingContext } from '../src/peers/policyMaking.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -94,6 +95,21 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(has([])).toBe(false);
     // A statement of that number by another identity for the key: no one's.
     expect(has([statement(ada, boKey, 7)])).toBe(false);
+  });
+
+  it('an operation made here names a statement judging reads: none by a key never its person’s (0939, 0.35.2)', async () => {
+    // Bo's statement for his key, and one naming him for it with a higher number, by a key never his identity's (only
+    // whoever holds his device's key could make it): the operation names his own, which judging counts it by.
+    const stranger = crypto.keyPair();
+    const statement = (by: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(boKey), person: bo.id, personKey: hex(by), name: 'Bo', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
+    const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
+    const list = [...known.filter((r) => !(r.kind === 'vouch' && r.subject === hex(boKey))), statement(bo.key, 3), statement(stranger, 8), record(genesis), record(admin)];
+    const making = new PolicyMaking({ records: async () => list, who: async (l: MemberRecord[]) => whoOf(l, identitiesOf(l)), identities: identitiesOf } as unknown as PolicyMakingContext);
+    const by = await making.statementFor(hex(boKey));
+    expect(by).toEqual({ person: bo.id, n: 3 });
+    const op = makeOp(WS, member(cy), [admin.id], boKey, by);
+    expect(policyInOrder([...list, record(op)], WS, genesis.id).groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
   });
 
   it('counts a key only by a statement for it as a device (0702)', () => {

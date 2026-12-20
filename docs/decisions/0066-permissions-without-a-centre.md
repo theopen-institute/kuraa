@@ -7,7 +7,7 @@ replaces: [0038]
 # 0066 · Who may read and change what, without a centre
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md) and [0110](0110-the-owner-reads-everything.md).
+> Changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md) and [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* trustees, server escrow, verifiers with their attestations (email checks), and inviting by email are gone, removed entirely; an identity is recovered with its recovery key alone. Changes made at the same time are settled by what gives less (not by rank, 0072), and each such clash is shown. A workspace from before is founded again.
@@ -158,7 +158,8 @@ building on old commits and naming an old policy. 0035 counted a revocation "fro
 takes it", which differs by device; a cutoff is the same everywhere.
 
 For spaces the remover cannot read, the first member of each to see the removal signs a cutoff for
-it; several at once count as the union of their heads. *(To settle when built.)*
+it; several at once count as the union of their heads. *(Built in [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md): the removal says which spaces it leaves
+to their readers, and the removed person's work there waits for one of their cutoffs.)*
 
 The cost: the removed person's edits in flight are dropped. Anyone who may write there can take
 them up as a suggestion.
@@ -336,7 +337,7 @@ differ by person, and how usable plain git is with only the public layer.
 
 ## Open
 
-- Cutoffs for spaces the remover cannot read (above).
+- Cutoffs for spaces the remover cannot read (above). *Done in [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).*
 - How audiences are named and shown, and whether "Only you" files are a space per person. *Settled by [0687](0687-new-private-file.md).*
 - Whether people working outside the app accept seeing only the public layer, or Kuraa should offer
   a command that shows all a person's spaces to plain git.
@@ -504,8 +505,8 @@ differ by person, and how usable plain git is with only the public layer.
   side's version, is no change of its own. A merge that took a live room's text (which no other
   device can make again) is signed by the device that made it, and so judged as its person's. A
   merge by another version of merging is checked only for what it holds that neither parent did.
-- **Not yet:** cutoffs for spaces the remover cannot read (step 5: the first member of each to see
-  the removal is to sign one).
+- **Cutoffs for spaces the remover cannot read** (step 5): the first member of each to see the
+  removal signs one. *Built in [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md).*
 
 ### 5 · Who reads what: spaces (`spaces.ts`)
 

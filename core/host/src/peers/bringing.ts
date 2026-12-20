@@ -18,7 +18,7 @@ import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';
 import { isHexKey } from './shapes.js';
-import { PolicyWaiting, type PolicyWait } from './policyWaiting.js';
+import { POLICY_WAIT_MS, PolicyWaiting, type PolicyWait } from './policyWaiting.js';
 import { decodeLink } from './invite.js';
 import { awaitingHistory } from '../base/historyAwaited.js';
 import { policyEntry, type MemberRecord } from './records.js';
@@ -144,7 +144,7 @@ export class Bringing {
     const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
-    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p) });
+    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
@@ -159,6 +159,28 @@ export class Bringing {
       return true;
     }
     return Date.now() - since < PERSON_WAIT_MS;
+  }
+
+  /** Since when work in a space has waited for its readers' cutoff, by `<person or key>/<space>` (0959). */
+  private readonly cutoffWaitedFor = new Map<string, number>();
+
+  /**
+   * Whether to wait still for a reader's cutoff of a space a removal left open before judging what the removed person
+   * did there (0959): an hour at most, as for policy operations (POLICY_WAIT_MS); then judged by what is here, refused.
+   * A device that holds the space says the cutoff itself as it takes the removal in, so only one bringing it waits.
+   */
+  private waitForCutoff(wait: string): boolean {
+    const since = this.cutoffWaitedFor.get(wait);
+    if (since === undefined) {
+      this.cutoffWaitedFor.set(wait, Date.now());
+      if (this.cutoffWaitedFor.size > 1000) this.cutoffWaitedFor.delete(this.cutoffWaitedFor.keys().next().value!);
+      return true;
+    }
+    if (Date.now() - since < POLICY_WAIT_MS) return true;
+    // Said once (-Infinity: given up on).
+    if (since !== -Infinity) this.host.log(`peers: work in a space has waited an hour for its readers to say what of someone removed still counts there: judged by what is here`);
+    this.cutoffWaitedFor.set(wait, -Infinity);
+    return false;
   }
 
   /**

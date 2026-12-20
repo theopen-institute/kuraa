@@ -320,7 +320,8 @@ export class Members {
     // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
     if (o.secret === false && target) this.node.identity.retire(target);
     const revoked = await this.revokeOwn(key);
-    if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
+    // With the commits this device has, and the spaces of the key's person's it holds nothing of left to their readers (0959).
+    if (!revoked && target) await this.node.identity.dropKey(target, await this.node.cutoffFor(await this.node.identity.personOfKey(target)), await this.node.signingKeyNow());
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
     // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
     await this.closeLinks(o.closeLinks ? {} : { joinedBy: (signer) => signer === target });
@@ -372,7 +373,8 @@ export class Members {
     if (!policy.isServer(key) && !(o.forGood && was)) throw new Error('No such server in this workspace');
     if (!policy.isOwner(me)) throw new NotAllowed('Only the workspace’s owner removes a server');
     const devices = (await this.node.identity.servers()).find((s) => s.key === key)?.devices.map((d) => d.key) ?? [];
-    if (o.forGood) await this.node.identity.dropKey(key, await this.node.branchTips(), await this.node.signingKeyNow());
+    // Nothing a server signs counts (0099): no space left to its readers.
+    if (o.forGood) await this.node.identity.dropKey(key, { cutoff: await this.node.branchTips() }, await this.node.signingKeyNow());
     else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, cutoff: await this.node.branchTips() });
     // Links for a server this device made and not yet used: unlinked, so the server does not come back by one (the
     // owner makes a new one to invite it back).
@@ -499,8 +501,9 @@ export class Members {
    * the link for anyone they joined by closed (0659); with `closeLinks`, every link still open (0676).
    */
   async removePerson(person: string, o: { closeLinks?: boolean } = {}): Promise<void> {
-    // With the commits this device has: what they made among them still counts, and nothing else (their cutoff).
-    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, cutoff: await this.node.branchTips() });
+    // With the commits this device has: what they made among them still counts, and nothing else (their cutoff); in the
+    // spaces they read that this device holds nothing of, what their readers say (0959).
+    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, ...(await this.node.cutoffFor(person)) });
     // Taken out by another (0659): the links for anyone they joined by closed, so they do not come back by one, nor as
     // someone new; every link still open, where asked (0676). One leaving keeps theirs, for whoever else they shared it with.
     const me = (await this.node.me())?.id;
@@ -648,7 +651,7 @@ export class Members {
   async redo(op: string): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
-      await this.node.identity.redo(op, await this.node.signingKeyNow(), await this.node.branchTips());
+      await this.node.identity.redo(op, await this.node.signingKeyNow(), (who) => this.node.cutoffFor(who));
     } catch (e) {
       throw await this.notAllowed(e);
     }
@@ -863,7 +866,7 @@ export class Members {
     if (!me) throw new NotAllowed('This computer has no identity');
     // Closed by the caller once what it said is held (Peers.reachedSince), not by what it takes meanwhile.
     this.node.leaving();
-    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, cutoff: await this.node.branchTips() });
+    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, ...(await this.node.cutoffFor(me)) });
   }
 
   /** This copy's old policy let go of, to go on in the workspace founded again under `genesis` (0688). */

@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
-import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { edSigner } from '../src/peers/keyKinds.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
@@ -109,6 +110,44 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
       const p = policyOf(movingOrder(held, WS), WS);
       expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
       expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
+    });
+
+    // 0801: a thief holding her identity's key moves it, leaving her laptop out; her recovery takes it back, keeping the
+    // laptop. The laptop was never left behind (kel.ts, vouchCounts), and she never revokes it: the thief's move and the
+    // recovery go last only for a key the recovery itself leaves behind, not for good (0.35.2).
+    describe('a thief’s move undone by a recovery keeping her laptop', () => {
+      const stolen = crypto.keyPair();
+      const thiefs = device();
+      const by = (e: KeyEvent, d: Device) => signRecord({ kind: 'key-event', workspace: WS, subject: her.id, event: e }, d.device);
+      const moved = async (keep: string[]) => {
+        const mov = await move([icp], edSigner(firstKey), edSigner(stolen), keep);
+        const back = rotate([icp, mov], recovery, crypto.keyPair(), [hex(laptop.signing)]);
+        return { mov: by(mov, thiefs), back: by(back, fresh), asThief: { ...her, key: stolen, events: [icp, mov] }, asNow: { ...her, key: recovery, events: [icp, mov, back] } };
+      };
+
+      it('leaves nothing behind where the thief stated no device: no change of hers goes last', async () => {
+        const h = founded([[member(bo.id), laptop]]);
+        const t = await moved([]);
+        const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), t.mov, t.back, ...h.records];
+        const order = movingOrder(held, WS);
+        expect(order.indexOf(t.back)).toBeLessThan(order.indexOf(h.records[0]!));
+        expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+      });
+
+      it('places her changes after what her revocation of the thief’s device had seen, the laptop needing none', async () => {
+        const h = founded([[member(bo.id), thiefs], [member(carol.id), thiefs]]);
+        const t = await moved([]);
+        const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(thiefs.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(thiefs.signing)), recovery, 'identity'), policyHeads: [h.ops[1]!.id] }, fresh.device);
+        const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), t.mov, signs(thiefs), vouch(thiefs, t.asThief, 'Ada'), t.back, revoked, ...h.records];
+        const order = movingOrder(held, WS);
+        const at = (r: MemberRecord) => order.findIndex((x) => recordKey(x) === recordKey(r));
+        expect(at(t.mov)).toBe(at(h.records[1]!) + 1);
+        expect(at(t.back)).toBe(at(h.records[1]!) + 2);
+        expect(at(t.back)).toBeLessThan(at(h.records[2]!));
+        const p = policyOf(order, WS);
+        expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+        expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
+      });
     });
   });
 

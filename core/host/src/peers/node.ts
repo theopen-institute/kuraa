@@ -23,6 +23,7 @@ import { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { branchTips } from './tips.js';
+import { cutoffHere, cutoffsToSay, heldSpaces } from './spaceCutoffs.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
@@ -329,6 +330,7 @@ export class PeerNode {
       dial: (key) => this.dial(key),
       letGo: (link) => this.membership.letGo(link),
       secretChanged: () => this.secretChanged(),
+      sayCutoffs: () => this.sayCutoffs(),
       lost: (r) => this.events.lost?.(r),
       readersChanged: () => this.history.readersChanged(),
       keyEvents: async () => {
@@ -785,6 +787,25 @@ export class PeerNode {
   /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
   branchTips(): Promise<string[]> {
     return branchTips(this.o.git);
+  }
+
+  /** A removal's cutoff made here (0066, 0959): the commits this device has, and the spaces of `person`'s it holds nothing of. */
+  async cutoffFor(person: string | null): Promise<{ cutoff: string[]; open?: string[] }> {
+    return cutoffHere(this.o.git, (await this.policy()).policy, person);
+  }
+
+  /**
+   * Say the cutoff of each space a removal left to its readers (0959) that this device holds and its person reads, where
+   * no reader has yet: its tips here. Not while it does not hold the workspace yet (joining, copying), as for revocations.
+   */
+  private async sayCutoffs(): Promise<void> {
+    if (this.closing || !this.membership.holdsWorkspace()) return;
+    const { policy, me } = await this.policy();
+    const say = cutoffsToSay(policy, me, await heldSpaces(this.o.git));
+    if (!say.length) return;
+    const key = await this.signingKeyNow();
+    for (const c of say) await this.identity.makePolicy({ t: 'cutoff', ...c }, key);
+    this.o.log(`peers: said what still counts of someone removed in ${say.length === 1 ? 'a space' : `${say.length} spaces`} they read`);
   }
 
   /** This computer's person's key, if it keeps one (self.ts, person). */

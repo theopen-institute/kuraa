@@ -257,7 +257,8 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
   }
   for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
     const had = out.get(key);
-    out.set(key, { person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
+    // A dropped key's spaces left to their readers (0959) kept beside.
+    out.set(key, { ...had, person: rs[0]!.person!, commits: together(had?.commits, ...rs.map((r) => r.heads)), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
   }
   // Left behind when its identity was recovered, and not revoked yet (0830): its person's past word, all of it, until a
   // device of theirs says a cutoff (self.ts, droppedKeys). Not among them before, its commits were no one's meanwhile,

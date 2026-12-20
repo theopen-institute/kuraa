@@ -3,7 +3,7 @@
 // yet. Pure: the same records give every device the same order, and the same policy from it (who.ts, policyInOrder).
 import { claimants, identitiesOf, personOfKey, policyInOrder, revocationsCounting, standing, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
-import type { IdentityState } from './kel.js';
+import { eventHash, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { linearOrder } from './judging.js';
 import { MOST_PLACED, claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
@@ -266,8 +266,12 @@ function signingKeyOf(records: readonly MemberRecord[]): (device: string) => str
 export const movingOrder = (records: readonly MemberRecord[], workspace: string): MemberRecord[] => recordOrder(records, workspace, null).order;
 
 /**
- * Of each identity's changes on record, those from the first that leaves keys behind (its `keep` lacks a key a key of the
- * identity's before it vouched for: a recovery, 0702; a move listing fewer), with the keys they leave behind (movingOrder).
+ * Of each identity's changes on record, those from the first that leaves keys behind for good, with the keys they leave
+ * behind (movingOrder). A key is left behind where no statement of it counts by the log so far (kel.ts, vouchCounts:
+ * a recovery, 0702; a move listing fewer) and none counts again further on: a thief's move that a later recovery undid,
+ * keeping the key (0801), leaves nothing behind, as its person never revokes a key that is still theirs, and the
+ * changes would go last for good. The changes from where a key stopped that one of them gives back go with them, so
+ * its word does not stop in the order where its identity's log gave it back (who.ts, policyInOrder).
  */
 function leavingBehind(mine: MemberRecord[]): Map<string, { changes: MemberRecord[]; keys: Set<string> }> {
   const events = new Map<string, MemberRecord[]>();
@@ -276,18 +280,49 @@ function leavingBehind(mine: MemberRecord[]): Map<string, { changes: MemberRecor
   for (const [person, rs] of events) {
     const seq = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
     const log = [...rs].sort((a, b) => seq(a) - seq(b));
-    const vouches = mine.filter((r) => r.kind === 'vouch' && r.person === person);
-    const keys = new Set<string>();
-    let from = -1;
-    for (let i = 0; i < log.length; i++) {
-      const e = log[i]!.event!;
-      if (e.t === 'icp') continue;
-      const earlier = new Set(log.slice(0, i).map((r) => r.event!.key));
-      for (const v of vouches) if (earlier.has(v.personKey!) && !e.keep.includes(v.subject)) keys.add(v.subject);
-      if (keys.size && from < 0) from = i;
+    // The log as far as each of its events, as vouchCounts reads one: an event once, however many records hold it.
+    const upTo: IdentityState[] = [];
+    const seen = new Set<string>();
+    const so: KeyEvent[] = [];
+    for (const r of log) {
+      const h = eventHash(r.event!);
+      if (!seen.has(h)) so.push(r.event!);
+      seen.add(h);
+      upTo.push({ id: person, events: [...so], current: so.at(-1)!.key, disputed: false });
     }
-    if (from >= 0) out.set(person, { changes: log.slice(from), keys });
+    const signers = new Map<string, string[]>();
+    for (const r of mine) if (r.kind === 'vouch' && r.person === person) signers.set(r.subject, [...(signers.get(r.subject) ?? []), r.personKey!]);
+    const keys = new Set<string>();
+    // Each place a key's word stopped and the place it started again (who.ts, policyInOrder's marks).
+    const given: [number, number][] = [];
+    let from = log.length;
+    for (const [subject, by] of signers) {
+      let counted = false;
+      let stopped = -1;
+      for (let i = 0; i < log.length; i++) {
+        const now = by.some((k) => vouchCounts(upTo[i]!, k, subject));
+        if (counted && !now && stopped < 0) stopped = i;
+        else if (now && stopped >= 0) {
+          given.push([stopped, i]);
+          stopped = -1;
+        }
+        counted ||= now;
+      }
+      if (stopped < 0) continue;
+      keys.add(subject);
+      from = Math.min(from, stopped);
+    }
+    if (!keys.size) continue;
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const [stop, start] of given) {
+        if (stop < from && start >= from) {
+          from = stop;
+          moved = true;
+        }
+      }
+    }
+    out.set(person, { changes: log.slice(from), keys });
   }
   return out;
 }
-

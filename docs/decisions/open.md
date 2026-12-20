@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 299 not decided and 419 left for later, in 350 records.
+298 not decided and 419 left for later, in 349 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -17,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 94
-- [Identity, keys and permissions](#identity-keys-and-permissions): 87
+- [Identity, keys and permissions](#identity-keys-and-permissions): 86
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
@@ -1700,14 +1701,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Open](0066-permissions-without-a-centre.md#open)):
 
-- Cutoffs for spaces the remover cannot read (above).
 - Whether people working outside the app accept seeing only the public layer, or Kuraa should offer a command that shows all a person's spaces to plain git.
-
-### [0072](0072-ranks-devices-and-changes-not-kept.md) Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept
-
-*Later* ([Not yet](0072-ranks-devices-and-changes-not-kept.md#not-yet)):
-
-- Cutoffs for spaces the remover cannot read (0066).
 
 ### [0110](0110-the-owner-reads-everything.md) The owner, and the workspace's servers, read everything
 
@@ -1969,9 +1963,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The rest of weakness 1: one `wordOf(key)` for every place asking whether a key counts (the gate's personOf, the intake's judge, cutKeysOf, statementFor in policyMaking.ts, leavingBehind, droppedKeys), each moved to…
 - In a dispute, a key its person revoked earlier is neither in nor cut (whoOf's `once` reads no disputed identity), so its past word goes; reading it would also give it all its commits (cutKeysOf), so it waits for the…
-- leavingBehind (policyOrder.ts) counts a key left behind by a change's `keep` alone, where vouchCounts lets a later recovery keep it (0801): such a recovery's changes go last for good.
 - The genesis-from-start carry (0915) follows the start a device held when it ran; a start of a lower ID arriving later is never followed.
-- statementFor (policyMaking.ts) takes the highest number of any vouch naming the person, where judging reads only those by a key ever their identity's.
 - An admit whose statement has not come yet is judged as the bare key and refused (a clash), where it could wait.
 - passedOver in Health beside the clashes, and in policy-replay's comparison.
 
@@ -2035,6 +2027,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0958-links-to-private-files.md#not-decided)):
 
 - Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
+### [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md) Cutoffs for spaces the remover cannot read
+
+*Not decided* ([Not decided](0959-cutoffs-for-spaces-the-remover-cannot-read.md#not-decided)):
+
+- A space no reader held when the removal came (its only other reader added after, say): no cutoff for it comes, and after the wait the removed person's work there is refused, as before, so a new reader may not bring it.
+
+*Later* ([Later](0959-cutoffs-for-spaces-the-remover-cannot-read.md#later)):
+
+- A key revoked by its own person (`revoke-key` records, passed on by their devices with their tips): its heads cover only the spaces that device holds, as removals did.
+- A workspace founded again: carries each cutoff's heads (genesis `cutoffs`, `dropped`) with the readers' heads of the spaces folded in, and no wait: a space still waiting then is judged as before.
 
 ## Hosts, hubs and servers
 

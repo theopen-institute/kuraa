@@ -131,7 +131,7 @@ export interface ServerDevicesOptions {
   /** What the server is called, in server devices' device names (`On <name>`). */
   name: string;
   /** How server devices reach the network: as the server does (its DHT nodes, relays), on no local network. */
-  peers: Pick<PeerOptions, 'bootstrap' | 'relays'>;
+  peers: Pick<PeerOptions, 'bootstrap' | 'relays' | 'dialThisComputer'>;
   /** Where a person's passkeys are kept, where not in their server device's folder (0713: an account's), or null. */
   passkeysOf?: (person: string) => Promise<PasskeyStore | null>;
   /**

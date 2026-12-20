@@ -243,7 +243,10 @@ access code, only what its commands ask: `join` (and how a join is going), `list
 `remove` and `new-key`. Members reach it on **5872**, TCP for their connections and UDP
 for its DHT node (`--peer-port`, `--dht-port` say otherwise; 0, any free port). `--public-address`
 tells them where, so devices on networks that block UDP reach it too; without it, it is reached as
-any device is. `server join` says how it goes, the copy included, however long it takes. The owner
+any device is. A device never dials an address that is its own computer's at another device's word (its loopback,
+or an address of its own: [0977](../decisions/0977-this-computer-not-dialled-at-another-devices-word.md)): a device
+on the same computer as the server finds it as it finds any device (the local network, the DHT), not at that
+address. `server join` says how it goes, the copy included, however long it takes. The owner
 takes it out from its view under **People** (**Remove from workspace…**), and may invite it back with a
 new link, which it joins as a new device of its own ([0933](../decisions/0933-a-server-taken-out-joins-again-as-a-new-device.md)); **Block this server's access…**, there too, shuts its key out for good (a server with a new
 key may join again). Either way, the server deletes its copy as soon as it hears. A server blocks

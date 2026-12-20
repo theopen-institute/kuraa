@@ -118,6 +118,18 @@ export interface NodeOptions extends DeviceFor {
   publicAddress?: string;
   /** Run this computer's DHT node on this port (dht.ts): with publicAddress, the members can start from it (a server). */
   dhtPort?: number;
+  /**
+   * Dial this computer's own addresses (its loopback, or an address of one of its interfaces) where another device's
+   * word names them: a member's TCP address, a server's DHT node (connections.ts, mayDialHint; 0977). Refused
+   * otherwise, so that no member can have this device reach what listens here. Tests, and a server and a device on one
+   * computer, set it.
+   */
+  dialThisComputer?: boolean;
+  /**
+   * `key@host:port`: addresses this computer named itself for a device (a server device's copy from the server it is
+   * on, 0170: copyFromDevice): dialled even where they are this computer's own (0977).
+   */
+  ownHints?: string[];
   /** false: never serve the public DHT (a node with a public address does after a while, by default). */
   serveDht?: boolean;
   /** A server's web side (0170: `https://<domain>`), where its pages published are (0268): said to the members. */

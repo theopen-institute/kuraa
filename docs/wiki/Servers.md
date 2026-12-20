@@ -44,7 +44,9 @@ and a server meant to stay on one version is run without `--auto-update`
 from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`
 makes a service that does not update itself: whoever runs it updates it, as below. Its
 service starts it again; the version before is kept. `kuraa update` takes the
-latest by hand, for the next start; `--version` says which runs. Run from the repository (`pnpm
+latest by hand, for the next start; `--version` says which runs. Whether or not it updates itself, an installed server
+looks for a newer release every six hours and tells its owner and admins in the app, where its owner can take it with
+**Update…** (below, [0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)). Run from the repository (`pnpm
 host`), a server does not update itself: `git pull`, `pnpm install` and `pnpm web:build`.
 
 ## A server in your workspaces
@@ -171,7 +173,11 @@ to its owner and its admins, each in a card of its own:
   [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
-- **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
+- **How it stands**: the release it runs, since when, its free disk; a newer release where one is out (also said on the
+  server's row in Your servers as *update available*), with **Update…** for its owner, which downloads it, checks it is
+  signed with the release key, and restarts the server to it where a service runs it (started by hand, it is ready for
+  its next start, and the panel says so); **Restart…** for its owner, where a service runs it, at any time
+  ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and each workspace it holds (devices connected,
   when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
   device to let it in, or taken out), with **Let go…** for its owner, as `server remove` there, its copy deleted: the
   server is still one of the workspace's members until the workspace's owner takes it out. A server holds a workspace
@@ -188,7 +194,7 @@ A setting is saved in `settings.json` in the server's folder and takes effect **
 says which are waiting in a banner at its top that stays in view as you scroll, with **Restart…** where a service runs it (it waits for a workspace it is
 copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
-the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
+the device keeping your identity, as making admins does; seeing them, the test mail, restarting and updating do not.
 
 **The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its

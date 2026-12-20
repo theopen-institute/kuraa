@@ -94,6 +94,14 @@ export class HubServers {
     await this.hub.call(HUB_SERVERS.restart, { params: { key } });
   }
 
+  /**
+   * The server updated to the latest release (0951), and restarted to it where its service starts it again: its owner's.
+   * Answered once it is downloaded and in place: the release (null: it runs the latest), and whether it restarts now.
+   */
+  updateYourServer(key: string): Promise<{ version: string | null; restarting: boolean }> {
+    return this.hub.call(HUB_SERVERS.update, { params: { key } });
+  }
+
   /** How the server stands (0638): for its owner and admins. */
   async yourServerAbout(key: string): Promise<YourServerAbout> {
     return (await this.hub.call(HUB_SERVERS.about, { params: { key } })).about;

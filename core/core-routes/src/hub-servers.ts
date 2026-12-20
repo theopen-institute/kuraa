@@ -66,6 +66,8 @@ export interface YourServerStatus {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say). */
   release?: string;
+  /** A newer release it could take (0951), as it last said; none from one that does not say. */
+  newer?: string;
   /** Where it takes reports (0936), as it last said; none where it takes none. */
   reports?: string;
 }
@@ -184,6 +186,12 @@ export interface YourServerAbout {
   service: boolean;
   disk: { free: number; total: number } | null;
   workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+  /** The latest release, where newer than the one it runs and one it could take (0951); none from a server before. */
+  newer?: string | null;
+  /** A release put in place and not yet run (0951): it runs once the server restarts. */
+  placed?: string | null;
+  /** Its owner may update it from the app (0951). */
+  canUpdate?: boolean;
 }
 
 
@@ -230,6 +238,8 @@ export const HUB_SERVERS = {
   testMail: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/test-mail', params: SERVER, body: wire<{ to: string }>(), reply: OK }),
   /** It restarted, where its service starts it again (0638): its owner's. */
   restart: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/restart', params: SERVER, reply: OK }),
+  /** Updated to the latest release (0951), and restarted to it where its service starts it again: its owner's. */
+  update: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/update', params: SERVER, reply: wire<{ version: string | null; restarting: boolean }>() }),
   /** How it stands (0638): for its owner and admins. */
   about: coreRoute({ method: 'GET', path: '/hub/api/servers/:key/about', params: SERVER, reply: wire<{ about: YourServerAbout }>() }),
   /** A workspace's copy let go of by it (0638): its owner's. */

@@ -885,6 +885,8 @@ button.device-tag:disabled { cursor: progress; }
 .device-dot.through { background: transparent; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .device-tag { font-size: var(--fs-11); padding: 0 var(--sp-5); border-radius: var(--r-3); background: var(--selected); color: var(--muted); }
 .device-tag.warn { background: var(--warn-soft); color: var(--warn); }
+/* Something to do, not wrong: a newer release for a server (0951). */
+.device-tag.accent { background: var(--accent-soft); color: var(--accent); }
 /* The start of an identity ID beside a name another person here has too (0292). */
 .device-tag.id-tag { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 .device-state { margin-left: auto; font-size: var(--fs-12); color: var(--muted); }

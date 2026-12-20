@@ -232,6 +232,59 @@ describe('server settings (0638)', () => {
     await expect.poll(() => restarted, { timeout: 5000 }).toBe(1);
   });
 
+  it('a newer release said to its owner and admins; taken by its owner, and restarted to where a service runs it (0951)', async () => {
+    const { checkIdentity, identityProof, newClaim } = await serverAdds();
+    const keys = await personKeys();
+    const owner = await keys.createPerson('Ada', join(tmp('ada'), 'person.json'));
+    const bob = await keys.createPerson('Bob', join(tmp('bob'), 'person.json'));
+    let restarted = 0;
+    let placed: string | null = null;
+    let cannot: string | null = null;
+    const releases = { newer: () => (placed ? null : '0.36.0'), placed: () => placed, cannot: () => cannot, update: async () => (placed = '0.36.0') };
+    const make = (name: string, restart?: () => void) => {
+      const data = tmp(name);
+      return new Paired({ data, signing: crypto.keyPair(), name, release: '0.35.0', join: async () => undefined, releases, settings: new ServerSettingsFile({ data, fixed: [], applied: {}, web: false, released: true, ...(restart ? { restart } : {}) }) });
+    };
+    const service = make('Shelf', () => restarted++);
+    const byHand = make('Desk');
+    const ask = (p: Paired, r: AddRequest, as: IdentitySigner) => {
+      const h = crypto.randomBytes(32);
+      return p.answer(r, checkIdentity(JSON.parse(JSON.stringify(identityProof(h, as))), h)!);
+    };
+    for (const p of [service, byHand]) {
+      await p.people.start();
+      const claim = newClaim();
+      await p.people.offerClaim(claim, 'person', Date.now() + 60_000);
+      await ask(p, { t: 'claim', claim }, owner);
+      const words = newClaim();
+      await p.people.offerClaim(words, 'admin', Date.now() + 60_000);
+      await ask(p, { t: 'claim', claim: words }, bob);
+    }
+    // Said with its people, to its owner and admins alike.
+    for (const who of [owner, bob]) expect(await ask(service, { t: 'people' }, who)).toMatchObject({ t: 'people', release: '0.35.0', newer: '0.36.0' });
+    // An admin does not update it.
+    expect(await ask(service, { t: 'update' }, bob)).toEqual({ t: 'refused', message: expect.stringMatching(/only the server’s owner/) });
+    // Built without the release key: refused, with why.
+    cannot = 'built without the release key';
+    expect(await ask(service, { t: 'update' }, owner)).toEqual({ t: 'refused', message: 'built without the release key' });
+    cannot = null;
+    // Its owner's: put in place, answered, then restarted to.
+    expect(await ask(service, { t: 'update' }, owner)).toEqual({ t: 'updated', version: '0.36.0', restarting: true, name: 'Shelf' });
+    expect(restarted).toBe(0);
+    await expect.poll(() => restarted, { timeout: 5000 }).toBe(1);
+    expect(await ask(service, { t: 'people' }, owner)).not.toHaveProperty('newer');
+    // Started by hand: put in place, for its next start, and not restarted.
+    expect(await ask(byHand, { t: 'update' }, owner)).toEqual({ t: 'updated', version: '0.36.0', restarting: false, name: 'Desk' });
+    // From the repository (no releases): said how it is updated instead.
+    const repo = new Paired({ data: tmp('repo'), signing: crypto.keyPair(), name: 'Repo', join: async () => undefined, settings: new ServerSettingsFile({ data: tmp('repo-data'), fixed: [], applied: {}, web: false, released: false }) });
+    await repo.people.start();
+    const claim = newClaim();
+    await repo.people.offerClaim(claim, 'person', Date.now() + 60_000);
+    await ask(repo, { t: 'claim', claim }, owner);
+    expect(await ask(repo, { t: 'update' }, owner)).toEqual({ t: 'refused', message: expect.stringMatching(/git pull/) });
+    expect(await ask(repo, { t: 'people' }, owner)).not.toHaveProperty('newer');
+  });
+
   it('started by hand: not restarted from the app; an older server without settings says to update it', async () => {
     const { checkIdentity, identityProof, newClaim } = await serverAdds();
     const owner = await (await personKeys()).createPerson('Ada', join(tmp('ada'), 'person.json'));

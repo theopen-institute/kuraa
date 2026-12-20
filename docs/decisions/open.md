@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 352 not decided and 468 left for later, in 381 records.
+351 not decided and 469 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -2190,7 +2191,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0052-the-server-updates-itself.md#not-done)):
 
-- Saying in the app: that a newer server is available, for servers not run with `--auto-update`.
 - A service for Windows (run it under whatever restarts it), and a container image.
 
 ### [0099](0099-servers.md) Servers: always-on devices with no person
@@ -2380,6 +2380,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0951-accounts-by-who-and-new-accounts.md#not-decided)):
 
 - A person's own way to refuse the emailed code, for someone careful: decided against for now, as it was what left people locked out; for later, if one asks.
+### [0951](0951-a-newer-server-said-and-taken-from-the-app.md) A newer server said, and taken, from the app
+
+*Later* ([Later](0951-a-newer-server-said-and-taken-from-the-app.md#later)):
+
+- Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
+- Release notes beside update available, as the desktop app's update shows them (0143).
 
 ## Components and the core
 

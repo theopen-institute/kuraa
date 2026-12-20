@@ -37,7 +37,7 @@ const props = defineProps<{ hub: HubApi; server: YourServer }>();
  * Restarted from here: `name`, with a new name waiting to take effect (0645), for the row to take it once it is back.
  * `unreached`: not reached as its settings were asked, said once by the view's dot and Check again, not here as well.
  */
-const emit = defineEmits<{ restarted: [name: boolean]; unreached: [why: string] }>();
+const emit = defineEmits<{ restarted: [name: boolean]; unreached: [why: string]; updated: [version: string] }>();
 
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
@@ -369,42 +369,108 @@ onBeforeUnmount(() => {
 const BACK_WITHIN_MS = 120_000;
 const ASK_EVERY_MS = 3_000;
 
-async function restart() {
+/**
+ * Restarted (0638), from the banner of what waits for a restart, or from How it stands (0951): said where it was pressed,
+ * as the other may be scrolled out of view.
+ */
+async function restart(where: Part = 'settings') {
   if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
   // What is being saved, saved first, to be in effect as it starts.
   await queued;
   const name = !!settings.value?.pending.includes('name');
   const startedBefore = about.value?.started;
-  error.value = null;
-  said.value = '';
-  saidIn.value = 'settings';
-  restartSaid.value = '';
-  busy.value = true;
+  begin(where);
   restarting.value = true;
   try {
     await props.hub.servers.restartYourServer(props.server.key);
     emit('restarted', name);
-    // Back once it says it started since: it answers for a moment before it stops, as it was.
-    const until = Date.now() + BACK_WITHIN_MS;
-    while (Date.now() < until) {
-      await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
-      if (gone) return;
-      const a = await props.hub.servers.yourServerAbout(props.server.key).catch(() => null);
-      if (!a || a.started === startedBefore) continue;
-      about.value = a;
-      const s = await props.hub.servers.yourServerSettings(props.server.key).catch(() => null);
-      if (s) fill(s);
-      if (s?.web) accounts.value = await props.hub.servers.yourServerAccounts(props.server.key).catch(() => accounts.value);
-      restartSaid.value = T.restarted(props.server.name);
-      return;
-    }
-    restartSaid.value = T.restartLate(props.server.name);
+    const back = await backAfter(startedBefore);
+    if (gone) return;
+    tellBack(back ? T.restarted(props.server.name) : T.restartLate(props.server.name), where);
   } catch (e) {
     error.value = e;
   } finally {
     busy.value = false;
     restarting.value = false;
   }
+}
+
+/** Updating (0951): the release being downloaded and put in place, until the server answers; then restarting, as above. */
+const updatingTo = ref<string | null>(null);
+
+/**
+ * Updated to the latest release (0951), its owner's: downloaded and put in place by the server, then restarted to where
+ * its service starts it again, and waited for as a restart is; by hand, said to be ready for its next start.
+ */
+async function update() {
+  const a = about.value;
+  if (!a?.newer) return;
+  if (!(await askConfirm(T.updateAsk(props.server.name, a.newer, a.service), T.updateButton))) return;
+  await queued;
+  const name = !!settings.value?.pending.includes('name');
+  begin('standing');
+  updatingTo.value = a.newer;
+  try {
+    const r = await props.hub.servers.updateYourServer(props.server.key);
+    updatingTo.value = null;
+    if (!r.version) {
+      said.value = T.updateLatest;
+      about.value = await props.hub.servers.yourServerAbout(props.server.key).catch(() => about.value);
+      return;
+    }
+    // By hand: in place, for its next start (How it stands says so).
+    if (!r.restarting) {
+      about.value = await props.hub.servers.yourServerAbout(props.server.key).catch(() => about.value);
+      return;
+    }
+    restarting.value = true;
+    emit('restarted', name);
+    const back = await backAfter(a.started);
+    if (gone) return;
+    if (back?.release) emit('updated', back.release);
+    tellBack(back ? T.updated(props.server.name, back.release ?? r.version) : T.restartLate(props.server.name), 'standing');
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+    restarting.value = false;
+    updatingTo.value = null;
+  }
+}
+
+/** Something begun in a part: what was said before cleared, and the view busy until it is done. */
+function begin(where: Part) {
+  error.value = null;
+  said.value = '';
+  saidIn.value = where;
+  restartSaid.value = '';
+  busy.value = true;
+}
+
+/** How a restart went, said where it was pressed: at the top of its settings, or under How it stands. */
+function tellBack(text: string, where: Part) {
+  if (where === 'settings') restartSaid.value = text;
+  else said.value = text;
+}
+
+/**
+ * Back once it says it started since `before`: it answers for a moment before it stops, as it was. Its settings, and its
+ * accounts, asked again then. Null where it is not back within the time given.
+ */
+async function backAfter(before: number | undefined): Promise<YourServerAbout | null> {
+  const until = Date.now() + BACK_WITHIN_MS;
+  while (Date.now() < until) {
+    await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
+    if (gone) return null;
+    const a = await props.hub.servers.yourServerAbout(props.server.key).catch(() => null);
+    if (!a || a.started === before) continue;
+    about.value = a;
+    const s = await props.hub.servers.yourServerSettings(props.server.key).catch(() => null);
+    if (s) fill(s);
+    if (s?.web) accounts.value = await props.hub.servers.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    return a;
+  }
+  return null;
 }
 
 async function leave(w: YourServerAbout['workspaces'][number]) {
@@ -496,10 +562,15 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
   <!-- Its settings, its people and how it stands (0638, 0642, 0698, 0699), each part a card under a heading (0722). -->
   <div class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
     <!-- Saved and waiting for a restart (0947): a banner at the top of the server's view, never scrolled out of it, with
-         Restart… where a service runs it. -->
-    <Teleport v-if="settings && (restarting || settings.pending.length)" to="#your-server-banner" defer>
+         Restart… where a service runs it. Updating (0951), said there too, as long as it takes. -->
+    <Teleport v-if="settings && (restarting || updatingTo || settings.pending.length)" to="#your-server-banner" defer>
       <div class="menu-actions your-server-actions" role="status" data-testid="your-server-restart-banner">
-        <template v-if="restarting">
+        <template v-if="updatingTo">
+          <button type="button" disabled data-testid="your-server-update-running">{{ T.updatingButton }}</button>
+          <span class="signing-out-bar" aria-hidden="true" />
+          <span class="muted" data-testid="your-server-updating">{{ T.updating(updatingTo) }}</span>
+        </template>
+        <template v-else-if="restarting">
           <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
           <span class="signing-out-bar" aria-hidden="true" />
           <span class="muted" data-testid="your-server-restarting">{{ T.restarting }}</span>
@@ -508,7 +579,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <span data-testid="your-server-settings-pending">
             {{ T.pending(keyNames(settings.pending)) }}<template v-if="owner && !settings.canRestart"> {{ T.restartByHand }}</template>
           </span>
-          <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+          <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart()">{{ T.restart }}</button>
         </template>
       </div>
     </Teleport>
@@ -829,6 +900,17 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           {{ T.running(about.release, ago(about.started), about.service) }}
           <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
         </p>
+        <!-- A newer release (0951), or one ready for its next start; Update… and Restart… for its owner, where they work. -->
+        <p v-if="about.placed" class="menu-facts" data-testid="your-server-placed">
+          {{ T.placed(about.placed) }}<template v-if="owner && !about.service"> {{ T.restartByHand }}</template>
+        </p>
+        <p v-else-if="about.newer" class="menu-facts" data-testid="your-server-newer">
+          {{ T.newer(about.newer) }}<template v-if="owner && !about.canUpdate"> {{ T.updateByHand }}</template>
+        </p>
+        <div v-if="owner && ((about.newer && about.canUpdate && !about.placed) || (about.service && !settings?.pending.length))" class="menu-actions">
+          <button v-if="about.newer && about.canUpdate && !about.placed" type="button" class="primary" :disabled="busy" data-testid="your-server-update" @click="update">{{ T.update }}</button>
+          <button v-if="about.service && !settings?.pending.length" type="button" :disabled="busy" data-testid="your-server-restart-now" @click="restart('standing')">{{ T.restart }}</button>
+        </div>
         <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
         <ul v-else class="your-server-workspaces">
           <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">

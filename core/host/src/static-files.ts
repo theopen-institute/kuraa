@@ -70,6 +70,21 @@ function encodingFor(req: IncomingMessage): 'br' | 'gzip' | null {
  */
 export const RENDER_PAGE_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
+/** The policy every file of the web client is sent with (0969), where what serves it gave it none of its own. */
+export const NOT_FRAMED_CSP = "frame-ancestors 'none'";
+
+/**
+ * No page of the web client is shown in another's frame (0969): a page of the same site (the same address at another
+ * port) would have it with the person's own storage, their access code and the app in it, and could lead their clicks.
+ * The page's own policy is a `<meta>`, where `frame-ancestors` counts for nothing, so it goes as a header; a policy
+ * already set (a server's sign-in pages, the render page's) is kept, and says the same. Nothing frames the app's page:
+ * the desktop and phone apps show it on its own, and it frames only what it makes itself (`blob:`, `srcdoc`).
+ */
+function notFramed(res: ServerResponse): void {
+  res.setHeader('x-frame-options', 'DENY');
+  if (!res.hasHeader('content-security-policy')) res.setHeader('content-security-policy', NOT_FRAMED_CSP);
+}
+
 /**
  * The built web client's files in a folder (sirv), index.html for any path that names no file and has no extension. Only
  * the files in the folder when it was listed are served (sirv's production mode), never one outside it, nor a
@@ -94,6 +109,7 @@ export class StaticFiles {
    * served (0402: whose page it is, on a device several people use).
    */
   serve(req: IncomingMessage, res: ServerResponse, head?: string): boolean {
+    notFramed(res);
     const root = this.root;
     if (!root) {
       res.writeHead(200, { 'content-type': 'text/plain' });

@@ -5,7 +5,7 @@
 // the desktop app does.
 //
 // And `window.kuraa`, the ShellBridge, as far as a phone has one: the host the page is shown from is the app's own, on
-// this phone (Host.swift loads its page with `?token=`), so the page knows it manages its host. Without it the page
+// this phone (Host.swift loads its page with `#token=`, in the fragment, which is never sent to the host, 0969), so the page knows it manages its host. Without it the page
 // took itself for a browser's, and Settings › You offered to point the phone's app at another host (the tester's
 // "Host" card), and the welcome did not ask the device's name (0332). Kept for the tab, so a reload keeps it.
 import type { ShellBridge, ShellConfig } from '@kuraa-writer/client';
@@ -22,7 +22,8 @@ const KEY = 'kuraa:shell-config';
 /** The app's own host's connection: the address the page is shown from and its access code, from the page's address. */
 function ownHost(): ShellConfig | null {
   const params = new URLSearchParams(location.search);
-  const token = params.get('token');
+  // In the fragment, as Host.swift and a person's page's address (personPageAddress) give it (0969).
+  const token = new URLSearchParams(location.hash.slice(1)).get('token');
   if (token && /^https?:$/.test(location.protocol)) {
     const workspace = params.get('w') ?? undefined;
     const config: ShellConfig = { hostUrl: location.origin, token, name: '', email: '', managesHost: true, ...(workspace ? { workspace } : {}) };

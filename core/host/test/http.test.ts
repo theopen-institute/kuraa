@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BODY_MAX, dispatch, localUrl, readBody, sameToken, send, type Route } from '../src/http-core.js';
 import { HttpError, NotAllowed } from '../src/base/errors.js';
-import { keptForGood, StaticFiles } from '../src/static-files.js';
+import { keptForGood, RENDER_PAGE_CSP, StaticFiles } from '../src/static-files.js';
 
 describe('sameToken', () => {
   it('matches only the same token', () => {
@@ -34,7 +34,7 @@ describe('localUrl', () => {
 describe('StaticFiles', () => {
   it('answers a path that does not decode with 400, not an error', () => {
     let status = 0;
-    const res = { writeHead: (s: number) => (status = s), end: () => undefined } as unknown as ServerResponse;
+    const res = { writeHead: (s: number) => (status = s), end: () => undefined, setHeader: () => undefined, hasHeader: () => false } as unknown as ServerResponse;
     expect(new StaticFiles('/nonexistent').serve({ url: '/%E0%A4%A', headers: {} } as IncomingMessage, res)).toBe(true);
     expect(status).toBe(400);
   });
@@ -82,6 +82,33 @@ describe('StaticFiles', () => {
     expect(js.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
     // A file that is not there is not a page.
     expect((await get('/assets/gone-123.js')).status).toBe(404);
+  });
+
+  // 0969 (security audit of 2026-12-20, CP-3): a page of another port on the same site could frame the app, logged in.
+  it('says no page of it is to be framed, keeping a policy already given', async () => {
+    const root = webClient();
+    writeFileSync(join(root, 'render.html'), '<!doctype html><title>Render</title>');
+    const get = await serving(root);
+    for (const path of ['/', '/w/abc/', '/index.html', '/assets/index-abc123.js']) {
+      const answer = await get(path);
+      expect(answer.headers.get('x-frame-options'), path).toBe('DENY');
+      expect(answer.headers.get('content-security-policy'), path).toBe("frame-ancestors 'none'");
+    }
+    expect((await get('/render.html')).headers.get('content-security-policy')).toBe(RENDER_PAGE_CSP);
+    // The page told whose it is (a hub's, 0402), and a policy of its own already set (a server's sign-in page): kept.
+    const page = new StaticFiles(root);
+    server?.close();
+    server = createServer((req, res) => {
+      if (req.url === '/signin') res.setHeader('content-security-policy', "default-src 'self'; frame-ancestors 'none'");
+      void page.serve(req, res, '<meta name="kuraa-person" content="ab12" />');
+    });
+    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+    const url = localUrl(server.address() as AddressInfo);
+    const headed = await fetch(`${url}/`);
+    expect(await headed.text()).toContain('kuraa-person');
+    expect(headed.headers.get('x-frame-options')).toBe('DENY');
+    expect(headed.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+    expect((await fetch(`${url}/signin`)).headers.get('content-security-policy')).toBe("default-src 'self'; frame-ancestors 'none'");
   });
 
   // 0911: to a browser elsewhere (a proxy on this computer saying so), compressed; to one on this computer, as it is.

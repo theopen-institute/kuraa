@@ -777,7 +777,7 @@ const { copyLink } = useExternalOpen({
 });
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
-const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
+const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved } = useSettingsWindow({ docMenu });
 // Your recovery key asked again as Settings closes, the window or the first-run dialog, where it may have been saved.
 watch(() => settingsOpen.value || editingSettings.value, (open, was) => {
   if (was && !open) askRecovery();
@@ -966,6 +966,9 @@ const appKeys = useAppKeys({
   updateWaiting,
   showReleaseNotes: (releases) => (releaseNotes.value = releases),
   openSettings: () => openSettings(),
+  // The servers you own among those an update is held for (0953): offered Update… in their view.
+  ownedServers: async (keys) => ((await hubApi.value?.servers.yourServers().catch(() => null)) ?? []).filter((s) => keys.includes(s.key) && s.role === 'owner').map((s) => ({ key: s.key, name: s.name })),
+  openYourServer,
   toggleHelp,
   newDocument: () => newDocument(),
   splitPane: (side) => splitPane(side),

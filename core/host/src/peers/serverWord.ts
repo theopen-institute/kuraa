@@ -86,19 +86,53 @@ export class ServerWord {
    * itself, and whose protocols do not meet the release's (0121). A server never heard
    * from since this release is not known, and not listed. Each by the server's name as People says it (0856, 0895), its
    * newest device's: not its remote's, which is the name its device had when this one first met it, and never follows
-   * it (0937).
+   * it (0937); and by the server's own key (its signing key), by which Your servers knows it (0953: Update… offered).
+   * A device that no longer speaks for its server (speaksForItsServer, 0953) is not listed: replaced, or long silent.
    */
-  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
+  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; server: string | null; name: string; release: string | null }[]> {
     const members = await this.ctx.identity.members();
     const servers = await this.ctx.identity.servers();
-    const out: { key: string; name: string; release: string | null }[] = [];
-    for (const [key, s] of Object.entries(this.ctx.hints().servers)) {
+    const hints = this.ctx.hints();
+    const serverOf = (key: string) => servers.find((v) => v.devices.some((d) => d.key === key)) ?? null;
+    const webs = new Map((await this.serverWebOrigins().catch(() => [])).map((w) => [w.device, w.web]));
+    // Every server device of the workspace still in it, as last heard here: what a device is weighed against.
+    const heard: ServerDeviceHeard[] = members
+      .filter((m) => !this.ctx.isOut(m.key) && this.ctx.isServerDevice(m.key))
+      .map((m) => ({ key: m.key, server: serverOf(m.key)?.key ?? null, web: webs.get(m.key) ?? null, heard: Math.max(hints.servers[m.key]?.at ?? 0, hints.seen[m.key] ?? 0) }));
+    const now = Date.now();
+    const out: { key: string; server: string | null; name: string; release: string | null }[] = [];
+    for (const [key, s] of Object.entries(hints.servers)) {
       const member = members.find((m) => m.key === key);
       if (!member || this.ctx.isOut(key) || !this.ctx.isServerDevice(key) || s.updatesItself) continue;
       if (protocolsMeet(release, { protocol: s.protocol, min: s.min })) continue;
-      const server = servers.find((v) => v.devices.some((d) => d.key === key));
-      out.push({ key, name: (server && serverNameOf(server.devices.map((d) => d.name))) || member.name, release: s.release });
+      const d = heard.find((h) => h.key === key);
+      if (d && !speaksForItsServer(d, heard, now)) continue;
+      const server = serverOf(key);
+      out.push({ key, server: server?.key ?? null, name: (server && serverNameOf(server.devices.map((d) => d.name))) || member.name, release: s.release });
     }
     return out;
   }
+}
+
+/** A server's device as last heard here (0953): its key, its server's (signing) key, the web side it said, when (ms). */
+export interface ServerDeviceHeard {
+  key: string;
+  server: string | null;
+  web: string | null;
+  heard: number;
+}
+
+/** A server device not heard from in this long no longer holds an update back (0953). */
+export const SERVER_SILENT_MS = 30 * 86_400_000;
+
+/**
+ * Whether a server's device still speaks for its server, so that an update leaving it behind is held for it (0953): not
+ * where another device of the same server (by the server's key, or the web side both said, for a server set up again
+ * with a new key) was heard from since, as its device now (a server runs one release at a time: the one heard last is
+ * what it runs); nor where it has not been heard from in 30 days.
+ */
+export function speaksForItsServer(d: ServerDeviceHeard, all: readonly ServerDeviceHeard[], now: number): boolean {
+  if (now - d.heard > SERVER_SILENT_MS) return false;
+  const same = (o: ServerDeviceHeard) => (d.server !== null && o.server === d.server) || (d.web !== null && o.web === d.web);
+  return !all.some((o) => o.key !== d.key && same(o) && o.heard > d.heard);
 }

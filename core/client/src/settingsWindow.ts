@@ -5,11 +5,11 @@ import { ref, shallowRef, type Ref } from 'vue';
 import type { LinkPlace, YouPart } from './appLinks.js';
 import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 
-/** Where in You it opens (0502: a link's), and a server's address for a browser's sign-in there. */
-export interface YouPlace {
-  open: YouPart;
-  server?: string;
-}
+/**
+ * Where in You it opens (0502: a link's), and a server's address for a browser's sign-in there; or one of your servers'
+ * own view, by its key (0953: from an update held for it).
+ */
+export type YouPlace = { open: YouPart; server?: string } | { open: 'your-server'; key: string };
 
 export interface SettingsWindowContext {
   /** The document's ⋯ menu, closed as Settings opens. */
@@ -46,6 +46,12 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
     if (place.section === 'you' && 'open' in place && place.open) settingsYouAt.value = { open: place.open, ...(place.server ? { server: place.server } : {}) };
     asked.value++;
   }
+  /** Settings › You at one of your servers' own view (0953), by its key: its Update… there (0951). */
+  function openYourServer(key: string) {
+    openSettings('you');
+    settingsYouAt.value = { open: 'your-server', key };
+    asked.value++;
+  }
   /** How many times a place was asked for: the window open already goes to each. */
   const asked = ref(0);
   /** The host's settings saved: it has reopened every workspace with them; the page starts again with them too. */
@@ -53,5 +59,5 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
     location.reload();
   }
 
-  return { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked: asked, openSettings, openSettingsAt, hostSettingsSaved };
+  return { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked: asked, openSettings, openSettingsAt, openYourServer, hostSettingsSaved };
 }

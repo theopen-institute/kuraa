@@ -1,4 +1,4 @@
-// Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md, 0947):
+// Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md, 0948):
 // with a passkey; the first time, made by the link the Kuraa app gives as it makes this server one of the person's
 // devices (0702), or by an account here. Accounts (0611, 0643): signed in to by their passkey, made once their address
 // is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their passkeys, and
@@ -109,7 +109,7 @@ function busy(b: HTMLButtonElement, err: HTMLElement, fn: () => Promise<void>): 
 
 const intoApp = () => location.replace(`/${location.search}`);
 
-// --- The first screen (0947) --------------------------------------------------
+// --- The first screen (0948) --------------------------------------------------
 //
 // Three situations, not two kinds of identity: this computer remembers me (Sign in, by any passkey of theirs here, a
 // server device's or an account's), it doesn't know me yet (a code by mail, or a link from the Kuraa app), and I'm new
@@ -160,7 +160,7 @@ function start(): void {
 }
 
 /**
- * This computer doesn't know them yet (0947): a new computer, a passkey lost or never made here. A code mailed to their
+ * This computer doesn't know them yet (0948): a new computer, a passkey lost or never made here. A code mailed to their
  * account's address, where the server keeps accounts; or a link from the Kuraa app, on the device with their identity.
  */
 function notKnown(): void {
@@ -559,7 +559,7 @@ function makeAccount(): void {
     about: domains?.length ? `Use an address at ${domains.join(' or ')}. We’ll mail a code to it.` : 'We’ll mail a code to your address.',
     back: start,
     then: async (p) => {
-      // An address with an account already (0947): signed in to it, as Sign in on this computer would.
+      // An address with an account already (0948): signed in to it, as Sign in on this computer would.
       if (p.account) return signedInByAccount(() => accountPasskeyMade<AccountSignedIn & AccountMore>(p.proof, null, { browser: true }));
       nameFor({
         heading,
@@ -619,7 +619,7 @@ function fromApp(): void {
 //
 // Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0643), and the
 // identity kept here vouches for the key of its person's server device, as for any device of theirs (0702); that passkey signs in
-// here from then on, under the first screen's Sign in (0947). No passkey on this device (or one lost): one made by the
+// here from then on, under the first screen's Sign in (0948). No passkey on this device (or one lost): one made by the
 // account's address, proved by a passcode. Not on a shared computer, where no passkey is made.
 
 function byAccountEmail(): void {

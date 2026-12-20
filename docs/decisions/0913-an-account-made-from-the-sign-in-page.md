@@ -6,7 +6,7 @@ changes: [0643]
 # 0913 · An account made from the sign-in page
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0947](0947-sign-in-by-situation.md).
+> Changed by [0948](0948-sign-in-by-situation.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18); built.** Looking at kuraa.theopen.institute's sign-in page, which keeps

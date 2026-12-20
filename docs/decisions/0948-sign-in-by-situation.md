@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0170, 0870, 0913, 0643]
 ---
-# 0947 · Signing in by the situation you're in, and no word passkey
+# 0948 · Signing in by the situation you're in, and no word passkey
 
 **Status: asked for by the owner (2026-12-20); built.** Looking at kuraa.theopen.institute's sign-in page: *"First time
 here doesn't really make sense unless somebody is completely new to the application … What exactly is the 'I have an

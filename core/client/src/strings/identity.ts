@@ -359,7 +359,7 @@ export const identityStrings = {
     movedOut: 'Your identity key is on this device now.',
     movedOutRecovery: 'Your identity key is on this device now. Save its new recovery key, below.',
     changeEmail: 'Change its address…',
-    /** Its passkeys (0947): said as the computers and phones that remember you, the word passkey left to the browser. */
+    /** Its passkeys (0948): said as the computers and phones that remember you, the word passkey left to the browser. */
     passkeys: 'Remembered on',
     passkeyMade: (made: string, used: string) => `added ${made}, last used ${used}`,
     passkeyNeverUsed: 'never',

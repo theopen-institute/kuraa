@@ -448,7 +448,7 @@ export class Web {
   }
 
   /**
-   * An account's passkey used under the first screen's Sign in (0947), where no server device's passkey signs in by it:
+   * An account's passkey used under the first screen's Sign in (0948), where no server device's passkey signs in by it:
    * the browser signed in by the account, as `/account/passkey/used` with `browser` does, and true; false where it is no
    * account's. Only with its person's fingerprint, face or PIN, as it lends the identity's key: used without, answered
    * `account`, for the page to ask for it again with them (`/account/passkey/use`).
@@ -898,7 +898,7 @@ export class Web {
       if (!asked?.signin || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
       const found = await this.o.serverDevices.findPasskey(r.id);
       // An account's passkey (0643) with no server device here yet: the account signs this browser in, which makes it
-      // (0947: one Sign in for both).
+      // (0948: one Sign in for both).
       if (!found && (await this.signedInAsAccount(req, res, asked.challenge, r, given, shared === true))) return;
       if (!found) return send(res, 403, { error: 'This computer doesn’t know you here yet' });
       const v = await verifyAuthenticationResponse({
@@ -915,7 +915,7 @@ export class Web {
       } catch (e) {
         if (!(e instanceof ServerDeviceLocked)) throw e;
         // An account's passkey that does not open the server device itself (one with no PRF, 0709, or one that has not signed a
-        // browser in since the server device was made, 0713): by the account, whose key opens it (0947).
+        // browser in since the server device was made, 0713): by the account, whose key opens it (0948).
         if (await this.signedInAsAccount(req, res, asked.challenge, r, given, shared === true)) return;
         return send(res, 403, { error: e.message, locked: true });
       }

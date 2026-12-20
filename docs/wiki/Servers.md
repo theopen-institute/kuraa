@@ -265,7 +265,7 @@ there as the server first starts). There is no password, and no sign-up but for 
 - someone with only a browser has an account on a server that keeps accounts (below), and signs in with **Sign in**,
   as everyone does: its passkey, and the identity the server keeps vouches for their server device's key; on a computer
   that has no passkey of theirs yet, **This computer doesn't know me yet** › **Email me a code**
-  ([0947](../decisions/0947-sign-in-by-situation.md)). A browser no longer
+  ([0948](../decisions/0948-sign-in-by-situation.md)). A browser no longer
   holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md)). Without one yet, **Make an
   account** makes it there, where the server's accounts are open to them (below,
   [0913](../decisions/0913-an-account-made-from-the-sign-in-page.md));
@@ -280,7 +280,7 @@ the server device's keys and credentials are sealed by their passkeys, each pass
 them, and the cookie of each session signed in by one; the server device starts only as they use it, and stopped, nothing of it
 is open on the server. A server run against its people (its code changed, or taken over while running) could keep
 what it opens as they sign in, and go on acting as them after: signing in to a server trusts it as far as a computer of
-yours, as the app says as a server is made one of your devices (the sign-in page no longer says it: [0947](../decisions/0947-sign-in-by-situation.md)). Changes to a workspace itself (who is in it, roles, rules, its owner) signed from a
+yours, as the app says as a server is made one of your devices (the sign-in page no longer says it: [0948](../decisions/0948-sign-in-by-situation.md)). Changes to a workspace itself (who is in it, roles, rules, its owner) signed from a
 server device are listed in the workspace's Health for its owner and admins, so that one not meant is seen and undone
 ([0870](../decisions/0870-a-server-you-sign-in-to-is-trusted-as-your-device.md)). It stops a quarter of an hour after its last page closes, unless work they started there is
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
@@ -366,7 +366,7 @@ with the passkey; the page names the act (removing a device, adding one, a new n
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
 which only that app can use; nobody is to be given that code.
 The app and the page say *passkey* nowhere but the browser's own dialog: a passkey is *a computer that remembers you*
-([0947](../decisions/0947-sign-in-by-situation.md)). Passkeys are listed in Settings › You (*Remembered on*, under the
+([0948](../decisions/0948-sign-in-by-situation.md)). Passkeys are listed in Settings › You (*Remembered on*, under the
 server keeping your identity), the same ones the server's page lists for your browsers there, where one is forgotten
 (never the last), and another added by **Remember another computer…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A

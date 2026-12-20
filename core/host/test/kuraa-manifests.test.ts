@@ -20,7 +20,7 @@ describe('Kuraa’s own manifests', () => {
   it('each keep to what the host asks of any component’s', () => {
     expect(kuraas.length).toBeGreaterThan(40);
     const wrong = kuraas.flatMap((pkg) => {
-      const problem = manifestProblem(pkg.kuraa, pkg.name);
+      const problem = manifestProblem(pkg.kuraa, true);
       return problem ? [`${pkg.name}: ${problem}`] : [];
     });
     expect(wrong).toEqual([]);

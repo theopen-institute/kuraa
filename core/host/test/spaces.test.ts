@@ -3,9 +3,9 @@
 // workspace, on a local DHT, its owner and one other person reading plans/.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
@@ -511,6 +511,36 @@ describe('a private file (0687)', () => {
     // Its maker's list has it, said to be theirs alone.
     const tree = (await (await api(h, '/api/tree')).json()) as { files: { path: string; readers?: string }[] };
     expect(tree.files.find((f) => f.path === 'diary.md')?.readers).toBe('Only you');
+  });
+
+  it('its edits kept as the host stopped, the file then deleted while no host ran, go into its space, never onto the workspace’s own branch (0823)', async () => {
+    const { h, dir, again } = await workspace([], { ...FAST, flushMs: 3_600_000, idleCommitMs: 3_600_000, maxCommitMs: 3_600_000 });
+    expect((await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n\nMonday.\n', private: true }) })).status).toBe(201);
+    const space = h.host.spaceOf('diary.md')!;
+    expect(space).not.toBeNull();
+    const c = await open(h, 'diary.md');
+    const journal = (h.host as unknown as { desk: { roomCache: { journal: { file(key: string): string } } } }).desk.roomCache.journal.file('main:diary.md');
+    c.write(pandocMarkdown.parse('# Diary\n\nMonday. A secret kept.\n').doc);
+    await until(() => existsSync(journal) && readFileSync(journal).includes('A secret kept'), 5_000, 'on the disk as it came');
+    // What a host killed now leaves: its journal, with the edit. Then the file deleted while no host ran, its deletion
+    // in its space already (as another device of its maker's commits it): no space has its path any more.
+    const kept = readFileSync(journal);
+    c.destroy();
+    const ref = h.host.spaces.refOf(space!)!;
+    const next = await again(() => {
+      mkdirSync(dirname(journal), { recursive: true });
+      writeFileSync(journal, kept);
+      rmSync(join(dir, 'diary.md'));
+      git(dir, 'update-ref', ref, git(dir, 'commit-tree', git(dir, 'mktree'), '-p', ref, '-m', 'Delete diary.md'));
+    });
+    expect(next.host.spaceOf('diary.md')).toBeNull();
+    await until(() => git(dir, 'ls-tree', '--name-only', ref).includes('diary.unsaved.md'), 15_000, 'the edits kept beside, in its space');
+    expect(git(dir, 'show', `${ref}:diary.unsaved.md`)).toContain('A secret kept');
+    expect(next.host.spaceOf('diary.unsaved.md')).toBe(space);
+    // Never on the workspace's own branch, whatever the watcher commits meanwhile.
+    await new Promise((r) => setTimeout(r, 2000));
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'diary.unsaved.md')).toBe('');
+    expect(git(dir, 'log', '-p', 'main')).not.toContain('A secret kept');
   });
 
   it('read by others than the owner, is left out of the owner’s list and listed in their permissions', async () => {

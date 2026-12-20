@@ -213,11 +213,11 @@ describe('what runs code', () => {
     // A page part's in its manifest (0474): the editor's emoji picker, KaTeX and franc, checked as any manifest is.
     const editor = standardManifests.find((m) => m.id === 'editor') as { acknowledges?: { name: string }[] };
     expect(editor.acknowledges?.map((a) => a.name)).toEqual(['emoji-picker-element', 'KaTeX', 'franc']);
-    expect(manifestProblem(editor, '@kuraa-writer/text-editor')).toBeNull();
+    expect(manifestProblem(editor, true)).toBeNull();
     // A format's in its manifest, given beside its type (0634): PDF.js, format-pdf's.
     const pdf = standardFormatManifests.find((m) => m.id === 'format-pdf') as { acknowledges?: { name: string }[] };
     expect(pdf.acknowledges?.map((a) => a.name)).toEqual(['PDF.js']);
-    for (const m of standardFormatManifests) expect(manifestProblem(m, `@kuraa-writer/${m.id}`), m.id).toBeNull();
+    for (const m of standardFormatManifests) expect(manifestProblem(m, true), m.id).toBeNull();
     const said ={ id: 'acme.pad', page: './page.js', brings: { features: ['acme.pad'] }, requires: { 'kuraa.page': '6.0' } };
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'https://example.org', about: 'Pads.', group: 'editing' }] }, null)).toBeNull();
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'ftp://example.org', about: 'Pads.', group: 'editing' }] }, null)).toMatch(/web address/);

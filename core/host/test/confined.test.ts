@@ -140,11 +140,14 @@ describe('a server device’s backup, kept from its server’s own git set-up (0
   it('takes from a server device an https address on the internet alone', () => {
     expect(serverDeviceAddressRefused('https://github.com/ada/notes.git')).toBeNull();
     expect(serverDeviceAddressRefused('https://gitlab.example.org:8443/ada/notes.git')).toBeNull();
+    expect(serverDeviceAddressRefused('https://github.com./ada/notes.git')).toBeNull();
     for (const no of [
       'git@github.com:ada/notes.git', 'ssh://git@github.com/ada/notes.git', '/srv/kuraa/server-devices/other/workspaces/notes', 'file:///etc', 'origin',
       'http://github.com/ada/notes.git', 'https://localhost/x.git', 'https://127.0.0.1/x.git', 'https://2130706433/x.git', 'https://0x7f.1/x.git',
       'https://10.1.2.3/x.git', 'https://172.20.0.1/x.git', 'https://192.168.1.10/x.git', 'https://169.254.169.254/latest', 'https://[::1]/x.git',
       'https://[fd00::1]/x.git', 'https://[::ffff:127.0.0.1]/x.git', 'https://git.local/x.git', 'https://metadata.google.internal/x',
+      // A name with its root's dot (security audit of 2026-12-20).
+      'https://localhost./x.git', 'https://git.localhost./x.git', 'https://metadata.google.internal./x', 'https://git.local./x.git',
     ]) expect(serverDeviceAddressRefused(no), no).not.toBeNull();
   });
 });

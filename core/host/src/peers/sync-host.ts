@@ -92,8 +92,8 @@ export interface SyncHost {
 
   /** Its runner, where it runs anything (0368). */
   readonly runner?: SyncRunner;
-  /** Run a chunk for another device (0368). */
-  runFor(asker: Asker, run: WorkRun): Promise<WorkAnswer>;
+  /** Run a chunk for another device (0368); in part, any piece of a chunk only where `anyPart`, else whole lines. */
+  runFor(asker: Asker, run: WorkRun, anyPart?: boolean): Promise<WorkAnswer>;
   /** Render a file for another device (0368). */
   renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer>;
 }

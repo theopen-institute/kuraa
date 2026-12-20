@@ -34,8 +34,10 @@ export interface HubPassPort {
   readonly renderPage: RenderPage | null;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
-  /** Why a workspace on the list is not open. */
+  /** Why a workspace on the list is not open: in full to the hub's owner, else its kind alone (errorKindOf). */
   error(id: string): string | undefined;
+  /** The same, its kind alone, for a request without the access code. */
+  errorKind(id: string): string | undefined;
   /** The workspaces on its list. */
   entries(): Entry[];
   /** A workspace's host that answers what is read from disk while it opens (EARLY): told the hub so as it opened. */
@@ -61,7 +63,9 @@ export class HubPass {
     const h = this.p.hosts.get(id);
     // A path that is no URL's ('//', '//['): handed on as it is, for its host to answer 400 (nothing thrown here).
     const asked = URL.canParse(path, 'http://hub') ? new URL(path, 'http://hub') : null;
-    if (req.method === 'GET' && asked?.pathname === '/api/tree' && asked.searchParams.get('shown') === '1') this.p.shown(id);
+    // Noted only for whoever may ask (the token checked here first, as the host checks it): a request anyone can make
+    // (a web page's <img src>) neither writes the note nor gives a workspace its turn.
+    if (req.method === 'GET' && asked?.pathname === '/api/tree' && asked.searchParams.get('shown') === '1' && sameToken(tokenOf(req), this.p.token)) this.p.shown(id);
     // Still opening, and already answering what is read from disk (EARLY): handed on now; its host checks the token.
     const early = !h && req.method === 'GET' && asked && EARLY.has(asked.pathname) ? this.p.early(id) : undefined;
     if (early) {
@@ -113,7 +117,9 @@ export class HubPass {
     // to read the list again, not to keep asking a workspace that is gone.
     if (!h) {
       const listed = this.p.entries().some((e) => e.id === id);
-      return send(res, listed ? 503 : 404, { error: this.p.error(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
+      // Why, in full only to whoever gave the access code (it names this computer's folders).
+      const why = sameToken(tokenOf(req), this.p.token) ? this.p.error(id) : this.p.errorKind(id);
+      return send(res, listed ? 503 : 404, { error: why ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
     }
     // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
     // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.

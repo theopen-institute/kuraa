@@ -3,14 +3,14 @@
 // folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
 // (plain files) apart; a workspace put away takes its history back in with it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';
-import { removeWithHistory, repositoryState } from '../src/repositoryHome.js';
+import { mineAlone, removeWithHistory, repositoryState } from '../src/repositoryHome.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -366,4 +366,29 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(existsSync(history)).toBe(false);
     expect(readdirSync(join(base, 'data', 'Deleted workspaces')).some((n) => n.startsWith('novel-'))).toBe(true);
   }, 90_000);
+});
+
+describe('the folder a history goes to on another disk (0705)', () => {
+  it('is never a link, and is made this account’s alone (security audit of 2026-12-20, F-4)', async () => {
+    const top = temp();
+    // Made where it is not there, for this account alone.
+    const made = join(top, '.kuraa', 'me');
+    expect(await mineAlone(made)).toBe(true);
+    if (process.platform !== 'win32') expect(statSync(made).mode & 0o777).toBe(0o700);
+    // A link someone put there, to a folder they can read: refused, nothing made through it.
+    const theirs = join(top, 'theirs');
+    mkdirSync(theirs);
+    symlinkSync(theirs, join(top, '.kuraa', 'linked'));
+    expect(await mineAlone(join(top, '.kuraa', 'linked'))).toBe(false);
+    expect(readdirSync(theirs)).toEqual([]);
+    // One of this account's that others may open: made its alone. (Another account's is refused too: not made here,
+    // as a test cannot make a folder another account owns.)
+    if (process.platform !== 'win32') {
+      const open = join(top, '.kuraa', 'open');
+      mkdirSync(open);
+      chmodSync(open, 0o777);
+      expect(await mineAlone(open)).toBe(true);
+      expect(statSync(open).mode & 0o777).toBe(0o700);
+    }
+  });
 });

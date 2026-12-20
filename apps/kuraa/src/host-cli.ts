@@ -4,7 +4,9 @@
 // kuraa --workspaces <folder> [...]   the same, with new workspaces in <folder> (its list in it)
 // kuraa --dir <workspace> [--init]    one folder; nothing is added from the app
 // Either way the server is a hub (hub.ts): each workspace at /w/<id>, its list at /hub/api.
-//   serving:      [--port 4321] [--host 127.0.0.1] [--token T] [--static dir] [--settings file]
+//   serving:      [--port 4321] [--host 127.0.0.1] [--token-file F | --token T] [--static dir] [--settings file]
+//                 (the access code: KURAA_TOKEN, or --token-file, a file only you may read, `-` for standard input;
+//                 --token's can be read by other users of the computer in its list of processes)
 //                 [--allow-origin <origin>]...   pages served elsewhere that may use it (origins.ts)
 //
 // Listening only on this computer (the default), whoever has the access code is
@@ -53,7 +55,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
+import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
 import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
 import { releasedHost } from './host-released.js';
 
@@ -154,6 +156,7 @@ const { values } = parseOrExplain({
     port: { type: 'string', default: '4321' },
     host: { type: 'string', default: '127.0.0.1' },
     token: { type: 'string' },
+    'token-file': { type: 'string' },
     static: { type: 'string' },
     'allow-origin': { type: 'string', multiple: true },
     bootstrap: { type: 'string', multiple: true },
@@ -188,7 +191,18 @@ const cpus = numberFlag('cpus', values.cpus, { min: 0.1, whole: false });
 
 // The access code, if given: an empty one (KURAA_TOKEN= left empty in a service's file) is refused at once, as git with
 // no password and a room with no code would be let in by it.
-const accessCode = values.token ?? process.env.KURAA_TOKEN;
+// Out of the list of processes (security audit of 2026-12-20, L-3): from KURAA_TOKEN, or a file (--token-file); one on
+// the command line still taken, and said to be seen.
+if (values.token !== undefined && values['token-file'] !== undefined) {
+  console.error('[kuraa] --token or --token-file, not both');
+  process.exit(2);
+}
+if (values.token !== undefined) console.error(`[kuraa] ${seenOnCommandLine('--token', 'KURAA_TOKEN, or --token-file <file>,')}`);
+const fromFile = values['token-file'] === undefined ? undefined : await readSecretFile(values['token-file'], '--token-file').catch((e: Error) => {
+  console.error(`[kuraa] ${e.message}`);
+  process.exit(2);
+});
+const accessCode = values.token ?? fromFile ?? process.env.KURAA_TOKEN;
 if (accessCode !== undefined && !accessCode.trim()) {
   console.error(`[kuraa] ${EMPTY_TOKEN}`);
   process.exit(2);

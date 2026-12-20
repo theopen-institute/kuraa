@@ -185,7 +185,7 @@ export class HubComponents {
     } catch {
       throw new HttpError(400, `${shown} is not a component: its package.json could not be read`);
     }
-    const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+    const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, false);
     if (problem) throw new HttpError(400, `${shown} is not a component this host can add: ${problem}`);
     const id = (pkg.kuraa as { id: string }).id;
     return { id, version: typeof pkg.version === 'string' ? pkg.version : null, label: typeof (pkg.kuraa as { label?: unknown }).label === 'string' ? (pkg.kuraa as { label: string }).label : id };
@@ -364,7 +364,7 @@ export class HubComponents {
       const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
       if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
       const pkg = JSON.parse(text.toString('utf8')) as Record<string, unknown>;
-      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
+      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, false);
       if (problem) return { commit: r.commit, problem };
       const id = (pkg.kuraa as { id: string }).id;
       if (id !== c.id) return { commit: r.commit, problem: `its newest commit is another component, ${id}` };

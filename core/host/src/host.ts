@@ -1450,10 +1450,11 @@ export class Host implements HostPorts, HostServed {
   /**
    * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
    * host works for it and that its person may read the document): run as a person here would run it, but only where
-   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, within one), and
-   * only sandboxed. Waits a while for the document to reach it (the asking device committed it just before).
+   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
+   * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
+   * (the asking device committed it just before).
    */
-  async runFor(asker: Asker, run: WorkRun): Promise<WorkAnswer> {
+  async runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
     let abs: string;
     try {
       abs = this.resolvePath(run.path);
@@ -1473,7 +1474,7 @@ export class Host implements HostPorts, HostServed {
       // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
       const text = await readFile(abs, 'utf8').catch(() => null);
       const type = this.typeFor(run.path);
-      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial);
+      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial, anyPart);
       if (header !== null || Date.now() > end) break;
       await new Promise((r) => setTimeout(r, 500));
     }

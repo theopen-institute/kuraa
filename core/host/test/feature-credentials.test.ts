@@ -211,7 +211,7 @@ describe('a feature’s fetch (0417 §9)', () => {
     await expect(refused).rejects.toMatchObject({ name: 'NotAllowed' });
   });
 
-  // 0966: the platform followed a redirect before it was checked, so the request (a 307's body too) reached the address
+  // 0970: the platform followed a redirect before it was checked, so the request (a 307's body too) reached the address
   // the rule refuses before the answer was refused.
   it('checks each redirect before it is followed: one to a host it does not declare is never asked', async () => {
     const asked: [string, RequestInit | undefined][] = [];

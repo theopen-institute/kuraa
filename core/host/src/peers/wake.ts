@@ -135,7 +135,7 @@ export class Wakes {
 }
 
 /**
- * A POST of JSON to a wake relay, its status, within ten seconds (0966). A member's phone names the relay, and every
+ * A POST of JSON to a wake relay, its status, within ten seconds (0970). A member's phone names the relay, and every
  * device of the workspace, servers too, posts to it: so only to a public address (a name is looked up, and refused
  * where it is at none, as it is connected to: no second look-up to be answered otherwise), and a redirect is not
  * followed but answered as its status. `mayReach`: whether an address may be posted to (tests give their own).

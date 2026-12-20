@@ -96,7 +96,7 @@ export class Access {
 
   /**
    * Refs a device may not fetch, as git's transfer.hideRefs says them (packs.ts, isHidden): everything (`refs/`, `HEAD`)
-   * but what a fetch of the current release asks for and this device's person is let have (0966, which made it an
+   * but what a fetch of the current release asks for and this device's person is let have (0970, which made it an
    * allow-list): the workspace's branches (`refs/heads/`), the spaces its person may read (`refs/spaces/<id>/`, 0066)
    * and the devices' shelves (`refs/kuraa/data/`, 0319); to a server of a sealed workspace, neither branches nor
    * shelves, which it carries sealed (0757: withholdsBranches). Anything else, whatever namespace it is under

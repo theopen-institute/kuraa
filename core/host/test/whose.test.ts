@@ -65,7 +65,7 @@ describe('whose a connection is', () => {
     void one;
   });
 
-  // 0966: a stranger could have the device read 16 MiB of JSON on this channel, frame after frame, for as long as the
+  // 0970: a stranger could have the device read 16 MiB of JSON on this channel, frame after frame, for as long as the
   // connection lasted: never closed, every message parsed.
   it('reads only one short message, measured before it is read, and closes the channel once it knows', async () => {
     const bo = crypto.keyPair();

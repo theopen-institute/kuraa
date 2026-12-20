@@ -20,7 +20,7 @@ export const WHOSE_MS = 4000;
 const claim = (hash: Buffer) => Buffer.concat([Buffer.from(`${WHOSE}\0`), hash]);
 
 /**
- * The most bytes what an end says may take (0966): a key and a signature, as JSON, are under 250. Said by anyone who can
+ * The most bytes what an end says may take (0970): a key and a signature, as JSON, are under 250. Said by anyone who can
  * reach this device on the DHT, before it is let in, so measured before it is read: a frame may be 16 MiB, and JSON read
  * from a stranger frame after frame kept the whole process busy (0615's limit counts only a link's own channels).
  */
@@ -50,7 +50,7 @@ export function whose(conn: SwarmConnection, device: KeyPair, wait = WHOSE_MS): 
   return new Promise((resolve) => {
     let done = false;
     let channel: ReturnType<Protomux['createChannel']> = null;
-    // Known once: the channel closed (0966), so nothing more is read on it, however long the connection lasts.
+    // Known once: the channel closed (0970), so nothing more is read on it, however long the connection lasts.
     const end = (key: string | null) => {
       if (done) return;
       done = true;

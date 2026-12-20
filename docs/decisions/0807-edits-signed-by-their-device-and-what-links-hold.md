@@ -6,7 +6,7 @@ changes: [0246, 0615, 0136]
 # 0807 · Edits in a room signed by their device; what a node's links hold, together and while joining
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0966](0966-what-a-device-serves-and-what-it-takes-first.md).
+> Changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
 <!-- /made -->
 
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), A7: F8,

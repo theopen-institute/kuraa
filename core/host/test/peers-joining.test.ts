@@ -351,10 +351,10 @@ describe('a shared room and a third device', () => {
   });
 });
 
-// 0966 (PA-2): a device's first history was taken from a member's device as it came. A join judged a server's copy
+// 0970 (PA-2): a device's first history was taken from a member's device as it came. A join judged a server's copy
 // only, and a copy waiting for its history (0846) took any member's unjudged: a person who may change little could so
 // hand it files they may not change. Each judged now from the tip of the link it joined by.
-describe('a first history from a member, judged from the link’s tip (0966)', () => {
+describe('a first history from a member, judged from the link’s tip (0970)', () => {
   /**
    * Ada's device and Bo's: Bo an admin, who may let people in, but not change the notes (only Ada may); Ada's then
    * closed. Unsealed (0914): the history comes only as Bo's device has it plain, not from Ada's sealed log too, which

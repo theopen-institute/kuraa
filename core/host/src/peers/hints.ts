@@ -159,7 +159,7 @@ export class HintsStore {
     if (JSON.stringify([this.data.tcp[key] ?? [], this.data.relays]) !== before) this.save();
     // A server's DHT node: started from, as from the bootstrap servers (and kept, dht.ts). The DHT takes an IPv4
     // address alone: a name (a server's --public-address) is looked up first, and one it cannot take is passed over,
-    // never thrown here, where it would stop this hello and the link with it. Only a server's (0966: any member's was
+    // never thrown here, where it would stop this hello and the link with it. Only a server's (0970: any member's was
     // taken, the node shared by every workspace of the process then sending to wherever it said), and only at an
     // address this device would dial a member's word to (connections.ts, mayDialHint).
     const at = this.ctx.isServerDevice(key) ? parseAddress(h.dht) : null;

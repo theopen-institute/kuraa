@@ -881,7 +881,7 @@ export class Bringing {
         if (waits.length) throw new WaitingForPolicy(waits);
         this.bringing = source.key;
         try {
-          // A first history of the branch here (0966): judged before it is taken, as a space's first is.
+          // A first history of the branch here (0970): judged before it is taken, as a space's first is.
           const refused = mine ? null : await this.firstHistoryRefused(oid, source);
           if (refused) throw new NotBrought(refused);
           outcome = await this.host.bringBranch(turn, branch, oid);
@@ -912,7 +912,7 @@ export class Bringing {
   }
 
   /**
-   * Why a device's history of a branch this device has no commit of is not to be taken, or null (0966). It was taken
+   * Why a device's history of a branch this device has no commit of is not to be taken, or null (0970). It was taken
    * unjudged, from any member's device: a person who may change little could so hand a device that joined, or that waited
    * for its history (0846), files they may not change, which its next edit there would take up as its own. Judged now as
    * a space's first history is (space-moves.ts), with what no one known signed as the sending device's person's:

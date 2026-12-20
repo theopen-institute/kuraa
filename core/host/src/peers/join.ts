@@ -330,7 +330,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         // Let in by a server (0099): its copy, which nothing else here checks, judged as any work coming in is (no one
         // known signed it: the server's, refused); one whose files hold a change so refused is not taken.
         const why = await firstCopyRefused(git, node, `refs/remotes/${remote}/${branch}`, device, l, { server: fromServer });
-        // A member's copy judged so too (0966), as theirs: one refused, or from before what the link's maker had, is not
+        // A member's copy judged so too (0970), as theirs: one refused, or from before what the link's maker had, is not
         // taken, and the join goes on, from another device or with none (0846), its history then judged as it comes.
         if (!fromServer && why) {
           for (const { name } of await git.refs(`refs/remotes/${remote}/`)) await git.deleteRef(name, { mayFail: true });
@@ -460,7 +460,7 @@ export async function copyFromAny<T extends { from: string }>(next: (ms: number)
 }
 
 /**
- * Why a first copy a device offered is not to be taken (0099; a member's since 0966), or null: judged as work coming in
+ * Why a first copy a device offered is not to be taken (0099; a member's since 0970), or null: judged as work coming in
  * from that device (what no one known signed is its person's; a server's, refused), its files at the tip holding a
  * change refused (one kept out since, by a merge, holds nothing of it); or naming policy it did not send.
  */

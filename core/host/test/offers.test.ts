@@ -68,7 +68,7 @@ describe('offers remembered', () => {
   });
 });
 
-// 0966: any member's hello had every device add the DHT node it named, any IPv4 address (this computer's, its network's),
+// 0970: any member's hello had every device add the DHT node it named, any IPv4 address (this computer's, its network's),
 // to the DHT shared by every workspace of the process.
 describe('a DHT node another device names', () => {
   it('is started from only where a server names it, at an address this device would dial a member’s word to', async () => {

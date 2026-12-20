@@ -473,7 +473,7 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     y.destroy();
   }, 30_000);
 
-  // 0966: a link made while the device joined kept a join's allowance for as long as it stayed open, after the join.
+  // 0970: a link made while the device joined kept a join's allowance for as long as it stayed open, after the join.
   it('takes a join’s allowance only while the device joins: a link made then takes a stranger’s once it is in', async () => {
     const [x, y] = duplexPair();
     const said: string[] = [];

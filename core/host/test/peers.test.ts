@@ -289,10 +289,10 @@ describe('annotations are their authors’ own (0082)', () => {
   });
 });
 
-// 0966: a branch a device had no commit of was taken as another device had it, unjudged (bring-in.ts: made at their
+// 0970: a branch a device had no commit of was taken as another device had it, unjudged (bring-in.ts: made at their
 // commit): a member who may change little could so hand others files they may not change. Judged now, as a space's
 // first history is.
-describe('a branch new to a device (0966)', () => {
+describe('a branch new to a device (0970)', () => {
   it('is judged before it is taken: one holding a change its maker may not make is not taken, one that holds none is', async () => {
     const { a, b, dirA, dirB } = await pair();
     const adaId = (await personFor(dirA)).id;

@@ -599,7 +599,7 @@ export interface LinkOptions {
   /**
    * What the other end may send before it is let in or shows it knows the secret, in bytes (BEFORE_LET_IN; a device
    * joining, which takes its welcome from a device it has not let in yet, JOINING_BEFORE_LET_IN): as it is when each
-   * message comes (0966: a link made while the device joined kept a join's allowance after it was in).
+   * message comes (0970: a link made while the device joined kept a join's allowance after it was in).
    */
   beforeLetIn?: number | (() => number);
   /** Where to say what was not sent, or why the link was closed (0615). */

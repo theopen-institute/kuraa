@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0066, 0099, 0400, 0417, 0615, 0677, 0807, 0846]
 ---
-# 0966 · What a device serves, and what it takes first
+# 0970 · What a device serves, and what it takes first
 
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings PT-1 (found again as
 PA-1), PA-2, PT-3 to PT-6 and the note U-7 of the peers' areas. Built.**

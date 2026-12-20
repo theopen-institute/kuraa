@@ -769,7 +769,7 @@ export class PeerNode {
       if (link.accepted) events.accepted?.(link);
       else if (link.hello) await this.hearing.hello(link, link.hello);
     }
-    // Links made while it joined, not let in: given their while again from now (0966), as their first passed while it
+    // Links made while it joined, not let in: given their while again from now (0970), as their first passed while it
     // joined, when none is closed (else kept open for as long as the other end kept them up).
     for (const link of [...this.links.values()]) if (!link.accepted && !link.closed) this.letInWithin(() => link);
     this.transport.reaching.tellPresence();
@@ -965,7 +965,7 @@ export class PeerNode {
       this.lookAgain();
     }, {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed): as much as they
-      // may be, and no more (0807); and only while it joins (0966), not on a link made then and still open after.
+      // may be, and no more (0807); and only while it joins (0970), not on a link made then and still open after.
       beforeLetIn: () => (this.o.joining ? JOINING_BEFORE_LET_IN : BEFORE_LET_IN),
       log: (m) => this.o.log(m),
       budget: this.budget,

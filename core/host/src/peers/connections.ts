@@ -39,7 +39,7 @@ function addressOf(a: string): IPv4 | IPv6 | null {
   }
 }
 
-/** Whether an address is a public one (0966): none on one network only (LOCAL_RANGES), nor one no one is at (NO_ONE). */
+/** Whether an address is a public one (0970): none on one network only (LOCAL_RANGES), nor one no one is at (NO_ONE). */
 export function isPublicAddress(address: string): boolean {
   return addressOf(address)?.range() === 'unicast';
 }

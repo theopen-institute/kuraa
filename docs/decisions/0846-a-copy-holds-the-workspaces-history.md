@@ -6,7 +6,7 @@ changes: [0518, 0757]
 # 0846 · A copy holds the workspace's history, or waits for it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0927](0927-a-first-copy-shows-how-far-it-has-come.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [0962](0962-health-says-a-device-not-in-step.md) and [0966](0966-what-a-device-serves-and-what-it-takes-first.md).
+> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0927](0927-a-first-copy-shows-how-far-it-has-come.md), [0961](0961-a-copy-that-cannot-fill-says-why.md), [0962](0962-health-says-a-device-not-in-step.md) and [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-16); built.** Shown a member let into a sealed workspace whose copy was called

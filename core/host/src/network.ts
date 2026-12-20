@@ -73,7 +73,7 @@ const ORIGIN_ONLY = ['authorization', 'cookie', 'proxy-authorization'];
 
 /**
  * The platform's `fetch`, checked under a rule: refused (rejecting with NotAllowed, as a part's other refusals do)
- * before anything is sent where the address may not be reached, and so at each redirect (0966: followed here, each
+ * before anything is sent where the address may not be reached, and so at each redirect (0970: followed here, each
  * checked before it is asked; a redirect followed by the platform sent the request, a 307's body too, to wherever it
  * pointed before it was checked). Followed as fetch follows one: a 303, and a 301 or 302 of a POST, asked again as a
  * GET with no body; a 307 or 308 with its method and body (not a stream's, which is spent); headers that are an

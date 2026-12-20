@@ -604,11 +604,11 @@ if (lg) {
   });
 }
 
-// 0966: what a device is served was a deny-list (PEER_SPACES, SEALED_SPACES, packs, `refs/spaces/` but the readable),
+// 0970: what a device is served was a deny-list (PEER_SPACES, SEALED_SPACES, packs, `refs/spaces/` but the readable),
 // so a namespace it did not name was served to whoever asked for it: a personal backup's copies of the spaces
 // (`refs/kuraa/backup-spaces/`), the device data fetched of others (`refs/kuraa/fetched/`). Now only what a fetch asks
 // for and the device's person is let have.
-describe('what a device is served of its refs (0966)', () => {
+describe('what a device is served of its refs (0970)', () => {
   const reads = 'a'.repeat(32);
   const shut = 'b'.repeat(32);
   /** The access of a device whose only other member is `them`, `person`'s, who reads `reads` and not `shut`. */

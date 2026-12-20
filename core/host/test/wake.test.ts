@@ -77,7 +77,7 @@ describe('waking a phone', () => {
     expect(kept[PHONE]).toBeUndefined();
   });
 
-  // 0966: any member's phone names the relay, and every device of the workspace posted to it, following its redirects:
+  // 0970: any member's phone names the relay, and every device of the workspace posted to it, following its redirects:
   // to this computer's services, or its network's.
   it('posts a wake only to a public address, a name looked up as it is connected to', async () => {
     await expect(postJson('https://127.0.0.1:9/push/wake', { token: TOKEN })).rejects.toThrow(/not a public address/);

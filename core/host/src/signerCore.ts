@@ -260,14 +260,18 @@ export class InHostSigner implements SignerBackend {
     // An X25519 box binds no purpose (0802), so a lockbox sealed so would open here as what the host asked for, and hand
     // it a space's key: nothing from a box key is given to the host (0871).
     if (!isXwing(box)) throw new SignRefused('Not opened: nothing sealed to a box key is opened for the host (0871).');
-    return this.opened(box, sealed, purpose);
+    return this.opened(box, sealed, purpose, false);
   }
 
-  /** What was sealed to a key for `purpose`, opened here: for the host (open), or to be held (a lockbox's). */
-  private opened(box: string, sealed: Buffer, purpose: string): Buffer | null {
+  /**
+   * What was sealed to a key for `purpose`, opened here: for the host (open), or to be held (a lockbox's). `before`:
+   * `xwing-1` too, which binds no purpose: only for a lockbox, whose key stays here (the security audit of 2026-12-20,
+   * CK-3), never for the host, which could otherwise have an epoch's lockbox opened as a settings key.
+   */
+  private opened(box: string, sealed: Buffer, purpose: string, before: boolean): Buffer | null {
     if (isXwing(box)) {
       const seed = this.xwings.get(box);
-      return seed ? xwingOpen(seed, Buffer.from(box, 'hex'), sealed, purpose) : null;
+      return seed ? xwingOpen(seed, Buffer.from(box, 'hex'), sealed, purpose, before) : null;
     }
     const pair = this.boxes.get(box);
     if (!pair || sealed.length < sodium.crypto_box_SEALBYTES) return null;
@@ -321,7 +325,7 @@ export class InHostSigner implements SignerBackend {
 
   lockboxOpen(box: string, sealed: Buffer, workspace: string, space: string, epoch: string): boolean {
     if (sealed.length !== KEY() + (isXwing(box) ? XWING_OVERHEAD : sodium.crypto_box_SEALBYTES)) return false;
-    const out = this.opened(box, sealed, lockboxPurpose(epoch));
+    const out = this.opened(box, sealed, lockboxPurpose(epoch), true);
     return !!out && this.held(workspace, space, epoch, out);
   }
 
@@ -375,7 +379,8 @@ export function p256Signer(secret = p256.utils.randomSecretKey()): { publicKey: 
 // sealed with XChaCha20-Poly1305 under the secret X-Wing gives both ends, bound (its associated data) to what it is
 // sealed for and to whom: `kuraa-xwing-2`, the purpose, the recipient's X-Wing public key; so what was sealed for one
 // thing (an epoch's lockbox, opened into the signer alone) opens as no other (a settings key, given to the host), nor
-// for any other key. `xwing-1` (0755) bound a constant alone: still opened (TRANSITION below), never sealed. The app's
+// for any other key. `xwing-1` (0755) bound a constant alone: a lockbox sealed so still opened into the signer
+// (TRANSITION below), nothing else, and nothing sealed so. The app's
 // signer (core/signer, signer.rs) seals and opens the same, checked against this by the signers' shared vectors. Here,
 // in the signer's file, as its AEAD is the signer's (0743): sealing needs only a public key, so the host seals
 // (xwingSeal); opening is the signer's alone (xwingOpen, not exported).
@@ -397,8 +402,8 @@ function xwingAd(purpose: string, publicKey: Buffer): Buffer {
   return Buffer.concat([Buffer.from(`kuraa-xwing-2\0${purpose}\0`), publicKey]);
 }
 
-// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: what was sealed so before 0802 (lockboxes, your
-// settings key, a server device's vault) is opened still, whatever it is opened for; nothing is sealed so.
+// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is
+// opened still, into the signer alone (lockboxOpen); nothing is sealed so, and nothing so is opened for the host (0968).
 const AD_BEFORE = Buffer.from('kuraa-xwing-1');
 
 /** A view of bytes as a Buffer, not a copy: so that wiping it wipes them. */
@@ -437,9 +442,10 @@ export function xwingSeal(publicKey: Buffer, plain: Buffer, purpose: string, dra
 
 /**
  * What was sealed `xwing-2` for `purpose` to `publicKey`, opened with its seed: null where it does not open, or was sealed
- * for another purpose or another key. What was sealed `xwing-1`, before 0802, opened too (TRANSITION, above).
+ * for another purpose or another key. `before`: what was sealed `xwing-1`, before 0802, opened too (TRANSITION, above):
+ * a lockbox's alone.
  */
-function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: string): Buffer | null {
+function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: string, before = false): Buffer | null {
   if (sealed.length < XWING_OVERHEAD || !purpose || purpose.length > 256 || purpose.includes('\0')) return null;
   let shared: Uint8Array;
   try {
@@ -450,7 +456,7 @@ function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: str
   const out = Buffer.alloc(sealed.length - XWING_OVERHEAD);
   const nonce = sealed.subarray(XWING_CT, XWING_CT + XWING_NONCE);
   try {
-    for (const ad of [xwingAd(purpose, publicKey), AD_BEFORE]) {
+    for (const ad of before ? [xwingAd(purpose, publicKey), AD_BEFORE] : [xwingAd(purpose, publicKey)]) {
       try {
         sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(out, null, sealed.subarray(XWING_CT + XWING_NONCE), ad, nonce, view(shared));
         return out;

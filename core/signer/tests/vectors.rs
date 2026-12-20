@@ -152,6 +152,12 @@ fn gives_the_host_no_lockbox_s_key_whatever_it_asks_it_opened_as() {
     assert!(s.lockbox_open(b, &bytes(&sp["later"]["lockbox"]), sp["workspace"].as_str().unwrap(), sp["space"].as_str().unwrap(), later));
     let sealed = s.lockbox_seal(later, x).unwrap();
     assert_eq!(s.open(x, &sealed, "kuraa-settings-key").unwrap(), None);
+    // Sealed `xwing-1` before 0802, which binds no purpose: opened into the signer as a lockbox, never for the host as
+    // anything else (0968; the security audit of 2026-12-20, CK-3).
+    let before = bytes(&sp["later"]["xwingLockboxBefore"]);
+    for purpose in ["kuraa-settings-key", "kuraa-server-device-vault", "kuraa-account-vault"] {
+        assert_eq!(s.open(x, &before, purpose).unwrap(), None);
+    }
 }
 
 #[test]

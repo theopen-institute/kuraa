@@ -134,7 +134,8 @@ function verifies(sig: Uint8Array, bytes: Uint8Array, key: string): boolean {
 /** Why a version may not run on this host, or null where it may (§4): its manifest read as the host reads any. */
 export function versionProblem(v: CatalogueVersion, runtime: Runtime, points: PointsServed = CORE_POINTS): string | null {
   if (v.withdrawn) return 'it was withdrawn';
-  const problem = manifestProblem(v.manifest, v.package, points);
+  // Listed in Kuraa's catalogue, signed with its key: its ids of Kuraa's own (no dot) are Kuraa's.
+  const problem = manifestProblem(v.manifest, true, points);
   if (problem) return problem;
   const m = v.manifest as { host?: unknown; runtimes?: unknown };
   // A host half runs only where its runtimes say (none said: Node alone, as the host reads a manifest).

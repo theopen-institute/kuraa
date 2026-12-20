@@ -756,13 +756,11 @@ export class Hub implements HubServed, HubParts {
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
       await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
-        const from = Date.now();
         try {
           await h.host.peers?.node.suspend();
         } catch (e) {
           this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
         }
-        this.tookLong(id, 'letting its devices go', from);
       }));
       done = true;
       this.log(`going away: everything saved in ${saved - began} ms, the devices let go of in ${Date.now() - saved} ms`);

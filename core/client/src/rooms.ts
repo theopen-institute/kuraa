@@ -248,14 +248,19 @@ export function useRooms(ctx: RoomsContext) {
         token: state.settings.value.token,
         user: user(),
         onStatus: (s) => {
-          update({ connection: s });
-          // Refused: perhaps the room was replaced while this was away from it (a laptop asleep), and the host knows
-          // only the new one. Then moved to it, with the edits made meanwhile, as when told so.
-          if (s === 'unauthorized') {
-            void api.room(path, draft).then((now) => {
-              if (!closed && now.room !== info.room) void replaced(null);
-            }, () => undefined);
-          }
+          if (s !== 'unauthorized') return update({ connection: s });
+          // Refused: perhaps the room was replaced while this was away from it (a laptop asleep, a room the host let
+          // go of), and the host knows only the new one. Then moved to it, with the edits made meanwhile, as when told
+          // so. Said as a code refused only once the host says it is still this room, or refuses the code itself:
+          // until then connecting, not the banner for a code refused, which flashed as the client moved (0188).
+          update({ connection: 'connecting' });
+          void api.room(path, draft).then((now) => {
+            if (closed) return;
+            if (now.room !== info.room) void replaced(null);
+            else update({ connection: 'unauthorized' });
+          }, () => {
+            if (!closed) update({ connection: 'unauthorized' });
+          });
         },
         onPeers: (peers) => update({ peers }),
         onUnsynced: (n) => update({ unsynced: n }),

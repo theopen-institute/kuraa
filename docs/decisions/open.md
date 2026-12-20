@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 469 left for later, in 382 records.
+352 not decided and 468 left for later, in 382 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 35
+- [How Kuraa is made](#how-kuraa-is-made): 34
 
 ## Writing in the editor
 
@@ -2804,7 +2804,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0188-flaky-tests.md#not-done)):
 
-- Returning to a room the host let go of shows, for a moment, the banner for an access code refused, as the client moves to the file's new room: the refusal is the same answer as a code refused.
 - On a loaded computer the host can take seconds to answer (an order, a set's change), longer than a test's five-second wait; seen here with several runs at once, not yet on CI.
 
 ### [0249](0249-what-the-audit-leaves-open.md) What the audit of the core leaves open

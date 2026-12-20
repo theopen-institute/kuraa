@@ -17,7 +17,7 @@ import { HubPeople } from './hubPeople.js';
 export type { PersonHere, KeysHere, PeopleHere, PersonPage, OnlyHere } from './hubPeople.js';
 export { personPageAddress } from './hubPeople.js';
 import { HubServers } from './hubServers.js';
-export type { YourServer, ServerWorkspace, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
+export type { YourServer, ServerWorkspace, CarryingServer, DeviceServers, ServerPerson, YourServerPeople, YourServerStatus, ServerSettingKey, YourServerSettings, YourServerSettingsChange, YourServerInvitation, YourServerAccounts, ComponentSet, YourServerForPeople, YourServerGiven, YourServerAbout } from './hubServers.js';
 
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 export class HubApi extends HostApi {

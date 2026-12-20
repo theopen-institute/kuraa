@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 300 not decided and 422 left for later, in 351 records.
+298 not decided and 418 left for later, in 352 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -18,6 +19,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 94
 - [Identity, keys and permissions](#identity-keys-and-permissions): 86
+- [Sync, history and backups](#sync-history-and-backups): 95
+- [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
@@ -1577,7 +1580,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0846-a-copy-holds-the-workspaces-history.md#later)):
 
-- Health says it: A device whose history is the workspace's, waiting on another that began one of its own, says so in its log alone: the workspace's Health (0744) could say not in step with that device: no history in…
 - Why the local network did not carry the first copy: The case above was two computers on one network; the first fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no…
 
 ### [0850](0850-joining-through-the-workspaces-server.md) Joining through the workspace's server
@@ -1692,6 +1694,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Why the laptop held the server back after letting it in, which needs the laptop's log of 19–20 Dec.
 - Whether a joining server, which has a public address, should announce the link's topic as well, so that members' devices dial it rather than it them.
+
+### [0962](0962-health-says-a-device-not-in-step.md) Health says a device not in step: no history in common
+
+*Later* ([Later](0962-health-says-a-device-not-in-step.md#later)):
+
+- Kept across a restart: The fact is known from what a device sent since Kuraa started.
 
 ## Identity, keys and permissions
 
@@ -1855,7 +1863,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0830-your-servers-carry-your-settings-sealed.md#not-decided)):
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
-- A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
 
 ### [0836](0836-pairing-failures-say-what-was-seen.md) Pairing that failed says what it saw of the network
 

@@ -277,8 +277,24 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // Each member device said as it connects and goes: a server's log is how whoever runs it sees it working.
     sayConnections: true,
   }).filter(([, v]) => v !== undefined));
-  // Its own part of the hub (0311): its routes, and letting go of what it is out of.
-  const part = new ServerPart(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {});
+  // The settings' stores it carries, sealed, each as its person's (0830): given back to their recovery key at the meeting point.
+  const settingsKept = new SettingsKept({ data, ...(o.log ? { log: o.log } : {}) });
+  // The meeting point, made below once the server runs: told as a store is carried, to wait for its person too.
+  let meeting: ServerMeeting | null = null;
+  // Read before its hub starts, whose part asks it (0963); its folder let go of where it cannot be read (0832).
+  await settingsKept.start().catch(async (e: Error) => {
+    await unlock();
+    throw e;
+  });
+  // Its own part of the hub (0311): its routes, and letting go of what it is out of; a settings' store at once (0963).
+  const part = new ServerPart({
+    ...(o.keepRemovedDays !== undefined ? { keepRemovedMs: o.keepRemovedDays * 24 * 3600_000 } : {}),
+    settingsStore: (workspace) => settingsKept.holds(workspace),
+    letGoOf: async (workspace) => {
+      await settingsKept.forget(workspace);
+      void meeting?.refresh().catch(() => undefined);
+    },
+  });
   let hub: RunningHub;
   try {
     hub = await startHub({
@@ -359,11 +375,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
-  // The settings' stores it carries, sealed, each as its person's (0830): given back to their recovery key at the meeting point.
-  const settingsKept = new SettingsKept({ data, ...(o.log ? { log: o.log } : {}) });
-  // The meeting point, made below once the server runs: told as a store is carried, to wait for its person too.
-  let meeting: ServerMeeting | null = null;
-  await settingsKept.start();
   const paired = new Paired({
     keepSettings: async (person, workspace) => {
       await settingsKept.keep(person, workspace);

@@ -18,6 +18,9 @@
 // Its name is the server's (0645): as it says each time it answers, its line and its view take it. Two of one name are
 // told apart by the start of each one's key beside it, and the page's test ids go by key.
 //
+// Under the list, servers no longer on it that still keep your settings, sealed (0963: removed before 0963 took them out
+// with it), each with Stop keeping your settings there…, asked: it deletes its copy.
+//
 // In a browser signed in to a server (a server device, 0539), which never opens them: the server it is on, what it counts you as
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
@@ -27,7 +30,7 @@ import { ApiError } from './hostApi.js';
 import HelpTip from './HelpTip.vue';
 import ServerWorkspaces from './ServerWorkspaces.vue';
 import YourServerSettings from './YourServerSettings.vue';
-import type { HubApi, DeviceServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
+import type { HubApi, CarryingServer, DeviceServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 
@@ -43,8 +46,16 @@ const emit = defineEmits<{ sub: [open: boolean] }>();
 const servers = shallowRef<YourServer[] | null>(null);
 /** In a browser signed in to a server (0539): what it may know of them; null elsewhere. */
 const serverDevice = shallowRef<DeviceServers | null>(null);
+/** Off the list, still keeping your settings, sealed (0963). */
+const carrying = shallowRef<CarryingServer[]>([]);
+/** The list, and those off it still keeping your settings, as the hub says them. */
+async function load() {
+  const r = await props.hub.servers.yourServersCarrying();
+  servers.value = r?.servers ?? null;
+  carrying.value = r?.carrying ?? [];
+}
 onMounted(async () => {
-  servers.value = await props.hub.servers.yourServers().catch(() => null);
+  await load().catch(() => undefined);
   for (const s of servers.value ?? []) void check(s.key);
   if (!servers.value) serverDevice.value = await props.hub.servers.deviceServers().catch(() => null);
 });
@@ -180,7 +191,7 @@ async function act(fn: () => Promise<string | void>, part: Part = 'workspaces') 
   busy.value = true;
   try {
     said.value = (await fn()) ?? '';
-    servers.value = await props.hub.servers.yourServers();
+    await load();
   } catch (e) {
     error.value = e;
   } finally {
@@ -245,6 +256,15 @@ async function remove(s: YourServer) {
   const now = said.value;
   back();
   said.value = now;
+}
+
+/** One off your list taken out of your settings, asked (0723): it deletes its copy. */
+async function stopCarrying(c: CarryingServer) {
+  if (!(await askConfirm(S.yourServers.stopCarryingAsk(c.name), S.yourServers.stopCarryingConfirm, true))) return;
+  await act(async () => {
+    await props.hub.servers.stopCarrying(c.key);
+    return S.yourServers.stoppedCarrying(c.name);
+  });
 }
 
 async function loadPeople(s: YourServer) {
@@ -444,6 +464,16 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             </button>
           </li>
         </ul>
+        <!-- Off the list, still keeping your settings, sealed (0963): each taken out as you ask. -->
+        <div v-if="carrying.length" class="your-servers-carrying" data-testid="your-servers-carrying">
+          <p class="muted">{{ S.yourServers.carryingAbout }}</p>
+          <ul class="your-servers-list">
+            <li v-for="c in carrying" :key="c.key" class="your-servers-carrying-row">
+              <span class="device-who">{{ c.name }}</span>
+              <button type="button" :disabled="busy" :data-testid="`your-servers-stop-carrying:${c.key}`" @click="stopCarrying(c)">{{ S.yourServers.stopCarrying }}</button>
+            </li>
+          </ul>
+        </div>
         <form v-if="pairing" class="your-servers-pair" data-testid="your-servers-pair" @submit.prevent="pair">
           <p class="muted">{{ S.yourServers.pairAbout }}</p>
           <label class="field">
@@ -475,4 +505,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 .your-server-state { color: var(--muted); }
 .your-server-new { display: flex; gap: var(--sp-6); align-items: baseline; font-size: var(--fs-13); }
 .your-server-remove button.danger { color: var(--warn); }
+.your-servers-carrying { display: grid; gap: var(--sp-6); }
+.your-servers-carrying-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); }
 </style>

@@ -649,11 +649,13 @@ export class Hub implements HubServed, HubParts {
           if (!h || !peers) return null;
           return {
             holds: async (key) => (await peers.people()).servers.some((s) => s.key === key),
+            carriers: async () => (await peers.people()).servers.map((s) => ({ key: s.key, name: s.name })),
             link: async () => {
               await h.ensureName();
               return peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
             },
             revoke: async (link) => void (await peers.revokeLink(decodeLink(link).id)),
+            takeOut: (key) => peers.removeServer(key),
           };
         },
         by: async () => this.joinName() ?? (await this.device.deviceName()).name,

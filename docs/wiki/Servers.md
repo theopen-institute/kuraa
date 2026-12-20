@@ -41,7 +41,8 @@ their own ([decision 0477](../decisions/0477-a-server-restarts-to-an-update-at-o
 takes every release so, whatever protocol it speaks: devices still on an older one update themselves,
 and a server meant to stay on one version is run without `--auto-update`
 ([decisions 0112](../decisions/0112-server-hardening.md), [0284](../decisions/0284-a-server-takes-every-release.md)). Removed
-from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it. `install --service --no-auto-update`
+from a workspace by its owner, a server keeps its copy a week (`--keep-removed-days`), then deletes it; someone's
+settings, which it carried sealed, it deletes at once ([0963](../decisions/0963-a-server-removed-stops-keeping-your-settings.md)). `install --service --no-auto-update`
 makes a service that does not update itself: whoever runs it updates it, as below. Its
 service starts it again; the version before is kept. `kuraa update` takes the
 latest by hand, for the next start; `--version` says which runs. Whether or not it updates itself, an installed server
@@ -152,7 +153,12 @@ its card:
 - Its settings and how it stands, which **only the owner** changes
   ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
 - **Remove from your servers**, last: **Remove…** takes you off the server there. If you were its owner, it is left with no owner: its
-  admins stay, and its command line changes the rest.
+  admins stay, and its command line changes the rest. It also takes the server out of your settings, and the server
+  deletes its sealed copy of them as soon as it hears ([0963](../decisions/0963-a-server-removed-stops-keeping-your-settings.md)).
+
+A server removed before that, or removed where your settings were not open, may still keep them. Your servers lists it
+under the others, as *No longer your servers, but still keeping your settings, sealed*, with **Stop keeping your settings
+there…**, asked, which takes it out of them and has it delete its copy.
 
 **Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add** (the
 owner's), and **Pair a server…** for one not paired yet.

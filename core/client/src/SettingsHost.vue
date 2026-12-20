@@ -23,6 +23,7 @@ import FolderPicker from './FolderPicker.vue';
 import HelpTip from './HelpTip.vue';
 import SettingsDiskUse from './SettingsDiskUse.vue';
 import SettingsPastVersions from './SettingsPastVersions.vue';
+import SettingsUpdateLooks from './SettingsUpdateLooks.vue';
 import { useBudget } from './budget.js';
 import { linksAllowed, setLinksAllowed } from './appLinks.js';
 import { usePlatform } from './webPlatform.js';
@@ -137,6 +138,8 @@ defineExpose({ picking });
           <span class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
           <span v-if="savingError" class="pref-hint warn">{{ savingError }}</span>
         </fieldset>
+        <!-- Whether this device looks for updates on its own (0964): kept at once, as what it saves is. -->
+        <SettingsUpdateLooks v-if="canChangeSettings" :hub="hub" :app="!!shell.onUpdateReady" />
         <fieldset v-if="platform().has('links')" class="settings-part pref-group" data-testid="pref-links">
           <label class="pref-check">
             <input type="checkbox" :checked="linksFree" data-testid="pref-links-allowed" @change="allowLinks(($event.target as HTMLInputElement).checked)" />

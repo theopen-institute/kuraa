@@ -10,6 +10,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 300 not decided and 422 left for later, in 351 records.
 298 not decided and 418 left for later, in 352 records.
+298 not decided and 418 left for later, in 353 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -25,6 +26,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
 - [How Kuraa is made](#how-kuraa-is-made): 30
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 33
+- [How Kuraa is made](#how-kuraa-is-made): 22
 
 ## Writing in the editor
 
@@ -2400,7 +2403,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0051-the-app-updates-itself.md#not-done)):
 
 - Holding a release back: to try it first (a required reviewer on the `release` environment approves each build; or publish by hand, without the publish job), for when the app has more users.
-- A setting to stop looking for updates (each look asks GitHub, or the host named, which sees the computer's address).
 - Updating only the app's code, and updates passed between devices (above).
 
 ### [0127](0127-a-tauri-shell.md) A Tauri shell
@@ -2533,6 +2535,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two.
 
+### [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) Looking for updates can be turned off, and Kuraa's source is linked
+
+*Later* ([Later](0964-looking-for-updates-turned-off-and-the-source-linked.md#later)):
+
+- A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
+- A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.
+
 ## How Kuraa is made
 
 ### [0136](0136-what-a-review-of-the-whole-application-found.md) What a review of the whole application found, and what changed
@@ -2603,7 +2612,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0707-kuraa-under-the-agpl.md#later)):
 
-- Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
 - Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).
 
 ### [0889](0889-fewer-merges-stopped-for-nothing.md) Fewer merges stopped for nothing

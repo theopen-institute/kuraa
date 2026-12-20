@@ -5,7 +5,7 @@ area: apps
 # 0051 · The desktop app updates itself from signed releases; devices say which protocol they speak
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md) and [0893](0893-started-again-in-its-own-dock-tile.md).
+> Changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md), [0893](0893-started-again-in-its-own-dock-tile.md) and [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).
 <!-- /made -->
 
 Every change to the app meant building it again and getting the new binary to each person. Peer
@@ -80,6 +80,6 @@ syncing makes that worse: devices running different versions may not understand 
   approves each build; or publish by hand, without the publish job), for when the app has more
   users.
 - **A setting to stop looking for updates** (each look asks GitHub, or the host named, which sees
-  the computer's address).
+  the computer's address). *Done in [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).*
 - **Devices of different protocols working together** where they can, instead of not syncing at all. *Done in [0121](0121-server-review.md).*
 - Updating only the app's code, and updates passed between devices (above).

@@ -39,6 +39,8 @@ export interface HubComponentsPort {
   mayOwn(): void;
   /** Whether a feature's contributions to what runs code are read here (0427 §6). */
   runsHere(id: string): boolean;
+  /** Whether this device looks for updates on its own (0964); where not said, it does. Off, only what is asked for (`force`) is fetched. */
+  looks?(): boolean;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
@@ -234,7 +236,8 @@ export class HubComponents {
   private catalogueRead = false;
 
   /**
-   * The catalogue read (0944 §4): the one kept here the first time, then fetched where `force`, or not fetched for a day.
+   * The catalogue read (0944 §4): the one kept here the first time, then fetched where `force`, or not fetched for a day
+   * (and never on its own where the device does not look for updates, 0964).
    * None where the host has no Components folder or was started without components (a phone's, until 0944 §9).
    */
   readCatalogue(force = false): Promise<void> {
@@ -257,6 +260,8 @@ export class HubComponents {
       this.bad = await badVersions(dir);
     }
     if (!force && this.catalogue.fetched !== null && Date.now() - this.catalogue.fetched < CATALOGUE_FOR_MS) return;
+    // Not on its own where the device does not look for updates (0964): the one kept here stands until it is asked for.
+    if (!force && this.p.looks?.() === false) return;
     const r = await fetchCatalogue(dir);
     this.catalogue = { read: r.read, fetched: Date.now(), problem: r.problem };
     if (r.problem) this.p.log(`components: the catalogue: ${r.problem}`);
@@ -343,7 +348,8 @@ export class HubComponents {
         const s = await readSource(dir, c.id);
         if (s?.kind !== 'git') continue;
         const last = this.checks.get(c.id);
-        if (!force && last && Date.now() - last.at < CHECKED_FOR_MS) continue;
+        // Not on its own where the device does not look for updates (0964): its row's Check for updates asks.
+        if (!force && ((last && Date.now() - last.at < CHECKED_FOR_MS) || this.p.looks?.() === false)) continue;
         this.checks.set(c.id, { at: Date.now(), update: await this.newer(dir, c, s) });
       }
     }

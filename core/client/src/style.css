@@ -1166,6 +1166,8 @@ button.device-tag:disabled { cursor: progress; }
 .acknowledged-head a { font-weight: 600; color: var(--accent); text-decoration: none; }
 .acknowledged-head a:hover { text-decoration: underline; }
 .acknowledged-licence { color: var(--muted); font-size: var(--fs-12); }
+/* Kuraa's own, above them (0964): its licence in a line, and the link to its source. */
+.acknowledged-own a { color: var(--accent); }
 .settings-value { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .settings .danger { color: var(--warn); }
 .components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }

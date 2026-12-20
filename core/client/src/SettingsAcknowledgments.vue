@@ -2,9 +2,11 @@
 // Settings › Acknowledgments (decision 0267): the larger open-source projects Kuraa is built on, in groups by what
 // they do in it, each with what it does here, its licence, and a link to it. Nothing to set. The core's
 // (acknowledgments.ts), and beside them those of the components loaded: the hub's features and devices, and
-// the page's block renderers, each in its own words.
+// the page's block renderers, each in its own words. Above them, Kuraa's own licence in a line, and a link to its
+// source (0707, 0964).
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
+import { KURAA_SOURCE } from '@kuraa-writer/kernel/source';
 import type { HubApi } from './api.js';
 import { acknowledgmentGroups } from './acknowledgments.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';
@@ -24,6 +26,7 @@ const groups = computed(() => acknowledgmentGroups([...fromHub.value, ...blocks.
 
 <template>
   <div data-testid="settings-acknowledgments">
+    <p class="pref-note acknowledged-own" data-testid="acknowledged-own">{{ S.acknowledgments.own }} <a :href="KURAA_SOURCE" target="_blank" rel="noopener noreferrer" data-testid="kuraa-source">{{ S.acknowledgments.source }}</a></p>
     <section v-for="g in groups" :key="g.group" class="settings-part acknowledged" :data-testid="`acknowledged-${g.group}`">
       <h3>{{ S.acknowledgments.groups[g.group] }}</h3>
       <p v-if="S.acknowledgments.groupNote[g.group]" class="pref-note">{{ S.acknowledgments.groupNote[g.group] }}</p>

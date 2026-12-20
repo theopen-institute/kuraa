@@ -21,7 +21,8 @@
     "./render-wire": "./src/render-wire.ts",
     "./recovery-key": "./src/recoveryKey.ts",
     "./semantics": "./src/semantics.ts",
-    "./signed": "./src/signed.ts"
+    "./signed": "./src/signed.ts",
+    "./source": "./src/source.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

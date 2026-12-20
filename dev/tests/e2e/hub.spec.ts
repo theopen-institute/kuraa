@@ -363,10 +363,12 @@ test('a workspace whose folder is gone is listed as such, asked after, and taken
     await expect(page.getByTestId('ask')).toContainText('The folder of “Gone” is no longer');
     await expect(page.getByRole('button', { name: 'Find it…' })).toBeVisible();
     await page.getByTestId('ask-other').click();
+    // Taken off by the hub first (its history put away, slow on a busy runner), then the list read again: the menu opened
+    // only once the hub has done it.
+    await expect.poll(() => JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')).map((w: { id: string }) => w.id), { timeout: 20_000 }).toEqual(['kept']);
     await page.getByTestId('workspace-switcher').click();
     await expect(page.getByTestId('workspace:kept')).toBeVisible();
     await expect(page.getByTestId('workspace:gone')).toHaveCount(0);
-    expect(JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')).map((w: { id: string }) => w.id)).toEqual(['kept']);
   } finally {
     await hub.close();
   }

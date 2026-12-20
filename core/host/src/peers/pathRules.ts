@@ -5,6 +5,7 @@
 import { randomBytes } from '../base/crypto.js';
 import type { SyncHost } from './sync-host.js';
 import { commitSigner } from '../signing.js';
+import { mayChange } from './gate.js';
 import { clashWords, type ClashInfo } from './clashes.js';
 import { changersOf } from './changers.js';
 import { isoTime } from '../repository.js';
@@ -162,7 +163,8 @@ export class PathRules {
     const rule = policy.founded ? policy.ruleFor(path) : null;
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
     const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
-    const canWrite = !policy.founded || policy.mayWrite(me, path);
+    // As other devices judge it (the gate's mayChange): `.kuraa/format.json` its admins' alone (0975).
+    const canWrite = !policy.founded || mayChange(policy, me, path);
     // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
     const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'
       ? policy.people().filter((p) => policy.isAdmin(p.id) && p.id !== me).sort((a, b) => Number(policy.isOwner(b.id)) - Number(policy.isOwner(a.id))).map((p) => names.get(p.id) || `${p.id.slice(0, 8)}…`)

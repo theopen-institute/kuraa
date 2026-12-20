@@ -481,7 +481,10 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   const from = await id.whoIs(device);
   const head = await git.commitAt(tip);
   if (!head) return 'no history';
-  const g = await gate(git, vouched ? link.tip! : null, head, { policy, known, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
+  // Each commit counted as its signer's only where it was made in this workspace (0975: the gate's madeHere), by the
+  // operations here: every one is this workspace's (its records are), whole or not yet.
+  const ws = node.ws;
+  const g = await gate(git, vouched ? link.tip! : null, head, { policy, known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
   if (g.waitFor.length) return 'commits naming policy it did not send';
   const blob = (commit: string, path: string) => git.objectAt(commit, path);
   for (const r of g.refused) {

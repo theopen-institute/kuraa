@@ -34,7 +34,7 @@ import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
-import { policyRead, recordOrder, type SettledRecords } from './policyOrder.js';
+import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -199,6 +199,10 @@ export class Identity {
         // A workspace with no policy yet (0038): the people of its devices in.
         const ofDevices = new Set((await this.managers()).persons.values());
         return (who) => !!people?.has(who) || policy.out.people.has(who) || policy.servers.has(who) || ofDevices.has(who);
+      },
+      chainRead: async (list) => {
+        const ws = await this.workspace();
+        return new Set(this.orderOf(list, ws?.id ?? '', await this.pin()).chain.map((c) => c.id));
       },
     });
     this.making = new PolicyMaking({
@@ -1007,7 +1011,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1015,11 +1019,15 @@ export class Identity {
     const persons = new Map<string, string>();
     const managers = new Set<string>();
     const assigners = new Set<string>();
+    const linkMakers = new Set<string>();
+    const groups = [...policy.groups.keys()];
     for (const d of [self, ...(await this.members()).map((m) => m.key)]) {
       const id = w.personOf.get(w.signsWith.get(d) ?? '')?.key ?? null;
       if (id) persons.set(d, id);
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
+      // Who may make an invite link (inviting.ts, createLink): an admin of the workspace, or of a group (0974).
+      if (groups.some((g) => policy.isAdmin(id, g))) linkMakers.add(d);
     }
     // Whose each device's key is or was (records.ts, judge: a revocation it passes on).
     const once = new Map<string, string>();
@@ -1027,7 +1035,10 @@ export class Identity {
       const id = personOfKey(w, key);
       if (id) once.set(d, id);
     }
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners };
+    // Who could own the workspace at all (0974): only a device of theirs writes a checkpoint that is taken.
+    const ws = await this.workspace();
+    const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers };
   }
 
   /**

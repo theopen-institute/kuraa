@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 307 not decided and 437 left for later, in 362 records.
+314 not decided and 442 left for later, in 363 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +17,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 103
-- [Identity, keys and permissions](#identity-keys-and-permissions): 91
+- [Sync, history and backups](#sync-history-and-backups): 109
+- [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 36
@@ -1740,6 +1741,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
 
+### [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers
+
+*Not decided* ([Not decided](0975-the-gate-and-commits-bound-to-their-workspace.md#not-decided)):
+
+- Commits from before this release, judged whole or naming no policy: Someone in two workspaces with Bo can still bring Bo's older commits of the other into a history judged whole here (a space they make, whose first…
+- Older history judged commit by commit: A commit from before this release naming operations no device holds (from before the fresh start, or a claim) that a device takes in for the first time onto history it holds (an…
+- A workspace claimed (0753) keeps its ID: A commit made in the copy left behind, after the claim, names the same workspace: caught by the policy it names (the old one's, never held in the claim), unless the history is…
+
+*Later* ([Later](0975-the-gate-and-commits-bound-to-their-workspace.md#later)):
+
+- A name taken out of `.kuraa/format.json` comes back: from any copy that still has it, as the file merges as the union of its sides' names (0208).
+- A name its admins' hosts have not written yet: Where someone not an admin turns a component on, or updates to a Kuraa with a new name of the core's before any admin does, their host no longer writes the name into the…
+- A history judged whole that holds an older change to the file by someone not an admin (a copy taken by a link from before links said their tip; a merge of the file made by another version of merging, by a member) is…
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2104,6 +2119,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0971-the-keys-boundary-closed.md#later)):
 
 - `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
+
+### [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
+
+*Not decided* ([Not decided](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#not-decided)):
+
+- A handover signed as the identity's own act, by the identity's key, asked for with the person there, as a key's revocation is, and not by a device's key alone.
+- A giver who hands the workspace over on two branches (to Bo on one, and on a branch of their own to someone else, an accomplice or an identity of their own making): the two branches are alike in the records, and no…
+
+*Later* ([Later](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md#later)):
+
+- The plain reference proves nothing about the rules yet: `test/policyPlain.ts` calls the same `evaluateInOrder` (judging.ts) as the code it is compared with, so `policy-plain.test.ts` compares only who is who, never…
+- A member can still make a junk secret by removing a device of their own: with a secret of noise: the revocation counts, the key was theirs, and only they hold the device.
+- Someone who could own the workspace (a former owner, an admin still) can still write checkpoints of their own: each placing another set of records held is judged once, up to 100,000 a key.
+- Which checkpoints a device keeps past a key's share: depends on the chain it reads, so on the handover it follows: two devices following different ones may keep different checkpoints of a key that wrote too many.
 
 ## Hosts, hubs and servers
 

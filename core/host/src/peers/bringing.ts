@@ -150,7 +150,9 @@ export class Bringing {
     const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
-    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
+    // Each commit counted as its signer's only where it was made in this workspace (0975: madeHere), by the operations held whole.
+    const ws = this.node.ws;
+    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */

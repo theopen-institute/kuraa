@@ -346,7 +346,7 @@ export class Host implements HostPorts, HostServed {
     showWhatOwnGaveUp: (head, next) => this.spaceMoves.showWhatOwnGaveUp(head, next),
     keepAside: (paths, o) => this.deletedElsewhere.keep(paths, o),
     saveUnsaved: (rec) => this.desk.saving.saveUnsaved(rec),
-    policyTrailer: () => this.commits.policyTrailer(),
+    trailersHere: () => this.commits.trailersHere(),
     signRaw: (raw) => this.commits.signRaw(raw),
     historyCame: () => void (this.historyLanded = true),
   });
@@ -356,7 +356,7 @@ export class Host implements HostPorts, HostServed {
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
     checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
-    policyTrailer: () => this.commits.policyTrailer(),
+    trailersHere: () => this.commits.trailersHere(),
     signRaw: (raw) => this.commits.signRaw(raw),
     commitRemoval: (path, message) => this.commits.commitRemoval(path, message),
     keepAside: (paths) => this.deletedElsewhere.keep(paths),

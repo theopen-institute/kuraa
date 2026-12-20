@@ -6,7 +6,7 @@ changes: [0071, 0712]
 # 0898 · Policy named before a fresh start is not waited for
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md).
+> Changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) and [0975](0975-the-gate-and-commits-bound-to-their-workspace.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-18); built.** Shown why a phone joining App Testing waited for its history until

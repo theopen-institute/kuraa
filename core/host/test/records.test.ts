@@ -25,6 +25,7 @@ import { vouchedDevice } from './vouchedDevice.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/base/keys.js';
 import { makeOp } from '../src/peers/policyOps.js';
+import { checkpointId } from '../src/peers/checkpoints.js';
 import { commitSigned, commitSigner, splitSignature, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
 import { repositoryAt } from '../src/repositoryAt.js';
@@ -78,6 +79,20 @@ describe('signed records', () => {
     expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p2']]) }))).toBe('wait');
     // An admin's: taken, where the person may have no device in to say it.
     expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]) }))).toBe('take');
+  });
+
+  it('making an invite link are taken from a device of someone who may make one; checkpoints, of someone who could own the workspace (0974)', () => {
+    const link = signRecord({ kind: 'link', workspace: WS, subject: '12'.repeat(8), topic: 'ee'.repeat(32) }, bo);
+    const persons = new Map([[hex(bo), 'p1']]);
+    expect(judge(link, standing({ managers: new Set(), persons, linkMakers: new Set() }))).toBe('wait');
+    expect(judge(link, standing({ managers: new Set(), persons, linkMakers: new Set([hex(bo)]) }))).toBe('take');
+    // With no policy yet, anyone's (0038).
+    expect(judge(link, standing({ persons }))).toBe('take');
+    const placed = [`p:${'ee'.repeat(32)}`];
+    const checkpoint = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, bo);
+    expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p0']) }))).toBe('wait');
+    expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p1']) }))).toBe('take');
+    expect(judge(checkpoint, standing({ managers: new Set(), once: persons, owners: new Set(['p1']) }))).toBe('take');
   });
 
   it('saying where the workspace went on are taken from someone who left by themselves, not from one taken out (0702, M15)', () => {
@@ -1003,6 +1018,21 @@ describe('a device and its records', () => {
     const other = repo();
     await other.id.adopt({ id: WS, secret: 'cd'.repeat(32), forkedFrom: null });
     expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
+  });
+
+  it('announces each maker’s latest few links, so someone writing dozens pushes no one else’s out (0974)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    await id.takeRecords(inRecords(ws.id, bo, 'Bo').records);
+    const mine = decodeLink(await id.createLink(null, false));
+    const now = Date.now();
+    // Bo's device: forty links, dated a little ahead of this device's clock.
+    const many = Array.from({ length: 40 }, (_, i) => signRecord({ kind: 'link', workspace: ws.id, subject: i.toString(16).padStart(16, '0'), topic: crypto.randomBytes(32).toString('hex'), at: now + 5 * 60_000 }, bo));
+    expect(await id.takeRecords(many)).toHaveLength(40);
+    const { topics } = await id.linkTopics(now);
+    expect(topics).toContain(mine.topic);
+    expect(topics).toHaveLength(9);
   });
 
   it('puts the links it makes on record, with their topic, announced while they let people in, and spent ones a while to say so (0677)', async () => {

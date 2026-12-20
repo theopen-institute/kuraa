@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 418 left for later, in 351 records.
+300 not decided and 422 left for later, in 351 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 145
+- [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 95
+- [Sync, history and backups](#sync-history-and-backups): 94
 - [Identity, keys and permissions](#identity-keys-and-permissions): 86
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
-- [How Kuraa is made](#how-kuraa-is-made): 23
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -848,12 +848,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the menu should show each view's icon and keys.
 
-### [0267](0267-acknowledgments-in-settings.md) Acknowledgments in Settings
-
-*Not decided* ([Not decided here](0267-acknowledgments-in-settings.md#not-decided-here)):
-
-- The full list of every package and its licence text, as a distribution may need to ship.
-
 ### [0274](0274-typography-for-writing.md) Typography for writing
 
 *Not decided* ([Not decided here](0274-typography-for-writing.md#not-decided-here)):
@@ -1377,7 +1371,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0281-libgit2-carried-by-the-app-and-the-server.md#not-yet)):
 
 - The host's whole suite on a Mac and on Windows, with either git.
-- iOS's build: carries no licences yet (`build-es-git.mjs --target aarch64-apple-ios`).
 
 ### [0283](0283-libgit2-and-packs-the-default.md) libgit2 and packs the default; devices from 0.20 on
 
@@ -2620,3 +2613,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.
+
+### [0962](0962-each-copy-carries-its-licences.md) Each copy of Kuraa carries its licences
+
+*Not decided* ([Not decided](0962-each-copy-carries-its-licences.md#not-decided)):
+
+- Whether a licence not known to go with the AGPL should stop a merge (a check in `pnpm lint`, for the packages from npm: half a second) or a release, rather than be said.
+- BareKit is carried as its makers built it, and its release has no notices of what is in it (V8, libuv): the list names them and their licences, without their texts.
+
+*Later* ([Later](0962-each-copy-carries-its-licences.md#later)):
+
+- Settings › Acknowledgments linking to the list (0267): it is at `LICENSES.txt` beside the page, in a built copy only (not under `pnpm dev`), so a link is shown where a request for it answers.
+- Kuraa Notes (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2.
+- The standard text for a package that carries no licence file, from SPDX's, where its licence is one of those.
+- Only what a copy holds: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's) would list the packages bundled, not all that are depended on.
+- What a copy fetches when asked (Mermaid, LibreOffice, Kokoro's model and ONNX Runtime on a computer, DAGitty; pandoc and Typst's fonts in the desktop app) is not in the copy, so not in its list: each comes with its…

@@ -11,7 +11,9 @@
 //                                              the modules they share, shared/: dev/scripts/host-shared.mjs), the
 //                                              web client it serves, and this platform's native addons
 //                                              (native/): the app's resources, host/ (pandoc and Typst
-//                                              are fetched when first needed: 0135)
+//                                              are fetched when first needed: 0135); and in web/, LICENSES.txt:
+//                                              Kuraa's licence and those of everything the app is built with
+//                                              (0962: dev/scripts/third-party-licences.mjs)
 //
 // No git program (0288): libgit2 is the app's git, carried in native/ (0281), and staging refuses a platform it
 // has none for; the computer's own git program is used beside it where there is one (0283, 0285).
@@ -29,6 +31,8 @@ import { arch, argv, exit, platform, stdout } from 'node:process';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../dev/scripts/host-shared.mjs';
 import { carryGitNative } from '../../../core/git-native/build/carry.mjs';
 import { BINDING, NATIVE, nativePackageDir } from '../../../dev/scripts/native-addons.mjs';
+import { LICENCES_FILE, writeLicences } from '../../../dev/scripts/third-party-licences.mjs';
+import { NODE_VERSION, TARGETS } from './fetch-node.mjs';
 import { binDir, bindingPlugin, runtimeFiles } from '../../../components/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
@@ -129,6 +133,22 @@ if (ortCarried) {
   for (const f of runtimeFiles(native)) cpSync(join(binDir(native), f), join(host, 'native', native, f), { dereference: true });
 } else if (!ortPinned) stdout.write(`stage: no ONNX Runtime for ${native}: Kokoro's voices will say they cannot run there\n`);
 cpSync(web, join(host, 'web'), { recursive: true });
+// Kuraa's licence and those of everything the app is built with (0962), in the page's folder, where the host serves
+// it with the page: the packages from npm, the crates the app's program links for this platform, and what the app
+// carries as others built it. The code's, as the page is (0280): the same list while the shell is the same.
+const nodeLicence = join(APP, 'src-tauri/binaries/NODE-LICENSE');
+if (!TARGETS[target]) throw new Error(`No Rust target is known for ${target}, to list its crates' licences by: ${Object.keys(TARGETS).join(', ')}`);
+writeLicences(join(host, 'web', LICENCES_FILE), {
+  for: 'desktop',
+  platform: target,
+  triple: TARGETS[target][1],
+  carried: [
+    // Node's own, with those of what it is built with (fetch-node.mjs keeps it beside the program).
+    ...(existsSync(nodeLicence) ? [{ name: `Node.js ${NODE_VERSION}`, licence: 'MIT', url: 'https://nodejs.org', about: 'The program the app runs its hub in, as nodejs.org built it; its licence names what it is built with (V8, OpenSSL, ICU…), each with its own.', files: [nodeLicence] }] : []),
+    { name: 'libgit2, through es-git', licence: 'GPL-2.0 with its linking exception, and others', url: 'https://libgit2.org', about: 'The app’s git: es-git (toss/es-git, MIT) with Kuraa’s additions, with libgit2, OpenSSL, libssh2, zlib and the Rust crates built into it (0281).', where: `native/${native}/es-git.LICENSES.txt, beside the hub's code` },
+    ...(ortCarried ? [{ name: 'ONNX Runtime', licence: 'MIT', url: 'https://onnxruntime.ai', about: 'Runs Kokoro’s voices; Microsoft’s, as onnxruntime-node (among the packages from npm, below) carries it.' }] : []),
+  ],
+}, (m) => stdout.write(`stage: ${m}\n`));
 // Files the components bundled into it read at run time, beside the bundle: the reMarkable's font for the comments it
 // draws into PDFs (0181; its own since 0242, the host's before).
 cpSync(join(ROOT, 'components/device-remarkable/assets'), join(host, 'assets'), { recursive: true });

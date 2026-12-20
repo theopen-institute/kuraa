@@ -3,6 +3,10 @@
 // dependencies followed from es-git), and the C libraries the -sys crates build from source (libgit2, OpenSSL,
 // libssh2, zlib), whose licences are in the folders they vendor. libgit2 is GPLv2 with its linking exception;
 // OpenSSL Apache 2.0 and libssh2 BSD ask for their notices to go with a build.
+//
+// Its parts are also what a whole distribution's list is made with (dev/scripts/third-party-licences.mjs, 0962): the
+// crates a build links (linkedCrates), a folder's licence files (licenceFiles), and each package's part of the text
+// (licenceParts).
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,7 +14,7 @@ import { dirname, join } from 'node:path';
 const LICENCE = /^(licen[cs]e|copying|notice|copyright|unlicense)([-._].*)?$/i;
 
 /** Licence files in a folder (not below it). */
-function licenceFiles(dir) {
+export function licenceFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => LICENCE.test(f) && statSync(join(dir, f)).isFile())
@@ -27,15 +31,15 @@ function hostTriple(src, env) {
 }
 
 /**
- * Every licence of es-git's build in `src` for `target` (this computer's where not given), as one text: each package
- * by name, version and licence, then its licence files.
+ * The crates a build of the crate in `src` links for `triple`, the crate itself among them, by name: each with its
+ * version, its licence as it says it, its repository, its folder, the licence files there, and whether it is from a
+ * registry (`registry`: not a folder of the checkout's own).
  */
-export function licences(src, env, target) {
-  const triple = target ?? hostTriple(src, env);
+export function linkedCrates(src, env, triple) {
   const meta = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--filter-platform', triple, '--locked'], { cwd: src, env, encoding: 'utf8', maxBuffer: 64 << 20 }));
   const packages = new Map(meta.packages.map((p) => [p.id, p]));
   const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
-  // What the build links: es-git's normal dependencies, and theirs (not what only builds it, nor its tests'); and a
+  // What the build links: the crate's normal dependencies, and theirs (not what only builds it, nor its tests'); and a
   // -src crate a -sys crate builds with (openssl-src: OpenSSL's source, built into the library).
   const linked = new Set();
   const visit = (id) => {
@@ -48,10 +52,7 @@ export function licences(src, env, target) {
     }
   };
   visit(meta.resolve.root);
-  const parts = [];
-  /** Each licence text given already, by itself: where it was first (most crates carry the same MIT and Apache texts). */
-  const given = new Map();
-  for (const id of [...linked].sort((a, b) => packages.get(a).name.localeCompare(packages.get(b).name))) {
+  return [...linked].sort((a, b) => packages.get(a).name.localeCompare(packages.get(b).name)).map((id) => {
     const p = packages.get(id);
     const dir = dirname(p.manifest_path);
     const files = licenceFiles(dir);
@@ -64,16 +65,35 @@ export function licences(src, env, target) {
         if (sub === 'src') for (const deeper of readdirSync(at)) if (statSync(join(at, deeper)).isDirectory()) files.push(...licenceFiles(join(at, deeper)));
       }
     }
+    return { name: p.name, version: p.version, license: p.license ?? undefined, repository: p.repository ?? undefined, dir, files, registry: p.source !== null };
+  });
+}
+
+/**
+ * Each package's part of a list of licences: its name, version and licence, then its licence files. A text given
+ * already (in `given`, which this adds to: by a package before it, or in a list before this one) is named by where it
+ * was first, not given again: most packages carry the same MIT and Apache texts.
+ */
+export function licenceParts(packages, given = new Map()) {
+  return packages.map((p) => {
     const head = `${p.name} ${p.version}${p.license ? ` (${p.license})` : ''}${p.repository ? `, ${p.repository}` : ''}`;
-    const texts = files.map((f) => {
-      const name = f.slice(dir.length + 1).replace(/\\/g, '/');
+    const texts = p.files.map((f) => {
+      const name = f.slice(p.dir.length + 1).replace(/\\/g, '/');
       const text = readFileSync(f, 'utf8').trim();
       const first = given.get(text);
       if (first) return `--- ${name}: the same text as ${first}\n`;
       given.set(text, `${p.name}'s ${name}`);
       return `--- ${name}\n\n${text}\n`;
     });
-    parts.push(`${'='.repeat(78)}\n${head}\n${'='.repeat(78)}\n\n${texts.length ? texts.join('\n') : `(no licence file in the package; its licence: ${p.license ?? 'not said'})\n`}`);
-  }
-  return `The licences of es-git (toss/es-git, with Kuraa's additions) as built for ${triple}, and of everything built into it.\n\n${parts.join('\n')}`;
+    return `${'='.repeat(78)}\n${head}\n${'='.repeat(78)}\n\n${texts.length ? texts.join('\n') : `(no licence file in the package; its licence: ${p.license ?? 'not said'})\n`}`;
+  });
+}
+
+/**
+ * Every licence of es-git's build in `src` for `target` (this computer's where not given), as one text: each package
+ * by name, version and licence, then its licence files.
+ */
+export function licences(src, env, target) {
+  const triple = target ?? hostTriple(src, env);
+  return `The licences of es-git (toss/es-git, with Kuraa's additions) as built for ${triple}, and of everything built into it.\n\n${licenceParts(linkedCrates(src, env, triple)).join('\n')}`;
 }

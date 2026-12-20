@@ -155,9 +155,10 @@ Its git is libgit2, built into it ([0281](../decisions/0281-libgit2-carried-by-t
 the app brings no git program ([0288](../decisions/0288-the-desktop-app-brings-no-git-program.md)), and
 is not built without libgit2. Where the computer has git installed, the app also uses it for what it does
 better (serving a workspace to `git clone`, git's own housekeeping, your git sign-in, GPG signing), unless
-Settings › Host turns that off. Its Node is a build of our own, smaller than nodejs.org's
-([0135](../decisions/0135-a-smaller-desktop-download.md)); pandoc and Typst are downloaded the first
-time a document is rendered.
+Settings › Host turns that off. Its Node is nodejs.org's
+([0280](../decisions/0280-a-smaller-code-update-and-a-steadier-shell.md)); pandoc and Typst are downloaded the first
+time a document is rendered. Kuraa's licence and those of everything the app is built with are in it, in
+`host/web/LICENSES.txt` ([0962](../decisions/0962-each-copy-carries-its-licences.md)).
 
 Running R still needs Podman installed; everything else works without it, and Settings says
 whether it is ready.

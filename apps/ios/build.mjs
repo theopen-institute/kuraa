@@ -6,7 +6,8 @@
 //   2. the page (apps/web's build);
 //   3. the app's resources gathered: host.bundle, git-worker.bundle, web/, its icon, and render/: pandoc, Typst and
 //      its fonts (dev/scripts/fetch-render-tools.mjs, each checked), which the app's render page runs (0300), as an iPhone
-//      app may download no code to run;
+//      app may download no code to run; and in web/, LICENSES.txt, Kuraa's licence and those of everything the app is
+//      built with (0962: dev/scripts/third-party-licences.mjs), with libgit2's build's own beside it (es-git.LICENSES.txt);
 //   4. the app's crate (apps/tauri/src-tauri, the desktop app's) built as a static library for the phone or the
 //      Simulator: its iOS entry (src/mobile.rs), with the page's bridge (apps/tauri/build/phone-bridge.js, staged by
 //      the desktop app's stage.mjs --bridge), and its plugin, the app's Swift (plugin/: the host, what the app offers
@@ -53,6 +54,8 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, write
 import { dirname, join } from 'node:path';
 import { argv, env, execPath, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { FONTS_TAG, PANDOC } from '../../dev/scripts/fetch-render-tools.mjs';
+import { LICENCES_FILE, writeLicences } from '../../dev/scripts/third-party-licences.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '../..');
@@ -192,6 +195,28 @@ cpSync(join(crate, 'target', rust.triple, rust.profile, 'libkuraa_lib.a'), join(
 
 const bareKit = fetchBareKit();
 
+// Kuraa's licence and those of everything the app is built with (0962), in the page's folder, where the host serves
+// it with the page: the packages from npm (Bare's modules among them), the crates the app's program links for an
+// iPhone (the Simulator's alike), and what the app carries as others built it. libgit2's build's own beside it, as
+// build-es-git.mjs wrote them (0281): a build of before it wrote an iPhone's is said, and no app for the App Store made
+// from it.
+const gitLicences = join(ROOT, 'core/git-native/native', `es-git.${mode === 'simulator' ? 'ios-arm64-simulator' : 'ios-arm64'}.LICENSES.txt`);
+if (existsSync(gitLicences)) cpSync(gitLicences, join(RES, 'web', 'es-git.LICENSES.txt'));
+else if (mode === 'archive') throw new Error(`libgit2's build has no licences (${gitLicences}): build it again, node core/git-native/build/build-es-git.mjs --target aarch64-apple-ios`);
+else say('libgit2’s build has no licences to carry: build it again (node core/git-native/build/build-es-git.mjs --target …) before an app is given out');
+writeLicences(join(RES, 'web', LICENCES_FILE), {
+  for: 'ios',
+  platform: mode === 'simulator' ? 'the iOS Simulator' : 'an iPhone',
+  triple: rust.triple,
+  carried: [
+    { name: 'libgit2, through es-git', licence: 'GPL-2.0 with its linking exception, and others', url: 'https://libgit2.org', about: 'The app’s git: es-git (toss/es-git, MIT) with Kuraa’s additions, with libgit2, OpenSSL, libssh2, zlib and the Rust crates built into it (0281).', where: 'es-git.LICENSES.txt, beside this file' },
+    { name: `BareKit ${BAREKIT.version}`, licence: 'Apache-2.0', url: 'https://github.com/holepunchto/bare-kit', about: 'Runs the app’s hub: Bare (https://github.com/holepunchto/bare), Holepunch’s, as its makers built it, with V8 (BSD-3-Clause) and libuv (MIT) in it. Bare’s own licence and notice are bare-runtime’s, among the packages from npm below.' },
+    { name: `ONNX Runtime ${ONNXRUNTIME.version}`, licence: 'MIT', url: 'https://onnxruntime.ai', about: 'Runs Kokoro’s voices: Microsoft’s, as NuGet’s Microsoft.ML.OnnxRuntime has it built for iOS, with its notices of what it is built with.', files: [join(dirname(onnxRuntime), 'LICENSE'), join(dirname(onnxRuntime), 'ThirdPartyNotices.txt')] },
+    { name: `pandoc ${PANDOC.version}`, licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: `Renders documents: its WebAssembly build, as its makers built it. Its source: https://github.com/jgm/pandoc, at the tag ${PANDOC.version}.`, where: 'render/pandoc/COPYING.md and COPYRIGHT, in the app' },
+    { name: `The fonts Typst comes with (typst-assets ${FONTS_TAG})`, url: 'https://github.com/typst/typst-assets', about: 'DejaVu Sans Mono, Libertinus Serif and New Computer Modern, in render/typst-fonts/: each under its own licence (Bitstream Vera’s, the SIL Open Font License, the GUST Font License), which its files carry.' },
+  ],
+}, say);
+
 /** BareKit's framework, its release's, fetched once into build/ and checked. */
 function fetchBareKit() {
   const dir = join(OUT, `barekit-${BAREKIT.version}`);
@@ -213,7 +238,8 @@ function fetchBareKit() {
 function fetchOnnxRuntime() {
   const dir = join(OUT, `onnxruntime-${ONNXRUNTIME.version}`);
   const framework = join(dir, 'onnxruntime.xcframework');
-  if (existsSync(framework)) return framework;
+  // With its licence and its notices of what it is built with, which the app carries (0962).
+  if (existsSync(framework) && existsSync(join(dir, 'LICENSE')) && existsSync(join(dir, 'ThirdPartyNotices.txt'))) return framework;
   say(`fetching ONNX Runtime ${ONNXRUNTIME.version}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
@@ -222,7 +248,7 @@ function fetchOnnxRuntime() {
   const got = createHash('sha256').update(readFileSync(nupkg)).digest('hex');
   if (got !== ONNXRUNTIME.sha256) throw new Error(`ONNX Runtime's download is not the one pinned (sha256 ${got})`);
   // The package carries every platform's (160 MB): its iOS xcframework alone kept.
-  run('unzip', ['-q', '-o', nupkg, 'runtimes/ios/native/onnxruntime.xcframework.zip', '-d', dir]);
+  run('unzip', ['-q', '-o', nupkg, 'runtimes/ios/native/onnxruntime.xcframework.zip', 'LICENSE', 'ThirdPartyNotices.txt', '-d', dir]);
   run('unzip', ['-q', '-o', join(dir, 'runtimes/ios/native/onnxruntime.xcframework.zip'), '-d', dir]);
   rmSync(nupkg);
   rmSync(join(dir, 'runtimes'), { recursive: true, force: true });

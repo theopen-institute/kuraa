@@ -56,6 +56,8 @@ export type SettingsChanged = ServerSettingsChanged;
 
 /** How many changes are kept to show. */
 const CHANGES_KEPT = 20;
+/** Changes by one person this close together are one line (0947): the app saves each setting as it is changed. */
+const CHANGES_MERGED_MS = 10 * 60_000;
 export const DEFAULT_KEEP_REMOVED_DAYS = 7;
 /** The least and most a server device's process may be given (deviceMemory), in MiB. */
 export const DEVICE_MEMORY_LEAST = 256;
@@ -325,7 +327,12 @@ export class ServerSettingsFile {
       this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) turned reports ${c.reports ? 'on' : 'off'}`);
     }
     if (!what.length) return this.shown();
-    const changes = [{ at: Date.now(), by: { id: by.id, name: by.name.slice(0, 200) }, what }, ...kept.changes].slice(0, CHANGES_KEPT);
+    // One sitting's changes by the same person, one line (0947): their keys together, at the last one's time.
+    const last = kept.changes[0];
+    const now = Date.now();
+    const merged = last && last.by.id === by.id && now - last.at < CHANGES_MERGED_MS;
+    const changed = merged ? SETTING_KEYS.filter((k) => what.includes(k) || last.what.includes(k)) : what;
+    const changes = [{ at: now, by: { id: by.id, name: by.name.slice(0, 200) }, what: changed }, ...kept.changes.slice(merged ? 1 : 0)].slice(0, CHANGES_KEPT);
     await writePrivate(fileOf(this.o.data), `${JSON.stringify({ v: 1, settings: next, changes } satisfies Kept, null, 1)}\n`);
     const later = what.filter((k) => k !== 'reports');
     if (later.length) this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) changed ${later.join(', ')}: in effect once the server starts again`);

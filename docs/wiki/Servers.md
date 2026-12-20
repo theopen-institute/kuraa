@@ -160,13 +160,14 @@ owner's), and **Pair a server…** for one not paired yet.
 *[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings**, in a server's own view under Your servers, shows,
 to its owner and its admins, each in a card of its own:
 
-- **Its settings**, which its owner changes, in four cards saved together (**Settings**, **Server devices**,
-  **Accounts**, **Mail**; their **Save** beneath them stays at the window's foot while there are changes): its **name** (in pairing words, on its sign-in page and in the app, on
+- **Its settings**, which its owner changes, in four cards (**Settings**, **Server devices**, **Accounts**, **Mail**),
+  each saved as it is changed ([0947](../decisions/0947-a-servers-settings-saved-as-changed.md)): a box as it is
+  ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **server devices** may keep (people's personal backups, their credentials) and how much memory
   each may take (`--device-memory`, below), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
-  password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
+  password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
   when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
@@ -176,12 +177,13 @@ to its owner and its admins, each in a card of its own:
   ([0783](../decisions/0783-a-server-holds-a-workspace-once-and-says-why-not-in.md)); but not one that could not open,
   which stays, saying why, for its owner to let go of, as what it holds was never read
   ([0832](../decisions/0832-no-step-taken-on-a-guess.md)).
-- **The last changes** to its settings, by whom and which (never what to).
+- **The last changes** to its settings, by whom and which (never what to); one person's changes within ten minutes
+  are one line.
 - **People with accounts**, where accounts are on: each account and invitation, with **Add a person…** for its
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
-says which are waiting, beside **Save**, with **Restart…** where a service runs it (it waits for a workspace it is
+says which are waiting at its top, with **Restart…** where a service runs it (it waits for a workspace it is
 copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.

@@ -195,6 +195,7 @@ export class NodeTransport {
       stateDir: () => this.o.stateDir,
       log: (m) => ctx.log(m),
       dht: () => this.swarm?.dht,
+      isServerDevice: (key) => this.ctx.isServerDevice(key),
     });
   }
 

@@ -7,9 +7,7 @@ import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Capability, Policy } from './policy.js';
 import type { Identity } from './identity.js';
-import { PEER_SPACES } from './transfer.js';
 import { DATA } from './data.js';
-import { BACKUP_PACKS, PACKS, SEALED_SPACES } from './sealedPacks.js';
 
 /** What the access cache reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface AccessContext {
@@ -97,19 +95,22 @@ export class Access {
   }
 
   /**
-   * Refs a device may not fetch (0066): every space but those its person may
-   * read, every other device's spaces as fetched here, and the pack logs kept
-   * for personal backups (0073, step 4c); and to a server of a sealed workspace, the workspace's branches, what was
-   * fetched of others', HEAD and the devices' shelves (0757: withholdsBranches). Git sends nothing
-   * that only hidden refs reach, and takes no want for what it did not show.
+   * Refs a device may not fetch, as git's transfer.hideRefs says them (packs.ts, isHidden): everything (`refs/`, `HEAD`)
+   * but what a fetch of the current release asks for and this device's person is let have (0970, which made it an
+   * allow-list): the workspace's branches (`refs/heads/`), the spaces its person may read (`refs/spaces/<id>/`, 0066)
+   * and the devices' shelves (`refs/kuraa/data/`, 0319); to a server of a sealed workspace, neither branches nor
+   * shelves, which it carries sealed (0757: withholdsBranches). Anything else, whatever namespace it is under
+   * (`refs/kuraa/backup-spaces/`, `refs/kuraa/fetched/`, others' spaces as fetched here, pack logs, tags) and any added
+   * later, stays hidden until a record says who is shown it. Git sends nothing that only hidden refs reach, and takes no
+   * want for what it did not show.
    */
   hiddenRefs(device: string): string[] {
-    const hidden = [PEER_SPACES, SEALED_SPACES, PACKS, BACKUP_PACKS, SPACES];
+    const hidden = ['refs/', 'HEAD'];
+    if (!this.withholdsBranches(device)) hidden.push('!refs/heads/', `!${DATA}`);
     const a = this.now;
     if (!a) return hidden;
     const person = a.personOf.get(device) ?? null;
     for (const id of a.policy.spaces.keys()) if (a.policy.mayRead(person, id)) hidden.push(`!${SPACES}${id}/`);
-    if (this.withholdsBranches(device)) hidden.push('refs/heads/', 'refs/remotes/', 'refs/tags/', 'HEAD', DATA);
     return hidden;
   }
 

@@ -6,7 +6,7 @@ changes: [0050, 0071, 0136]
 # 0615 · Records in parts under the connection's limit; what a link takes before it is let in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md) and [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md).
+> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) and [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
 <!-- /made -->
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s H3 and M9. Changes how a welcome and records

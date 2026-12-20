@@ -65,10 +65,20 @@ export function hostOfKept(address: unknown): string | null {
   }
 }
 
+/** The redirects fetch follows (`redirect: 'follow'`), and how many at most (as the fetch standard has it). */
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
+const MOST_REDIRECTS = 20;
+/** Headers not sent on to another origin by a redirect, as fetch drops them. */
+const ORIGIN_ONLY = ['authorization', 'cookie', 'proxy-authorization'];
+
 /**
  * The platform's `fetch`, checked under a rule: refused (rejecting with NotAllowed, as a part's other refusals do)
- * before anything is sent where the address may not be reached, and after, where the answer came from an address that
- * may not be (a redirect elsewhere): its body is not read.
+ * before anything is sent where the address may not be reached, and so at each redirect (0970: followed here, each
+ * checked before it is asked; a redirect followed by the platform sent the request, a 307's body too, to wherever it
+ * pointed before it was checked). Followed as fetch follows one: a 303, and a 301 or 302 of a POST, asked again as a
+ * GET with no body; a 307 or 308 with its method and body (not a stream's, which is spent); headers that are an
+ * origin's own not sent to another. An answer that still says another address (a platform that followed anyway) is
+ * refused where that may not be reached, its body not read.
  */
 export function checkedFetch(rule: NetworkRule, platform: typeof fetch = (input, init) => globalThis.fetch(input, init)): (input: string | URL, init?: RequestInit) => Promise<Response> {
   return async (input, init) => {
@@ -79,14 +89,43 @@ export function checkedFetch(rule: NetworkRule, platform: typeof fetch = (input,
       throw new NotAllowed(`The feature ${rule.id} reaches ${String(input)}, which is not an address.`);
     }
     const also = (await rule.reached?.().catch(() => [] as readonly string[])) ?? [];
-    const before = refusal(rule, url, also);
-    if (before) throw new NotAllowed(before);
-    const res = await platform(url, init);
-    const after = res.url && res.url !== url.toString() ? refusal(rule, new URL(res.url), also) : null;
-    if (after) {
+    const follow = init?.redirect ?? 'follow';
+    const first = url;
+    let asked: RequestInit = { ...init, redirect: 'manual' };
+    for (let hops = 0; ; hops++) {
+      const why = refusal(rule, url, also);
+      if (why) throw new NotAllowed(hops ? `${why} (it was redirected there from ${first.host})` : why);
+      const res = await platform(url, asked);
+      const location = REDIRECTS.has(res.status) ? res.headers.get('location') : null;
+      if (follow === 'manual' || !location) {
+        const after = res.url && res.url !== url.toString() ? refusal(rule, new URL(res.url), also) : null;
+        if (after) {
+          await res.body?.cancel().catch(() => undefined);
+          throw new NotAllowed(`${after} (it was redirected there from ${url.host})`);
+        }
+        return res;
+      }
       await res.body?.cancel().catch(() => undefined);
-      throw new NotAllowed(`${after} (it was redirected there from ${url.host})`);
+      if (follow === 'error') throw new TypeError(`${url.host} redirected the request, which was not to be followed`);
+      if (hops >= MOST_REDIRECTS) throw new TypeError(`more than ${MOST_REDIRECTS} redirects from ${first.host}`);
+      let next: URL;
+      try {
+        next = new URL(location, url);
+      } catch {
+        throw new TypeError(`${url.host} redirected the request to ${location}, which is not an address`);
+      }
+      const method = (asked.method ?? 'GET').toUpperCase();
+      const headers = new Headers(asked.headers);
+      if (next.origin !== url.origin) for (const h of ORIGIN_ONLY) headers.delete(h);
+      if (res.status === 303 ? method !== 'HEAD' : (res.status === 301 || res.status === 302) && method === 'POST') {
+        for (const h of ['content-type', 'content-length', 'content-encoding', 'content-language', 'content-location']) headers.delete(h);
+        asked = { ...asked, method: method === 'HEAD' ? 'HEAD' : 'GET', body: null, headers };
+      } else {
+        const body = asked.body;
+        if (body && typeof body === 'object' && (body instanceof ReadableStream || Symbol.asyncIterator in body)) throw new TypeError(`${url.host} redirected a request whose body cannot be sent again`);
+        asked = { ...asked, headers };
+      }
+      url = next;
     }
-    return res;
   };
 }

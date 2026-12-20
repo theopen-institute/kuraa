@@ -39,6 +39,11 @@ function addressOf(a: string): IPv4 | IPv6 | null {
   }
 }
 
+/** Whether an address is a public one (0970): none on one network only (LOCAL_RANGES), nor one no one is at (NO_ONE). */
+export function isPublicAddress(address: string): boolean {
+  return addressOf(address)?.range() === 'unicast';
+}
+
 /** Ranges on one network only, where an address means a device there: private, link-local, this computer, a carrier's NAT. */
 const LOCAL_RANGES = new Set(['private', 'uniqueLocal', 'linkLocal', 'loopback', 'carrierGradeNat']);
 /** Ranges no one is at: dialled never. */

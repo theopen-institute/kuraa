@@ -6,7 +6,7 @@ changes: [0108]
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0800](0800-a-move-made-in-the-file-browser.md) and [0882](0882-a-picture-not-here-yet-shown-on-its-way.md).
+> Changed by [0800](0800-a-move-made-in-the-file-browser.md), [0882](0882-a-picture-not-here-yet-shown-on-its-way.md) and [0960](0960-links-to-private-files.md).
 <!-- /made -->
 
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or

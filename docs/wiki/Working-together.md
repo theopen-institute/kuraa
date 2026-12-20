@@ -97,6 +97,12 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
+**Links to a file fewer people read** are kept: whoever writes one reads the file. To someone who doesn't, the link is
+muted and says **Not available to you**, and following it says so rather than opening anything; where nothing of the
+file reaches their device (someone else's private file), it is simply not found. Moving or renaming such a file updates
+the links to it, and the history everyone reads says only *Links follow a moved file*, naming neither its old path nor
+its new one ([0960](../decisions/0960-links-to-private-files.md)).
+
 **A workspace is not end-to-end encrypted unless its owner chose it**
 ([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); the app said *sealed* until
 [0954](../decisions/0954-end-to-end-encrypted-said-not-sealed.md), and the records and the code still do): its owner and its

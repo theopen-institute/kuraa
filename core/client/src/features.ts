@@ -98,6 +98,8 @@ export interface FeatureApp {
   onFilesChange(fn: (file?: NavigationFile) => void): () => void;
   /** The files opened lately in this workspace on this device (0955), most recent first, but the one shown now. */
   recentFiles(): string[];
+  /** Whether a file a link names is not this person's to read (0960: notYours.ts). */
+  notYours?(path: string): boolean;
   /** The device's other workspaces, open (0415): null where there are none. */
   elsewhere?(): Elsewhere | null;
   openMatch(path: string, target: MatchTarget): void;
@@ -682,6 +684,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       list: () => app.files(),
       onChange: (fn) => app.onFilesChange(fn),
       recent: () => app.recentFiles(),
+      notYours: (path) => app.notYours?.(path) ?? false,
       typeOf: (path) => app.typeOf(path),
       order: (folder) => app.order(folder),
       folderText: (folder, names) => app.folderText(folder, names),

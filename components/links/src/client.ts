@@ -13,7 +13,7 @@ import { createApp } from 'vue';
 import { KURAA_DOCUMENTS, contribute, definePage, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_SETTINGS, SHELL_SURFACES_2, type NavigationFile, type PageContext } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 import { EDITOR_PLUGINS, type EditorDocument, type EditorParts } from '@kuraa-writer/editor/contract';
-import { documentHref, documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
+import { documentHref, documentLinkOf, workspacePath } from '@kuraa-writer/feature-kit/workspace';
 import { SECTIONS, type InspectorHere, type InspectorSection } from '@kuraa-writer/inspector/contract';
 import BookmarksSection, { type ShownBookmark } from './BookmarksSection.vue';
 import { bookmarkKind, webText } from './bookmarks.js';
@@ -70,9 +70,11 @@ function shownBookmark(b: string): ShownBookmark {
   if (kind === 'web') return { text: webText(b), path: null, href: b, missing: false };
   if (kind === 'doc') {
     const s = shown(b.slice(DOC_PREFIX.length));
+    if (s.state === 'not-yours') return { text: S.notYours, path: null, href: null, missing: true };
     return { text: s.state === 'missing' ? S.missingBookmark(b) : s.text, path: s.path, href: null, missing: s.state === 'missing' };
   }
   const f = active?.files.list().find((x) => x.path === b);
+  if (!f && active?.files.notYours(b)) return { text: S.notYours, path: null, href: null, missing: true };
   return { text: f ? f.title || b.slice(b.lastIndexOf('/') + 1) : S.missingBookmark(b), path: f ? b : null, href: null, missing: !f };
 }
 const DOC_PREFIX = documentHref('');
@@ -123,8 +125,11 @@ interface Shown {
   text: string;
   /** What the link says when pointed at. */
   tip: string;
-  /** Found; the document not found; the document found but not the heading (it opens the document); not known yet. */
-  state: 'found' | 'missing' | 'no-heading' | 'loading';
+  /**
+   * Found; the document not found; the document found but not the heading (it opens the document); not known yet; the
+   * document here but not yours to read (0960: shared with fewer people), not opened.
+   */
+  state: 'found' | 'missing' | 'no-heading' | 'loading' | 'not-yours';
   /** The heading it goes to, where it was found: its words and line. */
   heading?: { text: string; line: number | null };
 }
@@ -135,6 +140,8 @@ function shown(id: string, anchor: string | null = null): Shown {
   if (!lookup || !ctx) return { path: null, text: href, tip: S.loading, state: 'loading' };
   const path = lookup.ids[id] ?? null;
   if (!path) return { path: null, text: href, tip: S.missing(id), state: 'missing' };
+  // Here, but shared with fewer people than you (0960): its title is not yours to see either.
+  if (ctx.files.notYours(path)) return { path: null, text: S.notYoursShort, tip: S.notYours, state: 'not-yours' };
   // Its title as its header says now (the host half reads it with the id), else its filename.
   const title = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
   const twice = lookup.twice[id];
@@ -161,6 +168,7 @@ class DocLinkView implements NodeView {
     this.dom.setAttribute('href', documentHref(this.id) + (this.anchor ? `#${this.anchor}` : ''));
     this.dom.classList.toggle('links-doc-link-missing', s.state === 'missing' || s.state === 'no-heading');
     this.dom.classList.toggle('links-doc-link-loading', s.state === 'loading');
+    this.dom.classList.toggle('links-doc-link-unavailable', s.state === 'not-yours');
   };
 
   constructor(node: PMNode, private readonly read: (node: PMNode) => { id: string; heading?: string } | null) {
@@ -201,8 +209,12 @@ class DocLinkView implements NodeView {
   }
 }
 
-/** `[words](doc:k7f3q2)`: its words marked as a link to a document (as its type reads a link, `semantics.link`), and whether one here has the id. */
-function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefined): DecorationSet {
+/**
+ * `[words](doc:k7f3q2)`: its words marked as a link to a document (as its type reads a link, `semantics.link`), and
+ * whether one here has the id. A link to a file by its path (`[words](plans/party.md)`, from the document at `from`),
+ * marked only where the file is not yours to read (0960).
+ */
+function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefined, from: string | null): DecorationSet {
   const decos: Decoration[] = [];
   if (!link) return DecorationSet.empty;
   doc.descendants((node, pos) => {
@@ -211,19 +223,32 @@ function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefine
       const href = link(mark);
       if (!href) continue;
       const to = documentLinkOf(href);
-      if (!to) continue;
+      if (!to) {
+        if (unavailablePath(href, from)) decos.push(Decoration.inline(pos, pos + node.nodeSize, { class: 'links-doc-link-unavailable', title: S.notYours }));
+        continue;
+      }
       const s = shown(to.id, to.anchor);
-      const cls = `links-doc-link-text${s.state === 'missing' || s.state === 'no-heading' ? ' links-doc-link-missing' : ''}`;
+      const cls = `links-doc-link-text${s.state === 'missing' || s.state === 'no-heading' ? ' links-doc-link-missing' : s.state === 'not-yours' ? ' links-doc-link-unavailable' : ''}`;
       decos.push(Decoration.inline(pos, pos + node.nodeSize, { class: cls, title: s.tip }));
     }
   });
   return DecorationSet.create(doc, decos);
 }
 
+/** Whether a link by its path (from the document at `from`) names a file of the workspace not yours to read (0960). */
+function unavailablePath(href: string, from: string | null): boolean {
+  if (!active || !from || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) return false;
+  const path = workspacePath(from, href.split('#')[0]!);
+  return !!path && active.files.notYours(path);
+}
+
 const key = new PluginKey<DecorationSet>('kuraa-links');
 
-/** The open document's links drawn: its links to documents (by its type's node for one, 0428 §3), and `[words](doc:…)`. */
-function linksPlugin(type: DocumentType): Plugin<DecorationSet> {
+/**
+ * The open document's links drawn: its links to documents (by its type's node for one, 0428 §3), and `[words](doc:…)`;
+ * links by path to a file not yours to read (0960), from the document at its path now (`from`).
+ */
+function linksPlugin(type: DocumentType, from: () => string | null): Plugin<DecorationSet> {
   const read = type.semantics?.docLink;
   const link = type.semantics?.link?.bind(type.semantics);
   // The node its type makes a link to a document with, drawn by its own view.
@@ -231,8 +256,8 @@ function linksPlugin(type: DocumentType): Plugin<DecorationSet> {
   return new Plugin<DecorationSet>({
     key,
     state: {
-      init: (_config, state) => textLinks(state.doc, link),
-      apply: (tr, set, _old, state) => (tr.docChanged || tr.getMeta(key) ? textLinks(state.doc, link) : set),
+      init: (_config, state) => textLinks(state.doc, link, from()),
+      apply: (tr, set, _old, state) => (tr.docChanged || tr.getMeta(key) ? textLinks(state.doc, link, from()) : set),
     },
     props: {
       decorations: (state) => key.getState(state),
@@ -274,7 +299,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
     headings: async (path) => (await ctx.route(HEADINGS, { query: { path } })).headings,
   };
   return {
-    plugins: () => [linksPlugin(document.type), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
+    plugins: () => [linksPlugin(document.type, () => document.path), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
     commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, editor, deps) },
     // The link the cursor is in (0250): where it goes, Open (as ⌘-click), to a document here in a peek over the page
     // too (0490; one Peek, shown at the side or in the middle as the person last had one, 0596), and for a format's
@@ -287,11 +312,13 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
       const edit = at.mark ? document.format.editLink : undefined;
       const to = documentLinkOf(at.href);
       const path = to ? shown(to.id, to.anchor).path : null;
+      // Not yours to read (0960): said where it goes, and Open says so too.
+      const notYours = to ? shown(to.id, to.anchor).state === 'not-yours' : unavailablePath(at.href, document.path);
       return {
         pos: at.pos,
         label: S.bubble,
-        text: at.text,
-        title: at.href,
+        text: notYours ? S.notYoursShort : at.text,
+        title: notYours ? S.notYours : at.href,
         testid: 'link-bubble',
         textTestid: 'link-bubble-to',
         items: [
@@ -319,6 +346,11 @@ function followed(ctx: PageContext, href: string, from: string | null, waited = 
     return true;
   }
   const s = shown(to.id, to.anchor);
+  // Not yours to read (0960): said, not opened.
+  if (s.state === 'not-yours') {
+    ctx.notify(S.notYours, 'warn');
+    return true;
+  }
   // To the heading where it goes to one and it is found (its line), else the document; a heading not found is said.
   if (s.path && s.heading?.line) ctx.files.openMatch(s.path, { line: s.heading.line, at: 0, query: s.heading.text, caseSensitive: true });
   else if (s.path) ctx.files.open(s.path);
@@ -331,6 +363,10 @@ export const linksClient = definePage('links', (ctx) => {
   if (active !== ctx) lookup = null;
   active = ctx;
   void load(ctx);
+  // The files changed as a whole (not one edited alone, 0835): which a link names may be yours to read or not now (0960).
+  const stopFiles = ctx.files.onChange((file) => {
+    if (!file) redraw();
+  });
   ctx.onMessage((m) => {
     const said = (m ?? {}) as { ids?: boolean; texts?: boolean };
     if (said.ids) void load(ctx);
@@ -356,6 +392,7 @@ export const linksClient = definePage('links', (ctx) => {
     ],
     styles: STYLES,
     close() {
+      stopFiles();
       if (active === ctx) {
         active = null;
         lookup = null;

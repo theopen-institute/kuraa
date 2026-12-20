@@ -15,6 +15,7 @@ import type { OpaqueRunner } from './peers/pairing.js';
 import type { Rooms, RoomView } from './peers/rooms.js';
 import type { SerialQueue, Turn } from './base/serial.js';
 import type { GitState } from './git-state.js';
+import type { OnBase } from './committer.js';
 import type { RoomRecord } from './room-records.js';
 import type { MergeGate, MergeOutcome } from './merging.js';
 import type { Runner } from './runner.js';
@@ -255,7 +256,7 @@ export interface HostCommits {
   commitSoon(name: string, ms?: number): void;
   commitAll(turn: Turn, message?: string): Promise<void>;
   commitOpenRoom(path: string): Promise<void>;
-  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState; always?: boolean }): Promise<string | null>;
+  commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase }): Promise<string | null>;
   commitIntoSpace(turn: Turn, id: string, paths: string[], message: string, coAuthors?: PresenceUser[], extra?: string[], o?: { at?: GitState; always?: boolean }): Promise<string | null>;
   filesChanged(paths: readonly string[] | null, o?: { rooms?: boolean }): void;
 }

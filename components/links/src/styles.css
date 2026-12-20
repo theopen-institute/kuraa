@@ -6,6 +6,8 @@
 .links-doc-link-text { text-decoration-style: dotted; }
 .links-doc-link-missing, .links-doc-link-missing.links-doc-link { color: var(--warn, #a15c00); text-decoration: underline wavy; text-decoration-color: var(--warn, #a15c00); }
 .links-doc-link-loading { color: var(--muted, #666); }
+/* A link to a file shared with fewer people, not you (0960): muted, plainly not a link to follow. */
+.links-doc-link-unavailable, .links-doc-link-unavailable.links-doc-link { color: var(--muted, #666); text-decoration: underline dotted; text-decoration-color: var(--muted, #666); }
 .links-picker { position: fixed; z-index: 30; min-width: 280px; max-width: min(520px, 90vw); max-height: 280px; overflow: auto; padding: 4px; background: var(--surface, #fff); border: 1px solid var(--border, #ddd); border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.16); font: 13px var(--font, system-ui); }
 .links-option { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
 .links-option.links-option-active { background: var(--selected, #eee); }

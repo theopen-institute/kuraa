@@ -121,6 +121,17 @@ describe('a workspace’s health', () => {
     expect(wholeKeptLine(withWhole({ relying: 0, devices: 1, known: [here] }))).toBeNull();
   });
 
+  it('says a device not in step, its copy having no history in common with the workspace’s, and to update one on an older Kuraa (0846, 0962)', () => {
+    const apart = (older: boolean) => facts({ counted: { ...counted(), apart: [{ name: 'desk', person: 'Bo', server: false, older }] } });
+    const desk = S.devices.on('Bo', 'desk');
+    expect(healthLines(apart(false), NOW)).toEqual([{ level: 'delayed', text: S.health.apart(desk) }]);
+    expect(healthLines(apart(true), NOW)).toEqual([{ level: 'delayed', text: S.health.apartOlder(desk) }]);
+    expect(S.health.apart(desk)).toContain(`Not in step with ${desk}: no history in common.`);
+    expect(S.health.apartOlder(desk)).toContain('Update Kuraa there');
+    // All in step, or a host from before: nothing.
+    expect(healthLines(facts({ counted: { ...counted(), apart: [] } }), NOW)).toEqual([]);
+  });
+
   it('says a workspace kept by your own devices alone, with no one else, no server and no personal backup (0862)', () => {
     const alone = { founded: true, admin: true, people: [{ id: 'a', role: 'owner' as const, name: 'Ada', devices: ['me', 'phone', 'desk'], you: true }] };
     expect(healthLines(facts({ peers: peers({ people: alone }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.yoursAlone }]);

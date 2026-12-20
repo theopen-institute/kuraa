@@ -6,7 +6,7 @@ changes: [0518, 0757]
 # 0846 · A copy holds the workspace's history, or waits for it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0927](0927-a-first-copy-shows-how-far-it-has-come.md) and [0961](0961-a-copy-that-cannot-fill-says-why.md).
+> Changed by [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md), [0927](0927-a-first-copy-shows-how-far-it-has-come.md), [0961](0961-a-copy-that-cannot-fill-says-why.md) and [0962](0962-health-says-a-device-not-in-step.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-16); built.** Shown a member let into a sealed workspace whose copy was called
@@ -78,6 +78,7 @@ says which history is the workspace's.
 - **Health says it.** A device whose history is the workspace's, waiting on another that began one of its own, says so
   in its log alone: the workspace's Health (0744) could say *not in step with that device: no history in common*, with
   what to do where that device is on an older Kuraa.
+  *Done in [0962](0962-health-says-a-device-not-in-step.md).*
 - **Why the local network did not carry the first copy.** The case above was two computers on one network; the first
   fetches between them failed (the stream ended before its frame), and an earlier pairing by words found no computer.
   Whether the local route is found and held is a question of its own, for the joining device's log.

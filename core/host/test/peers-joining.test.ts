@@ -98,6 +98,45 @@ describe('joining, and staying connected', () => {
     expect(git(dirA, 'rev-list', '--count', '--merges', `${workspace}..HEAD`)).toBe('1');
   });
 
+  it('Health says a device not in step, its history having none in common with the workspace’s, until it has carried its work onto it (0962)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const invitation = await inviteFrom(a);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    git(dirB, 'config', 'user.name', 'Bo');
+    git(dirB, 'config', 'user.email', 'bo@example.org');
+    const apart = async (h: RunningHost) => ((await (await api(h, '/api/health')).json()) as { apart?: { name: string; person: string | null; server: boolean; older: boolean }[] }).apart;
+    // All in step: nothing to say.
+    expect(await apart(a)).toEqual([]);
+    // Bo's copy with a history of its own, as in the test above; Ada's device away while his starts.
+    await a.close();
+    git(dirB, 'checkout', '-q', '--orphan', 'apart');
+    git(dirB, 'rm', '-rqf', '.');
+    writeFileSync(join(dirB, 'visit.md'), '# Visit\n');
+    git(dirB, 'add', '-A');
+    git(dirB, 'commit', '-q', '-m', 'Bo, apart');
+    git(dirB, 'branch', '-M', 'apart', 'main');
+    const own = head(dirB);
+    const b = await start(dirB);
+    // His device does not carry its work yet (it would at once, here: held back, as one that has not the history to carry onto).
+    const sync = (b.host.peers as unknown as { sync: { apart?: () => Promise<boolean> } }).sync;
+    sync.apart = async () => false;
+    // Ada's device, back: his history has none of the workspace's, so none of it is brought in, and Health says which device.
+    const a2 = await start(dirA);
+    await until(async () => ((await apart(a2)) ?? []).length > 0, 30_000, 'Ada’s Health says bee is not in step');
+    expect(await apart(a2)).toEqual([{ name: 'bee', person: 'Bo', server: false, older: false }]);
+    expect(existsSync(join(dirA, 'visit.md'))).toBe(false);
+    // His device carries its work onto the workspace's once it may (its next sync, as Ada's work comes): in step again, and nothing said.
+    delete sync.apart;
+    await api(a2, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# Ada\n' }) });
+    await until(() => existsSync(join(dirA, 'visit.md')), 30_000, 'Bo’s work, carried, on Ada’s device');
+    expect(git(dirA, 'merge-base', '--is-ancestor', own, 'HEAD')).toBe('');
+    expect(await apart(a2)).toEqual([]);
+  });
+
   /** Ada's device, and bee's joined to it, both online. */
   async function joinedPair(o: { dialMs?: number; lookupsMs?: number[] } = {}) {
     const dirA = repo();

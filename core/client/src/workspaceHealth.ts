@@ -5,12 +5,13 @@
 // records growing unusually fast, or put in the order again; what could not carry it to this version (0754); and past
 // versions of large files this device let go of that the devices keeping the whole history did not answer for, or that
 // could not come back, and whole copies, which are the owner's to keep: none known, or one that other devices rely on
-// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862). What did carry it
+// (0756: said here alone); and a workspace your own devices alone keep, which losing them loses (0862); and a device
+// not in step, its copy having begun a history of its own (0846, 0962). What did carry it
 // is not said: nothing is wrong there (0923). Nothing here is kept or watched: read again as asked.
 import { shallowRef, type ShallowRef } from 'vue';
 import type { HostApi, PeersInfo, RulesInfo, SyncTargetInfo, WorkspaceHealthInfo } from './api.js';
 import { time } from './labels.js';
-import { managesServers, NO_CONTACT_MS } from './peopleView.js';
+import { label, managesServers, NO_CONTACT_MS } from './peopleView.js';
 import { listOf, S } from './strings.js';
 import { syncStateOf, troubleLinesOf } from './syncTrouble.js';
 
@@ -100,6 +101,9 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
   // not written, till the history it was made from is mended.
   for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
+  // A device whose copy began a history of its own (0846), not yet carried onto the workspace's, which this device holds
+  // (0962): not in step till it has, by itself; where it runs an older Kuraa, once that is updated.
+  for (const d of f.counted?.apart ?? []) out.push({ level: 'delayed', text: (d.older ? S.health.apartOlder : S.health.apart)(label(d)) });
   // The same changes read differently since an update (0.34.2): who is in, or what counts, by how the rules are read now.
   const reread = f.counted?.reread;
   if (reread) {

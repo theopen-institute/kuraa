@@ -1,4 +1,4 @@
-// Links to files not yours to read (0958): a link in a document everyone reads may name a file shared with fewer
+// Links to files not yours to read (0960): a link in a document everyone reads may name a file shared with fewer
 // people, made by someone who reads it. Where it is not yours, the link says so, muted, and following it says so too,
 // rather than "not a file in this workspace". What the page knows first: the file list's own (the owner holds every
 // space, 0110, and their list marks what is not theirs, 0687). A path not in the list is asked of the host once

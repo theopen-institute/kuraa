@@ -51,7 +51,7 @@ export interface FakePageOptions {
   elsewhere?: Elsewhere;
   /** The files opened lately (0955), most recent first; none by default. */
   recent?: string[];
-  /** Files links name that are not yours to read (0958); none by default. */
+  /** Files links name that are not yours to read (0960); none by default. */
   notYours?: string[];
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:

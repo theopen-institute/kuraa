@@ -14,7 +14,7 @@ export const filesStrings = {
     /** A component asked for a document's editor that is none (0148). */
     cannotEmbed: (path: string) => `${path} is not a document that opens here.`,
     noLinkTarget: (href: string) => `${href} is not a file in this workspace.`,
-    /** A link's file shared with fewer people, not this person (0958). */
+    /** A link's file shared with fewer people, not this person (0960). */
     notYours: 'Not available to you.',
     outsideMerged: 'A change made outside Kuraa was merged into this document.',
     outsideApplied: 'This document was changed outside Kuraa.',

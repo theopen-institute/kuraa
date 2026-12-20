@@ -101,7 +101,7 @@ include them, to keep it tidy: Workspace settings lists them under **Not in your
 muted and says **Not available to you**, and following it says so rather than opening anything; where nothing of the
 file reaches their device (someone else's private file), it is simply not found. Moving or renaming such a file updates
 the links to it, and the history everyone reads says only *Links follow a moved file*, naming neither its old path nor
-its new one ([0958](../decisions/0958-links-to-private-files.md)).
+its new one ([0960](../decisions/0960-links-to-private-files.md)).
 
 **A workspace is not end-to-end encrypted unless its owner chose it**
 ([0914](../decisions/0914-a-workspace-unsealed-by-its-owners-choice.md); the app said *sealed* until

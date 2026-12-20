@@ -6,7 +6,7 @@ changes: [0073, 0110, 0914]
 # 0938 · Private files sealed in an unsealed workspace: sealing a space's, not the workspace's
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0958](0958-links-to-private-files.md).
+> Changed by [0960](0960-links-to-private-files.md).
 <!-- /made -->
 
 > Changes [0073](0073-encrypted-spaces.md), where a workspace is sealed or not as a whole;
@@ -110,7 +110,7 @@ could, for example, be a general setting: base workspace unsealed, but private d
        and shows at its top, as what an order does not name does (0306). Arranged by its maker, it stays there: its
        place among the others is not kept (*Later*).
      - **Commit messages on the base** that name a path in a space (a rename's references rewritten in base documents)
-       name none since [0958](0958-links-to-private-files.md); a narrowing's names only what the base showed already.
+       name none since [0960](0960-links-to-private-files.md); a narrowing's names only what the base showed already.
 2. **Sealing per space in the rules**: a space's mark, the base a space, `Policy.sealed` and `Policy.unsealed` read for
    a space; judging the servers and the owner per space; the protocol. *Built*, as:
    - **`private-sealed`** (`on`), the owner's operation, in a workspace not sealed (`ownersOnly`, `other` in a sealed
@@ -195,4 +195,4 @@ What lands on the base, which a server reads in a workspace not sealed, though t
 - **A private file's place in an arranged folder everyone reads**, kept where only its readers read it (1b: it shows
   at the folder's top).
 - **Commit messages on the workspace's own branch naming a path in a space**: a rename's references rewritten in base
-  documents (*Rename … to …*), a narrowing (*Move … to a narrower audience*). *Done in [0958](0958-links-to-private-files.md).*
+  documents (*Rename … to …*), a narrowing (*Move … to a narrower audience*). *Done in [0960](0960-links-to-private-files.md).*

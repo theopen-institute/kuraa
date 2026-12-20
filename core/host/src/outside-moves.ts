@@ -155,7 +155,7 @@ export class OutsideMoves {
    */
   async commit(turn: Turn, moves: readonly OutsideMove[]): Promise<() => Promise<void>> {
     const pairs = moves.flatMap((m) => [[m.from, m.to] as const, ...m.beside.map((b) => [b.from, b.to] as const)]);
-    // Asked before the spaces' files are carried to where they go (0958).
+    // Asked before the spaces' files are carried to where they go (0960).
     const onBase = await movesOnBase(this.host, pairs, moves.length > 1 ? 'moved files' : 'a moved file');
     for (const m of moves) {
       for (const b of m.beside.filter((x) => x.carry)) {

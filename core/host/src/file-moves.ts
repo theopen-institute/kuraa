@@ -31,7 +31,7 @@ export function checkPortable(path: string): void {
 }
 
 /**
- * What a move's commit says on the workspace's own branch where some of what moved is in a space (0958): a file there,
+ * What a move's commit says on the workspace's own branch where some of what moved is in a space (0960): a file there,
  * or a folder only its files are in. Its readers may not read it, so the commit there names none of its paths: no
  * message saying it, no `Kuraa-Moved` trailer, which a merge of the workspace's own branch never needs for a file it
  * does not hold (0222; the space's own commit says it). The moves of what the branch holds are said as ever. Undefined

@@ -5,7 +5,7 @@ area: sync
 # 0222 · Kuraa makes its own merges (merge version 8)
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [0958](0958-links-to-private-files.md).
+> Changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md) and [0960](0960-links-to-private-files.md).
 <!-- /made -->
 
 Step 1 of [0221](0221-a-host-on-phones.md), worth doing whether or not a phone ever runs Kuraa. It

@@ -28,7 +28,7 @@ export const POINTS = Object.freeze({
   // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`). 1.2: files added as they are (`add`, 0571).
   // 1.3: a file kept beside a document that is not there says which (`NavigationFile.besideGone`, 0800). 1.4: one file
   // edited alone told with it (`onChange`'s `file`, 0835). 1.5: the files opened lately here (`recent`, 0955).
-  // 1.6: a file a link names not yours to read (`notYours`, 0958).
+  // 1.6: a file a link names not yours to read (`notYours`, 0960).
   'kuraa.page.files': '1.6', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.

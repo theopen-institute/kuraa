@@ -1,4 +1,4 @@
-// Links to files not yours to read (0958): the list's word first, else the host's, asked once and told.
+// Links to files not yours to read (0960): the list's word first, else the host's, asked once and told.
 import { describe, expect, it } from 'vitest';
 import { notYoursOf } from '../src/notYours.js';
 
@@ -17,7 +17,7 @@ function page(list: Record<string, { unlisted?: true }>, host: Record<string, bo
   return { n, asked, told: () => told };
 }
 
-describe('a link’s file not yours to read (0958)', () => {
+describe('a link’s file not yours to read (0960)', () => {
   it('is known from the list where it has it: held but not yours, or yours', async () => {
     const { n, asked } = page({ 'notes.md': {}, 'plans/party.md': { unlisted: true } }, {});
     expect(n.known('notes.md')).toBe(false);

@@ -986,7 +986,7 @@ interface PageFiles {
      */
     recent(): string[];
     /**
-     * Whether a file a link names is not this person's to read (0958): in the workspace but shared with fewer people,
+     * Whether a file a link names is not this person's to read (0960): in the workspace but shared with fewer people,
      * which a link shows muted, saying so, and following it says so too. The list's word where it has the file (held but
      * not theirs, 0687); else asked of the host, false until it says, `onChange` told once it says yes. A private file of
      * someone else's leaves nothing of it here, not even its name: false, as for a file not there.

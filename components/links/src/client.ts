@@ -127,7 +127,7 @@ interface Shown {
   tip: string;
   /**
    * Found; the document not found; the document found but not the heading (it opens the document); not known yet; the
-   * document here but not yours to read (0958: shared with fewer people), not opened.
+   * document here but not yours to read (0960: shared with fewer people), not opened.
    */
   state: 'found' | 'missing' | 'no-heading' | 'loading' | 'not-yours';
   /** The heading it goes to, where it was found: its words and line. */
@@ -140,7 +140,7 @@ function shown(id: string, anchor: string | null = null): Shown {
   if (!lookup || !ctx) return { path: null, text: href, tip: S.loading, state: 'loading' };
   const path = lookup.ids[id] ?? null;
   if (!path) return { path: null, text: href, tip: S.missing(id), state: 'missing' };
-  // Here, but shared with fewer people than you (0958): its title is not yours to see either.
+  // Here, but shared with fewer people than you (0960): its title is not yours to see either.
   if (ctx.files.notYours(path)) return { path: null, text: S.notYoursShort, tip: S.notYours, state: 'not-yours' };
   // Its title as its header says now (the host half reads it with the id), else its filename.
   const title = lookup.titles[path] || path.slice(path.lastIndexOf('/') + 1);
@@ -212,7 +212,7 @@ class DocLinkView implements NodeView {
 /**
  * `[words](doc:k7f3q2)`: its words marked as a link to a document (as its type reads a link, `semantics.link`), and
  * whether one here has the id. A link to a file by its path (`[words](plans/party.md)`, from the document at `from`),
- * marked only where the file is not yours to read (0958).
+ * marked only where the file is not yours to read (0960).
  */
 function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefined, from: string | null): DecorationSet {
   const decos: Decoration[] = [];
@@ -235,7 +235,7 @@ function textLinks(doc: PMNode, link: ((mark: Mark) => string | null) | undefine
   return DecorationSet.create(doc, decos);
 }
 
-/** Whether a link by its path (from the document at `from`) names a file of the workspace not yours to read (0958). */
+/** Whether a link by its path (from the document at `from`) names a file of the workspace not yours to read (0960). */
 function unavailablePath(href: string, from: string | null): boolean {
   if (!active || !from || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#')) return false;
   const path = workspacePath(from, href.split('#')[0]!);
@@ -246,7 +246,7 @@ const key = new PluginKey<DecorationSet>('kuraa-links');
 
 /**
  * The open document's links drawn: its links to documents (by its type's node for one, 0428 §3), and `[words](doc:…)`;
- * links by path to a file not yours to read (0958), from the document at its path now (`from`).
+ * links by path to a file not yours to read (0960), from the document at its path now (`from`).
  */
 function linksPlugin(type: DocumentType, from: () => string | null): Plugin<DecorationSet> {
   const read = type.semantics?.docLink;
@@ -312,7 +312,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
       const edit = at.mark ? document.format.editLink : undefined;
       const to = documentLinkOf(at.href);
       const path = to ? shown(to.id, to.anchor).path : null;
-      // Not yours to read (0958): said where it goes, and Open says so too.
+      // Not yours to read (0960): said where it goes, and Open says so too.
       const notYours = to ? shown(to.id, to.anchor).state === 'not-yours' : unavailablePath(at.href, document.path);
       return {
         pos: at.pos,
@@ -346,7 +346,7 @@ function followed(ctx: PageContext, href: string, from: string | null, waited = 
     return true;
   }
   const s = shown(to.id, to.anchor);
-  // Not yours to read (0958): said, not opened.
+  // Not yours to read (0960): said, not opened.
   if (s.state === 'not-yours') {
     ctx.notify(S.notYours, 'warn');
     return true;
@@ -363,7 +363,7 @@ export const linksClient = definePage('links', (ctx) => {
   if (active !== ctx) lookup = null;
   active = ctx;
   void load(ctx);
-  // The files changed as a whole (not one edited alone, 0835): which a link names may be yours to read or not now (0958).
+  // The files changed as a whole (not one edited alone, 0835): which a link names may be yours to read or not now (0960).
   const stopFiles = ctx.files.onChange((file) => {
     if (!file) redraw();
   });

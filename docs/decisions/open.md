@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 419 left for later, in 350 records.
-298 not decided and 419 left for later, in 349 records.
+299 not decided and 418 left for later, in 350 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -2022,11 +2021,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A phone, where the window draws no such sign at its width (nor an update's): what waits for you there, in a place of its own, for both.
 - A system notification after some days for someone who does not open Kuraa's window often (0577's other suggestion), should the sign prove not to be enough.
 
-### [0958](0958-links-to-private-files.md) Links to private files: kept, shown as not available, and the base's commits naming none
-
-*Not decided* ([Not decided](0958-links-to-private-files.md#not-decided)):
-
-- Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 ### [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md) Cutoffs for spaces the remover cannot read
 
 *Not decided* ([Not decided](0959-cutoffs-for-spaces-the-remover-cannot-read.md#not-decided)):
@@ -2037,6 +2031,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A key revoked by its own person (`revoke-key` records, passed on by their devices with their tips): its heads cover only the spaces that device holds, as removals did.
 - A workspace founded again: carries each cutoff's heads (genesis `cutoffs`, `dropped`) with the readers' heads of the spaces folded in, and no wait: a space still waiting then is judged as before.
+
+### [0960](0960-links-to-private-files.md) Links to private files: kept, shown as not available, and the base's commits naming none
+
+*Not decided* ([Not decided](0960-links-to-private-files.md#not-decided)):
+
+- Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
 ## Hosts, hubs and servers
 

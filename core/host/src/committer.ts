@@ -98,7 +98,7 @@ export class Committer {
    * `at`: where git is, as the caller has just read it (a room's save: read once for its write and commit, 0613 2H).
    * `always`: made even where nothing changed since the last commit (a named version, 0922), so it is in the history.
    * `onBase`: what the workspace's own commit says instead, message and trailers, where `message` and `extra` name what
-   * some of its readers may not read (a move of a file in a space, 0958); the spaces' commits say `message`.
+   * some of its readers may not read (a move of a file in a space, 0960); the spaces' commits say `message`.
    */
   async commitPaths(_turn: Turn, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState; always?: boolean; onBase?: OnBase } = {}): Promise<string | null> {
     // Never in the middle of a git operation, or with no branch checked out.

@@ -33,7 +33,7 @@ export interface FileAccess {
   /** This person's changes to it that were not kept (0072: they could not change it), newest first: to tell them, once. */
   notKept: { commit: string; date: string }[];
   /**
-   * Not this person's to read (0958): a file of a space whose audience leaves them out, held here (the owner's, 0687)
+   * Not this person's to read (0960): a file of a space whose audience leaves them out, held here (the owner's, 0687)
    * or not, under a folder fewer read; absent where it is theirs, or nothing says it is not (a private file of
    * someone else's leaves nothing of it here, not even its name).
    */
@@ -183,7 +183,7 @@ export class PathRules {
     };
   }
 
-  /** Whether a path is not this person's to read (FileAccess.notYours, 0958). */
+  /** Whether a path is not this person's to read (FileAccess.notYours, 0960). */
   private async notYours(policy: Policy, me: string | null, path: string, space: string | null): Promise<boolean> {
     if (!policy.founded || !me) return false;
     // Held here, as the owner holds every space (0110), but not theirs by its audience: kept from their list (notListed).

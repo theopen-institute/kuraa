@@ -529,7 +529,7 @@ describe('a private file (0687)', () => {
   });
 });
 
-describe('a file not yours to read, as a link names it (0958)', () => {
+describe('a file not yours to read, as a link names it (0960)', () => {
   it('is said so: held but its audience leaves you out, or not here, under a folder whose readers leave you out', async () => {
     const { h, ada, bo } = await workspace();
     await h.host.peers!.setAudience('notes.md', [ada.id, bo.id]);
@@ -567,7 +567,7 @@ describe('what is made for a private file (0938, step 1b)', () => {
     expect(git(dir, 'show', 'HEAD:.kuraa-order').split('\n').filter((l) => l && !l.startsWith('#'))).toEqual(['a.md', 'b.md', 'notes.md']);
   });
 
-  it('moved, its links in the workspace’s own documents follow, and the workspace’s own commit names neither path (0958)', async () => {
+  it('moved, its links in the workspace’s own documents follow, and the workspace’s own commit names neither path (0960)', async () => {
     const { h, dir } = await workspace();
     await make(h, 'plans/party.md', '# Party\n');
     const ref = spaceRef(dir);

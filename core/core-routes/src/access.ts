@@ -20,7 +20,7 @@ export interface FileAccess {
   readers?: { audience: string[]; words: string; proposed?: string[]; asked?: true } | null;
   /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
   onlyReading?: string[];
-  /** Not yours to read (0958): in a space whose audience leaves you out, held here or not; absent where nothing says so. */
+  /** Not yours to read (0960): in a space whose audience leaves you out, held here or not; absent where nothing says so. */
   notYours?: true;
 }
 

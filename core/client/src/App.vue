@@ -455,7 +455,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   onFilesChange: (fn) => navEvents.files.add(fn),
   // The files opened lately here (0955), for Go to file to list first: the one shown now, and those gone, left out.
   recentFiles: () => recent.listed(recentKey(), path.value, (p) => fileByPath.value.has(p)),
-  // A file a link names not yours to read (0958), for links to show so.
+  // A file a link names not yours to read (0960), for links to show so.
   notYours: (p) => notYours.known(p),
   // The device's other workspaces, open, as a link may import a document of theirs (0415).
   elsewhere: () => importElsewhere.value,
@@ -1114,7 +1114,7 @@ const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p):
 /** The same, followed: a new document is left once none shows it (fileOps.ts). */
 const shownPaths = computed(openPaths);
 const recent = new RecentFiles();
-// Files links name that are not yours to read (0958: notYours.ts): the list's word, else the host's, asked once.
+// Files links name that are not yours to read (0960: notYours.ts): the list's word, else the host's, asked once.
 const notYours = notYoursOf({
   listed: (p) => fileByPath.value.get(p),
   ask: async (p) => !!(await api.value.access(p)).notYours,
@@ -1144,7 +1144,7 @@ function openLink(href: string, from: string | null = path.value) {
   if (href.startsWith('#')) return;
   const target = from ? workspacePath(from, href) : null;
   if (target && fileByPath.value.has(target) && !notYours.known(target)) select(target);
-  // Shared with fewer people, not you (0958): said so, rather than not a file here.
+  // Shared with fewer people, not you (0960): said so, rather than not a file here.
   else if (target) void notYours.check(target).then((not) => (notice.value = { kind: 'warn', text: not ? S.editor.notYours : S.editor.noLinkTarget(href), document: true }));
   else notice.value = { kind: 'warn', text: S.editor.noLinkTarget(href), document: true };
 }

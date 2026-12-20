@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0109, 0222, 0938]
 ---
-# 0958 · Links to private files: kept, shown as not available, and the base's commits naming none
+# 0960 · Links to private files: kept, shown as not available, and the base's commits naming none
 
 > Builds the item [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) left for later: *commit messages on the
 > workspace's own branch naming a path in a space*. Changes [0109](0109-a-documents-own-files.md), whose references

@@ -21,6 +21,16 @@ export class ServerDeviceLocked extends Error {
   }
 }
 
+/**
+ * Said where its person may no longer use the server as a device (0950): its owner lets only its owner and admins, or
+ * no one. Their keys and copies stay, for when it does again, or for them to remove it.
+ */
+export class ServerDeviceNotOffered extends Error {
+  constructor(message = 'This server’s owner has turned off using it from a browser for you. Your Kuraa app still syncs with it') {
+    super(message);
+  }
+}
+
 /** What a server device's vault.json keeps. */
 export interface ServerDeviceVaultFile {
   /** Opens only with the vault key: tells it right. */

@@ -24,7 +24,7 @@ import { checkLine, checkName, readServerLine, type ServerLine } from './peers/s
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
-import { setsOf, type SetForYou } from './serverSets.js';
+import { setsOf, setsOnServerDevice, type SetForYou } from './serverSets.js';
 import { reportsOrigin } from './reports.js';
 import type { SigningKey } from './signer.js';
 
@@ -182,6 +182,11 @@ export interface YourServersOptions {
   by?: () => Promise<string>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;
+  /**
+   * On a server device (0950): the server it is on, with what its owner sets for the people using it, laid over theirs
+   * there before what the server keeping their identity sets.
+   */
+  deviceServer?: () => Promise<{ name: string; sets?: SetForYou } | null>;
   log: (m: string) => void;
 }
 
@@ -535,7 +540,9 @@ export class YourServers {
   /** What the server keeping your identity sets for you (0699), with its name; null where none does, or it sets nothing. */
   async setForYou(): Promise<{ server: string; sets: SetForYou } | null> {
     const s = await this.accountServer().catch(() => null);
-    return s?.sets ? { server: s.name, sets: s.sets } : null;
+    const account = s?.sets ? { server: s.name, sets: s.sets } : null;
+    // On a server device, the server it is on sets for every one using it (0950): its word for a component over the other's.
+    return setsOnServerDevice(account, (await this.o.deviceServer?.().catch(() => null)) ?? null);
   }
 
   /** What a server sets for its people (0699), for its owner and admins. */

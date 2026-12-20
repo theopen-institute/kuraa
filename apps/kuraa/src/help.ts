@@ -68,8 +68,6 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
             ['--web-origin <https://…>', 'Where its pages are, if not https://<web-domain>.'],
             ['--name <name>', 'What it is called to people (default: the domain).'],
             ['--static <folder>', 'The web client (default: the one it came with).'],
-            ['--no-device-backups', 'Server devices keep no personal backups.'],
-            ['--no-device-credentials', 'Server devices keep none of their people’s credentials.'],
             ['--device-memory <MB>', 'The memory each person’s server device, a process of its own, may take for its work (default: a quarter of the computer’s, between 512 and 2048).'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],

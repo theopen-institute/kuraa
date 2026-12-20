@@ -33,7 +33,7 @@ import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
 import { NO_PRF, prfAsked, prfOf } from './vault.js';
-import { ServerDeviceLocked } from './serverDeviceVault.js';
+import { ServerDeviceLocked, ServerDeviceNotOffered } from './serverDeviceVault.js';
 
 export interface WebOptions {
   /** The domain people reach it at: what passkeys are made for (their relying party). Never taken from a request. */
@@ -901,6 +901,8 @@ export class Web {
       // (0948: one Sign in for both).
       if (!found && (await this.signedInAsAccount(req, res, asked.challenge, r, given, shared === true))) return;
       if (!found) return send(res, 403, { error: 'This computer doesn’t know you here yet' });
+      // Not offered them (0950): its owner lets only its owner and admins, or no one, use it as a device; an account's person may.
+      if (!(await this.o.serverDevices.mayUse(found.serverDevice.person))) return send(res, 403, { error: new ServerDeviceNotOffered().message });
       const v = await verifyAuthenticationResponse({
         response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
         credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
@@ -1151,8 +1153,9 @@ export class Web {
     try {
       hub = await this.o.serverDevices.open(serverDevice.id, () => this.o.serverDevices.sessionVault(cookie));
     } catch (e) {
-      if (!(e instanceof ServerDeviceLocked)) throw e;
-      // A session that cannot open the server device's keys signs in again, with a passkey that can.
+      if (!(e instanceof ServerDeviceLocked || e instanceof ServerDeviceNotOffered)) throw e;
+      // A session that cannot open the server device's keys signs in again, with a passkey that can; one no longer offered
+      // them (0950) is told so as it does.
       await this.o.serverDevices.endSessions(serverDevice.id, { only: cookie });
       if (req.method === 'GET' && (req.headers.accept ?? '').includes('text/html')) {
         res.writeHead(303, { location: '/auth/', 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });

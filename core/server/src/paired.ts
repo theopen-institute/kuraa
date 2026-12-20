@@ -36,8 +36,11 @@ import { ForPeopleRefused, type ForPeople } from './forPeople.js';
  * link to make a passkey here, so their browsers sign in to it.
  */
 export interface ServerDeviceMaking {
-  /** Whether this person may make it their device without a role here: in a workspace it holds (as a server device was). */
-  may(person: string): Promise<boolean>;
+  /**
+   * Whether this person may make it their device (0950): as its owner lets them, by their role here (`role`), or being in
+   * a workspace it holds.
+   */
+  may(person: string, role: ServerPeopleRole | null): Promise<boolean>;
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
   keyFor(person: string): Promise<{ key: string; box: string; xwing?: string; xwingProof?: string }>;
   /** Made, by their identity's word for its key; `xwing`, its X-Wing key as their identity named it in the same act (0779). */
@@ -343,7 +346,7 @@ export class Paired {
   private async device(r: Extract<AddRequest, { t: 'device-key' | 'device' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
     const d = this.o.devices?.();
     if (!d) return { t: 'refused', message: 'this server has no web pages, so it can’t be one of your devices' };
-    if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in no workspace it holds' };
+    if (!(await d.may(me.id, role))) return { t: 'refused', message: role ? 'its owner has turned off using it as a device' : 'you are not among those it lets use it as a device' };
     try {
       if (r.t === 'device-key') return { t: 'device-key', ...(await d.keyFor(me.id)) };
       const made = await d.make(me, r.vouched, r.you, r.xwing);

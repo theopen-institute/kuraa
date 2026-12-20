@@ -658,6 +658,8 @@ export class Hub implements HubServed, HubParts {
         },
         by: async () => this.joinName() ?? (await this.device.deviceName()).name,
         bootstrap: () => this.peerOptions().bootstrap,
+        // On a server device (0950): the server it is on, and what it sets for the people using it.
+        ...(this.o.deviceServer ? { deviceServer: async () => (await this.o.deviceServer?.()) ?? null } : {}),
         log: (m) => this.log(m),
       });
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.

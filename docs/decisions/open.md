@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-312 not decided and 444 left for later, in 364 records.
+311 not decided and 446 left for later, in 365 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 109
+- [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
@@ -1733,7 +1733,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0970-what-a-device-serves-and-what-it-takes-first.md#not-decided)):
 
-- A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback): `mayDialHint` lets a private or local address through where the device has an interface in that network, and…
 - Which first history a device prefers where two members offer different ones that both pass: the first that passes, as a join's sources have always been taken in turn.
 
 *Later* ([Later](0970-what-a-device-serves-and-what-it-takes-first.md#later)):
@@ -1753,6 +1752,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A name taken out of `.kuraa/format.json` comes back: from any copy that still has it, as the file merges as the union of its sides' names (0208).
 - A name its admins' hosts have not written yet: Where someone not an admin turns a component on, or updates to a Kuraa with a new name of the core's before any admin does, their host no longer writes the name into the…
 - A history judged whole that holds an older change to the file by someone not an admin (a copy taken by a link from before links said their tip; a merge of the file made by another version of merging, by a member) is…
+
+### [0977](0977-this-computer-not-dialled-at-another-devices-word.md) This computer not dialled at another device's word
+
+*Later* ([Later](0977-this-computer-not-dialled-at-another-devices-word.md#later)):
+
+- A server and a desktop on one computer, the server with `--public-address localhost` (or this computer's own address): the desktop no longer dials the server at that address, and finds it by the local network or the…
+- A server device, after its copy, keeps the server's own `127.0.0.1` address only while its node runs; once the server's hello names its public address (where the server has one), and after a restart, it holds that…
 
 ## Identity, keys and permissions
 

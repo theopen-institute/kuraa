@@ -5,6 +5,10 @@ changes: [0066, 0099, 0400, 0417, 0615, 0677, 0807, 0846]
 ---
 # 0970 · What a device serves, and what it takes first
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0977](0977-this-computer-not-dialled-at-another-devices-word.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings PT-1 (found again as
 PA-1), PA-2, PT-3 to PT-6 and the note U-7 of the peers' areas. Built.**
 
@@ -86,7 +90,8 @@ PA-1), PA-2, PT-3 to PT-6 and the note U-7 of the peers' areas. Built.**
 - A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback):
   `mayDialHint` lets a private or local address through where the device has an interface in that network, and every
   computer has one on 127/8. Tests and a server on the same computer rely on it. Whether to refuse loopback from
-  another device's word, with a way for those, is left open.
+  another device's word, with a way for those, is left open. *Settled by
+  [0977](0977-this-computer-not-dialled-at-another-devices-word.md)*
 - Which first history a device prefers where two members offer different ones that both pass: the first that passes,
   as a join's sources have always been taken in turn.
 

@@ -34,4 +34,4 @@ once its swarm listens, so that whoever finds the topic finds the offer by those
 
 - Whether to show the words before the topic is announced, now that the taker looks again every three seconds for a
   minute (0748 step 1): they would come at once, at the risk of words typed faster than a slow network announces them.
-  Left as 0748 has it.
+  Left as 0748 has it. *Answered in the item itself: left as 0748 has it.*

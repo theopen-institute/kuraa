@@ -48,4 +48,5 @@ realm of its own (0358 §4).
 ## Not done here
 
 - The desktop under Bare (0358's gap 5) would set Bare's way in its own entry, as main.ts does.
+  *Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*
 - Node's `module.registerHooks` (on the host's own thread) in place of `module.register`: not needed for this. *Decided against: not needed for this.*

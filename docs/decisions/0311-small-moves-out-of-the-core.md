@@ -107,3 +107,4 @@ is still the command line's (`Kuraa --join <url> --token <t>`), through the shel
 The medium moves (find and replace; the link bubble, with `FeatureEditorContext.openLink`; history, past versions and
 compare), run-output sharing (a decision first: a per-device namespace of signed, synced refs), the run controls with
 "behind", the voices' cache, and the Publish dialog before 0268's step 2. The folder order stays the core's for now.
+*Done: each moved or kept on purpose: find [0313](0313-find-and-replace-a-feature.md), run output [0319](0319-device-data.md), behind and history as components, the rest kept as the shell's by [0474](0474-what-the-core-still-held-of-components.md).*

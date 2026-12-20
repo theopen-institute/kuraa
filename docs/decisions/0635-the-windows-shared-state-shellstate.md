@@ -85,8 +85,9 @@ Made after it, and staying with options:
 
 - `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the
   features' `Person` has its colour always); the runtime itself takes options, as its tests make it outside a window.
+  *Answered in the item itself: it stays with options.*
 - `usePageAlone`: whether a document is shown, open and of a type the page opens: the open document's `path` with its
-  type, which the state does not hold, read as one.
+  type, which the state does not hold, read as one. *Answered in the item itself: it stays with options.*
 
 ## Also here
 

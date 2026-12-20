@@ -54,3 +54,4 @@ Testing workspace: five faults or small wants and two pieces of wording, each an
 From the same round, each for a change of its own: the phone's formatting bar with the preview (0653's bar is a
 computer's alone: the phone's waits for the live editor), the keyboard over the bar (the keyboard's place from the
 app, not the page), a blank page on coming back to the app, and adding a server to all your workspaces at once.
+*Done in [0717](0717-the-phones-bar-keyboard-and-page.md) and [0718](0718-a-server-added-to-several-workspaces.md).*

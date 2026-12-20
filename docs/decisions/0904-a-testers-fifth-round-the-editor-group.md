@@ -46,4 +46,5 @@ remedy is offered), and one asks for the reverse of a decision.
 - **Where the cursor is when a document opens.** *"Keep the cursor at the end of the document, but start scrolled to
   the very top."* A document opens at the start of its text (0641); this asks for the cursor at the end with the view
   at the top. That is the owner's to decide.
+  *Done in [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md).*
 - Whether a rename in a folder kept by name should arrange the folder (above).

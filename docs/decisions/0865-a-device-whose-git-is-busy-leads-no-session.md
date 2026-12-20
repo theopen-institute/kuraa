@@ -84,6 +84,7 @@ after all, so the other gives way too, and both move once; they meet no more aft
 
 - **Devices of an older version** do not say `paused`, nor hear it. Where a session led from a busy git meets one of
   theirs, both may give way, and wait as before this record, until the git is done.
+  *Dropped: devices that old no longer sync (protocol 32, [0942](0942-a-handover-is-final.md)).*
 
 ## Later
 

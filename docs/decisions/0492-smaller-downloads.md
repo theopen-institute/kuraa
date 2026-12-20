@@ -84,7 +84,7 @@ The page is in every desktop download, every code update and the server, so each
 ## Not done
 
 - Node is still most of every desktop download; the desktop's move to Bare ([0323](0323-the-host-on-bare-measured.md)) is what
-  would change that.
+  would change that. *Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*
 - The server still carries pandoc's and Typst's WebAssembly (60 and 29 MB unpacked): a server renders for devices
   that may not, and downloads nothing at a person's asking. *Decided against: a server renders for devices that may not.*
 - Mermaid's served files are not kept by the browser (`no-cache`, as every download's): each page loads what it uses

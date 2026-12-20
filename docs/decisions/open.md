@@ -8,20 +8,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 466 left for later, in 383 records.
+298 not decided and 421 left for later, in 349 records.
 
-- [Writing in the editor](#writing-in-the-editor): 38
-- [Formats and files](#formats-and-files): 70
-- [Reading and research](#reading-and-research): 116
-- [The window](#the-window): 157
-- [Rendering, export and publishing](#rendering-export-and-publishing): 17
+- [Writing in the editor](#writing-in-the-editor): 37
+- [Formats and files](#formats-and-files): 65
+- [Reading and research](#reading-and-research): 112
+- [The window](#the-window): 145
+- [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 109
-- [Identity, keys and permissions](#identity-keys-and-permissions): 104
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 47
-- [Components and the core](#components-and-the-core): 78
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 42
-- [How Kuraa is made](#how-kuraa-is-made): 34
+- [Sync, history and backups](#sync-history-and-backups): 94
+- [Identity, keys and permissions](#identity-keys-and-permissions): 87
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Components and the core](#components-and-the-core): 62
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 32
+- [How Kuraa is made](#how-kuraa-is-made): 23
 
 ## Writing in the editor
 
@@ -150,7 +150,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0904-a-testers-fifth-round-the-editor-group.md#not-decided)):
 
-- Where the cursor is when a document opens: "Keep the cursor at the end of the document, but start scrolled to the very top." A document opens at the start of its text (0641); this asks for the cursor at the end with…
 - Whether a rename in a folder kept by name should arrange the folder (above).
 
 ### [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) The cursor at the end on opening; folders a drag opened, shut again
@@ -199,7 +198,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0185-an-items-pdf-in-a-tab-of-its-own.md#not-decided)):
 
-- A PDF's tab restored after a reload fetches it again: from this computer, where it is kept, and from Zotero only where it is not (it changed there meanwhile, or the copy's files were cleared).
 - Opening a PDF from the Library's list without the item's page.
 
 ### [0194](0194-importing-from-notion.md) Importing from Notion
@@ -261,15 +259,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0215-quoting-a-pdf.md#not-decided)):
 
 - Quoting from a PDF of the Library (a Zotero item's, 0185), whose item is known: its page draws the PDF itself, not as a file shown as it is, so it has no bar yet.
-- Words broken across lines (`salt-` `marsh`): joined with a space, as written, since a hyphen at a line's end may be the word's own.
-- Choosing inline or block: each time: decided by length alone.
 
 ### [0219](0219-office-documents.md) Office documents, opened and edited by LibreOffice
 
 *Not decided* ([Not decided](0219-office-documents.md#not-decided)):
 
 - Which formats beyond these (`.doc`, `.xls`, `.ppt`, `.rtf`: LibreOffice opens them, but saving back into them loses more); a spreadsheet's sheets added, renamed and moved from their tabs; a presentation's slides…
-- Two devices editing the same file: each its own LibreOffice, and a file changed on both kept as two.
 - Comments (0082) on an office document, and its text in Search.
 - The engine in the page, and choosing where it runs.
 - An office document's own versions in History.
@@ -285,7 +280,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0460-epubs-a-format-shown-as-it-is.md#not-decided)):
 
 - Search in books: a shown type may give its text (`ShownType.text`, 0213), read on the host.
-- Highlights and comments: on a book's passages, as on a PDF's (0202): foliate-js has an overlay for them, and places as EPUB CFIs, which `FilePlaces` would name.
 - Search within the open book (foliate-js has one) and reading aloud a book (0254, foliate-js's TTS).
 - The devices' and library's EPUBs (0181, 0233), which Kuraa does not show but saves: this view could show them.
 - Themes for the book itself (sepia, a font of its own, line width) beyond the app's colour and a size.
@@ -449,7 +443,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0252-a-tablets-pages-written-from-kuraa.md#not-decided)):
 
 - Selection, moving and resizing: of strokes from Kuraa (the tablet's own selection tool): not asked for.
-- Which pens: The tablet's are many (ballpoint, fineliner, marker, pencil, calligraphy, highlighter, each with widths and colours): step 3 offers the few most used, and draws all of them.
 - Phones (0221): drawing with a finger or a stylus on a phone's host is the same view; whether it is useful there is for when it is tried.
 
 ### [0254](0254-read-aloud-and-voices.md) Read aloud, and voices as a kind of component
@@ -521,7 +514,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0597-khaani-type.md#not-decided)):
 
 - Which of Khaani's other fields take the prefix: `from:`, `argument:`, `source:` and `code:` are bare as 0570 named them.
-- When the move step goes: once the owner's workspaces have no `khaani:` left.
 
 ### [0598](0598-an-observations-date-and-location.md) An observation's date and location
 
@@ -608,7 +600,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Android: a foreground service of the media-playback kind (a notification shown while it reads, and the Play Store's declaration), the system's `TextToSpeech` rendering, MediaSession; this contract unchanged.
 - Windows and Linux: the page's player, as before.
-- Kokoro on an iPhone (0254's step 5): the player takes any voice's passages, so it would read in the background once the phone's host has it.
 - The lock screen's progress bar: no length is given, as a reading's is not known until it is rendered.
 
 ### [0720](0720-files-dropped-on-a-tablets-folder.md) PDFs and EPUBs dropped on a tablet's folder in the Devices view
@@ -638,7 +629,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0812-kokoro-on-an-iphone.md#not-decided)):
 
-- Whether to go on after the spike: the owner's, on its figures above.
 - Other languages on an iPhone: a pronouncer that is not GPL, or the system's voices for them as now.
 - The same renderer on a Mac: Kokoro read in the background with no page, which the Mac does not need today.
 
@@ -833,7 +823,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Layout by screen size, from 0201: when layout settings come, a narrow and a wide layout kept in You may serve better than an override on each device.
 - A setting a workspace suggests (0201): none now.
-- Several people on one login: each person is one login (0035); a shared login shares a store, as it shares an identity.
 
 ### [0210](0210-the-inspector.md) The inspector
 
@@ -844,7 +833,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Renaming the Label and Status fields themselves ("POV" for Label), and labels' colours chosen by hand.
 - Keywords' colours on the corkboard's cards and in the outline; a keyword dragged onto documents.
 - Bookmarks dragged in from the file tree; a bookmark to a heading.
-- Settings opened scrolled to Document details from the Fields section's Add fields….
 - The inspector's width changed by dragging its edge.
 
 ### [0220](0220-saved-searches.md) Saved searches
@@ -890,7 +878,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0315-a-formatting-bar-on-touch-screens.md#not-done)):
 
-- In a page of several documents (a composition's parts, `embedded`), whose foot is not the window's, no bar yet.
 - Subscript and superscript, tasks, images, math and citations have no buttons: typed as before, or added later.
 
 ### [0343](0343-small-screens-and-touch.md) Small screens and touch: menus, tabs, a page that never scrolls sideways
@@ -951,7 +938,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A part of a page of several (a composition's) has no bar, here as on a touch screen.
 - Images, tasks, math and citations have no buttons: pasted, dropped or typed, as before.
-- No key to show or hide the bar.
 
 ### [0413](0413-a-documents-icon.md) A document's icon
 
@@ -966,7 +952,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0414-header-art.md#not-done)):
 
-- Covers made in the app (colours, gradients, patterns), as Notion's gallery has.
 - Unsplash with Kuraa's own key, for no setup: an app registered with Unsplash, once the owner wants one.
 - A server's browser seat: no person part there, so no Unsplash search; uploads and pictures in the workspace work, and covers chosen elsewhere show.
 - Untried as built: a search with a real access key (Unsplash's answers are tested with a fake), and the phone's host (Bare, which the component says it runs on, as its fetch and files are the host's).
@@ -975,7 +960,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0419-an-icon-and-a-cover-by-chance.md#not-done)):
 
-- Covers made in the app (0414's Not done), which would give everyone a cover by chance with no key and no pictures in the workspace, as Notion's gallery does.
 - A Lucide icon by chance: the emoji alone, as Notion does.
 - Documents' own files (0109, `trip.md.files/…`) are not among the workspace's pictures, here or in the picker's In the workspace: the file list counts them as part of their document.
 
@@ -1045,7 +1029,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The other things that wait for you, in the sign's place.
 - The window's buttons drawn by the page on Windows and Linux, if they are wanted there too.
-- The document's ⋯ menu stays the pane's, at its top right; it could be the row's while there is one pane.
 
 ### [0526](0526-your-shortcuts.md) Your shortcuts
 
@@ -1091,8 +1074,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided here](0545-a-workspace-deleted.md#not-decided-here)):
 
 - Taking one back from Kuraa's own kept folder: is by hand (move it back, Open a folder…).
-- A workspace that could not be opened: cannot be deleted (its people cannot be read): remove it from each computer with its folder.
-- Others in it: ending a workspace for everyone is not this.
 
 ### [0546](0546-a-set-that-does-not-fit-is-a-list.md) A set whose columns do not fit is a list of its documents
 
@@ -1145,12 +1126,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A section's colour or icon, starting folded for everyone: the file has room for them when they are asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
 
-### [0714](0714-a-testers-second-round.md) A tester's second round
-
-*Later* ([Not done here](0714-a-testers-second-round.md#not-done-here)):
-
-- From the same round, each for a change of its own: the phone's formatting bar with the preview (0653's bar is a computer's alone: the phone's waits for the live editor), the keyboard over the bar (the keyboard's…
-
 ### [0717](0717-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
 
 *Later* ([Later](0717-the-phones-bar-keyboard-and-page.md#later)):
@@ -1193,7 +1168,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a notes workspace's files should be listed newest first, as the notes app lists them, in place of the order by title (0270).
 - Whether Return in the built-in field, with no note found, should make a note of that title, as the notes app's box does.
-- A note named `untitled-…` by an older Kuraa, or made by hand: it is shown by that name, where the notes app shows the same; nothing is renamed.
 
 ### [0878](0878-workspace-parameters.md) Workspace parameters
 
@@ -1213,12 +1187,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md#not-decided)):
 
 - Hiding the open workspace: leaves it in the menu until another is opened.
-
-### [0890](0890-a-testers-fifth-round-the-quick-ones.md) A tester's fifth round: the quick ones
-
-*Later* ([Later](0890-a-testers-fifth-round-the-quick-ones.md#later)):
-
-- The server's missing your work since time moves on as it takes in more of yours: the oldest change of yours it lacks, not when it was first seen behind (peers.ts `behindSince`).
 
 ### [0900](0900-a-testers-fifth-round-second-quick-batch.md) A tester's fifth round: the second quick batch
 
@@ -1272,7 +1240,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A native pandoc instead of the WebAssembly build, for speed or a version of one's own.
 - LaTeX without Podman.
-- Renderers in Settings' Components, with a switch of their own.
 - `.qmd` rendered at all.
 
 ### [0113](0113-typst-sealed-in-webassembly.md) Typst sealed in WebAssembly
@@ -1290,13 +1257,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Review before a comment is shown (`reviewed`): a member's `moderating` annotation approving it.
 - Search engines, a publication's own address (`/p/my-essay`), a link that ends on a date, a book compiled from a folder (0093) published as one.
 - Copying a visitor's comment into the workspace: for good, as a member's, so it outlives the server.
-
-### [0458](0458-your-name-in-files-you-export.md) Your name in the files you export
-
-*Not decided* ([Left open](0458-your-name-in-files-you-export.md#left-open)):
-
-- A PDF's XMP metadata: is left as Typst wrote it; readers that prefer XMP (Acrobat) fall back to the document information where XMP names no creator.
-- Kept renders: keep the name of whoever rendered them: a render made with Update when saved and downloaded later by someone else names the first.
 
 ### [0471](0471-export-styles.md) Export styles: how a document looks to its readers, in every format
 
@@ -1335,8 +1295,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0028-peers.md#not-yet)):
 
 - The DHT's bootstrap nodes are Hyperswarm's public ones unless `--bootstrap host:port` names others.
-- Membership without an upstream is a convention every device follows: a removal reaches a device only through devices that know of it, and so does a revoked link.
-- A subscription link has no limit on how many times it is used: the devices that check it do not count uses together.
 
 ### [0048](0048-shared-workspaces-always-sync.md) A shared workspace always syncs; syncing is not a setting
 
@@ -1356,7 +1314,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0050-networking-review.md#not-done)):
 
 - Fewer connections than every device to every other,: for workspaces of many devices: not needed at this size (Hyperswarm allows 64 connections to a node by default).
-- The trust model (0038): a link holder is a full member, a removed member who still holds a link for anyone can join again with a new device, concurrent removals can split the workspace, and a copied folder is the…
 - A relay offered by a member is only as reachable as that member's network; there is no choice by measured speed.
 
 ### [0053](0053-reaching-each-other.md) Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected
@@ -1378,7 +1335,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done here](0115-a-personal-backup.md#not-done-here)):
 
-- What a backup holds is as before: the workspace's own branches (`refs/heads/`).
 - A branch new to this device: is still taken as it comes, from a backup as from a device (`Host.bringBranch`: no history of it here to judge against).
 
 ### [0208](0208-what-a-kuraa-must-know.md) What a Kuraa must know to change a workspace
@@ -1387,7 +1343,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A person bringing a workspace up to date ("Bring this workspace up to date" in Settings): one commit, by them, rewriting what is still written in a form from before (0207's old field names), offered once the file…
 - Saying which version to update to: The file names what is needed, not which release brought it.
-- A page-wide notice: where no document is open: the pause is said in each open document's saving status, and in the refusal of anything that would write.
 
 ### [0222](0222-kuraa-makes-its-own-merges.md) Kuraa makes its own merges (merge version 8)
 
@@ -1411,12 +1366,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A paragraph split or joined: on one side and changed on the other: the blocks do not line up, so most often a conflict.
 - Conflicts the size of a paragraph: one word both changed differently makes the whole block a conflict.
 - Moves and renames outside Kuraa, of files (0222) and of folders: as before.
-
-### [0256](0256-housekeeping-without-git.md) Housekeeping without the git program
-
-*Later* ([Not yet](0256-housekeeping-without-git.md#not-yet)):
-
-- The pack is made whole in memory, as packs served to devices are (0227); streamed with them.
 
 ### [0263](0263-devices-sync-with-a-phone.md) Devices sync with a host under Bare, as on a phone
 
@@ -1455,13 +1404,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not done](0373-files-changed-outside-committed.md#not-done)):
 
 - An empty folder made in the file browser: is not synced: git keeps files, not folders.
-- The file list does not hide the system's files: it does not commit (`.DS_Store`): it lists what git leaves, as before.
 
 ### [0376](0376-your-workspaces-on-all-your-computers.md) Your workspaces on all your computers
 
 *Not decided* ([Not decided](0376-your-workspaces-on-all-your-computers.md#not-decided)):
 
-- Hiding one: A workspace taken off this computer is offered again.
 - Records in the entry: signed, every member's to hold, and growing with the workspace's membership.
 
 ### [0383](0383-a-phone-keeps-a-personal-backup.md) A phone keeps a personal backup
@@ -1501,12 +1448,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Telling an app installed again from the device it was before (the same phone): nothing both keep is known to this design; two weeks, or Remove…, settle it.
 - Whether a device not heard from in a long while should be offered for removal in Settings › You.
 
-### [0496](0496-yours-offered-by-name.md) Your workspaces elsewhere offered by name
-
-*Not decided* ([Not decided](0496-yours-offered-by-name.md#not-decided)):
-
-- On Windows the name is not told apart from the workspaces here; its dialog still says it is not on this device.
-
 ### [0534](0534-adding-a-workspace-says-how-it-goes.md) Adding a workspace says how it goes
 
 *Not decided* ([Not decided](0534-adding-a-workspace-says-how-it-goes.md#not-decided)):
@@ -1537,12 +1478,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0724-thin-packs.md#later)):
 
 - Deltas against the same path in the first parent only.
-
-### [0733](0733-begun-again-by-itself-not-on-and-on.md) Begun again by itself, not on and on
-
-*Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
-
-- Telling the owner on their other devices, not only on the one holding back.
 
 ### [0739](0739-libgit2-on-a-few-workers.md) libgit2 on a few workers, each folder on one
 
@@ -1582,7 +1517,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0756-past-versions-of-large-files-fetched-when-opened.md#not-decided)):
 
 - A computer as a whole copy, and the last one kept by the policy: Set aside by the owner for now: a choice of each device's in the policy, signed by its person, would name computers that keep everything, and let the…
-- The online copy as a whole copy: A git server cannot confirm a version or answer a challenge, and whether libgit2 can fetch one blob by id from it was not tried.
 - Marking the repository as git's own partial clone, so the git program's housekeeping and serving work on a device that let go.
 - Current files fetched when opened too: Not now (What is decided).
 
@@ -1630,12 +1564,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device joining lets more links wait to be let in than `MAX_UNACCEPTED` (node.ts skips the count while joining), each now bounded: a bound on how many is the open question.
 
-### [0822](0822-deletions-from-other-devices-put-away.md) Deletions from other devices put away, never removed outright
-
-*Later* ([Later](0822-deletions-from-other-devices-put-away.md#later)):
-
-- A button beside the bar, Put them back for everyone: a commit that undoes another person's deletion, for whoever may change those files (the write rules decide), and a word in it that says it is an undo.
-
 ### [0829](0829-carrying-apart-from-past-versions.md) Carrying apart from past versions
 
 *Not decided* ([Not decided](0829-carrying-apart-from-past-versions.md#not-decided)):
@@ -1649,10 +1577,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a folder set aside by a server's start is said anywhere but its log (`server list`, the status page).
 
 ### [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md) What differs between two trees, by libgit2's diff
-
-*Not decided* ([Not decided](0834-what-differs-between-two-trees-by-libgit2s-diff.md#not-decided)):
-
-- Whether the zero before a mode (What changes) is worth `MERGE_VERSION` 11, so that devices on each side of it do not make each other's merges again; or left, as no history Kuraa made can hold one.
 
 *Later* ([Later](0834-what-differs-between-two-trees-by-libgit2s-diff.md#later)):
 
@@ -1707,10 +1631,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) A device whose git is busy leads no session
 
-*Not decided* ([Not decided](0865-a-device-whose-git-is-busy-leads-no-session.md#not-decided)):
-
-- Devices of an older version: do not say `paused`, nor hear it.
-
 *Later* ([Later](0865-a-device-whose-git-is-busy-leads-no-session.md#later)):
 
 - A lead handed on that no device takes: Handing the lead on at a busy git's first look (After a review) left seed 33's session with no leader in 2 of 7 runs: found why, and fixed, the first look can come.
@@ -1733,7 +1653,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0868-sealed-packs-on-refs-of-their-own.md#not-decided)):
 
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to carriers.
-- Whether the sealed repository is served on the link as a second service or as a field of the first.
 - What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole workspace, unable to check signatures, readers judging all as they take it in.
 
@@ -1789,14 +1708,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0072-ranks-devices-and-changes-not-kept.md#not-yet)):
 
-- A server that puts changes in order (no timestamps yet).
 - Cutoffs for spaces the remover cannot read (0066).
-
-### [0078](0078-restrictive-wins.md) Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
-
-*Later* ([Not done](0078-restrictive-wins.md#not-done)):
-
-- Clashes list the latest twenty, with nothing saying when one was made again: an old one stays listed.
 
 ### [0110](0110-the-owner-reads-everything.md) The owner, and the workspace's servers, read everything
 
@@ -1816,12 +1728,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A name is still not unique, nor checked against anyone's: two people may call themselves the same, told apart only by the tag.
 - Commits keep the name their author went by then: someone who changes their name for good cannot take the old one out of a workspace's history.
-
-### [0386](0386-welcome-signs-you-in-from-another-device.md) Welcome to Kuraa signs you in from another device
-
-*Later* ([What is left](0386-welcome-signs-you-in-from-another-device.md#what-is-left)):
-
-- Recovery: from the welcome (a lost device, only the recovery key left) is still in Settings › You › Account recovery.
 
 ### [0508](0508-people-who-only-read.md) People who only read, from a group and the Default permission
 
@@ -1871,13 +1777,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Counting wrong passcodes across addresses (someone trying many), which the server's own limits on requests answer for now.
 
-### [0705](0705-every-person-in-a-folder-of-their-own.md) Every person in a folder of their own, their history with them
-
-*Not decided* ([Not decided](0705-every-person-in-a-folder-of-their-own.md#not-decided)):
-
-- Folders on a phone named by the app (the log, the bench, a signed-out person's workspaces out of the Files app's sight) stay where they are: they are the app's, not a person's.
-- An older Kuraa, started after the move, finds the people where this one put them (0402's list), and the first person listed with an empty folder beside them, which it does not let go of.
-
 ### [0709](0709-a-servers-keys-open-only-while-you-are-there.md) A server's keys open only while you are there
 
 *Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
@@ -1923,12 +1822,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The workspaces' device keys in the signer: a handshake that waits for the signer's answer, a change to Hyperswarm's secret stream.
 - The identity's key in the secure chip (0454's P-256, not yet signed with on any device), which the signer then asks in its turn.
 
-### [0748](0748-pairing-words-found-when-typed.md) Pairing words found when typed, and where your identity is said once
-
-*Not decided* ([Not decided](0748-pairing-words-found-when-typed.md#not-decided)):
-
-- Whether a device that no longer has the identity's key should rewrite `identityHolder` itself (to none) where your settings still name it, so that your other devices stop naming it too.
-
 ### [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) A new identity made in the place of a lost one, and the ways back laid out by where you stand
 
 *Not decided* ([Not decided](0752-a-new-identity-made-in-place-of-a-lost-one.md#not-decided)):
@@ -1954,12 +1847,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Devices keeping the log only from the last rotation on: What came before a rotation is settled; a device that has followed it could keep the identity's state there and the events after.
 
-### [0781](0781-a-server-devices-own-keys.md) A server device's own keys
-
-*Not decided* ([Not decided](0781-a-server-devices-own-keys.md#not-decided)):
-
-- The server's own hub: reads the server process's default person file too: a server is no one's device, and holds no key a reader seals to, so nothing is known to depend on it.
-
 ### [0806](0806-the-recovery-key-opens-and-finds.md) The recovery key: it rotates, it opens, and it finds
 
 *Not decided* ([Not decided](0806-the-recovery-key-opens-and-finds.md#not-decided)):
@@ -1984,12 +1871,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0836-pairing-failures-say-what-was-seen.md#later)):
 
 - When this computer's public address and the other's are the same (one network), HyperDHT tries their local addresses; whether it did, and which, is inside its connect and not said.
-
-### [0837](0837-pairing-words-sooner-and-seen-coming.md) Pairing words sooner, and seen coming
-
-*Not decided* ([Not decided](0837-pairing-words-sooner-and-seen-coming.md#not-decided)):
-
-- Whether to show the words before the topic is announced, now that the taker looks again every three seconds for a minute (0748 step 1): they would come at once, at the risk of words typed faster than a slow network…
 
 ### [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) An owner who lost everything, and what comes back
 
@@ -2034,24 +1915,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a member showing the link it came in by (`joinedProof`, 0136), to a device that has not heard its join, should be let in by it there too, as a stranger is.
 
-### [0897](0897-commits-point-into-the-policys-log.md) Commits point into the policy's log
-
-*Not decided* ([Not decided](0897-commits-point-into-the-policys-log.md#not-decided)):
-
-- Whether the settled length alone is enough: work made under an operation not settled yet names that operation by id (step 1); how often that is, and whether a maker should wait for settling before it commits, is not…
-- Whether the line should name the log by its key or by the start that began it.
-- Whether this belongs with the wider review of the policy's design, and waits for it.
-
-### [0899](0899-what-the-policy-audit-of-18-december-found.md) What the policy audit of 18 December found
-
-*Not decided* ([Not decided](0899-what-the-policy-audit-of-18-december-found.md#not-decided)):
-
-- Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
-
-*Later* ([Later](0899-what-the-policy-audit-of-18-december-found.md#later)):
-
-- B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only if R6 keeps the base.
-
 ### [0903](0903-the-policy-settled-by-checkpoints.md) The policy settled by checkpoints
 
 *Later* ([Later](0903-the-policy-settled-by-checkpoints.md#later)):
@@ -2072,15 +1935,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The Aging Project itself: Whether it is unsealed by (2), when that is built, or founded again unsealed by (1) and everyone invited again, which keeps the files, the codebook and the codings, as they are in the…
 - A server device's copy (0170) of an unsealed workspace made from the server's plain copy again, as before 0757, or kept as it is made now: for (2).
 
-*Later* ([Later](0914-a-workspace-unsealed-by-its-owners-choice.md#later)):
-
-- 0778's step 4, when the owner says sealing's ways are trusted on real devices: the unsealed way goes, with this record's (1) and (3), and the tests that try it.
-
 ### [0915](0915-the-genesis-carries-its-state.md) The genesis carries its state
-
-*Not decided* ([Not decided](0915-the-genesis-carries-its-state.md#not-decided)):
-
-- Whether a workspace never started, read now from its old genesis with its owner alone, should rather be begun again by its owner as 0712 step 5 had it.
 
 *Later* ([Later](0915-the-genesis-carries-its-state.md#later)):
 
@@ -2154,19 +2009,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
 
-*Not decided* ([Not decided](0939-a-keys-first-claim-stands.md#not-decided)):
-
-- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
-
 *Later* ([Later](0939-a-keys-first-claim-stands.md#later)):
 
 - The owner's device writing by the chain's own word of whose its key is (`holds`), so it places its own claim where a second one came before any was placed.
-
-### [0940](0940-a-checkpoint-is-its-signing-keys.md) A checkpoint is its signing key's
-
-*Not decided* ([Not decided](0940-a-checkpoint-is-its-signing-keys.md#not-decided)):
-
-- Its protocol number: with 0931's, one bump for the plan's steps, as the owner settled there.
 
 ### [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) Junk kept out of the heads and of the members' share
 
@@ -2250,23 +2095,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Servers on networks that block UDP: A computer reaches a server here by the DHT alone, as pairing words do.
 - A browser making a workspace: A seat still makes none (0170).
 
-### [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md) A browser on a server asks your computers for your workspaces
-
-*Not decided* ([Not decided](0467-a-seat-asks-your-computers-for-your-workspaces.md#not-decided)):
-
-- Copying from a backup (0445) on a seat: only from your computers.
-
 ### [0491](0491-server-pair-reached-and-said.md) Pairing with a server: its listener announced afresh, and *paired* said once the role is given
 
 *Not decided* ([Not decided](0491-server-pair-reached-and-said.md#not-decided)):
 
 - Why the listener's announcement went stale.
-
-### [0520](0520-your-servers-said-reached.md) Your servers said reached, or not
-
-*Not decided* ([Not decided](0520-your-servers-said-reached.md#not-decided)):
-
-- Whether the server is connected as a peer of a workspace (Workspace settings › People's dot) is another question: this one says whether it can be asked things, over the DHT, from this device.
 
 ### [0528](0528-server-people-shown-at-once.md) A server's people shown at once
 
@@ -2280,17 +2113,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Your other servers' names, asked of your computers as 0467 asks for your workspaces' (confirmed with your passkey).
 
-### [0633](0633-the-servers-own-code-out-of-the-hub.md) The server's own code out of the hub, and the command line out of the host
-
-*Later* ([What remains of 0474 §5](0633-the-servers-own-code-out-of-the-hub.md#what-remains-of-0474-5)):
-
-- The host still falls back to `@kuraa-writer/formats` (and `formats/host`) where whoever starts it gives no types.
-
 ### [0638](0638-a-servers-settings-from-the-app.md) A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning
 
 *Not decided* ([Not decided](0638-a-servers-settings-from-the-app.md#not-decided)):
 
-- Admins changing some settings: none for now.
 - Settings applied without a restart (its name, seats' options): each would need its part to take a change while running.
 
 ### [0642](0642-people-added-by-a-servers-owner.md) People added by a server's owner, and mail whose links open Kuraa filled in
@@ -2384,29 +2210,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
 - Release notes beside update available, as the desktop app's update shows them (0143).
 
-### [0952](0952-accounts-by-who-and-new-accounts.md) Accounts said by who can make one, what each starts with apart, and a new computer always by email
-
-*Not decided* ([Not decided](0952-accounts-by-who-and-new-accounts.md#not-decided)):
-
-- A person's own way to refuse the emailed code, for someone careful: decided against for now, as it was what left people locked out; for later, if one asks.
-
 ## Components and the core
-
-### [0146](0146-components-own-extension-points.md) Components' own extension points
-
-*Not decided* ([Not decided](0146-components-own-extension-points.md#not-decided)):
-
-- The order of contributions from components loaded from elsewhere, once they can be (0091): after the standard list's, by id, until loading is designed.
-- Whether a point may be offered by more than one component (a second tree offering `files.rows`): not for now, as a point's id is its component's.
-- Contributions to points of components that are not loaded: passed over, said in Settings, as for a version not offered.
 
 ### [0204](0204-a-change-feed-for-every-page.md) A change feed for every page
 
 *Not decided* ([Not decided](0204-a-change-feed-for-every-page.md#not-decided)):
 
-- Where the view is when a PDF is drawn again: It is drawn afresh, at its first page and its zoom as it starts.
 - What else could follow the feed: a component's page or a folder's view that shows what files hold (the Library's item, the corkboard's synopses) is told through the file list's change (`onFilesChange`), which says…
-- A host that does not watch its folder (a server's, 0099, which serves no pages) hears of edits on its disk only when they are committed.
 - Changes on a branch not checked out, or another person's work still in their room, are not files here yet, and are not told.
 
 ### [0211](0211-templates.md) Templates
@@ -2428,12 +2238,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Other contributors: Links (`links-to:`, `linked-from:`), references (`cites:`), a document's own files.
 - Caching: Annotations reads its files at each search that asks.
 
-### [0311](0311-small-moves-out-of-the-core.md) Small moves out of the core
-
-*Later* ([What is left of section 2](0311-small-moves-out-of-the-core.md#what-is-left-of-section-2)):
-
-- The medium moves (find and replace; the link bubble, with `FeatureEditorContext.openLink`; history, past versions and compare), run-output sharing (a decision first: a per-device namespace of signed, synced refs),…
-
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
 
 *Later* ([Left for later](0403-one-manifest-versioned-points.md#left-for-later)):
@@ -2453,14 +2257,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The frame for files shown as they are (`shownFiles.ts`, `featureHost.ts`'s `shownFile`, `shown.places` and `shown.view` declared in `editor/contract` until then): with format 4.0's contract for shown views, a surface…
 - The formatting bar's setting, ProseMirror's view typed into the shell, and the margin drawing of others (0436) in the session layer's plugins: the text editor's, accepted by 0423 §5 and §7; moved when a second…
-- Export styles' point (0471, `kuraa.export-style`): Preview is its only user, so by 0418 §9 its point would be Preview's; the loader stays the core's (only the core reads data out of manifests).
 
 ### [0586](0586-shapes.md) Shapes: what a kind of document must hold, said over what its parts mean
 
 *Not decided* ([Not decided](0586-shapes.md#not-decided)):
 
 - Links to less than a document: For now a `doclink` names a whole document (the owner: "For now, we can just link to whole docs.
-- Several shapes disagreeing: on one document (two that each want the body their own way): checked each, both findings shown, for now; whether one may say it excludes others is left until a second component ships shapes.
 - Fields in a table's cells (a grid of questions, a rating scale): a table is a part (§3), its cells not yet; left until a shape needs them.
 
 ### [0591](0591-templates-and-shapes-joined.md) Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside
@@ -2468,7 +2270,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0591-templates-and-shapes-joined.md#not-yet)):
 
 - A template refreshed for its shape: a template's text brought up to a shape that changed, by the shape's repairs applied there, from the shapes page.
-- Several shapes applying to one draft by where it is: the first that requires anything begins it; the others' findings say what is missing.
 - A component's shapes offered in New from template…, where a component wants it.
 
 ### [0594](0594-a-documents-kind-under-its-title.md) A document's kind under its title, changed there; no count of what to put right
@@ -2476,12 +2277,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0594-a-documents-kind-under-its-title.md#not-decided)):
 
 - Giving a kind to a document of a Khaani project that has none, from under its title (its dashboard lists those, with a choice of kind): Shapes does not know projects, so it would be Khaani's own line.
-
-### [0610](0610-components-list-in-cards-and-groups.md) Settings › Components in cards, every part grouped
-
-*Not decided* ([Not decided](0610-components-list-in-cards-and-groups.md#not-decided)):
-
-- Whether a group could say what it is for in a line under its heading, as each part does.
 
 ### [0614](0614-components-in-tabs-by-level.md) Settings › Components in tabs by level, each group a card
 
@@ -2510,18 +2305,10 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A component's delete undone: Subdocuments' join (a document joined to the one before it) deletes the second through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back.
 
-### [0635](0635-the-windows-shared-state-shellstate.md) The window's shared state, `ShellState`, taken by composables one at a time
-
-*Later* ([What is left (as of this record)](0635-the-windows-shared-state-shellstate.md#what-is-left-as-of-this-record)):
-
-- `useFeatureHost`: its options made from the state by `makeFeatureApp` (featureApp.ts, 0831 R9), but `person` (the features' `Person` has its colour always); the runtime itself takes options, as its tests make it…
-- `usePageAlone`: whether a document is shown, open and of a type the page opens: the open document's `path` with its type, which the state does not hold, read as one.
-
 ### [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) A person's feature set otherwise on its page; Settings' explanations behind (?)
 
 *Not decided* ([Not decided](0657-a-persons-feature-set-otherwise-on-its-page.md#not-decided)):
 
-- Exceptions set for a workspace this device does not hold are kept but not listed here (they are given up by the list's switch, like the rest).
 - The host's other uses of your default (which backups a new workspace is offered, which a backup is copied from) read the default alone: they are not of one open workspace.
 
 ### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
@@ -2530,7 +2317,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A feature's part for you on the host (`PersonContext.settings`, 0417 §4) reads your default alone: it is not of one workspace, and this device's settings do not reach the host.
 - Settings › You's own settings (your name, email, colour, theme…) set otherwise for a workspace: your email per workspace (one for work, one for yourself) is the case for it; not done here.
-- Settings set otherwise for a workspace this device does not hold are kept but not listed, as 0657's are.
 
 ### [0841](0841-kuraas-own-components-made-from-their-manifests.md) Kuraa's own components made from their manifests
 
@@ -2539,12 +2325,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether a server device should take the voices and the block renderers.
 - Whether a component in `packages/` that is not ready should be able to say so (`"carried": false`), now that every one with code is carried.
 - Whether what is shown in an order should say its place in its contribution (a menu item's, a Settings section's, a view's), rather than follow when its component was loaded; then `order.ts` could go, and a component…
-
-### [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) Components with no workspace open, and Podman off until wanted
-
-*Not decided* ([Not decided](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md#not-decided)):
-
-- Whether Run code, the host's switch on Running code's page, should be off by default too, as it does nothing without an environment.
 
 ### [0906](0906-callout-kinds-components-add.md) Callout kinds components add
 
@@ -2578,7 +2358,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0926-the-kits-from-kuraas-source.md#later)):
 
-- The packed kits attached to each GitHub release, so that an author needs no clone: the same files, made by the release.
 - Publishing to npm, as 0196 step 3 has it, when the owner says.
 
 ### [0944](0944-components-released-on-their-own.md) Components released on their own, from a signed catalogue
@@ -2640,7 +2419,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0221-a-host-on-phones.md#not-decided)):
 
-- When servers move to Bare, if ever: once its TLS, certificates and passkeys are proven.
 - How App Review treats components' page halves loaded at run time (0196).
 
 ### [0244](0244-kept-in-the-menu-bar.md) Kept in the menu bar
@@ -2656,7 +2434,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Not yet](0275-kuraa-on-ios-a-first-app.md#not-yet)):
 
 - Going to the background saves and commits; coming back connects again; keys under iOS's data protection: built in 0291.
-- A page for touch and small screens (step 6).
 
 ### [0294](0294-the-page-at-a-phones-width.md) The page at a phone's width
 
@@ -2671,31 +2448,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Dialling through a transport: the interface 0249 sketched had `dial` too.
 - Tried on the phone: by the owner, with another device on the same network and the DHT out of reach.
 
-### [0364](0364-a-host-half-loaded-under-bare.md) A component's host half loaded under Bare
-
-*Later* ([Not done here](0364-a-host-half-loaded-under-bare.md#not-done-here)):
-
-- The desktop under Bare (0358's gap 5) would set Bare's way in its own entry, as main.ts does.
-
-### [0365](0365-brotli-under-bare.md) Brotli under Bare
-
-*Later* ([Not done here](0365-brotli-under-bare.md#not-done-here)):
-
-- The downloads themselves under Bare (fetch, `Readable.fromWeb`, the components' counting stream) are tried only when a desktop runs Bare (0358's gap 5): their code is Node's, which Bare's modules mostly take, untried…
-
-### [0366](0366-programs-under-bare-on-a-computer.md) Programs started under Bare on a computer
-
-*Later* ([Not done here](0366-programs-under-bare-on-a-computer.md#not-done-here)):
-
-- Podman under Bare: end to end: env-podman's calls are each in the probe, but Podman itself has not run on this Mac since it went down; tried when a desktop runs Bare (0358's gap 5).
-
-### [0367](0367-kokoro-under-bare.md) Kokoro's voices under Bare
-
-*Later* ([Not done here](0367-kokoro-under-bare.md#not-done-here)):
-
-- Signing: A signed app's Bare needs the entitlements Node has on a Mac (`allow-jit`, `allow-unsigned-executable-memory`), and loading the fetched runtime, signed by another team, is to be checked then: the desktop's…
-- Linux and Windows: The test runs only where Kokoro's model is, which CI has not; tried on macOS (arm64) alone.
-
 ### [0412](0412-closing-shows-it-is-at-work.md) Closing shows it is at work
 
 *Later* ([Not done](0412-closing-shows-it-is-at-work.md#not-done)):
@@ -2706,14 +2458,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0492-smaller-downloads.md#not-done)):
 
-- Node is still most of every desktop download; the desktop's move to Bare (0323) is what would change that.
 - Mermaid's served files are not kept by the browser (`no-cache`, as every download's): each page loads what it uses again from the host.
-
-### [0644](0644-older-kuraa-says-the-data-is-newer.md) An older Kuraa says the data is newer, and finds its update
-
-*Not decided* ([Not decided](0644-older-kuraa-says-the-data-is-newer.md#not-decided)):
-
-- Files in a workspace's own `.kuraa` and the app's data folder are not covered by the guard: the first has 0208's, the second holds nothing a release has changed the form of yet.
 
 ### [0774](0774-quitting-leaves-the-dht-at-once.md) Quitting leaves the DHT at once, and says what it waited for
 
@@ -2737,7 +2482,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#not-decided)):
 
-- Opening the browser by itself, with no click, where the engine is too old: left for the person to choose, as the browser then holds the access code in its tab and Kuraa runs in two places.
 - The same for a person's window beside the first (0479): their hub's address and code would be opened instead.
 
 *Later* ([Later](0848-open-kuraa-in-your-browser-when-the-engine-is-too-old.md#later)):
@@ -2783,31 +2527,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ## How Kuraa is made
 
-### [0075](0075-review-fixes.md) What a review of security, the network and the data found, and what changed
-
-*Later* ([Not done](0075-review-fixes.md#not-done)):
-
-- Per-file write permissions for edits a shared network server takes from its own clients: all of them use one access code, so the server cannot tell who made an edit.
-- A guessed hidden commit's existence can still be tested by upload-pack's acknowledgements; closing it means serving each device from its own objects.
-- A room's bulk state, when a device first joins it, cannot be traced to who made each part.
-
 ### [0136](0136-what-a-review-of-the-whole-application-found.md) What a review of the whole application found, and what changed
 
 *Later* ([Not done yet](0136-what-a-review-of-the-whole-application-found.md#not-done-yet)):
 
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a state vector of any size; where every secret on record is by devices now out, what counts depends on what arrived first;…
-
-### [0137](0137-before-a-public-release.md) Before a public release
-
-*Later* ([Not done](0137-before-a-public-release.md#not-done)):
-
-- A server run against its people while they are signed in (0174): it serves the page that asks the browser to sign, so keys held in the browser do not stop it.
-
-### [0188](0188-flaky-tests.md) Tests that fail once and pass the next time
-
-*Later* ([Not done](0188-flaky-tests.md#not-done)):
-
-- On a loaded computer the host can take seconds to answer (an order, a set's change), longer than a test's five-second wait; seen here with several runs at once, not yet on CI.
 
 ### [0249](0249-what-the-audit-leaves-open.md) What the audit of the core leaves open
 
@@ -2820,7 +2544,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0265-the-host-under-bare-in-the-tests.md#not-yet)):
 
-- On a Mac and Windows: a Mac's since 0323 (CI's `libgit2 (macos)`); Windows with the desktop app, if it moves to Bare.
 - The host's own tests under Bare: These ask the host from outside, as a phone is asked; what the host's tests look into inside it, under Node, they do not.
 
 ### [0472](0472-stale-specs-checked-by-lint.md) Browser specs checked by lint for names the app no longer has
@@ -2844,7 +2567,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - `peers.ts` (804): about 230 lines of one-line delegators to the modules split out; callers reaching `peers.paths.`, `peers.members.` directly instead would take them away, at about 60 call sites in files other chats…
 - `identity.ts` (about 1,180): a stranger's proof (`devicesIn`, `proof`, `proven`, `mayProve`, `MAX_PROOF`); the policy read (`managers`, `mayRemove`, `whoIs`, `isServerDevice`, `everServers`, `serverNames`, `servers`,…
 - `App.vue` (about 1,940): your settings carried (`useYou` and its `apply`, the theme followed, features hidden before 0592 carried over, `setPersonFeature`, `setFormatBar`, `setEditorsOff`, `useSettings`; about 80…
-- `featureHost.ts` (754): navigation with the starting of parts (`navFeatures`, `startable`, the activation watch, `navigationSurfaces`, `navigation`, `fallback`, `slotOffers`).
 
 ### [0636](0636-kuraa-notes-released-with-kuraa.md) Kuraa Notes released with Kuraa, as a release of its own
 
@@ -2852,18 +2574,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether it is on the Mac App Store, in place of the Developer ID download.
 
-### [0684](0684-ci-s-longest-jobs-in-parts.md) CI's longest jobs in parts
-
-*Later* ([Not done](0684-ci-s-longest-jobs-in-parts.md#not-done)):
-
-- A spec that passed only after another one, in the same workspace, may fail in a part without it: then it is fixed to make what it needs itself.
-
 ### [0703](0703-the-decisions-index-made-from-the-records.md) The decisions index, made from the records
 
 *Later* ([Not done](0703-the-decisions-index-made-from-the-records.md#not-done)):
 
 - Code comments that 0702 made untrue (`hubApi.ts`'s `askYours`, `hub-routes.ts`: as you confirm with your passkey) were noticed, not changed.
-- Whether 0533 (a browser's present key in its server's row) is wholly replaced: 0702 ended present keys but does not name it.
 - Left in the wiki for want of certainty: the kept only here prompt for an identity copied before (0702 ends copies; the client still asks); the lower key makes the merges (against 0222, 0229); 0702's Said plainly, not…
 
 ### [0704](0704-what-the-records-leave-open.md) What the records leave open, in one list
@@ -2871,7 +2586,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0704-what-the-records-leave-open.md#not-decided)):
 
 - Items that are known differences or limits, kept in Not done sections (0227's and 0253's libgit2 differences, some of 0701), are listed as later where they gave no reason; whether such a section should be called…
-- Compound items partly done (0051, 0140, 0194, 0287, 0460, 0686, 0697 and others) stay open whole: splitting them is for whoever takes them up.
 
 ### [0707](0707-kuraa-under-the-agpl.md) Kuraa under the GNU AGPL, with a permission for app stores
 
@@ -2898,7 +2612,3 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.
-
-*Not decided* ([Not decided](0921-a-network-sim.md#not-decided)):
-
-- Whether scenarios become assertions of the integration suite (a vitest project run in the container), or stay a report: a report while the promises are being found out; the suite once they hold.

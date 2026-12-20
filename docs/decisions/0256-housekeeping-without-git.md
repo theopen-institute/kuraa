@@ -49,6 +49,7 @@ in git.
 ## Not yet
 
 - **The pack is made whole in memory**, as packs served to devices are (0227); streamed with them.
+  *Done in [0804](0804-git-audited.md): written straight into the pack folder.*
 - **It runs in the host's process and holds it** while it packs: a phone's first gathering of thousands of
   objects takes a second or two. In a worker, once that is measured to matter. *Done in [0266](0266-libgit2-on-threads-of-its-own.md).*
 - **What nothing reaches** stays, packed with the rest (a merge's trees made on the way, a fetch's objects

@@ -463,6 +463,7 @@ others; step 7 ends the trial.
 - Whether a reader keeps the chains of spaces it reads, which it holds plain too, or only its own, leaving the rest to
   carriers.
 - Whether the sealed repository is served on the link as a second service or as a field of the first.
+  *Settled by its step 3: a service of its own, kuraa-sealed-pack.*
 - What, in the trial, says sealed refs are ready to be the one way: weeks of use in a workspace with a phone, a
   computer and a server, nothing a carrier said it held missing, and step 1's measures borne out.
 - Whether a git host that is no one's device (a personal backup's kind of server) could carry sealed refs for a whole

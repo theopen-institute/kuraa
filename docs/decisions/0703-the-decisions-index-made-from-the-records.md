@@ -95,7 +95,7 @@ limits. Rendering and Running R code: outputs in the git folder beside the works
 - Code comments that 0702 made untrue (`hubApi.ts`'s `askYours`, `hub-routes.ts`: *as you confirm with your passkey*)
   were noticed, not changed.
 - Whether 0533 (a browser's present key in its server's row) is wholly replaced: 0702 ended present keys but does not
-  name it.
+  name it. *Settled: wholly, and 0702's header now says it replaces 0533.*
 - Left in the wiki for want of certainty: the *kept only here* prompt for an identity copied before (0702 ends copies;
   the client still asks); *the lower key makes the merges* (against 0222, 0229); 0702's *Said plainly*, not marked built;
   where a device's code-running feature is switched (*Settings › This device* in Making components, *Host* in the app).

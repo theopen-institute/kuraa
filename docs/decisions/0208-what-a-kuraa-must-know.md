@@ -111,3 +111,4 @@ another result than before).
   message says *a newer Kuraa*.
 - **A page-wide notice** where no document is open: the pause is said in each open document's saving status, and
   in the refusal of anything that would write.
+  *Done: the pause is said in the page-wide saving banner ([0044](0044-polish.md)).*

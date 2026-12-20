@@ -50,4 +50,4 @@ Settings › You.
 ## Not decided
 
 - **A person's own way to refuse the emailed code**, for someone careful: decided against for now, as it was what left
-  people locked out; for later, if one asks.
+  people locked out; for later, if one asks. *Answered in the item itself: decided against for now.*

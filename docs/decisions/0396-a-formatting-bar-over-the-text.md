@@ -56,6 +56,7 @@ without them has buttons without keys in their tooltips, and no list.
 - A part of a page of several (a composition's) has no bar, here as on a touch screen.
 - Images, tasks, math and citations have no buttons: pasted, dropped or typed, as before.
 - No key to show or hide the bar.
+  *Done in [0526](0526-your-shortcuts.md): the bar's show and hide is a slot you may give keys to.*
 
 ## Tested
 

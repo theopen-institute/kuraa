@@ -89,4 +89,5 @@ through the hub, edited live through its tunnel, and found again with its edit o
 - Going to the background saves and commits; coming back connects again; keys under iOS's data protection: built in
   [0291](0291-kuraa-on-an-iphone-and-in-testflight.md). Invite links open the app (step 8's rest).
 - A page for touch and small screens (step 6).
+  *Done in [0294](0294-the-page-at-a-phones-width.md), with [0309](0309-a-long-press-for-a-right-click.md), [0315](0315-a-formatting-bar-on-touch-screens.md), [0342](0342-a-long-press-is-one-things.md) and [0345](0345-sheets-pinches-and-what-hover-showed.md).*
 - CI for a phone's build (libgit2 alone has its CI job since [0281](0281-libgit2-carried-by-the-app-and-the-server.md)). *Done in [0308](0308-testflight-from-the-release.md).*

@@ -33,4 +33,5 @@ server with your role there but said nothing of whether it could be reached unti
 - Whether the server is connected **as a peer** of a workspace (Workspace settings › People's dot) is another
   question: this one says whether it can be asked things, over the DHT, from this device. A server reached here may
   still be out of reach of a workspace's devices on another network, and the other way round.
+  *Answered in the item itself.*
 - No asking on a timer while You stays open: opening it again, or clicking *not reached*, asks again. *Decided against: opening You again, or clicking not reached, asks again.*

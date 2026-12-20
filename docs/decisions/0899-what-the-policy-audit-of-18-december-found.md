@@ -231,10 +231,11 @@ carry; the last two follow.
 - R6's choice between (a) and (b), and whether three servers' majority is worth a consensus engine: the owner's.
   *Settled by the owner (2026-12-18): (b), checkpoints; a majority among servers is not wanted, as nothing votes.*
 - Whether R4, R5 and R7 go out as one protocol bump (0.34), with 0754's carries, or two.
+  *Settled: one bump, with [0903](0903-the-policy-settled-by-checkpoints.md).*
 - B2 as stated is read from the code; a test with a handover after a base begun again says whether it is real.
   *Settled: real, shown by the test, fixed (R3).*
 
 ## Later
 
 - B6's smaller half: `membersOf` and `baseRecord` memoised by the policy memo's key rather than evaluated again; only
-  if R6 keeps the base. *Moot: R6 replaced the base (0903); both went with it.*
+  if R6 keeps the base. *Dropped: R6 replaced the base (0903); both went with it.*

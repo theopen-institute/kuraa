@@ -86,5 +86,5 @@ offered a template Observation), and in the shapes page's counts.
 - **A template refreshed for its shape**: a template's text brought up to a shape that changed, by the shape's repairs
   applied there, from the shapes page.
 - **Several shapes applying to one draft by where it is**: the first that requires anything begins it; the others'
-  findings say what is missing.
+  findings say what is missing. *Answered in the item itself, and built so.*
 - A component's shapes offered in New from template…, where a component wants it.

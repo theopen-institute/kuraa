@@ -43,4 +43,6 @@ same. Its time, the model loaded and a passage said, three rounds on this Mac (l
 - **Signing.** A signed app's Bare needs the entitlements Node has on a Mac (`allow-jit`,
   `allow-unsigned-executable-memory`), and loading the fetched runtime, signed by another team, is to be checked then:
   the desktop's build and signing, 0358's gap 5.
+  *Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*
 - **Linux and Windows.** The test runs only where Kokoro's model is, which CI has not; tried on macOS (arm64) alone.
+  *Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*

@@ -66,4 +66,5 @@ waiting at most 30 seconds for the answer, and as long between one piece and the
 
 - A PDF's tab restored after a reload fetches it again: from this computer, where it is kept, and from Zotero only
   where it is not (it changed there meanwhile, or the copy's files were cleared).
+  *Answered in the item itself, and built so (FilePage.vue).*
 - Opening a PDF from the Library's list without the item's page.

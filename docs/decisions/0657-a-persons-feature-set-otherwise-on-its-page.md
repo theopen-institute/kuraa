@@ -92,7 +92,7 @@ a switch that gives code more (*Code could then rewrite or delete anything…*):
 ## Not decided
 
 - Exceptions set for a workspace this device does not hold are kept but not listed here (they are given up by the
-  list's switch, like the rest).
+  list's switch, like the rest). *Answered in the item itself.*
 - The host's other uses of your default (which backups a new workspace is offered, which a backup is copied from)
   read the default alone: they are not of one open workspace. This device's exceptions do not reach the host.
 - Formatting as you type keeps 0486's menu for the whole list; per-format exceptions on a format's page would follow

@@ -271,7 +271,7 @@ snapshot, nothing served whole).
   opened (*The setting*).
 - **The online copy as a whole copy.** A git server cannot confirm a version or answer a challenge, and whether
   libgit2 can fetch one blob by id from it was not tried. Recommended: not a whole copy. Whole copies are Kuraa devices
-  (servers and computers).
+  (servers and computers). *Settled as recommended: whole copies are Kuraa devices only (policy.ts wholeCopy).*
 - **Marking the repository as git's own partial clone**, so the git program's housekeeping and serving work on a
   device that let go. Needs es-git to tell libgit2 of the extension, and new builds. Recommended: only if such a device
   must run the git program's housekeeping or serve `/git` ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md));

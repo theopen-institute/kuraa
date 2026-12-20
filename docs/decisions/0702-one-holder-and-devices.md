@@ -2,7 +2,7 @@
 status: done
 area: people
 changes: [0170, 0174, 0454, 0467, 0611, 0643]
-replaces: [0172, 0583, 0587]
+replaces: [0172, 0533, 0583, 0587]
 ---
 # 0702 · One holder and devices: the identity audit of 2026-12-13, and the model it leads to
 

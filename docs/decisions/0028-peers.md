@@ -153,6 +153,8 @@ started from (0027). Devices tell each other which rooms they have open.
 - Membership without an upstream is a convention every device follows: a removal reaches a device
   only through devices that know of it, and so does a revoked link. Since 0031 every change is a
   signed record, so who made it is known and any device can pass it on.
+  *Dropped: removals and links now travel as signed policy changes settled by the owner's checkpoints ([0903](0903-the-policy-settled-by-checkpoints.md), [0916](0916-the-removal-carries-the-secret.md)).*
 - A subscription link has no limit on how many times it is used: the devices that check it do not
   count uses together. Expiry and revocation are what limit it.
+  *Answered: a link for one person is used up by its first device ([0038](0038-equal-peers.md)); a link for anyone stays limited by expiry and revocation.*
 - Every device that joins is a full device: there are no read-only roles yet. *Done in [0508](0508-people-who-only-read.md).*

@@ -50,6 +50,7 @@ that bar stays, and the page's is above it.
 ## Not done
 
 - In a page of several documents (a composition's parts, `embedded`), whose foot is not the window's, no bar yet.
+  *Done in [0342](0342-a-long-press-is-one-things.md): a part's bar at its pane's foot.*
 - Subscript and superscript, tasks, images, math and citations have no buttons: typed as before, or added later.
 
 ## Tested

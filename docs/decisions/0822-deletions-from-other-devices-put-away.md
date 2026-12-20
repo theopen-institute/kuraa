@@ -46,7 +46,6 @@ their folder had nowhere to look for them.
 
 - A button beside the bar, *Put them back for everyone*: a commit that undoes another person's deletion, for whoever may
   change those files (the write rules decide), and a word in it that says it is an undo. *Who, settled by the owner
-  (2026-12-15): anyone who could delete them may put them back. Done in
-  [0824](0824-put-back-for-everyone.md).*
+  (2026-12-15): anyone who could delete them may put them back.* *Done in [0824](0824-put-back-for-everyone.md).*
 - The notes app's host, which brings work in its own way (`notes-host.ts`), removes notes another device deleted outright
   still. *Done in [0823](0823-what-is-kept-found-again.md).*

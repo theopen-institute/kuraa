@@ -101,7 +101,7 @@ The owner chose B, in Rust, for a Mac and an iPhone alike.
   app is built (0221's step 11).
 - **Windows and Linux**: the page's player, as before. Whether their web views play on in a hidden window is not known.
 - **Kokoro on an iPhone** (0254's step 5): the player takes any voice's passages, so it would read in the background
-  once the phone's host has it.
+  once the phone's host has it. *Done in [0812](0812-kokoro-on-an-iphone.md).*
 - **The lock screen's progress bar**: no length is given, as a reading's is not known until it is rendered.
 
 ## As built

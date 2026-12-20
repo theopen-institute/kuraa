@@ -133,4 +133,4 @@ holds the message to it: two hotspots, and the owner's computer off with no serv
 ## Not decided
 
 - Whether scenarios become assertions of the integration suite (a vitest project run in the container), or stay a
-  report: a report while the promises are being found out; the suite once they hold.
+  report: a report while the promises are being found out; the suite once they hold. *Answered in the item itself.*

@@ -48,3 +48,4 @@ who uses only their browser on the server. The everyone-space was spared: a serv
 
 - **The server's own hub** reads the server process's default person file too: a server is no one's device, and holds
   no key a reader seals to, so nothing is known to depend on it. Left as it is.
+  *Answered in the item itself: left as it is.*

@@ -64,3 +64,4 @@ never moves on, the editor's input, a restart after an update, a component's res
 
 - The server's *missing your work since* time moves on as it takes in more of yours: the oldest change of yours it
   lacks, not when it was first seen behind (peers.ts `behindSince`).
+  *Done in [0896](0896-behind-since-the-oldest-work-it-lacks.md).*

@@ -43,6 +43,7 @@ Either is one edit of the header, undone as any.
 
 - Covers made in the app (0414's *Not done*), which would give everyone a cover by chance with no key and no
   pictures in the workspace, as Notion's gallery does.
+  *Decided against for now in [0671](0671-no-cover-by-chance-from-the-workspace.md).*
 - A Lucide icon by chance: the emoji alone, as Notion does.
 - Documents' own files (0109, `trip.md.files/…`) are not among the workspace's pictures, here or in the picker's
   *In the workspace*: the file list counts them as part of their document.

@@ -54,7 +54,7 @@ look in Settings, and for a moment the device had an identity that was thrown aw
 - **Your workspaces** are not brought by the welcome. They are offered afterwards in the workspace menu, as on any
   computer of yours (0376). *Done in [0387](0387-welcome-offers-your-workspaces.md).*
 - **Recovery** from the welcome (a lost device, only the recovery key left) is still in Settings › You › Account
-  recovery.
+  recovery. *Done in [0806](0806-the-recovery-key-opens-and-finds.md): I have my recovery key, on the welcome.*
 
 ## Tests
 

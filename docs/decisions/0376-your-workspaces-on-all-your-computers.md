@@ -170,6 +170,7 @@ your store.
 
 - **Hiding one.** A workspace taken off this computer is offered again. If that proves a nuisance, a
   *Not on this computer* kept on the device can come.
+  *Done in [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md).*
 - **Records in the entry**: signed, every member's to hold, and growing with the workspace's membership.
   If a workspace's grow large, the entry can carry only its genesis and let the first copy fetch the rest
   from the device it copies from, once `copyFromDevice` can.

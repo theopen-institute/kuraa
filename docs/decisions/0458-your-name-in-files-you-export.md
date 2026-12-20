@@ -50,5 +50,6 @@ puts in, said plainly.
 
 - **A PDF's XMP metadata** is left as Typst wrote it; readers that prefer XMP (Acrobat) fall back to the document
   information where XMP names no creator. Changing the PDF rewrites it whole (pdf-lib), its pages unchanged.
+  *Answered in the item itself.*
 - **Kept renders** keep the name of whoever rendered them: a render made with Update when saved and downloaded later by
-  someone else names the first. Export as renders afresh, for the person exporting.
+  someone else names the first. Export as renders afresh, for the person exporting. *Answered in the item itself.*

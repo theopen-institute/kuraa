@@ -132,3 +132,4 @@ admin's removal by rank).
   by whoever holds the policy, until it is unlinked (0075). *Done in [0163](0163-legacy-gone-and-libraries.md).*
 - Clashes list the latest twenty, with nothing saying when one was made again: an old one stays
   listed.
+  *Done in [0883](0883-a-device-in-already-let-in-by-a-link.md) (a clash that holds now is not listed) and [0937](0937-a-testers-seventh-round.md) (each dated, and dismissed).*

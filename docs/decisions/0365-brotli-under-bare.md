@@ -35,3 +35,4 @@ Bare, 13 under Node's own (load 5).
 
 The downloads themselves under Bare (fetch, `Readable.fromWeb`, the components' counting stream) are tried only when a
 desktop runs Bare (0358's gap 5): their code is Node's, which Bare's modules mostly take, untried end to end.
+*Dropped: the desktop stays on Node ([0358](0358-where-bares-time-goes.md)).*

@@ -63,6 +63,7 @@ it. No history Kuraa has made holds one (git never writes one).
 
 - Whether the zero before a mode (*What changes*) is worth `MERGE_VERSION` 11, so that devices on each side of it do
   not make each other's merges again; or left, as no history Kuraa made can hold one.
+  *Dropped: the merge version has been raised since ([0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md)).*
 
 ## Later
 

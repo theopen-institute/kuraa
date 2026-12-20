@@ -119,7 +119,10 @@ has a test.
 - Per-file write permissions for edits a shared network server takes from its own clients: all of
   them use one access code, so the server cannot tell who made an edit. That waits on the design
   for a server many people sign in to (0066).
+  *Dropped: each person signed in to a server has a device of their own there ([0702](0702-one-holder-and-devices.md)), and edits are signed by it ([0807](0807-edits-signed-by-their-device-and-what-links-hold.md)).*
 - A guessed hidden commit's existence can still be tested by upload-pack's acknowledgements;
   closing it means serving each device from its own objects.
+  *Done in [0804](0804-git-audited.md): devices fetch only Kuraa's packs, which neither send nor answer about hidden commits.*
 - A room's bulk state, when a device first joins it, cannot be traced to who made each part.
+  *Settled by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md): a sync's changes are the sync's own, credited to no one.*
 - Two admins sealing a legacy workspace apart, before either device has kept to a seal, stay split. *Dropped: legacy workspaces and their seals are gone (0163).*

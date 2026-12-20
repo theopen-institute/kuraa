@@ -89,6 +89,7 @@ a workspace may still have it, in its committed files. Cut once the owner's work
 - **Export styles' point** (0471, `kuraa.export-style`): Preview is its only user, so by 0418 §9 its point would be
   Preview's; the loader stays the core's (only the core reads data out of manifests). Left to 0471's chat, which is at
   work on it, before `kuraa.host` 6.2 is released.
+  *Settled by [0471](0471-export-styles.md): the core's, in theme-kit, beside themes and styles.*
 
 ## 5. Deferred: the host without Kuraa's own formats
 

@@ -109,3 +109,4 @@ rename under typing.
   is followed without the banner; still the same room, or the code refused by the host too, it is said as before.*
 - On a loaded computer the host can take seconds to answer (an order, a set's change), longer than a
   test's five-second wait; seen here with several runs at once, not yet on CI.
+  *Answered by practice: tests wait on what they test, with KURAA_TEST_SLOW, and the test gate runs two at a time ([0341](0341-a-release-commit-checked-for-its-version.md)).*

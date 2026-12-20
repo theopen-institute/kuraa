@@ -12,7 +12,7 @@ export interface KeyStoreService {
   /**
    * Kept by this name, in place of any kept by it before. Refused for this device's keys the app's signer holds (they are
    * put there by `make` alone), and, where one is kept, for an identity's or a recovery key's name (never written over;
-   * the same secret again is nothing to do): 0968.
+   * the same secret again is nothing to do): 0971.
    */
   set(name: string, secret: string): Promise<void>;
   /** Taken out; nothing where none was. */
@@ -23,7 +23,7 @@ export interface KeyStoreService {
    * sentence "Kuraa is trying to …" ("add Ada's iPhone to your devices"); null where none is kept. Refused with
    * `PresenceDeclined` where they do not; given without asking where the device has no way to ask (no password set, a
    * Linux desktop). Only the recovery key (`recovery/<public key>`) is given this way, in the app's words, whatever
-   * `reason` says (0968); the identity's key is read only into the app's signer (`unlockHold`), and `get` refuses both.
+   * `reason` says (0971); the identity's key is read only into the app's signer (`unlockHold`), and `get` refuses both.
    * @since platform.keyStore 1.1
    */
   unlock?(name: string, reason: string): Promise<string | null>;
@@ -49,7 +49,7 @@ export interface KeyStoreService {
    * `publicKey`'s; null where none is kept; refused with `PresenceDeclined` where they do not say it is them. `act`: the
    * act it is read for, declared (JSON, the host's signerActs.ts): the app words its dialog from it, not from `reason`,
    * and its signer signs with the key, for that act, only what the act signs (0743, step 5). Refused without one, or
-   * with one that is not an act, before anything is asked (0968).
+   * with one that is not an act, before anything is asked (0971).
    * @since platform.keyStore 1.2
    */
   unlockHold?(name: string, reason: string, publicKey: string, act?: string): Promise<boolean | null>;

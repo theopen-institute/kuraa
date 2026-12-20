@@ -6,7 +6,7 @@ changes: [0073, 0576, 0578, 0709]
 # 0743 · The keys in a signer of their own
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) and [0968](0968-the-keys-boundary-closed.md).
+> Changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md) and [0971](0971-the-keys-boundary-closed.md).
 <!-- /made -->
 
 [0073](0073-encrypted-spaces.md)'s *Decided* 8 (the identity review's item 5.2, put off by the owner to 0073's

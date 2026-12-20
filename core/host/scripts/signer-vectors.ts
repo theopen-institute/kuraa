@@ -70,7 +70,7 @@ const xwingPublic = xwingPublicOf(xwingSecret);
 const drawnFor = (label: string) => ({ kem: Buffer.concat([seeded(`${label} kem`), seeded(`${label} kem 2`)]), nonce: seeded(`${label} nonce`, 24) });
 const xwingSealed = (publicKey: Buffer, plain: Buffer, label: string, purpose: string): Buffer => xwingSeal(publicKey, plain, purpose, drawnFor(label));
 // TRANSITION(0802, until 0.33): what was sealed `xwing-1` before 0802 (bound to the constant `kuraa-xwing-1` alone), made
-// here, as nothing in the host seals so now: both signers still open it as a lockbox, and only so (0968).
+// here, as nothing in the host seals so now: both signers still open it as a lockbox, and only so (0971).
 function xwingSealedBefore(publicKey: Buffer, plain: Buffer, label: string): Buffer {
   const { kem, nonce } = drawnFor(label);
   const { cipherText, sharedSecret } = xwing.encapsulate(publicKey, kem);
@@ -149,7 +149,7 @@ const vectors = {
     { sealed: hex(sealedTo(boxPublic, Buffer.from('a secret, sealed to the box key'))), plain: hex(Buffer.from('a secret, sealed to the box key')) },
     { sealed: hex(sealedTo(seeded('another box'), Buffer.from('sealed to another'))), plain: null },
   ],
-  // Each opened for `purpose` (0802): what was sealed for it, to this key, alone; `xwing-1` from before, for none (0968:
+  // Each opened for `purpose` (0802): what was sealed for it, to this key, alone; `xwing-1` from before, for none (0971:
   // only a lockbox, whose key stays in the signer).
   xwingOpens: [
     { purpose: 'kuraa-settings-key', sealed: hex(xwingSealed(xwingPublic, Buffer.from('a secret, sealed to the X-Wing key'), 'open', 'kuraa-settings-key')), plain: hex(Buffer.from('a secret, sealed to the X-Wing key')) },

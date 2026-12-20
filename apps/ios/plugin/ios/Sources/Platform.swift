@@ -111,7 +111,7 @@ enum PlatformServices {
     case ("keyStore", let method):
       let name = args.first as? String ?? ""
       let secret = args.dropFirst().first as? String
-      // What a name is, told in lower case, as the desktop app's keystore.rs tells it (0968).
+      // What a name is, told in lower case, as the desktop app's keystore.rs tells it (0971).
       let lower = name.lowercased()
       DispatchQueue.global(qos: .userInitiated).async {
         let done: (Any?, String?) -> Void = { v, e in DispatchQueue.main.async { reply(v, e) } }
@@ -141,7 +141,7 @@ enum PlatformServices {
             // The identity's key read into the app's signer for an act you start, once you say it is you (0578).
             guard KeyStore.isIdentity(lower) else { return done(nil, "Only your identity’s key is held so.") }
             let publicKey = args.dropFirst(2).first as? String ?? ""
-            // The act it is read for (0743, step 5), declared always (0968): the dialog worded by the signer from it,
+            // The act it is read for (0743, step 5), declared always (0971): the dialog worded by the signer from it,
             // never from the host's words, and the key held for it alone. None, or not one: refused, nothing asked.
             guard let act = args.dropFirst(3).first as? String else { return done(nil, "Your identity’s key is read only for an act you start, declared.") }
             guard let words = KeyStore.actWords(act) else { return done(nil, "Not held: the act is not one.") }
@@ -160,7 +160,7 @@ enum PlatformServices {
           case "unlock" where !KeyStore.isRecovery(lower):
             done(nil, "Only your recovery key is given so; your identity’s key is read only into the app’s signer (keyStore.unlockHold).")
           case "unlock":
-            // The recovery key alone (0577), once they say it is them, in the app's words, never the host's (0968).
+            // The recovery key alone (0577), once they say it is them, in the app's words, never the host's (0971).
             // Declined, nothing read. Where the phone has no passcode, as before.
             Presence.ask(KeyStore.recoveryWords) { said in
               DispatchQueue.global(qos: .userInitiated).async {
@@ -177,7 +177,7 @@ enum PlatformServices {
           case "set" where KeyStore.heldKind(lower) != nil:
             done(nil, "This device’s keys are put in the Keychain only by the app’s signer (keyStore.make).")
           case "set" where secret != nil:
-            // An identity's or a recovery key kept is never written over (0968): the same secret again is nothing to do.
+            // An identity's or a recovery key kept is never written over (0971): the same secret again is nothing to do.
             if KeyStore.isIdentity(lower) || KeyStore.isRecovery(lower), let kept = try KeyStore.get(name) {
               done(nil, KeyStore.same(kept, secret!) ? nil : "A key kept under this name is never written over.")
             } else {

@@ -75,7 +75,7 @@ function armor(blob: Buffer): string {
 
 /**
  * The key (hex) that made an armored SSH signature of `message`, or null if it is not a good ed25519 one. Only in the
- * one form sshSign makes (0968; the security audit of 2026-12-20, CK-4): armored as `armor` armors it, every field of
+ * one form sshSign makes (0971; the security audit of 2026-12-20, CK-4): armored as `armor` armors it, every field of
  * its own length, the reserved one empty and nothing after the signature. The signature covers the commit without its
  * armor, so a form read leniently (a character base64 skips, bytes added after) would be a commit of another id that
  * verifies all the same: a twin of a device's sealed tip, taken before the real one, blocked its chain.

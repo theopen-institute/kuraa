@@ -403,7 +403,7 @@ function xwingAd(purpose: string, publicKey: Buffer): Buffer {
 }
 
 // TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is
-// opened still, into the signer alone (lockboxOpen); nothing is sealed so, and nothing so is opened for the host (0968).
+// opened still, into the signer alone (lockboxOpen); nothing is sealed so, and nothing so is opened for the host (0971).
 const AD_BEFORE = Buffer.from('kuraa-xwing-1');
 
 /** A view of bytes as a Buffer, not a copy: so that wiping it wipes them. */

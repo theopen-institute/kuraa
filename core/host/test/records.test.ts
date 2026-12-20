@@ -1061,7 +1061,7 @@ describe('signed commits', () => {
 
   // The security audit of 2026-12-20, CK-4: the signature covers the commit without its armor, so an armor read
   // leniently made a commit of another id that verified all the same (a twin of a device's sealed tip).
-  it('name no one for a twin of a signed commit, its signature armored another way (0968)', async () => {
+  it('name no one for a twin of a signed commit, its signature armored another way (0971)', async () => {
     const { dir, git } = repo();
     execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
     execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });

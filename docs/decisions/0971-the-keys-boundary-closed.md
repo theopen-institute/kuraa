@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0578, 0743, 0802]
 ---
-# 0968 · The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
+# 0971 · The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
 
 > Changes [0743](0743-the-keys-in-a-signer-of-their-own.md) (step 2: *`get` gives none of them*, now `unlock` and `set`
 > too; step 5: *one of this device's own signing keys*, now told by where it came from),

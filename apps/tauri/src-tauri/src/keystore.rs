@@ -13,7 +13,7 @@
 // The identity's key (`identity/<public key>`, after a person's folder on a device several people use) is never given
 // to the host: read into the app's signer for an act the person started and confirmed (`unlockHold`, its dialog worded
 // from the act, presence.rs), never by `get` or `unlock`. The recovery key (`recovery/<public key>`) is given by
-// `unlock` alone, once the person says it is them, in the app's own words (0968; the security audit of 2026-12-20, CK-2).
+// `unlock` alone, once the person says it is them, in the app's own words (0971; the security audit of 2026-12-20, CK-2).
 //
 // The app's signer (0743, step 2: core/signer) holds this device's signing and box keys, and the identity's for an act
 // you start: read into it from the store (`hold`, `unlockHold`) or made there (`make`), never given to the host, which
@@ -161,7 +161,7 @@ fn answer_with(method: &str, args: &[Value], ask: impl Fn(&str) -> crate::presen
                 return Err("Only your identity’s key is held so.".into());
             }
             entry(name)?;
-            // The act it is read for (0743, step 5), declared always (0968): the dialog worded from it, never from the
+            // The act it is read for (0743, step 5), declared always (0971): the dialog worded from it, never from the
             // host's words, and the key, held, signing only what it signs. None, or not one: refused, nothing asked.
             let act = args.get(3).and_then(Value::as_str).ok_or("Your identity’s key is read only for an act you start, declared.")?;
             let act = kuraa_signer::Act::parse(act).map_err(|e| e.to_string())?;

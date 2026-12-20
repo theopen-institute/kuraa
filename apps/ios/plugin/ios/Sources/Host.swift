@@ -118,7 +118,7 @@ final class KuraaHost {
       guard let resources = Bundle.main.resourceURL else { throw KuraaError("the app's resources are not there") }
       // The app's signer (0743, step 4): the host asks it over two pipes, as a computer's host asks the desktop app's,
       // and never reads this device's keys itself. Where none can be made the host does not start, as on a computer:
-      // the key store gives a host that signs itself neither this device's keys nor the identity's (0743, 0968).
+      // the key store gives a host that signs itself neither this device's keys nor the identity's (0743, 0971).
       var fds: [Int32] = [-1, -1]
       guard kuraa_signer_channel(&fds) == 0 else { throw KuraaError("the app's signer could not be started") }
       signerFds = fds

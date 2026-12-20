@@ -63,7 +63,7 @@ pub extern "C" fn kuraa_signer_hold(kind: i32, secret: *const u8, secret_len: us
     let (Some(kind), Some(secret), Some(public)) = (kind_of(kind), unsafe { text(secret, secret_len) }, unsafe { text(public, public_len) }) else {
         return 0;
     };
-    // As this device's own where it is the key its name says (only kuraa_signer_make's are kept so: 0968); another key's,
+    // As this device's own where it is the key its name says (only kuraa_signer_make's are kept so: 0971); another key's,
     // nothing held.
     i32::from(signer().lock().unwrap_or_else(|e| e.into_inner()).hold_stored(kind, secret, public))
 }

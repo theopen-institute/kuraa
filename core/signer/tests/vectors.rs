@@ -49,7 +49,7 @@ fn an_act_s_key_signs_only_what_the_act_signs() {
     let ada = &v["keys"]["ada"];
     let device = &v["keys"]["device"];
     let mut s = Signer::new();
-    // This device's own key: read from the key store under its own name (0968).
+    // This device's own key: read from the key store under its own name (0971).
     assert!(s.hold_stored(Kind::Sign, device["secretKey"].as_str().unwrap(), device["publicKey"].as_str().unwrap()));
     let other = "ab".repeat(32);
     let act = Act::parse(&serde_json::json!({ "t": "remove", "name": "old laptop", "key": other }).to_string()).unwrap();
@@ -194,7 +194,7 @@ fn gives_the_host_no_lockbox_s_key_whatever_it_asks_it_opened_as() {
     let sealed = s.lockbox_seal(later, x).unwrap();
     assert_eq!(s.open(x, &sealed, "kuraa-settings-key").unwrap(), None);
     // Sealed `xwing-1` before 0802, which binds no purpose: opened into the signer as a lockbox, never for the host as
-    // anything else (0968; the security audit of 2026-12-20, CK-3).
+    // anything else (0971; the security audit of 2026-12-20, CK-3).
     let before = bytes(&sp["later"]["xwingLockboxBefore"]);
     for purpose in ["kuraa-settings-key", "kuraa-server-device-vault", "kuraa-account-vault"] {
         assert_eq!(s.open(x, &before, purpose).unwrap(), None);

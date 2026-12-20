@@ -92,7 +92,7 @@ fn xwing_ad(purpose: &str, public: &[u8]) -> Option<Vec<u8>> {
 }
 
 // TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is
-// opened still, into the signer alone (lockbox_open); nothing is sealed so, and nothing so is opened for the host (0968).
+// opened still, into the signer alone (lockbox_open); nothing is sealed so, and nothing so is opened for the host (0971).
 const XWING_AD_BEFORE: &[u8] = b"kuraa-xwing-1";
 
 /// What an epoch's lockbox is sealed for (0802), as signerCore.ts's lockboxPurpose.
@@ -188,7 +188,7 @@ pub struct Signer {
     /// This device's own signing keys, which any act may renew the word of (step 5): those made here for the key store
     /// (`make_stored`), or read from it under their own name (`hold_stored`), and so never in the host's hands. Not a key
     /// the host gave (`adopt`), read from a file the host could write, or that did not match the name it was read by
-    /// (0968; the security audit of 2026-12-20, CK-5): the identity vouches for no key of the host's choosing.
+    /// (0971; the security audit of 2026-12-20, CK-5): the identity vouches for no key of the host's choosing.
     own: HashSet<String>,
 }
 
@@ -408,7 +408,7 @@ impl Signer {
 
     /// What was sealed to an X-Wing key for `purpose`, opened for the host: None where it does not open. Sealed `xwing-2`
     /// for that purpose (0802) alone: `xwing-1` binds none, so an epoch's lockbox sealed so would open here as whatever
-    /// the host asked for (0968). Refused for a purpose not among `opens`, and for a box key: an
+    /// the host asked for (0971). Refused for a purpose not among `opens`, and for a box key: an
     /// X25519 box binds no purpose, so a lockbox sealed so would open as whatever the host asked for (0871).
     pub fn open(&self, box_key: &str, sealed: &[u8], purpose: &str) -> Result<Option<Vec<u8>>, Refused> {
         if let Some(why) = open_refusal(purpose) {

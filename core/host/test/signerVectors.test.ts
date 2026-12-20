@@ -98,7 +98,7 @@ describe('the signers’ shared vectors (0743, step 2)', () => {
     expect(x.lockboxOpen(v.keys.xwing.publicKey, b(later.xwingLockboxElsewhere), w, space, later.id)).toBe(false);
     expect(x.lockboxOpen(v.keys.xwing.publicKey, b(later.xwingLockbox), w, space, later.id)).toBe(true);
     expect(held().lockboxOpen(v.keys.xwing.publicKey, b(later.xwingLockboxBefore), w, space, later.id)).toBe(true);
-    // But never for the host, as anything else: `xwing-1` binds no purpose (0968; the security audit of 2026-12-20, CK-3).
+    // But never for the host, as anything else: `xwing-1` binds no purpose (0971; the security audit of 2026-12-20, CK-3).
     for (const purpose of ['kuraa-settings-key', 'kuraa-server-device-vault', 'kuraa-account-vault'] as const) expect(held().open(v.keys.xwing.publicKey, b(later.xwingLockboxBefore), purpose)).toBeNull();
     const again = x.lockboxSeal(later.id, v.keys.xwing.publicKey);
     expect(new InHostSigner().lockboxOpen(v.keys.xwing.publicKey, again, w, space, later.id)).toBe(false);

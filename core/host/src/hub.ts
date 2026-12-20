@@ -722,12 +722,20 @@ export class Hub implements HubServed, HubParts {
   /** Write and commit every workspace's open edits now (each on its own: one failing stops none of the others). */
   async saveAll(): Promise<void> {
     await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+      const began = Date.now();
       try {
         await h.host.serial((turn) => h.host.commitAll(turn));
       } catch (e) {
         this.log(`[${id}] could not save everything: ${(e as Error).message}`);
       }
+      this.tookLong(id, 'saving everything', began);
     }));
+  }
+
+  /** A step of going away that took long, said with its workspace: which of them keeps the app from being let go. */
+  private tookLong(id: string, what: string, began: number): void {
+    const ms = Date.now() - began;
+    if (ms >= 300) this.log(`[${id}] going away: ${what} took ${ms} ms`);
   }
 
   /**
@@ -740,16 +748,21 @@ export class Hub implements HubServed, HubParts {
     // No sync with a backup begun from now (0969): the save below would start a push a few seconds on, as the app is frozen.
     for (const h of this.hosts.values()) h.host.backups?.away();
     const suspending = (async () => {
+      const began = Date.now();
       await this.saveAll();
+      const saved = Date.now();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
       if (!this.away) return;
       await Promise.all([...this.hosts.entries()].map(async ([id, h]) => {
+        const from = Date.now();
         try {
           await h.host.peers?.node.suspend();
         } catch (e) {
           this.log(`[${id}] could not let its devices go: ${(e as Error).message}`);
         }
+        this.tookLong(id, 'letting its devices go', from);
       }));
+      this.log(`going away: everything saved in ${saved - began} ms, the devices let go of in ${Date.now() - saved} ms`);
     })();
     this.suspending = suspending;
     await suspending;

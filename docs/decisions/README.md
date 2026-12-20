@@ -51,11 +51,9 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 165 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 73 records, 4 replaced
-- [Components and the core](#components-and-the-core): 72 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 61 records
 - [How Kuraa is made](#how-kuraa-is-made): 58 records
-- [Open](#open): 61 records proposed, decided or in progress
-- [Open](#open): 59 records proposed, decided or in progress
+- [Open](#open): 62 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-301 not decided and 432 left for later, in 356 records.
-301 not decided and 427 left for later, in 354 records.
+303 not decided and 437 left for later, in 357 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -21,9 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 66
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 39
-- [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 46
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2571,6 +2568,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
 - The text's place kept as the editor takes the preview's place.
+
 ### [0969](0969-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
 *Not decided* ([Not decided](0969-back-from-the-background-without-a-wait.md#not-decided)):

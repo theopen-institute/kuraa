@@ -8,11 +8,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 423 left for later, in 354 records.
+299 not decided and 424 left for later, in 355 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
-- [Reading and research](#reading-and-research): 112
+- [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
@@ -676,6 +676,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0881-kokoros-model-a-choice-for-the-device.md#later)):
 
 - Kokoro's own speed input (the model speaking faster, sounds shortened as a speaker would) in place of, or before, the player's stretch for the ordinary 1.25–1.5× range: unused today; worth a listen against the stretch.
+
+### [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) A link to the outside kept in step only by the computer it was made on
+
+*Later* ([Later](0967-a-link-kept-by-the-computer-it-was-made-on.md#later)):
+
+- A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
 
 ## The window
 

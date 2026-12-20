@@ -902,7 +902,7 @@ export class Web {
       const { asked, passkey } = await this.registered(ask, response, req);
       const serverDevice = this.deviceLinkOf(asked.device);
       if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' });
-      // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
+      // The new server device's vault key, wrapped by the passkey's PRF.
       const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf, fresh: true });
       this.deviceLinks.delete(asked.device!);
       await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
@@ -1026,10 +1026,10 @@ export class Web {
       if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
       const { asked, passkey } = await this.registered(ask, response, req);
       if (asked.serverDevice !== serverDevice.id) return send(res, 400, { error: 'Start again' });
-      // The server device's vault key as this session opens it; a server device from before 0709 sealed by this passkey now.
+      // The server device's vault key as this session opens it.
       let vault: Buffer | null;
       try {
-        vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf, keep: cookie }));
+        vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf }));
       } catch (e) {
         if (e instanceof ServerDeviceLocked) return send(res, 403, { error: e.message, locked: true });
         throw e;
@@ -1095,11 +1095,11 @@ export class Web {
 
   /**
    * A passkey of the server device's used again with its PRF (0709), one that did not open the server device's keys: made one that does, by
-   * the vault key the session opens, or by sealing a server device from before 0709 with it.
+   * the vault key the session opens.
    */
   private async passkeyOpens(serverDevice: ServerDeviceEntry, passkey: Passkey, prf: Buffer | null, cookie: string | undefined): Promise<void> {
     if (!prf || passkey.vault) return;
-    const vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf, keep: cookie }).catch(() => null));
+    const vault = (await this.o.serverDevices.sessionVault(cookie)) ?? (await this.o.serverDevices.unlock(serverDevice.id, { prf }).catch(() => null));
     if (vault) await this.o.serverDevices.keepWays(serverDevice.id, vault, { passkey: passkey.id, prf });
   }
 

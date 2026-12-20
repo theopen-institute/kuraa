@@ -312,11 +312,9 @@ export class ServerDevices {
     return null;
   }
 
-  // TRANSITION(0709, until 0.31): a server device from before 0709 sealed; its being made stays (check none is still unsealed first)
   /**
-   * The server device's secrets still in their files moved into its sealed store: as it is made, or as a server device from
-   * before 0709 is sealed (stopped first: its process keeps none of this one's store). Its keys made here, or read, let go
-   * of again at once: this process never runs its hub (0795).
+   * The server device's secrets moved into its sealed store as it is made. Its keys made here, or read, let go of again at
+   * once: this process never runs its hub (0795).
    */
   private async sealKeys(id: string, vault: Buffer): Promise<void> {
     const dir = this.dir(id);
@@ -335,14 +333,13 @@ export class ServerDevices {
 
   /**
    * The server device's vault key, as its person opens it: by a new server device's own (`fresh`: its first passkey not yet made), by the
-   * PRF of `passkey` where that passkey wraps it, or by the vouching account's vault key. A server device from before 0709 is
-   * sealed now, where they bring a way to open it again (a PRF, an account's key), its sessions that could not open it
-   * ended but `keep`'s (the asking one's cookie), wrapped by it. null: a server device from before, with no such way brought (left
-   * as it is, its person asked to add a passkey that can). Thrown (ServerDeviceLocked) where nothing given opens it.
+   * PRF of `passkey` where that passkey wraps it, or by the vouching account's vault key. null: a server device from before
+   * 0709, its keys as they are (no longer sealed as it is signed in to: the owner, 2026-12-20). Thrown (ServerDeviceLocked)
+   * where nothing given opens it.
    */
-  async unlock(id: string, o: { passkey?: string; prf?: Buffer | null; account?: Buffer | null; keep?: string; fresh?: boolean } = {}): Promise<Buffer | null> {
+  async unlock(id: string, o: { passkey?: string; prf?: Buffer | null; account?: Buffer | null; fresh?: boolean } = {}): Promise<Buffer | null> {
     const file = await readServerDeviceVault(this.dir(id));
-    if (!file) return o.prf || o.account ? this.sealNow(id, o.keep) : null;
+    if (!file) return null;
     // A new server device's own (0969, S-4): only for the way it was made for, its device's link or its person's account
     // (`fresh`), never for whichever passkey signs in meanwhile.
     const fresh = o.fresh ? this.freshVault(id) : null;
@@ -355,28 +352,6 @@ export class ServerDevices {
     const v = unwrapServerDevice(id, file, file.account, o.account ?? null, ACCOUNT_WRAP);
     if (v) return v;
     throw new ServerDeviceLocked(o.passkey && !o.prf && !o.account ? NO_PRF : undefined);
-  }
-
-  /** A server device from before 0709 sealed now (`unlock`), by a vault key of its own. */
-  private async sealNow(id: string, keep?: string): Promise<Buffer> {
-    const token = keep ? COOKIE.exec(keep)?.[2] : undefined;
-    // Its process, running with its keys in their files, stopped first: started again with the vault key (0795).
-    await this.stop(id);
-    const { vault, ended } = await this.inTurn(id, async () => {
-      const dir = this.dir(id);
-      if (await readServerDeviceVault(dir)) throw new ServerDeviceLocked('Your keys here were just sealed by another sign-in. Sign in again');
-      const made = newServerDeviceVault(id);
-      // Its file first: a key moved into the store is never in a store nothing tells the key of.
-      await writeServerDeviceVault(dir, made.file);
-      await this.sealKeys(id, made.vault);
-      const list = await this.readList<Session>(id, 'sessions.json');
-      const left = token ? list.filter((s) => s.hash === hashOf(token)).map((s) => ({ ...s, vault: wrapServerDevice(id, made.vault, Buffer.from(token, 'base64url'), sessionWrap(s.hash)) })) : [];
-      await this.writeList(id, 'sessions.json', left);
-      return { vault: made.vault, ended: left.length < list.length };
-    });
-    this.log(`${this.get(id)?.name ?? id}'s server device: its keys sealed by their passkeys`);
-    if (ended) await this.sessionsEnded(id);
-    return vault;
   }
 
   /** Ways to open the server device's vault key again kept: `passkey`'s, by its PRF; the vouching account's, by its vault key. */

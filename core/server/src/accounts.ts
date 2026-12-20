@@ -98,7 +98,7 @@ const serverAbout = (person: string) => `account\0${person}\0server-recovery`;
 /** An account's identity key, opened by a passkey of its person's used now (0709), and the vault key it opened it with. */
 export interface Unlocked {
   secret: Buffer;
-  /** Null where the account's key is not sealed by its passkeys yet (kept before 0709, and no passkey with a PRF used since). */
+  /** Null where the account's key is not sealed by its passkeys yet (moved here with no passkey that gave a PRF, or kept before 0709, and none with a PRF used since). */
   vault: Buffer | null;
 }
 
@@ -920,10 +920,10 @@ export class Accounts {
 
   // --- The identity's key, opened by a passkey (0709) ------------------------
 
-  // TRANSITION(0709, until 0.31): an account's key kept before 0709, sealed by its first passkey with a PRF (check no account is still unsealed first)
   /**
    * An account's identity key, opened by one of its passkeys used now (`prf`: what that passkey's PRF gave), by the
-   * vault key wrapped for it. One kept before 0709, in no vault yet, is put in one now by the first passkey with a PRF
+   * vault key wrapped for it. One in no vault yet (an identity moved here with no passkey that gave a PRF, on a server
+   * with no recovery key; or kept before 0709) is put in one now by the first passkey with a PRF
    * used, sealed for that passkey; without a PRF, opened as before (by the server's own key), and said so (`vault:
    * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
    */

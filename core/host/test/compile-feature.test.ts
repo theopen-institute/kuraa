@@ -164,7 +164,7 @@ describe('Compile', () => {
   it('asks the host to render a folder, which says why it cannot here', async () => {
     const r = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'novel/', format: 'docx', compile: { exclude: ['novel/notes.md'], title: 'The Coast' }, by: ANA }) });
     expect(r.status).toBe(422);
-    expect(((await r.json()) as { message: string }).message).toMatch(/Rendering is turned off/);
+    expect(((await r.json()) as { message: string }).message).toMatch(/Rendering is off on this host/);
     expect((await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'nowhere/', format: 'docx', by: ANA }) })).status).toBe(404);
     expect((await api(`/api/renders?path=${encodeURIComponent('novel/')}`)).status).toBe(200);
   });

@@ -539,7 +539,7 @@ describe('equal members, and forks', () => {
     const deskKey = desk.host.peers!.node.myKey;
     await until(async () => (await laptop.host.peers!.people()).people.find((p) => p.id === bo.id)?.devices.includes(deskKey) ?? false, 20_000, 'Bo’s desk known as his on his laptop');
     // Not Ada's computer: not his to remove.
-    await expect(laptop.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('whoever it is');
+    await expect(laptop.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('Only an admin or its own person can remove a computer');
     // His desk, lost: removed from his laptop, and Ada's device takes it.
     await laptop.host.peers!.removeDevice(deskKey);
     await until(async () => (await a.host.peers!.node.identity.removed()).includes(deskKey), 20_000, 'Ada’s device took the removal');

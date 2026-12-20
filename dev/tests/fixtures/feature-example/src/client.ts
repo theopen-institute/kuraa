@@ -234,7 +234,8 @@ export const marksClient = definePage('marks', (ctx) => ({
               remove.type = 'button';
               remove.textContent = 'Remove';
               remove.dataset.testid = 'example-mark-remove';
-              remove.onclick = () => state.update({ remove: [m.id] });
+              // The state as it is when clicked: a settings change makes it anew, and the panel draws again only after.
+              remove.onclick = () => (doc.state() ?? state).update({ remove: [m.id] });
               li.append(' ', remove);
             } else li.append(` (${m.by})`);
             list.append(li);

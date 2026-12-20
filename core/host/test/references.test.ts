@@ -284,7 +284,7 @@ describe('reference libraries on a host', () => {
     expect(readdirSync(join(dir, '.kuraa'))).toEqual(['format.json']);
 
     await choose('refs', 'lib/1', { on: false });
-    expect((await search('hal')).reason).toMatch(/switched off/);
+    expect((await search('hal')).reason).toMatch(/All your libraries are off/);
   }, 30_000);
 
   it('cites into the workspace’s own bibliography, .kuraa/references.json (0195): the entry committed and credited, its key kept, no header named', async () => {
@@ -615,7 +615,7 @@ describe('reference libraries on a host', () => {
 
     // Not until the person says Kuraa may change the library's notes (0191): why, and nothing sent.
     const off = await open();
-    expect(off.why).toEqual([expect.stringMatching(/Editing My Library’s notes from Kuraa is off/)]);
+    expect(off.why).toEqual([expect.stringMatching(/Editing My Library’s notes is off/)]);
     expect(await save('# Reading notes\n\nChanged.\n', off.markdown, off.note.version)).toMatchObject({ state: 'not-sent' });
     expect(NOTE_NOW.sent).toEqual([]);
     const libs = async () => ((await (await api('/api/references')).json()) as { sources: { account: { libraries: { id: string; edits: boolean }[] } }[] }).sources[0]!.account.libraries;
@@ -782,7 +782,7 @@ describe('reference libraries on a host', () => {
     // A group the key may not write in: refused, saying how to allow it.
     const group = await post('/api/references/note/new', { item: GROUP[0]!.id, file: 'paper.md', by: ANA });
     expect(group.status).toBe(403);
-    expect(((await group.json()) as { error: { message: string } }).error.message).toMatch(/may not add notes to Refuge group/);
+    expect(((await group.json()) as { error: { message: string } }).error.message).toMatch(/can’t add notes to Refuge group/);
     // What a note cannot hold: nothing sent, and why.
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nA footnote.[^1]\n\n[^1]: Here.\n');
     const cannot = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
@@ -803,7 +803,7 @@ describe('reference libraries on a host', () => {
     // Editing My Library's notes from Kuraa off: refused, saying how to switch it on.
     const off = await post('/api/references/note/start', { item: ITEMS[0]!.id });
     expect(off.status).toBe(409);
-    expect(((await off.json()) as { error: { message: string } }).error.message).toMatch(/Editing My Library’s notes from Kuraa is off/);
+    expect(((await off.json()) as { error: { message: string } }).error.message).toMatch(/Editing My Library’s notes is off/);
     // A group the key may not write in.
     const group = await post('/api/references/note/start', { item: GROUP[0]!.id });
     expect(group.status).toBe(403);
@@ -848,7 +848,7 @@ describe('reference libraries on a host', () => {
     expect((await choose('refs', 'lib/1', { on: true })).status).toBe(404);
     // The person's libraries are not here at all (the Library's part for the person is not started on such a host).
     expect((await api('/api/references')).status).toBe(404);
-    expect((await search('hall')).reason).toMatch(/only on the computer running this host/);
+    expect((await search('hall')).reason).toMatch(/open only on the computer running Kuraa/);
   }, 30_000);
 });
 

@@ -111,7 +111,7 @@ describe('a server device’s backup, kept from its server’s own git set-up (0
       for (const target of [temp('kuraa-server-device-folder-'), 'git@github.com:ada/notes.git', 'https://127.0.0.1/notes.git']) {
         const r = await api('/api/backups', { target });
         expect(r.status, target).toBe(400);
-        expect(((await r.json()) as { error: string }).error).toContain('an https address on the internet');
+        expect(((await r.json()) as { error: string }).error).toContain('A backup from here needs an https address');
       }
       // A site that never answers (.invalid): added, and synced with, in vain.
       const url = 'https://example.invalid/ada/notes.git';

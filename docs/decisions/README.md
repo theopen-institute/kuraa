@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 189 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 146 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 147 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 167 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
@@ -192,7 +192,7 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 
 | # | Decision | Where it stands |
 |---|---|---|
-| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md) |
+| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0129](0129-a-comment-is-a-bubble-in-its-makers-colour.md) | A comment's mark is a bubble, in its maker's colour | done |
 | [0133](0133-inline-comments.md) | Inline comments: a discussion in the text, after its block | done |
 | [0177](0177-reference-libraries.md) | Reference libraries | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0195](0195-the-workspaces-own-bibliography.md), [0239](0239-an-items-notes-as-rows.md), [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
@@ -543,12 +543,12 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0115](0115-a-personal-backup.md) | The online copy is a personal backup | done; changed by [0382](0382-a-seat-keeps-its-persons-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
 | [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
 | [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
-| [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done |
+| [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done; changed by [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0960](0960-links-to-private-files.md) |
 | [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
 | [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0769](0769-packs-that-leave-past-versions-out.md) |
 | [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done; changed by [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
-| [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) |
+| [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done; changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0866](0866-a-merger-that-merges-nothing-is-passed-over.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0892](0892-merge-version-12-fewer-conflicts-kept.md), [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided; changed by [0756](0756-past-versions-of-large-files-fetched-when-opened.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
@@ -668,6 +668,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0966](0966-names-from-other-devices-taken-one-way.md) | Names from other devices taken one way everywhere | done |
 | [0968](0968-the-git-program-runs-nothing-a-repository-names.md) | The git program runs nothing a repository names, and a site's token goes to that site alone | done |
 | [0970](0970-what-a-device-serves-and-what-it-takes-first.md) | What a device serves, and what it takes first | done |
+| [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 
 ## Identity, keys and permissions
 
@@ -689,10 +690,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0031](0031-signed-membership.md) | Membership as signed records, and signed commits | done; changed by [0066](0066-permissions-without-a-centre.md) |
 | [0032](0032-accepting-work.md) | Each device decides whose work it accepts | replaced by [0038](0038-equal-peers.md) |
 | [0033](0033-document-rules-and-people.md) | Rules for documents, published, and people | replaced by [0038](0038-equal-peers.md) |
-| [0034](0034-signatures-are-people.md) | Signatures are people; every host is one person | done |
+| [0034](0034-signatures-are-people.md) | Signatures are people; every host is one person | done; changed by [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0035](0035-identities-and-signing-keys.md) | Identities vouch for signing keys, one per person per computer | done; changed by [0038](0038-equal-peers.md), [0066](0066-permissions-without-a-centre.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0454](0454-one-place-holds-your-identity.md), [0939](0939-a-keys-first-claim-stands.md) |
 | [0038](0038-equal-peers.md) | Equal peers: every member has the same say | replaced by [0066](0066-permissions-without-a-centre.md) |
-| [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
+| [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md), [0959](0959-cutoffs-for-spaces-the-remover-cannot-read.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0067](0067-permissions-from-the-document.md) | A document's permissions, from its ⋯ menu | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0646](0646-a-documents-permissions-in-its-settings.md) |
 | [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
 | [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
@@ -823,7 +824,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0876](0876-the-invite-and-move-pages-say-less.md) | The invite dialog, the identity key's pages, Permissions and Health say less, and what helps when it is needed | done; changed by [0923](0923-health-said-plainly.md), [0924](0924-every-health-line-said-plainly.md), [0930](0930-fewer-words-everywhere.md), [0953](0953-a-testers-reports-of-20-december.md) |
 | [0883](0883-a-device-in-already-let-in-by-a-link.md) | A device in already, let in by a link | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
-| [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done; changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) |
+| [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) | Policy named before a fresh start is not waited for | done; changed by [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) |
 | [0912](0912-a-browser-on-a-server-made-from-your-devices.md) | A browser on a server, made from Your devices alone | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md) |
@@ -1158,7 +1159,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 
 | # | Decision | Where it stands |
 |---|---|---|
-| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md) |
+| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md), [0791](0791-the-texts-right-click-menu.md), [0798](0798-codes-that-come-with-a-move.md), [0800](0800-a-move-made-in-the-file-browser.md), [0972](0972-the-gate-and-commits-bound-to-their-workspace.md) |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md), [0757](0757-the-workspaces-own-history-sealed.md), [0783](0783-a-server-holds-a-workspace-once-and-says-why-not-in.md), [0832](0832-no-step-taken-on-a-guess.md), [0838](0838-the-program-an-app-the-server-a-package.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0895](0895-a-testers-fifth-round-later-reports.md), [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
 | [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0916](0916-the-removal-carries-the-secret.md), [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md), [0966](0966-names-from-other-devices-taken-one-way.md), [0968](0968-the-git-program-runs-nothing-a-repository-names.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress; changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) |

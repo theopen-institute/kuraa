@@ -183,7 +183,8 @@ workspace; in a space's history, its audience), and that no one else may, whatev
 admins and the owner included. A file so named anywhere else (beside no document) is judged by the
 rules, as any file. Where there is no policy (one computer), anyone may, as with every file.
 
-The gate judges a commit touching anyone's own file even where there are no rules: whether it is
+The gate judges a commit touching anyone's own file even where there are no rules (a merge, where it
+differs on one from any of its parents, not only from the first, which its maker chooses: 0972): whether it is
 beside a document it looks in the commit (or, a document deleted with it, its first parent). It
 takes one more thing, from anyone: a move of someone's own file, unchanged, with its document (the
 file taken away and the same content put under the same name beside the document's new name, the
@@ -196,6 +197,14 @@ state only as its maker's own; a sync, which holds anyone's, whole from someone 
 document. What protects a person's file is that each host writes into it only what its own person
 did in the room (their clients' changes, their own devices' edits, and their seeding from the
 file): whatever else is in their state is shown, never signed as theirs.
+
+## What a Kuraa must know
+
+`.kuraa/format.json` names what a Kuraa must know to change the workspace
+([0208](../decisions/0208-what-a-kuraa-must-know.md)): a device whose Kuraa does not know a name in it pauses saving.
+So only the workspace's admins change it, rules or none, as every device judges it
+([0972](../decisions/0972-the-gate-and-commits-bound-to-their-workspace.md)); another's host does not write it, and
+another's change to it is refused, its version kept. Where there is no policy (one computer), anyone may.
 
 ## Making one again
 

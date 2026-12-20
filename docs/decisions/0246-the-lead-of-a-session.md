@@ -6,7 +6,7 @@ changes: [0077]
 # 0246 · The lead of a session: held by one device, known to all of it, taken from one that writes nothing
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md) and [0866](0866-a-merger-that-merges-nothing-is-passed-over.md).
+> Changed by [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0851](0851-what-a-busy-device-typed-comes-in-once.md), [0865](0865-a-device-whose-git-is-busy-leads-no-session.md), [0866](0866-a-merger-that-merges-nothing-is-passed-over.md) and [0972](0972-the-gate-and-commits-bound-to-their-workspace.md).
 <!-- /made -->
 
 > Changes who leads a room's session and how the lead moves ([0077](0077-one-leader-per-room.md)): no longer the

@@ -225,19 +225,24 @@ async function main(): Promise<void> {
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
+  let leaving = 0;
   bare?.on?.('suspend', () => {
     const started = Date.now();
     const was = back;
+    leaving = started;
     say('to the background: saving');
     // Everyone's signed in (0479), the window's and those beside it.
     void starting.then(() => undefined, () => undefined).then(() => (back === was ? Promise.all(device.all().map((h) => h.hub.suspend())) : [])).then(
       () => say(`suspended in ${Date.now() - started} ms`),
       (e: Error) => say(`could not suspend: ${e.message}`),
-    ).finally(() => tell({ suspended: true }));
+    ).finally(() => {
+      if (leaving === started) leaving = 0;
+      tell({ suspended: true });
+    });
   });
   bare?.on?.('resume', () => {
     back++;
-    say('back from the background');
+    say(leaving ? `back from the background, ${Date.now() - leaving} ms into going away, which is not done` : 'back from the background');
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
   // Woken in the background by the app, which the system gave a little time to sync (0327), or by a push (0400): every
@@ -279,7 +284,8 @@ async function main(): Promise<void> {
   setInterval(() => {
     const late = Date.now() - ticked - 250;
     ticked = Date.now();
-    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms`);
+    // While going away the system may have stopped the app instead: said so, as the two look the same from here.
+    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms${leaving ? ` (or the app stopped by the system: ${Date.now() - leaving} ms into going away)` : ''}`);
   }, 250);
   tell({ url: started.url, token: started.token });
   say(`serving ${started.url}`);

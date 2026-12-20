@@ -59,7 +59,11 @@ export class Away {
       for (const link of this.ctx.links().values()) link.close();
       // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
       // system may take from a process in the background, so they would not be listening on its return.
-      for (const t of this.ctx.transports()) await t.suspend().catch((e: Error) => this.ctx.log(`peers: could not let go of ${t.name}: ${e.message}`));
+      for (const t of this.ctx.transports()) {
+        const began = Date.now();
+        await t.suspend().catch((e: Error) => this.ctx.log(`peers: could not let go of ${t.name}: ${e.message}`));
+        if (Date.now() - began >= 300) this.ctx.log(`peers: going away: letting go of ${t.name} took ${Date.now() - began} ms`);
+      }
     });
   }
 

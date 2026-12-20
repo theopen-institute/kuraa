@@ -210,6 +210,30 @@ describe('a feature’s fetch (0417 §9)', () => {
     await expect(refused).rejects.toThrow(/reaches elsewhere\.example\.net.*redirected there from api\.example\.org/);
     await expect(refused).rejects.toMatchObject({ name: 'NotAllowed' });
   });
+
+  // 0966: the platform followed a redirect before it was checked, so the request (a 307's body too) reached the address
+  // the rule refuses before the answer was refused.
+  it('checks each redirect before it is followed: one to a host it does not declare is never asked', async () => {
+    const asked: [string, RequestInit | undefined][] = [];
+    const answering = (answer: (url: string) => Response) => (async (input: string | URL | Request, init?: RequestInit) => (asked.push([String(input), init]), answer(String(input)))) as typeof fetch;
+    const away = answering((u) => (u.endsWith('/go') ? new Response(null, { status: 307, headers: { location: 'https://elsewhere.example.net/landing' } }) : new Response('ok')));
+    await expect(checkedFetch(rule(), away)('https://api.example.org/go', { method: 'POST', body: 'x' })).rejects.toThrow(/reaches elsewhere\.example\.net.*redirected there from api\.example\.org/);
+    expect(asked.map(([u]) => u)).toEqual(['https://api.example.org/go']);
+    // To hosts it declares: followed as fetch follows them, a 307 with its method and body, a 303 as a GET; an
+    // origin's own headers not sent to another.
+    asked.length = 0;
+    const along = answering((u) =>
+      u.endsWith('/a') ? new Response(null, { status: 307, headers: { location: '/b' } })
+      : u.endsWith('/b') ? new Response(null, { status: 303, headers: { location: 'https://a.images.example.org/c' } })
+      : new Response('ok'));
+    const res = await checkedFetch(rule(), along)('https://api.example.org/a', { method: 'POST', body: 'x', headers: { authorization: 'Bearer k', 'content-type': 'text/plain' } });
+    expect(await res.text()).toBe('ok');
+    expect(asked.map(([u, i]) => [u, i?.method, i?.body ?? null, new Headers(i?.headers).get('authorization'), i?.redirect])).toEqual([
+      ['https://api.example.org/a', 'POST', 'x', 'Bearer k', 'manual'],
+      ['https://api.example.org/b', 'POST', 'x', 'Bearer k', 'manual'],
+      ['https://a.images.example.org/c', 'GET', null, null, 'manual'],
+    ]);
+  });
 });
 
 // A credential entered with the address of what it reaches (0873: `user.address`, kuraa.host.credentials 1.2): a site of

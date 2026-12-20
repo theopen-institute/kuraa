@@ -4,8 +4,12 @@
 // work, or work it took in) while the phone is away and has not got them, it asks the relay to wake it, at most once
 // every 20 minutes. Woken, the phone does its round (0327) and takes the work. Never written into the workspace: the
 // token is a device's own, told to the devices it syncs with, kept in `.git/kuraa/hints.json`.
+import { lookup, type LookupAddress } from 'node:dns';
+import { request } from 'node:https';
+import { isIP } from 'node:net';
 import { readHeads } from './link.js';
 import { isHexKey } from './shapes.js';
+import { isPublicAddress } from './connections.js';
 
 /** Where a phone can be woken: its relay (https), and its token there. */
 export interface WakeAddress {
@@ -122,7 +126,7 @@ export class Wakes {
           delete kept[key];
           this.o.save();
         }
-      } else if (status >= 400) this.o.log(`peers: the wake relay said ${status} for ${key.slice(0, 8)}…`);
+      } else if (status >= 300) this.o.log(`peers: the wake relay said ${status} for ${key.slice(0, 8)}…${status < 400 ? ' (sent elsewhere: not followed)' : ''}`);
     } catch (e) {
       // Offline, or the relay down: the phone syncs at its next round.
       this.o.log(`peers: could not ask for ${key.slice(0, 8)}… to be woken: ${(e as Error).message}`);
@@ -130,9 +134,45 @@ export class Wakes {
   }
 }
 
-/** A POST of JSON, its status: within ten seconds. */
-async function postJson(url: string, body: unknown): Promise<number> {
-  const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
-  await res.body?.cancel().catch(() => undefined);
-  return res.status;
+/**
+ * A POST of JSON to a wake relay, its status, within ten seconds (0966). A member's phone names the relay, and every
+ * device of the workspace, servers too, posts to it: so only to a public address (a name is looked up, and refused
+ * where it is at none, as it is connected to: no second look-up to be answered otherwise), and a redirect is not
+ * followed but answered as its status. `mayReach`: whether an address may be posted to (tests give their own).
+ */
+export function postJson(url: string, body: unknown, o: { mayReach?: (address: string) => boolean } = {}): Promise<number> {
+  const mayReach = o.mayReach ?? isPublicAddress;
+  return new Promise((resolve, reject) => {
+    let u: URL;
+    try {
+      u = new URL(url);
+    } catch {
+      return reject(new Error('the wake relay is no address'));
+    }
+    const host = u.hostname.replace(/^\[|\]$/g, '');
+    if (u.protocol !== 'https:') return reject(new Error('the wake relay is not https'));
+    if (isIP(host) && !mayReach(host)) return reject(new Error(`the wake relay is at ${host}, not a public address`));
+    const data = Buffer.from(JSON.stringify(body));
+    const req = request(u, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': data.length },
+      timeout: 10_000,
+      // Each address it is connected to, checked as connected to.
+      lookup: (name, options, done) => {
+        lookup(name, { ...options, all: true }, (e, found: LookupAddress[]) => {
+          if (e) return done(e, '', 0);
+          const ok = found.filter((a) => mayReach(a.address));
+          if (!ok.length) return done(new Error(`the wake relay ${name} is at no public address`), '', 0);
+          if ((options as { all?: boolean }).all) return (done as unknown as (e: null, a: LookupAddress[]) => void)(null, ok);
+          done(null, ok[0]!.address, ok[0]!.family);
+        });
+      },
+    }, (res) => {
+      res.resume();
+      resolve(res.statusCode ?? 0);
+    });
+    req.on('timeout', () => req.destroy(new Error('the wake relay did not answer within 10 s')));
+    req.on('error', reject);
+    req.end(data);
+  });
 }

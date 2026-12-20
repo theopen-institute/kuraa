@@ -61,6 +61,11 @@ export function sshSign(message: Buffer, key: KeyPair): string {
     Buffer.from('SSHSIG'), version, sshString(publicKeyBlob(key.publicKey)), sshString(NAMESPACE), sshString(''), sshString(HASH),
     sshString(Buffer.concat([sshString('ssh-ed25519'), sshString(sig)])),
   ]);
+  return armor(blob);
+}
+
+/** A signature's blob armored as sshSign has always armored it (and ssh-keygen does): base64 in lines of 70, between its markers. */
+function armor(blob: Buffer): string {
   const b64 = blob.toString('base64');
   const lines = [BEGIN];
   for (let i = 0; i < b64.length; i += 70) lines.push(b64.slice(i, i + 70));
@@ -68,23 +73,32 @@ export function sshSign(message: Buffer, key: KeyPair): string {
   return lines.join('\n');
 }
 
-/** The key (hex) that made an armored SSH signature of `message`, or null if it is not a good ed25519 one. */
+/**
+ * The key (hex) that made an armored SSH signature of `message`, or null if it is not a good ed25519 one. Only in the
+ * one form sshSign makes (0968; the security audit of 2026-12-20, CK-4): armored as `armor` armors it, every field of
+ * its own length, the reserved one empty and nothing after the signature. The signature covers the commit without its
+ * armor, so a form read leniently (a character base64 skips, bytes added after) would be a commit of another id that
+ * verifies all the same: a twin of a device's sealed tip, taken before the real one, blocked its chain.
+ */
 export function sshSigner(message: Buffer, armored: string): string | null {
   try {
-    const body = armored.trim().split('\n').filter((l) => l && !l.startsWith('-----')).join('');
-    const b = Buffer.from(body, 'base64');
+    const lines = armored.split('\n');
+    if (lines[0] !== BEGIN || lines[lines.length - 1] !== END) return null;
+    const b = Buffer.from(lines.slice(1, -1).join(''), 'base64');
+    if (armor(b) !== armored) return null;
     if (b.subarray(0, 6).toString() !== 'SSHSIG' || b.readUInt32BE(6) !== 1) return null;
     const [pub, afterPub] = readString(b, 10);
     const [ns, afterNs] = readString(b, afterPub);
-    const [, afterReserved] = readString(b, afterNs);
+    const [reserved, afterReserved] = readString(b, afterNs);
     const [hash, afterHash] = readString(b, afterReserved);
-    const [sigBlob] = readString(b, afterHash);
-    if (ns.toString() !== NAMESPACE || hash.toString() !== HASH) return null;
+    const [sigBlob, afterSig] = readString(b, afterHash);
+    if (ns.toString() !== NAMESPACE || reserved.length !== 0 || hash.toString() !== HASH || afterSig !== b.length) return null;
     const [keyType, afterType] = readString(pub, 0);
-    const [raw] = readString(pub, afterType);
+    const [raw, afterRaw] = readString(pub, afterType);
     const [sigType, afterSigType] = readString(sigBlob, 0);
-    const [sig] = readString(sigBlob, afterSigType);
-    if (keyType.toString() !== 'ssh-ed25519' || sigType.toString() !== 'ssh-ed25519' || raw.length !== 32) return null;
+    const [sig, afterSigBytes] = readString(sigBlob, afterSigType);
+    if (keyType.toString() !== 'ssh-ed25519' || sigType.toString() !== 'ssh-ed25519' || raw.length !== 32 || sig.length !== 64) return null;
+    if (afterRaw !== pub.length || afterSigBytes !== sigBlob.length) return null;
     return crypto.verify(signedData(message), sig, raw) ? raw.toString('hex') : null;
   } catch {
     return null;

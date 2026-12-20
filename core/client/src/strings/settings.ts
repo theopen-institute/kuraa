@@ -237,7 +237,7 @@ export const settingsStrings = {
     savingNow: (battery: boolean, data: boolean) =>
       battery && data ? 'Saving battery and data now.' : battery ? 'Saving battery now.' : data ? 'Saving data now.' : 'Saving neither now.',
     savingFailed: (why: string) => `Could not save this: ${why}`,
-    /** Looking for updates on its own (0963): one line, and why one would turn it off behind its (?), in the desktop app and on a host without it. */
+    /** Looking for updates on its own (0964): one line, and why one would turn it off behind its (?), in the desktop app and on a host without it. */
     lookForUpdates: 'Look for updates automatically',
     lookForUpdatesApp: 'A few times a day, Kuraa asks GitHub for a newer version of itself and of its components. GitHub sees this computer’s address. Off, Kuraa looks only when you choose Check for Updates…, or if it cannot start.',
     lookForUpdatesHub: 'Once a day, Kuraa asks GitHub for newer versions of its components. GitHub sees this computer’s address. Off, it looks only when you ask.',
@@ -845,7 +845,7 @@ export const settingsStrings = {
     },
     /** A project's licence, beside its name: what it is, said to a screen reader and on pointing at it. */
     licence: 'Licence',
-    /** Kuraa's own (0707, 0963), above the projects it rests on: its licence in a line, and the link to its source. */
+    /** Kuraa's own (0707, 0964), above the projects it rests on: its licence in a line, and the link to its source. */
     own: 'Kuraa is open source too, under the GNU AGPL.',
     source: 'Source code',
   }, 'acknowledgments'),

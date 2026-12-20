@@ -1,4 +1,4 @@
-// Where Kuraa's source is (0707, 0963): its repository, linked from Settings › Acknowledgments and a server's sign-in
+// Where Kuraa's source is (0707, 0964): its repository, linked from Settings › Acknowledgments and a server's sign-in
 // page, so that anyone using a Kuraa, their own or a server's, can get the code it is made of; and where its releases
 // are, for whoever has no Kuraa yet.
 

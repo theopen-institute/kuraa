@@ -19,7 +19,7 @@
 // With them go the notes of the releases between the code running and this one
 // (latest.json's history, 0296), so a copy several releases behind shows them all.
 //
-// Looking on its own can be turned off (Settings › This computer, 0963; the host keeps the choice and says it,
+// Looking on its own can be turned off (Settings › This computer, 0964; the host keeps the choice and says it,
 // `looks`): then the minute after starting, the four hours and a newer device look for nothing, and only what the
 // person asks for does (Check for Updates…, Download Now, Update Anyway), and the look when the app's own code fails
 // as it starts, when there is no host to ask and no other way to a release that starts.
@@ -85,7 +85,7 @@ async fn saving_data(app: &AppHandle) -> bool {
     matches!(host.ask("budget", json!({})).await, Ok(b) if b.get("data").and_then(Value::as_str) == Some("save"))
 }
 
-/// Whether the device looks for updates on its own (0963), as the host says its people chose (`looks`). Not known (the
+/// Whether the device looks for updates on its own (0964), as the host says its people chose (`looks`). Not known (the
 /// host not running, or older): it looks, as before this.
 async fn looks(app: &AppHandle) -> bool {
     let Ok(host) = app.state::<crate::shell::Shared>().host() else { return true };
@@ -131,7 +131,7 @@ pub struct Updates {
     anyway: Mutex<Option<String>>,
     /// The last release held, and the servers it was held for, the page told of (0293): told again only if it changes.
     told_held: Mutex<Option<String>>,
-    /// Not looking on its own, as its person chose (0963), and the log told so: said once, not at every look passed over.
+    /// Not looking on its own, as its person chose (0964), and the log told so: said once, not at every look passed over.
     told_off: Mutex<bool>,
 }
 
@@ -264,7 +264,7 @@ impl Updates {
         if why_not(app).is_some() || self.kind().as_deref() == Some("downloading") {
             return;
         }
-        // Not on its own where its person turned that off (0963): only when asked.
+        // Not on its own where its person turned that off (0964): only when asked.
         if !asked {
             let on = looks(app).await;
             if std::mem::replace(&mut *self.told_off.lock().unwrap(), !on) == on {
@@ -585,7 +585,7 @@ fn downloading(about: &Value, progress: Value) -> Value {
     status
 }
 
-/// Look a minute after starting, then every four hours (each passed over where its person turned looking off, 0963).
+/// Look a minute after starting, then every four hours (each passed over where its person turned looking off, 0964).
 pub fn start(app: &AppHandle) {
     if let Some(why) = why_not(app) {
         crate::shell::log(app, format!("[updates] not looking for updates: {why}"));

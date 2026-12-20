@@ -138,7 +138,7 @@ defineExpose({ picking });
           <span class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
           <span v-if="savingError" class="pref-hint warn">{{ savingError }}</span>
         </fieldset>
-        <!-- Whether this device looks for updates on its own (0963): kept at once, as what it saves is. -->
+        <!-- Whether this device looks for updates on its own (0964): kept at once, as what it saves is. -->
         <SettingsUpdateLooks v-if="canChangeSettings" :hub="hub" :app="!!shell.onUpdateReady" />
         <fieldset v-if="platform().has('links')" class="settings-part pref-group" data-testid="pref-links">
           <label class="pref-check">

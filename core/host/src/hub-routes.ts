@@ -388,7 +388,7 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.pastVersions, 'owner', async ({ parts }) => parts.device.pastVersions()),
   served(HUB_DEVICE.setPastVersions, 'owner', async ({ parts, body: read }) => parts.device.setPastVersions(await read(z.unknown()))),
   served(HUB_DEVICE.letGoOpened, 'owner', async ({ parts, body: read }) => parts.device.letGoOpened(await read(z.unknown()))),
-  // Whether it looks for updates on its own (0963): the owner's, as the app and its components are.
+  // Whether it looks for updates on its own (0964): the owner's, as the app and its components are.
   served(HUB_DEVICE.updateLooks, 'owner', async ({ parts }) => parts.device.updateLooks()),
   served(HUB_DEVICE.setUpdateLooks, 'owner', async ({ parts, body: read }) => parts.device.setUpdateLooks(await read(z.unknown()))),
   // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.

@@ -104,7 +104,7 @@ export interface Settings {
    */
   pastVersions?: 'kept' | 'fetched';
   /**
-   * Whether this device looks for updates on its own (0963): the app for a newer release of itself (the desktop app's
+   * Whether this device looks for updates on its own (0964): the app for a newer release of itself (the desktop app's
    * updater, 0051), the hub for Kuraa's catalogue of components (0944) and the repositories of components added from
    * one (0925). Unset, it does. Off, each is looked for only when its person asks. Kept as `saveBattery` is (PUT
    * /hub/api/update-looks): changed at once, nothing opened again.

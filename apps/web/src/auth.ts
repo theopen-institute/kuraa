@@ -35,7 +35,7 @@ const show = (...children: Child[]) => {
 };
 const errorLine = () => el('p', { className: 'error', role: 'alert' });
 
-// Beneath every screen of this page (0707, 0963): where the source of the Kuraa this server runs is.
+// Beneath every screen of this page (0707, 0964): where the source of the Kuraa this server runs is.
 document.body.append(el('footer', {}, el('a', { href: KURAA_SOURCE, textContent: 'Kuraa’s source code', target: '_blank', rel: 'noopener', dataset: { testid: 'kuraa-source' } })));
 
 /**

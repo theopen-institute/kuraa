@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › Host (0963): whether this device looks for updates on its own, one choice for the device, kept at once by
+// Settings › Host (0964): whether this device looks for updates on its own, one choice for the device, kept at once by
 // its hub (nothing opened again). On, as it is unless changed: the desktop app asks for a newer release of itself
 // (0051), and the hub for Kuraa's catalogue of components (0944). Off, each only when asked for. Each look tells
 // whoever is asked this computer's address, which is why it can be turned off; that is said behind its (?). Shown

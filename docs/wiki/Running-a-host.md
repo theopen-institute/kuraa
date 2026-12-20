@@ -77,7 +77,7 @@ Settings says so. The last column says where. What stays on the command line, an
 | `--allow-unsandboxed` | off | Allow an environment that is not sandboxed (none ships) | Command line only: code run with your rights |
 
 A host with a Components folder asks GitHub once a day for Kuraa's catalogue of components. **Look for updates
-automatically**, in Settings, turns that off ([0963](../decisions/0963-looking-for-updates-turned-off-and-the-source-linked.md)).
+automatically**, in Settings, turns that off ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)).
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
 personal backup and your identity follow from where the host listens.

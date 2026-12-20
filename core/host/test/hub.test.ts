@@ -637,7 +637,7 @@ describe('a hub', () => {
     expect(h.hub.hostOf('thesis')!.host.budget.budget()).toEqual({ battery: 'spend', data: 'spend', online: true });
   });
 
-  it('looks for updates on its own unless its owner turned that off (0963): kept at once, apart from the settings, the catalogue then read only when asked for', async () => {
+  it('looks for updates on its own unless its owner turned that off (0964): kept at once, apart from the settings, the catalogue then read only when asked for', async () => {
     const root = temp('kuraa-hub-looks-');
     const kept = temp('kuraa-hub-looks-settings-');
     const settings = join(kept, 'settings.json');

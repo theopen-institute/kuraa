@@ -6,7 +6,7 @@ changes: [0196, 0221, 0291, 0925]
 # 0944 · Components released on their own, from a signed catalogue
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0963](0963-looking-for-updates-turned-off-and-the-source-linked.md).
+> Changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built, 3 and 4 on the desktop.** Asked by the owner: *"My goal would be to allow release cycles that

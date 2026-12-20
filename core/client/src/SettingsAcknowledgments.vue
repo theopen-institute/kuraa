@@ -3,7 +3,7 @@
 // they do in it, each with what it does here, its licence, and a link to it. Nothing to set. The core's
 // (acknowledgments.ts), and beside them those of the components loaded: the hub's features and devices, and
 // the page's block renderers, each in its own words. Above them, Kuraa's own licence in a line, and a link to its
-// source (0707, 0963).
+// source (0707, 0964).
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { KURAA_SOURCE } from '@kuraa-writer/kernel/source';

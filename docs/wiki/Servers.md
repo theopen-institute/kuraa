@@ -259,7 +259,7 @@ browser at that address, with a passkey, and use the app there as on a computer 
 ([decisions 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md),
 [0702](../decisions/0702-one-holder-and-devices.md)); a server that only holds your workspaces is no way in from a
 browser. Beneath its sign-in page is a link to Kuraa's source code
-([0963](../decisions/0963-looking-for-updates-turned-off-and-the-source-linked.md)). Each has a **server device**
+([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)). Each has a **server device**
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
 workspaces, holding only what they may read, kept in `server-devices/` in the server's folder (called seats before
 [0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md), their folder `seats/` moved

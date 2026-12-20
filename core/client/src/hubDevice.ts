@@ -1,4 +1,4 @@
-// This device, as its hub's API asks of it (0332, 0389, 0417, 0742, 0756, 0963): its name, what it saves and takes on
+// This device, as its hub's API asks of it (0332, 0389, 0417, 0742, 0756, 0964): its name, what it saves and takes on
 // the disk, past versions of large files, whether it looks for updates, its features and slots. One area of HubApi (hubApi.ts), as `hub.thisDevice`
 // (0792 R8). Each route asked as its definition says (core-routes' HUB_DEVICE: 0831 L8).
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
@@ -69,7 +69,7 @@ export class HubDevice {
     return this.hub.call(HUB_DEVICE.setPastVersions, { body: { fetched } });
   }
 
-  /** Whether this device looks for updates on its own (0963); null where the hub does not say (an older one, or one with no settings) or the page is not its owner's. */
+  /** Whether this device looks for updates on its own (0964); null where the hub does not say (an older one, or one with no settings) or the page is not its owner's. */
   async updateLooks(): Promise<UpdateLooks | null> {
     try {
       return await this.hub.call(HUB_DEVICE.updateLooks);
@@ -79,7 +79,7 @@ export class HubDevice {
     }
   }
 
-  /** Looking for updates turned on or off (0963): kept at once. */
+  /** Looking for updates turned on or off (0964): kept at once. */
   setUpdateLooks(on: boolean) {
     return this.hub.call(HUB_DEVICE.setUpdateLooks, { body: { on } });
   }

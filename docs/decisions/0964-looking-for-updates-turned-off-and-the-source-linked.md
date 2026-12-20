@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0051, 0925, 0944]
 ---
-# 0963 · Looking for updates can be turned off, and Kuraa's source is linked
+# 0964 · Looking for updates can be turned off, and Kuraa's source is linked
 
 > Builds [0051](0051-the-app-updates-itself.md)'s item left open (*a setting to stop looking for updates*) and
 > [0707](0707-kuraa-under-the-agpl.md)'s (*source offered from the app*). Changes when the catalogue

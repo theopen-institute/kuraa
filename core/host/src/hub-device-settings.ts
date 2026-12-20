@@ -1,5 +1,5 @@
 // A device's own settings as its hub keeps them (hub.ts): its name (0332), what it saves (0389), whether it looks for
-// updates on its own (0963), and its features and slots switched here (0417 §7, §10), with whether a feature's
+// updates on its own (0964), and its features and slots switched here (0417 §7, §10), with whether a feature's
 // contributions to what runs code are read here (0427 §6).
 // Each kept at once in the hub's settings, in the list's turn; none where the hub keeps no settings of its own.
 import { z } from 'zod';
@@ -27,7 +27,7 @@ export interface PastVersions {
   workspaces: { id: string; name: string; versions: number; bytes: number; opened: { versions: number; bytes: number } }[];
 }
 
-/** Looking for updates on this device (0963), as Settings › Host shows it. */
+/** Looking for updates on this device (0964), as Settings › Host shows it. */
 export interface UpdateLooks {
   /** It looks on its own; off, only when its person asks. */
   on: boolean;
@@ -151,18 +151,18 @@ export class DeviceSettings {
     return this.saveChoices();
   }
 
-  /** Whether this device looks for updates on its own (0963): it does, unless its person turned that off. */
+  /** Whether this device looks for updates on its own (0964): it does, unless its person turned that off. */
   looksForUpdates(): boolean {
     return this.p.o.settings?.current.lookForUpdates !== false;
   }
 
-  /** Looking for updates as Settings shows it (0963): on or off, and whether this hub has components to look for. */
+  /** Looking for updates as Settings shows it (0964): on or off, and whether this hub has components to look for. */
   updateLooks(): UpdateLooks {
     if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
     return { on: this.looksForUpdates(), components: !!this.p.o.componentsDir && !this.p.o.withoutComponents };
   }
 
-  /** Looking for updates turned on or off (0963): kept at once, nothing opened again. */
+  /** Looking for updates turned on or off (0964): kept at once, nothing opened again. */
   async setUpdateLooks(given: unknown): Promise<UpdateLooks> {
     if (!this.p.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
     const parsed = z.object({ on: z.boolean() }, { error: 'Whether this device looks for updates (on)' }).safeParse(given);

@@ -195,7 +195,7 @@ test('someone with only a browser makes an account from the sign-in page (0913)'
     const web = await context.newPage();
     await withPasskeys(context, web);
     await web.goto(`${origin}/auth/`);
-    // Beneath the page, where Kuraa's source is (0963).
+    // Beneath the page, where Kuraa's source is (0964).
     await expect(web.getByTestId('kuraa-source')).toHaveAttribute('href', 'https://github.com/theopen-institute/kuraa');
     await expect(web.getByTestId('kuraa-source')).toBeVisible();
     // First time here, with no app and no invitation: an account, by an address proved and a passkey made.

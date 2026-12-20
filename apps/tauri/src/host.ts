@@ -21,7 +21,7 @@
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
-//   looks      whether the app looks for updates on its own (0963): { on }, off where anyone signed in here turned it
+//   looks      whether the app looks for updates on its own (0964): { on }, off where anyone signed in here turned it
 //              off in Settings (each person's hub keeps their own choice; the app is everyone's, so one is enough)
 //   lookNow    the person asked for updates (Check for Updates…): each hub reads Kuraa's catalogue of components now
 //              (0944), whether or not it looks on its own (unanswered)
@@ -382,7 +382,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     return null;
   },
   budget: async () => budget.budget(),
-  // Whether the app looks for updates on its own (0963): not where anyone signed in here turned that off; no hub
+  // Whether the app looks for updates on its own (0964): not where anyone signed in here turned that off; no hub
   // running, as the app's own preferences say.
   looks: async () => {
     await device.whenRunning();

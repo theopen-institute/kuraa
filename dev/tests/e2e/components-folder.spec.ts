@@ -63,7 +63,7 @@ test('components from elsewhere: one that failed listed with why, one added from
     await expect(page.getByTestId('component-elsewhere:acme.sepia').getByTestId('component-problem')).toHaveCount(0);
     await page.getByTestId('settings-tab-you').click();
     await expect(page.getByTestId('theme-choice').locator('option', { hasText: 'Sepia' })).toHaveCount(1);
-    // A hub with a Components folder looks for newer components (0944): on unless turned off (0963), kept at once.
+    // A hub with a Components folder looks for newer components (0944): on unless turned off (0964), kept at once.
     await page.getByTestId('settings-tab-host').click();
     const looks = page.getByTestId('pref-update-looks').getByTestId('pref-look-for-updates');
     await expect(looks).toBeChecked();

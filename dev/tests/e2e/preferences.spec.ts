@@ -110,7 +110,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(saving.getByTestId('pref-saving-now')).toHaveText('Saving data now.');
     await expect.poll(() => (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>).saveData).toBe('always');
     expect(reloads).toBe(0);
-    // Looking for updates (0963) is not offered where nothing looks: a browser's page, on a hub with no Components folder.
+    // Looking for updates (0964) is not offered where nothing looks: a browser's page, on a hub with no Components folder.
     await expect(prefs.getByTestId('pref-update-looks')).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(prefs).toHaveCount(0);

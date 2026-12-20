@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 418 left for later, in 353 records.
-298 not decided and 418 left for later, in 352 records.
+298 not decided and 418 left for later, in 353 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -2537,9 +2536,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Not yet tried on a phone: a suspension long enough to show it, then the page connected again within a second or two.
 
-### [0963](0963-looking-for-updates-turned-off-and-the-source-linked.md) Looking for updates can be turned off, and Kuraa's source is linked
+### [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) Looking for updates can be turned off, and Kuraa's source is linked
 
-*Later* ([Later](0963-looking-for-updates-turned-off-and-the-source-linked.md#later)):
+*Later* ([Later](0964-looking-for-updates-turned-off-and-the-source-linked.md#later)):
 
 - A server's own looking (0951: every six hours, whether or not it updates itself) cannot be turned off.
 - A changed Kuraa run for others must offer its source: the link is Kuraa's repository, with no setting for another address.

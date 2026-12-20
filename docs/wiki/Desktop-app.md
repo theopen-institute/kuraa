@@ -206,7 +206,7 @@ quits; the page offers **Restart now**. Both offer the release's notes, in the b
 workspace runs a newer kuraa, as the two do not sync until this one is updated (**Devices** says "newer kuraa" or "older kuraa").
 
 Each look asks GitHub, which sees the computer's address. **Look for updates automatically**, in Settings › This
-computer, turns looking off ([0963](../decisions/0963-looking-for-updates-turned-off-and-the-source-linked.md)): the
+computer, turns looking off ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)): the
 app then looks only from **Check for Updates…**, which also has Kuraa's catalogue of components read, or when it
 cannot start. The same switch stops the daily read of the catalogue, and the look at a component's repository as
 Settings › Components opens (its **Check for updates** still asks). Where several people are signed in, the app looks

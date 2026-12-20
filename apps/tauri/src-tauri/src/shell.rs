@@ -756,7 +756,7 @@ pub async fn show_updates(app: &AppHandle) {
         return update_status(app, &json!({ "kind": "off", "why": why }));
     }
     // Asked for: Kuraa's components looked for now too (the hubs read their catalogue, 0944), whether or not the device
-    // looks on its own (0963).
+    // looks on its own (0964).
     if let Ok(host) = shell.host() {
         host.tell("lookNow", json!({}));
     }

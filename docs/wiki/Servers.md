@@ -355,7 +355,7 @@ kuraa.example.org {
 `https://<domain>`; `--trust-proxy`, a proxy on another computer, by its address or a range
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
-one by its /64); `--name`, what it is called to
+one by its /64 and by its /48: [0968](../decisions/0968-the-servers-limits-against-strangers.md)); `--name`, what it is called to
 people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
@@ -389,8 +389,9 @@ account is its address's, and whoever reads that mail can sign in as them, held 
 another computer that remembers them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). An app's ask approved on the page says when and from what network address it came, and warns where that is not the
-network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address,
-and a thousand an hour in all. A recovery key is never made by the server: a page that makes none cannot make an
+network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address
+(thirty from one IPv6 /48), and a thousand an hour in all, the last two hundred only to networks that asked none that hour
+([0968](../decisions/0968-the-servers-limits-against-strangers.md)). A recovery key is never made by the server: a page that makes none cannot make an
 account, and one a server kept for an account made before 0702 is dropped as the server next reads its accounts (it
 says so in its log once): the recovery key is its person's alone. The identity keys the server keeps for its accounts
 are sealed by their passkeys ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)): each account's

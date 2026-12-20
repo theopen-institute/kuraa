@@ -6,7 +6,7 @@ changes: [0809, 0818, 0822]
 # 0823 · What is kept found again: edits for a file gone, notes deleted elsewhere, a component's own choices
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-15), the last of what the review of where Kuraa could lose or damage work

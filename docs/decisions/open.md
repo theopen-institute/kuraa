@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-305 not decided and 432 left for later, in 359 records.
-307 not decided and 434 left for later, in 360 records.
+309 not decided and 435 left for later, in 361 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -18,10 +17,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 103
-- [Identity, keys and permissions](#identity-keys-and-permissions): 88
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Identity, keys and permissions](#identity-keys-and-permissions): 91
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
 - [How Kuraa is made](#how-kuraa-is-made): 29
@@ -2288,14 +2285,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
 - Release notes beside update available, as the desktop app's update shows them (0143).
 
-### [0972](0972-the-rest-of-the-audit-closed.md) The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
+### [0973](0973-the-rest-of-the-audit-closed.md) The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
 
-*Not decided* ([Not decided](0972-the-rest-of-the-audit-closed.md#not-decided)):
+*Not decided* ([Not decided](0973-the-rest-of-the-audit-closed.md#not-decided)):
 
 - components-exec L-2: whose clearing of shared run outputs counts, and who a run is by: A device's `hidden.json` on the code component's shelf makes every device forget its runs of those ids, whoever's device it is…
 - F-5's further step: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on files from other devices, need a native call; the list is what is built.
 
-*Later* ([Later](0972-the-rest-of-the-audit-closed.md#later)):
+*Later* ([Later](0973-the-rest-of-the-audit-closed.md#later)):
 
 - The desktop app's own `--join --token` (`desktop.rs`) takes its access code on the command line too: the same `--token-file` there.
 

@@ -5,7 +5,7 @@ area: apps
 # 0368 · Work sent to a device that can do it
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 > The third of the mobile architecture threads (4 December 2026). Generalises [0300](0300-renders-handed-to-where-webassembly-runs.md)

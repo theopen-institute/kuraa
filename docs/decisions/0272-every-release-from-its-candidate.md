@@ -6,7 +6,7 @@ changes: [0228, 0237]
 # 0272 · Every release from its candidate branch
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) and [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) and [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 Changes [0228](0228-against-a-main-that-moves.md) (where a release commit is pushed, and how `main` gets

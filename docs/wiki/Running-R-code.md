@@ -82,7 +82,7 @@ on another device shows where ("Running on ada-laptop… 3 s"). A run this devic
 computer that runs code for it: [decision 0368](../decisions/0368-work-sent-to-a-device-that-can-do-it.md); only one whose
 person can read the document, [0073](../decisions/0073-encrypted-spaces.md); a line or a selection run there is
 whole lines of a chunk unless its person may change the document,
-[0972](../decisions/0972-the-rest-of-the-audit-closed.md)) shows **Stop**, as one
+[0973](../decisions/0973-the-rest-of-the-audit-closed.md)) shows **Stop**, as one
 run here does, queued or under way, and still after the page is loaded again; once the app has started again, it no
 longer can be stopped from here. An output from
 another device says where it ran ("Ada · on ada-laptop · 14:02"); the newest output of a chunk is

@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0237, 0272, 0301, 0333, 0368, 0382, 0452, 0705, 0741, 0823, 0968]
 ---
-# 0972 · The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
+# 0973 · The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
 
 > Changes [0823](0823-what-is-kept-found-again.md) (edits kept beside a file gone: into its space),
 > [0452](0452-a-release-made-on-green.md), [0272](0272-every-release-from-its-candidate.md) and

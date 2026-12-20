@@ -5,7 +5,7 @@ area: process
 # 0452 · A release made by GitHub once its candidate passes
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 Adds to [0272](0272-every-release-from-its-candidate.md) (every release from its candidate) and

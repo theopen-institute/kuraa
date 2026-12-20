@@ -5,7 +5,7 @@ area: components
 # 0333 · Manifests for Kuraa's own components
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row "Kuraa's

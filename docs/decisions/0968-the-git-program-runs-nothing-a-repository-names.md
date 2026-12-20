@@ -6,7 +6,7 @@ changes: [0136, 0248, 0285, 0321, 0804]
 # 0968 · The git program runs nothing a repository names, and a site's token goes to that site alone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0972](0972-the-rest-of-the-audit-closed.md).
+> Changed by [0973](0973-the-rest-of-the-audit-closed.md).
 <!-- /made -->
 
 > Changes what the git program beside libgit2 takes from a repository's settings ([0248](0248-libgit2-the-core-git-beside-it-on-servers.md),

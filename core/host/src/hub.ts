@@ -750,6 +750,15 @@ export class Hub implements HubServed, HubParts {
     await suspending;
   }
 
+  /**
+   * The network changed under the device, as its app says (0970): each workspace's devices looked up in a moment
+   * (PeerNode.networkChanged), not at the schedule's first wait.
+   */
+  networkChanged(): void {
+    if (this.away) return;
+    for (const h of this.hosts.values()) h.host.peers?.node.networkChanged();
+  }
+
   /** Whether the app is away (suspend, and not since back: resume). */
   private away = false;
   /** The last suspend, which coming back waits for: else one that ends after it would leave the devices let go of. */

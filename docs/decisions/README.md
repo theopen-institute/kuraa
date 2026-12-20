@@ -47,13 +47,13 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 189 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
-- [Sync, history and backups](#sync-history-and-backups): 143 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 144 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 165 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 59 records
 - [How Kuraa is made](#how-kuraa-is-made): 58 records
-- [Open](#open): 58 records proposed, decided or in progress
+- [Open](#open): 59 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -599,7 +599,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0621](0621-every-peer-message-checked-once.md) | Every peer message checked once, by its kind's schema | done |
 | [0622](0622-devices-backups-and-downloads-on-the-change-feed.md) | Devices, backups and downloads on the change feed | done |
 | [0623](0623-one-commit-builder.md) | One commit builder | done |
-| [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done |
+| [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done; changed by [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
 | [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md), [0814](0814-narrower-losses-closed.md) |
@@ -664,6 +664,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0956](0956-the-sealed-repository-collected-by-what-is-kept.md) | The sealed repository collected by what is kept, and copies of the history taken in once | done |
 | [0961](0961-a-copy-that-cannot-fill-says-why.md) | A copy that cannot fill says why, and sealed refs wait to be let in | done |
 | [0962](0962-health-says-a-device-not-in-step.md) | Health says a device not in step: no history in common | done |
+| [0970](0970-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 
 ## Identity, keys and permissions
 
@@ -917,7 +918,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0833](0833-a-workspace-opens-after-the-lists-turn.md) | A workspace opens after the list's turn | done |
 | [0838](0838-the-program-an-app-the-server-a-package.md) | The program an app, the server a package | done |
 | [0856](0856-a-servers-device-named-as-the-server.md) | A server's device in a workspace is named as the server is | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0937](0937-a-testers-seventh-round.md) |
-| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
+| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0933](0933-a-server-taken-out-joins-again-as-a-new-device.md) | A server taken out joins again as a new device | done |
 | [0947](0947-a-servers-settings-saved-as-changed.md) | A server's settings saved as they are changed | done; changed by [0950](0950-who-uses-a-server-from-a-browser.md), [0951](0951-a-newer-server-said-and-taken-from-the-app.md) |
 | [0950](0950-who-uses-a-server-from-a-browser.md) | Who uses a server from a browser, and its components set for them all | done; changed by [0952](0952-accounts-by-who-and-new-accounts.md) |
@@ -982,7 +983,7 @@ and [0586](0586-shapes.md).
 | [0468](0468-points-of-two-kinds-contributed-to-and-called.md) | Points of two kinds: contribution points and service points | done |
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
 | [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
-| [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done |
+| [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done; changed by [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
 | [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
@@ -1051,7 +1052,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done |
 | [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md) |
 | [0370](0370-bare-made-quicker.md) | Bare made quicker where it was slower | done |
-| [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md) |
+| [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0391](0391-the-platform-for-the-host.md) | The platform for the host: notifications, Shortcuts, search, a key store | done; changed by [0651](0651-sync-noticed-again-once-back-online.md), [0666](0666-the-light-says-how-it-syncs.md) |
 | [0398](0398-edit-undo-in-the-menu-bar.md) | Edit › Undo in the menu bar | done; changed by [0405](0405-a-theme-saved-as-it-changes.md) |
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
@@ -1090,7 +1091,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0001](0001-node-only-typecheck.md) | One TypeScript config, source exports | done |
 | [0004](0004-oracle-known-differences.md) | Oracle: known differences | done |
 | [0005](0005-fuzz-normalisation.md) | What the fuzz test treats as equal | done |
-| [0071](0071-network-review.md) | What a review of the network found, and what changed | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0804](0804-git-audited.md), [0897](0897-commits-point-into-the-policys-log.md), [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md) |
+| [0071](0071-network-review.md) | What a review of the network found, and what changed | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0804](0804-git-audited.md), [0897](0897-commits-point-into-the-policys-log.md), [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md), [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0075](0075-review-fixes.md) | What a review of security, the network and the data found, and what changed | done; changed by [0136](0136-what-a-review-of-the-whole-application-found.md) |
 | [0122](0122-every-browser-engine.md) | The web client in every browser engine | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md) |
 | [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0804](0804-git-audited.md), [0807](0807-edits-signed-by-their-device-and-what-links-hold.md), [0809](0809-edits-kept-on-the-disk-as-they-come.md), [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md), [0916](0916-the-removal-carries-the-secret.md), [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) |
@@ -1204,9 +1205,10 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0897](0897-commits-point-into-the-policys-log.md) | Commits point into the policy's log | proposed |
 | [0899](0899-what-the-policy-audit-of-18-december-found.md) | What the policy audit of 18 December found | in progress; changed by [0903](0903-the-policy-settled-by-checkpoints.md), [0915](0915-the-genesis-carries-its-state.md), [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0903](0903-the-policy-settled-by-checkpoints.md) | The policy settled by checkpoints | decided; changed by [0916](0916-the-removal-carries-the-secret.md), [0918](0918-an-operation-names-its-person.md), [0929](0929-the-policy-read-checked.md), [0931](0931-three-holes-in-the-policys-reading-mended.md), [0939](0939-a-keys-first-claim-stands.md), [0940](0940-a-checkpoint-is-its-signing-keys.md), [0942](0942-a-handover-is-final.md) |
-| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
+| [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) | The web app loads sooner, and says it is loading | in progress; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0970](0970-a-lost-device-looked-for-in-a-moment.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress; changed by [0931](0931-three-holes-in-the-policys-reading-mended.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md) |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0970](0970-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |

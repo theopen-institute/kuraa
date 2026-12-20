@@ -47,6 +47,8 @@ final class KuraaHost {
   private var signerFds: [Int32] = []
   /** The device's facts told the host as they change (0389, step 3), while this is kept. */
   private var deviceWatching: DeviceWatch.Token?
+  /** The network's changes told the host (0970), while this is kept. */
+  private var pathWatching: DeviceWatch.Token?
   /** Where the host serves its page, once it says (asked again on coming back). */
   private var served: URL?
   /**
@@ -162,6 +164,9 @@ final class KuraaHost {
       deviceWatching = DeviceWatch.shared.onChange { [weak self] facts in
         MainActor.assumeIsolated { self?.tellDevice(facts) }
       }
+      pathWatching = DeviceWatch.shared.onPathChange { [weak self] in
+        MainActor.assumeIsolated { self?.networkChanged() }
+      }
     } catch {
       closeSigner()
       appLog.error("host could not start: \(String(describing: error), privacy: .public)")
@@ -174,6 +179,14 @@ final class KuraaHost {
    * Memory short (0401): the system's warning to the host, a JSON line on Bare's channel, `{ "memory": "critical" }`
    * (iOS says it once, as it is about to end apps that keep too much).
    */
+  /** The network changed under the phone, online all the while (0970): the host told, `{ "network": "changed" }`. */
+  private func networkChanged() {
+    appLog.info("the network changed: the host told")
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["network": "changed"]) else { return }
+    line.append(10)
+    Task { try? await ipc.write(line) }
+  }
+
   func memoryShort() {
     guard let ipc, var line = try? JSONSerialization.data(withJSONObject: ["memory": "critical"]) else { return }
     line.append(10)

@@ -69,6 +69,26 @@ describe('devices of one workspace', () => {
     expect(await a.host.whoRuns(['r'])).toMatch(/can run R; it was last online a moment ago\.$/);
   });
 
+  it('say the network cannot be reached as soon as the device’s app says it is offline, and tell the page then (0970)', async () => {
+    const { a } = await pair();
+    const peers = a.host.peers!;
+    expect((await peers.status()).network.kind).not.toBe('unreachable');
+    let told = 0;
+    const was = peers.onStatus;
+    peers.onStatus = () => {
+      told++;
+      was?.();
+    };
+    a.host.budget.setFacts({ online: false });
+    expect((await peers.status()).network.kind).toBe('unreachable');
+    expect(told).toBeGreaterThan(0);
+    const before = told;
+    a.host.budget.setFacts({ online: true });
+    expect((await peers.status()).network.kind).not.toBe('unreachable');
+    expect(told).toBeGreaterThan(before);
+    peers.onStatus = was;
+  });
+
   it('say whether each has this one’s latest work, and when it last had it, kept while it is away (0551)', async () => {
     const { a, b, dirA, dirB } = await pair();
     const bKey = b.host.peers!.node.myKey;

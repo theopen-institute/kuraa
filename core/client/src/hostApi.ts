@@ -107,6 +107,10 @@ let credited: () => Asker | null = () => null;
 export function creditChangesTo(who: () => Asker | null): void {
   credited = who;
 }
+
+/** How long a reading on its way is shared with whoever asks the same (HostApi.call): after it, asked afresh. */
+export const SHARED_FOR_MS = 10_000;
+
 /** The same in a query, for a delete, which has no body. */
 function creditedQuery(): { by?: string; email?: string } {
   const who = credited();
@@ -178,15 +182,17 @@ export class HostApi {
     else if (def.reply && !isBytes(def.reply) && !(input as { signal?: AbortSignal } | undefined)?.signal) {
       const key = addressOf(def, (input ?? {}) as { params?: Record<string, string>; query?: unknown });
       const on = this.reading.get(key);
-      if (on) return on.then((r) => structuredClone(r) as CoreReply<D>);
-      const asked = this.sent(def, input).finally(() => { if (this.reading.get(key) === asked) this.reading.delete(key); });
-      this.reading.set(key, asked);
+      // One on its way for long is shared no further (0970): were it never answered, nothing that asks the same would
+      // ever be either (the file list, a workspace's link), until the page was loaded anew. It is asked afresh.
+      if (on && Date.now() - on.since < SHARED_FOR_MS) return on.asked.then((r) => structuredClone(r) as CoreReply<D>);
+      const asked = this.sent(def, input).finally(() => { if (this.reading.get(key)?.asked === asked) this.reading.delete(key); });
+      this.reading.set(key, { asked, since: Date.now() });
       return asked as Promise<CoreReply<D>>;
     }
     return this.sent(def, input);
   }
 
-  private readonly reading = new Map<string, Promise<unknown>>();
+  private readonly reading = new Map<string, { asked: Promise<unknown>; since: number }>();
 
   private async sent<D extends CoreRoute>(def: D, input: CallInput<D>[0]): Promise<CoreReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };

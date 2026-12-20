@@ -81,6 +81,8 @@ function heard(o: unknown): void {
   if (!entry) return void early.push(o);
   if (o && typeof o === 'object' && 'device' in o) entry.budget.setFacts((o as { device: unknown }).device);
   else if (o && typeof o === 'object' && 'memory' in o) entry.memory.short((o as { memory: unknown }).memory);
+  // The network changed under the phone (0970: Wi-Fi to cellular, one Wi-Fi to another), online all the while.
+  else if (o && typeof o === 'object' && 'network' in o) for (const h of entry.device.all()) h.hub.networkChanged();
   else entry.platform.answered(o);
 }
 

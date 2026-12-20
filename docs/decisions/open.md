@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 422 left for later, in 353 records.
+301 not decided and 427 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 94
+- [Sync, history and backups](#sync-history-and-backups): 101
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
@@ -1697,6 +1697,21 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0962-health-says-a-device-not-in-step.md#later)):
 
 - Kept across a restart: The fact is known from what a device sent since Kuraa started.
+
+### [0970](0970-a-lost-device-looked-for-in-a-moment.md) A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode
+
+*Not decided* ([Not decided](0970-a-lost-device-looked-for-in-a-moment.md#not-decided)):
+
+- A time limit on what the page asks of its host.
+- Whether libudx's watch of the interfaces says anything on iOS; step 2's word from the app does not wait on it.
+
+*Later* ([Later](0970-a-lost-device-looked-for-in-a-moment.md#later)):
+
+- What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's `slow:` lines read from a real session first.
+- "Connection lost" shown where the host is busy, not gone.
+- A phone on cellular whose only other device is a computer at home has no relay to go through.
+- A room that forks while its devices are apart and moves over when they meet: the document opened again.
+- The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 
 ## Identity, keys and permissions
 

@@ -32,6 +32,7 @@ import { accountAskMessage, accountGivenMessage, nameXwing, xwingWordHolds, type
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
+import { HeldByNetwork } from './networks.js';
 import type { Passkey, PasskeyStore } from './serverDevices.js';
 
 
@@ -66,6 +67,11 @@ export const MAIL_ALL_AN_HOUR = 1000;
 const WRONG_MOST = 25 * MAIL_ALL_AN_HOUR;
 /** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
+/**
+ * Asks waiting at once from one network (an IPv4 address, an IPv6 /48: networks.ts), past which its own oldest is let go
+ * of (0968, S-3): more than a crowd behind one address asks in the ten minutes an ask waits.
+ */
+const ASKS_FROM_ONE = 100;
 /** The most passkeys an account keeps: past it, one waiting let go of first (0805), else the one used longest ago. */
 const PASSKEYS_MOST = 20;
 /**
@@ -244,6 +250,12 @@ export function actOf(v: unknown): AccountAct | null {
 }
 
 const sameAct = (a: AccountAct, b: AccountAct) => JSON.stringify(a) === JSON.stringify(b);
+
+/** What an ask held of the identity, opened as it was approved (0709), wiped as it is let go of. */
+const wipe = (a: AppAsk) => {
+  a.approved?.unlocked?.secret.fill(0);
+  a.approved?.unlocked?.vault?.fill(0);
+};
 
 interface AppAsk {
   for: AskFor;
@@ -450,7 +462,11 @@ export class Accounts {
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
   /** Proofs, by their hash: for a passkey link a device asked for (0709), the vault key it gave, to wrap for the passkey. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose; vault?: Buffer }>();
-  private readonly asks = new Map<string, AppAsk>();
+  /**
+   * Apps' asks, each kept by the network it was asked from (0968, S-3: a flood of asks from a few networks pushes out its
+   * own, not one someone is approving); one let go of to make room has what it held wiped.
+   */
+  private readonly asks = new HeldByNetwork<AppAsk>({ most: MOST, eachMost: ASKS_FROM_ONE, letGo: (a) => wipe(a) });
   private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; prf: Buffer | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
@@ -1142,7 +1158,7 @@ export class Accounts {
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
     const id = token();
     const made = this.now();
-    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) });
+    this.asks.set(id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) }, from);
     return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
   }
 
@@ -1682,8 +1698,7 @@ export class Accounts {
    * opened wiped, not left in the heap until it is collected. One used goes to what its grant does, which ends with it.
    */
   private letGo(id: string, a: AppAsk): void {
-    a.approved?.unlocked?.secret.fill(0);
-    a.approved?.unlocked?.vault?.fill(0);
+    wipe(a);
     this.asks.delete(id);
   }
 

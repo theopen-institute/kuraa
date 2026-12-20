@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 301 not decided and 432 left for later, in 356 records.
+301 not decided and 427 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -21,6 +22,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 66
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 39
+- [Components and the core](#components-and-the-core): 62
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2568,6 +2571,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
 - The text's place kept as the editor takes the preview's place.
+### [0969](0969-back-from-the-background-without-a-wait.md) Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
+
+*Not decided* ([Not decided](0969-back-from-the-background-without-a-wait.md#not-decided)):
+
+- What a second host does where the first had not ended in ten seconds: it may find the app's port still held and serve at another, where the page has kept nothing.
+- Whether Bare tells the host it is back where the app returns within its 25 s of lingering.
+
+*Later* ([Later](0969-back-from-the-background-without-a-wait.md#later)):
+
+- Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
+- Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
+- The render page looked at on coming back, as the app's page is.
+- The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
+- `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
 
 ## How Kuraa is made
 

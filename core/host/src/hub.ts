@@ -737,6 +737,8 @@ export class Hub implements HubServed, HubParts {
    */
   async suspend(): Promise<void> {
     this.away = true;
+    // No sync with a backup begun from now (0969): the save below would start a push a few seconds on, as the app is frozen.
+    for (const h of this.hosts.values()) h.host.backups?.away();
     const suspending = (async () => {
       await this.saveAll();
       // Back meanwhile (saving takes a second or two on a phone): its devices kept.
@@ -759,8 +761,10 @@ export class Hub implements HubServed, HubParts {
   private suspending: Promise<void> = Promise.resolve();
 
   /** Back from the background: each workspace's devices reached again (PeerNode.resume), once a suspend under way is done. */
-  async resume(): Promise<void> {
+  async resume(o: { round?: boolean } = {}): Promise<void> {
     this.away = false;
+    // What was put off for the backups (0969); a round in the background syncs with them itself, and goes away again.
+    if (!o.round) for (const h of this.hosts.values()) h.host.backups?.back();
     await this.suspending.catch(() => undefined);
     // Away again meanwhile: left to that suspend.
     if (this.away) return;
@@ -786,7 +790,7 @@ export class Hub implements HubServed, HubParts {
     const deadline = started + within;
     // Those still opening (an app started by the system for the round) too.
     await this.opened();
-    await this.resume();
+    await this.resume({ round: true });
     const hosts = [...this.hosts.values()].map((h) => h.host);
     const each = await Promise.all(
       hosts.map(async (host) => {

@@ -223,23 +223,16 @@ async function main(): Promise<void> {
   entry = made;
   for (const o of early.splice(0)) heard(o);
   const { device } = made;
-  const started = await device.ensure();
-  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
-  // (lastresort.ts); Bare would otherwise end the app at the first.
-  made.bearErrors({ log: say, stop: () => void device.stop() });
-  // The host's thread held a second or more (looked at every 250 ms), said: what keeps the page waiting while it syncs.
-  // A gap of half a minute or more is the app suspended, not the thread held.
-  let ticked = Date.now();
-  setInterval(() => {
-    const late = Date.now() - ticked - 250;
-    ticked = Date.now();
-    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms`);
-  }, 250);
+  // Listened for before the host has started (0969), not once it has: an app left in its first seconds was not heard,
+  // so nothing was let go of and the app never told it could be stopped; a hub that starts while the app is away is
+  // suspended as it does (below).
+  let gone = false;
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
   bare?.on?.('suspend', () => {
     const started = Date.now();
+    gone = true;
     say('to the background: saving');
     // Everyone's signed in (0479), the window's and those beside it.
     void Promise.all(device.all().map((h) => h.hub.suspend())).then(
@@ -251,6 +244,7 @@ async function main(): Promise<void> {
   let back = 0;
   bare?.on?.('resume', () => {
     back++;
+    gone = false;
     say('back from the background');
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
@@ -283,6 +277,24 @@ async function main(): Promise<void> {
       tell({ round: true, back: back !== was });
     });
   });
+  const started = await device.ensure();
+  if (gone) {
+    say('started with the app in the background: saving, and its devices let go of');
+    await Promise.all(device.all().map((h) => h.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`))));
+    // Back meanwhile: reached again, as coming back does.
+    if (!gone) for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+  }
+  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
+  // (lastresort.ts); Bare would otherwise end the app at the first.
+  made.bearErrors({ log: say, stop: () => void device.stop() });
+  // The host's thread held a second or more (looked at every 250 ms), said: what keeps the page waiting while it syncs.
+  // A gap of half a minute or more is the app suspended, not the thread held.
+  let ticked = Date.now();
+  setInterval(() => {
+    const late = Date.now() - ticked - 250;
+    ticked = Date.now();
+    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms`);
+  }, 250);
   tell({ url: started.url, token: started.token });
   say(`serving ${started.url}`);
   // For a run outside an app (the tests): its access code on a line of its own. Never in an app, whose console goes to

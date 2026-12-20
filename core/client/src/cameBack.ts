@@ -1,7 +1,8 @@
 // The page come back to the front (0943): its connections to the host tried again at once, not at the end of the wait
 // their tries had grown to while it was hidden; and where it was hidden long enough for them to have died without a
 // word (an app on a phone, suspended with its page: the host's end gone, the page's never told), made anew. Said by
-// the page's own visibility, and by the app around it, which knows its host was suspended (iOS: `kuraa:back`).
+// the page's own visibility, and by the app around it, which knows its host was suspended and for how long (iOS:
+// `kuraa:back`, 0969).
 
 /** Hidden this long, a connection that still says it is open is not believed: made anew. */
 export const STALE_AFTER_MS = 10_000;
@@ -42,7 +43,13 @@ function listen(): void {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) tell(true);
   });
-  window.addEventListener(BACK_EVENT, () => tell(true));
+  // The app says how long it was away (0969): after a moment (another app looked at and back) its host was still
+  // running and what the page holds open to it is as it was, so nothing is made anew; an app that does not say is
+  // taken to have been away long.
+  window.addEventListener(BACK_EVENT, (e) => {
+    const away = (e as CustomEvent<{ awayMs?: unknown } | null>).detail?.awayMs;
+    tell(typeof away !== 'number' || away >= STALE_AFTER_MS);
+  });
 }
 
 /** Told as the page comes back to the front; `stale` where its connections may have died meanwhile. What it returns stops it. */

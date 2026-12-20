@@ -188,8 +188,20 @@ describe('the page come back to the front (0943)', () => {
     win.dispatchEvent(new Event(BACK_EVENT));
     expect(sockets).toHaveLength(count);
 
+    // The app back after a moment away (0969: it says how long): its host was running all along, the socket is kept.
+    vi.advanceTimersByTime(5000);
+    const kept = sockets.at(-1)!;
+    win.dispatchEvent(new CustomEvent(BACK_EVENT, { detail: { awayMs: 2000 } }));
+    expect(kept.closed).toBe(false);
+    expect(sockets).toHaveLength(count);
+    // After long away, made anew as before.
+    vi.advanceTimersByTime(5000);
+    win.dispatchEvent(new CustomEvent(BACK_EVENT, { detail: { awayMs: 60_000 } }));
+    expect(kept.closed).toBe(true);
+    expect(sockets).toHaveLength(count + 1);
+
     stop();
     away(20_000);
-    expect(sockets).toHaveLength(count);
+    expect(sockets).toHaveLength(count + 1);
   });
 });

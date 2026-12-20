@@ -128,7 +128,7 @@ class KuraaPlugin: Plugin {
     newWindows = windows
     MainActor.assumeIsolated {
       KuraaHost.shared.onSaid = { [weak self] said in self?.heard(said) }
-      KuraaHost.shared.onBack = { [weak self] in self?.lookAtPage() }
+      KuraaHost.shared.onBack = { [weak self] away in self?.lookAtPage(away: away) }
       KuraaHost.shared.start()
     }
   }
@@ -157,11 +157,55 @@ class KuraaPlugin: Plugin {
    * view's process for memory while the app is away, and Tauri's reload of it, at once, came while the host was paused:
    * it found nothing, and the window stayed blank on coming back. Not while it is loading (what it loads is the page).
    */
-  private func lookAtPage() {
+  private func lookAtPage(away: TimeInterval) {
+    guard let view, let page else { return }
+    looks += 1
+    awayS = away
+    // Loading as the app comes back (0969): what iOS began as it ended the page's process while the app was away, with
+    // the host frozen. It may never end, or end with nothing, and nothing looked at it again: the window stayed as it
+    // was until the app was quit. Waited for a while, then looked at as any page is; loaded anew where it goes on.
+    guard !view.isLoading else {
+      let look = looks
+      let since = ProcessInfo.processInfo.systemUptime
+      appLog.info("the page is loading on coming back: looked at once it has")
+      lookOnceLoaded(view, page: page, look: look, since: since)
+      return
+    }
+    lookAtLoadedPage()
+  }
+
+  /** How long the app was away, as the host last said on coming back. */
+  private var awayS: TimeInterval = 0
+  /** How many times the page was looked at on coming back: a look that waits is given up at the next. */
+  private var looks = 0
+  /** How long a page loading as the app comes back is waited for before it is loaded anew (0969). */
+  private static let loadingWaitS: TimeInterval = 8
+
+  private func lookOnceLoaded(_ view: WKWebView, page: URL, look: Int, since: TimeInterval) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+      guard let self, self.looks == look, self.view === view, self.page == page else { return }
+      if !view.isLoading {
+        // Loaded, or failed: a moment for its code to draw, then looked at.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+          guard let self, self.looks == look else { return }
+          self.lookAtLoadedPage()
+        }
+      } else if ProcessInfo.processInfo.systemUptime - since >= Self.loadingWaitS {
+        appLog.warning("the page was still loading \(Int(Self.loadingWaitS)) s after coming back: loading it again")
+        view.stopLoading()
+        view.load(URLRequest(url: page))
+      } else {
+        self.lookOnceLoaded(view, page: page, look: look, since: since)
+      }
+    }
+  }
+
+  /** The page told the app is back, and loaded again where nothing of it is drawn. */
+  private func lookAtLoadedPage() {
     guard let view, let page, !view.isLoading else { return }
     // Its connections to the host made anew at once (0943): the host was suspended, and what the page held open to it
     // may have died without a word; the page would otherwise wait out its tries, saying it is offline meanwhile.
-    view.evaluateJavaScript("window.dispatchEvent(new Event('kuraa:back'))", completionHandler: nil)
+    view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('kuraa:back', { detail: { awayMs: \(Int(awayS * 1000)) } }))", completionHandler: nil)
     // Drawn: something to see or press in the app's root (the tester's blank window had not even the sidebar's button).
     // (Not what the page shows before it is drawn, 0967: its "Starting Kuraa…".)
     let drawnScript = "(() => { const r = document.getElementById('root'); return !!r && !r.querySelector('.starting') && (r.innerText.trim().length > 0 || !!r.querySelector('button')) })()"

@@ -162,9 +162,9 @@ its first minute, goes back to the one before on that computer, and its page in 
   repository's admins alone. All done 2026-12-19. A host fetches the catalogue from `KURAA_CATALOGUE_URL` where it is
   set (`off`: not at all, as in the tests).
 
-- **Settings › Environments › New environment** `release`, its deployment tags limited to `v*`
-  (add yourself as a required reviewer to approve each release before it is built). Its secrets
-  and variables:
+- **Settings › Environments › New environment** `release`, its deployments limited to the branch `main` and the tags
+  `v*` (the release's jobs run on `main`, the default branch; done 2026-12-20; add yourself as a required reviewer to
+  approve each release before it is built, if you like). Its secrets and variables:
 
   | Secret | What |
   |---|---|
@@ -187,13 +187,21 @@ its first minute, goes back to the one before on that computer, and its page in 
   A release is signed, or not built: a build whose signing secrets are missing fails, and the
   release stays a draft, unless `RELEASE_UNSIGNED` names its platform. Windows is released unsigned
   for now (`win`): SmartScreen warns before the app's first run.
-- **Settings › Rules › Rulesets**: a tag ruleset for `v*` that only you may create, update or
-  delete, so no one else can start a release.
+- **Settings › Rules › Rulesets**: the tag ruleset *Releases*, for `v*`: tags made, moved or deleted by the
+  repository's admins alone, so no one else can start a release; and the branch ruleset *main*, on the default branch:
+  never deleted, never force-pushed, moved only by the repository's admins (a release moves it with
+  `RELEASE_PUSH_TOKEN`, yours). Both made 2026-12-20 (security audit of that day, BR-2).
+- **Settings › Actions › General**: the workflows' own token read-only by default (each workflow asks for the write
+  it needs, job by job), and workflows not allowed to approve pull requests. Done 2026-12-20.
+- **Settings › Code security**: secret scanning on, and private vulnerability reporting on (how to report one is in
+  `SECURITY.md`); push protection off. Done 2026-12-20.
 - **For releases on green: Settings › Secrets and variables › Actions › New repository secret** `RELEASE_PUSH_TOKEN`:
   a fine-grained personal access token of yours (GitHub › Settings › Developer settings › Fine-grained tokens), for this
   repository only, with *Contents: Read and write*. A push made with the workflow's own token would start no workflow
   (so no Check, and no release), and only you may make a `v*` tag; the token's pushes are yours. Without it, a release
-  asked for on green fails its run saying so, and `pnpm release` here still releases.
+  asked for on green fails its run saying so, and `pnpm release` here still releases. What runs with it is `main`'s
+  (the workflow checks out `main` for `dev/scripts/release.mjs`; the candidate is only read), and a candidate is released
+  on green only where it starts from a commit of `main`.
 
 On macOS, a release must be signed with the same Developer ID as the app installed, or it is not
 put in place.

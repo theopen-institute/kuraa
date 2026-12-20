@@ -13,7 +13,7 @@ export { emptiedDir, emptyDir } from './scratch.js';
  * finds one: a file that may be run (on Windows, with one of PATHEXT's extensions); a path is taken if it is one.
  * Only in the folders listed: on Windows `which` looks in the current folder first, as cmd.exe does, which is
  * not where a program was asked for. Nor in a folder PATH names relatively (`.`, `bin`): that is the current folder
- * too (Kuraa 0967).
+ * too (Kuraa 0968).
  */
 export function findExecutable(name: string, dirs: string[] = []): string | null {
   const listed = [...(process.env.PATH ?? '').split(delimiter), ...dirs, '/usr/local/bin', '/opt/homebrew/bin', '/usr/bin'].filter((d) => d && isAbsolute(d));

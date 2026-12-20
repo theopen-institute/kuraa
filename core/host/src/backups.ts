@@ -21,6 +21,7 @@
 import type { BackupKind } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
 import { deletableOn, deleteMade } from './backupMaking.js';
+import { oddAddress } from './sites.js';
 import { serverDeviceAddressRefused, type SyncGit } from './syncGit.js';
 import { errorKind, type ErrorKind } from './error-kinds.js';
 
@@ -305,6 +306,8 @@ export class Backups {
     const remotes = await this.remotes();
     const url = remotes.get(t) ?? t;
     if (url.startsWith('kuraa://')) throw new Error(device);
+    // An address that could be read two ways (0968): a token chosen for one site, sent to another.
+    if (oddAddress(url)) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
     if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address. Add the site’s token in Settings › Components instead.');
     // A server device's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
     if (this.o.serverDevice) {

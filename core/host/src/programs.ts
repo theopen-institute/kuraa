@@ -2,7 +2,7 @@
 // system's opener of files (0301), macOS's xattr (cloud.ts), its sysctl (the boot a lock was taken in, processLock.ts), the signer as a program (0743, signerProgram.ts). Nothing
 // else of the host's starts one.
 //
-// A program named alone (`git`, `xdg-mime`) is found here, in PATH's folders alone (0967), and started by its whole path:
+// A program named alone (`git`, `xdg-mime`) is found here, in PATH's folders alone (0968), and started by its whole path:
 // never in the folder it is started in, which on Windows is looked in first (libuv's search, as cmd.exe's) and may be a
 // workspace's, where any member can put a `git.exe`.
 //
@@ -40,7 +40,7 @@ export function notOnThisDevice(file: string): NodeJS.ErrnoException {
   return e;
 }
 
-/** Where a program named alone was found, by its PATH (0967): found once. */
+/** Where a program named alone was found, by its PATH (0968): found once. */
 const found = new Map<string, string>();
 
 /** A file that may be run: on Windows any file (its kind says), elsewhere one with a right to run it. */
@@ -56,7 +56,7 @@ function runnable(file: string, platform: NodeJS.Platform): boolean {
 }
 
 /**
- * The whole path of the program `name` (0967): a path as it is where it is whole; a name alone looked for in PATH's
+ * The whole path of the program `name` (0968): a path as it is where it is whole; a name alone looked for in PATH's
  * folders, in their order, and only in those that are whole paths (an empty or relative entry is the folder a program is
  * started in); on Windows with `.com`, then `.exe`, where the name has no kind of its own, as libuv tries them. Null
  * where it is in none of them, and for a relative path (`bin/git`): read from the folder it would be started in.

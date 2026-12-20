@@ -78,7 +78,7 @@ describe('programs the host starts (0321)', () => {
 
   // Security audit 2026-12-20, W-1: a program named alone was started with a workspace folder as its folder, which
   // Windows looks in first (and any OS where PATH names a folder relatively): a member's `git.exe` there ran.
-  describe('a program named alone, found in PATH’s whole folders alone (0967)', () => {
+  describe('a program named alone, found in PATH’s whole folders alone (0968)', () => {
     it.skipIf(process.platform === 'win32')('never runs one in the folder it is started in', async () => {
       const dir = mkdtempSync(join(tmpdir(), 'kuraa-planted-'));
       try {

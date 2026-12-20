@@ -25,7 +25,7 @@ import { dirname, isAbsolute, join, resolve as resolvePath } from 'node:path';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
 import {
   NotHere, parseCommit,
-  type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type PackBounds, type Quarantine, type Ref,
+  type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type SiteLogin, type NetworkOptions, type NetworkResult, type PackBounds, type Quarantine, type Ref,
   type RefUpdate, type PackLeaving, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
@@ -37,6 +37,7 @@ import { dropObjects, gather, keepOnly, type KeptOnly, LOOSE_LIMIT, looseIds, PA
 import { letGoFile, unaccountedFor } from './peers/letGo.js';
 import { checkReached, readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
+import { addressOrigin } from './sites.js';
 import { existsExactly, type Folder, nestedRepos } from './worktree-paths.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -793,8 +794,9 @@ export class LibgitRepository implements Repository {
   }
 
   async writeCommit(o: { tree: string; parents: string[]; message: string; author?: Signature; committer?: Signature; sign?: (raw: Buffer) => Buffer | Promise<Buffer>; gitSigns?: boolean }): Promise<string> {
-    // Signed by git's own settings (commit.gpgSign): only the git program does that.
-    if (!o.sign && o.gitSigns !== false && this.program && (await this.program.setting('commit.gpgsign'))?.toLowerCase() === 'true') {
+    // Signed by git's own settings (commit.gpgSign): only the git program does that. The person's own settings alone
+    // (0968): a repository's own, as a folder someone else made brings it, never sends a commit to the program.
+    if (!o.sign && o.gitSigns !== false && this.program && (await this.program.signs())) {
       return this.program.writeCommit(o);
     }
     // Where there is none, said once (0285): the person asked git to sign, and nothing here can.
@@ -1877,7 +1879,7 @@ export class LibgitRepository implements Repository {
     return this.network(o, async (signal, callbacks) => {
       // As `git fetch --prune --no-write-fetch-head`: refs the remote no longer has taken away where the refspecs put
       // them, FETCH_HEAD not written (two fetches at once would contend for it).
-      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login, o.confined), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true }, ...(o.confined ? { followRedirects: 'None' as const } : {}) } }, signal);
+      await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login, o.confined), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true }, ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}) } }, signal);
       return '';
     });
   }
@@ -1895,7 +1897,7 @@ export class LibgitRepository implements Repository {
         callbacks: UNDER_BARE ? {} : { ...callbacks, pushUpdateReference: (ref, status) => answers.set(ref, status) },
         credential: credentialFor(r.url(), o.login, o.confined),
         proxy: { auto: true },
-        ...(o.confined ? { followRedirects: 'None' as const } : {}),
+        ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}),
       }, signal);
       // Under Bare, with no callback to say so (UNDER_BARE): a ref pushed is one whose remote-tracking ref libgit2 moved
       // to what was pushed, as it does for each ref the remote took; any other said not pushed, which online copies
@@ -2189,9 +2191,15 @@ const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/
  * Over SSH: the SSH agent where one runs, else the person's own key (as ssh would try it). Over https: nothing
  * offered here; a user and password (a token) in the remote's address is used by libgit2 itself.
  */
-export function credentialFor(url: string, login?: Login, confined = false): Credential | undefined {
+export function credentialFor(url: string, login?: SiteLogin, confined = false): Credential | undefined {
   // Over https, the token the person gave Kuraa for the site (0285); else what the address carries, as git takes it.
-  if (/^https?:\/\//i.test(url)) return login ? { type: 'Plain', username: login.username, password: login.password } : undefined;
+  // The token only where libgit2 connects to the site it is for (0968): libgit2 offers what is given here to whoever
+  // asks (es-git's callback is not told the address), so it is given only where the remote's address, as libgit2 has
+  // it (rewritten by any `insteadOf`), leads there, and no redirect to another site is followed (fetch, push).
+  if (/^https?:\/\//i.test(url)) {
+    const at = addressOrigin(url);
+    return login && at && at.protocol === login.protocol && at.host === login.host ? { type: 'Plain', username: login.username, password: login.password } : undefined;
+  }
   // A server device's (0382): never this computer's SSH agent or keys, which are its owner's.
   if (confined) return undefined;
   const ssh = /^ssh:\/\//i.exec(url) ? /^ssh:\/\/(?:([^@/]+)@)?/i.exec(url) : /^(?:([^@/:]+)@)?[^/:]+:(?!\/\/)/.exec(url);

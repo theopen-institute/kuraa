@@ -1,7 +1,7 @@
 // Sealed refs, the write side (0868, step 2): each device's packs of a space a chain of commits signed by it, in a bare
 // repository of their own, each part sealed by the space's epoch key; a whole pack first, thin packs on it, and a whole
 // pack again once they come to as much, the previous whole pack kept on sealed-before.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -87,6 +87,10 @@ async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; g
   return {
     key: from.device,
     sealed: await from.refs.said(),
+    // Let in there (0901, 0961): a fetch waits for it.
+    letInThere: true,
+    closed: false,
+    answering: async () => undefined,
     openGit: () => {
       const [asking, near] = duplexPair();
       const [far, serving] = duplexPair();
@@ -291,6 +295,54 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     await b.refs.heard(await linkTo(a));
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(0);
     expect(refusals()).toHaveLength(1);
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('ask nothing of a device that has not let this one in, and fetch once it does (0961: the App Testing server, 2026-12-19)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const link = await linkTo(a);
+    let opened = 0;
+    const openGit = link.openGit.bind(link);
+    let letIn!: () => void;
+    const lets = new Promise<void>((r) => (letIn = r));
+    Object.assign(link, { letInThere: false, openGit: (...a: Parameters<PeerLink['openGit']>) => (opened++, openGit(...a)), theyLetInHere: () => lets });
+    // Said its refs twice while it has not let this device in: no stream opened, said once.
+    await b.refs.heard(link);
+    await b.refs.heard(link);
+    expect(opened).toBe(0);
+    expect(b.said.filter((m) => m.includes('has not let this device in'))).toHaveLength(1);
+    expect(await b.refs.said()).toEqual({});
+    // Let in: what it said is fetched.
+    (link as { letInThere: boolean }).letInThere = true;
+    letIn();
+    await vi.waitFor(async () => expect(await b.refs.said()).toEqual(await a.refs.said()));
+    expect(opened).toBe(1);
+    expect(b.said.join('\n')).not.toContain('closed the stream without answering');
+    a.refs.close();
+    b.refs.close();
+  });
+
+  it('say a chain waits for its key while its epoch does not open here, and no more once it does (0961)', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    const first = a.commit('plan.md', 'p\n');
+    await a.refs.append(SPACE, { main: first });
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    expect(b.refs.waitsForKey(SPACE)).toBe(false);
+    // Here, all of it, but sealed for no key of this device's yet: nothing taken, and it says why.
+    epochs.delete(a.epoch);
+    await b.refs.read();
+    expect(b.taken).toEqual([]);
+    expect(b.refs.waitsForKey(SPACE)).toBe(true);
+    expect(b.refs.waitsForKey('ee'.repeat(16))).toBe(false);
+    // Its key come: read, and waiting no more.
+    epochs.add(a.epoch);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([first]);
+    expect(b.refs.waitsForKey(SPACE)).toBe(false);
     a.refs.close();
     b.refs.close();
   });

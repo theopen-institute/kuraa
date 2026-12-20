@@ -138,6 +138,15 @@ export class PeerNode {
     return this.history.copyCount();
   }
 
+  /**
+   * Whether the workspace's own history is here sealed and waits for its key (sealed refs, 0868): no member's device has
+   * sealed it for this one yet (0961).
+   */
+  get historyKeyAwaited(): boolean {
+    const policy = this.membership.access.policy;
+    return !!policy?.sealedRefs && this.history.sealedRefs.waitsForKey(policy.everyone);
+  }
+
   /** Whether some device is connected and let in now (a member's, or a server). */
   /** Whether this node is closing or closed: nothing more is reacted to (reacting.ts). */
   get isClosing(): boolean {

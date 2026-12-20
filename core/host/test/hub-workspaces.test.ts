@@ -78,8 +78,8 @@ describe('a hub’s table of workspaces', () => {
     // Why, as a copy's peers tell it: the disk all but full first, then the policy and whose, then connected or not.
     // The devices whose work waits on the policy by name, as signed in the records; one not named, left out.
     const named = new Map([['ab'.repeat(32), 'Ada’s Mac']]);
-    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[]; came?: { came: number; of: number; quiet: number } }) => ({
-      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named }, copyCount: () => o.came ?? null },
+    const peers = (o: { roomShort?: boolean; anyConnected?: boolean; from?: string[]; came?: { came: number; of: number; quiet: number }; keyAwaited?: boolean; carriesSealed?: boolean }) => ({
+      node: { roomShort: !!o.roomShort, anyConnected: !!o.anyConnected, identity: { deviceNames: async () => named }, copyCount: () => o.came ?? null, historyKeyAwaited: !!o.keyAwaited, myKey: 'me', withholdsBranches: (k: string) => k === 'me' && !!o.carriesSealed },
       sync: { policyWaitsOn: () => o.from ?? [] },
       namesForWait: new Map<string, string>(),
     }) as unknown as Peers;
@@ -96,6 +96,12 @@ describe('a hub’s table of workspaces', () => {
     expect(why({ anyConnected: true, came })).toEqual({ why: 'arriving', came });
     expect(why({ came })).toEqual({ why: 'devices', came });
     expect(why({ roomShort: true, came })).toEqual({ why: 'room', came });
+    // Its sealed history here, all of it, but its key not given it (0961): not "coming in", nor "All here".
+    const all = { came: 480, of: 480, quiet: 60_000 };
+    expect(why({ anyConnected: true, keyAwaited: true, came: all })).toEqual({ why: 'key', came: all });
+    expect(why({ keyAwaited: true })).toEqual({ why: 'key' });
+    // A server carrying it sealed (0757): never holds it in the clear, so not waiting, whatever else.
+    expect(why({ carriesSealed: true, anyConnected: true, came: all })).toEqual({ why: 'sealed' });
   });
 
   it('keeps a workspace listed where its host would not close', async () => {

@@ -5,6 +5,10 @@ changes: [0061, 0846, 0853]
 ---
 # 0911 · The web app loads sooner, and says it is loading
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0961](0961-a-copy-that-cannot-fill-says-why.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18), from a tester's reports; steps 1–4 built, step 5 in 0910.** The tester
 reported in the App Testing workspace that their server's website takes a long time to load, that on a poor line it
 shows an empty sidebar and an empty page for a while, and that a greyed "Shared workspace" in the workspace menu
@@ -50,7 +54,8 @@ changed by then must be shown.
 
 ## Not decided
 
-- The copy in the tester's menu that waits: why its history has not come. That needs the server's log.
+- The copy in the tester's menu that waits: why its history has not come. That needs the server's log. *Settled by
+  [0961](0961-a-copy-that-cannot-fill-says-why.md): its sealed history had come, its key not; now said so.*
 
 ## Later
 

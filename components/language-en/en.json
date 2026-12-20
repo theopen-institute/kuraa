@@ -1537,6 +1537,8 @@
       "workspaceSwitcher.cannotOpen": " (cannot open)",
       "workspaceSwitcher.needsNewer": " (needs a newer Kuraa)",
       "workspaceSwitcher.openHere": "Download",
+      "workspaceSwitcher.sealedHere": "End-to-end encrypted",
+      "workspaceSwitcher.sealedHereAfter": " (end-to-end encrypted)",
       "workspaceSwitcher.waiting": "Still being copied",
       "yourServerSettings.aboutAdmin": "Only the owner changes these.",
       "yourServerSettings.aboutOwner": "Changes take effect when the server restarts.",

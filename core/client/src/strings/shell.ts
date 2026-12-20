@@ -259,6 +259,8 @@ export const shellStrings = {
     inCloud: (name: string, service: string) => `${quote(name)} is in a ${service} folder, which can damage its history. Move it out.`,
     /** A copy that holds none of the workspace's history yet (0846). */
     awaitingHistory: (name: string) => `${quote(name)} is still being copied. You can write in it once another of its devices is online.`,
+    /** A workspace this server carries sealed and can never read (0757, 0961). */
+    sealedHere: (name: string) => `${quote(name)} is end-to-end encrypted: this server can’t read it. Open it on a member’s own device.`,
     moveOutOfCloud: 'Move it…',
     moveAsk: (name: string, service: string, from: string | undefined, into: string) => `Move ${quote(name)}${from ? ` from ${from}` : ''} into ${into}?`,
     move: 'Move',

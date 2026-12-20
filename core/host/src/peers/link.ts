@@ -994,6 +994,11 @@ export class PeerLink {
     return Promise.race([this.whenLetInThere, new Promise<void>((r) => (timer = setTimeout(r, ms)))]).finally(() => clearTimeout(timer));
   }
 
+  /** Once the other end has let this device in (letInThere), or the link has closed: however long that takes. */
+  theyLetInHere(): Promise<void> {
+    return this.whenLetInThere;
+  }
+
   /** A stream to a git service on the other device: `git-upload-pack`. */
   openGit(service: string, protocol: string): Duplex {
     return this.byteChannel(GIT, randomBytes(16), { service, protocol });

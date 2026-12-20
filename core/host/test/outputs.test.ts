@@ -79,6 +79,8 @@ async function connectWith(opts: { data?: Partial<DeviceDataDeps>; out?: Partial
       signerOf: async (key) => devices.find((o) => o.key === key)?.signing.publicKey.toString('hex') ?? null,
       announce: () => d.announced++,
       live: (_shelf, frame, path) => d.sent.push({ frame, path }),
+      // Each device a person's, Ada, who may change every document, unless a test says otherwise (0978).
+      whose: async (key, paths) => (devices.some((o) => o.key === key) ? { person: `person-${key.slice(0, 8)}`, name: 'Ada', mayChange: [...paths] } : null),
       log: () => undefined,
       ...opts.data,
     });
@@ -280,6 +282,48 @@ describe('shared run outputs', () => {
     }];
     const oid = (await a.out.publishNow())!;
     expect(git(a.dir, 'ls-tree', '-r', '--name-only', oid).split('\n').map((p) => p.split('/').pop()).sort()).toEqual(['new.json', 'small.json']);
+  });
+});
+
+describe('whose clearing counts, and who a run is by (0978)', () => {
+  it('count another device’s clearing only where its person may change the document, and show a run as by its device’s person, not as it says', async () => {
+    const [a, b, c] = [device('a'), device('b'), device('c')];
+    // A's person is Ada, B's may only read the document, C's may change it.
+    const people = new Map([[a.key, 'Ada'], [b.key, 'Bea'], [c.key, 'Cy']]);
+    await connectWith({ data: { whose: async (key, paths) => (people.has(key) ? { person: `person-${key.slice(0, 8)}`, name: people.get(key)!, mayChange: key === b.key ? [] : [...paths] } : null) } }, a, b, c);
+    const by = { name: 'Mallory', color: '#123456' };
+    a.cache = [{ path: DOC, runs: [run('r1', 'x', { by }), run('r2', 'y', { by, chunk: { label: null, index: 1, codeHash: 'y' } })] }];
+    await a.out.publishNow();
+    fetchInto(b, a);
+    await adopt(b, 'peer', a.key);
+    fetchInto(c, a);
+    await adopt(c, 'peer', a.key);
+    // A's runs say they are Mallory's: shown as by A's person, in the colour they came with.
+    expect((await b.out.runs(DOC)).map((r) => [r.id, r.by])).toEqual([['r1', { name: 'Ada', color: '#123456' }], ['r2', { name: 'Ada', color: '#123456' }]]);
+    expect(b.changes.at(-1)!.added.map((r) => r.by.name)).toEqual(['Ada', 'Ada']);
+
+    // B clears r1: hidden on B, but its clearing counts nowhere else, as it happens or once published.
+    expect(await b.out.hide(DOC, { label: null, index: 0, codeHash: 'x' })).toEqual(['r1']);
+    expect((await b.out.runs(DOC)).map((r) => r.id)).toEqual(['r2']);
+    await deliver(b, a);
+    await b.out.publishNow();
+    fetchInto(a, b, 'bee');
+    await adopt(a, 'bee', b.key);
+    fetchInto(c, b, 'bee');
+    await adopt(c, 'bee', b.key);
+    expect(a.cache[0]!.runs.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect((await c.out.runs(DOC)).map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(await c.out.hidden()).toEqual(new Set());
+
+    // C clears r2: its person may change the document, so A forgets it, and B stops showing it.
+    expect(await c.out.hide(DOC, { label: null, index: 1, codeHash: 'y' })).toEqual(['r2']);
+    await c.out.publishNow();
+    fetchInto(a, c, 'cy');
+    await adopt(a, 'cy', c.key);
+    expect(a.cache[0]!.runs.map((r) => r.id)).toEqual(['r1']);
+    fetchInto(b, c, 'cy');
+    await adopt(b, 'cy', c.key);
+    expect(await b.out.runs(DOC)).toEqual([]);
   });
 });
 

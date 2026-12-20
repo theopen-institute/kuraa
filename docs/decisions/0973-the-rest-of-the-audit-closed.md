@@ -5,6 +5,10 @@ changes: [0237, 0272, 0301, 0333, 0368, 0382, 0452, 0705, 0741, 0823, 0968]
 ---
 # 0973 · The rest of the audit closed: kept edits in their space, release workflows held to this repository, lesser gaps
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0978](0978-whose-device-on-a-shelf.md).
+<!-- /made -->
+
 > Changes [0823](0823-what-is-kept-found-again.md) (edits kept beside a file gone: into its space),
 > [0452](0452-a-release-made-on-green.md), [0272](0272-every-release-from-its-candidate.md) and
 > [0237](0237-a-candidate-fixed-out-of-line.md) (a release on green runs main's script, the candidate only read),
@@ -93,7 +97,7 @@ changes: [0237, 0272, 0301, 0333, 0368, 0382, 0452, 0705, 0741, 0823, 0968]
   know both, which the host kit does not give it: a point on `DeviceDataShelf` (a device's person, and whether they
   may change a path), so a minor version of `kuraa.host` and its compat declarations, and the host's side reading the
   peers' rules (`node.mayWrite`, `identity.personOf`). Not built: a new point in a published contract is a choice of
-  its own. Impact meanwhile: outputs are a cache the next run makes again; the true device is shown beside the name.
+  its own. Impact meanwhile: outputs are a cache the next run makes again; the true device is shown beside the name. *Settled by [0978](0978-whose-device-on-a-shelf.md).*
 - **F-5's further step**: asking Windows whether a kind is dangerous (`AssocIsDangerous`), and a Mark of the Web on
   files from other devices, need a native call; the list is what is built.
 

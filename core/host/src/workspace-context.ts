@@ -30,6 +30,7 @@ function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceData
     others: () => shelf.others(),
     read: (oids) => shelf.read(oids),
     members: () => shelf.members(),
+    whose: (device, paths) => shelf.whose(device, paths),
     send: (message, path) => shelf.send(message, path),
     sendTo: (device, message) => shelf.sendTo(device, message),
     onOpened: tracked((fn: (device: string, path: string) => void) => shelf.onOpened(fn)),

@@ -17,7 +17,10 @@
 //
 // Clearing an output another device made hides it here and, through
 // hidden.json, on every device; the device that made it forgets it when it
-// hears.
+// hears. Another device's clearing counts only for runs of documents its person
+// may change, and a run shows its device's person as who ran it, both as the
+// workspace's records know that device (DeviceDataShelf.whose), never as what
+// it published says (0978).
 //
 // As they happen (0062): each run's changes (queued, running, finished,
 // cancelled), and clearing, also go at once to the devices connected to this
@@ -369,7 +372,8 @@ export class SharedOutputs {
         // Its outputs come once it finishes: any sent with it now are not kept (a device of this kuraa sends none).
         live.pending.set(run.id, { ...run, outputs: [] });
         live.sizes.set(run.id, size);
-        this.d.changed(run.path, [{ ...run, outputs: [], device: name }], []);
+        const by = await this.people([from]);
+        this.d.changed(run.path, [{ ...run, outputs: [], device: name, by: byOf(run, by.get(from), name) }], []);
         return;
       }
       const wasPending = live.pending.delete(run.id);
@@ -426,8 +430,16 @@ export class SharedOutputs {
   /** Other devices' runs of a document under way, each saying which device. */
   async pending(path: string): Promise<RunRecord[]> {
     const names = new Map((await this.d.shelf.members()).map((m) => [m.key, m.name]));
+    const keys = [...this.live].filter(([, live]) => [...live.pending.values()].some((r) => r.path === path)).map(([key]) => key);
+    const people = await this.people(keys);
     const out: RunRecord[] = [];
-    for (const [key, live] of this.live) for (const r of live.pending.values()) if (r.path === path) out.push({ ...r, device: names.get(key) ?? key.slice(0, 8) });
+    for (const [key, live] of this.live) {
+      for (const r of live.pending.values()) {
+        if (r.path !== path) continue;
+        const device = names.get(key) ?? key.slice(0, 8);
+        out.push({ ...r, device, by: byOf(r, people.get(key), device) });
+      }
+    }
     return out;
   }
 
@@ -472,13 +484,75 @@ export class SharedOutputs {
     await this.tell(before);
   }
 
-  /** This device's runs that another device's person cleared: forgotten here too (and so published no more). */
+  /** This device's runs that another device's person cleared, where that person may change their documents: forgotten here too (and so published no more). */
   private async forgetHidden(): Promise<void> {
-    for (const { path, ids } of await this.d.forget(this.hiddenByOthers())) this.d.changed(path, [], ids);
+    if (!this.hiders().size) return;
+    const own = new Map<string, string>();
+    for (const c of await this.d.cached()) for (const r of c.runs) own.set(r.id, r.path);
+    const ids = await this.countedOf(own);
+    if (!ids.size) return;
+    for (const { path, ids: gone } of await this.d.forget(ids)) this.d.changed(path, [], gone);
+  }
+
+  /** Each other device's runs it cleared (its hidden.json, and what it sent as it happened since), by its key. */
+  private hiders(): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    const add = (key: string, ids: Set<string>) => {
+      if (!ids.size) return;
+      const had = out.get(key) ?? new Set<string>();
+      for (const id of ids) had.add(id);
+      out.set(key, had);
+    };
+    for (const [key, d] of this.devices) add(key, d.hidden);
+    for (const [key, l] of this.live) add(key, l.hidden);
+    return out;
+  }
+
+  /**
+   * Of the runs other devices cleared, those whose clearing counts (0978): cleared by a device whose person may change
+   * the run's document (`pathOf`: run id → its document), as the workspace's records and permissions say. A run whose
+   * document is not known here yet is weighed again once it comes.
+   */
+  private async countedOf(pathOf: ReadonlyMap<string, string>): Promise<Set<string>> {
+    const counted = new Set<string>();
+    for (const [key, ids] of this.hiders()) {
+      const paths = new Set<string>();
+      for (const id of ids) {
+        const path = pathOf.get(id);
+        if (path !== undefined) paths.add(path);
+      }
+      if (!paths.size) continue;
+      const may = new Set((await this.d.shelf.whose(key, [...paths]).catch(() => null))?.mayChange ?? []);
+      for (const id of ids) {
+        const path = pathOf.get(id);
+        if (path !== undefined && may.has(path)) counted.add(id);
+      }
+    }
+    return counted;
+  }
+
+  /** Which of the other devices' runs known here their clearing hides (countedOf), weighed again now. */
+  private async weigh(): Promise<void> {
+    if (!this.hiders().size) {
+      this.counted = new Set();
+      return;
+    }
+    const pathOf = new Map<string, string>();
+    for (const d of this.devices.values()) for (const list of d.runs.values()) for (const r of list) pathOf.set(r.id, r.path);
+    for (const l of this.live.values()) for (const r of [...l.runs.values(), ...l.pending.values()]) pathOf.set(r.id, r.path);
+    this.counted = await this.countedOf(pathOf);
+  }
+
+  /** Each device's person's name (by its key), as the workspace's records know the device: who its runs are shown as by (0978). */
+  private async people(keys: Iterable<string>): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    for (const key of keys) if (!out.has(key)) out.set(key, (await this.d.shelf.whose(key).catch(() => null))?.name || null);
+    return out;
   }
 
   /** Tell people with documents open which runs of other devices came and went since `before`; returns those that came. */
   private async tell(before: Map<string, Map<string, Shown>>): Promise<RunRecord[]> {
+    await this.weigh();
     const after = this.visible();
     const all: RunRecord[] = [];
     for (const path of new Set([...before.keys(), ...after.keys()])) {
@@ -539,12 +613,12 @@ export class SharedOutputs {
   // ---------------------------------------------------------------------------
   // Showing and clearing
 
-  /** Runs of other devices cleared anywhere: here, or by any device whose outputs this one has. */
+  /** Runs other devices cleared whose clearing counts (weigh): by a device whose person may change their documents. */
+  private counted = new Set<string>();
+
+  /** Runs of other devices cleared by any device whose outputs this one has, where its clearing counts (0978). */
   private hiddenByOthers(): Set<string> {
-    const all = new Set<string>();
-    for (const d of this.devices.values()) for (const id of d.hidden) all.add(id);
-    for (const l of this.live.values()) for (const id of l.hidden) all.add(id);
-    return all;
+    return new Set(this.counted);
   }
 
   private ownHiddenNow: Set<string> = new Set();
@@ -593,6 +667,7 @@ export class SharedOutputs {
       }
     }
     const blobs = await this.d.shelf.read([...wanted]);
+    const people = await this.people(shown.map((s) => s.key));
     return shown.map(({ run, key }) => {
       const outputs = run.outputs.map((o): ChunkOutput => {
         if (o.type !== 'image' || !('blob' in o)) return o;
@@ -601,7 +676,8 @@ export class SharedOutputs {
         const bytes = b ? blobs.get(b) : undefined;
         return { ...image, data: bytes ? base64(bytes) : '' };
       });
-      return { ...run, outputs, device: names.get(key) ?? key.slice(0, 8) };
+      const device = names.get(key) ?? key.slice(0, 8);
+      return { ...run, outputs, device, by: byOf(run, people.get(key), device) };
     });
   }
 
@@ -661,6 +737,12 @@ export function liveRun(run: RunRecord): LiveFrame | null {
   bytes += Buffer.byteLength(JSON.stringify(meta));
   return bytes > MAX_LIVE_BYTES ? null : { meta, data };
 }
+
+/**
+ * Who a run of another device is shown as by (0978): its device's person, as the workspace's records know the device,
+ * not the name it published; the device's name where it is no one's known (a server's). Its colour as published.
+ */
+const byOf = (run: RunRecord, person: string | null | undefined, device: string): RunRecord['by'] => ({ name: person || device, color: run.by.color });
 
 const sha1 = (s: string) => createHash('sha1').update(s).digest('hex');
 const base64 = (b: Uint8Array) => Buffer.from(b.buffer, b.byteOffset, b.byteLength).toString('base64');

@@ -1,0 +1,80 @@
+{
+  "catalogue": 1,
+  "serial": 1,
+  "issued": "2026-12-20T13:21:51.403Z",
+  "expires": "2027-01-19T13:21:51.403Z",
+  "components": [
+    {
+      "id": "khaani",
+      "label": "Kuraa Khaani",
+      "description": "A research method: observations, memos, reading responses and concept maps, with a dashboard of next steps.",
+      "author": {
+        "name": "Kuraa",
+        "url": "https://github.com/theopen-institute/kuraa"
+      },
+      "versions": [
+        {
+          "version": "0.1.1",
+          "manifest": {
+            "id": "khaani",
+            "label": "Kuraa Khaani",
+            "description": "A research method: observations, memos, reading responses and concept maps, with a dashboard of next steps.",
+            "scope": "workspace",
+            "category": "research",
+            "host": "./dist/host.js",
+            "page": "./dist/client.js",
+            "runtimes": [
+              "node",
+              "bare"
+            ],
+            "brings": {
+              "features": [
+                "khaani"
+              ]
+            },
+            "requires": {
+              "kuraa.host": "6.3",
+              "kuraa.page": "6.0",
+              "kuraa.page.files": "1.0",
+              "kuraa.page.window": "1.0",
+              "shell.menus": "2.2",
+              "shell.settings": "1.0",
+              "shell.tabs": "2.0"
+            },
+            "uses": {
+              "kuraa.commit-line": "1.0",
+              "kuraa.file-marks": "1.0",
+              "coding.codebook": "1.3",
+              "coding.scopes": "1.0",
+              "coding.links": "1.0",
+              "editor.underTitle": "1.0",
+              "shapes.definitions": "1.1",
+              "shapes.workspace": "1.1",
+              "shapes.set-aside": "1.0",
+              "library.references": "1.0",
+              "graph.groups": "1.0",
+              "kuraa.workspace-index": "1.0",
+              "kuraa.format": "4.5"
+            },
+            "may": [
+              "workspace.edit",
+              "workspace.header",
+              "workspace.create",
+              "workspace.move",
+              "workspace.delete",
+              "notify"
+            ]
+          },
+          "package": "@kuraa-writer/khaani",
+          "writes": [],
+          "archive": {
+            "url": "https://theopen-institute.github.io/kuraa/components/khaani/khaani-0.1.1.zip",
+            "size": 269871,
+            "sha256": "dd0d87505c922e63515194657e0bf9a1b64353dd152483f9c48242dbe95e1e89"
+          },
+          "withdrawn": false
+        }
+      ]
+    }
+  ]
+}

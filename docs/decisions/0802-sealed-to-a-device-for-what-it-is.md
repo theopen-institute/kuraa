@@ -6,7 +6,7 @@ changes: [0755, 0743]
 # 0802 · Sealed to a device for what it is, and to whom
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md) and [0871](0871-nothing-sealed-to-a-box-key.md).
+> Changed by [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md) and [0968](0968-the-keys-boundary-closed.md).
 <!-- /made -->
 
 > The architecture review of 15 December ([0792](0792-what-the-architecture-review-of-15-december-found.md), F2):

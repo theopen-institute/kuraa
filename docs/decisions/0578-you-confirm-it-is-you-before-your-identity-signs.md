@@ -5,7 +5,7 @@ area: people
 # 0578 · You confirm it is you before your identity signs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0743](0743-the-keys-in-a-signer-of-their-own.md).
+> Changed by [0743](0743-the-keys-in-a-signer-of-their-own.md) and [0968](0968-the-keys-boundary-closed.md).
 <!-- /made -->
 
 Builds what [0454](0454-one-place-holds-your-identity.md) decided and its step 4 left (*"Touch ID asked for when the

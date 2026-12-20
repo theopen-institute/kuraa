@@ -5,6 +5,10 @@ changes: [0638, 0699, 0722]
 ---
 # 0947 · A server's settings saved as they are changed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0950](0950-a-newer-server-said-and-taken-from-the-app.md).
+<!-- /made -->
+
 > Changes [0638](0638-a-servers-settings-from-the-app.md) (its settings saved together, by Save and Revert),
 > [0699](0699-what-a-server-sets-for-its-people.md) (what it sets for its people, by a Save of its own) and
 > [0722](0722-settings-in-parts-under-headings.md) (Save beneath the settings' cards, at the window's foot while there

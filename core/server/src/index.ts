@@ -27,7 +27,7 @@ import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests,
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
-import { Paired } from './paired.js';
+import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
 import { SettingsKept } from './settingsKept.js';
 import { GivenWorkspaces } from './given.js';
@@ -35,6 +35,7 @@ import { ForPeople } from './forPeople.js';
 import { addressOf, HUB_WORKSPACES, SERVER_OWN, type CoreInput, type CoreInputOptional, type CoreReply, type CoreRoute, type HeldWorkspace, type HeldWorkspaceStatus, type JoinStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
+export type { ServerReleases } from './paired.js';
 export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
 export { Web } from './web.js';
 export { ReportInbox, REPORTS_KEPT_DAYS, type ReportKept } from './reports.js';
@@ -114,6 +115,8 @@ export interface ServerOptions {
   settings?: { fixed: SettingKey[]; applied: ServerSettings; released: boolean; restart?: () => void };
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
+  /** Its releases (0950), where it runs an installed one: a newer one said to its owner and admins, taken by its owner. */
+  releases?: ServerReleases;
   updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
@@ -363,6 +366,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       void meeting?.refresh().catch(() => undefined);
     },
     settings,
+    ...(o.releases ? { releases: o.releases } : {}),
     accounts: () => accounts,
     given: () => given,
     forPeople: () => forPeople,
@@ -380,6 +384,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       service: !!o.settings?.restart,
       disk: await statfs(data).then((f) => ({ free: f.bavail * f.bsize, total: f.blocks * f.bsize }), () => null),
       workspaces: await part.status(),
+      newer: o.releases?.newer() ?? null,
+      placed: o.releases?.placed() ?? null,
+      canUpdate: !!o.releases && !o.releases.cannot(),
     }),
     // Its folder too (0783): a server holds its copies alone, and a folder left would be taken up again at its next
     // start as a join cut short.

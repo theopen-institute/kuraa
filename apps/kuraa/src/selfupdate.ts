@@ -35,6 +35,7 @@ import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatS
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { compareVersions, isVersion, PROTOCOL, readIfThereSync, syncTree, isThereFollowing } from '@kuraa-writer/host';
+import type { ServerReleases } from '@kuraa-writer/server';
 
 /** What a server build knows of itself (dev/scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -644,4 +645,55 @@ export function autoUpdate(o: {
   };
   setTimeout(() => void look(), 3 * 60_000).unref();
   setInterval(() => void look(), EVERY_MS).unref();
+}
+
+// Said in the app, and taken from it -------------------------------------------------
+
+/**
+ * A server's releases as its owner and admins see them in the app (0950), whether or not it updates itself: the latest
+ * looked for a minute after starting and every six hours, said where it is newer than the one it runs and one it would
+ * take (not one that did not start here, nor one already put in place); and the latest put in place when its owner asks,
+ * for the app to restart it to. Null where it is not installed, or built without a place to look.
+ */
+export function watchReleases(o: {
+  here: string;
+  build: ServerBuild;
+  log(m: string): void;
+  /** Where the latest release is found (tests); default: the build's repository. */
+  latest?: () => Promise<Release | null>;
+  /** How its files are fetched (tests); default: downloaded. */
+  fetch?: (url: string, max: number) => Promise<Buffer>;
+  /** When it first looks (tests); default a minute after starting. */
+  firstMs?: number;
+}): ServerReleases | null {
+  const root = installedRoot(o.here);
+  const repo = o.build.repo;
+  if (!root || !repo) return null;
+  const find = o.latest ?? (() => latestRelease(repo));
+  let latest: string | null = null;
+  const look = async () => {
+    try {
+      latest = (await find())?.version ?? null;
+    } catch (e) {
+      o.log(`looking for a newer release: ${(e as Error).message}`);
+    }
+  };
+  setTimeout(() => void look(), o.firstMs ?? 60_000).unref();
+  setInterval(() => void look(), EVERY_MS).unref();
+  const placed = (): string | null => {
+    const v = readMark(root, 'current');
+    return v && isVersion(v) && compareVersions(v, o.build.version) > 0 ? v : null;
+  };
+  return {
+    newer: () => (latest && compareVersions(latest, o.build.version) > 0 && latest !== readMark(root, 'failed') && latest !== placed() ? latest : null),
+    placed,
+    // Built without the release key (0052): any archive matching GitHub's checksum would be taken, as autoUpdate refuses.
+    cannot: () => (o.build.publicKey ? null : 'this server was built without the release key, so an update could not be checked as the release’s: update it where it runs (kuraa update)'),
+    update: async () => {
+      const v = await updateFrom({ root, build: o.build, ...(o.latest ? { latest: o.latest } : {}), ...(o.fetch ? { fetch: o.fetch } : {}) });
+      if (v) latest = v;
+      // Nothing newer, but one put in place before and not yet run (kuraa update by hand): that one, to restart to.
+      return v ?? placed();
+    },
+  };
 }

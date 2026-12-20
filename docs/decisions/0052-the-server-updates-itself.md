@@ -5,7 +5,7 @@ area: servers
 # 0052 · The server, released on its own, updates itself
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md) and [0762](0762-the-command-is-kuraa.md).
+> Changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md), [0762](0762-the-command-is-kuraa.md) and [0950](0950-a-newer-server-said-and-taken-from-the-app.md).
 <!-- /made -->
 
 *Since [0099](0099-servers.md):* the release is one program in two roles, a host (as here) or, with `server`, a headless server; its entry is `packages/server/src/release.ts`. Its names (the archive, `kuraa-host.mjs`, `~/.kuraa/server`, the service) are as here.
@@ -49,5 +49,5 @@ devices speak changes, such a server stops syncing with updated apps until someo
 
 - **Going back** to the version before, if a new one does not start: it is kept, and naming it in
   `current` by hand does it; the server does not yet notice by itself. *Done in [0099](0099-servers.md).*
-- **Saying in the app** that a newer server is available, for servers not run with `--auto-update`.
+- **Saying in the app** that a newer server is available, for servers not run with `--auto-update`. *Done in [0950](0950-a-newer-server-said-and-taken-from-the-app.md).*
 - A service for Windows (run it under whatever restarts it), and a container image.

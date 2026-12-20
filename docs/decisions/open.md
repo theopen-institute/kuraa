@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-350 not decided and 468 left for later, in 379 records.
+350 not decided and 469 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 45
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -2190,7 +2190,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0052-the-server-updates-itself.md#not-done)):
 
-- Saying in the app: that a newer server is available, for servers not run with `--auto-update`.
 - A service for Windows (run it under whatever restarts it), and a container image.
 
 ### [0099](0099-servers.md) Servers: always-on devices with no person
@@ -2368,6 +2367,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A server whose copy was deleted before this was built still keeps the old key, and fails to join again in the same way.
 - A server device (a person's, 0170) keeps device keys the same way, sealed in its store, and is not given `forgetDeviceKey`: whether one taken out by others can come back is not looked at here.
+
+### [0950](0950-a-newer-server-said-and-taken-from-the-app.md) A newer server said, and taken, from the app
+
+*Later* ([Later](0950-a-newer-server-said-and-taken-from-the-app.md#later)):
+
+- Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
+- Release notes beside update available, as the desktop app's update shows them (0143).
 
 ## Components and the core
 

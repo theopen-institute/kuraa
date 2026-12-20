@@ -116,9 +116,17 @@ export interface ServerStatusShown {
   why?: string;
   /** The release it runs, as it last said (none: one that does not say, or never said it to you). */
   release?: string;
+  /** A newer release it could take, as it last said (0950). */
+  newer?: string;
   /** Where it takes reports (0936), as it last said: its web side; none where it takes none. */
   reports?: string;
 }
+
+/**
+ * How long a server is given to download and put a release in place (0950), answering an update: as long as it holds the
+ * connection for it (serverAdd.ts's UPDATE_HELD_MS), and a moment to answer.
+ */
+const UPDATE_MS = 5 * 60_000 + 20_000;
 
 /** Why nothing of your servers is changed here now (0660): this computer waits for the key your other computers seal with. */
 export const KEY_WAITING = 'Your settings key has not reached this computer yet. Try again in a moment.';
@@ -225,6 +233,8 @@ export class YourServers {
   private readonly saidPeople = new Map<string, { at: number; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null }>();
   /** The release each server (by its DHT key) last said it runs, with its people: shown beside its name. */
   private readonly releases = new Map<string, string>();
+  /** A newer release each could take (0950), as it last said with its people: none where it said none. */
+  private readonly newer = new Map<string, string>();
   /** Where each server takes reports (0936), as it last said, by where it is reached. */
   private readonly reportsAt = new Map<string, string>();
   /** The DHT node held between requests (0528), let go of WARM_MS after the last; none once closed. */
@@ -320,6 +330,8 @@ export class YourServers {
       if (a.t === 'people') {
         this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
         if (typeof a.release === 'string' && a.release) this.releases.set(s.at, a.release.slice(0, 40));
+        if (typeof a.newer === 'string' && a.newer) this.newer.set(s.at, a.newer.slice(0, 40));
+        else this.newer.delete(s.at);
         // Where it takes reports (0936), as it said just now: none where it takes none.
         const reports = typeof a.reports === 'string' ? reportsOrigin(a.reports) : null;
         if (reports) this.reportsAt.set(s.at, reports);
@@ -734,8 +746,9 @@ export class YourServers {
     const o = await this.one(serverKey);
     const withRelease = (st: ServerStatusShown): ServerStatusShown => {
       const release = this.releases.get(o.s.at);
+      const newer = this.newer.get(o.s.at);
       const reports = this.reportsAt.get(o.s.at);
-      return { ...st, ...(release ? { release } : {}), ...(reports ? { reports } : {}) };
+      return { ...st, ...(release ? { release } : {}), ...(newer ? { newer } : {}), ...(reports ? { reports } : {}) };
     };
     const h = this.heard.get(o.s.at);
     if (h && Date.now() - h.at < REACHED_MS && !(h.why && /not this server’s owner/.test(h.why))) {
@@ -838,6 +851,21 @@ export class YourServers {
     await this.ask(o.s, o.person, { t: 'restart' });
     // Not reached for a moment: asked afresh, not said as reached a moment ago.
     this.heard.delete(o.s.at);
+  }
+
+  /**
+   * A server updated (0950): the latest release put in place, and restarted to where its service starts it again. Its
+   * owner's. Given as long as a download takes; the release put in place (null: it runs the latest), and whether it
+   * restarts to it now.
+   */
+  async update(serverKey: string): Promise<{ version: string | null; restarting: boolean }> {
+    const o = await this.one(serverKey);
+    const a = await this.ask(o.s, o.person, { t: 'update' }, UPDATE_MS);
+    if (a.t !== 'updated') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    const version = typeof a.version === 'string' ? a.version.slice(0, 40) : null;
+    if (version) this.newer.delete(o.s.at);
+    if (a.restarting) this.heard.delete(o.s.at);
+    return { version, restarting: !!a.restarting };
   }
 
   /** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */

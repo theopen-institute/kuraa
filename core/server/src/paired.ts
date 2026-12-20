@@ -75,6 +75,8 @@ export interface PairedOptions {
   release?: string | null;
   /** Its settings (0638): shown to its owner and admins, changed, tried and restarted by its owner. */
   settings?: ServerSettingsFile;
+  /** Its releases (0950), where it runs one: a newer one said to its owner and admins, taken by its owner. */
+  releases?: ServerReleases;
   /** How it stands (0638): its release, since when it runs, its disk, and each workspace it holds. */
   about?: () => Promise<ServerAbout>;
   /** A workspace's copy let go of (0638), as `server remove` does: the server is still in it until its owner takes it out. */
@@ -92,6 +94,18 @@ export interface PairedOptions {
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
   heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;
   log?: (m: string) => void;
+}
+
+/** A server's releases as the app sees them (0950): where it runs an installed release that knows where to look. */
+export interface ServerReleases {
+  /** The latest release, where newer than the one it runs and one it would take; null: none, or not looked yet. */
+  newer(): string | null;
+  /** A release put in place and not yet run: it runs once the server restarts. */
+  placed(): string | null;
+  /** Why it cannot be updated from the app (built without the release key); null: it can. */
+  cannot(): string | null;
+  /** The latest release put in place, for its next start: its version, or null where it runs the latest. */
+  update(): Promise<string | null>;
 }
 
 /** How long a join is waited for before answering `joining`: what fails at once (a link not for a server) is said. */
@@ -388,7 +402,8 @@ export class Paired {
     if (!role) return { t: 'refused', message: NO_ROLE };
     if (r.t === 'people') {
       const reports = await this.o.reportsAt?.().catch(() => null);
-      return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}), ...(reports ? { reports } : {}) };
+      const newer = this.o.releases?.newer();
+      return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}), ...(newer ? { newer } : {}), ...(reports ? { reports } : {}) };
     }
     // Its settings and how it stands (0638): for its owner and admins alike to see.
     if (r.t === 'settings') return this.o.settings ? { t: 'settings', settings: this.o.settings.shown() } : { t: 'refused', message: NOT_HERE };
@@ -476,9 +491,28 @@ export class Paired {
       await settings.testMail(r.to);
       return { t: 'done' };
     }
+    // Updated (0950): the latest release put in place, then restarted to as below, where a service starts it again; by
+    // hand, said to be restarted where it runs.
+    if (r.t === 'update') {
+      const releases = this.o.releases;
+      if (!releases) return { t: 'refused', message: 'this server runs from the repository: update it with git pull' };
+      const cannot = releases.cannot();
+      if (cannot) return { t: 'refused', message: cannot };
+      const version = await releases.update();
+      this.o.log?.(version ? `settings: ${me.name}, its owner, put kuraa ${version} in place` : `settings: ${me.name}, its owner, looked for an update: it runs the latest`);
+      if (!version || !settings.canRestart) return { t: 'updated', version, restarting: false };
+      this.restartSoon(settings);
+      return { t: 'updated', version, restarting: true };
+    }
     // Restarted: its answer first, then it stops, saving everything, for its service to start it again.
     if (!settings.canRestart) return { t: 'refused', message: 'this server was started by hand: restart it where it runs' };
     this.o.log?.(`settings: ${me.name}, its owner, restarted it`);
+    this.restartSoon(settings);
+    return { t: 'done' };
+  }
+
+  /** Restarted a moment from now: its answer given time to reach the app first. */
+  private restartSoon(settings: ServerSettingsFile): void {
     setTimeout(() => {
       try {
         settings.restart();
@@ -486,7 +520,6 @@ export class Paired {
         this.o.log?.(`settings: could not restart: ${(e as Error).message}`);
       }
     }, RESTART_AFTER_MS);
-    return { t: 'done' };
   }
 
   /** Its routes (0831 R4: a table, as the host's; R10e: from their definitions, SERVER_OWN), under the server's API, the access code checked. */

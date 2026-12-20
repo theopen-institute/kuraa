@@ -72,7 +72,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
-import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
+import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
 import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
@@ -385,6 +385,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
     autoUpdate: updates,
   };
+  const releases = o.released ? watchReleases({ ...o.released, log: say }) : null;
   // eslint-disable-next-line kuraa/read-not-absent -- refused: nothing started
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
@@ -430,6 +431,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     ...(called ? { name: called } : {}),
     version: o.released?.build.version ?? null,
     updates: updates ? 'on' : 'off',
+    // A newer release said to its owner and admins in the app, and taken from there by its owner (0950).
+    ...(releases ? { releases } : {}),
     // Its settings, as the app shows and changes them (0638); where a service starts it again, how it restarts.
     settings: { fixed, applied, released: !!o.released, ...(runsAsService() ? { restart: () => restart() } : {}) },
     ...(web ? { web } : {}),

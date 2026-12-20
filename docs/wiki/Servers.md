@@ -24,8 +24,7 @@ systemctl --user daemon-reload && systemctl --user enable --now kuraa   # as it 
 Its command is `kuraa` (`~/.kuraa/server/kuraa`), and on Linux and macOS installing links `~/.local/bin/kuraa` to it,
 so a shell with that folder on its `PATH` runs it as `kuraa`, as the commands below are written. Ubuntu's and Debian's
 shells take that folder once it is there, at the next login; elsewhere install says the line to add (macOS:
-`export PATH="$HOME/.local/bin:$PATH"` in `~/.zprofile`). A server installed before keeps `kuraa-host` until 0.33 and
-is given `kuraa`, and the link, by its next update
+`export PATH="$HOME/.local/bin:$PATH"` in `~/.zprofile`)
 ([decision 0762](../decisions/0762-the-command-is-kuraa.md)).
 
 The flags after `--` are the server's (`--host`, `--port`, `--workspaces`, as above). For devices on

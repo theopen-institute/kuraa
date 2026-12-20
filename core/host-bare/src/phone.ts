@@ -216,28 +216,27 @@ async function main(): Promise<void> {
   entry = made;
   for (const o of early.splice(0)) heard(o);
   const { device } = made;
-  // Listened for before the host has started (0969), not once it has: an app left in its first seconds was not heard,
-  // so nothing was let go of and the app never told it could be stopped; a hub that starts while the app is away is
-  // suspended as it does (below).
-  let gone = false;
+  // Listened for from before the host has started (0969), not once it has: an app left in its first seconds was not
+  // heard, so nothing was let go of and the app never told it could be stopped. The start is finished first (the app
+  // told only then, so the system leaves it the time), then saved and let go of as ever, unless it is back by then.
+  const starting = device.ensure();
+  // Each time the app comes back: a round under way when it does leaves the host as it is, the app's again.
+  let back = 0;
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.
   bare?.on?.('suspend', () => {
     const started = Date.now();
-    gone = true;
+    const was = back;
     say('to the background: saving');
     // Everyone's signed in (0479), the window's and those beside it.
-    void Promise.all(device.all().map((h) => h.hub.suspend())).then(
+    void starting.then(() => undefined, () => undefined).then(() => (back === was ? Promise.all(device.all().map((h) => h.hub.suspend())) : [])).then(
       () => say(`suspended in ${Date.now() - started} ms`),
       (e: Error) => say(`could not suspend: ${e.message}`),
     ).finally(() => tell({ suspended: true }));
   });
-  // Each time the app comes back: a round under way when it does leaves the host as it is, the app's again.
-  let back = 0;
   bare?.on?.('resume', () => {
     back++;
-    gone = false;
     say('back from the background');
     for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
   });
@@ -270,13 +269,7 @@ async function main(): Promise<void> {
       tell({ round: true, back: back !== was });
     });
   });
-  const started = await device.ensure();
-  if (gone) {
-    say('started with the app in the background: saving, and its devices let go of');
-    await Promise.all(device.all().map((h) => h.hub.suspend().catch((e: Error) => say(`could not suspend: ${e.message}`))));
-    // Back meanwhile: reached again, as coming back does.
-    if (!gone) for (const h of device.all()) void h.hub.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
-  }
+  const started = await starting;
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
   made.bearErrors({ log: say, stop: () => void device.stop() });

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-301 not decided and 427 left for later, in 354 records.
+301 not decided and 428 left for later, in 354 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 40
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 41
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2545,6 +2545,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0969-back-from-the-background-without-a-wait.md#later)):
 
+- A sync with a backup begun by a token given, or by a workspace that opens while the app is away, is not put off; one put off is done on coming back whatever the data budget says.
 - Tried in the Simulator (the app left and brought back, a memory warning, the page's process ended) and on an iPhone.
 - Memory let go of as the app leaves: a voice's model stays loaded, its timer frozen with the host.
 - The render page looked at on coming back, as the app's page is.

@@ -146,6 +146,8 @@ export class Backups {
   private held = false;
   /** What was put off while it was away: a push (a save's), or a whole sync (the clock's); null, nothing. */
   private owed: 'push' | 'sync' | null = null;
+  /** Whether the sync the timer waits for fetches first. */
+  private timerFetches = false;
 
   constructor(private readonly o: BackupsOptions) {}
 
@@ -370,12 +372,15 @@ export class Backups {
 
   /** Every backup synced with a while from now (pushed to alone, unless `fetchFirst`); put off while the app is away. */
   private soon(fetchFirst: boolean): void {
+    // One waiting already that would fetch too still does (what was put off while away, then a save).
+    if (this.timer !== undefined && this.timerFetches) fetchFirst = true;
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.held) {
       this.owed = fetchFirst || this.owed === 'sync' ? 'sync' : 'push';
       return;
     }
+    this.timerFetches = fetchFirst;
     this.timer = setTimeout(() => {
       this.timer = undefined;
       void this.names()
@@ -391,7 +396,7 @@ export class Backups {
    * its time is up. What is under way goes on; a round in the background syncs as it does (syncWithin).
    */
   away(): void {
-    if (this.timer !== undefined) this.owed ??= 'push';
+    if (this.timer !== undefined) this.owed = this.timerFetches || this.owed === 'sync' ? 'sync' : 'push';
     clearTimeout(this.timer);
     this.timer = undefined;
     this.held = true;

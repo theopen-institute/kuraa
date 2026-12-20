@@ -4,6 +4,12 @@ Kuraa is free software under the GNU AGPL, version 3 or later, with a permission
 ([LICENSING.md](../../LICENSING.md), [0707](../decisions/0707-kuraa-under-the-agpl.md)); components are AGPL too, for now.
 What a contribution is agreed to be is in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
+Each copy given out (the desktop app, a server's archive, the iPhone app) carries `LICENSES.txt` in its page's folder,
+served at `/LICENSES.txt`: Kuraa's licence and those of everything the copy is built with, made as it is built
+([0965](../decisions/0965-each-copy-carries-its-licences.md)). After adding a dependency, `node
+dev/scripts/third-party-licences.mjs [--for desktop|server|ios]` says what a copy would list, and any licence not known
+to go with the AGPL (`--check` fails on one).
+
 ## Requirements
 
 - Node 24 or later, and pnpm (`corepack enable pnpm`)

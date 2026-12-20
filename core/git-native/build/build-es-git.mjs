@@ -8,7 +8,8 @@
 //     and native/es-git.<platform>-<arch>.LICENSES.txt: the licences of es-git and of everything built into it
 //     (libgit2, OpenSSL, libssh2, zlib, the Rust crates), from what cargo says the build used
 //   … --target aarch64-apple-ios (and aarch64-apple-ios-sim), then --xcframework
-//     → native/ios/<target>/es-git.framework, then native/es-git.xcframework (needs Xcode)
+//     → native/ios/<target>/es-git.framework, then native/es-git.xcframework (needs Xcode);
+//     and native/es-git.ios-arm64[-simulator].LICENSES.txt, as for a computer's, which the iPhone app carries (0965)
 //
 // Needs Rust (rustup: es-git's rust-toolchain.toml picks the version), corepack (Yarn 4, es-git's), and a C
 // compiler: libgit2 and OpenSSL are built from source, about a minute. The work folder (KURAA_ES_GIT_WORK, else
@@ -267,6 +268,8 @@ if (target?.includes('-apple-ios')) {
   if (host) {
     mkdirSync(join(PKG, 'prebuilds', host), { recursive: true });
     copyFileSync(join(SRC, 'target', target, 'release', 'libes_git.dylib'), join(PKG, 'prebuilds', host, 'kuraa-writer__git-native.bare'));
+    // Its licences, as a computer's build has them (0281): the iPhone app carries them (apps/ios/build.mjs, 0965).
+    writeFileSync(join(NATIVE, `es-git.${host}.LICENSES.txt`), licences(SRC, buildEnv, target));
   }
   run('install_name_tool', ['-id', '@rpath/es-git.framework/es-git', join(fw, 'es-git')]);
   writeFileSync(join(fw, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>

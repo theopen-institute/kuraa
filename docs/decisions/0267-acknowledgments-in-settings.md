@@ -38,5 +38,5 @@ the major open source components of Kuraa."*
 
 ## Not decided here
 
-The full list of every package and its licence text, as a distribution may need to ship. That is a build's job
-(generated from the lockfile and Cargo.lock), and a question of its own.
+- The full list of every package and its licence text, as a distribution may need to ship. That is a build's job
+  (generated from the lockfile and Cargo.lock), and a question of its own. *Done in [0965](0965-each-copy-carries-its-licences.md).*

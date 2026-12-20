@@ -4,7 +4,9 @@
 // Hyperswarm's native parts (and libgit2's, where its release is pinned:
 // core/git-native/build/carry.mjs), in one folder that needs only Node 24
 // and git; then that folder as an archive for each platform it ships on, with
-// only that platform's native parts (0492), and, with the release key, their
+// only that platform's native parts (0492) and, in web/, LICENSES.txt: Kuraa's
+// licence and those of everything that archive is built with (0965:
+// third-party-licences.mjs); and, with the release key, their
 // signatures. (Their checksums are the ones GitHub lists for them.)
 //
 //   node dev/scripts/build-server.mjs       → dist/server/kuraa-server-<version>-<platform>-<arch>.tar.gz
@@ -24,13 +26,16 @@ import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFi
 import { createRequire } from 'node:module';
 import { join, resolve, sep } from 'node:path';
 import process from 'node:process';
-import { fetchFonts, fetchPandoc, typstCompiler } from './fetch-render-tools.mjs';
+import { fetchFonts, fetchPandoc, FONTS_TAG, PANDOC, typstCompiler } from './fetch-render-tools.mjs';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from './host-shared.mjs';
 import { carryGitNative } from '../../core/git-native/build/carry.mjs';
 import { BINDING, NATIVE, nativePackageDir } from './native-addons.mjs';
+import { LICENCES_FILE, writeLicences } from './third-party-licences.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const PLATFORMS = ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64'];
+/** The Rust target the signer is built for on each (release.yml's signer job: Linux's static, on musl), to list its crates' licences by. */
+const SIGNER_TARGETS = { 'darwin-arm64': 'aarch64-apple-darwin', 'darwin-x64': 'x86_64-apple-darwin', 'win32-x64': 'x86_64-pc-windows-msvc', 'win32-arm64': 'aarch64-pc-windows-msvc', 'linux-x64': 'x86_64-unknown-linux-musl', 'linux-arm64': 'aarch64-unknown-linux-musl' };
 
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const where = (process.env.KURAA_UPDATES || '').trim();
@@ -165,12 +170,31 @@ const pack = (file, from) => {
   archives.push(archive);
 };
 const one = join(out, '.one');
+/** What the archives' lists of licences hold, said once, and each licence in them not known to go with the AGPL. */
+const licences = { said: undefined, notKnown: new Set() };
 for (const p of PLATFORMS) {
   rmSync(one, { recursive: true, force: true });
   mkdirSync(one);
   cpSync(dir, join(one, name), { recursive: true, filter: (f) => !f.startsWith(join(dir, 'native') + sep) || f.startsWith(join(dir, 'native', p)) });
+  // Kuraa's licence and those of everything this archive is built with (0965), in the page's folder, where the server
+  // serves it with the page: the packages from npm, the crates the signer links for this platform (where one is
+  // carried), and what the archive carries as others built it.
+  const made = writeLicences(join(one, name, 'web', LICENCES_FILE), {
+    for: 'server',
+    platform: p.replace(/^darwin-/, 'mac-').replace(/^win32-/, 'windows-'),
+    triple: signers ? SIGNER_TARGETS[p] : undefined,
+    carried: [
+      { name: 'libgit2, through es-git', licence: 'GPL-2.0 with its linking exception, and others', url: 'https://libgit2.org', about: 'The server’s git: es-git (toss/es-git, MIT) with Kuraa’s additions, with libgit2, OpenSSL, libssh2, zlib and the Rust crates built into it (0281).', where: `native/${p}/es-git.LICENSES.txt` },
+      { name: `pandoc ${PANDOC.version}`, licence: 'GPL-2.0-or-later', url: 'https://pandoc.org', about: `Renders documents: its WebAssembly build, as its makers built it. Its source: https://github.com/jgm/pandoc, at the tag ${PANDOC.version}.`, where: 'render/pandoc/COPYING.md and COPYRIGHT' },
+      { name: `The fonts Typst comes with (typst-assets ${FONTS_TAG})`, url: 'https://github.com/typst/typst-assets', about: 'DejaVu Sans Mono, Libertinus Serif and New Computer Modern, in render/typst-fonts/: each under its own licence (Bitstream Vera’s, the SIL Open Font License, the GUST Font License), which its files carry.' },
+    ],
+  });
+  licences.said ??= `web/${LICENCES_FILE} in each archive: Kuraa's licence and those of ${made.npm} packages from npm${signers ? ` and the Rust crates its signer links (${made.crates} for ${p})` : ''}`;
+  for (const line of made.notKnown) licences.notKnown.add(line);
   pack(`${name}-${p.replace(/^darwin-/, 'mac-').replace(/^win32-/, 'windows-')}.tar.gz`, one);
 }
 rmSync(one, { recursive: true, force: true });
+process.stdout.write(`server: ${licences.said}\n`);
+for (const line of licences.notKnown) process.stdout.write(`server: a licence not known to go with the AGPL: ${line}\n`);
 for (const a of archives) process.stdout.write(`server: ${a}${key ? ' (signed)' : ''}\n`);
 process.stdout.write(`server: ${key ? 'signed' : given ? 'not signed yet: to be signed with the key SERVER_PUBLIC_KEY names' : 'not signed: no SERVER_SIGNING_KEY'}${gh ? `, updating from ${gh[1]}` : ', not updating itself (no KURAA_UPDATES)'}\n`);

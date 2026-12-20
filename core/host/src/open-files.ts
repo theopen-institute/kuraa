@@ -46,6 +46,9 @@ const RUNS = new Set([
   'exe', 'com', 'bat', 'cmd', 'ps1', 'psm1', 'vbs', 'vbe', 'js', 'jse', 'wsf', 'wsh', 'hta', 'msi', 'msp', 'mst',
   'scr', 'pif', 'reg', 'cpl', 'inf', 'lnk', 'url', 'appref-ms', 'application', 'gadget', 'msc', 'sct', 'ws',
   'library-ms', 'settingcontent-ms', 'diagcab', 'appx', 'appxbundle', 'msix', 'msixbundle', 'chm', 'iqy', 'slk',
+  // Run by a handler installed beside (Python's launcher, Java, PowerShell, Excel, the shell): security audit of
+  // 2026-12-20, F-5.
+  'pyz', 'pyzw', 'pyc', 'jnlp', 'scf', 'wsc', 'xbap', 'ps1xml', 'psc1', 'xll',
   // Linux, and scripts anywhere
   'desktop', 'sh', 'bash', 'zsh', 'csh', 'ksh', 'fish', 'run', 'bin', 'appimage', 'deb', 'rpm', 'py', 'pyw', 'pl',
   'rb', 'php', 'lua', 'tcl', 'xpi', 'crx', 'apk', 'ipa',

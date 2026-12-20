@@ -96,6 +96,9 @@ try {
     }
     const roles = (m: Map<string, string>) => [...m].map(([w, role]) => `${name(w)} ${role}`).join(', ') || 'no one';
     console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting\n  in: ${roles(now.members)}`);
+    // The handovers on record (0979): an identity's own act, or a device's key's alone, as made before.
+    const handovers = (raw as { kind?: string; op?: { t?: string; personKey?: string } }[]).filter((v) => v.kind === 'policy' && v.op?.t === 'owner');
+    if (handovers.length) console.log(`  handovers: ${handovers.length}, ${handovers.filter((v) => !v.op!.personKey).length} by a device's key alone`);
     if (now.passedOver.size) console.log(`  passed over: ${[...now.passedOver].map(([why, n]) => `${n} ${why}`).join(', ')}`);
     if (!there) continue;
     let was: Reading;

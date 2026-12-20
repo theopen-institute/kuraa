@@ -166,6 +166,14 @@ export const keyNameText = (key: string, person: string, name: string, server = 
 export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key);
 
 /**
+ * What the owner's identity signs to hand a workspace on (0979): the workspace and the genesis it is pinned to, to whom
+ * (their identity's ID; `l:` and a link's ID, whoever joins by that link for one person), which handover of the
+ * workspace's it is (1 the first), and the signing key of the device making the operation. Its own act, as a key's
+ * revocation is: a device's key alone hands nothing on.
+ */
+export const handoverText = (workspace: string, genesis: string, to: string, n: number, signer: string) => signedText('kuraa-handover', workspace, genesis, to, n, signer);
+
+/**
  * What a computer's signing key signs to say its box key (X25519, hex) is where to seal to it (0454), and a browser's
  * present key, its own (0583).
  */

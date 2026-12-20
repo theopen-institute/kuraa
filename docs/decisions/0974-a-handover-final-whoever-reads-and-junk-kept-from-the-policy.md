@@ -5,6 +5,10 @@ changes: [0903, 0916, 0942, 0945, 0659]
 ---
 # 0974 · A handover final whoever reads, and junk kept from the policy's records
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0979](0979-a-handover-the-identitys-own-act.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings P-1 to P-4 of the
 policy's area. The owner chose P-2's rule the same day, for the next release. Built.**
 
@@ -138,6 +142,8 @@ else's it waits. *Built.*
   revocation is, and not by a device's key alone. A stolen device could then hand nothing over, and the rule could
   put a handover above a later revocation of the key that made it: the limit above would close, and with it the
   giver's way back by revoking. Not built: it changes how a handover is made, and what devices of protocol 33 read.
+  *Settled by [0979](0979-a-handover-the-identitys-own-act.md): built so; a handover by a device's key alone read as
+  here until 0.37.*
 
 - **A giver who hands the workspace over on two branches** (to Bo on one, and on a branch of their own to someone
   else, an accomplice or an identity of their own making): the two branches are alike in the records, and no rule over

@@ -8,11 +8,16 @@
  * nothing else signed for that approval. Removing a device (its key, its name as the app knows it, whether it may be in
  * someone else's hands); adding one (its key and name, and its box key where it names one: its statement as a device);
  * a new name (said with the asking device's own statement, signed anew under it); a passkey of the account's removed;
- * whether a passcode mailed to the account's address may add a passkey.
+ * whether a passcode mailed to the account's address may add a passkey; a workspace handed on (0979).
  */
 export type AccountAct =
   | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
   | { kind: 'vouch'; key: string; name: string; box?: string }
   | { kind: 'name'; name: string; key: string; box?: string }
   | { kind: 'passkey-remove'; id: string; label: string }
-  | { kind: 'email-passkeys'; on: boolean };
+  | { kind: 'email-passkeys'; on: boolean }
+  /**
+   * A workspace handed on (0979): what the identity signs (handoverText: the workspace, its genesis, to whom, which
+   * handover, the signing key making it), and whom it is to by their name, as the page says it.
+   */
+  | { kind: 'owner'; workspace: string; genesis: string; to: string; n: number; signer: string; name: string };

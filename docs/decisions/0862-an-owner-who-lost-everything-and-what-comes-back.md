@@ -6,7 +6,7 @@ changes: [0738, 0753, 0806, 0744]
 # 0862 · An owner who lost everything, and what comes back
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0919](0919-the-reactions-in-one-place.md) and [0924](0924-every-health-line-said-plainly.md).
+> Changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md) and [0979](0979-a-handover-the-identitys-own-act.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-17); built.** Asked which open items matter most, then to weigh ways to settle

@@ -7,12 +7,21 @@ import crypto from 'hypercore-crypto';
 import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
-import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { ORDERED_KINDS, judgeFor, policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';
 import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { evaluate, joinOp, newSpace } from './policyOf.js';
+
+/**
+ * A handover by its giver's identity's own act (0979): to `who` (or, with `link`, whoever joins by it), the `n`th of the
+ * workspace's, signed by `by`'s identity key for the operation `d`'s signing key makes.
+ */
+const handedBy = (genesis: string, by: Person, who: Person, d: Device, n = 1, link?: string): PolicyOp => ({
+  t: 'owner', who: who.id, n, ...(link ? { link } : {}), personKey: hex(by.key),
+  given: sign(handoverMessage(WS, genesis, { who: who.id, ...(link ? { link } : {}) }, n, hex(d.signing)), by.key, 'identity'),
+});
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -370,10 +379,33 @@ describe('a handover is final, whoever reads (0974)', () => {
     expect(r.chain).toHaveLength(3);
   });
 
-  // Its mirror, not closed (0974, What is decided): a giver who revokes the key that made their handover, and forks from
-  // before it, has records like the owner above; a device that kept no handover reads the giver as owner, as before
-  // 0974. A device that followed the handover stays with it.
-  it('a giver who revokes the key that handed over, and forks from before it: read as owner by a device that kept no handover', () => {
+  // Its mirror (0974 left it open; closed by 0979): a giver who revokes the key that made their handover, and forks from
+  // before it. The handover is their identity's own act, which no revocation of a device's key undoes: a device that
+  // kept no handover reads the new owner too.
+  it('a giver who revokes the key that handed over, and forks from before it: the new owner, whoever reads', () => {
+    const w = workspace();
+    const phone = device();
+    const bo = person();
+    const bos = device();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    const grant = w.op(member(bo), w.laptop);
+    const first = w.settle(w.laptop)!;
+    const handover = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), bos);
+    w.settle(bos);
+    // Ada's identity revokes the laptop's key, passed on by her phone; the phone writes on from before the handover.
+    w.records.push(revocation(w, w.laptop.signing, phone, [grant.id]));
+    const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, phone, [grant.id]);
+    chainOf(w, first.subject, [out], phone);
+    expect(newcomer(w)().owner).toBe(bo.id);
+    expect(newcomer(w)().role(bo.id)).toBe('admin');
+    expect(newcomer(w, handover.id)().owner).toBe(bo.id);
+  });
+
+  // TRANSITION(0979, until 0.37): the same with a handover by a device's key alone, as made before 0979: read as 0974
+  // read it (the records are a stolen device's, revoked), the giver owner to a device that kept no handover.
+  it('a handover made before 0979, by a device’s key alone: the giver revoking that key and forking is read as 0974 had it', () => {
     const w = workspace();
     const phone = device();
     const bo = person();
@@ -385,7 +417,6 @@ describe('a handover is final, whoever reads (0974)', () => {
     w.settle(w.laptop);
     w.op(member(person()), bos);
     w.settle(bos);
-    // Ada's identity revokes the laptop's key, passed on by her phone; the phone writes on from before the handover.
     w.records.push(revocation(w, w.laptop.signing, phone, [grant.id]));
     const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, phone, [grant.id]);
     chainOf(w, first.subject, [out], phone);
@@ -407,6 +438,114 @@ describe('a handover is final, whoever reads (0974)', () => {
     chainOf(w, chainOf(w, first.subject, [made, given], w.laptop), more, eves);
     expect(newcomer(w, handover.id)().owner).toBe(bo.id);
     expect(newcomer(w)().owner).toBe(eve.id);
+  });
+});
+
+// A handover the giver's identity's own act (0979), as a key's revocation is: a device's key alone hands nothing on that
+// a later revocation of it could not undo, and the identity's word is for one handover, of one workspace, by one key.
+describe('a handover by the identity’s own act (0979)', () => {
+  /** Ada's workspace with Bo in, settled; her phone a device of hers too. */
+  function withBo() {
+    const w = workspace();
+    const phone = device();
+    const bo = person();
+    const bos = device();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    const grant = w.op(member(bo), w.laptop);
+    const first = w.settle(w.laptop)!;
+    return { w, phone, bo, bos, grant, first };
+  }
+
+  it('counts, and is final: a revocation of the laptop’s key after it, as having seen none of it, undoes nothing', () => {
+    const { w, phone, bo, grant } = withBo();
+    const handover = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+    w.settle(w.laptop);
+    expect(w.policy().owner).toBe(bo.id);
+    expect(w.read().final).toEqual([handover.id]);
+    w.records.push(revocation(w, w.laptop.signing, phone, [grant.id]));
+    expect(w.policy().owner).toBe(bo.id);
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
+  });
+
+  it('only by the giver’s identity’s key now, for this workspace’s genesis, the next handover and the key making it', () => {
+    const { w, bo, bos } = withBo();
+    const mal = person();
+    // Signed by another identity's key (Bo's, whom it would make owner), naming it as the giver's.
+    const notHers = w.op(handedBy(w.genesis.id, bo, bo, w.laptop), w.laptop);
+    // Her word, for a second handover where none has been; for another genesis; for another device's key.
+    const notNext = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop, 2), w.laptop);
+    const otherGenesis = w.op(handedBy('ee'.repeat(32), w.ada, bo, w.laptop), w.laptop);
+    const otherKey = w.op(handedBy(w.genesis.id, w.ada, bo, bos), w.laptop);
+    // Someone else's identity's word for a handover of Ada's workspace to them, made by their own device: not the owner's.
+    const theirs = makeOp(WS, handedBy(w.genesis.id, mal, mal, bos), [w.tip()], bos.signing);
+    w.records.push(record(theirs, bos));
+    w.settle(w.laptop);
+    const p = w.policy();
+    expect(p.owner).toBe(w.ada.id);
+    for (const e of [notHers, notNext, otherGenesis, otherKey, theirs]) expect(p.counted.has(e.id)).toBe(false);
+    expect(w.read().final).toEqual([]);
+  });
+
+  it('is said once: Ada’s word for her first handover, made again after Bo hands it back, counts for nothing', () => {
+    const { w, bo, bos } = withBo();
+    const word = handedBy(w.genesis.id, w.ada, bo, w.laptop);
+    w.op(word, w.laptop);
+    w.settle(w.laptop);
+    w.op(handedBy(w.genesis.id, bo, w.ada, bos, 2), bos);
+    w.settle(bos);
+    expect(w.policy().owner).toBe(w.ada.id);
+    // Her laptop (stolen, say) makes the first again, after what it holds: the third handover would be the next.
+    const again = w.op(word, w.laptop);
+    w.settle(w.laptop);
+    expect(w.policy().owner).toBe(w.ada.id);
+    expect(w.policy().counted.has(again.id)).toBe(false);
+  });
+
+  // A stolen device of the owner's, not yet revoked, its holder with an app made to sign a handover by its key alone, as
+  // before 0979 (read until 0.37): on a branch of its own beside one making a handover by the identity's act final, it
+  // is no reason for that branch to lose.
+  it('a handover by a device’s key alone is no reason for a branch making one by the identity’s act final to lose', () => {
+    const { w, phone, bo, bos, grant, first } = withBo();
+    const mal = person();
+    w.records.push(...who(mal, device()));
+    w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+    w.settle(w.laptop);
+    w.op(member(person()), bos);
+    w.settle(bos);
+    // From before Ada's handover: Mal let in, and the workspace handed to them, by the phone's key alone; longer.
+    const malIn = w.op(member(mal), phone, [grant.id]);
+    const taken = w.op({ t: 'owner', who: mal.id }, phone, [malIn.id]);
+    const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, phone, [taken.id]));
+    let previous = first.subject;
+    for (const e of [malIn, taken, ...more]) {
+      const c = checkpoint({ previous, placed: [`p:${e.id}`] }, phone);
+      w.records.push(c);
+      previous = c.subject;
+    }
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
+  });
+
+  // A claim handed back by its link (0862): the owner's word, given as the link was made, to whoever joins by it.
+  it('by a link for one person: to whom its join let in, and no one else', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    const eve = person();
+    w.records.push(...who(bo, bos), ...who(eve, device()));
+    w.op(member(eve), w.laptop);
+    const link = '0123456789abcdef';
+    w.op({ t: 'admit', link, key: hex(bos.signing) }, w.laptop);
+    w.op(joinOp(WS, w.genesis.id, { signer: hex(bos.signing), granter: w.laptop.signing, link, role: 'member', once: true, issuer: hex(w.laptop.device) }), bos);
+    w.settle(w.laptop);
+    expect(w.policy().role(bo.id)).toBe('member');
+    // To Eve, by the link's word: she did not join by it.
+    const toEve = w.op(handedBy(w.genesis.id, w.ada, eve, w.laptop, 1, link), w.laptop);
+    w.settle(w.laptop);
+    expect(w.policy().counted.has(toEve.id)).toBe(false);
+    const toBo = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop, 1, link), w.laptop);
+    w.settle(w.laptop);
+    expect(w.policy().owner).toBe(bo.id);
+    expect(w.read().final).toEqual([toBo.id]);
   });
 });
 

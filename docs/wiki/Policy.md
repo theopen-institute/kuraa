@@ -140,9 +140,9 @@ names the signing key it is said with and carries that key's signature
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
   followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
-  so a former owner's chain from before it, however long, is no chain there. The cost: a handover made on a stolen
-  device of the owner's is final too once a checkpoint places it, and is mended only by claiming the workspace
-  again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
+  so a former owner's chain from before it, however long, is no chain there. The cost, while a handover by a device's
+  key alone is still read (until 0.37, below): one made on a stolen device of the owner's is final too once a
+  checkpoint places it, and is mended only by claiming the workspace again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
   devices place a handover whose key its own person has revoked only together with that revocation, and wait where
   they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
   chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
@@ -151,10 +151,13 @@ names the signing key it is said with and carries that key's signature
   two branches, one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them
-  apart, and a device that followed neither reads the longer. Nor does a handover made by a key its own person has
-  revoked since (or placed by a revoked key's checkpoint) count for this: a stolen device's holder writing a branch
-  from before its revocation takes nothing, and so a giver who revokes the key that made their handover and forks
-  from before it is read as owner by a device that followed no handover, as before.
+  apart, and a device that followed neither reads the longer. A handover is the giver's identity's own act
+  ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
+  revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key; so a
+  stolen device hands nothing on, and no revocation of a device's key undoes a handover: a giver who revokes the key
+  that made it and forks from before it loses too. A handover by a device's key alone, as made before, is read until
+  0.37 as 0974 read it: not counting for this where its key, or the checkpoint placing it, is a revoked key's, nor
+  against a branch making one by an identity's act final.
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

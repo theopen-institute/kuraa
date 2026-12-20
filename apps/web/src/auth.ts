@@ -359,6 +359,7 @@ function actSaid(act: NonNullable<AskShown['act']>): string {
   if (act.kind === 'revoke') return `remove ${act.name ? `“${act.name}”` : 'a device'} from your devices${act.lost ? ', as lost or stolen' : ''}`;
   if (act.kind === 'vouch') return `add “${act.name}” to your devices`;
   if (act.kind === 'passkey-remove') return `stop “${act.label}” signing you in`;
+  if (act.kind === 'owner') return `make “${act.name}” the owner of a workspace`;
   if (act.kind === 'email-passkeys') return act.on ? 'let a code mailed to you sign in a new computer: whoever reads that mail could then act as you' : 'stop codes mailed to you signing in new computers';
   return `call you “${act.name}” in your workspaces`;
 }

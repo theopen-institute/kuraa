@@ -40,7 +40,7 @@ import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../base/keys.js';
-import { createPerson, personFile, readPerson, recoveryLine, recoverySaved, recoveryState, revokeKey, signingFile, signingKey } from './person.js';
+import { createPerson, handoverWord, identityAct, personFile, readPerson, recoveryLine, recoverySaved, recoveryState, revokeKey, signingFile, signingKey } from './person.js';
 import { PersonKeys } from './personKeys.js';
 import { recoverIdentity } from '../recovery.js';
 import { boxKeys } from '../boxKey.js';
@@ -274,7 +274,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (!arg) throw new Error('Usage: kuraa owner <person>');
       const { git, id } = await identityAt(values.dir!);
       const { key } = await asPerson(git, id, false);
-      await id.adminOp({ t: 'owner', who: await personNamed(id, arg) }, key);
+      // By your identity's own act (0979), as a key's revocation is: your presence asked where the key store keeps it.
+      const who = await personNamed(id, arg);
+      await id.handOver(who, key, (ask) => identityAct(`make ${arg} the owner of this workspace`, () => handoverWord(ask), { t: 'owner', name: arg, to: ask.who }));
       return say(`${arg} is the workspace's owner now; you stay an admin. Other devices learn of it when they next meet this one.`);
     }
     case 'remove-person': {

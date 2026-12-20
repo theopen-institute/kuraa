@@ -122,6 +122,8 @@ export { endChildGroups, runProgram, runProgramSync } from './programs.js';
 // What a server keeping an identity signs with it for a device of its person's (0702), one type for both (0713).
 export type { AccountAct } from '@kuraa-writer/kernel/account';
 export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './peers/records.js';
+/** What an owner's identity signs to hand a workspace on (0979), which a server keeping the identity signs for it. */
+export { handoverText } from '@kuraa-writer/kernel/signed';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';

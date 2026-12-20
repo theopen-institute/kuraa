@@ -14,6 +14,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
+import type { HandoverGiver } from './policyMaking.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
@@ -113,7 +114,7 @@ export class Inviting {
    * as a member, unless it says otherwise), signed by this person's signing key,
    * who must be an admin of that group.
    */
-  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string }): Promise<string> {
+  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string; owner?: string; give?: HandoverGiver }): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const key = await this.ctx.deviceKey();
@@ -146,6 +147,14 @@ export class Inviting {
       const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
       granted = { group, role, genesis, granter: grant.key.publicKey.toString('hex'), linkKey, signature: signHex('device', grant.key, granting) };
     }
+    // A claim handed back by it (0862): the owner's role handed on by the claim's owner's identity's word (0979), given
+    // now, while they are here, to whoever joins by it; their device hands it on as that join counts.
+    let handover: IssuedLink['handover'];
+    if (grant?.owner && granted?.genesis && grant.give) {
+      const n = policy.handovers + 1;
+      const signer = grant.key.publicKey.toString('hex');
+      handover = { n, signer, ...(await grant.give({ workspace: ws.id, genesis: granted.genesis, who: '', link: id, n, signer })) };
+    }
     // Its own topic, not the workspace's secret: whoever holds the link finds the members by it
     // while it lets people in (every member announces it, from the link record), and nothing after.
     const topic = randomBytes(32).toString('hex');
@@ -155,14 +164,14 @@ export class Inviting {
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
-    const handover = (granted ? await this.ctx.handover() : null) ?? undefined;
-    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, handover));
+    const followed = (granted ? await this.ctx.handover() : null) ?? undefined;
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, followed));
     await makeFolderIn(this.ctx.stateDir);
-    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}) }]);
+    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}), ...(handover ? { handover } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
-    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(handover ? { handover } : {}) });
+    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(followed ? { handover: followed } : {}) });
   }
 
   /**

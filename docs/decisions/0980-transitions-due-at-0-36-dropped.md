@@ -3,7 +3,7 @@ status: done
 area: process
 changes: [0736]
 ---
-# 0979 · The transitions due at 0.36, dropped
+# 0980 · The transitions due at 0.36, dropped
 
 > A follow-up to the security audit of 2026-12-20: the code kept for older devices and data whose
 > `TRANSITION(<record>, until <version>)` mark had come due ([0754](0754-transitions-marked-to-go.md)), with 0.35 out

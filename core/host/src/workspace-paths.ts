@@ -4,6 +4,7 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, rea
 import { open, type FileHandle } from 'node:fs/promises';
 import { join, relative, resolve, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
+import { unnameable } from './base/files.js';
 
 /** The host never follows a symbolic link (docs/decisions/0037-host-safety.md). */
 const linkRefused = (path: string) => `${path} is a link to somewhere else. Kuraa does not follow links.`;
@@ -21,7 +22,11 @@ export class WorkspacePaths {
    * to delete or rename the link itself, never what it points to).
    */
   resolve(path: string, o: { link?: 'self' } = {}): string {
-    const clean = path.replace(/\\/g, '/').replace(/^\/+/, '');
+    // A backslash refused, not taken for a slash (0966): a path is a workspace path, '/' between its names, as the page,
+    // git and the watcher (watch.ts) give them; `a\b`, a name a tree may hold on a Mac, is no other file's path. Nor
+    // a control character, which no name the app makes has (unportablePath).
+    if (unnameable(path)) throw new HttpError(400, `${JSON.stringify(path.slice(0, 200))} has a backslash or a control character, which no path in a workspace has`);
+    const clean = path.replace(/^\/+/, '');
     const abs = resolve(this.dir, clean);
     if (abs !== this.dir && !abs.startsWith(this.dir + sep)) throw new HttpError(400, 'Path outside workspace');
     // On Windows a colon names a file's hidden stream (.git::$INDEX_ALLOCATION is .git).

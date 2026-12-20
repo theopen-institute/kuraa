@@ -5,7 +5,7 @@ area: apps
 # 0127 · A Tauri shell
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0135](0135-a-smaller-desktop-download.md), [0288](0288-the-desktop-app-brings-no-git-program.md) and [0296](0296-an-update-catches-up.md).
+> Changed by [0135](0135-a-smaller-desktop-download.md), [0288](0288-the-desktop-app-brings-no-git-program.md), [0296](0296-an-update-catches-up.md) and [0966](0966-names-from-other-devices-taken-one-way.md).
 <!-- /made -->
 
 **Status: released; the Electron app is gone ([0140](0140-the-tauri-app-is-the-desktop-app.md)).**

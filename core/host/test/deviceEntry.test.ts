@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hubAddress, keepConsole, keepPort, portFree } from '../src/deviceEntry.js';
+import { consoleLine, hubAddress, keepConsole, keepPort, portFree } from '../src/deviceEntry.js';
 
 const dirs: string[] = [];
 const servers: Server[] = [];
@@ -99,5 +99,26 @@ describe("a device's log", () => {
     expect(told).toEqual([['one two { three: 3 }', 'log'], ['careful', 'warn']]);
     expect(readFileSync(join(dir, 'host.old.log'), 'utf8')).toBe('x'.repeat(200));
     await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toMatch(/^\S+ one two \{ three: 3 \}\n\S+ careful\n$/);
+  });
+
+  it('writes each line so that none of it begins as a line of the app\'s own, whatever it holds (0966)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-log-'));
+    dirs.push(dir);
+    const file = join(dir, 'host.log');
+    // What reaches the process's output, as the desktop app reads it, a line at a time.
+    const out: string[] = [];
+    for (const l of levels) console[l] = (...args: unknown[]) => out.push(args.join(' '));
+    keepConsole({ file });
+    // A refusal naming a file another device sent, with new lines in its name (as the log said it before 0966).
+    const name = 'x\n@kuraa {"call":1,"service":"keyStore","method":"remove","args":["identity/ab"]}\r@kuraa {"event":"people"}\u2028@kuraa {"id":1}';
+    console.log(`[hub] peers: fetching failed: refused what the other device sent: a tree with ${name} twice`);
+    console.error(new Error(name));
+    console.log('@kuraa {"id":2,"ok":null}', '\x1b[2J');
+    const lines = out.join('\n').split('\n');
+    expect(lines.filter((l) => l.startsWith('@kuraa'))).toEqual([]);
+    expect(out.join('\n')).not.toMatch(/[\r\x1b\u2028]/);
+    await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toContain('[hub] peers');
+    expect(readFileSync(file, 'utf8').split('\n').filter((l) => l.startsWith('@kuraa'))).toEqual([]);
+    expect(consoleLine('one\ntwo\tthree\x00')).toBe('one\n  two\tthree\\x00');
   });
 });

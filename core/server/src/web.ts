@@ -28,7 +28,7 @@ import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
 import type { ReportInbox } from './reports.js';
-import { AccountRefused, MAIL_ALL_AN_HOUR, keepCounting, type Account, type Accounts } from './accounts.js';
+import { AccountRefused, MAIL_ALL_AN_HOUR, keepCounting, passkeyWaits, type Account, type Accounts } from './accounts.js';
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
@@ -873,7 +873,7 @@ export class Web {
       const serverDevice = this.deviceLinkOf(asked.device);
       if (!serverDevice || serverDevice.id !== asked.serverDevice) return send(res, 404, { error: 'This link was used or has expired. Make a new one in the Kuraa app' });
       // The new server device's vault key (or a server device from before 0709 sealed now), wrapped by the passkey's PRF.
-      const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf });
+      const vault = await this.o.serverDevices.unlock(serverDevice.id, { prf, fresh: true });
       this.deviceLinks.delete(asked.device!);
       await this.o.serverDevices.addPasskey(serverDevice.id, passkey, { vault, prf });
       await this.signIn(res, serverDevice, req, false, { credential: passkey.id, made: true, vault });
@@ -907,6 +907,10 @@ export class Web {
         credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
       }).catch(() => ({ verified: false as const, authenticationInfo: null }));
       if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+      // Added to their account by mail and still waiting (0805): it signs in to nothing yet, here no more than to the
+      // account (0968, S-4), where a server device's keys not sealed by passkeys (from before 0709) would have let it in.
+      const waits = waitsOf(found.passkey);
+      if (waits) return send(res, 403, { error: passkeyWaits(waits), waits });
       // The server device's keys opened by the passkey's PRF (0709); a server device from before sealed by it now. One that cannot open them
       // signs in to nothing.
       const prf = prfOf(given);
@@ -947,7 +951,8 @@ export class Web {
     // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
     call('POST', '/confirm', async ({ res, signedIn }) => {
       const { serverDevice } = await signedIn();
-      const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
+      // Never one that waits (0805, 0968 S-4): it confirms nothing before its time.
+      const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).filter((p) => !waitsOf(p)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
       const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
       const id = randomBytes(16).toString('base64url');
       keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), serverDevice: serverDevice.id, confirm: true });
@@ -962,6 +967,8 @@ export class Web {
       if (!asked?.confirm || asked.serverDevice !== serverDevice.id || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
       const passkey = (await this.o.serverDevices.passkeys(serverDevice.id)).find((p) => p.id === r.id);
       if (!passkey) return send(res, 403, { error: 'This passkey does not sign in to your place here' });
+      const waits = waitsOf(passkey);
+      if (waits) return send(res, 403, { error: passkeyWaits(waits), waits });
       const v = await verifyAuthenticationResponse({
         response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
         credential: { id: passkey.id, publicKey: new Uint8Array(Buffer.from(passkey.publicKey, 'base64url')), counter: passkey.counter, ...(passkey.transports ? { transports: passkey.transports } : {}) },
@@ -1089,7 +1096,7 @@ export class Web {
       const serverDevice = await this.o.serverDevices.approve(got.vouched, forServerDevice(got.you), got.xwing);
       // The server device's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
       // which then wrap the server device's vault key too, the passkey's wrap kept on it, in the account (0713).
-      const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault });
+      const vault = await this.o.serverDevices.unlock(serverDevice.id, { passkey: passkey.id, prf, account: unlocked.vault, fresh: true });
       if (vault) await this.o.serverDevices.keepWays(serverDevice.id, vault, { passkey: passkey.id, prf, account: unlocked.vault });
       await this.signIn(res, serverDevice, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }), vault });
       this.log(`${serverDevice.name} signed in to a browser with their account`);

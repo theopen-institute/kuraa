@@ -3,12 +3,11 @@
 // its workspaces a few at a time: 0099, the hub's until 0633), its git's settings in each workspace, and, once a
 // minute, letting go of the copies of workspaces it is out of. The hub keeps what any hub does (opening a workspace,
 // joining one by a link, letting one go) and gives this what it needs of it (ServerHub).
-import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { lstat, mkdir, readdir, readFile, rename, rm, statfs } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join, resolve } from 'node:path';
-import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, serve, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
+import { JOINING_MARK, SENT, dispatch, gitInUse, readWorkspaceName, repositoryAt, runProgram, serve, sharedWorkspace, writeAtomic, type Asked, type HubEntry, type RouteIn, type ServerHub, type ServerRole, isThereFollowing } from '@kuraa-writer/host';
 import { SERVER_OWN, type HeldWorkspace, type HeldWorkspaceStatus, type KeyRetired } from '@kuraa-writer/core-routes';
 import pLimit from 'p-limit';
 
@@ -470,14 +469,11 @@ export class ServerPart implements ServerRole {
   }
 }
 
-/** How much room a folder takes on the disk, in bytes (du); null if it cannot be said. */
+/** How much room a folder takes on the disk, in bytes (du, found by its whole path: 0968); null if it cannot be said. */
 async function folderBytes(dir: string): Promise<number | null> {
-  return new Promise((resolveBytes) => {
-    execFile('du', ['-sk', dir], { timeout: 30_000 }, (err, out) => {
-      const kb = err ? NaN : Number(String(out).split(/\s/)[0]);
-      resolveBytes(Number.isFinite(kb) ? kb * 1024 : null);
-    });
-  });
+  const out = await runProgram('du', ['-sk', dir], { timeout: 30_000 }).then((r) => r.stdout, () => null);
+  const kb = out === null ? NaN : Number(out.split(/\s/)[0]);
+  return Number.isFinite(kb) ? kb * 1024 : null;
 }
 
 /** A length of time, said roughly: `40 min`, `5 h`, `3 days`. */

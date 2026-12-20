@@ -170,7 +170,7 @@ to its owner and its admins, each in a card of its own:
   browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
   accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
   their mail: **who can make an account** (**No one**, **People the owner invites** or **Anyone at an allowed address**;
-  [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
+  [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk; a newer release where one is out (also said on the
@@ -377,7 +377,7 @@ The app and the page say *passkey* nowhere but the browser's own dialog: a passk
 server keeping your identity), the same ones the server's page lists for your browsers there, where one is forgotten
 (never the last), and another added by **Remember another computer…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
-passcode to the address always adds one too (**This computer doesn't know me yet › Email me a code**; [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)): the
+passcode to the address always adds one too (**This computer doesn't know me yet › Email me a code**; [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)): the
 account is its address's, and whoever reads that mail can sign in as them, held back by the wait below where they have
 another computer that remembers them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
@@ -462,7 +462,7 @@ person is handed one bound to their own computer, so it is no use to anyone else
 links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
 out invitations.
 
-**New accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md), [0950](../decisions/0950-who-uses-a-server-from-a-browser.md), [0951](../decisions/0951-accounts-by-who-and-new-accounts.md)): below People with accounts,
+**New accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md), [0950](../decisions/0950-who-uses-a-server-from-a-browser.md), [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)): below People with accounts,
 what each account starts with: whether **their workspaces are kept on this server** too (in effect once it restarts),
 and its components and limits. Where accounts are off, the card is **For people using it from a browser**, its
 components alone. The server's owner sets each component for everyone who uses it from a browser, and for the people whose identity it

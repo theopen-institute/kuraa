@@ -358,7 +358,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const accounts = values.accounts
     ? { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean), byInvitation: !!values['accounts-by-invitation'], keepWorkspaces: !!values['accounts-keep-workspaces'] }
     : kept.accounts ? { smtp: kept.smtp, mailFrom: kept.mailFrom, domains: kept.accountDomains ?? [], byInvitation: !!kept.accountsByInvitation, keepWorkspaces: !!kept.accountsKeepWorkspaces } : null;
-  // TRANSITION(0951, until 0.38): --accounts-email-passkeys taken and said to be gone: a code mailed always adds a passkey now
+  // TRANSITION(0952, until 0.38): --accounts-email-passkeys taken and said to be gone: a code mailed always adds a passkey now
   if (values['accounts-email-passkeys']) say('--accounts-email-passkeys is gone: a code mailed to an account’s address always signs in a new computer now. Take it out of the service’s command line');
   // Where the key the accounts' keys are sealed with is kept (0702): a start's choice, never a setting.
   if (accounts && values['accounts-key-file']) Object.assign(accounts, { keyFile: values['accounts-key-file'] });

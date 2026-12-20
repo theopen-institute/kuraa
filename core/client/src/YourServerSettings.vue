@@ -256,7 +256,7 @@ const PART_OF: Record<keyof YourServerSettingsChange, SettingsPart> = {
   name: 'settings', keepRemovedDays: 'settings', autoUpdate: 'settings', reports: 'settings',
   devicesFor: 'devices', deviceMemory: 'devices',
   accounts: 'accounts', accountDomains: 'accounts', accountsByInvitation: 'accounts',
-  // What each account starts with (0951): in New accounts.
+  // What each account starts with (0952): in New accounts.
   accountsKeepWorkspaces: 'forPeople',
   mailFrom: 'mail', smtp: 'mail',
 };
@@ -265,7 +265,7 @@ const changeIn = (part: SettingsPart) =>
   Object.fromEntries(Object.entries(change.value).filter(([k]) => PART_OF[k as keyof YourServerSettingsChange] === part)) as YourServerSettingsChange;
 /** Accounts cannot be turned on until Mail is set up, as the server would refuse them. */
 const accountsNeedMail = computed(() => !!settings.value && !settings.value.accounts && !(settings.value.smtp && settings.value.mailFrom));
-/** Who can make an account (0951): no one (accounts off), those its owner invites, or anyone at an allowed address. */
+/** Who can make an account (0952): no one (accounts off), those its owner invites, or anyone at an allowed address. */
 type AccountsWho = 'none' | 'invited' | 'addresses';
 const accountsWho = computed<AccountsWho>({
   get: () => (!form.value.accounts ? 'none' : form.value.accountsByInvitation ? 'invited' : 'addresses'),
@@ -634,7 +634,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
             <template v-else>
               <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
-              <!-- Who can make an account (0951), as User Login says who can use it from a browser. -->
+              <!-- Who can make an account (0952), as User Login says who can use it from a browser. -->
               <label class="field">
                 <span>{{ T.accountsWho }}</span>
                 <select v-model="accountsWho" :disabled="locked('accounts')" data-testid="your-server-setting-accounts" @change="commit('accounts')">
@@ -784,7 +784,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       </fieldset>
     </section>
 
-    <!-- New accounts (0951): what each starts with; what it sets for the people using it (0699), on every server device here
+    <!-- New accounts (0952): what each starts with; what it sets for the people using it (0699), on every server device here
          too (0950), and in its accounts' people's apps. Where accounts are off, its components alone. -->
     <section v-if="forPeople" class="settings-part">
       <fieldset class="pref-group">

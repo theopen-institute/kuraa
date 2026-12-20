@@ -6,7 +6,7 @@ changes: [0502]
 # 0642 · People added by a server's owner, and mail whose links open Kuraa filled in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0643](0643-passkeys-not-passwords.md) and [0951](0951-accounts-by-who-and-new-accounts.md).
+> Changed by [0643](0643-passkeys-not-passwords.md) and [0952](0952-accounts-by-who-and-new-accounts.md).
 <!-- /made -->
 
 > Builds on [0611](0611-server-held-identities.md)'s accounts and [0620](0620-a-vault-the-server-cannot-open.md)'s

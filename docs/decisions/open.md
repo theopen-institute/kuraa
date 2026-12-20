@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-352 not decided and 468 left for later, in 381 records.
-351 not decided and 469 left for later, in 381 records.
+352 not decided and 469 left for later, in 382 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -19,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 46
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 47
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -2375,17 +2374,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A flag for who can use it (`--devices-for`), as its other settings have: for later, if an operator asks.
 
-### [0951](0951-accounts-by-who-and-new-accounts.md) Accounts said by who can make one, what each starts with apart, and a new computer always by email
-
-*Not decided* ([Not decided](0951-accounts-by-who-and-new-accounts.md#not-decided)):
-
-- A person's own way to refuse the emailed code, for someone careful: decided against for now, as it was what left people locked out; for later, if one asks.
 ### [0951](0951-a-newer-server-said-and-taken-from-the-app.md) A newer server said, and taken, from the app
 
 *Later* ([Later](0951-a-newer-server-said-and-taken-from-the-app.md#later)):
 
 - Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
 - Release notes beside update available, as the desktop app's update shows them (0143).
+
+### [0952](0952-accounts-by-who-and-new-accounts.md) Accounts said by who can make one, what each starts with apart, and a new computer always by email
+
+*Not decided* ([Not decided](0952-accounts-by-who-and-new-accounts.md#not-decided)):
+
+- A person's own way to refuse the emailed code, for someone careful: decided against for now, as it was what left people locked out; for later, if one asks.
 
 ## Components and the core
 

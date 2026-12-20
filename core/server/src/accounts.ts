@@ -1002,7 +1002,7 @@ export class Accounts {
     const email = this.useProof(proof, byDevice ? 'passkey' : 'sign-in');
     const account = (await this.load())[email];
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
-    // By mail always (0951): an account kept here is its address's; what keeps it safe is the wait below, and the mail.
+    // By mail always (0952): an account kept here is its address's; what keeps it safe is the wait below, and the mail.
     // By the address alone, where it would open the identity (by the server's copy, or an identity in no vault yet) and the
     // account has another passkey to be told of it by (0805): it waits, opening nothing until then. With none, at once: the
     // mail is all there is.
@@ -1043,7 +1043,7 @@ export class Accounts {
         id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true,
         ...(this.stillWaits(p) ? { unlocks: false, waits: p.waits } : { unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) }),
       })),
-      // TRANSITION(0951, until 0.38): said to apps before 0951, which read it: a code mailed always adds one now
+      // TRANSITION(0952, until 0.38): said to apps before 0952, which read it: a code mailed always adds one now
       emailPasskeys: { mine: true, server: true },
       ...(sealed ? { vault: sealed } : {}),
     };
@@ -1430,7 +1430,7 @@ export class Accounts {
       await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but the sessions it signed in not ended: ${e.message}`));
       out = {};
     } else {
-      // TRANSITION(0951, until 0.38): an app before 0951 turning passkeys by mail on or off: taken, changing nothing
+      // TRANSITION(0952, until 0.38): an app before 0952 turning passkeys by mail on or off: taken, changing nothing
       out = {};
     }
     account.changed = this.now();

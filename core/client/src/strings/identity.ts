@@ -592,7 +592,7 @@ export const identityStrings = {
     deviceMemoryAbout: 'The most memory each signed-in person’s work can take',
     noWeb: 'This server has no web side (--web-domain), so no one signs in from a browser.',
     accounts: 'Accounts',
-    /** Who can make an account (0951), as User Login's who can use it from a browser. */
+    /** Who can make an account (0952), as User Login's who can use it from a browser. */
     accountsWho: 'Who can make an account',
     accountsWhoChoices: { none: 'No one', invited: 'People the owner invites', addresses: 'Anyone at an allowed address' },
     accountsNeedMail: 'Set up Mail below first.',
@@ -677,7 +677,7 @@ export const identityStrings = {
     /** What it sets for its people (0699). */
     /** Where accounts are off: the components set for those using it from a browser (0950). */
     forPeople: 'For people using it from a browser',
-    /** What each account starts with (0951). */
+    /** What each account starts with (0952). */
     newAccounts: 'New accounts',
     componentsAlsoBrowser: 'Components also apply to anyone using it from a browser.',
     /** The line the components' list is folded under (0722). */

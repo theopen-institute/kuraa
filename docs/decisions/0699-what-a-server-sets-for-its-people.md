@@ -5,7 +5,7 @@ area: servers
 # 0699 · What a server sets for the people whose identities it keeps
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md) and [0951](0951-accounts-by-who-and-new-accounts.md).
+> Changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md) and [0952](0952-accounts-by-who-and-new-accounts.md).
 <!-- /made -->
 
 > The third step of [0697](0697-a-server-keeps-its-accounts-workspaces.md)'s *Where this leads*. Builds on

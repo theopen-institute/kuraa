@@ -235,7 +235,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r2.xwing).toBeUndefined();
   });
 
-  it('adds a passkey from a device of its person’s, or by mail always (0951); lists them for a device, and removes one by an act (0702, M2)', async () => {
+  it('adds a passkey from a device of its person’s, or by mail always (0952); lists them for a device, and removes one by an act (0702, M2)', async () => {
     const x = accounts();
     const laptop = await made(x);
     const { account } = laptop;
@@ -244,7 +244,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const at = x.clock.now;
       return { email: account.email, key: key.publicKey.toString('hex'), at, sig: signHex('device', key, accountAskMessage(SERVER, account.email, what, at)) };
     };
-    // A passcode to the address is mailed, always (0951): one that is wrong proves nothing.
+    // A passcode to the address is mailed, always (0952): one that is wrong proves nothing.
     x.clock.now += 61_000;
     const { id } = await x.a.passcode(account.email);
     expect(codeIn(x.mails.at(-1)!)).toEqual(expect.any(String));
@@ -264,7 +264,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const listed = await x.a.passkeysFor(asking('passkeys'));
     expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: true, server: true }, vault: expect.any(String) });
     expect(listed.passkeys).toHaveLength(2);
-    // By mail, always (0951): marked so. The act an app before 0951 signed to choose that is taken, changing nothing.
+    // By mail, always (0952): marked so. The act an app before 0952 signed to choose that is taken, changing nothing.
     const on = { kind: 'email-passkeys' as const, on: false };
     await x.a.act({ grant: await granted(x, account, 'act', account.person, on), act: on });
     const byMail = await prove(x, account.email);
@@ -333,7 +333,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect((await copy.unlock(there, lost.id, prfOfKey(lost))).secret).toEqual(opened.secret);
     expect(readFileSync(y.file, 'utf8')).not.toContain(recoveryKey.toString('hex'));
 
-    // Its person turned that off before 0951 (kept so): mail adds one all the same now (0951).
+    // Its person turned that off before 0952 (kept so): mail adds one all the same now (0952).
     const kept = JSON.parse(readFileSync(y.file, 'utf8')) as { accounts: Record<string, { emailPasskeys?: boolean }> };
     kept.accounts[ada.account.email]!.emailPasskeys = false;
     writeFileSync(y.file, JSON.stringify(kept));

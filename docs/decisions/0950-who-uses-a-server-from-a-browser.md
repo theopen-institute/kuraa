@@ -6,7 +6,7 @@ changes: [0382, 0385, 0699, 0912, 0947]
 # 0950 · Who uses a server from a browser, and its components set for them all
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0951](0951-accounts-by-who-and-new-accounts.md).
+> Changed by [0952](0952-accounts-by-who-and-new-accounts.md).
 <!-- /made -->
 
 > Changes [0382](0382-a-seat-keeps-its-persons-backup.md) and [0385](0385-a-seat-keeps-its-persons-devices.md) (a switch

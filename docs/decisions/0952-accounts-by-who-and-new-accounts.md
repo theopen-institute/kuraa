@@ -3,7 +3,7 @@ status: done
 area: servers
 changes: [0611, 0642, 0697, 0699, 0702, 0950]
 ---
-# 0951 · Accounts said by who can make one, what each starts with apart, and a new computer always by email
+# 0952 · Accounts said by who can make one, what each starts with apart, and a new computer always by email
 
 > Changes [0611](0611-server-held-identities.md) and [0642](0642-people-added-by-a-servers-owner.md) (accounts on, and by
 > invitation, as two boxes), [0697](0697-a-server-keeps-its-accounts-workspaces.md) (*Keep the workspaces of people with
@@ -44,7 +44,7 @@ Settings › You.
   and five tries. The server's recovery key still decides what it opens: with one, everything; without, it signs in,
   and the account opens once a computer that remembers them does. Gone: the server's setting
   (`accountsEmailPasskeys`, `--accounts-email-passkeys`), each person's switch in Settings › You, and its route. An app
-  before this one still sends the act and reads the answer: taken, and answered as on (`TRANSITION(0951, until 0.38)`);
+  before this one still sends the act and reads the answer: taken, and answered as on (`TRANSITION(0952, until 0.38)`);
   a flag still given says it is gone.
 
 ## Not decided

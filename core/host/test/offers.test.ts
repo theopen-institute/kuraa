@@ -50,18 +50,41 @@ describe('offers remembered', () => {
   it('are kept between runs, with when, and read back bounded', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-offers-'));
     try {
-      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined });
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false });
       await store.read();
       store.noteOffers(KEY, [runsR]);
       const at = store.data.offers[KEY]!.at;
       await store.flush();
-      const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined });
+      const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false });
       await again.read();
       expect(again.data.offers[KEY]).toEqual({ offers: readOffers([runsR]), at });
       // What the file says is read as a device's word would be: a key that is none, and odd offers, left out.
       writeFileSync(join(dir, 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ work: 'nonsense' }, rendersMd], at: 2 } } }));
       await again.read();
       expect(again.data.offers).toEqual({ [KEY]: { offers: readOffers([rendersMd]), at: 2 } });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// 0970: any member's hello had every device add the DHT node it named, any IPv4 address (this computer's, its network's),
+// to the DHT shared by every workspace of the process.
+describe('a DHT node another device names', () => {
+  it('is started from only where a server names it, at an address this device would dial a member’s word to', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-hints-'));
+    const server = 'cd'.repeat(32);
+    try {
+      const added: { host: string; port: number }[] = [];
+      const store = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => ({ addNode: (n: { host: string; port: number }) => void added.push(n) }), isServerDevice: (k) => k === server });
+      const hello = (dht: string) => ({ type: 'hello', dht }) as unknown as Parameters<HintsStore['noteHints']>[1];
+      store.noteHints(KEY, hello('127.0.0.1:49737'));
+      store.noteHints(KEY, hello('8.8.8.8:49737'));
+      store.noteHints(server, hello('0.0.0.0:49737'));
+      store.noteHints(server, hello('224.0.0.1:49737'));
+      store.noteHints(server, hello('8.8.4.4:49737'));
+      await new Promise((r) => setTimeout(r, 50));
+      expect(added).toEqual([{ host: '8.8.4.4', port: 49737 }]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

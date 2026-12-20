@@ -4,6 +4,10 @@ area: sync
 ---
 # 0400 · Waking a phone to sync
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0969](0969-the-servers-limits-against-strangers.md) and [0970](0970-what-a-device-serves-and-what-it-takes-first.md).
+<!-- /made -->
+
 > The second of the mobile architecture threads (2026-12-04): waking a phone by a silent push, so that work done
 > elsewhere reaches it, and its own leaves it, without waiting for iOS to choose a moment. After
 > [0327](0327-a-phone-syncs-in-the-background.md) (a round when the system wakes the app) and

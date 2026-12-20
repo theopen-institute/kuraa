@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 302 not decided and 430 left for later, in 357 records.
+305 not decided and 432 left for later, in 359 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,8 +17,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 100
-- [Identity, keys and permissions](#identity-keys-and-permissions): 85
+- [Sync, history and backups](#sync-history-and-backups): 103
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 33
@@ -1735,6 +1736,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
 - `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
 
+### [0970](0970-what-a-device-serves-and-what-it-takes-first.md) What a device serves, and what it takes first
+
+*Not decided* ([Not decided](0970-what-a-device-serves-and-what-it-takes-first.md#not-decided)):
+
+- A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback): `mayDialHint` lets a private or local address through where the device has an interface in that network, and…
+- Which first history a device prefers where two members offer different ones that both pass: the first that passes, as a join's sources have always been taken in turn.
+
+*Later* ([Later](0970-what-a-device-serves-and-what-it-takes-first.md#later)):
+
+- A whole first history judged where there is no tip to judge from (a member's, by a link that says none) costs a walk of every commit; measured nowhere yet.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2077,6 +2089,28 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0960-links-to-private-files.md#not-decided)):
 
 - Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
+
+### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+
+*Not decided* ([Not decided](0969-the-servers-limits-against-strangers.md#not-decided)):
+
+- Whether to drop the transitions of 0709 now (`TRANSITION(0709, until 0.31)` in `serverDevices.ts`, a server device made before 0709 sealed by the first passkey with a PRF; and in `accounts.ts`, an account's key kept…
+
+*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
+
+- The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
+- A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.
+
+### [0971](0971-the-keys-boundary-closed.md) The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew
+
+*Not decided* ([Not decided](0971-the-keys-boundary-closed.md#not-decided)):
+
+- Removing an identity's or a device's key from the store with the person's word: `remove` still takes any name: a host that is not what it should be can delete the identity's key from this computer (the person then…
+- The server-device act vouches for any key (apps-native U-4, crypto-keys' unconfirmed note): make <server> one of your devices names the server in the host's words and vouches for whatever key comes, for the act's 15…
+
+*Later* ([Later](0971-the-keys-boundary-closed.md#later)):
+
+- `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
 
 ## Hosts, hubs and servers
 

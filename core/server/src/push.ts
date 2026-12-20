@@ -12,6 +12,10 @@
 // What it keeps: each wake token's push token and environment, nothing else; not who asks, nor for which workspace
 // (the wake token is the same whoever posts it, and the push says nothing). A push token Apple says is no longer the
 // app's (uninstalled) is forgotten with its wake token.
+//
+// Only push tokens Apple takes are kept (0969, S-3): a new one is pushed to once as it registers, and refused where Apple
+// says it is none of the app's, so that made-up tokens never fill the relay; and one neither registered again nor woken
+// for REGISTRATION_UNUSED_MS is let go of (a phone registers each time its app starts).
 import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { ApnsClient, ApnsError, Errors, Host, SilentNotification } from 'apns2';
@@ -19,8 +23,15 @@ import { readIfThere, setAsideUnreadable, writePrivate } from '@kuraa-writer/hos
 
 /** The least time between two pushes to one phone: Apple's guidance is no more than two or three background pushes an hour. */
 export const WAKE_GAP_MS = 20 * 60_000;
-/** The most registrations kept: past it, the oldest let go of. */
+/** The most registrations kept: past it, new phones refused ('full'), none let go of for them. */
 const MOST = 200_000;
+/**
+ * How long a registration is kept unused, neither registered again nor woken (0969, S-3): its phone's app started not once
+ * in that time, nor any device it syncs with had work for it. Started again, it registers again.
+ */
+export const REGISTRATION_UNUSED_MS = 90 * 24 * 60 * 60_000;
+/** How seldom a registration's use is written, at most: once a day is enough for REGISTRATION_UNUSED_MS. */
+const USE_WRITTEN_MS = 24 * 60 * 60_000;
 /** How long a write of the registrations waits for others to join it. */
 const SAVE_MS = 1_000;
 
@@ -43,6 +54,8 @@ interface Registration {
   device: string;
   sandbox: boolean;
   made: number;
+  /** When its phone last registered it again, or it was woken (REGISTRATION_UNUSED_MS). */
+  used: number;
 }
 
 /** A push token as iOS gives it: hex. */
@@ -116,9 +129,23 @@ export class PushRelay {
     }
     for (const [token, r] of Object.entries(kept.tokens ?? {})) {
       if (!TOKEN.test(token) || typeof r?.device !== 'string' || !DEVICE.test(r.device)) continue;
-      this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made: Number(r.made) || 0 });
+      const made = Number(r.made) || 0;
+      // Kept before uses were (0969): as used when made.
+      this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made, used: Number(r.used) || made });
       this.byDevice.set(r.device, token);
     }
+  }
+
+  /** Registrations unused for REGISTRATION_UNUSED_MS let go of: whether any were. */
+  private dropUnused(): boolean {
+    const now = this.now();
+    let dropped = false;
+    for (const [token, r] of this.tokens) {
+      if (now - r.used < REGISTRATION_UNUSED_MS) continue;
+      this.drop(token);
+      dropped = true;
+    }
+    return dropped;
   }
 
   /** When the registrations were last written, and the write waiting meanwhile (SAVE_MS). */
@@ -156,18 +183,37 @@ export class PushRelay {
 
   /**
    * A phone's push token registered: its wake token, the one it had unless it asks for a new one. Null: not a push
-   * token. 'full': MOST registered already, none taken out for it (0702, low: a caller no one knows evicted real phones).
+   * token, or one Apple says is none of the app's (0969, S-3: a new one pushed to first). 'full': MOST registered already,
+   * none taken out for it (0702, low: a caller no one knows evicted real phones), but those long unused. 'later': Apple
+   * could not be asked now.
    */
-  async register(device: unknown, sandbox: unknown, renew: unknown): Promise<string | null | 'full'> {
+  async register(device: unknown, sandbox: unknown, renew: unknown): Promise<string | null | 'full' | 'later'> {
     if (typeof device !== 'string' || !DEVICE.test(device)) return null;
     await this.load();
     const key = device.toLowerCase();
     const had = this.byDevice.get(key);
-    if (had && renew !== true && this.tokens.get(had)?.sandbox === (sandbox === true)) return had;
-    if (!had && this.tokens.size >= (this.o.most ?? MOST)) return 'full';
-    if (had) this.drop(had);
+    const kept = had ? this.tokens.get(had) : undefined;
+    if (had && kept && renew !== true && kept.sandbox === (sandbox === true)) {
+      const now = this.now();
+      if (now - kept.used >= USE_WRITTEN_MS) {
+        kept.used = now;
+        await this.save();
+      }
+      return had;
+    }
+    if (!had && this.tokens.size >= (this.o.most ?? MOST) && (!this.dropUnused() || this.tokens.size >= (this.o.most ?? MOST))) return 'full';
+    // A phone not known here: pushed to once, as a wake would, kept only where Apple takes it as the app's.
+    if (!had) {
+      const pushed = await this.o.send(key, sandbox === true);
+      if (pushed === 'gone') return null;
+      if (pushed === 'failed') return 'later';
+      // Registered meanwhile by another request of its own: that one's.
+      const now = this.byDevice.get(key);
+      if (now) return now;
+    } else this.drop(had);
     const token = randomBytes(24).toString('base64url');
-    this.tokens.set(token, { device: key, sandbox: sandbox === true, made: this.now() });
+    const made = this.now();
+    this.tokens.set(token, { device: key, sandbox: sandbox === true, made, used: made });
     this.byDevice.set(key, token);
     await this.save();
     return token;
@@ -210,11 +256,14 @@ export class PushRelay {
   private async push(token: string): Promise<void> {
     const r = this.tokens.get(token);
     if (!r) return;
-    this.last.set(token, this.now());
-    if ((await this.o.send(r.device, r.sandbox)) === 'gone') {
-      this.drop(token);
-      await this.save().catch((e: Error) => this.o.log?.(`push relay: could not keep its registrations: ${e.message}`));
-    }
+    const now = this.now();
+    this.last.set(token, now);
+    // Its use kept (REGISTRATION_UNUSED_MS), written at most once a day.
+    const write = now - r.used >= USE_WRITTEN_MS;
+    r.used = now;
+    if ((await this.o.send(r.device, r.sandbox)) === 'gone') this.drop(token);
+    else if (!write) return;
+    await this.save().catch((e: Error) => this.o.log?.(`push relay: could not keep its registrations: ${e.message}`));
   }
 
   /** Pushes waiting let go of. */

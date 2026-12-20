@@ -473,6 +473,9 @@ export const identityStrings = {
     newWorkspacesAccount: 'It is added to each workspace you own',
     accountRemoveAbout: 'It stays on your list while it has your identity key.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
+    /** Beside its release, where a newer one is out (0951). */
+    newer: 'update available',
+    newerTitle: (version: string) => `Kuraa ${version} is available`,
     /** Beside a server another of yours shares its name with (0645): the start of its key, which tells them apart. */
     keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start}.`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
@@ -558,6 +561,20 @@ export const identityStrings = {
     restarted: (name: string) => `${name} is back.`,
     restartLate: (name: string) => `${name} is not back after two minutes. It may need starting where it runs.`,
     restartByHand: 'Restart it where it runs.',
+    /** A newer release (0951), under How it stands: for its owner, Update… beside it. */
+    newer: (version: string) => `Kuraa ${version} is available.`,
+    update: 'Update…',
+    updateAsk: (name: string, version: string, restarts: boolean) => restarts
+      ? `Update ${name} to Kuraa ${version}? It restarts, and people using it are cut off for a moment.`
+      : `Update ${name} to Kuraa ${version}? It takes effect when you restart it where it runs.`,
+    updateButton: 'Update',
+    updatingButton: 'Updating…',
+    updating: (version: string) => `Downloading Kuraa ${version}…`,
+    updated: (name: string, version: string) => `${name} runs Kuraa ${version}.`,
+    updateLatest: 'It already runs the latest.',
+    /** Put in place and not yet run (0951): by hand, or where nothing restarts it. */
+    placed: (version: string) => `Kuraa ${version} is ready. It takes effect when the server restarts.`,
+    updateByHand: 'Update it where it runs: kuraa update.',
     name: 'Name',
     namePlaceholder: 'Its domain or computer name',
     nameAbout: 'Its name in Your servers, and in its pairing words',

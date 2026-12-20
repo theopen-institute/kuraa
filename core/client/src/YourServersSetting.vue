@@ -51,6 +51,9 @@ const status = ref<Record<string, YourServerStatus | 'checking'>>({});
 /** The release each runs, as it last said with its status: kept while it is asked again. */
 const releases = ref<Record<string, string>>({});
 const release = (key: string): string | null => releases.value[key] ?? null;
+/** A newer release each could take (0951), as it last said: said beside its release, to its owner and admins. */
+const newers = ref<Record<string, string | undefined>>({});
+const newer = (key: string): string | null => newers.value[key] ?? null;
 
 /** One asked whether it is reached; the role it says shown, as the hub keeps it. */
 async function check(key: string) {
@@ -64,6 +67,7 @@ async function check(key: string) {
   }
   status.value[key] = st;
   if (st.release) releases.value[key] = st.release;
+  if (st.reached) newers.value[key] = st.newer;
   // Its role, and its name as it now says it (0645), as the hub keeps them.
   const name = st.name;
   if (servers.value?.some((x) => x.key === key && (x.role !== st.role || (name && x.name !== name)))) {
@@ -90,6 +94,12 @@ async function restarted(key: string, name: boolean) {
     void check(key);
     if (servers.value?.find((x) => x.key === key)?.name !== was) return;
   }
+}
+
+/** Updated from its view and back (0951): the release it runs now, and nothing newer, said on its row. */
+function updated(key: string, version: string) {
+  releases.value[key] = version;
+  newers.value[key] = undefined;
 }
 
 /** The start of its key where another of yours has its name (0645). */
@@ -308,6 +318,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <h4 data-testid="your-server-title">{{ shown.name }}</h4>
         <span v-if="keyStart(shown)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(shown)!)">{{ keyStart(shown) }}</span>
         <span v-if="release(shown.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(shown.key)!)" :data-testid="`your-server-release:${shown.key}`">{{ release(shown.key) }}</span>
+        <span v-if="newer(shown.key)" class="device-tag accent" :title="S.yourServers.newerTitle(newer(shown.key)!)">{{ S.yourServers.newer }}</span>
       </div>
       <!-- What waits for a restart, a banner kept in view as the view scrolls (0947): put here by its settings. -->
       <div id="your-server-banner" class="your-server-banner" />
@@ -380,7 +391,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 
       <template v-if="shown.role">
         <!-- Its settings and how it stands (0638), in cards of their own. -->
-        <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @unreached="(why) => markUnreached(shown!.key, why)" />
+        <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @updated="(version) => updated(shown!.key, version)" @unreached="(why) => markUnreached(shown!.key, why)" />
       </template>
 
       <section class="settings-part">
@@ -414,6 +425,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
               <span v-if="keyStart(s)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(s)!)" :data-testid="`your-server-key:${s.key}`">{{ keyStart(s) }}</span>
               <span class="device-tag" :title="roleTitle(s)" :data-testid="`your-server-row-role:${s.key}`">{{ roleTag(s) }}</span>
               <span v-if="release(s.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(s.key)!)">{{ release(s.key) }}</span>
+              <span v-if="newer(s.key)" class="device-tag accent" :title="S.yourServers.newerTitle(newer(s.key)!)" :data-testid="`your-server-newer:${s.key}`">{{ S.yourServers.newer }}</span>
               <span v-if="unreached(s.key)" class="device-tag warn" :title="dot(s.key).label" :data-testid="`your-server-unreached:${s.key}`">{{ S.yourServers.notReached }}</span>
               <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole">{{ S.yourServers.recovered }}</span>
               <span class="member-go" aria-hidden="true">›</span>

@@ -671,6 +671,10 @@ const serverRoutes: HubRoute[] = [
     await servers.restart(c.params.key);
     return { ok: true as const };
   }),
+  served(HUB_SERVERS.update, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    return servers ? await servers.update(c.params.key) : SENT;
+  }),
   served(HUB_SERVERS.about, 'owner', async (c) => {
     const servers = serversOr404(c);
     return servers ? { about: await servers.about(c.params.key) } : SENT;

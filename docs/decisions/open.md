@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-351 not decided and 468 left for later, in 380 records.
+351 not decided and 469 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 70
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 110
 - [Identity, keys and permissions](#identity-keys-and-permissions): 104
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 45
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 46
 - [Components and the core](#components-and-the-core): 78
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 42
 - [How Kuraa is made](#how-kuraa-is-made): 35
@@ -2190,7 +2190,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0052-the-server-updates-itself.md#not-done)):
 
-- Saying in the app: that a newer server is available, for servers not run with `--auto-update`.
 - A service for Windows (run it under whatever restarts it), and a container image.
 
 ### [0099](0099-servers.md) Servers: always-on devices with no person
@@ -2374,6 +2373,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0950-who-uses-a-server-from-a-browser.md#not-decided)):
 
 - A flag for who can use it (`--devices-for`), as its other settings have: for later, if an operator asks.
+
+### [0951](0951-a-newer-server-said-and-taken-from-the-app.md) A newer server said, and taken, from the app
+
+*Later* ([Later](0951-a-newer-server-said-and-taken-from-the-app.md#later)):
+
+- Servers from before this say nothing newer: they need this release, by hand or by updating themselves, first.
+- Release notes beside update available, as the desktop app's update shows them (0143).
 
 ## Components and the core
 

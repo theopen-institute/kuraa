@@ -35,6 +35,8 @@ export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from
 export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 /** How long one exchange may take once asked. */
 const EXCHANGE_MS = 20_000;
+/** How long an update is given to download and be put in place before its answer (0951): the connection held so long. */
+export const UPDATE_HELD_MS = 5 * 60_000;
 /** The longest a server holds an answer to `given` for a change (0698): its connection kept that much longer. */
 export const GIVEN_HELD_MOST_MS = 20 * 60_000;
 /** Requests a server answers from one address in a minute (0638: thirty, as its owner's settings ask more than 0451's ten allowed). */
@@ -221,6 +223,12 @@ export interface ServerAbout {
   /** Its disk: free and in all, in bytes; null where the system does not say. */
   disk: { free: number; total: number } | null;
   workspaces: ServerWorkspaceShown[];
+  /** The latest release, where it is newer than the one it runs and could be taken (0951); none from a server before. */
+  newer?: string | null;
+  /** A release put in place and not yet run (0951): it runs once the server restarts. */
+  placed?: string | null;
+  /** Its owner may update it from the app (0951): installed as a release, with the release key to check one by. */
+  canUpdate?: boolean;
 }
 
 /** Someone invited to make an account on a server (0642), as its owner and admins are shown it: never its link. */
@@ -273,6 +281,8 @@ export type AddRequest =
   | { t: 'set-settings'; change: ServerSettingsChange; as?: AsIdentity }
   | { t: 'test-mail'; to: string; as?: AsIdentity }
   | { t: 'restart'; as?: AsIdentity }
+  // The latest release put in place, and restarted to where a service starts it again (0951): its owner's.
+  | { t: 'update'; as?: AsIdentity }
   | { t: 'about'; as?: AsIdentity }
   | { t: 'leave'; workspace: string; as?: AsIdentity }
   // Its accounts (0642): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
@@ -317,10 +327,12 @@ export interface Named {
 type Answered =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
-  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
+  | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string; /** A newer release it could take (0951). */ newer?: string; /** Where it takes reports (0936): its web side, while it does. */ reports?: string }
   | { t: 'words'; code: string; expires: number }
   | { t: 'settings'; settings: ServerSettingsShown }
   | { t: 'about'; about: ServerAbout }
+  /** Updated (0951): the release put in place (null: it runs the latest), and whether it restarts to it now. */
+  | { t: 'updated'; version: string | null; restarting: boolean }
   | { t: 'accounts'; accounts: ServerAccountsShown }
   | { t: 'invited'; invitation: ServerInvitationShown }
   | { t: 'given'; given: ServerGivenShown[]; digest?: string }
@@ -335,7 +347,7 @@ type Answered =
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'device-vault', 'device-open', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'updated', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'device-vault', 'device-open', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -432,7 +444,7 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.enum(['people', 'admin-words']), as }),
   z.object({ t: z.enum(['remove-admin', 'owner']), id: hexKey, as }),
   // 0638: the change itself is the server's to check (settings.ts there), each setting by its own rule.
-  z.object({ t: z.enum(['settings', 'restart', 'about']), as }),
+  z.object({ t: z.enum(['settings', 'restart', 'about', 'update']), as }),
   z.object({ t: z.literal('set-settings'), change: z.record(z.string(), z.unknown()), as }),
   z.object({ t: z.literal('test-mail'), to: z.string().max(254), as }),
   z.object({ t: z.literal('leave'), workspace: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/), as }),
@@ -505,9 +517,10 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
       let a: AddAnswer;
       const r = requestOf(m);
       // An answer held for a change (0698): the connection kept as long as it may be held.
-      if (r?.t === 'given' && r.wait) {
+      // And one for an update (0951), as long as its download may take.
+      if ((r?.t === 'given' && r.wait) || r?.t === 'update') {
         clearTimeout(giveUp);
-        giveUp = setTimeout(() => socket.destroy(), r.wait + EXCHANGE_MS);
+        giveUp = setTimeout(() => socket.destroy(), (r.t === 'given' ? r.wait! : UPDATE_HELD_MS) + EXCHANGE_MS);
         giveUp.unref?.();
       }
       if (n.count > PER_MINUTE) a = { t: 'refused', message: 'Too many requests: try again in a minute' };

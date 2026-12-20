@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 const temps: string[] = [];
@@ -233,6 +233,44 @@ describe('a released server', () => {
     release!('0.3.0');
     await new Promise((r) => setTimeout(r, 30));
     expect(restarted).toBe(1);
+  });
+
+  it('says a newer release to the app, whether or not it updates itself, and puts it in place when its owner asks (0951)', async () => {
+    const root = installed();
+    const next = published('0.2.0');
+    const here = join(root, 'versions', '0.1.0');
+    const said: string[] = [];
+    const w = watchReleases({ here, build: build(), log: (m) => void said.push(m), latest: async () => next.release, fetch: async (url) => next.files.get(url)!, firstMs: 0 })!;
+    expect(w.cannot()).toBeNull();
+    // Looked for a moment after starting: newer than the one it runs.
+    await expect.poll(() => w.newer()).toBe('0.2.0');
+    expect(w.placed()).toBeNull();
+    // Its owner's update: in place, for its next start; said as ready, not as newer.
+    expect(await w.update()).toBe('0.2.0');
+    expect(currentVersion(root)).toBe('0.2.0');
+    expect(w.placed()).toBe('0.2.0');
+    expect(w.newer()).toBeNull();
+    // Asked again before it restarts: the one in place, to restart to.
+    expect(await w.update()).toBe('0.2.0');
+    // Not installed, or nowhere to look: nothing said. Built without the release key: said, and not taken from the app.
+    expect(watchReleases({ here: temp(), build: build(), log: () => undefined })).toBeNull();
+    expect(watchReleases({ here, build: build({ repo: null }), log: () => undefined })).toBeNull();
+    expect(watchReleases({ here, build: build({ publicKey: null }), log: () => undefined, latest: async () => null })!.cannot()).toMatch(/without the release key/);
+    expect(said).toEqual([]);
+  });
+
+  it('says no newer release where the latest is the one it runs, or one that did not start here (0951)', async () => {
+    const root = installed();
+    const here = join(root, 'versions', '0.1.0');
+    let latest: Release | null = published('0.1.0').release;
+    const w = watchReleases({ here, build: build(), log: () => undefined, latest: async () => latest, firstMs: 0 })!;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(w.newer()).toBeNull();
+    writeFileSync(join(root, 'failed'), '0.2.0\n');
+    latest = published('0.2.0').release;
+    const again = watchReleases({ here, build: build(), log: () => undefined, latest: async () => latest, firstMs: 0 })!;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(again.newer()).toBeNull();
   });
 
   it('says whether a release leaves devices on this one behind, for kuraa update to say so (0264)', () => {

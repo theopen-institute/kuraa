@@ -1,0 +1,24 @@
+Kuraa-Release: v0.35.1
+
+Kuraa 0.35.1
+
+Devices on 0.35.0 and 0.35.1 sync with each other: update when it suits you. Servers update themselves within hours.
+
+## New
+
+- **File names in your title's own script** (0946). A new document's file is named by its title as you wrote it: accents kept (*café.md*), and Cyrillic, Greek, Arabic, Chinese, Japanese and other scripts kept as they are, rather than spelled out in Latin letters or named *untitled*. Files named before keep their names, and still follow their titles.
+- **A recovery key you haven't saved waits for you** (0949). While your recovery key is only on this device, **Save recovery key** waits in the window's top row. It opens **Save it…** in Settings › You, and Kuraa asks again at start and as Settings closes.
+- **A newer server release is shown in the app** (0951). A server that hasn't updated itself shows *update available* on its row in Your servers. Its owner can update it from there with **Update…**, which downloads, checks and restarts it. **Restart…** is there at any time.
+- **Who can use a server from a browser** (0950). In a server's new **User Login** card, its owner chooses who may use it from a browser: anyone in its workspaces (as before), only its owner and admins, or no one. What it sets for its people, in **For people using it**, now holds for everyone using it. Its two old switches, for personal backups and for credentials, are gone: those are components, set there like any other, and a server that had one off keeps them off.
+
+## Changed
+
+- **Signing in goes by where you are** (0948). One **Sign in** works for every way you're known, an account's too. **This computer doesn't know me yet** is for a new browser or computer, and **New here?** only for making an account.
+- **A server's settings save as you change them** (0947). No Save or Revert: a box saves as it's ticked, a field as you leave it. Mail saves as a whole when you leave it, and **Send a test mail** saves it first. A banner at the top of the server's view says what waits for a restart, with **Restart…** beside it.
+- **Accounts on a server, in one choice** (0952). Its owner chooses who can make an account: no one, people they invite, or anyone at an allowed address. A **New accounts** card sets what each account starts with: its workspaces kept on the server, its components, limits and error logs. Signing in a new computer with a code by email now always adds that computer's key to the account, so the switch for it, the server's and each person's, is gone.
+
+## Kuraa Notes
+
+- Kuraa Notes 0.35.1 names new notes in their title's own script too, accents and all.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.35.0...v0.35.1

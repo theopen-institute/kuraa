@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-300 not decided and 428 left for later, in 356 records.
+302 not decided and 430 left for later, in 357 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 144
+- [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
 - [Sync, history and backups](#sync-history-and-backups): 100
@@ -1224,6 +1224,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0955-recent-files-first-in-go-to-file.md#later)):
 
 - Going to a heading inside a document (`#` then the heading), as 0157 leaves it.
+
+### [0969](0969-the-page-and-the-app-hold-what-they-are-given.md) The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
+
+*Not decided* ([Not decided](0969-the-page-and-the-app-hold-what-they-are-given.md#not-decided)):
+
+- The hub's code on the browser's command line (N-4, low).
+- HEIC, TIFF and AVIF photos taken in with their location (F-5, low).
+
+*Later* ([Later](0969-the-page-and-the-app-hold-what-they-are-given.md#later)):
+
+- Other zips read whole, by the person's own choice rather than a member's: a Notion export's parts (`components/import-notion/src/recognize.ts`), a zip offered to Import (`components/import/src/choose.ts`), and a…
+- A diagram's label that is CSS text (`url(https://…)` written as words) is refused with the rest; and a Mermaid of a later version may bring other ways to load a picture.
 
 ## Rendering, export and publishing
 

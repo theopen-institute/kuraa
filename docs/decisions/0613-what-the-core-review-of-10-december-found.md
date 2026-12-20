@@ -4,6 +4,10 @@ area: process
 ---
 # 0613 · What the core review of 10 December found
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0969](0969-the-page-and-the-app-hold-what-they-are-given.md).
+<!-- /made -->
+
 > Follows [0249](0249-what-the-audit-leaves-open.md) and [0474](0474-what-the-core-still-held-of-components.md),
 > on [0418](0418-the-core-the-shell-and-surfaces.md)'s line between fundamentals and built-in elements.
 

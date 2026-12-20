@@ -321,7 +321,8 @@ if (gitSays) console.log(`[kuraa] warning:   ${gitSays}`);
 const service = released?.service ?? false;
 const token = service ? '<token>' : hub.token;
 console.log(`[kuraa] token:     ${service ? 'KURAA_TOKEN in the service (not shown in its log)' : token}`);
-if (values.static) console.log(`[kuraa] open:      ${hub.url}/#token=${encodeURIComponent(token)}`);
+// Its code in the fragment, which the browser never sends to the host (0969).
+if (values.static) console.log(`[kuraa] open:      ${hub.url}/#token=${service ? token : encodeURIComponent(token)}`);
 if (values.dir) {
   const [w] = hub.hub.list();
   console.log(`[kuraa] git clone: git clone http://kuraa:${token}@${hub.url.replace(/^https?:\/\//, '')}/w/${w!.id}/git ${w!.id}`);

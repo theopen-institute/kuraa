@@ -1,9 +1,9 @@
 // The servers paired with you, as a hub's API asks of them (0442, 0451, 0638, 0642, 0697–0699): pairing, their owner and
 // admins, their settings, accounts and what they give their people, the workspaces handed them. One area of HubApi
 // (hubApi.ts), as `hub.servers` (0792 R8). Each route asked as its definition says (core-routes' HUB_SERVERS: 0831 L8).
-import { HUB_SERVERS, type DeviceServers, type ServerWorkspace, type YourServer, type YourServerAbout, type YourServerAccounts, type YourServerForPeople, type YourServerGiven, type YourServerInvitation, type YourServerPeople, type YourServerSettings, type YourServerSettingsChange, type YourServerStatus } from '@kuraa-writer/core-routes';
+import { HUB_SERVERS, type CarryingServer, type DeviceServers, type ServerWorkspace, type YourServer, type YourServerAbout, type YourServerAccounts, type YourServerForPeople, type YourServerGiven, type YourServerInvitation, type YourServerPeople, type YourServerSettings, type YourServerSettingsChange, type YourServerStatus } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
-export type { ComponentSet, DeviceServers, ServerPerson, ServerSettingKey, ServerWorkspace, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerPeople, YourServerSettings, YourServerSettingsChange, YourServerStatus } from '@kuraa-writer/core-routes';
+export type { CarryingServer, ComponentSet, DeviceServers, ServerPerson, ServerSettingKey, ServerWorkspace, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerPeople, YourServerSettings, YourServerSettingsChange, YourServerStatus } from '@kuraa-writer/core-routes';
 
 /** A hub's servers of yours (`hub.servers`). */
 export class HubServers {
@@ -27,6 +27,25 @@ export class HubServers {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;
     }
+  }
+
+  /**
+   * The servers paired with you, and those off your list that still carry your settings, sealed (0963); null where this
+   * host keeps no settings of yours.
+   */
+  async yourServersCarrying(): Promise<{ servers: YourServer[]; carrying: CarryingServer[] } | null> {
+    try {
+      const r = await this.hub.call(HUB_SERVERS.list);
+      return r.servers ? { servers: r.servers, carrying: r.carrying ?? [] } : null;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A server off your list taken out of your settings, which it carried (0963): it lets go of its copy. */
+  async stopCarrying(key: string): Promise<void> {
+    await this.hub.call(HUB_SERVERS.stopCarrying, { params: { key } });
   }
 
   /** A server paired by the words it shows (kuraa server pair). */

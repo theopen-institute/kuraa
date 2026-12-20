@@ -6,7 +6,7 @@ changes: [0072, 0778, 0806, 0828]
 # 0830 · Your servers carry your settings, sealed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md) and [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md).
+> Changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) and [0963](0963-a-server-removed-stops-keeping-your-settings.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-15); built.** Told that after every computer is lost, settings come back only
@@ -89,4 +89,4 @@ like any workspace by every server you pair, and opened by your recovery key alo
 ## Not decided
 
 - Whether a server's list shows a settings' store as whose settings it is, rather than as a workspace of no name.
-- A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet).
+- A server unpaired keeps carrying your settings, sealed, until you take it out of the store (no way in the app yet). *Done in [0963](0963-a-server-removed-stops-keeping-your-settings.md).*

@@ -450,6 +450,12 @@ export const identityStrings = {
       `Remove ${name} from your servers?${role === 'owner' ? ' It is left with no owner.' : ''} Workspaces it has stay on it until you take it out of each.`,
     removed: (name: string, r: { left: boolean }) =>
       r.left ? `${name} is off your list.` : `${name} is off your list, but could not be reached to take you off it there.`,
+    /** Under the list (0963): servers off it that still keep your settings, sealed, each to take out. */
+    carryingAbout: 'No longer your servers, but still keeping your settings, sealed:',
+    stopCarrying: 'Stop keeping your settings there…',
+    stopCarryingAsk: (name: string) => `Stop keeping your settings on ${name}? It deletes its copy.`,
+    stopCarryingConfirm: 'Stop keeping them',
+    stoppedCarrying: (name: string) => `${name} no longer keeps your settings.`,
     pair: 'Pair a server…',
     pairAbout: 'Type the four words from kuraa server pair, or from its owner. The first to pair becomes its owner.',
     words: 'Four words',

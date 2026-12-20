@@ -466,4 +466,57 @@ describe('your servers (0442)', () => {
     // from the server as far as it carried it, what the laptop wrote while it was hers.
     await until(async () => (await call<{ settings?: { color?: string } }>('/hub/api/you')).body.settings?.color === '#a83279', 90_000, 'Ada’s settings back on the new computer');
   }, 240_000);
+
+  it('takes a server out of Ada’s settings as she removes it, and one off her list as she asks; each deletes its copy at once (0963)', async () => {
+    const keys = await personKeys();
+    const file = join(tmp('person'), 'person.json');
+    const ada = await keys.createPerson('Ada', file);
+    const laptop = await computer(ada, 'Laptop', { sealed: true, personFile: file });
+    type Store = { people(): Promise<{ servers: { key: string }[]; sealed?: unknown }> };
+    const store = (laptop.you.host as { host: { peers: Store } }).host.peers;
+    const carries = async (key: string) => (await store.people()).servers.some((x) => x.key === key);
+    const keptFor = (s: RunningServer) => {
+      try {
+        return (JSON.parse(readFileSync(join(s.data, 'settings-kept.json'), 'utf8')) as Record<string, unknown>)[ada.id] ?? null;
+      } catch {
+        return null;
+      }
+    };
+    await until(async () => !!(await store.people()).sealed, 20_000, 'Ada’s settings sealed');
+    const removed = await server();
+    const old = await server();
+    for (const s of [removed, old]) {
+      const offer = await pairServer(s.data);
+      expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+      await until(async () => (await carries(s.key)) && !!keptFor(s), 60_000, 'a server carrying Ada’s settings');
+      expect(await listServer(s.data)).toHaveLength(1);
+    }
+    type Listed = { servers: { key: string }[]; carrying?: { key: string; name: string }[] };
+    expect((await laptop.call<Listed>('/hub/api/servers')).body.carrying).toBeUndefined();
+
+    // Removed from her servers: taken out of her settings with it, and its copy gone as soon as it hears.
+    expect((await laptop.call<{ left: boolean }>(`/hub/api/servers/${removed.key}`, { method: 'DELETE' })).body).toEqual({ left: true });
+    expect(await carries(removed.key)).toBe(false);
+    await until(async () => {
+      await removed.sweep();
+      return (await listServer(removed.data)).length === 0;
+    }, 60_000, 'the removed server to delete its copy of Ada’s settings');
+    expect(keptFor(removed)).toBeNull();
+
+    // One off her list that still carries them, as one removed before 0963 does: listed apart, and taken out as she asks.
+    const servers = (laptop.h.hub as unknown as { servers: { o: { store(): { changeServers(c: Record<string, null>): Promise<void> } } } }).servers;
+    await servers.o.store().changeServers({ [old.key]: null });
+    const listed = (await laptop.call<Listed>('/hub/api/servers')).body;
+    expect(listed.servers).toEqual([]);
+    expect(listed.carrying?.map((c) => c.key)).toEqual([old.key]);
+    expect((await laptop.call(`/hub/api/servers/${removed.key}/carries`, { method: 'DELETE' })).status).toBe(404);
+    expect((await laptop.call(`/hub/api/servers/${old.key}/carries`, { method: 'DELETE' })).status).toBe(200);
+    expect(await carries(old.key)).toBe(false);
+    expect((await laptop.call<Listed>('/hub/api/servers')).body.carrying).toBeUndefined();
+    await until(async () => {
+      await old.sweep();
+      return (await listServer(old.data)).length === 0;
+    }, 60_000, 'the server off her list to delete its copy of Ada’s settings');
+    expect(keptFor(old)).toBeNull();
+  }, 240_000);
 });

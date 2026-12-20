@@ -19,6 +19,7 @@ import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
 import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
 import { carriable, spaceKeyRecordKey } from '../../host/src/peers/spaceKeys.js';
+import { everyoneSpace } from '../../host/src/peers/policy.js';
 import { joinServer, startServer, type RunCode, type RunningServer } from '../src/index.js';
 import { hashText } from '../../kernel/src/index.js';
 import { codeFeatures, codeManifests, standardFeatures, standardManifests } from '@kuraa-writer/own-components/node';
@@ -53,7 +54,12 @@ const tmp = (name: string) => {
 async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'condition'): Promise<NonNullable<T>> {
   const end = Date.now() + ms * SLOW;
   while (Date.now() < end) {
-    const v = await cond();
+    // A check that does not answer (a request to a server device that is starting) waited for no longer than the rest
+    // of the time: said as this wait running out, not as the test's limit, which names nothing.
+    const asked = Promise.resolve().then(cond);
+    asked.catch(() => undefined);
+    let timer: NodeJS.Timeout | undefined;
+    const v = await Promise.race([asked, new Promise<null>((done) => (timer = setTimeout(done, Math.max(0, end - Date.now()), null)))]).finally(() => clearTimeout(timer));
     if (v) return v as NonNullable<T>;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -491,19 +497,30 @@ describe('a server’s web side (0170)', () => {
     writeFileSync(join(a.host.dir, 'plan.md'), '# Plan\n\nFriday, at Cy’s.\n');
     await a.host.serial((turn) => a.host.commitPaths(turn, ['plan.md'], 'Where'));
     const space = execFileSync('git', ['for-each-ref', '--format=%(refname)', 'refs/spaces/'], { cwd: a.host.dir, encoding: 'utf8' }).split('\n').find(Boolean)!.split('/')[2]!;
+    // Both of Ada's logs carried whole: the space's, with what she wrote there, and the everyone-space's (0757), with
+    // main, whose last commit moves the plan out of main into the space. Waited for on the space's alone, Ada could go
+    // away (a busy runner) before the server held main's move: the server device, never shown the plan as the space has
+    // it, asked for that block in vain (REQUEST_TIMEOUT, every 30 seconds) until the test's limit ran out.
+    const everyone = everyoneSpace(a.host.peers!.node.ws.id);
+    const heads = { [space]: `refs/spaces/${space}/heads/main`, [everyone]: 'refs/heads/main' };
     const packLogs = () => JSON.parse(readFileSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> };
-    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && packLogs().mine[space]?.refs.main === execFileSync('git', ['rev-parse', `refs/spaces/${space}/heads/main`], { cwd: a.host.dir, encoding: 'utf8' }).trim(), 20_000, 'Ada’s change in her pack log of the space');
-    const core = packLogs().mine[space]!.binding.core;
+    await until(() => existsSync(join(a.host.dir, '.git', 'kuraa', 'pack-logs.json')) && Object.entries(heads).every(([sp, ref]) => packLogs().mine[sp]?.refs.main === git(a.host.dir, 'rev-parse', ref)), 20_000, 'Ada’s changes in her pack logs of the space and of the workspace’s own history');
     const carrier = [...(s.hub.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.values()][0]!;
     await until(async () => {
-      const mine = await a.host.peers!.node.sealedPacks.held(core);
-      const carried = await carrier.host.peers!.node.sealedPacks.carriedHeld(core);
-      const held = new Set((await carrier.host.peers!.node.spaceKeys.records(space)).map(spaceKeyRecordKey));
-      const keys = (await a.host.peers!.node.spaceKeys.records(space)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)));
-      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length && keys;
-    }, 30_000, 'Ada’s pack log of the space carried whole by the server, and its keys');
+      for (const sp of Object.keys(heads)) {
+        const core = packLogs().mine[sp]!.binding.core;
+        const mine = await a.host.peers!.node.sealedPacks.held(core);
+        const carried = await carrier.host.peers!.node.sealedPacks.carriedHeld(core);
+        // Every block Ada still holds, held by the server too: she lets go of those between her last two snapshots
+        // (the everyone-space's log, a moment after), which the server keeps.
+        if (!mine || !carried || carried.length !== mine.length || !mine.held.every((i) => carried.held.includes(i))) return false;
+        const held = new Set((await carrier.host.peers!.node.spaceKeys.records(sp)).map(spaceKeyRecordKey));
+        if (!(await a.host.peers!.node.spaceKeys.records(sp)).filter(carriable).every((r) => held.has(spaceKeyRecordKey(r)))) return false;
+      }
+      return true;
+    }, 30_000, 'Ada’s pack logs carried whole by the server, and their keys');
 
-    // Ada and Cy go away. Her browser starts her server device again, and it has the plan from Ada's sealed pack log
+    // Ada and Cy go away. Her browser starts her server device again, and it has the plan from Ada's sealed pack logs
     // alone: its key opened with the keys its statement names, its own, not the server's.
     await a.close();
     await c.close();
@@ -511,8 +528,9 @@ describe('a server’s web side (0170)', () => {
     await until(async () => {
       const r = await browser.call<string>(`/w/${list[0]!.id}/api/files?path=plan.md`);
       return r.status === 200 && String(r.body).includes('at Cy’s');
-    }, 60_000, 'the plan in Cy’s server device, from Ada’s sealed pack log, opened with its own keys');
-  }, 180_000);
+    }, 60_000, 'the plan in Cy’s server device, from Ada’s sealed pack logs, opened with its own keys');
+    // Its limit KURAA_TEST_SLOW's, as its waits are: one that runs out says what it waited for, before the limit does.
+  }, 180_000 * SLOW);
 
   it('counts against an address only what guesses or costs at signing in: a page asking what the server is, as often as it likes', async () => {
     const s = await server();

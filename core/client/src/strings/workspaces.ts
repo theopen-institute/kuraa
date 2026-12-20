@@ -146,9 +146,16 @@ export const workspacesStrings = {
      * under the workspace's name and in this menu, until it has come.
      */
     waiting: 'Still being copied',
-    waitingFor: (why: 'room' | 'policy' | 'arriving' | 'devices', from: string[] = []) => {
+    /** Not waiting (0960): a server that carries it sealed, which can never read it (0757). */
+    sealedHere: 'End-to-end encrypted',
+    /** After its name in this menu, for the same. */
+    sealedHereAfter: ' (end-to-end encrypted)',
+    waitingFor: (why: 'room' | 'policy' | 'arriving' | 'devices' | 'key' | 'sealed', from: string[] = []) => {
       if (why === 'room') return 'This device is almost out of space. Free some up and the copy carries on.';
       if (why === 'arriving') return 'Its history is coming in.';
+      // Its sealed history here, its key not given it yet (0960).
+      if (why === 'key') return 'Here, but locked. It opens once another of its devices has Kuraa open.';
+      if (why === 'sealed') return 'This server can’t read it. Open it on a member’s own device.';
       if (why === 'policy' && from.length) return `Waiting for ${either(from)} to have Kuraa open.`;
       return 'Waiting for another of its devices to have Kuraa open.';
     },

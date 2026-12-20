@@ -728,6 +728,8 @@ export class SealedRefs {
   private fetching = new Map<string, boolean>();
   /** The devices whose last fetch here was closed unanswered (NO_ANSWER, 0901): asked again, once (heard). */
   private readonly unanswered = new Set<string>();
+  /** The links not fetched from until the other end lets this device in (heard, 0960). */
+  private readonly notLetIn = new WeakSet<PeerLink>();
 
   /**
    * A chain's tip refused here for what it is (not one that may be taken, nor as a sealed pack is made), by its name
@@ -742,6 +744,25 @@ export class SealedRefs {
    * refs from before.
    */
   async heard(link: PeerLink): Promise<void> {
+    if (this.fetching.has(link.key)) {
+      this.fetching.set(link.key, true);
+      return;
+    }
+    // Not let in there (0960): a device says its sealed refs to any member's device, let in or not, and drops a stream
+    // from one it has not let in unanswered. So a server asked a laptop that had not let it in, every time it said its
+    // refs, and logged it each time (the App Testing server, 2026-12-19). It waits for the stream's moment (link.ts,
+    // LET_IN_THERE_MS) as any fetch does; still not let in, it asks nothing until it is, then fetches what it said.
+    await link.answering();
+    if (!link.letInThere) {
+      if (link.closed || this.notLetIn.has(link)) return;
+      this.notLetIn.add(link);
+      this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}… yet: it has not let this device in (fetched once it does)`);
+      void link.theyLetInHere().then(() => {
+        this.notLetIn.delete(link);
+        if (!link.closed && !this.closed) return this.heard(link);
+      }).catch((e: Error) => this.ctx.log(`peers: sealed refs not fetched from ${link.key.slice(0, 8)}…: ${e.message}`));
+      return;
+    }
     if (this.fetching.has(link.key)) {
       this.fetching.set(link.key, true);
       return;
@@ -1036,6 +1057,17 @@ export class SealedRefs {
   private readRunning: Promise<void> | null = null;
   /** Chains that would not open, by their tip: not tried again until they move. */
   private readonly unreadable = new Set<string>();
+  /**
+   * Chains here whose next commit waits for its epoch's key (`<space>/<device>`): sealed for this device by no member's
+   * device yet (the App Testing server's log, 2026-12-20). Its bytes may all have come; it opens only once the key does.
+   */
+  private readonly keyless = new Set<string>();
+
+  /** Whether some chain of a space is here and waits for its key to be read (keyless). */
+  waitsForKey(space: string): boolean {
+    for (const name of this.keyless) if (name.startsWith(`${space}/`)) return true;
+    return false;
+  }
 
   private get readFile(): string {
     return join(this.ctx.stateDir(), 'sealed-read.json');
@@ -1126,7 +1158,10 @@ export class SealedRefs {
     const by = await this.ctx.signingKeyOf(device);
     if (!by || depth > 32) return 0;
     const last = state[name]?.commit;
-    if (last === tip) return 0;
+    if (last === tip) {
+      this.keyless.delete(name);
+      return 0;
+    }
     // From the commit after the last read where that is on its line, else from its whole pack.
     const line = await this.lineOf(sealed, tip);
     const after = last ? line.indexOf(last) : -1;
@@ -1162,7 +1197,10 @@ export class SealedRefs {
         const blob = oid ? sealedHead(await sealed.read(oid)) : null;
         if (!blob) return null;
         const key = await this.ctx.open(space, blob.epoch);
-        if (!key) return 'wait';
+        if (!key) {
+          this.keyless.add(name);
+          return 'wait';
+        }
         const body = Buffer.from(blob.body);
         return openBlock(key, place, body, { nonce: blob.nonce, tag: blob.tag }) ? body : null;
       };
@@ -1230,6 +1268,7 @@ export class SealedRefs {
       }
       state[name] = { commit, by, left: [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], ...(seqOf(raw) !== null ? { seq: seqOf(raw)! } : {}) };
       await writePrivate(this.readFile, JSON.stringify(state));
+      this.keyless.delete(name);
       taken++;
     }
     return taken;

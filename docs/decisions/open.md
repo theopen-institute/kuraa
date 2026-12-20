@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-298 not decided and 419 left for later, in 349 records.
+298 not decided and 419 left for later, in 350 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,9 +16,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 145
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 94
+- [Sync, history and backups](#sync-history-and-backups): 95
 - [Identity, keys and permissions](#identity-keys-and-permissions): 86
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 32
 - [How Kuraa is made](#how-kuraa-is-made): 23
@@ -1451,7 +1451,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0534-adding-a-workspace-says-how-it-goes.md#not-decided)):
 
-- Why the owner's last copy stayed opening: A copy cannot wait forever in any step known here: being let in has two minutes, each fetch an idle limit, opening none but its host's start.
 - A copy's failure after its request was cut (a proxy's timeout on a long request) is still said only by its disappearing from the menu.
 
 ### [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) A repository Kuraa made, deleted with its backup where you tick it
@@ -1693,6 +1692,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0927-a-first-copy-shows-how-far-it-has-come.md#later)):
 
 - The sealed pack logs: A workspace sealed before sealed refs (0073) has its history replicated as pack logs, whose blocks are not counted: its copy shows the band as before, without a bar.
+
+### [0960](0960-a-copy-that-cannot-fill-says-why.md) A copy that cannot fill says why, and sealed refs wait to be let in
+
+*Not decided* ([Not decided](0960-a-copy-that-cannot-fill-says-why.md#not-decided)):
+
+- Why the laptop held the server back after letting it in, which needs the laptop's log of 19–20 Dec.
+- Whether a joining server, which has a public address, should announce the link's topic as well, so that members' devices dial it rather than it them.
 
 ## Identity, keys and permissions
 
@@ -2182,10 +2188,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Two copies of one workspace both open and in (no way known to make them now): which to keep.
 
 ### [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) The web app loads sooner, and says it is loading
-
-*Not decided* ([Not decided](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#not-decided)):
-
-- The copy in the tester's menu that waits: why its history has not come.
 
 *Later* ([Later](0911-the-web-app-loads-sooner-and-says-it-is-loading.md#later)):
 

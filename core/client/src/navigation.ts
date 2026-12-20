@@ -284,6 +284,8 @@ export function waitingWords(waits: HistoryWait | undefined): NonNullable<Connec
   const line = all && (why === 'arriving' || why === 'devices') ? W.allCame
     : c && !all && why === 'arriving' && c.quiet >= STALLED_MS ? W.stalled(c.quiet)
     : W.waitingFor(why, waits?.from);
+  // Carried here sealed (0960): not waiting, nothing to come, said as what it is.
+  if (why === 'sealed') return { heading: W.sealedHere, line };
   return { heading: W.waiting, line, ...(c ? { bar: { part: Math.min(1, Math.max(0, c.came / c.of)), words: W.cameOf(c.came, c.of) } } : {}) };
 }
 

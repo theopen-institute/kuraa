@@ -592,9 +592,12 @@ export class Peers {
   /**
    * Why a copy still waiting for its history (0846) waits, said to whoever looks at the workspace: the disk all but full;
    * the policy its history names, which the devices named hold; connected, its history coming; or no device online
-   * that has it (the trial, 2026-12-18: a phone joining showed an empty workspace and said nothing of why).
+   * that has it (the trial, 2026-12-18: a phone joining showed an empty workspace and said nothing of why). And (0960) a
+   * server that carries the workspace sealed, which never holds its history in the clear (0757): kept here sealed, not
+   * waiting; and a copy whose sealed history is here but whose key no member's device has sealed for it yet.
    */
   historyWait(): HistoryWait {
+    if (this.node.withholdsBranches(this.node.myKey)) return { why: 'sealed' };
     // How far it has come (0927), whatever it waits for now: what came before a link broke is still here.
     const count = this.node.copyCount();
     const came = count ? { came: count } : {};
@@ -606,6 +609,8 @@ export class Peers {
       void this.node.identity.deviceNames().then((n) => void (this.namesForWait = n), () => undefined);
       return { why: 'policy', from: keys.flatMap((k) => this.namesForWait.get(k) ?? []), ...came };
     }
+    // Here, all of it perhaps, but locked: "coming in" or "All here. Opening…" would be said for ever (0960).
+    if (this.node.historyKeyAwaited) return { why: 'key', ...came };
     return { why: this.node.anyConnected ? 'arriving' : 'devices', ...came };
   }
 

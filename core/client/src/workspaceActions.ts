@@ -334,7 +334,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       return;
     }
     if (awaitingSaid?.id === w.id) return;
-    awaitingSaid = { id: w.id, text: S.app.awaitingHistory(w.name) };
+    awaitingSaid = { id: w.id, text: w.waits?.why === 'sealed' ? S.app.sealedHere(w.name) : S.app.awaitingHistory(w.name) };
     notice.value = { kind: 'info', text: awaitingSaid.text };
   });
 

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-299 not decided and 423 left for later, in 354 records.
+300 not decided and 427 left for later, in 355 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 6
-- [Sync, history and backups](#sync-history-and-backups): 95
+- [Sync, history and backups](#sync-history-and-backups): 100
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
 - [Components and the core](#components-and-the-core): 62
@@ -1703,6 +1703,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0966-names-from-other-devices-taken-one-way.md#later)):
 
 - Other places that turn a backslash into a slash in a path (commit-files.ts and repositoryLibgit.ts `workspacePath`, worktree-paths.ts) are reached only by paths the host has already resolved, so no longer by one with…
+
+### [0968](0968-the-git-program-runs-nothing-a-repository-names.md) The git program runs nothing a repository names, and a site's token goes to that site alone
+
+*Not decided* ([Not decided](0968-the-git-program-runs-nothing-a-repository-names.md#not-decided)):
+
+- Whether a commit made where the person's own settings ask for signing should be signed by the program (`-S`).
+
+*Later* ([Later](0968-the-git-program-runs-nothing-a-repository-names.md#later)):
+
+- The git program's `http.<url>.sslVerify`, `http.<url>.proxy`, `http.<url>.extraHeader`, `http.<url>.cookieFile` and `http.<url>.curloptResolve` are still read from a repository's settings when it fetches or pushes:…
+- A push to the host's `/git` (the owner's alone, with the host's access code) checks the files out in place (`receive.denyCurrentBranch=updateInstead`), with the repository's filters (`filter.<driver>.smudge`).
+- A repository's `url.<x>.insteadOf` still rewrites a backup's address, for both gits: nothing it can rewrite to runs a program now, and the token goes only to its site, but the backup may go elsewhere than the address…
+- `git commit-tree` has not signed by `commit.gpgSign` since git 2.9 (2016), so a host with the git program has never signed its commits by the person's git settings, though 0248 and the wiki say it does.
 
 ## Identity, keys and permissions
 

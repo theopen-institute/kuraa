@@ -42,9 +42,11 @@ the page, the desktop and phone apps, and files taken in. Six are built; two are
    `frame-ancestors` counts for nothing, and the host sent no header: a page served at another port of the same address
    (another program, or another account on the computer) could show the app in a frame with the person's own storage,
    logged in, and lead their clicks. **Decided:** every file of the web client, as a host, a hub or a server's web
-   serves it, goes with `X-Frame-Options: DENY` and, where what serves it set no policy of its own,
-   `Content-Security-Policy: frame-ancestors 'none'`. Nothing frames the app's page: the desktop and phone apps show it
-   on its own, and it frames only what it makes (`blob:`, `srcdoc`). Built.
+   serves it, goes with `X-Frame-Options: DENY`. Not with a policy of `frame-ancestors 'none'` beside it, as first built: WebKit
+   hands a page's policy on to the frames the page makes itself, and refused a book's chapters (`blob:` frames) by it,
+   so no EPUB opened in the Mac app's engine (found by `epub-files.spec.ts` in WebKit; Chromium showed them). A policy
+   what serves the page set itself (a server's sign-in pages, the render page's) is as it was. Nothing frames the app's
+   page: the desktop and phone apps show it on its own, and it frames only what it makes (`blob:`, `srcdoc`). Built.
 4. **The hub's code was in the address the app itself made** (CP-3's note, and 0613 L23 beside it). A person's page in
    the phone's one window, the iPhone's own page and the command's printed address carried `?token=`, which goes to the
    host with the request and stays in a browser's history. **Decided:** each now carries it in the fragment
@@ -58,7 +60,8 @@ the page, the desktop and phone apps, and files taken in. Six are built; two are
    otherwise the passages are asked of the page, as where no host is named. The player follows no redirect. Built.
 6. **On Linux, downloads waited in a folder another account could make first** (N-3, low): `/tmp/kuraa-downloads`.
    **Decided:** they wait in the app's cache (with `KURAA_USER_DATA`, in that folder), each in a folder made anew and
-   readable by the person alone; a folder that is a link or another's is refused. Built.
+   readable by the person alone; a folder that is a link or another's is refused, and one an earlier run left under the
+   same name (the cache is not cleared as the temporary folder was) is passed over. Built.
 7. **A small office file could take down each host that opened it** (F-4, medium). Word, Excel, PowerPoint and
    OpenDocument files were unzipped whole, in one call on the host's thread, with no bound on what their parts unpack
    to: a file of a few megabytes can say its parts are gigabytes. **Decided:** one way to unzip them, for their fonts,
@@ -74,8 +77,9 @@ Run: the new tests of each, through the test gate (`components/format-epub/test/
 `apps/kuraa/test/host-cli.test.ts`, `components/format-office/test/zip.test.ts`), and `cargo check` of the app with
 its tests. Mermaid's settings were tried in Node against Mermaid 12.4: without the `secure` list a directive set
 `htmlLabels` and `themeCSS`, with it neither. The player's address rules were tried in a small program on the `url`
-crate. Not run: the app's Rust tests (building the app was not asked for), a browser (the frames and the diagrams are
-tested by what they are given, not drawn), the iPhone app (its page's address changed with the page that reads it).
+crate. Run at the review: the app's Rust tests of the player and of downloads, and `epub-files.spec.ts` and
+`block-renderers.spec.ts` in Chromium and WebKit (a book's chapters and a Mermaid diagram drawn with the page so
+served). Not run: the iPhone app (its page's address changed with the page that reads it), and `tauri.spec.ts`.
 
 ## Not decided
 

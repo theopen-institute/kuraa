@@ -92,7 +92,8 @@ describe('StaticFiles', () => {
     for (const path of ['/', '/w/abc/', '/index.html', '/assets/index-abc123.js']) {
       const answer = await get(path);
       expect(answer.headers.get('x-frame-options'), path).toBe('DENY');
-      expect(answer.headers.get('content-security-policy'), path).toBe("frame-ancestors 'none'");
+      // Not as a policy of frame-ancestors, which WebKit hands on to the page's own blob: frames and refuses them by.
+      expect(answer.headers.get('content-security-policy'), path).toBeNull();
     }
     expect((await get('/render.html')).headers.get('content-security-policy')).toBe(RENDER_PAGE_CSP);
     // The page told whose it is (a hub's, 0402), and a policy of its own already set (a server's sign-in page): kept.
@@ -107,7 +108,7 @@ describe('StaticFiles', () => {
     const headed = await fetch(`${url}/`);
     expect(await headed.text()).toContain('kuraa-person');
     expect(headed.headers.get('x-frame-options')).toBe('DENY');
-    expect(headed.headers.get('content-security-policy')).toBe("frame-ancestors 'none'");
+    expect(headed.headers.get('content-security-policy')).toBeNull();
     expect((await fetch(`${url}/signin`)).headers.get('content-security-policy')).toBe("default-src 'self'; frame-ancestors 'none'");
   });
 

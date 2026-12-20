@@ -1,4 +1,4 @@
-// The web side's limits against a stranger with many addresses (0968, S-3): an IPv6 /48 counted as well as each /64 in
+// The web side's limits against a stranger with many addresses (0969, S-3): an IPv6 /48 counted as well as each /64 in
 // it, so that a free tunnel broker's 65,536 /64s are not as many people; the hour's passcodes not all a few networks'; and
 // the tables shared by everyone (passkeys' questions, apps' asks) costing whoever floods them, not someone else.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -39,7 +39,7 @@ async function site() {
 /** The `i`th /64 of one /48 (2001:db8:5::/48), an address in it. */
 const inOneSite = (i: number) => `2001:db8:5:${i.toString(16)}::1`;
 
-describe('the web side’s limits (0968, S-3)', () => {
+describe('the web side’s limits (0969, S-3)', () => {
   it('counts an IPv6 address by its /48 as well as its /64, so that one /48 is not thousands of people', async () => {
     const { post } = await site();
     // Sign-in questions asked from 300 /64s of one /48, once each: the /48 is refused past its own number a minute.
@@ -68,7 +68,7 @@ describe('the web side’s limits (0968, S-3)', () => {
   });
 });
 
-describe('the tables shared by everyone (0968, S-3)', () => {
+describe('the tables shared by everyone (0969, S-3)', () => {
   it('paces by network: past a /48’s number its other /64s refused, an address elsewhere not', () => {
     const p = new Paced({ per: 60_000, each: 2, site: 3 });
     expect(networksOf('2001:db8:5:7::1')).toEqual({ site: '2001:db8:5::/48', each: '2001:db8:5:7::/64' });

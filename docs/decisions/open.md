@@ -2053,13 +2053,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether a link's words should say less: A link to a private file keeps the words its writer gave it, in a document everyone reads, and for a link by path its path: the owner's choice (1).
 
-### [0968](0968-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+### [0969](0969-the-servers-limits-against-strangers.md) The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
 
-*Not decided* ([Not decided](0968-the-servers-limits-against-strangers.md#not-decided)):
+*Not decided* ([Not decided](0969-the-servers-limits-against-strangers.md#not-decided)):
 
 - Whether to drop the transitions of 0709 now (`TRANSITION(0709, until 0.31)` in `serverDevices.ts`, a server device made before 0709 sealed by the first passkey with a PRF; and in `accounts.ts`, an account's key kept…
 
-*Later* ([Later](0968-the-servers-limits-against-strangers.md#later)):
+*Later* ([Later](0969-the-servers-limits-against-strangers.md#later)):
 
 - The global passcode limit counted by the domain of the address mailed as well (the audit's suggestion), so that mail to one domain does not use up another's.
 - A report's upload given a time of its own, shorter than Node's five minutes for a request, so that slow senders hold the eight places less long.

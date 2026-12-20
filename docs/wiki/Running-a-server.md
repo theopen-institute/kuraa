@@ -77,7 +77,7 @@ but a copy of the folder elsewhere would not know.
   reports <id>` writes one out (what its person said, the app's errors, the device's logs; any character that would
   drive the terminal written as its code), `off` takes no more. It keeps at most 2,000 reports and 1 GiB, the oldest let
   go of first, and takes two at once from one network and eight in all
-  ([0968](../decisions/0968-the-servers-limits-against-strangers.md)). Its
+  ([0969](../decisions/0969-the-servers-limits-against-strangers.md)). Its
   owner can turn it on and off in the app too (the server's settings, **Collect error logs and crash reports from users**, at once), and send its account
   people's reports to it (*New accounts*, *Send their error logs and crash reports here*): their *Send to* is then this server unless they
   chose another. Its owner and admins see it among the choices of *Send to*.

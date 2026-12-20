@@ -14,7 +14,7 @@ export const REPORTS_KEPT_DAYS = 30;
 /** The most reports kept at once: past it, the oldest let go of first. */
 export const REPORTS_MOST = 2000;
 /**
- * The most all reports kept may take on the disk together, sealed (0968, S-2): past it, the oldest let go of first. A day's
+ * The most all reports kept may take on the disk together, sealed (0969, S-2): past it, the oldest let go of first. A day's
  * reports from a few hundred devices with their logs, as REPORTS_MOST alone (2,000 of up to 16 MiB) let a stranger fill a
  * small server's disk.
  */
@@ -42,7 +42,7 @@ interface KeyFile {
   takes: boolean;
 }
 
-/** Why a report was not taken as it came (0968, S-2): what to answer, and to say. */
+/** Why a report was not taken as it came (0969, S-2): what to answer, and to say. */
 export class ReportRefused extends Error {
   constructor(readonly status: number, message: string) {
     super(message);
@@ -104,7 +104,7 @@ export class ReportInbox {
 
   /**
    * A sealed report kept as it comes (a request's body), of at most `most` bytes: written to a file of its own as it
-   * arrives, never held whole in memory (0968, S-2), and named as kept once whole. Its id. Refused (ReportRefused) where it
+   * arrives, never held whole in memory (0969, S-2), and named as kept once whole. Its id. Refused (ReportRefused) where it
    * is more, or too little to be one, nothing of it kept; a body that ends before it is whole, thrown as its stream throws.
    */
   async keepFrom(body: AsyncIterable<Uint8Array>, most: number): Promise<string> {

@@ -308,7 +308,7 @@ describe('on the server’s page (0805)', { timeout: 60_000 }, () => {
   });
 });
 
-describe('at a server device’s sign-in (0968, S-4)', { timeout: 60_000 }, () => {
+describe('at a server device’s sign-in (0969, S-4)', { timeout: 60_000 }, () => {
   it('signs a passkey that waits in to nothing, not even a server device whose keys no passkey seals yet; nor confirms by it', async () => {
     const mails: Mail[] = [];
     const clock = { now: Date.now() };

@@ -72,7 +72,7 @@ describe('a server’s reports inbox', () => {
     expect(readdirSync(dir).sort()).toEqual([`${fresh}.sealed`, 'key.json']);
   });
 
-  it('takes at most two reports at once from one network and eight in all, each written to the disk as it comes, never held (0968, S-2)', async () => {
+  it('takes at most two reports at once from one network and eight in all, each written to the disk as it comes, never held (0969, S-2)', async () => {
     const dir = join(temp(), 'reports');
     const inbox = new ReportInbox(dir);
     await inbox.on();
@@ -113,7 +113,7 @@ describe('a server’s reports inbox', () => {
     expect((await sendReport(url.origin, await report('It froze.'))).id).toEqual(expect.any(String));
   });
 
-  it('keeps no part of a report past its most, and lets the oldest go past the most all may take (0968, S-2)', async () => {
+  it('keeps no part of a report past its most, and lets the oldest go past the most all may take (0969, S-2)', async () => {
     const dir = join(temp(), 'reports');
     const inbox = new ReportInbox(dir, undefined, { bytesMost: 5000 });
     await inbox.on();

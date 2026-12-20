@@ -343,7 +343,7 @@ export class ServerDevices {
   async unlock(id: string, o: { passkey?: string; prf?: Buffer | null; account?: Buffer | null; keep?: string; fresh?: boolean } = {}): Promise<Buffer | null> {
     const file = await readServerDeviceVault(this.dir(id));
     if (!file) return o.prf || o.account ? this.sealNow(id, o.keep) : null;
-    // A new server device's own (0968, S-4): only for the way it was made for, its device's link or its person's account
+    // A new server device's own (0969, S-4): only for the way it was made for, its device's link or its person's account
     // (`fresh`), never for whichever passkey signs in meanwhile.
     const fresh = o.fresh ? this.freshVault(id) : null;
     if (isServerDeviceVault(id, file, fresh)) return fresh;

@@ -60,7 +60,7 @@ const MAIL_AN_HOUR = 10;
  */
 export const MAIL_ALL_AN_HOUR = 1000;
 /**
- * The most addresses whose wrong passcodes are counted at once (0968, S-1): more than a day's passcodes can name (a wrong
+ * The most addresses whose wrong passcodes are counted at once (0969, S-1): more than a day's passcodes can name (a wrong
  * try needs a passcode, all of them mailed within MAIL_ALL_AN_HOUR, and each address is counted for a day after its last),
  * so that the count is never full of others' while one is guessed at.
  */
@@ -69,7 +69,7 @@ const WRONG_MOST = 25 * MAIL_ALL_AN_HOUR;
 const MOST = 10_000;
 /**
  * Asks waiting at once from one network (an IPv4 address, an IPv6 /48: networks.ts), past which its own oldest is let go
- * of (0968, S-3): more than a crowd behind one address asks in the ten minutes an ask waits.
+ * of (0969, S-3): more than a crowd behind one address asks in the ten minutes an ask waits.
  */
 const ASKS_FROM_ONE = 100;
 /** The most passkeys an account keeps: past it, one waiting let go of first (0805), else the one used longest ago. */
@@ -463,7 +463,7 @@ export class Accounts {
   /** Proofs, by their hash: for a passkey link a device asked for (0709), the vault key it gave, to wrap for the passkey. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose; vault?: Buffer }>();
   /**
-   * Apps' asks, each kept by the network it was asked from (0968, S-3: a flood of asks from a few networks pushes out its
+   * Apps' asks, each kept by the network it was asked from (0969, S-3: a flood of asks from a few networks pushes out its
    * own, not one someone is approving); one let go of to make room has what it held wiped.
    */
   private readonly asks = new HeldByNetwork<AppAsk>({ most: MOST, eachMost: ASKS_FROM_ONE, letGo: (a) => wipe(a) });
@@ -799,7 +799,7 @@ export class Accounts {
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode has expired. Ask for a new one');
     this.notLockedOut(p.email);
     // Its tries spent, or a wrong one that could not be counted for its address (the count full of others'): dropped before
-    // anything is compared (0968, S-1), so that no guess is ever checked that the limits would not count.
+    // anything is compared (0969, S-1), so that no guess is ever checked that the limits would not count.
     const now = this.now();
     const stale = (ts: number[]) => ts.every((t) => now - t >= DAY_MS);
     if (p.tries >= PASSCODE_TRIES) {

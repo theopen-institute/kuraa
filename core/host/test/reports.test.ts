@@ -64,7 +64,7 @@ describe('a report', () => {
     expect(() => sealReport('ab'.repeat(32), packed)).toThrow();
   });
 
-  it('is opened at most so large, each field checked and its text printable, as anyone may send one (0968, S-5)', async () => {
+  it('is opened at most so large, each field checked and its text printable, as anyone may send one (0969, S-5)', async () => {
     // A report of 70 MiB unpacked, gzipped to almost nothing: not opened, nor unpacked past the most.
     const bomb = Buffer.concat([Buffer.from([1]), gzipSync(JSON.stringify({ format: 1, why: 'asked', logs: [{ name: 'kuraa.log', text: 'a'.repeat(70 * 1024 * 1024) }] }))]);
     expect(bomb.length).toBeLessThan(1024 * 1024);

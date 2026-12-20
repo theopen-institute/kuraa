@@ -1,4 +1,4 @@
-// What the web side counts a request's address by, and the tables it keeps by them (0968, S-3): so that what one network
+// What the web side counts a request's address by, and the tables it keeps by them (0969, S-3): so that what one network
 // does to a table shared by everyone (filling it, pushing others out of it) costs that network, not everyone else.
 //
 // An IPv4 address is counted by itself: many people may be behind one, and an attacker has few. An IPv6 one by its /64

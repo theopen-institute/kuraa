@@ -25,7 +25,7 @@ export const WHAT_MOST = 2000;
 /** The most a sealed report may be, as an inbox takes it. */
 export const REPORT_MOST = 16 * 1024 * 1024;
 /**
- * The most a report may be unpacked (0968, S-5): four times what one made here takes (its logs' ends, its console), and
+ * The most a report may be unpacked (0969, S-5): four times what one made here takes (its logs' ends, its console), and
  * where a stranger's gzipped zeros stop, as the inbox's key is public and anyone may send one.
  */
 export const REPORT_UNPACKED_MOST = 64 * 1024 * 1024;
@@ -102,7 +102,7 @@ export async function packReport(r: Report): Promise<Buffer> {
 
 /**
  * A report unpacked, or null where it is not one: at most REPORT_UNPACKED_MOST, each field as a report has it, and its
- * text fit to print (`printable`), as whoever sent it may be anyone (0968, S-5).
+ * text fit to print (`printable`), as whoever sent it may be anyone (0969, S-5).
  */
 export async function unpackReport(packed: Buffer): Promise<Report | null> {
   try {
@@ -137,7 +137,7 @@ function reportOf(v: unknown): Report | null {
 }
 
 /**
- * Text fit to print to a terminal (0968, S-5): new lines and tabs kept (a log's lines), every other control character
+ * Text fit to print to a terminal (0969, S-5): new lines and tabs kept (a log's lines), every other control character
  * (C0 and C1: escape sequences that set a terminal's clipboard, make links or rewrite the screen; a lone carriage return)
  * and those that turn text around (0121) or break lines unseen said as their code, `\u{1b}`, never sent as they are.
  */

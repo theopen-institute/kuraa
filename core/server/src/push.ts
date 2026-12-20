@@ -13,7 +13,7 @@
 // (the wake token is the same whoever posts it, and the push says nothing). A push token Apple says is no longer the
 // app's (uninstalled) is forgotten with its wake token.
 //
-// Only push tokens Apple takes are kept (0968, S-3): a new one is pushed to once as it registers, and refused where Apple
+// Only push tokens Apple takes are kept (0969, S-3): a new one is pushed to once as it registers, and refused where Apple
 // says it is none of the app's, so that made-up tokens never fill the relay; and one neither registered again nor woken
 // for REGISTRATION_UNUSED_MS is let go of (a phone registers each time its app starts).
 import { randomBytes } from 'node:crypto';
@@ -26,7 +26,7 @@ export const WAKE_GAP_MS = 20 * 60_000;
 /** The most registrations kept: past it, new phones refused ('full'), none let go of for them. */
 const MOST = 200_000;
 /**
- * How long a registration is kept unused, neither registered again nor woken (0968, S-3): its phone's app started not once
+ * How long a registration is kept unused, neither registered again nor woken (0969, S-3): its phone's app started not once
  * in that time, nor any device it syncs with had work for it. Started again, it registers again.
  */
 export const REGISTRATION_UNUSED_MS = 90 * 24 * 60 * 60_000;
@@ -130,7 +130,7 @@ export class PushRelay {
     for (const [token, r] of Object.entries(kept.tokens ?? {})) {
       if (!TOKEN.test(token) || typeof r?.device !== 'string' || !DEVICE.test(r.device)) continue;
       const made = Number(r.made) || 0;
-      // Kept before uses were (0968): as used when made.
+      // Kept before uses were (0969): as used when made.
       this.tokens.set(token, { device: r.device, sandbox: r.sandbox === true, made, used: Number(r.used) || made });
       this.byDevice.set(r.device, token);
     }
@@ -183,7 +183,7 @@ export class PushRelay {
 
   /**
    * A phone's push token registered: its wake token, the one it had unless it asks for a new one. Null: not a push
-   * token, or one Apple says is none of the app's (0968, S-3: a new one pushed to first). 'full': MOST registered already,
+   * token, or one Apple says is none of the app's (0969, S-3: a new one pushed to first). 'full': MOST registered already,
    * none taken out for it (0702, low: a caller no one knows evicted real phones), but those long unused. 'later': Apple
    * could not be asked now.
    */

@@ -41,7 +41,7 @@ describe('the wake relay', () => {
     vi.useFakeTimers();
     const { r, sent } = relay();
     const token = (await r.register(DEVICE, true, false))!;
-    // Pushed to once as it registered (0968): Apple took it.
+    // Pushed to once as it registered (0969): Apple took it.
     expect(sent.splice(0)).toEqual([[DEVICE, true]]);
     expect(await r.wake(token)).toBe('now');
     expect(sent).toEqual([[DEVICE, true]]);
@@ -81,7 +81,7 @@ describe('the wake relay', () => {
     expect(await r.wake(again)).toBe('unknown');
   });
 
-  it('keeps only a phone Apple takes as the app’s, so made-up tokens never fill it, and lets go of one long unused (0968, S-3)', async () => {
+  it('keeps only a phone Apple takes as the app’s, so made-up tokens never fill it, and lets go of one long unused (0969, S-3)', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
     dirs.push(dir);
     const clock = { now: 1_000_000 };

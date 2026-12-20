@@ -6,7 +6,7 @@ changes: [0643, 0709]
 # 0805 · A passkey added by mail waits before it opens anything
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0968](0968-the-servers-limits-against-strangers.md).
+> Changed by [0969](0969-the-servers-limits-against-strangers.md).
 <!-- /made -->
 
 > Does [0792](0792-what-the-architecture-review-of-15-december-found.md)'s F4. Changes [0643](0643-passkeys-not-passwords.md),

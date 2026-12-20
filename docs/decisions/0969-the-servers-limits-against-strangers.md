@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0400, 0702, 0709, 0805, 0936]
 ---
-# 0968 · The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
+# 0969 · The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk
 
 > Changes [0702](0702-one-holder-and-devices.md) (*a full table refuses*: now sized, or kept by network, so that filling it
 > costs whoever fills it), [0805](0805-a-passkey-added-by-mail-waits.md) (its wait kept at a server device's sign-in too),

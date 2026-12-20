@@ -85,7 +85,7 @@ const COOKIE = '__Host-kuraa';
 const PENDING_MS = 10 * 60_000;
 /**
  * Requests to the sign-in API that guess or cost (`counted`), a minute: from one address (an IPv6 one by its /64), and
- * from one IPv6 /48 (networks.ts, 0968 S-3): four addresses' worth, as a site's few people sign in at once, where by /64
+ * from one IPv6 /48 (networks.ts, 0969 S-3): four addresses' worth, as a site's few people sign in at once, where by /64
  * alone a /48 had 65,536 times one's.
  */
 const TRIES = { per: 60_000, each: 60, site: 240 };
@@ -98,26 +98,26 @@ const PAGE_TRIES = TRIES;
 const PENDING_MOST = 10_000;
 /**
  * Passkeys' questions waiting at once from one network (an IPv4 address, an IPv6 /48) or one signed-in server device
- * (0968, S-3): past it, its own oldest let go of, never anyone else's. As many as a crowd behind one address opens sign-in
+ * (0969, S-3): past it, its own oldest let go of, never anyone else's. As many as a crowd behind one address opens sign-in
  * pages in the ten minutes a question waits.
  */
 const QUESTIONS_FROM_ONE = 100;
 const HOUR_MS = 60 * 60_000;
 /**
  * Passcodes mailed (0702, low), an hour: asked from one address (as TRIES counts them), three addresses' worth from one
- * IPv6 /48 (0968, S-3), and from all (MAIL_ALL_AN_HOUR, the accounts'), so that no one sends this server's mail to
+ * IPv6 /48 (0969, S-3), and from all (MAIL_ALL_AN_HOUR, the accounts'), so that no one sends this server's mail to
  * address after address.
  */
 const MAIL_ASKED = { per: HOUR_MS, each: 10, site: 30 };
 /**
- * Of MAIL_ALL_AN_HOUR, how many any network may ask for (0968, S-3): the rest only by networks that have asked for none
+ * Of MAIL_ALL_AN_HOUR, how many any network may ask for (0969, S-3): the rest only by networks that have asked for none
  * this hour, so that a flood from a few dozen networks, using up the hour's, leaves the last fifth for everyone else.
  */
 const MAIL_SHARED_AN_HOUR = MAIL_ALL_AN_HOUR * 0.8;
-/** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0968, S-3). */
+/** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0969, S-3). */
 const REPORTS_SENT = { per: HOUR_MS, each: 20, site: 60 };
 /**
- * Reports being received at once (0968, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
+ * Reports being received at once (0969, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
  * refused at once. A device sends its reports one at a time; each is written to the disk as it comes, so these bound open
  * files and connections, not memory.
  */
@@ -219,7 +219,7 @@ export class Web {
   private server: Server | null = null;
   /** One-time links for a passkey on a server device made its person's device (0702), by the token the link carries. */
   private readonly deviceLinks = new Map<string, { serverDevice: string; created: number }>();
-  /** Passkeys' questions, each kept by the network that asked (or the server device whose session asked: 0968, S-3). */
+  /** Passkeys' questions, each kept by the network that asked (or the server device whose session asked: 0969, S-3). */
   private readonly asked = new HeldByNetwork<Asked>({ most: PENDING_MOST, eachMost: QUESTIONS_FROM_ONE });
   private readonly tries = new Paced(TRIES);
   /** Pages published asked for, counted apart from the tries (0831 R3): reading them never keeps anyone from signing in. */
@@ -665,7 +665,7 @@ export class Web {
         const key = await this.o.reports?.key();
         if (!key) return send(res, 404, { error: 'This server takes no reports' });
         if (url.pathname === '/reports/key') return send(res, 200, { key });
-        // Refused before anything is counted or read where too many come at once (0968, S-2), or it says it is too large.
+        // Refused before anything is counted or read where too many come at once (0969, S-2), or it says it is too large.
         const site = networksOf(this.clientOf(req)).site;
         const coming = [...this.reportsComing.values()].reduce((n, c) => n + c, 0);
         if (coming >= REPORTS_COMING.all || (this.reportsComing.get(site) ?? 0) >= REPORTS_COMING.each) {
@@ -938,7 +938,7 @@ export class Web {
       }).catch(() => ({ verified: false as const, authenticationInfo: null }));
       if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
       // Added to their account by mail and still waiting (0805): it signs in to nothing yet, here no more than to the
-      // account (0968, S-4), where a server device's keys not sealed by passkeys (from before 0709) would have let it in.
+      // account (0969, S-4), where a server device's keys not sealed by passkeys (from before 0709) would have let it in.
       const waits = waitsOf(found.passkey);
       if (waits) return send(res, 403, { error: passkeyWaits(waits), waits });
       // The server device's keys opened by the passkey's PRF (0709); a server device from before sealed by it now. One that cannot open them
@@ -981,7 +981,7 @@ export class Web {
     // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
     call('POST', '/confirm', async ({ res, signedIn }) => {
       const { serverDevice } = await signedIn();
-      // Never one that waits (0805, 0968 S-4): it confirms nothing before its time.
+      // Never one that waits (0805, 0969 S-4): it confirms nothing before its time.
       const allowCredentials = (await this.o.serverDevices.passkeys(serverDevice.id)).filter((p) => !waitsOf(p)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
       const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
       const id = randomBytes(16).toString('base64url');

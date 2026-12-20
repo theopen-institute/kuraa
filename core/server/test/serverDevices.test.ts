@@ -334,7 +334,7 @@ describe('an account’s person’s passkeys (0713: one store)', () => {
 });
 
 describe('a new server device’s own vault key (0709)', () => {
-  it('opens it only for the way it was made for, never for whichever passkey signs in meanwhile (0968, S-4)', async () => {
+  it('opens it only for the way it was made for, never for whichever passkey signs in meanwhile (0969, S-4)', async () => {
     const { serverDevices: s, dir } = await serverDevices();
     const made = newServerDeviceVault(ID);
     await writeServerDeviceVault(dir, made.file);

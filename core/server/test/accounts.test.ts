@@ -393,7 +393,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     }
   });
 
-  it('checks no guess at a passcode that the wrong passcodes’ count could not keep, nor past its tries (0968, S-1)', async () => {
+  it('checks no guess at a passcode that the wrong passcodes’ count could not keep, nor past its tries (0969, S-1)', async () => {
     const x = accounts({ wrongMost: 3 });
     const wrongOnce = async (email: string) => {
       x.clock.now += 61_000;

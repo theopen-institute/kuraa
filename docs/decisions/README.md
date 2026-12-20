@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records
-- [How Kuraa is made](#how-kuraa-is-made): 58 records
+- [How Kuraa is made](#how-kuraa-is-made): 59 records
 - [Open](#open): 58 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -781,7 +781,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0729](0729-a-change-link-keeps-its-word.md) | A Read and change link keeps its word | done; changed by [0883](0883-a-device-in-already-let-in-by-a-link.md) |
 | [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
-| [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
+| [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0980](0980-transitions-due-at-0-36-dropped.md) |
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done; changed by [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md) |
 | [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done; changed by [0753](0753-recovery-made-simple.md) |
@@ -1159,6 +1159,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0889](0889-fewer-merges-stopped-for-nothing.md) | Fewer merges stopped for nothing | done |
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0965](0965-each-copy-carries-its-licences.md) | Each copy of Kuraa carries its licences | done |
+| [0980](0980-transitions-due-at-0-36-dropped.md) | The transitions due at 0.36, dropped | done |
 
 ## Open
 

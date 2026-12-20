@@ -459,11 +459,6 @@ export type ControlMessage =
        */
       packs?: number;
       /**
-       * False: it serves no git protocol (0263; no device does since 0804), so a device fetches from it by packs alone,
-       * whatever it fetches by otherwise. Only to a device it is paired with; read by older versions alone.
-       */
-      servesGit?: boolean;
-      /**
        * What it offers to do (0368, offers.ts): the kinds of work it can do, and for whom. Only to a device it is paired
        * with; said again when it changes. None: it offers nothing (an older release). Sent as offers.ts's `Offer`s;
        * taken as it reads them (readOffers), each it knows of.

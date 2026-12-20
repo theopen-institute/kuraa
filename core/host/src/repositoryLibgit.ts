@@ -1088,12 +1088,6 @@ export class LibgitRepository implements Repository {
    */
   private async treeChanges(a: string | null, b: string): Promise<Change[]> {
     const repo = await this.repo();
-    // TRANSITION(0834, until 0.34): a libgit2 pinned before 0834 has no diffTreeEntries: the trees read here, as before.
-    if (typeof repo.diffTreeEntries !== 'function') {
-      const out: Change[] = [];
-      await this.diff(a, b, '', out);
-      return out;
-    }
     const side = (s: { mode: string; id: string } | null | undefined) => (s ? { mode: s.mode, oid: s.id } : null);
     return repo.diffTreeEntries(a, b).map((e) => ({ path: e.path, old: side(e.old), new: side(e.new) }));
   }
@@ -1129,27 +1123,6 @@ export class LibgitRepository implements Repository {
       out.push(was && come.get(c.path) === c ? { path: c.path, from: was, old: gone.get(was)!.old, new: c.new } : c);
     }
     return out;
-  }
-
-  /** What differs between two trees, file by file, in the trees' order (as diff-tree -r says it), each tree read here. */
-  private async diff(a: string | null, b: string | null, prefix: string, out: Change[]): Promise<void> {
-    if (a === b) return;
-    const keyed = (entries: Raw[]) => new Map(entries.map((e) => [sortKey(e.name, e.mode).toString('latin1'), e]));
-    const ea = keyed(a ? await this.tree(a) : []);
-    const eb = keyed(b ? await this.tree(b) : []);
-    const keys = [...new Set([...ea.keys(), ...eb.keys()])].sort((x, y) => byKey(Buffer.from(x, 'latin1'), Buffer.from(y, 'latin1')));
-    for (const k of keys) {
-      const x = ea.get(k);
-      const y = eb.get(k);
-      const path = prefix + (x ?? y)!.name;
-      if ((x && isTree(x.mode)) || (y && isTree(y.mode))) {
-        // Both folders (a key ends in a slash for a folder alone).
-        if (x?.oid !== y?.oid) await this.diff(x?.oid ?? null, y?.oid ?? null, `${path}/`, out);
-        continue;
-      }
-      if (x && y && x.oid === y.oid && x.mode === y.mode) continue;
-      out.push({ path, old: x ? { mode: sixDigits(x.mode), oid: x.oid } : null, new: y ? { mode: sixDigits(y.mode), oid: y.oid } : null });
-    }
   }
 
   async changesOf(commits: string[], o: { renames?: boolean } = {}): Promise<Map<string, Change[]>> {
@@ -1631,8 +1604,8 @@ export class LibgitRepository implements Repository {
       writer.commit();
     } catch (e) {
       // Given up: its file let go of now, not once the repository is collected (on Windows, till then its folder could
-      // not be taken away). TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no abort, and leaves it so.
-      (writer as { abort?: () => void }).abort?.();
+      // not be taken away).
+      writer.abort();
       throw e;
     }
   }
@@ -1746,15 +1719,6 @@ export class LibgitRepository implements Repository {
           try {
             builder.insert(id);
           } catch { /* not to be read (a file cut short): left as it is */ }
-        }
-        // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no writeInto: the pack made whole, taken in as a
-        // fetched one is, and found as the one not there before.
-        if (typeof (builder as { writeInto?: unknown }).writeInto !== 'function') {
-          const before = new Set(packsIn(join(folder, '..')).map((p) => p.name));
-          const writer = this.odbOf(repo).packwriter();
-          writer.append(builder.writeBuffer());
-          writer.commit();
-          return packsIn(join(folder, '..')).find((p) => !before.has(p.name))?.name ?? null;
         }
         const name = builder.writeInto(folder);
         return name ? `pack-${name}` : null;

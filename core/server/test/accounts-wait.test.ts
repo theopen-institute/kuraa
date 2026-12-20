@@ -350,7 +350,7 @@ describe('at a server device’s sign-in (0969, S-4)', { timeout: 60_000 }, () =
     const byMail = await made(theirs, await prove('ada@example.org'));
     expect(byMail.body.waits).toBeGreaterThan(clock.now);
     const person = (await accounts.byCredential(phone.credentials[0]!.id.toString('base64url')))!.account.person;
-    // Her server device, made before 0709: its keys in their files, no vault, so the first passkey with a PRF to sign in seals it.
+    // Her server device, made before 0709: its keys in their files, no vault.
     const id = 'ab12'.repeat(4);
     mkdirSync(join(data, 'server-devices', id), { recursive: true });
     writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify([{ id, person, name: 'Ada', kind: 'vouched', created: 1 }]));
@@ -362,7 +362,7 @@ describe('at a server device’s sign-in (0969, S-4)', { timeout: 60_000 }, () =
     expect(tried.body.waits).toBe(byMail.body.waits);
     expect(cookie).toBe('');
     expect(await serverDevices.sealedBy(id)).toMatchObject({ sealed: false });
-    // Her own signs in, and seals it; a session's confirming asks for none that waits, and takes none.
+    // Her own signs in; a session's confirming asks for none that waits, and takes none.
     const hers = await signIn(phone);
     expect(hers.status).toBe(200);
     expect(cookie).not.toBe('');

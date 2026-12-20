@@ -990,7 +990,7 @@ export class Peers {
     return unheld;
   }
 
-  /** Whether this device would seal the workspace now, as its owner's (0778, carries/workspace-sealed): from the records alone. */
+  /** Whether this device would seal the workspace now, as its owner's (0778): from the records alone. */
   async maySeal(): Promise<boolean> {
     if (this.opts.unsealed) return false;
     return this.node.identity.maySeal(await this.node.signingKeyNow());

@@ -350,7 +350,7 @@ describe('a released server', () => {
     const link = join(home, '.local', 'bin', 'kuraa');
     const install = (path: string) => installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path });
     expect(install('/usr/bin').join('\n')).toContain('not on your PATH yet');
-    for (const name of ['kuraa', 'kuraa.cmd', 'kuraa-host', 'kuraa-host.cmd']) expect(existsSync(join(root, name))).toBe(true);
+    for (const name of ['kuraa', 'kuraa.cmd']) expect(existsSync(join(root, name))).toBe(true);
     expect(readlinkSync(link)).toBe(join(root, 'kuraa'));
     // Run by the link, as the shell would: the version installed.
     expect(execFileSync(link, { encoding: 'utf8' }).trim()).toBe('0.1.0');
@@ -367,23 +367,6 @@ describe('a released server', () => {
     const other = temp();
     expect(installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root: join(other, 'server'), service: false, args: [], platform: 'linux', home: other, node: process.execPath }).join('\n')).toContain(`add ${join(other, 'server')} to your PATH`);
     expect(existsSync(join(other, '.local'))).toBe(false);
-  });
-
-  it('gives a server installed before 0762 its command kuraa, and the link, once a version has run well', () => {
-    if (process.platform === 'win32') return;
-    const home = temp();
-    const root = join(home, '.kuraa', 'server');
-    installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: false, args: [], platform: 'linux', home, node: process.execPath, path: '' });
-    rmSync(join(home, '.local'), { recursive: true });
-    for (const name of ['kuraa', 'kuraa.cmd']) rmSync(join(root, name));
-    const said: string[] = [];
-    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
-    expect(execFileSync(join(root, 'kuraa'), { encoding: 'utf8' }).trim()).toBe('0.1.0');
-    expect(readlinkSync(join(home, '.local', 'bin', 'kuraa'))).toBe(join(root, 'kuraa'));
-    expect(said.join('\n')).toContain('its command is now kuraa');
-    // Once: not said again.
-    markGood(root, '0.1.0', { home, log: (m) => said.push(m) });
-    expect(said).toHaveLength(1);
   });
 
   it('does not put in place a release that needs a newer Node than runs it', async () => {

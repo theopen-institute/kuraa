@@ -8,7 +8,7 @@ import type { SecretPair } from '../base/keys.js';
 import type { SigningKey } from '../signer.js';
 import {
   createPerson, deleteKeys, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
-  renamePerson, renewDeclined, revokeKey, sayName, signingFile, signingKey, vouchedHere, type KeysKnown, type Person, type Vouched,
+  renamePerson, revokeKey, sayName, signingFile, signingKey, vouchedHere, type KeysKnown, type Person, type Vouched,
 } from './person.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import {
@@ -39,7 +39,6 @@ export class PersonKeys {
   readonly recoveryState = () => recoveryState(this.file);
   readonly recoveryLine = () => recoveryLine(this.file);
   readonly recoverySaved = () => recoverySaved(this.file);
-  readonly renewDeclined = () => renewDeclined(this.file);
   readonly nameBackupXwingWith = (line: string) => nameBackupXwingWith(line, this.file);
   readonly recoverPerson = (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, this.file, undo, heard);
   readonly recoveryJudged = (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, this.file);

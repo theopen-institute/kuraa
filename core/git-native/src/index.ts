@@ -64,12 +64,10 @@ export function libgit(): Libgit | null {
     timed = true;
     // A server that takes a connection and then says nothing does not hold a fetch or push for ever (0804): libgit2
     // waits on none by default. Time to connect, and between reads: long enough for a slow link, as git's own is.
-    // TRANSITION(0804, until 0.33): a libgit2 pinned before 0804 has no setServerTimeouts.
-    (loaded.module as { setServerTimeouts?: (connectMs: number, ioMs: number) => void }).setServerTimeouts?.(30_000, 120_000);
+    loaded.module.setServerTimeouts(30_000, 120_000);
     // What it writes on the disk itself before a ref names it, as git's own is (core.fsync): a power cut leaves no branch
     // naming an object cut short (0809).
-    // TRANSITION(0809, until 0.33): a libgit2 pinned before 0809 has no enableFsync.
-    (loaded.module as { enableFsync?: () => void }).enableFsync?.();
+    loaded.module.enableFsync();
   }
   return loaded.module;
 }

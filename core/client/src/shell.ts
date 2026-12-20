@@ -206,8 +206,6 @@ export interface PersonShell {
   recoveryLine(): Promise<string | null>;
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
-  /** You do not have the recovery key to renew your identity with (0736): asked no more; an error message, or null. */
-  renewDeclined(): Promise<string | null>;
   /** Your backup key's X-Wing half named once (0806), with the recovery key pasted, or the one on this device; an error message, or null. */
   nameBackupXwing(line?: string): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */

@@ -610,22 +610,7 @@ function folderMemory(ctx: RemarkableContext): FolderMemory {
   const old = join(ctx.cacheDir, 'folder.json');
   if (!ctx.kept) return { read: () => readFile(old, 'utf8').catch(() => null), write: (t) => writeFile(old, t) };
   const kept = ctx.kept('folder');
-  return {
-    // TRANSITION(0823, until 0.33): the folder's id kept in the cache before 0823, moved where nothing is kept yet.
-    read: async () => {
-      const now = await kept.read();
-      if (now !== null) return now;
-      const before = await readFile(old, 'utf8').catch(() => null);
-      if (before === null) return null;
-      await kept.write(before);
-      await rm(old, { force: true });
-      return before;
-    },
-    write: async (t) => {
-      await kept.write(t);
-      await rm(old, { force: true });
-    },
-  };
+  return { read: () => kept.read(), write: (t) => kept.write(t) };
 }
 
 /** The longest a PDF's text may take to read for the tablet. */

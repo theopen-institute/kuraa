@@ -179,45 +179,6 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
   }, 90_000);
 
-  it('moves a history kept where everyone’s were into its person’s folder as its workspace opens (0705)', async () => {
-    const base = temp();
-    const was = process.env.KURAA_PERSON;
-    // This device's ~/.kuraa, for where everyone's were.
-    process.env.KURAA_PERSON = join(base, '.kuraa', 'person.json');
-    try {
-      const root = join(base, 'Workspaces');
-      const shared = join(base, '.kuraa', 'repositories');
-      const theirs = join(base, '.kuraa', 'people', '0123456789abcdef', 'repositories');
-      const start = async (repositories: string) => {
-        const h = await startHub({ root, registry: join(base, 'data', 'workspaces.json'), repositories, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
-        running.push(h);
-        return h;
-      };
-      // Made before 0705: its history among everyone's.
-      let h = await start(shared);
-      const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Shared' }) })).json()) as { workspace: { id: string; path: string } };
-      const { id, path: dir } = made.workspace;
-      const before = pointer(dir);
-      expect(before.startsWith(shared)).toBe(true);
-      await h.close();
-      running.splice(running.indexOf(h), 1);
-
-      // Opened by its person's hub: moved into theirs, its history whole, the pointer and its record following.
-      h = await start(theirs);
-      expect((await call(h, `/w/${id}/api/tree`)).status).toBe(200);
-      expect(pointer(dir).startsWith(theirs)).toBe(true);
-      expect(existsSync(before)).toBe(false);
-      expect(setting(dir, 'kuraa.folder')).toBe(dir);
-      expect(existsSync(join(pointer(dir), 'kuraa', 'host.lock'))).toBe(true);
-      await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
-      await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
-      expect(git(dir, 'log', '--format=%s').split('\n').at(-1)).toBe('Initialise workspace');
-    } finally {
-      if (was === undefined) delete process.env.KURAA_PERSON;
-      else process.env.KURAA_PERSON = was;
-    }
-  }, 90_000);
-
   it('removes a folder with its history only where no other folder points to it (0832)', async () => {
     const base = temp();
     const made = (name: string) => {

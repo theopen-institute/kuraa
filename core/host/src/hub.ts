@@ -944,9 +944,6 @@ export class Hub implements HubServed, HubParts {
       steps.begin('calling its folder by its name');
       if (!init && (await this.places.followName(e, joined ? () => joined!.close() : undefined))) joined = undefined;
       await this.places.claimFolder(e.dir);
-      // TRANSITION(0705, until 0.31): goes with historyMovedHome
-      steps.begin('keeping its history beside it');
-      if (!init) await this.places.historyMovedHome(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);

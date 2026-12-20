@@ -15,10 +15,7 @@ import backupXwingNamed from '../src/carries/backup-xwing-named.js';
 import checkpointFromBase from '../src/carries/checkpoint-from-base.js';
 import checkpointsSigned from '../src/carries/checkpoints-signed.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import gitHelperGone from '../src/carries/git-helper-gone.js';
-import workspaceSealed from '../src/carries/workspace-sealed.js';
 import type { Host } from '../src/host.js';
-import { firstState, type GenesisState } from '../src/peers/policyOps.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
 import { movingOrder } from '../src/peers/policyOrder.js';
@@ -208,9 +205,9 @@ describe('each carry in the list', () => {
     }
   });
 
-  // 0778: a workspace is sealed from its start; one made before, unsealed, is sealed by its owner's device as it opens.
-  it('workspace-sealed: a new workspace sealed from its start; an older one sealed by its owner alone; twice, nothing made', async () => {
-    const made = async (o: { unsealed?: boolean; before?: boolean }) => {
+  // 0778, 0914: a workspace made sealed is so from its start; one made unsealed is sealed by its owner's word alone.
+  it('a workspace made sealed is sealed in its start; one made unsealed by its owner’s choice, by their word alone (0778, 0914)', async () => {
+    const made = async (o: { unsealed?: boolean }) => {
       const dir = folder();
       execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
       const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
@@ -219,60 +216,17 @@ describe('each carry in the list', () => {
       const adaKey = crypto.keyPair();
       await id.signsWith(adaKey);
       await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-      // `before`: a start that says nothing of sealing, as one from before 0778 carried over (0915).
-      if (o.before) await (id as unknown as { making: { found(person: string, key: typeof adaKey, state: GenesisState): Promise<string> } }).making.found(ada.id, adaKey, firstState(ada.id));
-      else await id.ensureGenesis(ada.id, adaKey, true, o);
-      return { dir, id, adaKey };
+      await id.ensureGenesis(ada.id, adaKey, true, o);
+      return { id, adaKey };
     };
-    // Made now: sealed in its start, with nothing for the carry to do.
     const fresh = await made({});
     expect((await fresh.id.policy()).sealed).toBe(true);
     expect(await fresh.id.maySeal(fresh.adaKey)).toBe(false);
-
-    // Made unsealed by its owner's choice (0914): its start says so, and the carry leaves it; their word seals it.
     const chosen = await made({ unsealed: true });
     expect(await chosen.id.policy()).toMatchObject({ sealed: false, unsealed: true });
     expect(await chosen.id.maySeal(chosen.adaKey)).toBe(false);
     await chosen.id.seal(chosen.adaKey);
     expect(await chosen.id.policy()).toMatchObject({ sealed: true, unsealed: false });
-
-    // Made as before 0778: unsealed, the owner reading everything.
-    const { dir, id, adaKey } = await made({ before: true });
-    expect(await id.policy()).toMatchObject({ sealed: false, unsealed: false });
-    const ctxAs = (key: ReturnType<typeof crypto.keyPair>, server = false) => ({
-      id: 'w', dir, log: () => undefined, server,
-      host: { peers: { maySeal: () => id.maySeal(key), seal: () => id.seal(key) } } as unknown as Host,
-    });
-    // Not by a device whose person is not the owner, nor on a server.
-    const other = crypto.keyPair();
-    expect(await carryWorkspace(ctxAs(other), [workspaceSealed as AnyCarry])).toEqual([]);
-    expect(await carryWorkspace(ctxAs(adaKey, true), [workspaceSealed as AnyCarry])).toEqual([]);
-    expect((await id.policy()).sealed).toBe(false);
-    // By the owner's: sealed, readers only.
-    expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toMatchObject([{ id: 'workspace-sealed', carried: true }]);
-    const policy = await id.policy();
-    expect(policy.sealed).toBe(true);
-    expect(policy.ownerReads).toBe(false);
-    const records = (await id.records()).length;
-    // Again: not needed, nothing made.
-    expect(await carryWorkspace(ctxAs(adaKey), [workspaceSealed as AnyCarry])).toEqual([]);
-    expect((await id.records()).length).toBe(records);
-  });
-
-  it('git-helper-gone: the helper git fetched from devices with, and its port file, taken away; twice, nothing done', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const state = join(dir, '.git', 'kuraa');
-    mkdirSync(join(state, 'bin'), { recursive: true });
-    writeFileSync(join(state, 'bin', 'git-remote-kuraa'), '#!/bin/sh\n');
-    writeFileSync(join(state, 'peer.json'), '{}');
-    writeFileSync(join(state, 'kept.json'), '{}');
-    const ctx = { id: 'w', dir, log: () => undefined, server: false, host: { git: repositoryAt(dir) } as unknown as Host };
-    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toMatchObject([{ id: 'git-helper-gone', carried: true }]);
-    expect(existsSync(join(state, 'bin'))).toBe(false);
-    expect(existsSync(join(state, 'peer.json'))).toBe(false);
-    expect(existsSync(join(state, 'kept.json'))).toBe(true);
-    expect(await carryWorkspace(ctx, [gitHelperGone as AnyCarry])).toEqual([]);
   });
 
   it('backup-xwing-named: an identity from before its backup key’s X-Wing half, the recovery key here, named with nothing asked; twice, nothing done; not where the key is not here (0862)', async () => {

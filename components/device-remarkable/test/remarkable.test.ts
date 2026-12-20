@@ -200,17 +200,15 @@ describe('reMarkable, as a device (0181)', () => {
     expect(topOf()).toBe(top);
   });
 
-  it('keeps where its folder is with the host, written whole; one remembered in the cache before 0823 is taken over', async () => {
-    const c = await open();
-    await c.send!.send(PDF, 'pdf', 'One', []);
-    // Remembered in the cache, as before 0823.
-    const top = topOf();
-    // Opened again where the host keeps the part's files: taken over, the cache's let go of, and the same folder used.
+  it('keeps where its folder is with the host, written whole, nothing in the cache (0823)', async () => {
+    // Opened where the host keeps the part's files: the folder remembered there, and the same one used again.
     const store = new Map<string, string>();
     const kept = { ...ctx, kept: (name: string) => ({ read: async () => store.get(name) ?? null, write: async (t: string) => void store.set(name, t) }) };
-    const again = device().open(cloud.cloud.deviceToken, kept);
-    opened.push(again);
-    await again.send!.send(PDF, 'pdf', 'Two', []);
+    const c = device().open(cloud.cloud.deviceToken, kept);
+    opened.push(c);
+    await c.send!.send(PDF, 'pdf', 'One', []);
+    const top = (JSON.parse(store.get('folder')!) as { top: string }).top;
+    await c.send!.send(PDF, 'pdf', 'Two', []);
     expect(JSON.parse(store.get('folder')!)).toEqual({ top });
     expect(existsSync(join(dir, 'folder.json'))).toBe(false);
     expect(items().filter((e) => e.kind === 'folder' && e.name === TOP && !e.parent)).toHaveLength(1);

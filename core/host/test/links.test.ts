@@ -33,21 +33,6 @@ function full(): InviteLink {
   };
 }
 
-// TRANSITION(0761, until 0.33): a link written as the form before wrote it, its fields as text joined by `|`
-function asText(l: InviteLink, through = ''): string {
-  const g = l.grant;
-  const tail = [
-    l.hints ? `r:${l.hints.relays.join(',')};t:${l.hints.tcp.join(',')}` : '',
-    g ? `g:${g.group},${g.role},${g.genesis ?? '-'},${g.granter},${g.signature}${g.linkKey ? `,${g.linkKey}` : ''}` : '',
-    l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : '',
-    l.reading ? `s:${l.reading === 'owner' ? 'o' : 'r'}` : '',
-  ];
-  while (tail.length && !tail.at(-1)) tail.pop();
-  const name = l.issuer.name.replace(/%/g, '%25').replace(/\|/g, '%7C');
-  const payload = [l.workspace.id, `t:${l.topic}`, l.workspace.forkedFrom ?? '', l.issuer.key, name, l.id, String(l.expires), l.once ? '1' : '0', l.signature, through, ...tail].join('|');
-  return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
-}
-
 const ok = { workspace: ws.id, members: [issuer.publicKey.toString('hex')], revoked: [] };
 
 describe('invite links', () => {
@@ -81,12 +66,11 @@ describe('invite links', () => {
     expect(() => decodeLink(`kuraa-invite:${Buffer.from('a|b').toString('base64url')}`)).toThrow('damaged');
   });
 
-  it('keep all a link may say, written compactly: about half the length of the text before (0761)', () => {
+  it('keep all a link may say, written compactly (0761)', () => {
     const link = full();
     const code = encodeLink(link);
     expect(decodeLink(code)).toEqual(link);
     expect(checkLink(decodeLink(code), ok)).toBeNull();
-    expect(code.length).toBeLessThan(asText(link).length * 0.55);
     // Bound to one signing key in place of its secret (0698), and read as the workspace's owner reads it.
     const { linkSecret: _, ...rest } = link;
     void _;
@@ -100,17 +84,10 @@ describe('invite links', () => {
     expect(() => decodeLink(code.slice(0, -10))).toThrow('damaged');
   });
 
-  it('read a link written as text before, never one naming the devices its maker came in through (0761)', () => {
-    const link = full();
-    expect(decodeLink(asText(link))).toEqual(link);
-    expect(checkLink(decodeLink(asText(make(0))), ok)).toBeNull();
-    expect(() => decodeLink(asText(make(0), 'ab'.repeat(32)))).toThrow(TOO_OLD);
-  });
-
-  // 0754: a link made before 0050, the workspace's secret in place of a topic, is too old to join by.
-  it('from before 0050, the secret in place of a topic, are refused as too old', () => {
-    const fields = Buffer.from(asText(make(0)).slice('kuraa-invite:'.length), 'base64url').toString().split('|');
-    fields[1] = ws.secret;
+  // A link written as text, its fields joined by `|`, as a Kuraa before 0761 wrote it: too old to join by since 0.36.
+  it('written as text before 0761 are refused as too old', () => {
+    const l = make(0);
+    const fields = [l.workspace.id, `t:${l.topic}`, '', l.issuer.key, l.issuer.name, l.id, String(l.expires), l.once ? '1' : '0', l.signature, ''];
     expect(() => decodeLink(`kuraa-invite:${Buffer.from(fields.join('|')).toString('base64url')}`)).toThrow(TOO_OLD);
   });
 
@@ -131,11 +108,9 @@ describe('invite links', () => {
   it('keep a maker’s name whatever it holds, and still check (0361)', () => {
     for (const name of ['Studio | Mac', '100% Ada’s', 'a %7C b', '|', 'Zoë 李']) {
       const link = { ...make(0), issuer: { ...make(0).issuer, name } };
-      for (const code of [encodeLink(link), asText(link)]) {
-        const back = decodeLink(code);
-        expect(back).toEqual(link);
-        expect(checkLink(back, ok)).toBeNull();
-      }
+      const back = decodeLink(encodeLink(link));
+      expect(back).toEqual(link);
+      expect(checkLink(back, ok)).toBeNull();
     }
   });
 

@@ -49,10 +49,10 @@ export interface XwingAsked {
   proof: string;
 }
 
-// TRANSITION(0755, until 0.32): a request with no X-Wing key, from a Kuraa from before, read (its key named later, in an act on the holder)
 /**
  * A device's request (deviceRequest), read; refused where it is not one. Its X-Wing key (0755) only with its word for
- * it, which holds: one from a Kuraa from before has none, and is named later (in an act on the holder).
+ * it, which holds: one asking with none (its X-Wing key could not be read as it asked: requestKey) has it named later,
+ * in an act on the holder.
  */
 export function readDeviceRequest(line: string): { signing: string; name: string; box: string; xwing?: XwingAsked } {
   const v = readLine(line, 'kuraa-device');
@@ -63,10 +63,10 @@ export function readDeviceRequest(line: string): { signing: string; name: string
 
 /**
  * Keep the statement naming this device's X-Wing key that the holder answered its request with (0755), where it is for
- * the key asked with and this device's X-Wing key; whether it was. One from a holder from before is none.
+ * the key asked with and this device's X-Wing key; whether it was.
  */
 export async function keepXwingAnswered(s: unknown, asked: AskedKey, file = asked.file ?? personFile()): Promise<boolean> {
-  const named = s === undefined ? null : readXwingStatement(s);
+  const named = readXwingStatement(s);
   if (!named || named.key !== asked.key.publicKey.toString('hex') || named.xwing !== asked.xwing?.xwing) return false;
   return keepXwingNamed(named, file);
 }

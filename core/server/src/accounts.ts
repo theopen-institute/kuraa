@@ -98,7 +98,7 @@ const serverAbout = (person: string) => `account\0${person}\0server-recovery`;
 /** An account's identity key, opened by a passkey of its person's used now (0709), and the vault key it opened it with. */
 export interface Unlocked {
   secret: Buffer;
-  /** Null where the account's key is not sealed by its passkeys yet (kept before 0709, and no passkey with a PRF used since). */
+  /** Null where the account's key is not sealed by its passkeys yet (moved here with no passkey that gave a PRF, or kept before 0709, and none with a PRF used since). */
   vault: Buffer | null;
 }
 
@@ -421,15 +421,11 @@ export function emailOf(v: unknown): string | null {
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
-// TRANSITION(0702, until 0.31): the words for a device from before statements; the refusal itself stays
-/** Said to a device that names no box key (0702): from before statements, which alone make a device since 0712. */
-const TOO_OLD = 'Kuraa on this device is too old. Update it';
-
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
-  // A device of before statements (0702), saying no box key, is made one by nothing since 0712: told to update.
-  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, TOO_OLD);
+  // A device names its box key (0702): nothing makes one without it since 0712.
+  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, 'Not a device’s key');
   // Its X-Wing key where its own key's word for it holds (0870); a word that does not hold is left out, not refused.
   const x = d.xwing as { xwing?: unknown; proof?: unknown } | undefined;
   const xwing = x && typeof x.xwing === 'string' && XWING_HEX.test(x.xwing) && typeof x.proof === 'string' && xwingWordHolds(d.signing, x.xwing, x.proof) ? { xwing: { xwing: x.xwing, proof: x.proof } } : {};
@@ -494,16 +490,7 @@ export class Accounts {
       try {
         const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
         const accounts = v.accounts ?? {};
-        for (const a of Object.values(accounts)) {
-          a.key = this.opened(a.key, `${a.person}\0key`);
-          // TRANSITION(0702, until 0.31): recovery keys a server kept for its accounts before 0702, dropped
-          // A recovery key a server made and kept for an account before 0702: dropped, unread (the owner, 2026-12-13:
-          // the recovery key is its person's alone, outside Kuraa), written so with the next save, made at once.
-          if ('recovery' in a) {
-            if ((a as { recovery?: unknown }).recovery) this.dropped++;
-            delete (a as { recovery?: unknown }).recovery;
-          }
-        }
+        for (const a of Object.values(accounts)) a.key = this.opened(a.key, `${a.person}\0key`);
         return { accounts, invitations: v.invitations ?? {} };
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
@@ -514,18 +501,8 @@ export class Accounts {
   }
 
   private async load(): Promise<Record<string, Account>> {
-    const { accounts } = await this.both();
-    if (this.dropped) {
-      const n = this.dropped;
-      this.dropped = 0;
-      await this.save();
-      this.o.log?.(`accounts: ${n} recovery key${n === 1 ? '' : 's'} kept here from before 0702 dropped: a recovery key is its person's alone`);
-    }
-    return accounts;
+    return (await this.both()).accounts;
   }
-
-  /** Recovery keys found kept from before 0702 as the accounts were read, dropped there, to be written so. */
-  private dropped = 0;
 
   private async save(): Promise<void> {
     const { accounts: open, invitations } = await this.both();
@@ -948,10 +925,10 @@ export class Accounts {
 
   // --- The identity's key, opened by a passkey (0709) ------------------------
 
-  // TRANSITION(0709, until 0.31): an account's key kept before 0709, sealed by its first passkey with a PRF (check no account is still unsealed first)
   /**
    * An account's identity key, opened by one of its passkeys used now (`prf`: what that passkey's PRF gave), by the
-   * vault key wrapped for it. One kept before 0709, in no vault yet, is put in one now by the first passkey with a PRF
+   * vault key wrapped for it. One in no vault yet (an identity moved here with no passkey that gave a PRF, on a server
+   * with no recovery key; or kept before 0709) is put in one now by the first passkey with a PRF
    * used, sealed for that passkey; without a PRF, opened as before (by the server's own key), and said so (`vault:
    * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
    */
@@ -1254,10 +1231,10 @@ export class Accounts {
   private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string; xwing?: DeviceSaid['xwing'] }): { vouched: Vouched; xwing?: XwingStatement } {
     const secret = unlocked.secret;
     // As a device, naming its box key (0702), as it says it or said it before, numbered (0713): its statement, which alone
-    // makes it a device since 0712. A device that never said one is too old to be one.
+    // makes it a device since 0712. A device that never said one is none.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    if (!box) throw new AccountRefused(400, TOO_OLD);
+    if (!box) throw new AccountRefused(400, 'Not a device’s key');
     const n = statementNumber();
     const proof = signHex('identity', { publicKey: secret.subarray(32), secretKey: secret }, statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n));
     const xwing = device.xwing?.xwing;

@@ -47,8 +47,8 @@ on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositor
 account's alone, never a link nor another account's, else the computer's own as for a network share:
 [0973](../decisions/0973-the-rest-of-the-audit-closed.md)), the folder holding a small
 `.git` file that points to it. Histories kept where everyone's were before each person had their own
-(`~/.kuraa/repositories`) are moved over as their workspaces open, unless another Kuraa on the computer has them open
-([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). A workspace made before 0.28 and not opened since keeps
+(`~/.kuraa/repositories`) and not moved over by 0.35 stay there, and work so
+([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md), [0980](../decisions/0980-transitions-due-at-0-36-dropped.md)). A workspace made before 0.28 and not opened since keeps
 its git folder in it, as does a repository someone keeps themselves, and works so. A folder zipped or sent carries its files, not its history, keys or who
 is in it. A folder moved by hand is followed when it is next opened (on a Mac, a bookmark finds it after a move or a
 rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**

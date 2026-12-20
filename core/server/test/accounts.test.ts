@@ -602,25 +602,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(x.a.approve(another.id, account, ...firstPasskey(account))).rejects.toEqual(refusal(400));
   });
 
-  it('drops a recovery key kept from before 0702 as it reads its accounts, sealed or not, and says so once (the owner, 2026-12-13)', async () => {
-    const sealKey = randomBytes(32);
-    const logs: string[] = [];
-    const x = accounts({ sealKey });
-    const { account, key } = await made(x);
-    // As a server before 0702 kept it, made there: written beside the identity's key, sealed as it was.
-    const old = JSON.parse(readFileSync(x.file, 'utf8')) as { accounts: Record<string, Record<string, unknown>> };
-    old.accounts['ada@example.org']!.recovery = sealSecret(sealKey, crypto.keyPair().secretKey.toString('hex'), `${account.person}\0recovery`);
-    writeFileSync(x.file, JSON.stringify(old));
-    const again = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey, log: (m) => logs.push(m) });
-    const opened = (await again.byCredential(key.id))!.account;
-    expect('recovery' in opened).toBe(false);
-    expect(opened.key).toBe(account.key);
-    expect(JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'].recovery).toBeUndefined();
-    expect(logs.filter((m) => m.includes('recovery key kept here from before 0702 dropped'))).toHaveLength(1);
-    await again.list();
-    expect(logs.filter((m) => m.includes('dropped'))).toHaveLength(1);
-  });
-
   it('gives an identity it made back to a device, no key leaving the server: moved to the device’s key, the recovery key its person’s; then the account is gone', async () => {
     const x = accounts();
     const laptop = await made(x);

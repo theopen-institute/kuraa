@@ -33,15 +33,11 @@ export interface PersonInfo {
      * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
      */
     movedWithout?: number;
-    /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
-    renew?: boolean;
     /**
      * Your backup key has no X-Wing half named yet (0806, step 4), from before it was: asked for your recovery key once,
      * so that a new device opens your sealed spaces from what your servers keep.
      */
     backupXwing?: 'asked';
-    /** With `renew`: the workspaces you own with no one else in them, by name (0736), which a lost identity's successor founds again (0738). */
-    ownedAlone?: string[];
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -147,8 +143,6 @@ export const PERSON = {
   succeeds: coreRoute({ method: 'GET', path: '/api/person/succeeds', reply: wire<{ succeeds: SucceedsInfo | null }>() }),
   /** Your backup key's X-Wing half named once (0806): with the recovery key pasted, or the one on this device. */
   backupXwing: coreRoute({ method: 'POST', path: '/api/person/backup-xwing', body: wire<{ line?: string }>(), reply: AFTER }),
-  /** No recovery key to renew your identity with (0736): asked no more. */
-  renewDeclined: coreRoute({ method: 'POST', path: '/api/person/renew/declined', reply: AFTER }),
   /** Your recovery key saved elsewhere, as you say: removed from this computer. */
   recoverySaved: coreRoute({ method: 'POST', path: '/api/person/recovery/saved', reply: AFTER }),
   /** Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3). */

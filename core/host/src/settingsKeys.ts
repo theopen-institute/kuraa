@@ -86,13 +86,11 @@ export function sealedBy(entry: SealedFor | undefined, to: string, box: string |
 }
 
 /**
- * Where the settings key is sealed to each computer of yours (0755). To the X-Wing key your identity named for it, safe
- * from a quantum computer, once every computer of yours says one in your store (`quantum`): until then a Kuraa from
- * before, which reads no key sealed so, is among them, and would seal it again to the box key. Then a computer whose
- * X-Wing key is not named yet waits (null), sealed to in your identity's next act. Else to its box key.
+ * Where the settings key is sealed to each computer of yours (0755, 0871): to the X-Wing key your identity named for it,
+ * safe from a quantum computer; a computer whose X-Wing key is not named yet waits (null), sealed to in your identity's
+ * next act.
  */
 interface Seals {
-  quantum: boolean;
   /** The key to seal to for each signing key, null to wait. */
   to: Map<string, string | null>;
   /**
@@ -335,13 +333,6 @@ export class SettingsKeys {
       key = await this.take(stored, me, box, mine);
     }
     const seals = await this.seals(stored, mine, me, boxHex, ownBox?.xwing ?? stored.boxes[me]?.xwing);
-    // TRANSITION(0755, until 0.32): the key sealed to box keys before every computer of yours could open what is sealed
-    // to an X-Wing key, made anew once they all can, so that no key in use was ever sealed but safe from a quantum computer.
-    if (key && current && keyId(key) === current.id && this.toQuantum(stored, seals, current.id)) {
-      this.o.log(`your settings' key: every computer of yours now opens what is sealed safe from a quantum computer; made anew, sealed so`);
-      this.made = await this.makeAnew(store, stored, [], signing, mine);
-      return;
-    }
     if (key) Object.assign(change, { sealedFor: await this.sealedFor(stored, key, signing, boxHex, mine, seals) });
     // To your backup's X-Wing half (0806), where this is the key said now, or said here now.
     if (key && ((current && keyId(key) === current.id && currentSaid(current, me, mine)) || change.current)) {
@@ -474,8 +465,6 @@ export class SettingsKeys {
   private async seals(stored: StoredKeys, mine: Set<string> | null, me: string, myBox: string, myXwing: string | undefined): Promise<Seals> {
     const named = (await this.o.xwings?.().catch(() => null)) ?? new Map<string, string>();
     const saysOwn = (sig: string) => (sig === me ? myXwing : stored.boxes[sig]?.xwing);
-    const yours = Object.keys(stored.boxes).filter((sig) => sig !== me && !!mine?.has(sig) && verify(boxMessage(stored.boxes[sig]!.box), stored.boxes[sig]!.proof, sig));
-    const quantum = !!this.o.xwings && !!myXwing && yours.every((sig) => !!saysOwn(sig));
     const to = new Map<string, string | null>();
     const accept = new Map<string, string>();
     const all: [string, string][] = [[me, myBox], ...(mine ? this.boxesOf(stored, mine, await this.o.stated(), me) : [])];
@@ -486,16 +475,7 @@ export class SettingsKeys {
       const a = x ?? saysOwn(sig);
       if (a) accept.set(sig, a);
     }
-    return { quantum, to, accept };
-  }
-
-  /**
-   * Whether the key `id` is to be made anew to be sealed safe from a quantum computer (0755): every computer of yours
-   * sealed to says an X-Wing key your identity named, and the key was sealed to a box key (to any, by anyone).
-   */
-  private toQuantum(stored: StoredKeys, seals: Seals, id: string): boolean {
-    if (!seals.quantum || [...seals.to.values()].some((t) => !t)) return false;
-    return Object.values(stored.sealedFor).some((e) => e.id === id && (!e.box || e.box.length !== 2432));
+    return { to, accept };
   }
 
   /**

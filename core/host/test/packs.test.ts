@@ -234,11 +234,9 @@ for (const [kind, make] of kinds) {
       const mine = commitFile(a, 'Chapter 1.md', '# Mine\n');
       // `\Chapter 1.md` beside Chapter 1.md, as plain git on a Mac makes one (in a space, it was written over the other).
       const blob = execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: a, input: 'Theirs\n', encoding: 'utf8' }).trim();
-      const index = join(a, '.git', 'index-odd');
-      const env = { ...process.env, GIT_INDEX_FILE: index };
-      execFileSync('git', ['read-tree', mine], { cwd: a, env });
-      execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${blob},\\Chapter 1.md`], { cwd: a, env });
-      const tree = execFileSync('git', ['write-tree'], { cwd: a, env, encoding: 'utf8' }).trim();
+      // By mktree, not the index: Git for Windows' index refuses a path that starts with a backslash, its separator.
+      const entries = execFileSync('git', ['ls-tree', mine], { cwd: a, encoding: 'utf8' });
+      const tree = execFileSync('git', ['mktree'], { cwd: a, input: `${entries}100644 blob ${blob}\t\\Chapter 1.md\n`, encoding: 'utf8' }).trim();
       const c = git(a, 'commit-tree', tree, '-p', mine, '-m', 'Theirs');
       const to = repo();
       const r = await servedOdd(open(make, to), a, { 'refs/heads/main': c }, objectsOf(a, c));

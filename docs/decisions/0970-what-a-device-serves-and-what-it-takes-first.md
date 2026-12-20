@@ -85,6 +85,18 @@ PA-1), PA-2, PT-3 to PT-6 and the note U-7 of the peers' areas. Built.**
    comes, so a link made while joining takes a stranger's once the device is in; and every link not let in when the
    join ends is given its while to be let in again from then (HELLO_MS; a server's, SERVER_HELLO_MS).
 
+## Mended (2026-12-20)
+
+v0.36.0's candidate failed on CI, every try: a recovery with the recovery key alone, every computer of Ada's lost, no
+longer brought back what they wrote, neither a sealed workspace (`recoveryKeyDoor.test.ts`) nor her settings
+(`your-servers.test.ts`, 0830). The new computer holds nothing, so its first history comes from a carrier's copy of a
+lost laptop's packs (0830, step 5), judged whole (step 2). The laptop's key is out since the recovery, so the laptop
+was no one's: what no one signed there (the first commit, *Initialise workspace*, and any history from before Kuraa)
+was counted as no one's and refused, and with it the whole history. Now, in a first history from a device whose key is
+out, what no one signed is the person's whose key it was (its cut), as what the key signed already is (gate.ts,
+`attribute`), and is judged as theirs: their own work comes back, and no one gains more than that person may do.
+*Built* (`Bringing.firstHistoryRefused`).
+
 ## Not decided
 
 - A member's TCP hints, and now a server's DHT node, may still name this computer's own addresses (loopback):

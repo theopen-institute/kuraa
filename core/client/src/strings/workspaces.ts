@@ -24,7 +24,7 @@ export const workspacesStrings = {
     newAbout: 'A new folder. Every version is kept as you work.',
     joinAbout: 'Paste an invite link, or type the four words read to you.',
     /** How the workspace a link is for is read (0073, step 5), said before joining. */
-    reading: { open: 'Its owner and its servers can read everything in it.', readers: 'Sealed. Each file is read only by the people chosen for it.', owner: 'Sealed, but its owner can read everything in it.' } as Record<'open' | 'readers' | 'owner', string>,
+    reading: { open: 'Its owner and its servers can read everything in it.', readers: 'End-to-end encrypted. Each file is read only by the people chosen for it.', owner: 'End-to-end encrypted, but its owner can read everything in it.' } as Record<'open' | 'readers' | 'owner', string>,
     /** Opened from a workspace's People to join it again (0730): only a link for it is taken. */
     rejoinTitle: (name: string) => `Join ${name} again`,
     rejoinAbout: 'Paste the new invite link, or type the four words read to you.',
@@ -97,7 +97,7 @@ export const workspacesStrings = {
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
     backupsRetry: 'Add one later in Settings › Components › Personal backup.',
     /** Made sealed (0914): its owner's choice as it is made, off at first, experimental; unsealed otherwise. */
-    sealed: 'Sealed (experimental)',
+    sealed: 'End-to-end encrypted (experimental)',
     sealedAbout: 'Each file is read only by the people chosen for it, and servers can’t read it. Can’t be undone. Without it, the owner and the servers can read everything.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
@@ -123,7 +123,7 @@ export const workspacesStrings = {
       `${quote(name)} is a duplicate of the folder at ${of}. Open it as a separate workspace? It won’t sync with the original.`,
     asOwn: 'Make a copy…',
     /** The box under Make a copy… and Duplicate… (0914): the copy made sealed; unsealed otherwise. */
-    sealedBox: 'Sealed (experimental): servers can’t read it. Without it, the owner and the servers can read everything.',
+    sealedBox: 'End-to-end encrypted (experimental): servers can’t read it. Without it, the owner and the servers can read everything.',
   }, 'openFolder'),
 
   workspaceSwitcher: messages('core', {

@@ -836,7 +836,7 @@ export class PeerNode {
   }
 
   /** The servers of this workspace that a release speaking `release` would leave behind (0293: serverWord.ts, serversLeftBehind). */
-  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
+  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; server: string | null; name: string; release: string | null }[]> {
     return this.serverWord.serversLeftBehind(release);
   }
 

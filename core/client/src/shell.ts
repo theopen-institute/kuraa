@@ -33,8 +33,8 @@ export interface UpdateReady {
 /** An update the desktop app holds, not downloaded, as it would no longer sync with these servers (0293). */
 export interface HeldUpdate {
   version: string;
-  /** Each server: its name, its workspace's, the release it last said it runs. */
-  servers: { server: string; workspace: string; release: string | null }[];
+  /** Each server: its name, its workspace's, the release it last said it runs; its own key (0953), where known. */
+  servers: { server: string; workspace: string; key?: string; release: string | null }[];
   /** Where its release notes are (an https address), and the notes, Markdown (0143, 0262). */
   notes: string | null;
   text: string | null;

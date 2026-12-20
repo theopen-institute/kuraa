@@ -285,7 +285,8 @@ async function knowMe(): Promise<void> {
 watch(
   () => props.at,
   async (at) => {
-    if (!at) return;
+    // One of your servers' own view (0953) is Your servers' to open.
+    if (!at || at.open === 'your-server') return;
     // Your recovery key's Save it… (0949: the window's sign, pressed), where it is on this device only: opened, and shown.
     if (at.open === 'save-recovery') {
       await nextTick();

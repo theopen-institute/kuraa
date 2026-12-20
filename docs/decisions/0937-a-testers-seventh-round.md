@@ -5,6 +5,10 @@ changes: [0078, 0293, 0856, 0923]
 ---
 # 0937 · A tester's seventh round: a server's name, and changes that had no effect
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0953](0953-a-testers-reports-of-20-december.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-19), from the two reports of 19 December; built.** *"Build both fixes, and add
 Dismiss too. The message is also completely unclear. Be clearer about what it actually means."*
 

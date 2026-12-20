@@ -38,15 +38,21 @@ export interface WindowRowOptions {
   docMenu: Readonly<Ref<{ anchor: HTMLElement } | null>>;
   /** An update waiting (0514), its notice said again where it is pressed. */
   updateWaiting: Readonly<Ref<UpdateWaiting | null>>;
+  /** Your recovery key on this device only (0577, 0949), and Save it… in Settings › You, where it is pressed. */
+  recoveryHere: Readonly<Ref<boolean>>;
+  openRecovery: () => void;
   /** Several people signed in at once (0479), and you. */
   severalSignedIn: Readonly<Ref<boolean>>;
   /** What a pane reads of the app, for the only pane's tabs drawn in the row. */
   paneApp: () => PaneGroupApp;
 }
 
+/** What waits for you, as the row or the window's lower right shows it: its kind (for its mark), a word, a tooltip. */
+export type Waiting = { kind: 'update' | 'recovery'; label: string; title: string };
+
 /** The window's row, and the window's lower right. */
 export function useWindowRow(o: WindowRowOptions) {
-  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, panesArea, status, docMenu, updateWaiting, severalSignedIn } = o;
+  const { pageAlone, compact, oneAtATime, layoutMount, navAway, navHidden, navDrawn, treeViews, placed, panesArea, status, docMenu, updateWaiting, recoveryHere, severalSignedIn } = o;
   const { layout, editingSettings, notice, settings } = useShellState();
   // The window's row (0514, WindowRow.vue): along its top, unless the page is alone (0120). At a phone's width (0294) only
   // where the window's title bar is over the page (a Mac's, `shell.frame`), for its buttons and to drag it by; navigation's
@@ -101,10 +107,11 @@ export function useWindowRow(o: WindowRowOptions) {
     });
     return was && was.length === now.length && was.every((o, i) => o.name === now[i]!.name && o.color === now[i]!.color) ? was : now;
   });
-  const rowWaiting = computed(() => {
+  /** What waits for you (0514): an update first; else your recovery key, until it is saved elsewhere (0949). */
+  const rowWaiting = computed((): Waiting | null => {
     const w = updateWaiting.value;
-    if (!w) return null;
-    return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
+    if (w) return w.kind === 'ready' ? { kind: 'update', label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { kind: 'update', label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
+    return recoveryHere.value ? { kind: 'recovery', label: S.app.recoverySign, title: S.account.recoveryHere } : null;
   });
   /** The only pane's document, or file shown as it is (0764), where the row has its ⋯ (0564): whether its menu is open. */
   const rowMenu = computed(() => {
@@ -171,9 +178,10 @@ export function useWindowRow(o: WindowRowOptions) {
     if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
   });
   onBeforeUnmount(() => document.documentElement.removeAttribute('data-window-row'));
-  /** The update waiting, said again (its notice, with Restart now or Update anyway). */
+  /** The update waiting, said again (its notice, with Restart now or Update anyway); your recovery key, Save it…. */
   function sayWaiting() {
     if (updateWaiting.value) notice.value = updateWaiting.value.notice;
+    else if (recoveryHere.value) o.openRecovery();
   }
 
   return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };

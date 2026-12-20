@@ -125,6 +125,7 @@ installer registers them, so a portable AppImage does not open them.
 | `kuraa://settings?section=you&open=add-device` | Opens **Add a device…**, where you type the words another device shows |
 | `kuraa://settings?section=you&open=add-browser&server=…` | Opens **Add a device… › A browser, on a server**, the server's address filled in; a server's sign-in page links here |
 | `kuraa://settings?section=you&open=sign-in` | Opens **Sign in here from another device**, where this device shows its words (on a device with no identity yet) |
+| `kuraa://settings?section=you&open=save-recovery` | Opens your recovery key's **Save it…**, where it is on this device only |
 
 Values are percent-encoded. Opening a document or Settings is never asked about. Making and adding ask first, naming
 what and where, until you tick **Don't ask again on this device** (undone in Settings › This computer); running a

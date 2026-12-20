@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 17 records
 - [Sync, history and backups](#sync-history-and-backups): 140 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 160 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 161 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 57 records, 4 replaced
 - [Components and the core](#components-and-the-core): 72 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 58 records
@@ -380,7 +380,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0493](0493-a-sets-title-opens-its-document.md) | A set's title opens its document | done |
 | [0502](0502-links-to-settings-and-documents-by-id.md) | Links to Settings, and to documents by their id | done; changed by [0642](0642-people-added-by-a-servers-owner.md) |
 | [0512](0512-the-file-tree-on-reka-ui.md) | The file tree on reka-ui's Tree | done |
-| [0514](0514-the-windows-row.md) | The window's row | done; changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md) |
+| [0514](0514-the-windows-row.md) | The window's row | done; changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md), [0949](0949-a-recovery-key-not-saved-waits-for-you.md) |
 | [0516](0516-add-a-workspace-an-action.md) | Add a workspace… an action, not one more workspace | done |
 | [0521](0521-where-a-drop-lands.md) | Where a drop lands, marked | done |
 | [0525](0525-a-quiet-formatting-bar.md) | A quiet formatting bar | done |
@@ -724,7 +724,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0554](0554-the-accounts-menu.md) | The Accounts menu, and its Sign Out signs out | done |
 | [0576](0576-this-devices-keys-in-the-key-store.md) | This device's keys in the key store | done; changed by [0660](0660-the-settings-key-kept.md), [0743](0743-the-keys-in-a-signer-of-their-own.md) |
-| [0577](0577-the-recovery-key-in-the-key-store.md) | The recovery key in the key store, and said first until it is saved | done; changed by [0760](0760-the-recovery-key-said-under-your-identity.md) |
+| [0577](0577-the-recovery-key-in-the-key-store.md) | The recovery key in the key store, and said first until it is saved | done; changed by [0760](0760-the-recovery-key-said-under-your-identity.md), [0949](0949-a-recovery-key-not-saved-waits-for-you.md) |
 | [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) | You confirm it is you before your identity signs | done; changed by [0743](0743-the-keys-in-a-signer-of-their-own.md) |
 | [0579](0579-your-folder-opened-by-you-alone.md) | Your folder opened by you alone | done |
 | [0611](0611-server-held-identities.md) | Two ways to keep your identity: in your control, or in a server's | done; changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0767](0767-your-devices-each-a-view.md) |
@@ -835,6 +835,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md) |
 | [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done |
 | [0948](0948-sign-in-by-situation.md) | Signing in by the situation you're in, and no word passkey | done |
+| [0949](0949-a-recovery-key-not-saved-waits-for-you.md) | A recovery key not saved waits for you, in the window | done |
 
 ## Hosts, hubs and servers
 

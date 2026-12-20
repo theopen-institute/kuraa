@@ -38,6 +38,15 @@
 // server, or from a device no one in): else anyone could sign as a person of
 // their own making, who may change anything no rule names.
 //
+// A commit counts as its signer's only in the workspace it was made in (0972): a person signs with one key in every
+// workspace they are in, so a commit of theirs from another, brought here by someone in both, would count as their
+// change here. Each commit the host signs names its workspace (`Kuraa-Workspace`); one naming another counts as one no
+// one known signed, the bringing device's. One made before commits named it counts as its signer's where the policy it
+// names (`Kuraa-Policy`) is all held here: another workspace's operations never are. In a history judged whole (a
+// space's or a branch's first, which its sender answers for, 0970), as before: the operations before a fresh start
+// (0712) or a claim (0753), which no device holds, are named there by this workspace's own past, and cannot be told
+// apart from another's.
+//
 // Merge commits are made again (step 4): what one holds beyond the merge of its
 // parents as this device makes it is its own change, by whoever signed it (a
 // merge is no one's: since 0077 none carries a live room's text), judged as any
@@ -69,6 +78,8 @@ export function mayChange(policy: Policy, by: string | null, path: string, space
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
+/** The trailer a signed commit names the workspace it was made in with: its ID (0972). */
+export const WORKSPACE_TRAILER = 'Kuraa-Workspace';
 /** How many commits' verdicts are kept (GateContext.cache). */
 const GATE_CACHE_MAX = 50_000;
 
@@ -112,8 +123,18 @@ export interface GateContext {
   /** The tree of the merge of two commits, as this device makes it; and what its merges' trailer says (merging.ts, mergeTrailerValue). */
   remake?: (a: string, b: string) => Promise<string>;
   mergeTrailer?: string;
-  /** The policy operations this device holds. */
+  /** The policy operations this device holds; and waits for no more (bringing.ts, knownFrom). */
   known: Set<string>;
+  /** The policy operations this device holds whole (bringing.ts, wholeOps): those a commit's policy line names, for it to count as made here (0972). None: `known`. */
+  held?: Set<string>;
+  /**
+   * This workspace's ID, and the one it was forked from (`kuraa fork`), for what a commit says it was made in (0972).
+   * None: not asked (a commit counts as its signer's wherever it was made, as before).
+   */
+  workspace?: string;
+  forkedFrom?: string | null;
+  /** Set by the gate: whether the history is judged whole (a first history, `ours` null). */
+  whole?: boolean;
   /** The person (identity ID) a signing key is; null if no one's. */
   personOf(signingKey: string): string | null;
   /**
@@ -208,14 +229,32 @@ function membersOnly(ctx: GateContext): GateContext {
 }
 
 /**
+ * Whether a signed commit was made in this workspace (0972), so counts as its signer's here. One naming its workspace,
+ * where every name is this one's (or, in a history judged whole, the one it was forked from: its past); and, unless the
+ * history is judged whole, every policy operation it names held here whole. A commit made in another workspace names
+ * that one, or (made before commits named one) that workspace's operations, which are never this one's. An honest
+ * commit of this workspace names operations its maker held: here too, once they come, as they are waited for.
+ */
+function madeHere(message: string, ctx: GateContext): boolean {
+  if (!ctx.workspace) return true;
+  const names = trailers(message, WORKSPACE_TRAILER).flatMap((n) => n.split(/\s+/)).filter((n) => n);
+  if (!names.every((n) => n === ctx.workspace || (ctx.whole && !!ctx.forkedFrom && n === ctx.forkedFrom))) return false;
+  if (ctx.whole) return true;
+  const held = ctx.held ?? ctx.known;
+  return trailers(message, POLICY_TRAILER).flatMap((n) => n.split(/\s+/)).filter(isHexKey).every((h) => held.has(h));
+}
+
+/**
  * Whose a commit is, and whether it is refused whatever the rules (`cut`): by
  * its signer's person; past their cutoff, or a server's (now or before), cut;
  * signed by no one known, the device it came from's (0099), cut where that is a
  * server or no one in the workspace. The same for every commit judged, and for
  * the changes a merge says it kept out (mergeChanges).
  */
-async function attribute(git: Repository, c: string, ctx: GateContext): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null }> {
-  const signer = await commitSigner(git, c);
+async function attribute(git: Repository, c: string, ctx: GateContext, message?: string): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null }> {
+  const signed = await commitSigner(git, c);
+  // Made in another workspace (0972): as no one known signed it.
+  const signer = signed && madeHere(message ?? (await git.commit(c))?.message ?? '', ctx) ? signed : null;
   let by = signer ? ctx.personOf(signer) : null;
   // Someone the records say the key is, but not in the workspace, at least not yet (0121).
   const raw = signer && !by ? ctx.rawPersonOf?.(signer) ?? null : null;
@@ -246,7 +285,7 @@ async function attribute(git: Repository, c: string, ctx: GateContext): Promise<
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
 export async function gate(git: Repository, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
-  const ctx = membersOnly(given);
+  const ctx: GateContext = { ...membersOnly(given), whole: ours === null };
   const none: GateResult = { keeps: new Map(), refused: [], waitFor: [] };
   const not = ours ? [ours] : [];
   // The policy operations they name, all at once first (0071): if one has not come, nothing else is judged yet; save
@@ -326,7 +365,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // Spaces' cutoffs waited for (0959), as `<person or key>/<space>`.
   const waitCutoffs = new Set<string>();
   for (const [c, ...parents] of list as [string, ...string[]][]) {
-    const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}` : null;
+    const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}${ctx.whole ? '\0whole' : ''}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
     const { state, carried } = await inherited(c, parents);
     tainted = state;
@@ -373,7 +412,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       return;
     }
     const message = messages.get(c) ?? (await git.commit(c))?.message ?? '';
-    const { by, cut, stranger, waits } = await attribute(git, c, ctx);
+    const { by, cut, stranger, waits } = await attribute(git, c, ctx, message);
     // Signed by someone not in the workspace, at least not here yet (0121): waited for, not refused for good (merged, a
     // refusal is in the history for ever), while their join may still come; then judged as any.
     if (stranger && ctx.waitForPerson?.(stranger)) {

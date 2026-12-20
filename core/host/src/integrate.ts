@@ -32,8 +32,8 @@ export interface IntegratorPort {
   keepAside(paths: readonly string[], o?: { why?: string }): Promise<KeptAside | null>;
   /** A room's edits not in its file kept for the next start (Saving.saveUnsaved). */
   saveUnsaved(rec: RoomRecord): Promise<void>;
-  /** The policy a commit made here is made under, as its trailer (Committer.policyTrailer). */
-  policyTrailer(): Promise<string[]>;
+  /** The trailers a commit signed here carries: the policy it is made under, and the workspace (Committer.trailersHere). */
+  trailersHere(): Promise<string[]>;
   /** A commit object signed with this device's key (Committer.signRaw). */
   signRaw(raw: Buffer): Promise<Buffer>;
   /** The first of a copy's history come (0846): said before its name is read again, which tells the pages. */
@@ -254,7 +254,7 @@ export class Integrator {
     const message = withTrailers(
       `Carry the work written here before the workspace's history came onto it\n\nThis copy began with none of the workspace's history, and what was written in it began a history of its own: carried onto the workspace's, its files beside the workspace's (0846).${beside.length ? `\n\nKept beside the workspace's files of the same name: ${beside.join(', ')}.` : ''}`,
       [],
-      await this.port.policyTrailer(),
+      await this.port.trailersHere(),
     );
     const commit = await this.host.git.writeCommit({ tree, parents: [theirs, own], message, sign: (raw) => this.port.signRaw(raw), gitSigns: false });
     const outcome = await this.integrate(turn, commit, { commit, kind: 'fast-forward', conflicts: [], copies: [] });

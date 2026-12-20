@@ -482,4 +482,49 @@ describe('the gate, step 4', () => {
     const adas = await commit(r, '.kuraa/format.json', never, ada.key);
     expect((await gate(r.git, r.base, adas, { ...policy(), from: ada.id })).refused).toEqual([]);
   });
+
+  it('counts a commit as its signer’s only in the workspace it was made in (0972, PA-5)', async () => {
+    const r = repo();
+    const tmp = join(r.dir, '.git', 'tmp');
+    // notes.md is Bo's alone to change; Ada, in another workspace with him too, brings in his commits from there.
+    const p = policy({ t: 'rule', path: 'notes.md', by: [bo.id] });
+    const heads = [...p.known].slice(-1);
+    const elsewhere = 'cd'.repeat(16);
+    const theirOps = ['ef'.repeat(32)];
+    const bos = async (lines: string[], base = r.base) => {
+      run(r.dir, 'checkout', '-q', '-f', '-B', 'main', base);
+      writeFileSync(join(r.dir, 'notes.md'), `# Notes\n\nBo’s, ${lines.join(', ') || 'no lines'}.\n`);
+      return commitSigned(r.git, ['notes.md'], `Change notes.md${lines.length ? `\n\n${lines.join('\n')}` : ''}`, bo.key, tmp);
+    };
+    // As the other workspace's operations are, once nothing waits for them (the device said it holds none, or later
+    // work built on them): known, so not waited for, but not held.
+    const ctx: GateContext = { ...p, known: new Set([...p.known, ...theirOps]), held: p.known, workspace: WS, from: ada.id };
+    const refused = async (commit: string, ours: string | null = r.base) => (await gate(r.git, ours, commit, ctx)).refused.map((x) => [x.path, x.by]);
+    // Made in the other workspace, saying so: as Ada's, who may not change notes.md.
+    expect(await refused(await bos([`Kuraa-Policy: ${theirOps[0]}`, `Kuraa-Workspace: ${elsewhere}`]))).toEqual([['notes.md', 'Ada']]);
+    // Saying this one and the other: the same.
+    expect(await refused(await bos([`Kuraa-Workspace: ${WS}`, `Kuraa-Workspace: ${elsewhere}`]))).toEqual([['notes.md', 'Ada']]);
+    // Made before commits named their workspace, naming the other's policy: the same.
+    const before = await bos([`Kuraa-Policy: ${theirOps[0]}`]);
+    expect(await refused(before)).toEqual([['notes.md', 'Ada']]);
+    // Ada's work built on it, naming this workspace's policy (0898 waits for nothing it built on): Bo's still not his.
+    run(r.dir, 'checkout', '-q', '-f', '-B', 'main', before);
+    writeFileSync(join(r.dir, 'free.md'), 'Ada’s, on top.\n');
+    const onTop = await commitSigned(r.git, ['free.md'], `Change free.md\n\nKuraa-Policy: ${heads.join(' ')}\nKuraa-Workspace: ${WS}`, ada.key, tmp);
+    // As fetched work is: on none of this device's branches while it is judged (0935).
+    run(r.dir, 'update-ref', 'refs/heads/main', r.base);
+    const g = await gate(r.git, r.base, onTop, { ...ctx, known: p.known });
+    expect(g.waitFor).toEqual([]);
+    expect(g.refused.map((x) => [x.path, x.commit, x.by])).toEqual([['notes.md', before, 'Ada']]);
+    // Made here: his, saying so; or, from before, naming this workspace's policy, or none.
+    for (const lines of [[`Kuraa-Policy: ${heads.join(' ')}`, `Kuraa-Workspace: ${WS}`], [`Kuraa-Policy: ${heads.join(' ')}`], []]) {
+      expect(await refused(await bos(lines)), lines.join(', ')).toEqual([]);
+    }
+    // A history judged whole (a first one, its sender's to answer for, 0970): from before, naming operations no device
+    // holds (those before a fresh start, 0712) is his, as before; saying another workspace is not.
+    expect(await refused(before, null)).toEqual([]);
+    expect(await refused(await bos([`Kuraa-Workspace: ${elsewhere}`]), null)).toEqual([['notes.md', 'Ada']]);
+    // Not asked (no workspace given): as before, his wherever made.
+    expect((await gate(r.git, r.base, await bos([`Kuraa-Workspace: ${elsewhere}`]), { ...ctx, workspace: undefined })).refused).toEqual([]);
+  });
 });

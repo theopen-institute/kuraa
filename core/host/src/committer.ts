@@ -5,7 +5,7 @@
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';
-import { POLICY_TRAILER } from './peers/gate.js';
+import { POLICY_TRAILER, WORKSPACE_TRAILER } from './peers/gate.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import { isThereAsync } from './base/files.js';
@@ -43,11 +43,15 @@ export class Committer {
   /** Told when a branch moves (a commit, a merge): the peer layer tells other devices. */
   private readonly refsListeners = new Set<() => void>();
 
-  /** The policy a commit made here is made under (0066: peers/gate.ts), as a trailer: none where there is no policy. */
-  async policyTrailer(): Promise<string[]> {
+  /**
+   * The trailers a commit signed here carries for the gate (peers/gate.ts): the policy it is made under (0066; none where
+   * there is none), and the workspace it is made in (0972), so that it counts as its maker's in no other. None where no
+   * devices sync, as nothing is signed there.
+   */
+  async trailersHere(): Promise<string[]> {
     if (!this.host.peers) return [];
     const policy = await this.host.peers.node.identity.policy();
-    return policy.founded && policy.heads.length ? [`${POLICY_TRAILER}: ${policy.heads.join(' ')}`] : [];
+    return [...(policy.founded && policy.heads.length ? [`${POLICY_TRAILER}: ${policy.heads.join(' ')}`] : []), `${WORKSPACE_TRAILER}: ${this.host.peers.node.ws.id}`];
   }
 
   /** Sign a commit object with this device's signing key (spaces' commits; there are spaces only where devices sync). */
@@ -104,11 +108,11 @@ export class Committer {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable(o.at);
     // A space's files, in its own history (0066); the rest, the workspace's own.
-    const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
+    const full = withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere())]);
     const spaced = await this.commitSpaces(paths, full, o);
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
-    const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.policyTrailer())]) : full;
+    const said = o.onBase ? withTrailers(o.onBase.message, coAuthors, [...o.onBase.extra, ...(await this.trailersHere())]) : full;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
     // Git is asked only about paths gone from the working tree (a move's old path, a deleted file): most commits have none.
     // Each looked at without stopping the host: resolved first, in order (as a refused one is said), then looked at together.
@@ -211,7 +215,7 @@ export class Committer {
     await this.host.requireWritable(o.at);
     const branch = o.at ? o.at.branch : await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw), o.always ? { always: true } : {});
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.trailersHere())]), (raw) => this.signRaw(raw), o.always ? { always: true } : {});
     if (commit) this.committed(commit, paths, `${message} (in a space)`, { checkedOut: true });
     return commit;
   }
@@ -221,7 +225,7 @@ export class Committer {
    * checked out (FollowGit: what was changed in them on the branch switched from). The spaces are not read again.
    */
   async commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null> {
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.policyTrailer()), (raw) => this.signRaw(raw), { keepIndex: true });
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.trailersHere()), (raw) => this.signRaw(raw), { keepIndex: true });
     if (commit) this.committed(commit, paths, `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut: false });
     return commit;
   }

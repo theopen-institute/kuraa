@@ -31,9 +31,15 @@ export type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'descripti
 /** The order details are listed in: those people most often do not know are there first. @since kuraa.format 4.6 */
 export const IMAGE_DETAILS: readonly ImageDetail[] = ['location', 'camera', 'date', 'author', 'description', 'thumbnail', 'appended', 'software', 'other'];
 
+/**
+ * The kinds an image is cleaned as (ShownType.clean): those that may be added to a document (ImageType), and the
+ * photos of phones and cameras, HEIC and AVIF (0974), cleaned to be kept as files of their own. @since kuraa.format 4.12
+ */
+export type CleanedType = ImageType | 'heic' | 'avif';
+
 /** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
 export interface CleanedImage {
-  type: ImageType;
+  type: CleanedType;
   /** The file with only its picture: what is kept. */
   bytes: Uint8Array<ArrayBuffer>;
   /** What was in the file and is not kept, in IMAGE_DETAILS's order. */

@@ -24,8 +24,9 @@ import { creditFor } from './committer.js';
 import { HttpError } from './base/errors.js';
 import { given, personOf } from './input.js';
 import { absent, MAX_FILE_BYTES, unportablePath, writeAtomic } from './base/files.js';
-import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
-import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
+import { filesFolderOf, relativeTarget, shownTypeFor } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel/images';
+import { cleanBy, imageKindOf } from './image-check.js';
 
 /** What adding files and pictures needs of the host (0792 R1: its port). */
 type WritingHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'createFiles' | 'dir' | 'git' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf'>;
@@ -62,14 +63,7 @@ export function sniffImage(bytes: Buffer): string | null {
   return sniff(bytes);
 }
 
-/**
- * An image's bytes as kept (0108), cleaned by the shown type of this host that cleans a file of its name (0630: the image
- * format's `clean`, no longer the kernel's): 'none' where no type here cleans it, null where it could not be read.
- */
-export function cleanBy(shown: readonly ShownType[], path: string, bytes: Uint8Array): CleanedImage | null | 'none' {
-  const type = shownTypeFor(shown.filter((t) => t.clean), path);
-  return type?.clean ? type.clean(bytes) : 'none';
-}
+export { cleanBy } from './image-check.js';
 
 /**
  * A file's bytes as the workspace keeps it when it is added (0683): made fixed by the shown type of this host that
@@ -272,8 +266,15 @@ export async function addImageToFolder(host: WritingHost, folder: string, name: 
 
 const TOO_LARGE_FILE = 'The file is larger than 50 MB, the limit.';
 
-/** The kinds kept as images, cleaned (0108), when added to a folder: by name, as `createFiles` knows them. */
-const IMAGE_NAME = /\.(png|jpe?g|gif|webp|svg)$/i;
+/**
+ * Whether a file added to a folder is an image a document may show (0108), cleaned and held to the images' limit here:
+ * by its bytes, not its name (0974: image-check.ts). Every other image (HEIC, AVIF, TIFF…) is cleaned, or left out,
+ * by `createFiles`, as every file the app adds is.
+ */
+const documentImage = (name: string, bytes: Uint8Array): boolean => {
+  const kind = imageKindOf(name, bytes);
+  return kind === 'png' || kind === 'jpg' || kind === 'gif' || kind === 'webp' || kind === 'svg';
+};
 
 /**
  * The name a file added to a folder is kept under (0297): the name it came with where every computer the workspace
@@ -344,7 +345,7 @@ export async function addFilesToFolder(host: WritingHost, folder: string, files:
     if (!names.length || names.some((n) => n === '.' || n === '..')) throw new HttpError(400, `${f.path} is not a name a file can have`);
     const safe = names.map(folderFileName);
     let bytes = f.bytes;
-    if (IMAGE_NAME.test(safe[safe.length - 1]!)) {
+    if (documentImage(safe[safe.length - 1]!, bytes)) {
       try {
         bytes = cleaned(host, bytes).bytes;
       } catch (e) {

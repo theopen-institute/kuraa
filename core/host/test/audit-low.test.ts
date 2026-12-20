@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isOwnFileName } from '@kuraa-writer/kernel';
+import { isOwnFileName, isShownType } from '@kuraa-writer/kernel';
+import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { FileMaking } from '../src/file-making.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
 import type { Turn } from '../src/base/serial.js';
@@ -31,17 +32,21 @@ describe("a document's own files, as a component names them", () => {
   it('writes none of them where one would reach another file of the workspace', async () => {
     const dir = temp();
     writeFileSync(join(dir, 'other.md'), 'mine');
+    // A drawing is an image, kept only cleaned (0974): the image format is there to clean it.
     const making = new FileMaking({
       resolvePath: (p: string) => join(dir, p),
       filesOfDocument: async () => [],
+      shown: standardTypes.filter(isShownType),
+      log: () => undefined,
     } as unknown as ConstructorParameters<typeof FileMaking>[0]);
+    const drawing = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>');
     await expect(making.replaceOwnFiles({} as Turn, 'notebook.md', [
-      { name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') },
+      { name: 'page-1.svg', data: drawing },
       { name: '../other.md', data: new TextEncoder().encode('taken') },
     ])).rejects.toThrow(/not a name/);
     expect(readFileSync(join(dir, 'other.md'), 'utf8')).toBe('mine');
     expect(existsSync(join(dir, 'notebook.md.files'))).toBe(false);
-    expect(await making.replaceOwnFiles({} as Turn, 'notebook.md', [{ name: 'page-1.svg', data: new TextEncoder().encode('<svg/>') }])).toEqual(['notebook.md.files/page-1.svg']);
+    expect(await making.replaceOwnFiles({} as Turn, 'notebook.md', [{ name: 'page-1.svg', data: drawing }])).toEqual(['notebook.md.files/page-1.svg']);
   });
 });
 

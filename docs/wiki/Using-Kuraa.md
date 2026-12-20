@@ -206,6 +206,11 @@ Paste or drop an image to keep it with the document, in its own folder (`report.
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).
+A picture added any other way (dropped onto a folder, imported, or in a Notion export, a Scrivener project or a Word
+file) is kept the same way, known by what it is whatever its name: a PNG, JPEG, GIF, WebP or SVG, and a phone's HEIC or
+AVIF photo, without where it was taken, the camera or when. A TIFF (a scan, a camera's raw file), whose details cannot
+be removed yet, is left out and said so; a BMP holds none, and is kept as it is
+([decision 0974](../decisions/0974-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md)).
 On another device the image's line arrives before its file does: there it shows as a frame of the picture's shape,
 *On its way*, until the file has synced, then as the picture; an image whose file no device tells of says *Image not
 found*, and shows the moment the file is there ([0882](../decisions/0882-a-picture-not-here-yet-shown-on-its-way.md)).

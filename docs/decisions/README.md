@@ -50,10 +50,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 143 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 165 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 60 records, 5 replaced
-- [Components and the core](#components-and-the-core): 72 records, 4 replaced
+- [Components and the core](#components-and-the-core): 73 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60 records
 - [How Kuraa is made](#how-kuraa-is-made): 58 records
-- [Open](#open): 60 records proposed, decided or in progress
+- [Open](#open): 61 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -85,7 +85,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0139](0139-a-new-documents-title-waits-for-the-person.md) | A new document's title waits for the person | done |
 | [0147](0147-documents-in-documents.md) | Documents in documents | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md) |
 | [0159](0159-tables-on-prosemirror-tables.md) | Tables on prosemirror-tables | done; changed by [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
-| [0182](0182-links-between-documents.md) | Links between documents | done; changed by [0250](0250-a-link-shown-beside-the-cursor.md) |
+| [0182](0182-links-between-documents.md) | Links between documents | done; changed by [0250](0250-a-link-shown-beside-the-cursor.md), [0968](0968-what-links-read-of-each-document-kept-between-starts.md) |
 | [0250](0250-a-link-shown-beside-the-cursor.md) | A link shown beside the cursor, with Open | done |
 | [0270](0270-an-untitled-document-called-by-when-it-was-made.md) | An untitled document, called by when it was made | done; changed by [0273](0273-a-draft-said-as-people-say-when.md) |
 | [0273](0273-a-draft-said-as-people-say-when.md) | A draft said as people say when, and first in its folder | done; changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) |
@@ -1013,6 +1013,7 @@ and [0586](0586-shapes.md).
 | [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
 | [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0968](0968-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 
 ## The desktop and phone apps
 
@@ -1214,3 +1215,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
 | [0966](0966-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
 | [0967](0967-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
+| [0968](0968-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |

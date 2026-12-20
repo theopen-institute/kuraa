@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-300 not decided and 429 left for later, in 355 records.
+301 not decided and 432 left for later, in 356 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 64
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 94
 - [Identity, keys and permissions](#identity-keys-and-permissions): 85
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 41
-- [Components and the core](#components-and-the-core): 62
+- [Components and the core](#components-and-the-core): 66
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 39
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
@@ -2396,6 +2396,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A component replaced inside a running host, without starting it again: the host keeping what each component brought (its routes, services, points' providers, rounds, formats), and taking it out.
 - A server starting its host again without its members noticing: a new process taking the listening socket from the old before it stops.
 - Downloads of a component's changed files only, not its whole archive.
+
+### [0968](0968-what-links-read-of-each-document-kept-between-starts.md) What Links read of each document kept between starts, and a header's YAML read once
+
+*Not decided* ([Not decided](0968-what-links-read-of-each-document-kept-between-starts.md#not-decided)):
+
+- Whether a reading kept is ever checked against its text again.
+
+*Later* ([Later](0968-what-links-read-of-each-document-kept-between-starts.md#later)):
+
+- The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
+- The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
+- Measured on an iPhone, by 0966's lines and the host's `slow:` lines.
 
 ## The desktop and phone apps
 

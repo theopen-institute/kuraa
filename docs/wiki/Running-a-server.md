@@ -71,9 +71,9 @@ but a copy of the folder elsewhere would not know.
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
 - **Reports** ([0936](../decisions/0936-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
-  reports of what went wrong from people's devices (a server with a web side only): they send them sealed to a key
+  reports of what went wrong from people's devices (a server with a web side only): they send them encrypted to a key
   kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
-  Reports, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
+  Error logging, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
   reports <id>` writes one out (what its person said, the app's errors, the device's logs), `off` takes no more. Its
   owner can turn it on and off in the app too (the server's settings, **Collect error logs and crash reports from users**, at once), and send its account
   people's reports to it (*New accounts*, *Send their error logs and crash reports here*): their *Send to* is then this server unless they

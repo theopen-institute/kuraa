@@ -34,6 +34,13 @@ export interface AppKeysContext {
   /** Show an update's release notes in the app (0262), and those of the releases since the version running, newest first (0296). */
   showReleaseNotes: (releases: ReleaseNotes[]) => void;
   openSettings: () => void;
+  /**
+   * The servers you own among those given, by their own keys (0953): to offer Update… for each from an update held for
+   * them (0951's, in its view). None where the hub keeps no servers of yours.
+   */
+  ownedServers?: (keys: string[]) => Promise<{ key: string; name: string }[]>;
+  /** Settings › You at one of your servers' own view (0953), where its Update… is. */
+  openYourServer?: (key: string) => void;
   toggleHelp: () => void;
   newDocument: () => void;
   /** The active pane split right or down (0489). */
@@ -167,6 +174,20 @@ export function useAppKeys(ctx: AppKeysContext) {
       else if (url) actions.unshift({ label: S.app.releaseNotes, run: () => void window.open(url, '_blank', 'noopener'), testid: 'update-notes' });
       notice.value = { kind: 'warn', text: S.app.updateHeld(version, servers), actions };
       ctx.updateWaiting.value = { kind: 'held', version, notice: notice.value };
+      // A server named that you own (0953): Update… for it, before Update anyway, in its view (0951), where it is asked
+      // and its progress said. Looked up after: the notice is not kept waiting for the hub.
+      const keys = [...new Set(servers.map((s) => s.key).filter((k): k is string => !!k))];
+      const said = notice.value;
+      if (keys.length && ctx.ownedServers && ctx.openYourServer) {
+        const open = ctx.openYourServer;
+        void ctx.ownedServers(keys).then((owned) => {
+          if (!owned.length || notice.value !== said) return;
+          const update = owned.map((o) => ({ label: S.app.updateServer(o.name), run: () => open(o.key), testid: `update-server:${o.key}` }));
+          const now: Notice = { ...said, actions: [...actions.slice(0, -1), ...update, ...actions.slice(-1)] };
+          notice.value = now;
+          if (ctx.updateWaiting.value?.notice === said) ctx.updateWaiting.value = { kind: 'held', version, notice: now };
+        }).catch(() => undefined);
+      }
     });
   });
   onBeforeUnmount(() => {

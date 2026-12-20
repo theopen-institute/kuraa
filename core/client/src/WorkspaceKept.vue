@@ -9,6 +9,7 @@ import { time } from './labels.js';
 import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import { wholeKeptLine, type HealthFacts } from './workspaceHealth.js';
+import { blockedSaid } from './peopleView.js';
 
 const props = defineProps<{ facts: HealthFacts | null }>();
 
@@ -69,7 +70,8 @@ const sync = computed(() => {
     by(['tunnel']) && S.kept.viaTunnel(by(['tunnel'])),
   ].filter((w): w is string => !!w);
   const line = devices.length ? `${S.kept.connectedNow(online.length, devices.length)}${ways.length ? `: ${ways.join(', ')}` : ''}` : S.kept.noOther;
-  const network = p.network ? S.kept.network[p.network.kind] : '';
+  // Blocked, said by what still syncs, as People says it (0953).
+  const network = !p.network ? '' : p.network.kind === 'unreachable' ? blockedSaid(p) : S.kept.network[p.network.kind];
   const copies = (props.facts?.backups ?? []).map((t) => (t.lastSync ? S.kept.onlineCopy(t.name, time(t.lastSync)) : S.kept.onlineNever(t.name)));
   // The releases side by side, this device's among them: who will stop syncing at the next break, before it comes. A
   // device not saying which (this one where it is not a release, as in development) is counted apart.

@@ -182,7 +182,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       const [what, id] = rest;
       if (what === 'on') {
         await inbox.on();
-        say(`reports are taken now, at its web side's /reports (a server running without --web-domain takes none); in the app, Settings › You › Reports › Send to: this server's address`);
+        say(`reports are taken now, at its web side's /reports (a server running without --web-domain takes none); in the app, Settings › You › Error logging › Send to: this server's address`);
       } else if (what === 'off') {
         await inbox.off();
         say('no reports are taken from now on; those kept are still read here');

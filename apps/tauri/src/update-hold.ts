@@ -11,6 +11,8 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 export interface LeftBehind {
   workspace: string;
   server: string;
+  /** The server's own key (0953), as Your servers knows it: its owner is offered Update… there. */
+  key?: string;
   release: string | null;
 }
 

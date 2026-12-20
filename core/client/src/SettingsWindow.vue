@@ -385,6 +385,9 @@ function onEscape() {
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
+              <!-- Duplicate… (0914) beside it (0953), on a computer of your own: its folder copied beside it, the copy a
+                   workspace of your own. -->
+              <span v-if="section === 'workspace' && workspace && canDuplicateWorkspace" class="settings-head-command"><button type="button" data-testid="menu-duplicate-workspace" @click="thenClose(() => emit('duplicateWorkspace'))">{{ S.menu.duplicateWorkspace }}</button><HelpTip :text="S.menu.duplicateAbout" :about="S.menu.duplicateWorkspace" /></span>
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
@@ -428,14 +431,12 @@ function onEscape() {
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
-            :can-duplicate="!!canDuplicateWorkspace"
             :slot-offers="slotOffers ?? []"
             :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
             :set-slot="setSlot ?? (async () => undefined)"
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
-            @duplicate="thenClose(() => emit('duplicateWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @rejoin="thenClose(() => emit('rejoin'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"

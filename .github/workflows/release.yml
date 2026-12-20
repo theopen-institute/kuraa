@@ -132,6 +132,8 @@ jobs:
       # Only the script that leaves Kuraa Notes' section out of the notes (0636).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
           sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
@@ -238,6 +240,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -367,6 +371,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -393,8 +399,11 @@ jobs:
       # merge keeps the older ones, not pre-releases, newest first, 20 at most.
       - name: Earlier releases' notes, from their tags
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --quiet --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c "http.https://github.com/.extraheader=$auth" fetch --quiet --depth=1 origin '+refs/tags/v*:refs/tags/v*'
           mkdir -p "$RUNNER_TEMP/history"
           git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
             [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
@@ -491,6 +500,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -620,6 +631,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=in_progress -f log_url="$RUN" -f description="Building and signing Kuraa ${TAG#v} again (attempt $GITHUB_RUN_ATTEMPT)" > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -673,6 +686,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.IOS_SKIP != '1'
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
           # The build number is the count of commits to the release commit: all of them.
           fetch-depth: 0
@@ -891,6 +906,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
           sparse-checkout: dev/scripts/release-notes-part.mjs
           sparse-checkout-cone-mode: false
@@ -944,6 +961,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -1080,6 +1099,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.NOTES_IOS_SKIP != '1'
         with:
+          # The job's token not left in the checkout for every step after (0136): given to a step that needs it.
+          persist-credentials: false
           ref: ${{ needs.tag.outputs.tag }}
           # The build number is the count of commits to the release commit: all of them.
           fetch-depth: 0

@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 192 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
-- [Sync, history and backups](#sync-history-and-backups): 149 records, 3 replaced
+- [Sync, history and backups](#sync-history-and-backups): 150 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 74 records, 4 replaced
@@ -441,7 +441,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0847](0847-a-folder-called-by-its-workspaces-name.md) | A folder called by its workspace's name | done |
 | [0853](0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md) | A tester's fourth round: a phone's page top, and files brought in | done; changed by [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) |
 | [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) | The iPhone's keyboard, and its folders as the app starts | in progress |
-| [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) |
+| [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [0990](0990-yellow-is-what-you-can-do.md) |
 | [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) | A notes workspace shown as the notes app shows it | done; changed by [0878](0878-workspace-parameters.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done |
@@ -606,7 +606,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0622](0622-devices-backups-and-downloads-on-the-change-feed.md) | Devices, backups and downloads on the change feed | done |
 | [0623](0623-one-commit-builder.md) | One commit builder | done |
 | [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done; changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
-| [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) |
+| [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done; changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md), [0990](0990-yellow-is-what-you-can-do.md) |
 | [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md), [0814](0814-narrower-losses-closed.md) |
 | [0701](0701-send-a-copy.md) | Send a copy… | replaced by [0876](0876-the-invite-and-move-pages-say-less.md) |
@@ -676,6 +676,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0975](0975-the-gate-and-commits-bound-to-their-workspace.md) | The gate and commits: a commit bound to its workspace, a merge judged against each side, the format file its admins', a session's views from writers | done |
 | [0977](0977-this-computer-not-dialled-at-another-devices-word.md) | This computer not dialled at another device's word | done |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
+| [0990](0990-yellow-is-what-you-can-do.md) | Yellow is what you can do: Kuraas apart said where someone here can mend it | done |
 
 ## Identity, keys and permissions
 

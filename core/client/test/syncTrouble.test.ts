@@ -47,13 +47,20 @@ describe('what keeps a workspace from syncing', () => {
     expect(kind).toBe(S.syncTrouble.online(S.errors.remoteMissing));
   });
 
-  it('says a device on a Kuraa it does not sync with, once', () => {
-    const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'sync.example.org', server: true, kuraa: 'older' })];
-    expect(syncTrouble(peers(ds), [], NOW)).toEqual([
-      expect.stringMatching(/^Ada.*phone.* runs an older Kuraa\. Update Kuraa there to sync with it\.$/),
-      'desk runs a newer Kuraa. Update Kuraa here to sync with it.',
-      // A server, as one (0923): whose it is to update.
-      'The server sync.example.org runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.',
+  it('says this device to be updated, once; another device on an older Kuraa not at all (0990)', () => {
+    const ds = [device({ name: 'phone', person: 'Ada', kuraa: 'older' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'sync.example.org', server: true })];
+    expect(troubleLinesOf(syncStateOf(peers(ds), [], NOW), NOW, new Set())).toEqual([{ level: 'delayed', text: 'desk runs a newer Kuraa. Update Kuraa here to sync with it.' }]);
+  });
+
+  it('says servers on an older Kuraa only where every one is: yours yellow, to update; another’s red (0990)', () => {
+    const one = device({ name: 'one.example.org', server: true, kuraa: 'older' });
+    const two = device({ name: 'two.example.org', server: true, kuraa: 'older' });
+    const lines = (ds: ReturnType<typeof device>[], yours: string[]) => troubleLinesOf(syncStateOf(peers(ds), [], NOW), NOW, new Set(yours));
+    // One server still on this Kuraa: work still goes through it.
+    expect(lines([one, device({ name: 'three.example.org', server: true })], [one.key])).toEqual([]);
+    expect(lines([one, two], [one.key])).toEqual([
+      { level: 'delayed', text: 'Your server one.example.org runs an older Kuraa, so this device can’t sync with it. Update it in Settings › You › Your servers.' },
+      { level: 'failing', text: 'The server two.example.org runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.' },
     ]);
   });
 
@@ -114,13 +121,13 @@ describe('how its syncing stands, as the light shows it (0662)', () => {
     expect(health(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]))).toBe('delayed');
     expect(health(peers([device({ name: 'srv', online: false, server: true })]))).toBe('delayed');
     expect(health(null, [target({ error: 'fatal: no' })])).toBe('failing');
-    expect(health(peers([device({ name: 'desk', kuraa: 'newer' })]))).toBe('failing');
-    // Another device to be updated: delayed here, failing there, where it is done (0858).
-    expect(health(peers([device({ name: 'desk', kuraa: 'older' })]))).toBe('delayed');
+    // This one to be updated: yellow, as it is this person's to do (0990). Another device to be updated: not said here.
+    expect(health(peers([device({ name: 'desk', kuraa: 'newer' })]))).toBe('delayed');
+    expect(health(peers([device({ name: 'desk', kuraa: 'older' })]))).toBe('good');
     expect(health(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]))).toBe('failing');
     expect(health(peers([], { removed: true }))).toBe('failing');
     // Each line says its own level: a failing one among delayed ones makes it red.
-    expect(troubleLinesOf(syncStateOf(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }), device({ name: 'desk', kuraa: 'newer' })]), []), NOW).map((t) => t.level)).toEqual(['delayed', 'failing']);
+    expect(troubleLinesOf(syncStateOf(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }), device({ name: 'desk', kuraa: 'newer' }), device({ name: 'big', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), []), NOW).map((t) => t.level)).toEqual(['delayed', 'delayed', 'failing']);
   });
 });
 

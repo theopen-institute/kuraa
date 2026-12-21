@@ -64,6 +64,7 @@ import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, installBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { explain, newerData } from './errors.js';
+import { loadServersYouRun } from './serversYouRun.js';
 import FileActions from './FileActions.vue';
 import { useFileOps } from './fileOps.js';
 import FallbackMenu from './FallbackMenu.vue';
@@ -207,6 +208,9 @@ const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhe
  * they sign in again, before anything else; null otherwise (or where the hub keeps no people).
  */
 const awayName = ref<string | null>(null);
+// The servers this person runs (0990): whether a server on an older Kuraa is theirs to update, as the light says it.
+// Asked again as a workspace is chosen, so one paired or left meanwhile is counted.
+watch([hubApi, chosen], () => void loadServersYouRun(hubApi.value), { immediate: true });
 watch(hubApi, (h) => {
   void h.peopleHere.people().then((p) => {
     // An answer from the hub asked before another was: not this one's.

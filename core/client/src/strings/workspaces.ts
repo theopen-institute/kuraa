@@ -225,8 +225,8 @@ export const workspacesStrings = {
     onlineRetrying: (error: string) => `Your personal backup did not sync. Trying again: ${error}${/[.!?…]$/.test(error) ? '' : '.'}`,
     removed: 'This device was removed from the workspace and no longer syncs. Ask an admin for a new invite link.',
     newer: (device: string) => `${device} runs a newer Kuraa. Update Kuraa here to sync with it.`,
-    older: (device: string) => `${device} runs an older Kuraa. Update Kuraa there to sync with it.`,
-    /** A server (0923): said as one, and whose it is to update. */
+    /** Every server on an older Kuraa (0990): one of yours, yours to update; another's, not (said in red). */
+    yourServerOlder: (server: string) => `Your server ${server} runs an older Kuraa, so this device can’t sync with it. Update it in Settings › You › Your servers.`,
     serverOlder: (server: string) => `The server ${server} runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.`,
     /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
     /** The server, not a person's device on it (0920): said as what keeps the workspace. */

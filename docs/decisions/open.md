@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 468 left for later, in 373 records.
+318 not decided and 469 left for later, in 374 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 115
+- [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 64
@@ -1781,6 +1781,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
+
+### [0990](0990-yellow-is-what-you-can-do.md) Yellow is what you can do: Kuraas apart said where someone here can mend it
+
+*Later* ([Later](0990-yellow-is-what-you-can-do.md#later)):
+
+- The rule of 1 for the light's other yellow lines: a backup tried again (0782), a server long missing your work, no server reached, a key or a permissions change awaited.
 
 ## Identity, keys and permissions
 

@@ -10,6 +10,7 @@ import type { PeersInfo, SyncTargetInfo } from './api.js';
 import { explain } from './errors.js';
 import { time } from './labels.js';
 import { label, LONG_BEHIND_MS, NO_CONTACT_MS, type Device, type Info } from './peopleView.js';
+import { serversYouRun } from './serversYouRun.js';
 import { S } from './strings.js';
 
 /**
@@ -87,7 +88,7 @@ export interface TroubleLine {
  * is not trouble (the light is grey, and the work syncs once it is back), nor are the errors an
  * online copy gives while this computer is offline.
  */
-export function troubleLinesOf(state: SyncState | null, now = Date.now()): TroubleLine[] {
+export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours: ReadonlySet<string> = serversYouRun.value): TroubleLine[] {
   if (!state) return [];
   const out: TroubleLine[] = [];
   const failing = (text: string) => out.push({ level: 'failing', text });
@@ -109,11 +110,19 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
     if (!said.has(text)) out.push({ level, text });
     said.add(text);
   };
+  // Yellow is for what this person can do something about, and says what; red, for what they can't (0990). Kuraa on
+  // versions apart: this one to be updated, yellow, saying so. Another device on an older Kuraa is not said here (its
+  // own light says it, there), unless every server is: then nothing reaches the others through one. A server of
+  // theirs, yellow, to update in Your servers; another's, red.
+  const servers = devices.filter((d) => d.server);
+  const serversOlder = servers.length > 0 && servers.every((d) => d.why?.reason === 'older-kuraa');
   for (const d of devices) {
     const who = label({ name: d.name, person: d.person ?? null });
-    // This one to be updated: red, as it must be. Another to be updated: yellow here (0858), red there, where it is done.
-    if (d.why?.reason === 'newer-kuraa') once('failing', S.syncTrouble.newer(who));
-    else if (d.why?.reason === 'older-kuraa') once('delayed', d.server && !d.person ? S.syncTrouble.serverOlder(d.name) : S.syncTrouble.older(who));
+    if (d.why?.reason === 'newer-kuraa') once('delayed', S.syncTrouble.newer(who));
+    else if (d.why?.reason === 'older-kuraa' && d.server && serversOlder) {
+      if (yours.has(d.id)) once('delayed', S.syncTrouble.yourServerOlder(d.name));
+      else once('failing', S.syncTrouble.serverOlder(d.name));
+    }
     if (!d.server || !d.connected) continue;
     if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) once('delayed', S.syncTrouble.serverBehind(d.name, time(new Date(d.since).toISOString())));
     if (d.why?.reason === 'full') once('failing', S.syncTrouble.serverFull(d.name));
@@ -131,14 +140,14 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now()): Troub
 }
 
 /** What keeps it from syncing, as lines to read. */
-export function troubleOf(state: SyncState | null, now = Date.now()): string[] {
-  return troubleLinesOf(state, now).map((t) => t.text);
+export function troubleOf(state: SyncState | null, now = Date.now(), yours: ReadonlySet<string> = serversYouRun.value): string[] {
+  return troubleLinesOf(state, now, yours).map((t) => t.text);
 }
 
 /** How its syncing stands (0662): none where there is nothing to sync with. */
-export function healthOf(state: SyncState | null, now = Date.now()): SyncHealth | null {
+export function healthOf(state: SyncState | null, now = Date.now(), yours: ReadonlySet<string> = serversYouRun.value): SyncHealth | null {
   if (!state) return null;
-  const lines = troubleLinesOf(state, now);
+  const lines = troubleLinesOf(state, now, yours);
   if (lines.some((t) => t.level === 'failing')) return 'failing';
   if (!state.standings.length) return null;
   if (state.offline) return 'offline';

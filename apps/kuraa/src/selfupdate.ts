@@ -34,6 +34,7 @@ import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 import { compareVersions, isVersion, processAlive, PROTOCOL, readIfThereSync, runProgram, syncTree, isThereFollowing } from '@kuraa-writer/host';
 import type { ServerReleases } from '@kuraa-writer/server';
+import { SERVICE_STOP_SECONDS } from '@kuraa-writer/server/stopping';
 
 /** What a server build knows of itself (dev/scripts/build-server.mjs). */
 export interface ServerBuild {
@@ -552,7 +553,9 @@ export function installServer(o: { here: string; version: string; root: string; 
       // Stopping: the server is told (it saves everything, then exits), not its git processes, which a stop would
       // otherwise cut off mid-write, leaving locks behind (0099).
       'KillMode=mixed',
-      'TimeoutStopSec=90',
+      // Longer than the server gives itself to stop (its server devices' copies sealed first: stopping.ts), so a seal
+      // under way is not cut off, leaving a person's copy plain.
+      `TimeoutStopSec=${SERVICE_STOP_SECONDS}`,
       // A connection and git processes for each member of each workspace (0112): more than a user session's defaults.
       'LimitNOFILE=65536',
       'TasksMax=4096',
@@ -583,6 +586,7 @@ export function installServer(o: { here: string; version: string; root: string; 
   <key>EnvironmentVariables</key><dict><key>KURAA_TOKEN</key><string>${token}</string><key>${SERVICE_ENV}</key><string>1</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>ExitTimeOut</key><integer>${SERVICE_STOP_SECONDS}</integer>
   <key>StandardOutPath</key><string>${xml(log)}</string>
   <key>StandardErrorPath</key><string>${xml(log)}</string>
 </dict>

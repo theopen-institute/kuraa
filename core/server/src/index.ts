@@ -56,6 +56,7 @@ export type { Mail, Mailer } from './mail.js';
 export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
+export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');

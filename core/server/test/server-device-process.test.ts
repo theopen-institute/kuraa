@@ -3,7 +3,7 @@
 // vault key handed over its IPC channel alone; one left running by a server that is gone stopped as the next starts, and
 // one whose server's channel closes stopping itself.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
@@ -11,6 +11,7 @@ import { personKeys } from '../../host/src/index.js';
 import { processAlive } from '../../host/src/processLock.js';
 import { ServerDevices } from '../src/serverDevices.js';
 import { deviceEnvironment, SERVER_DEVICE_COMMAND } from '../src/serverDeviceProcess.js';
+import { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS, SERVICE_STOP_SECONDS } from '../src/stopping.js';
 
 /** Every server device's process started, as it was started: its program, its words, its options (environment and all). */
 const forks = vi.hoisted(() => [] as { file: string; args: string[]; options: { execArgv?: string[]; env?: NodeJS.ProcessEnv } }[]);
@@ -165,4 +166,25 @@ describe('server devices in processes of their own (0795)', () => {
     expect(existsSync(join(data, 'server-devices', eve.id, 'copy.sealed'))).toBe(true);
     expect(existsSync(join(data, 'server-devices', eve.id, 'workspaces'))).toBe(false);
   }, 120_000);
+
+  it('seals its copy again where its start fails once the copy was opened, leaving nothing of its person’s plain', async () => {
+    const s = await serverDevices();
+    const eve = await made(s, 'Eve');
+    await s.open(eve.id, async () => eve.vault);
+    await s.stop(eve.id);
+    const dir = join(s.data, 'server-devices', eve.id);
+    expect(existsSync(join(dir, 'copy.sealed'))).toBe(true);
+    // Its vouch no longer read (as one made for another key): its start fails after its copy is opened.
+    writeFileSync(join(dir, 'vouch.json'), '{}');
+    await expect(s.open(eve.id, async () => eve.vault)).rejects.toThrow('Make this server one of your devices again');
+    expect(existsSync(join(dir, 'copy.sealed'))).toBe(true);
+    expect(existsSync(join(dir, 'workspaces'))).toBe(false);
+  }, 120_000);
+});
+
+describe('a server’s stop, in one order with one bound (1000 B4)', () => {
+  it('gives its server devices their whole time to seal within its own, and its service longer still', () => {
+    expect(SERVER_STOP_MS).toBeGreaterThan(SERVER_DEVICE_STOP_MS);
+    expect(SERVICE_STOP_SECONDS * 1000).toBeGreaterThan(SERVER_STOP_MS);
+  });
 });

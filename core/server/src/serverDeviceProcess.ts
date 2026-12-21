@@ -33,14 +33,15 @@ import { forServerDevice, forgetHeld, lastResort, lockForProcess, lockHolder, re
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
+import { SERVER_DEVICE_STOP_MS } from './stopping.js';
 import type { RunCode } from './index.js';
 
 /** The program's first word that makes it a server device's process (apps/kuraa's release.ts), and what tells one in a list of processes. */
 export const SERVER_DEVICE_COMMAND = 'server-device-process';
 /** The lock a server device's process holds in its folder while it runs: never two on one folder, one left by a crash found. */
 export const PROCESS_LOCK = 'process.lock';
-/** How long a server device's process may take to stop (its copy sealed, which a large one takes a while for) before it is killed. */
-const STOP_MS = 5 * 60_000;
+/** How long a server device's process may take to stop (its copy sealed, which a large one takes a while for) before it is killed: within the server's own stop (stopping.ts). */
+const STOP_MS = SERVER_DEVICE_STOP_MS;
 
 /** What a server device's process is given to start with: nothing secret but `vault`, given over its IPC channel alone. */
 export interface ServerDeviceStart {
@@ -382,6 +383,8 @@ class DeviceSide {
   private vault: Buffer | null = null;
   private hub: RunningHub | null = null;
   private unlock: (() => Promise<void>) | null = null;
+  /** Whether its copy was opened (openCopy, by its vault key, under its lock): sealed again as it stops, though its start failed after. */
+  private copyOpened = false;
   private stopping: Promise<ServerDeviceStopped> | null = null;
   private nextId = 1;
   private readonly asks = new Map<number, (v: unknown) => void>();
@@ -415,7 +418,9 @@ class DeviceSide {
         const { url, token } = await this.start(m.start);
         this.send({ t: 'started', url, token });
       } catch (e) {
-        await this.stop(false).catch(() => undefined);
+        // Its copy sealed again where this start had opened it (a vouch that cannot be read, a hub that does not start):
+        // nothing of its person's left plain on the disk until some later start succeeds and stops (sealedCopy.ts).
+        await this.stop(this.copyOpened).catch(() => undefined);
         this.send({ t: 'failed', error: (e as Error).message }, () => this.done(1));
       }
       return;
@@ -486,6 +491,7 @@ class DeviceSide {
       // Its copy, sealed as it last stopped (0073, step 4b), opened with the same key, before its hub reads it.
       const at = Date.now();
       const opened = await openCopy(dir, s.id, this.vault);
+      this.copyOpened = true;
       if (opened === 'opened') this.log(`${s.name}'s copy on their server device opened, in ${Date.now() - at} ms`, true);
       else if (opened === 'plain') this.log(`${s.name}'s server device found its copy plain, as a stop cut short left it: used, and sealed as it next stops`, true);
     }

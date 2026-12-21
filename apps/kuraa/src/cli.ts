@@ -69,7 +69,7 @@ import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
-import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
+import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
@@ -309,7 +309,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   }
 
   // Stopping, from the moment it starts (0099): a signal while it opens its workspaces saves what it can rather than
-  // cutting git off mid-write; and never waiting for ever, under the service's own limit.
+  // cutting git off mid-write; and never waiting for ever: its server devices sealed, then its hub closed, within
+  // SERVER_STOP_MS (stopping.ts), under the service's own limit.
   let server: Awaited<ReturnType<typeof startServer>> | null = null;
   let starting: Promise<unknown> = Promise.resolve();
   let stopping = 0;
@@ -324,9 +325,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     stopping = Date.now();
     say(`${why}: stopping, saving everything`);
     setTimeout(() => {
-      say('stopping took more than a minute: exiting without waiting');
+      say(`stopping took more than ${SERVER_STOP_MS / 60_000} minutes: exiting without waiting`);
       process.exit(1);
-    }, 60_000).unref();
+    }, SERVER_STOP_MS).unref();
     void starting.catch(() => undefined).then(() => server?.close()).then(() => process.exit(0), (e: Error) => fail(`stopping failed: ${e.message}`));
   };
   // Restarting (to update, or asked from the app: 0638) waits for a join under way (an hour at most): else it would be

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:http';
 import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, markRunning, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
+import { SERVICE_STOP_SECONDS } from '@kuraa-writer/server/stopping';
 
 const temps: string[] = [];
 const temp = () => {
@@ -171,6 +172,8 @@ describe('a released server', () => {
     const text = readFileSync(unit, 'utf8');
     expect(text).toContain(`ExecStart=/usr/bin/node ${join(root, 'kuraa-host.mjs')} --auto-update --workspaces /srv/notes --host 0.0.0.0`);
     expect(text).toContain('Restart=always');
+    // Waiting for it to stop longer than it gives itself: its server devices' seals never cut off (1000 B4).
+    expect(text).toContain(`TimeoutStopSec=${SERVICE_STOP_SECONDS}`);
     expect(text).toMatch(/Environment=KURAA_TOKEN=[\w-]{20,}/);
     if (process.platform !== 'win32') expect(statSync(unit).mode & 0o077).toBe(0);
     expect(said.join('\n')).toContain('systemctl --user enable --now kuraa');
@@ -179,6 +182,7 @@ describe('a released server', () => {
     const plist = readFileSync(join(home, 'Library', 'LaunchAgents', 'org.kuraa.server.plist'), 'utf8');
     expect(plist).toContain('<string>--auto-update</string>');
     expect(plist).toContain('<key>KeepAlive</key><true/>');
+    expect(plist).toContain(`<key>ExitTimeOut</key><integer>${SERVICE_STOP_SECONDS}</integer>`);
   });
 
   it('keeps the service and its log, which hold its access code, for this user alone, even written over ones there before', () => {

@@ -42,7 +42,10 @@
 //
 // The comparison is TypeScript's: both sets of declarations side by side in a generated file, one assignment for each
 // type and direction (`function given(n: New.PageContext): Old.PageContext { return n; }`), read by tsc; its errors say
-// the type and the member.
+// the type and the member. Each method is compared as a property of its function's type (`notify: (text: string) => void`), so that its
+// parameters are held in the direction asked, where TypeScript lets a method's through either way (1000 K10): a parameter narrowed
+// in what the host gives (`kind: 'info' | 'warn'` to `'info'`), or what a contribution's method is given made smaller, is
+// a break.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -248,17 +251,27 @@ interface Declared {
   since: { point: string; major: number }[];
   /** A unique symbol's constant, which only another declaration of itself is assignable to: compared by its being there. */
   unique: boolean;
+  /**
+   * A contribution point's token (`ContributionPoint<Tab>`): what components give through it, so compared as they give
+   * it (the old assignable to the new), never as what the host gives (1000 K10); not at all where the type it carries is
+   * a type of the kit's by its name (`named`), compared as contributed already, under that name.
+   */
+  token: false | 'named' | 'inline';
 }
 
 /** JSDoc tags of a declaration, by name. */
 const tagsOf = (d: ts.Declaration) => ts.getJSDocTags(d).map((t) => ({ name: t.tagName.text, text: typeof t.comment === 'string' ? t.comment : ts.getTextOfJSDocComment(t.comment) ?? '' }));
+
+/** Whether a declaration is a contribution point's token: `declare const SHELL_TABS: ContributionPoint<Tab>` (or `ExtensionPoint<…>`, its old name). */
+const isContributionToken = (n: ts.Node): n is ts.VariableDeclaration & { type: ts.TypeReferenceNode } =>
+  ts.isVariableDeclaration(n) && !!n.type && ts.isTypeReferenceNode(n.type) && ts.isIdentifier(n.type.typeName) && (n.type.typeName.text === 'ContributionPoint' || n.type.typeName.text === 'ExtensionPoint');
 
 /** The names a kit's declarations say are contributed by components: what an exported `ContributionPoint<…>` (or `ExtensionPoint<…>`, its old name) carries, what a `define…` takes. */
 function contributedNames(sf: ts.SourceFile): Set<string> {
   const out = new Set<string>();
   const nameOf = (t: ts.TypeNode | undefined) => (t && ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) ? t.typeName.text : null);
   const visit = (n: ts.Node) => {
-    if (ts.isVariableDeclaration(n) && n.type && ts.isTypeReferenceNode(n.type) && ts.isIdentifier(n.type.typeName) && (n.type.typeName.text === 'ContributionPoint' || n.type.typeName.text === 'ExtensionPoint')) {
+    if (isContributionToken(n)) {
       const carried = nameOf(n.type.typeArguments?.[0]);
       if (carried) out.add(carried);
     }
@@ -295,6 +308,8 @@ function declaredIn(program: ts.Program, file: string, kitDir: string): Map<stri
     const saidGiven = tags.some((t) => t.name === 'given');
     const saidContributed = tags.some((t) => t.name === 'contributed') || contributed.has(exported.name) || contributed.has(symbol.name);
     const valueType = isValue ? checker.getTypeOfSymbol(symbol) : null;
+    const tokenDecl = decls.find(isContributionToken);
+    const carried = tokenDecl?.type.typeArguments?.[0];
     out.set(exported.name, {
       name: exported.name,
       type: isType,
@@ -307,6 +322,7 @@ function declaredIn(program: ts.Program, file: string, kitDir: string): Map<stri
         return at ? [{ point: at[1]!.includes('.') ? at[1]! : `kuraa.${at[1]}`, major: Number(at[2]) }] : [];
       }),
       unique: !!valueType && !!(valueType.flags & ts.TypeFlags.UniqueESSymbol),
+      token: !tokenDecl ? false : carried && ts.isTypeReferenceNode(carried) && ts.isIdentifier(carried.typeName) ? 'named' : 'inline',
     });
   }
   return out;
@@ -369,6 +385,55 @@ function shareUniqueSymbols(work: string): void {
     }
   }
   writeFileSync(join(work, 'symbols.d.ts'), `${shared.join('\n')}\n`);
+}
+
+/**
+ * Each method of an interface or an object type in a folder of declarations written as a property of a function type
+ * (`notify(text: string, kind?: 'info' | 'warn'): void` as `notify: (text: string, kind?: 'info' | 'warn') => void`),
+ * an overloaded one as the intersection of its signatures in their order, so that the comparison holds a method's
+ * parameters each way it asks (1000 K10): TypeScript compares a method's parameters both ways whatever `strict` says, so
+ * a parameter narrowed (`'info'` alone, where an old component passes `'warn'`) would fit. Done to both sides alike, after
+ * their exports are read, so that what is compared is the same declarations, held more strictly.
+ */
+export function methodsAsProperties(dir: string): void {
+  const printer = ts.createPrinter({ removeComments: true });
+  const asProperties = (members: readonly ts.TypeElement[], f: ts.NodeFactory): ts.TypeElement[] | null => {
+    if (!members.some(ts.isMethodSignature)) return null;
+    const nameOf = (m: ts.MethodSignature) => (ts.isIdentifier(m.name) || ts.isStringLiteral(m.name) || ts.isNumericLiteral(m.name) ? m.name.text : m.name.getText());
+    const groups = new Map<string, ts.MethodSignature[]>();
+    for (const m of members) if (ts.isMethodSignature(m)) groups.set(nameOf(m), [...(groups.get(nameOf(m)) ?? []), m]);
+    return members.flatMap((m): ts.TypeElement[] => {
+      if (!ts.isMethodSignature(m)) return [m];
+      const group = groups.get(nameOf(m))!;
+      if (group[0] !== m) return [];
+      const fns = group.map((g) => f.createFunctionTypeNode(g.typeParameters, g.parameters, g.type ?? f.createKeywordTypeNode(ts.SyntaxKind.AnyKeyword)));
+      return [f.createPropertySignature(m.modifiers, m.name, m.questionToken, fns.length === 1 ? fns[0] : f.createIntersectionTypeNode(fns.map((t) => f.createParenthesizedType(t))))];
+    });
+  };
+  const transformer: ts.TransformerFactory<ts.SourceFile> = (context) => (root) => {
+    const f = context.factory;
+    const visit = (node: ts.Node): ts.Node => {
+      const n = ts.visitEachChild(node, visit, context);
+      if (ts.isInterfaceDeclaration(n)) {
+        const members = asProperties(n.members, f);
+        return members ? f.updateInterfaceDeclaration(n, n.modifiers, n.name, n.typeParameters, n.heritageClauses, members) : n;
+      }
+      if (ts.isTypeLiteralNode(n)) {
+        const members = asProperties(n.members, f);
+        return members ? f.updateTypeLiteralNode(n, f.createNodeArray(members)) : n;
+      }
+      return n;
+    };
+    return ts.visitNode(root, visit) as ts.SourceFile;
+  };
+  for (const [file, text] of filesOf(dir)) {
+    if (!file.endsWith('.d.ts')) continue;
+    const path = join(dir, file);
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.ES2023, true, ts.ScriptKind.TS);
+    const made = ts.transform(source, [transformer]);
+    writeFileSync(path, printer.printFile(made.transformed[0]!));
+    made.dispose();
+  }
 }
 
 /**
@@ -453,12 +518,18 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
           if (d.given) assert(`N${i}.${d.name}${args}`, `O${i}.${d.name}${args}`, 'an old consumer\'s view of it no longer fits (what the host gives: the new type is not assignable to the old)');
           if (d.contributed) assert(`O${i}.${d.name}${args}`, `N${i}.${d.name}${args}`, 'an old provider\'s contribution no longer satisfies it (what components give: the old type is not assignable to the new; a member a provider must give is optional, or a major)');
         }
-        if (d.value && !d.unique && !POINT_TABLES.has(d.name)) assert(`typeof N${i}.${d.name}`, `typeof O${i}.${d.name}`, 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)');
+        if (d.value && !d.unique && !POINT_TABLES.has(d.name)) {
+          if (d.token === 'inline') assert(`typeof O${i}.${d.name}`, `typeof N${i}.${d.name}`, 'what an old provider contributes through it no longer fits (the old token is not assignable to the new)');
+          else if (!d.token) assert(`typeof N${i}.${d.name}`, `typeof O${i}.${d.name}`, 'what an old component calls or reads of it no longer fits (the new is not assignable to the old)');
+        }
       }
     });
     const check = join(work, 'check.ts');
     writeFileSync(check, `${lines.join('\n')}\n`);
-    const withCheck = ts.createProgram({ rootNames: [check], options, oldProgram: program });
+    // Their exports read, each side's methods held as properties, so that a parameter narrowed is said.
+    methodsAsProperties(join(work, 'old'));
+    methodsAsProperties(join(work, 'new'));
+    const withCheck = ts.createProgram({ rootNames: [check], options });
     const diagnostics = ts.getPreEmitDiagnostics(withCheck, withCheck.getSourceFile(check));
     const failed = new Map<number, string>();
     for (const diag of diagnostics) {

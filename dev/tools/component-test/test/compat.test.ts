@@ -105,6 +105,20 @@ describe('a break of a published kit (0434 §7)', () => {
     ]);
   });
 
+  it('refuses a method’s parameter narrowed where the host gives it, or what a contribution’s method is given made smaller (1000 K10)', () => {
+    // TypeScript lets a method's parameters through either way: compat holds them as a function's.
+    const narrowed = snapshot('parameter', (t) => t.replace('  notify(text: string): void;', "  notify(text: 'saved' | 'failed'): void;"));
+    expect(compare(old(), narrowed).refused.map((b) => b.what).sort()).toEqual(['page-kit/index: PageContext', 'page-kit/index: definePage']);
+    expect(compare(old(), narrowed).refused.find((b) => b.what.endsWith('PageContext'))!.why).toMatch(/notify/);
+    // Widened is no break: an old component's text is still taken.
+    expect(compare(old(), snapshot('widened', (t) => t.replace('  notify(text: string): void;', '  notify(text: string | number, kind?: string): void;'))).refused).toEqual([]);
+    // A tab's own method, called by the host: what it is given may grow, not shrink.
+    const mounting = (frame: string) => (t: string) => t.replace('  label: string;', `  label: string;\n  mount(frame: ${frame}): void;`);
+    const was = snapshot('mount-old', mounting('{ id: string; size: number }'));
+    expect(compare(was, snapshot('mount-more', mounting('{ id: string; size: number; at: number }'))).refused).toEqual([]);
+    expect(compare(was, snapshot('mount-less', mounting('{ id: string }'))).refused).toEqual([expect.objectContaining({ what: 'page-kit/index: Tab', why: expect.stringMatching(/^an old provider's contribution no longer satisfies it .*size/) })]);
+  });
+
   it('refuses a point no longer served: a component naming it would be refused', () => {
     const tabs2 = (served: KitsRecord[string]['served']) => record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served });
     expect(compare(old(), snapshot('point', undefined, tabs2({}))).refused).toEqual([

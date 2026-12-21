@@ -23,7 +23,7 @@ import semver from 'semver';
 import { pointOwner } from '@kuraa-writer/feature-kit';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
-import { standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
+import { standardFormatManifests, standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
 import { KIT_POINTS, KIT_RETIRED, KITS } from './kits.js';
@@ -183,7 +183,7 @@ export async function startTestHost(o: { components: string[]; files?: { [path: 
   }
   let running: RunningHost;
   try {
-    running = await startHost({ dir, types: standardTypes, formatServices: standardFormatServices, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
+    running = await startHost({ dir, types: standardTypes, formatServices: standardFormatServices, manifests: standardFormatManifests, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
     throw e;

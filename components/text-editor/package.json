@@ -22,6 +22,7 @@
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.1",
       "kuraa.prosemirror": "1.8",
+      "shell.citing": "1.0",
       "shell.document-surface": "1.1",
       "shell.settings": "1.1"
     },

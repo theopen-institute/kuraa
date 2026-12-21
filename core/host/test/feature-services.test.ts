@@ -58,6 +58,13 @@ const user = defineHost({
     };
   },
 });
+const adder = defineHost({
+  id: 'adder',
+  workspace: (ctx) => {
+    ctxOf.adder = ctx;
+    return {};
+  },
+});
 const unsaid = defineHost({
   id: 'unsaid',
   workspace: (ctx) => {
@@ -88,7 +95,7 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
     const on = { onByDefault: true };
-    running = await startHost({ dir, features: [provider, user, unsaid], manifests: [manifestOf('greeter', { provides: { 'greeter.hello': '1.0' }, ...on }), manifestOf('caller', { uses: { 'greeter.hello': '1.0', 'acme.nobody': '1.0', 'core.thing': '1.0' }, may: ['workspace.edit'], ...on }), manifestOf('unsaid', on)], run: { engines: [], components: [] }, log: (m) => void logged.push(m) });
+    running = await startHost({ dir, features: [provider, user, adder, unsaid], manifests: [manifestOf('greeter', { provides: { 'greeter.hello': '1.0' }, ...on }), manifestOf('caller', { uses: { 'greeter.hello': '1.0', 'acme.nobody': '1.0', 'core.thing': '1.0' }, may: ['workspace.edit'], ...on }), manifestOf('adder', { may: ['workspace.create'], ...on }), manifestOf('unsaid', on)], run: { engines: [], components: [] }, log: (m) => void logged.push(m) });
     running.host.coreServices.set('core.thing', () => ({ core: true }));
   });
   afterEach(async () => {
@@ -124,6 +131,22 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect((await feature('cite', { path: '../outside.json', line: 'x' })).status).toBe(400);
     expect(await (await feature('cite', { path: '.kuraa/references.json', line: 'one' })).json()).toEqual({ changed: true });
     await expect(ctxOf.unsaid!.edit('refs.json', () => 'x', { message: 'x' })).rejects.toThrow(/"may": \["workspace\.edit"\]/);
+  });
+
+  it('add new files where they may, never the core’s own (1000 K4): what runs, what is on, however named', async () => {
+    const add = (path: string) => ctxOf.adder!.create([{ path, text: '{"access":{"network":true,"workspace":"write"}}\n' }], { message: `Add ${path}`, by: ADA });
+    for (const path of ['.kuraa/run.json', '.kuraa/features.json', 'notes/../.kuraa/run.json', '.KURAA/Run.json', '.kuraa/companions.json', '.kuraa/format.json', '.kuraa/workspace.json', '.kuraa/references.json']) {
+      expect(() => add(path), path).toThrow(/adder may not add/);
+    }
+    // Nothing of them made, nor committed.
+    expect(git('status', '--porcelain')).toBe('');
+    expect(git('ls-files', '.kuraa/run.json', '.kuraa/features.json', '.kuraa/references.json')).toBe('');
+    // What it is there to add, a folder's order and a file of its own under .kuraa/ among them.
+    expect((await add('notes/new.json')).created).toEqual(['notes/new.json']);
+    expect((await add('notes/.kuraa-order')).created).toEqual(['notes/.kuraa-order']);
+    expect((await add('.kuraa/styles/plain.css')).created).toEqual(['.kuraa/styles/plain.css']);
+    // And a part that may not add, refused for that first.
+    expect(() => ctxOf.unsaid!.create([{ path: 'x.json', text: '' }], { message: 'x' })).toThrow(/"may": \["workspace\.create"\]/);
   });
 
   it('answer with a file that, opened alone, runs nothing, its type as it says or bytes', async () => {

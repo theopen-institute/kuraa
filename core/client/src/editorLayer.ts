@@ -7,6 +7,7 @@ import type { Json, SurfaceFrame, WindowClosing } from '@kuraa-writer/page-kit';
 import type { EditorView } from 'prosemirror-view';
 import { focusables } from './focus.js';
 import { frameRole, isNarrow, type PlacedSurface } from './surfaces.js';
+import { prosemirrorHold, READS_VIEW } from './features.js';
 
 /** An editor's layer, while its rich view is shown. */
 export interface EditorLayer {
@@ -83,6 +84,8 @@ export function editorLayer(view: EditorView, host: HTMLElement): { layer: Edito
     };
     el.addEventListener('keydown', onKey);
     shown = { id: surface.id, frame: el, arg, told, close };
+    // The editor it is over, ProseMirror's view, only where its manifest names kuraa.prosemirror (1000 K4).
+    const editor = prosemirrorHold(active.feature.id, () => active.status.points).held(READS_VIEW, () => view);
     const frame: SurfaceFrame = {
       id: surface.id,
       arg: () => (shown?.frame === el ? shown.arg : arg),
@@ -92,7 +95,9 @@ export function editorLayer(view: EditorView, host: HTMLElement): { layer: Edito
       },
       close: () => close('done'),
       narrow: () => isNarrow(surface),
-      editor: view,
+      get editor() {
+        return editor();
+      },
       navigation: null,
       document: null,
       hold: () => undefined,

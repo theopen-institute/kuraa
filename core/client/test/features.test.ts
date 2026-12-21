@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { contribute, definePage, contributionPoint, offer, POINTS, servicePoint, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { contribute, definePage, contributionPoint, offer, POINTS, servicePoint, SPEND, type FeaturePoints, type FeatureStatus, type FormatsService, type OpenDocument, type PageContext, type PagePart, type RoomsService } from '@kuraa-writer/page-kit';
+import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, prosemirrorHold, READS_VIEW, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 import { S } from '../src/strings.js';
@@ -188,6 +188,58 @@ describe('features in the client', () => {
       expect(() => ctx(id).files.list(), id).not.toThrow();
       expect(() => ctx(id).window.pageAlone(), id).not.toThrow();
     }
+  });
+
+  it('are given what is ProseMirror’s only where their manifests name kuraa.prosemirror, or a major that gave it (1000 K4)', () => {
+    const view = { pm: true } as never;
+    const bound = { plugins: [] } as never;
+    const editorModule = { module: true } as never;
+    const pmApp: FeatureApp = {
+      ...app,
+      overEditor: () => () => undefined,
+      formats: () => ({ editor: () => editorModule, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined }),
+      rooms: () => ({ open: (path) => ({ path, prosemirror: () => bound }) as never, opens: () => true }),
+    };
+    const uses = { 'kuraa.formats': '2.0', 'kuraa.rooms': '2.0' };
+    const all = [
+      named('pm', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.window': '1.0', 'kuraa.prosemirror': '1.2' }, uses, may: ['workspace.live'] }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' }, uses, may: ['workspace.live'] }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.window': '1.0' }, uses, may: ['workspace.live'] }),
+    ];
+    const list = activeFeatures({ pm: page('pm'), old: page('old'), plain: page('plain') }, all, new FeatureContexts(pmApp, new FeatureMessages(), () => all));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    const formats = (id: string) => ctx(id).service<FormatsService>('kuraa.formats')!;
+    const room = (id: string) => ctx(id).service<RoomsService>('kuraa.rooms')!.open('a.md');
+    // Refused, saying so, as each is used; the rest of the service as it was.
+    expect(() => ctx('plain').window.overEditor({} as HTMLElement, view)).toThrow(/^The feature plain draws over the editor without its manifest saying so \("requires": \{ "kuraa\.prosemirror": "1\.\d+" \}\)\.$/);
+    expect(() => formats('plain').editor('markdown')).toThrow(/plain reads a format’s editor module without/);
+    expect(formats('plain').languages()).toEqual({});
+    expect(() => room('plain').prosemirror({ schema: {} as never })).toThrow(/plain binds a room to ProseMirror without/);
+    expect(room('plain').path).toBe('a.md');
+    // Named, or named by kuraa.page 5, which gave them: given.
+    for (const id of ['pm', 'old']) {
+      expect(ctx(id).window.overEditor({} as HTMLElement, view), id).toBeTypeOf('function');
+      expect(formats(id).editor('markdown'), id).toBe(editorModule);
+      expect(room(id).prosemirror({ schema: {} as never }), id).toBe(bound);
+    }
+  });
+
+  it('hold an open document’s view to kuraa.prosemirror, the rest as its surface gives it, the same object each time (1000 K4)', () => {
+    let manifest: FeaturePoints | undefined = points({ requires: { 'kuraa.page': '6.0' } });
+    const pm = prosemirrorHold('plain', () => manifest);
+    const doc = { path: 'a.md', view: () => ({ pm: true }), source: () => false } as unknown as OpenDocument;
+    const given = pm.opened(doc)!;
+    expect(pm.opened(doc)).toBe(given);
+    expect(pm.opened(null)).toBeNull();
+    expect(given.path).toBe('a.md');
+    expect(given.source()).toBe(false);
+    expect(() => given.view()).toThrow(/^The feature plain reads the editor’s view without its manifest saying so/);
+    expect(() => pm.held(READS_VIEW, () => 1)()).toThrow(/plain reads the editor’s view without/);
+    // Its manifest not said yet: given.
+    manifest = undefined;
+    expect(given.view()).toEqual({ pm: true });
+    manifest = points({ requires: { 'kuraa.prosemirror': '1.2' } });
+    expect(given.view()).toEqual({ pm: true });
   });
 
   it('hear what their host parts tell them, each its own', () => {

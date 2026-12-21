@@ -23,6 +23,7 @@ export * from './peers.js';
 export * from './person.js';
 export * from './renders.js';
 export * from './runs.js';
+export * from './strings.js';
 export * from './tools.js';
 export * from './workspace.js';
 export * from './writing.js';

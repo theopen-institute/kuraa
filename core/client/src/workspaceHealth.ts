@@ -91,7 +91,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   // Each said experimental, as letting them go is (0803).
   const past = f.counted?.pastVersions;
   const experimental = (text: string) => `${text} ${S.health.pastExperimental}`;
-  if (past?.checked?.wrong) out.push({ level: 'failing', text: experimental(S.health.pastWrong(at(past.checked.at))) });
+  // Fetched wrong, fetched again from another (0995 step 5): it mends itself, so delayed; failing only where lacking.
+  if (past?.checked?.wrong) out.push({ level: 'delayed', text: experimental(S.health.pastWrong(at(past.checked.at))) });
   else if (past?.checked?.unanswered) out.push({ level: 'delayed', text: experimental(S.health.pastUnanswered(past.checked.unanswered, at(past.checked.at))) });
   if (past?.lacking) out.push({ level: 'failing', text: experimental(S.health.pastLacking(past.lacking.versions, at(past.lacking.at))) });
   const whole = f.counted?.wholeCopies;
@@ -100,10 +101,13 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
   if (whole && !whole.known.length && whole.relying > 0) out.push({ level: 'failing', text: experimental(S.health.noWholeCopy), ...addServer });
   // Whole sealed packs that do not hold the whole history (0868, step 6): another's read no further, this device's own
   // not written, till the history it was made from is mended.
-  for (const r of f.counted?.sealedRefused ?? []) out.push({ level: 'failing', text: r.here ? S.health.sealedNotWritten(at(r.at), r.why) : S.health.sealedRefused(r.name, at(r.at), r.why) });
+  // Another's (0995 step 6): only that device's work does not arrive, delayed, its person to have it repaired; this
+  // device's own, failing, as its work reaches no one.
+  for (const r of f.counted?.sealedRefused ?? []) out.push(r.here ? { level: 'failing', text: S.health.sealedNotWritten(at(r.at), r.why) } : { level: 'delayed', text: S.health.sealedRefused(r.name, at(r.at), r.why) });
   // A device whose copy began a history of its own (0846), not yet carried onto the workspace's, which this device holds
-  // (0962): not in step till it has, by itself; where it runs an older Kuraa, once that is updated.
-  for (const d of f.counted?.apart ?? []) out.push({ level: 'delayed', text: (d.older ? S.health.apartOlder : S.health.apart)(label(d)) });
+  // (0962): not in step till it has, by itself; where it runs an older Kuraa, once that is updated: by this person where
+  // it is theirs, else by its own (0995 step 7), not asked of this one.
+  for (const d of f.counted?.apart ?? []) out.push({ level: 'delayed', text: (d.older ? (d.yours ? S.health.apartOlder : S.health.apartOlderOther) : S.health.apart)(label(d)) });
   // The same changes read differently since an update (0.34.2): who is in, or what counts, by how the rules are read now.
   const reread = f.counted?.reread;
   if (reread) {

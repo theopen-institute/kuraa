@@ -3,6 +3,7 @@
 // `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings; strings.ts puts them
 // together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
+import { syncTroubleWords } from '@kuraa-writer/core-routes';
 import { either, quote } from './wording.js';
 
 export const workspacesStrings = {
@@ -217,30 +218,8 @@ export const workspacesStrings = {
         : `${quote(name)} is on this device now.`),
   }, 'workspaceSwitcher'),
 
-  /** What keeps a workspace from syncing as it should (0377): the light beside its name, and its row in the workspaces' menu. */
-  syncTrouble: messages('core', {
-    /** Where to look said once (0924): not where the error says it already. */
-    online: (error: string) => `Your personal backup did not sync: ${error}${/[.!?…]$/.test(error) ? '' : '.'} Kuraa will try again${error.includes('Settings ›') ? '.' : '. If this lasts, check Settings › Components › Personal backup.'}`,
-    /** A failure that may pass, being tried again (0782): nothing to do yet. */
-    onlineRetrying: (error: string) => `Your personal backup did not sync. Trying again: ${error}${/[.!?…]$/.test(error) ? '' : '.'}`,
-    removed: 'This device was removed from the workspace and no longer syncs. Ask an admin for a new invite link.',
-    newer: (device: string) => `${device} runs a newer Kuraa. Update Kuraa here to sync with it.`,
-    /** Every server on an older Kuraa (0995): one of yours, yours to update; another's, not (said in red). */
-    yourServerOlder: (server: string) => `Your server ${server} runs an older Kuraa, so this device can’t sync with it. Update it in Settings › You › Your servers.`,
-    serverOlder: (server: string) => `The server ${server} runs an older Kuraa. This device can’t sync with it until whoever runs it updates it.`,
-    /** Since it was first seen without your latest work (0890): not that it took nothing since, but not all of it. */
-    /** The server, not a person's device on it (0920): said as what keeps the workspace. */
-    serverBehind: (server: string, since: string) => `The server ${server} has been missing some of your work since ${since}. Kuraa keeps sending it.`,
-    serverFull: (server: string) => `The server ${server} has stopped taking in work. Its disk is nearly full.`,
-    noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace.`,
-    keyAwaited: 'Some work shared with you can’t open here yet. It opens once someone else it is shared with is online.',
-    /** Work held back for part of the workspace's policy no device online holds (0899, R2); `branch` null: work in a space. */
-    policyAwaited: (device: string, branch: string | null, since: string) => `Work from ${device}${branch ? ` on ${branch}` : ''} has been waiting since ${since} for a permissions change to reach this device. It comes in once a device that has it is online.`,
-    /** The light's words for what clicking it does. */
-    more: 'Click to try again and see more.',
-    /** A workspace not open: clicking its warning opens it. */
-    open: 'Click to open it.',
-  }, 'syncTrouble'),
+  /** What keeps a workspace from syncing as it should (0377): the core's routes' table, as the host's notices say it too (0995). */
+  syncTrouble: syncTroubleWords,
 
   /** How a workspace's syncing stands, as its light shows it (0662): the first line of the light's tooltip. */
   syncHealth: messages('core', {

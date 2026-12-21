@@ -80,7 +80,9 @@ copy.
   the same shape, the step that cannot be undone coming before the record: **the owner's fork** (`host.ts:1622-1644`
   announces the founding and sets `node.left` before the policy refuses; the route and `kuraa fork` do not refuse an
   owner), and **a recovery stopped after `replace`** (`peers/person.ts:803-815`: the old signing key never revoked, a
-  rerun refused as used, `vouchOwn` vouching for the old key again; *plausible*).
+  rerun refused as used, `vouchOwn` vouching for the old key again; *plausible*). *Done (r1221-irreversible-last):
+  `kuraa fork` left as it is, the old fork of a copy, which says nothing and leaves nothing; a recovery stopped part-way
+  goes on when run again, not by itself at the start.*
 - **A8. A person part's or a format service's `close()` that does not come back holds the host's closing, before its
   rooms are saved.** `person-parts.ts:270-286`, `format-services.ts:111-122`, awaited at `host.ts:1007-1009`; a
   workspace part has ten seconds (`features.ts:1185`). The same turn is held by an `onSettings` that never ends.

@@ -40,6 +40,7 @@ import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
+import { PerDevice } from './perDevice.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
@@ -951,23 +952,15 @@ export class Peers {
     this.saidInClear.set(link.key, new Set(said.slice(-SAID_IN_CLEAR_MOST)));
   }
 
-  private droppingAgain: Promise<void> | null = null;
-  private dropAgain = false;
+  /** dropSpaces asked again, once at a time (1000 R9): one workspace's, so one key. */
+  private readonly dropping = new PerDevice<'spaces'>({
+    stopped: () => this.closed,
+    failed: (_k, e) => this.host.log(`peers: letting go of the spaces held: ${e.message}`),
+  });
 
   /** dropSpaces asked again as a carried log grows, once at a time: asked meanwhile, once more after (a log grows by many blocks). */
   private dropSpacesAgain(): void {
-    if (this.droppingAgain) {
-      this.dropAgain = true;
-      return;
-    }
-    this.droppingAgain = this.dropSpaces().finally(() => {
-      this.droppingAgain = null;
-      if (this.dropAgain) {
-        this.dropAgain = false;
-        this.dropSpacesAgain();
-      }
-      this.dropAgain = false;
-    });
+    void this.dropping.run('spaces', () => this.dropSpaces());
   }
 
   /**

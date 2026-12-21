@@ -52,16 +52,38 @@ export function cutOf(keys: ReadonlyMap<string, Cut> | undefined, people: Readon
   return (signer ? keys?.get(signer) : undefined) ?? (by ? people.get(by) : undefined);
 }
 
+/** What becomes of a commit under a cut (judgeUnder), and what it waits for where it waits. */
+export interface Under {
+  is: 'counts' | 'waits' | 'cut';
+  /** The cut's commits not held here (1000, A1): the commit may be in their history, so it waits for them to come. */
+  absent: string[];
+  /** In a space no reader has said a cutoff of yet (0959): it waits for one. */
+  open: boolean;
+}
+
 /**
  * What becomes of a commit in a history (`space`, null: the workspace's own) under a cut: it counts where it is one of
  * the commits the cut keeps, or in their history, there (its readers' cutoff of the space too, 0959); else it waits
- * where the space is one no reader has said a cutoff of yet, and is cut otherwise.
+ * where one of those commits is not held here (1000, A1: whoever cut it had it, and it comes as their work does; until
+ * then this device cannot tell whether the commit is in its history), or where the space is one no reader has said a
+ * cutoff of yet; and is cut otherwise.
  */
-export async function commitUnder(git: Repository, c: string, cut: Cut, space: string | null = null): Promise<'counts' | 'waits' | 'cut'> {
-  if (!cut.commits) return 'counts';
+export async function judgeUnder(git: Repository, c: string, cut: Cut, space: string | null = null): Promise<Under> {
+  if (!cut.commits) return { is: 'counts', absent: [], open: false };
   const heads = space ? together(cut.commits, cut.spaces?.get(space)) : cut.commits;
-  for (const h of heads) if (h === c || (await git.isAncestor(c, h))) return 'counts';
-  return space && cut.waiting?.includes(space) ? 'waits' : 'cut';
+  const absent: string[] = [];
+  for (const h of heads) {
+    if (h === c) return { is: 'counts', absent: [], open: false };
+    if (!(await git.has(h))) absent.push(h);
+    else if (await git.isAncestor(c, h)) return { is: 'counts', absent: [], open: false };
+  }
+  const open = !!space && !!cut.waiting?.includes(space);
+  return { is: absent.length || open ? 'waits' : 'cut', absent, open };
+}
+
+/** What becomes of a commit in a history under a cut (judgeUnder), in a word. */
+export async function commitUnder(git: Repository, c: string, cut: Cut, space: string | null = null): Promise<'counts' | 'waits' | 'cut'> {
+  return (await judgeUnder(git, c, cut, space)).is;
 }
 
 /** Whether a policy operation still counts under a cut, by what is in each one's past (`past`: judging.ts's). */

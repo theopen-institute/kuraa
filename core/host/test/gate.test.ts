@@ -220,6 +220,57 @@ describe('the gate, step 4', () => {
     expect([...(await gate(r.git, r.base, before, { ...ctx, fromKey: undefined })).keeps.keys()]).toEqual(['notes.md']);
   });
 
+  it('waits for a cutoff’s commits not held here, and judges again once they come: never cut, nor counted, before (1000, A1)', async () => {
+    // Bo makes `before`, which reaches X's device and Ada's; Ada's, merging it and going on, is at `h` as she takes Bo
+    // out, her cutoff. This device holds the removal (records come first, with every hello) and brings X's work, which
+    // holds `before`, not `h`: whether `before` counts depends on a commit not here yet.
+    const r = repo();
+    const before = await commit(r, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const adas = mkdtempSync(join(tmpdir(), 'kuraa-gate-ada-'));
+    dirs.push(adas);
+    run(adas, 'clone', '-q', r.dir, '.');
+    const h = await commit({ dir: adas, git: repositoryAt(adas) }, 'notes.md', '# Notes\n\nAda’s, as she takes Bo out.\n', ada.key);
+    expect(await r.git.has(h)).toBe(false);
+    // And Bo's, after: in no history the cutoff names.
+    run(r.dir, 'checkout', '-q', '-b', 'later');
+    const after = await commit(r, 'free.md', 'Bo’s, after he was taken out.\n', bo.key);
+    run(r.dir, 'checkout', '-q', 'main');
+    const cache = new Map<string, [string, { commit: string; by: string | null } | null][]>();
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [h] });
+    const asked: string[] = [];
+    const waiting: GateContext = { ...p, cache, cacheKey: 'v1', waitForCommit: (c) => (asked.push(c), true) };
+    // Not cut while `h` is not here (it was, and the refusal went into the merge, which every other device took as this
+    // one's own change: Bo's rightful edit undone at the tip for everyone): waited for, as policy a commit names is.
+    expect(await gate(r.git, r.base, before, waiting)).toMatchObject({ refused: [], waitFor: [`commit:${h}`] });
+    expect(asked).toEqual([h]);
+    // Nor counted: what he did after waits too, as nothing here tells it from what he did before.
+    expect((await gate(r.git, r.base, after, waiting)).waitFor).toEqual([`commit:${h}`]);
+    // Where a cutoff's commit held here keeps it, it counts at once, whatever else of the cutoff is not here.
+    const alsoHeld = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [h, before].sort() });
+    expect(await gate(r.git, r.base, before, { ...alsoHeld, waitForCommit: () => true })).toMatchObject({ refused: [], waitFor: [] });
+    // A merge saying it kept Bo's change out, judged while `h` is not here: whether this device would keep it out too
+    // (0099) waits on `h` as well, and is not taken on the merge's word.
+    run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
+    const adaSide = await commit(r, 'notes.md', '# Notes\n\nAda’s other.\n', ada.key);
+    run(r.dir, 'checkout', '-q', 'main');
+    const kept = run(r.dir, 'commit-tree', `${adaSide}^{tree}`, '-p', adaSide, '-p', before, '-m', `Merge\n\nKept free.md as it was: not Bo to change\n\nKuraa-Merge: ${MERGE_VERSION}`);
+    expect((await gate(r.git, before, kept, waiting)).waitFor).toEqual([`commit:${h}`]);
+    // Waited on long enough (or where nothing waits, as a join's first copy): judged by what is here, cut, as before;
+    // that verdict, resting on what is not here, is not kept.
+    const givenUp: GateContext = { ...p, cache, cacheKey: 'v1', waitForCommit: () => false };
+    expect((await gate(r.git, r.base, before, givenUp)).refused).toEqual([{ commit: before, path: 'free.md', by: 'Bo' }]);
+    expect((await gate(r.git, r.base, before, p)).refused.map((x) => x.commit)).toEqual([before]);
+    expect([...cache.keys()].filter((k) => k.startsWith(before))).toEqual([]);
+    // `h` comes (Ada's work, or anyone's that holds it): judged again, `before` counts and `after` is cut, waited for no more.
+    run(r.dir, 'fetch', '-q', adas, 'main');
+    expect(await r.git.has(h)).toBe(true);
+    expect(await gate(r.git, r.base, before, waiting)).toMatchObject({ refused: [], waitFor: [] });
+    expect(await gate(r.git, r.base, after, waiting)).toMatchObject({ refused: [{ commit: after, path: 'free.md', by: 'Bo' }], waitFor: [] });
+    expect((await gate(r.git, before, kept, waiting)).waitFor).toEqual([]);
+    // The other order, `h` here before Bo's work is judged: counted at once, nothing waited for.
+    expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
+  });
+
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {
     const r = repo();
     const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };

@@ -12,6 +12,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
 import { NOTES } from '../src/workspaceFormat.js';
+import { LET_GO_MS } from '../src/base/paces.js';
 import { redeemPairing } from '../src/peers/pairing.js';
 import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
@@ -171,6 +172,25 @@ describe('the notes host (0601)', () => {
     await notes.close();
     notes = await start();
     expect(await notes.carried).toEqual([]);
+  });
+
+  it('going away, waits for its devices to be let go of only so long, as Kuraa’s hub does (0984; 1000 B6)', async () => {
+    const notesDir = join(temp('app'), 'Notes');
+    mkdirSync(notesDir);
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n');
+    await initWorkspace(notesDir, 'Notes', { kind: NOTES });
+    const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
+    const lines: string[] = [];
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: bo }, commitMs: 200, log: (m) => void lines.push(m) });
+    // Leaving the DHT answered by no one (10 s and more on an iPhone): it never ends here.
+    const node = notes.peers!.node;
+    const suspend = node.suspend.bind(node);
+    node.suspend = () => new Promise<void>(() => undefined);
+    const began = Date.now();
+    await notes.suspend();
+    expect(Date.now() - began).toBeLessThan(LET_GO_MS + 2000 * SLOW);
+    expect(lines.some((l) => l.includes('its devices not let go of after'))).toBe(true);
+    node.suspend = suspend;
   });
 
   it('becomes one of its person’s devices by the words it shows, handing them the notes it owned', async () => {

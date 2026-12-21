@@ -141,6 +141,60 @@ function listen(h: NotesHost): void {
   else process.stdin.on('data', take);
 }
 
+/** The host once started: null until then, and where its start failed. */
+let running: NotesHost | null = null;
+/** Its start (main), as going away and a round in the background wait for it: null where it failed. */
+let started: (h: NotesHost | null) => void = () => undefined;
+const starting = new Promise<NotesHost | null>((r) => (started = r));
+
+// Listened for from before the host starts (and before a join where the app was given an invitation), not once it has
+// (1000 B6, as the phone's host since 0984): an app left in its first seconds was not heard, so nothing was let go of,
+// the app was never told it could be stopped, and a host that finished starting in the background kept its devices
+// with nobody to let them go. The start is finished first (the app told only then, so the system leaves it the time),
+// then what changed committed and its devices let go of, unless the app is back by then.
+// Each time the app comes back: a suspend or a round under way when it does leaves the host as it is, the app's again.
+let back = 0;
+// The app going to the background (it suspends the worklet): what changed committed, its devices let go of, then the
+// app told ({suspended}), which lets the system stop it; back, its devices reached again.
+bare?.on?.('suspend', () => {
+  const was = back;
+  void starting
+    .then((h) => (h && back === was ? h.suspend() : undefined))
+    .catch((e: Error) => say(`could not suspend: ${e.message}`))
+    .finally(() => tell({ suspended: true }));
+});
+bare?.on?.('resume', () => {
+  back++;
+  // Not started yet: nothing was let go of (the suspend above passes over a start the app came back during).
+  void running?.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+});
+// Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
+// waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
+// deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does. Woken while it
+// starts: the round once it has started, in what is left of the time.
+let rounding = false;
+bare?.on?.('wakeup', (deadline) => {
+  if (rounding) return;
+  rounding = true;
+  const was = back;
+  const end = Date.now() + Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
+  say(`woken to sync, for ${end - Date.now()} ms`);
+  void (async () => {
+    const h = await starting;
+    if (!h) return;
+    try {
+      const r = await h.round(Math.max(1000, end - Date.now()));
+      say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
+    } catch (e) {
+      say(`could not sync: ${(e as Error).message}`);
+    }
+    if (back === was) await h.suspend();
+  })().catch((e: Error) => say(`could not sync: ${e.message}`)).finally(() => {
+    rounding = false;
+    tell({ round: true, back: back !== was });
+  });
+});
+
 async function main(): Promise<void> {
   const dir = env.KURAA_NOTES_DIR;
   const data = env.KURAA_NOTES_DATA;
@@ -152,6 +206,18 @@ async function main(): Promise<void> {
   env.KURAA_RELAY_KEY ??= join(data, 'relay.json');
   const [notesHost, { pandocMarkdown }] = await Promise.all([import('@kuraa-writer/host/notes'), import('@kuraa-writer/format-pandoc')]);
   const { initWorkspace, joinWorkspace, NOTES, startNotesHost } = notesHost;
+  // An error nothing caught, from here on, before the join and the start (1000 B6, as the desktop's and the phone's):
+  // said, what changed committed, and the app goes on; Bare would otherwise end it at the first. Errors coming too fast
+  // end it, what changed committed first, the app told ({failed}).
+  notesHost.lastResort({
+    log: say,
+    save: async () => void (await running?.commitChanged()),
+    stop: () => void (async () => {
+      await running?.close().catch(() => undefined);
+      tell({ failed: 'too many unexpected errors' });
+      setTimeout(() => process.exit(1), 500);
+    })(),
+  });
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
   const file = notesHost.personFile();
   const keys = new notesHost.PersonKeys(file);
@@ -177,43 +243,12 @@ async function main(): Promise<void> {
     log: say,
   });
   // startNotesHost has started the peer layer.
+  running = h;
+  started(h);
   // Whose it is: its person's name, and whether it is one of their devices (vouched for, 0454) or an identity of its own.
   const you = { name: person.name, vouched: !!(await notesHost.vouchedHere(file)) };
   tell({ ready: true, ms: Date.now() - began, peers: !!h.peers, you, memory: memory() });
   listen(h);
-  // A phone's app going to the background (it suspends the worklet): what changed committed, its devices let go of,
-  // then the app told ({suspended}), which lets the system stop it; back, its devices reached again.
-  bare?.on?.('suspend', () => {
-    void h.suspend().finally(() => tell({ suspended: true }));
-  });
-  let back = 0;
-  bare?.on?.('resume', () => {
-    back++;
-    void h.resume();
-  });
-  // Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
-  // waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
-  // deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does.
-  let rounding = false;
-  bare?.on?.('wakeup', (deadline) => {
-    if (rounding) return;
-    rounding = true;
-    const was = back;
-    const within = Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
-    say(`woken to sync, for ${within} ms`);
-    void (async () => {
-      try {
-        const r = await h.round(within);
-        say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
-      } catch (e) {
-        say(`could not sync: ${(e as Error).message}`);
-      }
-      if (back === was) await h.suspend();
-    })().finally(() => {
-      rounding = false;
-      tell({ round: true, back: back !== was });
-    });
-  });
   let last = '';
   const look = async () => {
     const s = await status(h).catch(() => null);
@@ -226,6 +261,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: Error) => {
+  started(null);
   // Its message, then where: V8's stack begins with the message, JavaScriptCore's has only the frames.
   tell({ failed: e.stack?.startsWith(String(e)) ? e.stack : `${String(e)}\n${e.stack ?? ''}` });
   // The channel given a moment to carry it before the worklet ends.

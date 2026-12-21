@@ -225,6 +225,10 @@ async function main(): Promise<void> {
   entry = made;
   for (const o of early.splice(0)) heard(o);
   const { device } = made;
+  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
+  // (lastresort.ts); Bare would otherwise end the app at the first. From before the start, its longest stretch of work
+  // (1000 B6), as the desktop bears them from before any hub starts.
+  made.bearErrors({ log: say, stop: () => void device.stop() });
   // Listened for from before the host has started (0984), not once it has: an app left in its first seconds was not
   // heard, so nothing was let go of and the app never told it could be stopped. The start is finished first (the app
   // told only then, so the system leaves it the time), then saved and let go of as ever, unless it is back by then.
@@ -291,9 +295,6 @@ async function main(): Promise<void> {
     });
   });
   const started = await starting;
-  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
-  // (lastresort.ts); Bare would otherwise end the app at the first.
-  made.bearErrors({ log: say, stop: () => void device.stop() });
   // The host's thread held a second or more (looked at every 250 ms), said: what keeps the page waiting while it syncs.
   // A gap of half a minute or more is the app suspended, not the thread held.
   let ticked = Date.now();

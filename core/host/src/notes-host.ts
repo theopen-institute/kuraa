@@ -31,6 +31,7 @@ import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
+import { LET_GO_MS } from './base/paces.js';
 import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
@@ -219,7 +220,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     if (this.closed) return;
     this.closed = true;
     await this.watcher?.close();
-    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    await this.commitChanged();
     this.outside.close();
     await this.peers?.close();
     this.peers = null;
@@ -232,14 +233,30 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
    */
   async suspend(): Promise<void> {
     this.away = true;
+    let saved = 0;
+    let done = false;
     const suspending = (async () => {
-      await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+      await this.commitChanged();
+      saved = Date.now();
       // Back meanwhile: its devices kept.
       if (!this.away || this.closed) return;
       await this.peers?.node.suspend().catch((e: Error) => this.log(`could not let its devices go: ${e.message}`));
+      done = true;
     })();
     this.suspending = suspending;
-    await suspending;
+    // What changed committed is waited for, however long; its devices let go of, only so long, as Kuraa's hub does
+    // (Hub.suspend, 0984): leaving the DHT waits on answers that may not come, and the system stops an app that has not
+    // said it is done (1000 B6). Coming back still waits for all of it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([suspending, new Promise<void>((r) => { timer = setTimeout(r, LET_GO_MS); })]);
+    clearTimeout(timer);
+    if (!saved) await suspending;
+    else if (!done && this.away && !this.closed) this.log(`going away: its devices not let go of after ${Date.now() - saved} ms: said to be done all the same`);
+  }
+
+  /** What changed in the folder and has settled, committed now (going away, closing, after an error nothing caught). */
+  async commitChanged(): Promise<void> {
+    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
   }
 
   /** Whether the app is away (suspend, and not since back: resume); the last suspend, which coming back waits for. */
@@ -512,3 +529,5 @@ export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
 export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
 export { PersonKeys } from './peers/personKeys.js';
+/** An error nothing caught, borne (lastresort.ts): said, what changed committed, and the app goes on (1000 B6). */
+export { lastResort } from './lastresort.js';

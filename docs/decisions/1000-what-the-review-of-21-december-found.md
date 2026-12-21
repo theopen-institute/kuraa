@@ -172,7 +172,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   is checked for shape, a companion suffix taken already and a `requires` loop only in `new HostFeatures`, which
   throws for every workspace (`features.ts:255-290`, `hub.ts:1097`), and Remove takes effect at the next start. A
   faulty part is one that "could not start", said, the rest going on; `kuraa-component check` and the catalogue's
-  trial see the same.
+  trial see the same. *Done in part (r1221-checked-at-start): the page's part checked by page-kit's `checkedPagePart`
+  (the page, the fakes, so `check`), the host half as it is loaded (shape, companion suffix, `requires` loop: the
+  folder, Add, the catalogue's versions, `check`); Remove at once only for a component that could not be loaded, a
+  loaded one's module staying in the process and in open pages until the app starts again. With it, a component from
+  elsewhere's credential kept (`CREDENTIAL_NAME` takes `features.acme.words/key`).*
 - **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
   says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
   host holds a host module to `brings`. *Done (r1221-page-ids): held to the features its manifest brings, which the

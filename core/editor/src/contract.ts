@@ -3,9 +3,9 @@
 // of its own, text-editor (0423), and its points are declared here, apart from it, so that a component contributes to
 // them without depending on that component (0418 §3). Types and tokens only: no code of the editor's.
 //
-//   editor.plugins 1.2     what a component does in each open document: plugins, at-cursor, the margin, what it does
+//   editor.plugins 1.3     what a component does in each open document: plugins, at-cursor, the margin, what it does
 //                          with the selection (the text's right-click menu, 0791), its editor commands (1.1: isRemote;
-//                          1.2: a margin mark's testid)
+//                          1.2: a margin mark's testid; 1.3: the margin told whether its pane is narrow)
 //   editor.overTitle 1.1   a part of the band over a document's title, and what it offers in the row above it (1.1:
 //                          several offers, and those that change nothing, 0530)
 //   editor.underTitle 1.0  a part of the line under a document's title
@@ -43,7 +43,7 @@ import type { EditorView } from 'prosemirror-view';
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 export const POINTS = Object.freeze({
-  'editor.plugins': '1.2', // contribution point
+  'editor.plugins': '1.3', // contribution point
   'editor.overTitle': '1.1', // contribution point
   'editor.underTitle': '1.0', // contribution point
   'editor.embed': '1.0', // service point
@@ -144,12 +144,24 @@ export interface EditorDocument {
   isRemote?(tr: Transaction): boolean;
 }
 
+/**
+ * The room beside the text, as the margin is drawn (`EditorParts.margin`).
+ * @since editor.plugins 1.3
+ */
+export interface MarginRoom {
+  /**
+   * A narrow pane (480px or less: a phone's): the right margin is a mark's width, with no room for a tag's name; a
+   * component draws marks there, saying what they are about when opened, in place of tags.
+   */
+  narrow: boolean;
+}
+
 /** What a contribution does in one open document. @since editor.plugins 1.0 */
 export interface EditorParts {
   /** ProseMirror plugins: decorations, keys. After the format's, before the editor's generic ones. */
   plugins?(): Plugin[];
-  /** Marks for the margin beside the text, each at a place in the document. */
-  margin?(view: EditorView): MarginItem[];
+  /** Marks for the margin beside the text, each at a place in the document; given the room there (1.3). */
+  margin?(view: EditorView, room?: MarginRoom): MarginItem[];
   /**
    * What can be done with the selected text, while there is a selection: in the text's right-click menu on a computer
    * (0791), in the bar at the editor's foot on a touch screen (0343).

@@ -846,11 +846,13 @@ function editor(base: Store): KindEditor {
 /**
  * A comment begun from the margin (0791): a bubble with ＋ at the line where the text selected begins, while text is
  * selected in the document and the editor has the focus, where yours can be kept (the base's room); as Comment in the
- * text's right-click menu and ⌥⌘M, which it says. None while a new comment's box is open.
+ * text's right-click menu and ⌥⌘M, which it says. None while a new comment's box is open. None on a touch screen
+ * (0987), where Comment is in the bar at the foot (0343): there, as the margin of a narrow pane is made room for while
+ * anything is in it, the bubble coming and going with the selection had every line wrapped again.
  */
 function newCommentMark(store: Doc, view: EditorView): MarginItem[] {
   const sel = view.state.selection;
-  if (!store.base.ctx.state || store.cardFor === 'new' || sel.empty || !view.hasFocus()) return [];
+  if (!store.base.ctx.state || store.cardFor === 'new' || sel.empty || !view.hasFocus() || touch()) return [];
   if (!view.state.doc.textBetween(sel.from, sel.to, ' ').trim()) return [];
   const keys = ownCtx?.keyLabel(COMMENT_KEYS);
   return [{
@@ -864,6 +866,9 @@ function newCommentMark(store: Doc, view: EditorView): MarginItem[] {
     testid: 'comment-new',
   }];
 }
+
+/** A touch screen: its pointer coarse, as the editor tells one (0318). */
+const touch = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
 /** A comment in the margin (0129): a speech bubble, as line art in a 16×16 box. */
 const BUBBLE = { paths: ['M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7.5l-3.25 2.75v-2.75H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z'] };

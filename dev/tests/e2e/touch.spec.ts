@@ -756,6 +756,64 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
   }
 });
 
+test('on a phone, a selection leaves the margin as it is, and codes work as comments do (0987): no ＋ beside it, no line wrapped again; a coded passage tinted, a # at it opening a card that names its code and removes it', async ({ page }) => {
+  const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
+  const turn = async (on: boolean) => {
+    for (const f of ['annotations', 'coding']) expect((await api(`/api/features/${f}`, { method: 'PATCH', body: JSON.stringify({ on, by }) })).status).toBe(200);
+  };
+  await turn(true);
+  try {
+    const id = Date.now().toString(36);
+    const file = `codes-${id}.md`;
+    const body = `---\ntitle: Codes ${id}\n---\n\nAfter the flood, I never trusted the council again. Nobody came for us, not that week, nor the one after it, nor any week of that long wet winter.\n\nThe end.\n`;
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: file, content: body }) })).status).toBe(201);
+    await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+    await page.getByTestId('show-navigation').tap();
+    await page.getByTestId(`file:${file}`).tap();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('The end.');
+    const para = editor.locator('p', { hasText: 'council' });
+    const mount = editor.locator('xpath=ancestor-or-self::div[contains(@class, "editor-mount")][1]');
+    const before = { padding: await mount.evaluate((e) => getComputedStyle(e).paddingRight), height: (await para.boundingBox())!.height };
+
+    // A passage selected while the text is edited: Comment and Code in the bar; nothing in the margin, the lines as they were.
+    await editor.locator('p', { hasText: 'The end.' }).tap();
+    await para.evaluate((p) => document.getSelection()!.setBaseAndExtent(p.firstChild!, 0, p.firstChild!, 'After the flood'.length));
+    const bar = page.getByTestId('format-bar');
+    await expect(bar.getByTestId('annotations-code')).toBeVisible();
+    await expect(page.getByTestId('comment-new')).toHaveCount(0);
+    expect(await mount.evaluate((e) => getComputedStyle(e).paddingRight)).toBe(before.padding);
+    expect((await para.boundingBox())!.height).toBe(before.height);
+
+    // Coded: the passage tinted in its code's colour, a # at it in the margin, no tag squeezed there.
+    const code = `Distrust ${id}`;
+    await bar.getByTestId('annotations-code').tap();
+    const box = page.getByTestId('codebox');
+    await expect(box).toBeVisible();
+    await page.keyboard.type(code);
+    await page.keyboard.press('Enter');
+    await expect(box).toHaveCount(0);
+    const mark = page.getByTestId('coded-mark');
+    await expect(mark).toHaveText('#');
+    await expect(page.getByTestId('feature-tag')).toHaveCount(0);
+    await expect(editor.locator('.coding-coded', { hasText: 'After the flood' })).toHaveCount(1);
+
+    // The mark tapped: a card naming the code and who coded it; Remove takes the coding away, the card and the mark with it.
+    await mark.tap();
+    const card = page.getByTestId('code-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByTestId('code-card-code')).toContainText(code);
+    await expect(card).toContainText('Coded by you');
+    await expect(editor.locator('.coding-coded-hover', { hasText: 'After the flood' })).toHaveCount(1);
+    await card.getByTestId('code-remove').tap();
+    await expect(card).toHaveCount(0);
+    await expect(mark).toHaveCount(0);
+    await expect(editor.locator('.coding-coded')).toHaveCount(0);
+  } finally {
+    await turn(false);
+  }
+});
+
 /** A PNG of one colour, `width` by `height` (as image-files.spec.ts makes them). */
 function png(width: number, height: number): Buffer {
   const chunk = (type: string, data: Buffer) => {

@@ -6,7 +6,7 @@ changes: [0082, 0343, 0396]
 # 0791 · The text's right-click menu, and no bar beside a selection
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0794](0794-a-shown-files-right-click-menu.md).
+> Changed by [0794](0794-a-shown-files-right-click-menu.md) and [0987](0987-codes-on-a-phone-as-comments-are.md).
 <!-- /made -->
 
 Changes [0082](0082-annotations.md)'s actions beside a selection, [0396](0396-a-formatting-bar-over-the-text.md)'s

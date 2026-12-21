@@ -12,7 +12,7 @@ import { Plugin, PluginKey } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
-import type { EditorParts, OverTitleDocument, ShownParts } from '@kuraa-writer/editor/contract';
+import type { EditorParts, MarginRoom, OverTitleDocument, ShownParts } from '@kuraa-writer/editor/contract';
 import { SUFFIX, aboutOf, findPassage, isPoint, kindOf, readPage, type About } from '../format.js';
 import { KINDS, type AnnotatedDocument, type AnnotatedFile, type KindEditor, type RoomAnnotation, type Shown, type Store, type TopPart, type Whose } from '../kinds.js';
 import { el } from '../kit/dom.js';
@@ -419,7 +419,7 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
   });
   return {
     plugins: () => [plugin],
-    margin: (view: EditorView) => editors.flatMap((e) => (e.margin ? e.margin(view) : [])),
+    margin: (view: EditorView, room?: MarginRoom) => editors.flatMap((e) => (e.margin ? e.margin(view, room) : [])),
     destroy: () => {
       stopKinds();
       store.closeOpen();

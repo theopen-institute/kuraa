@@ -89,8 +89,12 @@ yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatt
 its menu: the spelling of the word (in the desktop app), **Cut**, **Copy** and **Paste**, then what can be done with
 the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and in a table its rows and columns; hold ⇧
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
-touch screen what can be done with a selection is in the bar at the foot
-([decision 0791](../decisions/0791-the-texts-right-click-menu.md)). A document can be typed
+touch screen what can be done with a selection is in the bar at the foot, and there is no ＋ bubble
+([decision 0791](../decisions/0791-the-texts-right-click-menu.md), [decision 0987](../decisions/0987-codes-on-a-phone-as-comments-are.md)).
+A code is shown in the right margin by its name, beside its passage. On a phone, where the margin has no room for a
+name, a coded passage is tinted in its code's colour and has a **#** beside it (**#2**, **#3** where it has several
+codes): tap it for a card that names each code and who coded it, with **Remove**, **Everything coded …** and **Add a
+code**, as a comment's bubble opens its thread. A document can be typed
 in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
 ([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their

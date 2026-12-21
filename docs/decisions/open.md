@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-317 not decided and 470 left for later, in 373 records.
+319 not decided and 470 left for later, in 374 records.
 
-- [Writing in the editor](#writing-in-the-editor): 37
+- [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 148
@@ -157,6 +157,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md#not-decided)):
 
 - Folders' open state for each device: The owner chose to keep it for each device, on being told that it already was.
+
+### [0987](0987-codes-on-a-phone-as-comments-are.md) Codes on a phone as comments are, and a selection that leaves the margin alone
+
+*Not decided* ([Not decided](0987-codes-on-a-phone-as-comments-are.md#not-decided)):
+
+- The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while pointed at.
+- Codes and comments together in one card at a passage that has both.
 
 ## Formats and files
 

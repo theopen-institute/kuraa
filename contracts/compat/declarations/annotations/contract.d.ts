@@ -4,7 +4,7 @@ import { EditorState } from 'prosemirror-state';
 import { EditorView, Decoration } from 'prosemirror-view';
 import { Node } from 'prosemirror-model';
 import { PageContext, Json as Json$1 } from '../page-kit/index.js';
-import { EditorDocument, ShownFile, MarginItem, ShownParts } from '../editor/contract.js';
+import { EditorDocument, ShownFile, MarginRoom, MarginItem, ShownParts } from '../editor/contract.js';
 import { WorkspaceContext } from '../host-kit/index.js';
 import { z } from 'zod';
 
@@ -238,8 +238,8 @@ interface KindEditor {
     decorations?(doc: Node): Decoration[];
     /** After each time the text's decorations are drawn, the band under the title with them. */
     drawn?(): void;
-    /** Its marks in the margin. */
-    margin?(view: EditorView): MarginItem[];
+    /** Its marks in the margin; given the room there (annotations.kinds 1.1, as the editor gives it from editor.plugins 1.3). */
+    margin?(view: EditorView, room?: MarginRoom): MarginItem[];
     /** Its part of the band under the title. */
     top?: TopPart;
     /** Text typed: true if it took it. */

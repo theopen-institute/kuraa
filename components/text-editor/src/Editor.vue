@@ -54,7 +54,7 @@ import UnderTitle from './UnderTitle.vue';
 import OverTitle from './OverTitle.vue';
 import { marginLayout } from './margin.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
-import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem } from '@kuraa-writer/editor/contract';
+import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem, type MarginRoom } from '@kuraa-writer/editor/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
 import { escapeUntaken } from './escape.js';
@@ -1136,6 +1136,8 @@ function stopOvers() {
 const margin = shallowRef<(MarginItem & { at: number; left: number; room: number })[]>([]);
 /** A mark's width in the margin (style.css's .feature-mark.feature-icon). */
 const MARK_WIDTH = 26;
+/** A narrow pane's width at most (styles.css's container query, 0343). */
+const NARROW = 480;
 /** Tags in the margin (codes, say): the text moves left to make room for them, where there is room to. */
 const marginTags = computed(() => margin.value.some((m) => m.kind === 'tag'));
 function runMark(m: MarginItem, e: MouseEvent) {
@@ -1170,10 +1172,13 @@ function drawFeatures() {
   const inner = mountEl.getBoundingClientRect();
   const left = inner.right - outer.left + box.scrollLeft - parseFloat(getComputedStyle(mountEl).paddingRight || '0') + 6;
   const items: (MarginItem & { top: number })[] = [];
+  // A narrow pane (editor.plugins 1.3), as styles.css's `@container (max-width: 480px)` has it: its pane's width,
+  // scroll bar included, where tags have no room for their names.
+  const room: MarginRoom = { narrow: box.offsetWidth <= NARROW };
   for (const f of featureEditors) {
     let list: MarginItem[] = [];
     try {
-      list = f.editor.margin?.(v) ?? [];
+      list = f.editor.margin?.(v, room) ?? [];
     } catch (e) {
       console.error(`[kuraa] the feature ${f.id} could not draw its margin`, e);
     }
@@ -1188,8 +1193,8 @@ function drawFeatures() {
   // (On a touch screen a mark is a finger's width, 0318, whatever it draws.)
   const right = box.clientWidth + box.scrollLeft - 2;
   const least = coarse.value ? 44 : MARK_WIDTH;
-  const room = Math.max(least, right - left - 12);
-  margin.value = marginLayout(items).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? room : least))), room }));
+  const wide = Math.max(least, right - left - 12);
+  margin.value = marginLayout(items).map((m) => ({ ...m, left: Math.max(0, Math.min(left, right - (m.kind === 'tag' ? wide : least))), room: wide }));
   // (A document you may not change, too: what is yours to say about it, features offer where they have your state.) Only while
   // the editor has the focus: typing elsewhere (a feature's panel), the selection stays, but what to do with it is done.
   // Asked only on a touch screen, whose bar at the foot shows them; a computer's menu asks as it opens.

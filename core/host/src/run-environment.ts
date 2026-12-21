@@ -37,7 +37,10 @@ export interface RunOptions {
   components?: string[];
   /** Use an environment that is not sandboxed: code then runs with whatever rights it has there. */
   allowUnsandboxed?: boolean;
-  /** Options by engine or environment id: { podman: { podman: '/path/to/podman' } }. */
+  /**
+   * Options by engine or environment id: { podman: { podman: '/path/to/podman' } }. The hub fills them from each one's
+   * component's options (1000 M1: its manifest's, as the device's owner set them and as given where it started).
+   */
   options?: Record<string, unknown>;
   /** Let a workspace ask to write to itself (default: read-only). */
   allowWorkspaceWrite?: boolean;
@@ -226,7 +229,7 @@ export class RunEnvironment {
       return this.checkSandbox(env);
     }
     if (!this.on.length) return all.length === 1 ? all[0]! : null;
-    if (all.length === 0) return this.off('engines are on, but no environment to run code in is loaded (Podman, say, switched off)');
+    if (all.length === 0) return this.off('engines are on, but no environment to run code in is loaded (each switched off, or none added)');
     if (all.length > 1) return this.off(`several environments are loaded (${all.map((e) => e.id).join(', ')}); choose one in Settings or with --env`);
     return this.checkSandbox(all[0]!);
   }

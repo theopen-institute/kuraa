@@ -32,7 +32,8 @@ const RUN_FEATURE = 'code';
 //
 // A component's name opens its page (0585, step 2, ComponentPage), in place of the list: the level it is switched
 // at, its settings for the workspace and for you, your keys for it, what it gives to running code, its downloads; and
-// for Running code, the host owner's switches for whether code runs and where (step 3). Which components the host has
+// for Running code, the host owner's switches for whether code runs and where (step 3); a device's component's options,
+// its owner's (1000 M1: an engine's images, under This computer). Which components the host has
 // is decided as it starts (--component); what may not be changed here is shown, not offered. How many are on for
 // this person, and how many need attention, is said to the window and at the head of the list (`available`).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -41,6 +42,7 @@ import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus, type SettingsPanel } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
+import ComponentOptions from './ComponentOptions.vue';
 import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel, type PagePlace } from './ComponentPage.vue';
 import { chosenOn, defaultOn, fixedOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
@@ -106,7 +108,9 @@ const props = defineProps<{
   youPlaces?: YouPlacesView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; host: [] }>();
-const { view, f, editable, flagged } = props.form;
+const { view, f, editable, flagged, options, setOption } = props.form;
+/** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
+const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const L = S.components.levels;
 const P = S.components.page;
@@ -733,8 +737,11 @@ watch(shownPage, (p) => {
       @host="emit('host')"
       @tool="(t, a) => toolAction(t, a)"
     >
-      <!-- Whether documents' code runs at all, and where (its owner's, 0427 §6), on Running code's page (0585, step 3). -->
-      <template v-if="shownPage.id === RUN_FEATURE && runsCode && editable" #computer>
+      <!-- Whether documents' code runs at all, and where (its owner's, 0427 §6), on Running code's page (0585, step 3); a
+           device's component's options (1000 M1: an engine's images), its owner's too, on its own. -->
+      <template v-if="editable && ((shownPage.id === RUN_FEATURE && runsCode) || optionsOf(shownPage.id))" #computer>
+        <ComponentOptions v-if="optionsOf(shownPage.id)" v-bind="optionsOf(shownPage.id)!" :set-option="(name, value) => setOption(shownPage!.id, name, value)" />
+        <template v-if="shownPage.id === RUN_FEATURE && runsCode">
         <div class="component-switches" data-testid="components-run">
           <label class="pref-check"><input v-model="f.runCode" type="checkbox" :disabled="flagged('runCode')" data-testid="pref-run"> {{ S.preferences.run }}
             <span :class="['pref-status', shownEnvironment ? (shownEnvironment.available ? 'ok' : 'no') : '']" data-testid="pref-environments">
@@ -752,6 +759,7 @@ watch(shownPage, (p) => {
           </label>
         </div>
         <p v-if="tools && tools.tools.some((t) => !t.always) && !tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
+        </template>
       </template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>

@@ -19,7 +19,6 @@
 //                 [--allow-write] [--allow-network] [--no-allow-installs] [--data-dir path]
 //                 [--render-where-code-runs]   Markdown rendered in Podman too, not by the built-in pandoc (0107)
 //                 [--memory 4g] [--cpus 2] [--disk 2g]
-//                 [--r-image <image>]...   base images a workspace may name for R (besides the default)
 //   devices:      [--bootstrap host:port]...   servers to find other computers through (shared workspaces always sync)
 //                 [--relay <key>]...           relays to go through to computers that cannot be reached directly
 //                                              (kuraa relay runs one; members offer each other theirs anyway)
@@ -43,7 +42,10 @@
 // The Components folder, beside the settings (components/), is loaded as the hub starts: one there that fails is
 // listed in Settings › Components, saying why, and the hub starts without it (0196, step 8).
 //   --allow-unsandboxed                an environment that is not sandboxed
-//   --podman <path>                    the Podman program (also KURAA_PODMAN)
+// A device's components' options (1000 M1), which win over those set in Settings › Components:
+//   --option <component>.<option>=<value>...   one each, a list's once for each word (engine-r.images=docker.io/…);
+//                                      a program's (env-podman.podman=/opt/podman/bin/podman) only so
+//   --r-image <image>..., --podman <path>   the same as --option engine-r.images=…, env-podman.podman=… (until 0.39)
 // A flag only, for now (0136: not yet a setting):
 //   --max-sessions N                   the most code sessions at once (default 8)
 //   --max-run MINUTES                  the longest a run of a chunk may take (default 60; 0: no longest, 0137)
@@ -55,7 +57,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
+import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, optionFlags, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
 import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
 import { releasedHost } from './host-released.js';
 
@@ -151,6 +153,7 @@ const { values } = parseOrExplain({
     memory: { type: 'string' },
     cpus: { type: 'string' },
     disk: { type: 'string' },
+    option: { type: 'string', multiple: true },
     'r-image': { type: 'string', multiple: true },
     podman: { type: 'string' },
     port: { type: 'string', default: '4321' },
@@ -216,7 +219,6 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   relays: values.relay,
   runCode: values.engine ? values.engine.some((e) => e !== 'none') : undefined,
   environment: values.env,
-  rImages: values['r-image'],
   memory: values.memory,
   cpus,
   disk: values.disk,
@@ -283,10 +285,12 @@ const hub = await startHub({
   // Components an author is making (0196, step 11): loaded again as their build changes.
   componentsDev: values['component-dev'],
   allowOrigins: values['allow-origin'],
+  // The device's components' options given here (1000 M1), checked as the hub starts.
+  componentOptions: optionFlags({ option: values.option, rImage: values['r-image'], podman: values.podman }),
   // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off; only read with KURAA_YOU=read
   // (pnpm dev, by default: 0582), as the desktop app keeps it.
   ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()), ...(process.env.KURAA_YOU === 'read' ? { readOnly: true } : {}) } }),
-  // What only flags set: more components, the sandbox, the Podman program, engines named.
+  // What only flags set: more components, the sandbox, engines named.
   hosts: {
     // Kuraa's formats (0634: the host has none of its own), their services and manifests.
     types: standardTypes,
@@ -301,7 +305,6 @@ const hub = await startHub({
       ...(maxSessions !== undefined ? { maxSessions } : {}),
       ...(maxRun !== undefined ? { maxRunMs: maxRun * 60_000 } : {}),
       ...(values['allow-longer-runs'] ? { allowLongerRuns: true } : {}),
-      options: { podman: { podman: values.podman } },
     },
   },
   // A server's ways in (0053).

@@ -332,7 +332,12 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **M1. A device's options for running code.** `settings.ts:397` makes the one switch the engines `['r']`, `rImages`
   is a core setting drawn by `SettingsHost.vue:220`, `http.ts:303` takes a run with no header for R: an engine from
   elsewhere, on for the device, is turned on by `--engine` alone. An options schema on run-kit's `Engine` and
-  `Environment`, kept by the hub; the engines on are the engine components on for the device; a carry.
+  `Environment`, kept by the hub; the engines on are the engine components on for the device; a carry. *Done
+  (r1221-engine-options): the schema the manifest's `options`, 1001 §4's (a list of words and a program, given only where
+  Kuraa starts, added), not a Standard Schema on run-kit's types, so that it is drawn and read with the component off;
+  kept in the hub's settings (`componentOptions`), drawn on the component's page under This computer, `--option`
+  (`--r-image`, `--podman` its spellings until 0.39), the carry `r-images-an-option`; a run with no header the engine's
+  named.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
   feature, the run routes. Before `kuraa.code` is an interface to keep.

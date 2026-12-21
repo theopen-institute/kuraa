@@ -108,7 +108,7 @@ export interface HubServed {
  */
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
-  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot'>;
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot' | 'componentOptions' | 'setComponentOptions'>;
   /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
@@ -404,6 +404,13 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.setDeviceFeature, 'owner', async ({ parts, body: read }) => {
     const b = await read(z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
     return { features: await parts.device.setDeviceFeature(b.id, b.on) };
+  }),
+  // The device's components' options (1000 M1: an engine's images): its owner's, as what runs code here is, never a
+  // workspace's (an image is code).
+  served(HUB_DEVICE.componentOptions, 'owner', async ({ parts, res }) => parts.device.componentOptions() ?? refused(res, 404, 'This host keeps no settings of its own')),
+  served(HUB_DEVICE.setComponentOptions, 'owner', async ({ parts, body: read }) => {
+    const b = await read(z.object({ id: z.string().regex(FEATURE_ID), options: z.record(z.string(), z.unknown()) }, { error: 'A device’s component (id) and its options to set (options), each a value or null' }));
+    return parts.device.setComponentOptions(b.id, b.options);
   }),
   // A person's features set otherwise on this device (0657), kept by its hub so that what runs for you here keeps to them
   // (1000 R7): the owner's, as this device's features are.

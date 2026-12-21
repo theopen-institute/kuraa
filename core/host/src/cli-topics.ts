@@ -63,7 +63,7 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
         {
           heading: 'Running code',
           flags: [
-            ['--engine r | none', 'Which engines run code (default r).'],
+            ['--engine <id> | none', 'Which engines run code (default: every engine on for this device).'],
             ['--env <name>', 'Where code runs, by environment (podman).'],
             ['--memory <size>', 'The most memory a code session may use (default 4g).'],
             ['--cpus <number>', 'How many CPUs a code session may use (default 2; 0.5 allowed).'],
@@ -71,14 +71,14 @@ export function hostTopics(program = 'kuraa'): HelpTopic[] {
             ['--max-sessions <number>', 'The most code sessions at once (default 8).'],
             ['--max-run <minutes>', 'The longest a run of a chunk may take (default 60; 0: no limit).'],
             ['--allow-longer-runs', 'Let a workspace ask for longer runs (.kuraa/run.json, "longestRun").'],
-            ['--r-image <image>', 'Further base images a workspace may name for R. Repeatable.'],
             ['--allow-write, --allow-network', 'Let a workspace ask for write access to itself, or for the network.'],
             ['--no-allow-installs', 'Refuse installing packages and downloading tools such as TeX.'],
             ['--data-dir <folder>', 'Where package versions and tools are kept, shared by workspaces.'],
             ['--render-where-code-runs', 'Render Markdown in Podman too, not with the built-in pandoc.'],
             ['--run-for nobody|own|members', 'Whom it runs code for besides its own person (default nobody).'],
             ['--render-for nobody|own|members', 'Whom it renders for without running code (default own).'],
-            ['--podman <path>', 'The Podman program (or set KURAA_PODMAN).'],
+            ['--option <component>.<option>=<value>', 'An option of a component that runs code, over its setting: engine-r.images=<image>, env-podman.podman=<path>. Repeatable.'],
+            ['--r-image <image>, --podman <path>', 'The same as --option engine-r.images=<image> and env-podman.podman=<path>.'],
           ],
         },
         {

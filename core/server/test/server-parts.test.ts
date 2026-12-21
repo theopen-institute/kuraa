@@ -396,6 +396,6 @@ describe('a server component’s options (1001, step 4)', () => {
     expect(manifestProblem(m({ options: { type: 'object', properties: { key: { type: 'object' } } } }), true)).toMatch(/each of its "options"/);
     expect(manifestProblem(m({ options: { type: 'object', properties: { key: { type: 'string', secret: 'file', default: '/k' } } } }), true)).toMatch(/with no default/);
     expect(manifestProblem(m({ options: { type: 'object', properties: {}, required: ['key'] } }), true)).toMatch(/names options it has/);
-    expect(manifestProblem({ ...m(OPTIONS), scope: 'person', requires: { 'kuraa.host': '6.0' } }, true)).toMatch(/only a server's feature has/);
+    expect(manifestProblem({ ...m(OPTIONS), scope: 'person', requires: { 'kuraa.host': '6.0' } }, true)).toMatch(/only a server's or a device's feature has/);
   });
 });

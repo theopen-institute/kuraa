@@ -58,7 +58,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, optionFlags, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -72,6 +72,7 @@ const { values: flags } = parseArgs({
     engine: { type: 'string', multiple: true }, env: { type: 'string' }, format: { type: 'string', multiple: true }, feature: { type: 'string', multiple: true },
     component: { type: 'string', multiple: true }, 'without-components': { type: 'boolean' }, 'allow-unsandboxed': { type: 'boolean' },
     workspaces: { type: 'string' },
+    option: { type: 'string', multiple: true },
     'r-image': { type: 'string', multiple: true },
     podman: { type: 'string' },
   },
@@ -131,7 +132,6 @@ function flagSettings(): Partial<Settings> {
   const engines = list(flags.engine);
   return {
     ...(engines ? { runCode: engines.some((e) => e !== 'none') } : {}),
-    ...(list(flags['r-image']) ? { rImages: list(flags['r-image']) } : {}),
     ...(text(flags.env) ? { environment: text(flags.env) } : {}),
     ...(text(flags.workspaces) ? { workspaces: resolve(text(flags.workspaces)!) } : {}),
     // KURAA_GIT wins over the setting to have the git program beside libgit2 (0283).
@@ -224,7 +224,9 @@ async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
       // Settings › Components rather than stopping the app; none of them, nor those named, with --without-components.
       componentsDir: join(DATA, 'components'),
       withoutComponents: flags['without-components'] === true,
-      // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
+      // The device's components' options given with the app (1000 M1), checked as the hub starts.
+      componentOptions: optionFlags({ option: list(flags.option), rImage: list(flags['r-image']), podman: text(flags.podman) }),
+      // What only flags set: more components, the sandbox, engines named; and tests' timings.
       hosts: {
         // Kuraa's formats (0634: the host has none of its own), their services and manifests.
         types: standardTypes,
@@ -236,7 +238,6 @@ async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
           ...(engines ? { engines } : {}),
           components: list(flags.component) ?? [],
           allowUnsandboxed: flags['allow-unsandboxed'] === true,
-          options: { podman: { podman: text(flags.podman) } },
         },
         timings: testTimings(),
       },

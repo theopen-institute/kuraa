@@ -1,13 +1,17 @@
 // A device's own settings as its hub keeps them (hub.ts): its name (0332), what it saves (0389), whether it looks for
 // updates on its own (0964), and its features and slots switched here (0417 §7, §10), with whether a feature's
-// contributions to what runs code are read here (0427 §6).
+// contributions to what runs code are read here (0427 §6), and its components' options (1000 M1: an engine's images).
 // Each kept at once in the hub's settings, in the list's turn; none where the hub keeps no settings of its own.
 import { z } from 'zod';
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, isDeviceSlot, type FeatureStatus, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { HttpError } from './base/errors.js';
 import { HostFeatures } from './features.js';
-import { knownFeatures } from './feature-shape.js';
+import { knownFeatures, type KnownFeature } from './feature-shape.js';
+import { optionProblem } from './component-options.js';
+import type { OptionsSchema, OptionValue } from './manifest-schema.js';
+import type { ComponentOption, ComponentOptionsView } from '@kuraa-writer/core-routes';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import { deviceLabel, unnamedDevice } from './peers/config.js';
 import type { DeviceBudget } from './budget.js';
 import type { SerialQueue } from './base/serial.js';
@@ -48,6 +52,8 @@ export interface DeviceSettingsPort {
   readonly budget: DeviceBudget;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
+  /** The device's components' options given where the hub started (1000 M1), which win over those set here. */
+  optionsGiven(): Record<string, FeatureSettings>;
   log(m: string): void;
 }
 
@@ -288,6 +294,81 @@ export class DeviceSettings {
     });
     if (changed && runs) await this.reopenSoon();
     return this.deviceFeatures() ?? {};
+  }
+
+  /** A device's feature that says options in its manifest (1000 M1); undefined for any other. */
+  private withOptions(id: string): (KnownFeature & { options: OptionsSchema }) | undefined {
+    const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
+    return f?.options ? (f as KnownFeature & { options: OptionsSchema }) : undefined;
+  }
+
+  /** A device's component's options as its manifest says them (1000 M1); undefined for one that says none. */
+  optionsSchemaOf(id: string): OptionsSchema | undefined {
+    return this.withOptions(id)?.options;
+  }
+
+  /**
+   * The device's components' options, for their pages in Settings › Components (1000 M1): each device's feature that
+   * has some, its options but a program's (given only where Kuraa starts), as its owner set them and as given where the
+   * hub started. Null where the hub keeps no settings of its own.
+   */
+  componentOptions(): ComponentOptionsView | null {
+    const store = this.p.o.settings;
+    if (!store) return null;
+    const given = this.p.optionsGiven();
+    const kept = store.current.componentOptions ?? {};
+    const components = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).flatMap((f) => {
+      if (f.scope !== 'device' || !f.options) return [];
+      const shown = Object.entries(f.options.properties).filter(([, p]) => !p.program);
+      if (!shown.length) return [];
+      const options = Object.fromEntries(shown.map(([name, p]): [string, ComponentOption] => [name, {
+        type: p.type,
+        ...(p.title !== undefined ? { title: p.title } : {}),
+        ...(p.description !== undefined ? { description: p.description } : {}),
+        ...(p.default !== undefined ? { default: p.default } : {}),
+        ...(p.enum !== undefined ? { enum: p.enum } : {}),
+        ...(p.minimum !== undefined ? { minimum: p.minimum } : {}),
+        ...(p.maximum !== undefined ? { maximum: p.maximum } : {}),
+      }]));
+      const pick = (set: FeatureSettings | undefined) => Object.fromEntries(Object.entries(set ?? {}).filter(([name]) => name in options)) as Record<string, OptionValue>;
+      return [{ id: f.id, options, set: pick(kept[f.id]), given: pick(given[f.id]) }];
+    });
+    return { components };
+  }
+
+  /**
+   * A device's component's options set by its owner (1000 M1), each to a value or (null) unset: checked by its manifest,
+   * kept at once; every workspace opened again where it gives what runs code, as the runner takes them as it starts. A
+   * program's path is refused: it is given only where Kuraa starts.
+   */
+  async setComponentOptions(id: string, change: Record<string, unknown>): Promise<ComponentOptionsView> {
+    const store = this.p.o.settings;
+    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
+    const f = this.withOptions(id);
+    if (!f) throw new HttpError(404, `No component "${id}" with options on this device`);
+    for (const [name, v] of Object.entries(change)) {
+      const p = f.options.properties[name];
+      if (!p) throw new HttpError(400, `${name} is not one of ${f.label}’s options`);
+      if (p.program) throw new HttpError(409, `${name} is given only where Kuraa starts (--option ${id}.${name}=…)`);
+      const why = v === null ? null : optionProblem(name, p, v);
+      if (why) throw new HttpError(400, why);
+    }
+    const runs = (this.p.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
+    const changed = await this.p.serial(() => {
+      // Read in its turn, so options saved meanwhile are kept; a component with none set said nowhere.
+      const all = { ...store.saved.componentOptions };
+      const set: Record<string, OptionValue> = { ...all[id] };
+      for (const [name, v] of Object.entries(change)) {
+        if (v === null) delete set[name];
+        else set[name] = v as OptionValue;
+      }
+      if (Object.keys(set).length) all[id] = set;
+      else delete all[id];
+      const { componentOptions: _was, ...rest } = store.saved;
+      return store.save(Object.keys(all).length ? { ...rest, componentOptions: all } : rest);
+    });
+    if (changed && runs) await this.reopenSoon();
+    return this.componentOptions()!;
   }
 
   /** The workspaces' reopening waiting its turn, not begun: a switch saved meanwhile is taken by it too. */

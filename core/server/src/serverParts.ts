@@ -5,14 +5,13 @@
 // server's own process: a person's server device (serverDeviceProcess.ts) loads no server part, nor does any other host.
 //
 // A part's context holds nothing of a workspace or a person: its own folder under the server's data, its log, the
-// network as its manifest says, its options (1001 §4: serverOptions.ts), clocks, and where the server's web side is.
+// network as its manifest says, its options (1001 §4: the host's component-options.ts), clocks, and where the server's web side is.
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SPEND, type FeatureSettings } from '@kuraa-writer/feature-kit';
 import { publisherOf, SERVER_REQUEST_KIND, SERVER_WHO, type HostFeature, type ServerContext, type ServerPart, type ServerRequest } from '@kuraa-writer/host-kit';
-import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
+import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, optionsFor, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
 import { placeOf, routeProblem, type ContributedRoute } from './serverWeb.js';
-import { optionsFor } from './serverOptions.js';
 
 /** Components given to a server (1001): host halves, each with its manifest. */
 export interface ServerComponents {

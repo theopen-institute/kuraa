@@ -1,6 +1,6 @@
 // Work sent to a device that can do it (0368): a chunk run asked of another device, and answered there, as the work
 // module says, with two Works joined by links that hand each message across.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
 import type { OfferedFor } from '../src/peers/offers.js';
 import { answerReader, readRenderAsk, readWorkRun, Work, type Asker, type RenderAnswer, type WorkAnswer, type WorkContext, type WorkRun } from '../src/peers/work.js';
@@ -113,6 +113,58 @@ describe('a run asked of another device', () => {
     asking.gone(BO);
     expect(await gone).toEqual({ ok: false, why: 'The other device went offline.' });
     expect(await asking.ask(silent, RUN, 20)).toEqual({ ok: false, why: 'The other device did not answer in time.' });
+  });
+
+  it('is asked again of a device whose link was replaced while it ran it, and run there once (1000 A11)', async () => {
+    let finish!: () => void;
+    const ran: WorkRun[] = [];
+    const doing = new Work({
+      runFor: () => 'members', myPerson: () => 'p-ada', asker: async (key) => ({ key, person: 'p-bo', name: 'Bo' }), mayRead: () => true, mayWrite: () => true,
+      run: async (_asker, run) => {
+        ran.push(run);
+        await new Promise<void>((r) => (finish = r));
+        return { ok: true, record: { id: run.id, state: 'queued' } };
+      },
+      stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }),
+    });
+    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true, run: async () => ({ ok: false, why: 'no' }), stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }) });
+    // A link between the two, each end's messages handed across while it is open.
+    const linkPair = () => {
+      const ends = { open: true, toDoer: null as unknown as PeerLink, toAsker: null as unknown as PeerLink };
+      ends.toDoer = { key: BO, send: (m: ControlMessage) => ends.open && queueMicrotask(() => doing.received(ends.toAsker, m as never)) } as unknown as PeerLink;
+      ends.toAsker = { key: ADA, send: (m: ControlMessage) => ends.open && queueMicrotask(() => asking.received(ends.toDoer, m as never)) } as unknown as PeerLink;
+      return ends;
+    };
+    const first = linkPair();
+    const run = { ...RUN, id: 'mj1x2k-a1b2c3' };
+    const answer = asking.ask(first.toDoer, run);
+    await vi.waitFor(() => expect(ran).toHaveLength(1));
+    // The link replaced (node.ts, linkUp): the old one closed first, then the device let in on the new one.
+    first.open = false;
+    asking.lost(BO);
+    const second = linkPair();
+    asking.back(second.toDoer);
+    await new Promise((r) => setTimeout(r, 0));
+    finish();
+    expect(await answer).toEqual({ ok: true, record: { id: 'mj1x2k-a1b2c3', state: 'queued' } });
+    expect(ran).toHaveLength(1);
+  });
+
+  it('is answered as not done where the device whose link closed is not back in a while', async () => {
+    const silent = { key: BO, send: () => undefined } as unknown as PeerLink;
+    const asking = new Work({ runFor: () => 'nobody', myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true, run: async () => ({ ok: true, record: {} }), stop: () => undefined, log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }) }, { backWithinMs: 20 });
+    const answer = asking.ask(silent, RUN);
+    asking.lost(BO);
+    expect(await answer).toEqual({ ok: false, why: 'The other device went offline.' });
+  });
+
+  it('is run again where asked again under its id after it was refused', async () => {
+    const ran: WorkRun[] = [];
+    const { asking, toDoer } = pairOf({ run: async (_asker, run) => (ran.push(run), ran.length === 1 ? { ok: false, why: 'not synced yet' } : { ok: true, record: { id: run.id } }) });
+    const run = { ...RUN, id: 'mj1x2k-a1b2c3' };
+    expect(await asking.ask(toDoer, run)).toEqual({ ok: false, why: 'not synced yet' });
+    expect(await asking.ask(toDoer, run)).toEqual({ ok: true, record: { id: 'mj1x2k-a1b2c3' } });
+    expect(ran).toHaveLength(2);
   });
 
   it('is answered only by the device asked', async () => {

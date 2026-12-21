@@ -25,7 +25,7 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -123,6 +123,7 @@ export interface ServerOptions {
   version?: string | null;
   /** Its releases (0951), where it runs an installed one: a newer one said to its owner and admins, taken by its owner. */
   releases?: ServerReleases;
+  /** Whether it updates itself to each release (--auto-update): in server.json, and said to its members in hellos (0293). */
   updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
@@ -301,6 +302,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       void meeting?.refresh().catch(() => undefined);
     },
   });
+  // Updating itself to each release (--auto-update, 0284): said in its hellos from the first, so a device about to
+  // update to a release that changes the protocol does not hold it back for this server, which follows (0293).
+  const updatesItself = o.updates === 'on';
+  if (updatesItself) await setUpdatesItself(true);
   let hub: RunningHub;
   try {
     hub = await startHub({
@@ -352,6 +357,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     log: o.log,
     });
   } catch (e) {
+    if (updatesItself) await setUpdatesItself(false);
     await unlock();
     throw e;
   }
@@ -589,6 +595,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         await settingsKept.close().catch(() => undefined);
         await hub.close();
       } finally {
+        if (updatesItself) await setUpdatesItself(false);
         // Only its own: another started since in the same folder keeps its.
         const now = await readAddress(data).catch(() => null);
         if (now?.pid === process.pid && now.url === hub.url) await rm(file, { force: true });

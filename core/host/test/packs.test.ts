@@ -702,7 +702,7 @@ function transferInto(to: string, linkTo: () => PeerLink | undefined, said: stri
 }
 
 // 1000 A5: a sync's fetch was stopped ten minutes in, however much was still coming, and the pack asked whole again: on a
-// slow link, for ever. Every fetch is stopped only once nothing has come for five minutes, as a join's was.
+// slow link, for ever. A sync's fetch is stopped only once nothing has come for ten minutes (a join's, five, as ever).
 describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
   afterEach(() => void vi.useRealTimers());
 
@@ -727,7 +727,7 @@ describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
       serving.write(pack.subarray(i * piece, (i + 1) * piece));
       await vi.advanceTimersByTimeAsync(60_000);
     }
-    if (o.stops) await vi.advanceTimersByTimeAsync(5 * 60_000);
+    if (o.stops) await vi.advanceTimersByTimeAsync(10 * 60_000);
     else serving.end(pack.subarray(o.pieces * piece));
     // What is left is libgit2's and git's own (real time): waited for with the timers as they are.
     await vi.waitFor(() => expect(result).not.toBeNull(), { timeout: 20_000 });
@@ -742,10 +742,10 @@ describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
     expect(git(to, 'rev-parse', 'refs/remotes/laptop/main')).toBe(tip);
   });
 
-  it('is stopped once nothing has come for five minutes', async () => {
+  it('is stopped once nothing has come for ten minutes', async () => {
     const { result, said, to } = await slowly({ pieces: 2, stops: true });
     expect(result).toBe(false);
-    expect(said.join('\n')).toContain('nothing came for 300 s');
+    expect(said.join('\n')).toContain('nothing came for 600 s');
     expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
   });
 });

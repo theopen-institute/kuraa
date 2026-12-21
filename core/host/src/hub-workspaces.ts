@@ -214,12 +214,18 @@ export class WorkspaceTable {
 
   /**
    * A workspace's host closed: taken off the table first, so that no request reaches it closing, then closed (its
-   * edits written and committed). Rejects as its close does.
+   * edits written and committed). Rejects as its close does: the workspace then said not open, and why, until it opens
+   * again (1000 B10), never listed with no host and nothing said.
    */
   async closeHost(id: string): Promise<void> {
     const h = this.open.get(id);
     this.open.delete(id);
-    await h?.close();
+    try {
+      await h?.close();
+    } catch (e) {
+      this.errors.set(id, `It could not be closed: ${(e as Error).message}`);
+      throw e;
+    }
   }
 
   /** Every host taken off the table at once (settings applied: each opened again after), and handed back to be closed. */

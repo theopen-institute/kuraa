@@ -17,7 +17,7 @@ const surface = (s: Partial<Surface> & Pick<Surface, 'id'>): Surface => ({ label
 /** A feature in use whose part contributed these surfaces, and these commands of its own (`shell.menus`). */
 const active = (id: string, surfaces: Surface[], p?: FeaturePoints | null, commands: { id: string; label: string }[] = []): ActiveFeature => {
   const contributes: Contribution[] = [...surfaces.map((s) => contribute(SHELL_SURFACES_2, s)), ...(commands.length ? [contribute(SHELL_MENUS_2, { commands })] : [])];
-  return { feature: { id, navigation: false, contributes, services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never };
+  return { feature: { id, navigation: false, contributes, leftOut: [], services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never };
 };
 /** A page part contributing these surfaces. */
 const surfacesPage = (id: string, ...surfaces: Surface[]) => definePage(id, () => ({ contributes: surfaces.map((x) => contribute(SHELL_SURFACES_2, x)) }));
@@ -47,7 +47,7 @@ describe('surfaces read from the features in use', () => {
     const old = surface({ id: 'old', place: { region: 'beside' } });
     const contributes = pageAsServed(definePage('old', () => ({ contributes: [contribute(SHELL_SURFACES, old)] })), named).page({} as never)!.contributes!;
     expect(contributes.map((c) => c.point)).toEqual([SHELL_SURFACES_2]);
-    const feature = (c: readonly Contribution[]): ActiveFeature => ({ feature: { id: 'old', navigation: false, contributes: c, services: () => null, start: () => () => undefined }, status: status('old', named), ctx: {} as never });
+    const feature = (c: readonly Contribution[]): ActiveFeature => ({ feature: { id: 'old', navigation: false, contributes: c, leftOut: [], services: () => null, start: () => () => undefined }, status: status('old', named), ctx: {} as never });
     const { surfaces, refused } = readSurfaces([feature(contributes)]);
     expect([surfaces.map((s) => s.surface), refused]).toEqual([[old], []]);
     // Not through the harness: a surface of a major the page no longer reads.

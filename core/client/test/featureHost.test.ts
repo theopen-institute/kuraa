@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, POINTS, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
+import { contribute, definePage, POINTS, SHELL_CITING, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, SHELL_VIEWS, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
 import { useComponentClients } from '../src/componentClients.js';
 import type { HostApi } from '../src/api.js';
@@ -106,6 +106,41 @@ describe('the features in use, as the host says', () => {
     await settle([status('a'), status('b')]);
     expect(attempts).toBe(2);
     expect(errors).toHaveBeenCalled();
+    host.dispose();
+  });
+
+  it('take what a part gives as the page kit says it: an entry that is no contribution, or a menu’s command with no id, left out and said, the rest of it and the others used; an async part could not start (1000 K2)', async () => {
+    const run = () => undefined;
+    // `false` where a contribution was meant (`wide && contribute(…)`), and a menu whose command has no id.
+    const faulty = definePage('faulty', () => ({
+      contributes: [
+        false as never,
+        contribute(SHELL_MENUS_2, { commands: [{ label: 'Go', run } as never] }),
+        contribute(SHELL_VIEWS, { id: 'list', label: 'List', mount: () => () => undefined }),
+      ],
+    }));
+    const good = definePage('good', () => ({ contributes: [contribute(SHELL_MENUS_2, { commands: [{ id: 'hello', label: 'Hello', run }] })] }));
+    let slowRan = false;
+    const slow = definePage('slow', (async () => {
+      slowRan = true;
+      return { contributes: [contribute(SHELL_MENUS_2, { commands: [{ id: 'later', label: 'Later', run }] })] };
+    }) as never);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('faulty'), status('good'), status('slow')] } as unknown as HostApi);
+    const host = useFeatureHost({
+      clients: () => ({ faulty, good, slow }), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await host.load();
+    await nextTick();
+    // The others' commands, and what the faulty part gave rightly.
+    expect(host.commands.value.map((c) => `${c.feature}:${c.id}`)).toEqual(expect.arrayContaining(['good:hello', 'faulty:view:list']));
+    expect(host.commands.value.some((c) => c.feature === 'slow' || c.label === 'Go')).toBe(false);
+    // Said: in the console and beside the component in Settings.
+    const refused = host.relations.value.get('faulty')?.refused ?? [];
+    expect(refused).toEqual([expect.stringContaining('entry 1'), expect.stringContaining('no id')]);
+    expect(slowRan).toBe(true);
+    expect(errors.mock.calls.map((c) => String(c[0]))).toEqual(expect.arrayContaining([expect.stringContaining('slow could not start')]));
     host.dispose();
   });
 

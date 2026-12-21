@@ -407,6 +407,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }, { immediate: true });
   /** What the shell refused of each feature in use (0417 §2), in words: keys something else has, surfaces it cannot place. */
   const refusals = computed((): Refusal[] => [
+    // What was left out of what a part gave as it started (1000 K2), said in the console as it was.
+    ...features.value.flatMap((f) => f.feature.leftOut.map((text) => ({ feature: f.feature.id, text }))),
     ...surfacesRead.value.refused,
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),

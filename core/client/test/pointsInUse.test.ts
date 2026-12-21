@@ -15,7 +15,7 @@ const points = (p: Partial<FeaturePoints> = {}): FeaturePoints => ({ requires: {
 const status = (id: string, p?: FeaturePoints): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null, ...(p ? { points: p } : {}) });
 /** A feature in use whose page part contributed these, its manifest's points `p` (none: not said yet). */
 const active = (id: string, contributions: readonly Contribution[], p?: FeaturePoints): ActiveFeature =>
-  ({ feature: { id, navigation: false, contributes: contributions, services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never });
+  ({ feature: { id, navigation: false, contributes: contributions, leftOut: [], services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never });
 
 describe('the points the core reads', () => {
   it('take a feature’s own contributions where its manifest names the point', () => {

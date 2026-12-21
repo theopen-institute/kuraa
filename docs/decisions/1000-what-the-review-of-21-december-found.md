@@ -270,6 +270,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
   schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.
+  *Done (r1221-routes-declared): host-gates.ts's `running`, `invites`, `shared`, `admin` and `person`, each named in its
+  route's declaration and checked by the table before it reads anything; what depends on what is sent (a credential
+  kept here, a tool that is a download, a pairing code's kind) stays its handler's.*
 - **R3. One confinement of a workspace path.** run-kit's `readWorkspaceFile`/`writeWorkspaceFile` are a second one (no
   `.git` refusal, written in place), in a contract the core imports and uses for `.kuraa/workspace.json`; an engine
   writes beside the host's queue. And `exists()` takes any error for absent (`base/files.ts:397`), against 0832's
@@ -279,7 +282,12 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **R5. A refusal read by its code.** Your role on a server is decided by matching "not this server’s owner" in the
   words (`yourServers.ts:730`, against `server/src/paired.ts:133`), and server and app update apart. And a server's
   entry in your settings is one value of many fields, read outside any turn and written whole (`yourServers.ts:374…612`):
-  a key for each field written apart.
+  a key for each field written apart. *Done in part (r1221-routes-declared): the server says `no-role` by its code with
+  every refusal for want of a role, and the app reads the code (the words only from a server before it); each change of
+  an entry made on what it is in the store's turn (`changeServersBy`), so this device's writers no longer write over each
+  other. Left: a key for each field, for two computers of yours writing one entry at once: its keys sealed and signed
+  as the entry is (0661), the carry given the settings key, and two versions reading the store apart, so with the
+  protocol raise (`## Not decided`).*
 - **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
   `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
   without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
@@ -418,6 +426,15 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   key of its own (`deleted:<id>`, never overwritten by a writer of the entry), or a rule that a deletion wins the merge
   (which the merge cannot see without the keys, the values being sealed). Either has two versions judge one store
   apart: with the protocol raise.
+
+- When a server's entry in your settings is split into a key for each field (R5's rest). An older computer of yours
+  reads the fields in the entry and writes it whole, a newer one reads the keys: what one writes the other does not see
+  (a workspace handed again, a role turned back), so it comes with the protocol raise, or with a transition writing both
+  (which keeps the whole entry's race among older computers). Suggested: `server:<key>` keeps the line (name, where,
+  paired, account, keeps, device); `server:<key>/role` (with `recovered`), `/handed`, `/joined`, `/kept`, `/sets`,
+  `/new`, `/name` apart, each sealed and signed as the entry is (`sealedEntryOf`, `serversSaid`, settingsTaken.ts read
+  them); read from its key where there is one, else from the entry (a TRANSITION), `handed` and `joined` as the union of
+  both; a carry splitting old entries, its `settings` context given the settings key and the signer.
 
 ## Later
 

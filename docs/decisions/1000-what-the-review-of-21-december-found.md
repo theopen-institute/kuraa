@@ -245,7 +245,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **K9. `kuraa.backup-kinds` named for what it is.** A `BackupKind` is words, a credential and a maker of a repository
   on a site; every kind is a git remote the core syncs. A *git site*; a transport of its own only when a second is
   wanted. With it: the core's errors name the component's page ("Settings › Components › Personal backup",
-  `syncGit.ts:64-65`, `backupMaking.ts:80,112`): the kind's label.
+  `syncGit.ts:64-65`, `backupMaking.ts:80,112`): the kind's label. *Done (r1221-git-sites).*
 - **K10. Smaller, each a line or a field.** A download's id under its publisher, claimed, and no code served from a
   `data` download. `FeatureHistory.log` bounded. The history component reads the core's commit subjects by pattern
   (`components/history/src/history.ts:45`): a field. A `@since` held to its point's table (which would have caught
@@ -257,7 +257,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   it lacks, not "Needs : off". A carried component run from the catalogue kept at its place in the order.
   `folderText`'s two halves chosen as one. `pnpm compat` on a method's parameters, the manifest's schema and `may`'s
   names. The wiki's and the template's words against the code (`kuraa.backups` for `kuraa.backup-kinds`,
-  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment).
+  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment). *Done in
+  part (r1221-git-sites): the runtime half (a download's id, `log` bounded, the commit's parts a field, `ctx.service` a
+  proxy, the device's services from the catalogue, events and closing, the catalogue's choice over the set, the carried
+  component's place, `folderText`); the checking half (`@since` against its table, one id pattern, `pnpm compat` on
+  parameters, schema and `may`, the wiki's and the template's words) is b25's.*
 
 ## 3. One rule where there are two
 

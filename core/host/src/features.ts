@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -169,6 +169,9 @@ export type Mine = Map<string, Set<string>>;
 type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
 /** A promise, or anything that answers later as one does. */
+/** A folder's text's two points (1000 K10): the host's half and the page's, one slot. */
+const FOLDER_TEXT_POINTS = ['kuraa.folder-text', 'shell.folder-text'] as const;
+
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
@@ -535,13 +538,13 @@ export class HostFeatures {
   }
 
   /**
-   * The kinds of personal backup the features on here describe (0422, `kuraa.backup-kinds`), each by its key
+   * The git sites the features on here contribute (0422, `kuraa.git-sites`), each by its key, a backup's kind
    * (`<feature>.<id>`), with the feature's id and whether it is on by default: those on for this host's person alone, where
-   * it serves one (1000 R7, `isOn`). A kind whose id is not one, or given twice, is passed over.
+   * it serves one (1000 R7, `isOn`). One whose id is not one, or given twice, is passed over.
    */
-  backupKinds(): { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] {
-    const out: { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] = [];
-    for (const { from, value } of this.toCore(BACKUPS)) {
+  gitSites(): { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] {
+    const out: { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] = [];
+    for (const { from, value } of this.toCore(GIT_SITES)) {
       if (!value || typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(value.id) || typeof value.label !== 'string') continue;
       const key = `${from}.${value.id}`;
       if (out.some((k) => k.key === key)) continue;
@@ -589,6 +592,12 @@ export class HostFeatures {
    */
   private slotted<T>(slot: WorkspaceSlot, from: { from: string; value: T }[]): { from: string; value: T } | undefined {
     return chosenOf(from, this.slots[slot], (c) => c.from);
+  }
+
+  /** The feature a folder's text is asked of, on either half (1000 K10): the chosen, where it is on and names a half's point; else the first such. */
+  private folderTextFrom(): string | undefined {
+    const ids = [...this.loaded.keys()].filter((id) => this.isOn(id) && FOLDER_TEXT_POINTS.some((point) => this.names(id, point)));
+    return chosenOf(ids, this.slots.folderText, (id) => id);
   }
 
   /**
@@ -1302,9 +1311,15 @@ export class HostFeatures {
     download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
-  /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
+  /**
+   * The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417
+   * §7); null for none. One that throws says nothing. The slot is one choice for both halves (1000 K10): the feature
+   * used is chosen among those on whose manifests name either half's point, in their order, as the page chooses it
+   * (pointsInUse.ts' folderTextFrom), so the file tree and the compile ask the same one; a half it does not fill, none.
+   */
   folderText(folder: string, names: readonly string[]): string | null {
-    const one = this.slotted('folderText', this.toCore(FOLDER_TEXT));
+    const used = this.folderTextFrom();
+    const one = used === undefined ? undefined : this.toCore(FOLDER_TEXT).find((c) => c.from === used);
     if (!one) return null;
     try {
       const name = one.value.of(folder, names);
@@ -1318,9 +1333,12 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // Events and routes
 
-  /** Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened. */
+  /**
+   * Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened, nor
+   * what another hears (1000 K10): each is told without waiting for the one before, its own handlers in turn.
+   */
   async emit<E extends FeatureEvent>(event: E, payload: FeatureEvents[E]): Promise<void> {
-    for (const id of [...this.open.keys()]) await this.emitTo(id, event, payload as HostEvents[E]);
+    await Promise.all([...this.open.keys()].map((id) => this.emitTo(id, event, payload as HostEvents[E])));
   }
 
   /** Tell one feature: of what happened, or of its settings (`onSettings`). */
@@ -1345,9 +1363,10 @@ export class HostFeatures {
     return this.open.get(id)?.session.routes;
   }
 
+  /** Every feature closed, the last opened first (1000 K10): one closes before what it uses, whose service it may still ask. */
   async close(): Promise<void> {
     this.closed = true;
-    for (const id of [...this.open.keys()]) await this.closeFeature(id);
+    for (const id of [...this.open.keys()].reverse()) await this.closeFeature(id);
     await Promise.all([...this.closing.values()]);
   }
 }

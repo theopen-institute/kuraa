@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute, type PersonChoices } from '@kuraa-writer/feature-kit';
-import { BACKUPS, contribute, defineHost, NOTICES, route, type NoticeEvent } from '@kuraa-writer/host-kit';
+import { GIT_SITES, contribute, defineHost, NOTICES, route, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
@@ -228,7 +228,7 @@ describe('a person’s feature off for you, where the host serves you alone (100
     const closed: string[] = [];
     const mine = defineHost({
       id: 'mine',
-      contributes: [contribute(BACKUPS, { id: 'git', label: 'Mine' })],
+      contributes: [contribute(GIT_SITES, { id: 'git', label: 'Mine' })],
       workspace: () => (started.push('workspace'), { routes: [route(WHICH, () => ({ part: 'workspace' }))], close: () => void closed.push('workspace') }),
       person: () => (started.push('person'), { routes: [route(MINE, () => ({ part: 'person' }))], close: () => void closed.push('person') }),
     });
@@ -236,7 +236,7 @@ describe('a person’s feature off for you, where the host serves you alone (100
     let choices: PersonChoices = { person: {}, workspace: { mine: false } };
     const running = await startHost({
       dir, timings: FAST, managePerson: true, features: [mine], run: { engines: [], components: [] },
-      manifests: [manifestOf('mine', { scope: 'person', onByDefault: true, requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.backup-kinds': '1.1' } })],
+      manifests: [manifestOf('mine', { scope: 'person', onByDefault: true, requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.git-sites': '1.1' } })],
       personChoices: async () => choices,
     });
     closing.push(() => running.close());
@@ -247,7 +247,7 @@ describe('a person’s feature off for you, where the host serves you alone (100
     // Its part for you runs by your default (no workspace's exception is its): on.
     await expect.poll(() => started).toEqual(['person']);
     expect(await ask('which')).toEqual({ status: 409, body: { error: 'mine is off for you' } });
-    expect(running.host.features.backupKinds()).toEqual([]);
+    expect(running.host.features.gitSites()).toEqual([]);
     // The page is told it is on for the workspace, and lays your choices over it itself (chosenOn).
     const status = (await running.host.features.status()).find((f) => f.id === 'mine')!;
     expect(status.on).toBe(true);
@@ -262,7 +262,7 @@ describe('a person’s feature off for you, where the host serves you alone (100
     await expect.poll(() => started).toEqual(['person', 'workspace', 'person']);
     expect(await ask('which')).toEqual({ status: 200, body: { part: 'workspace' } });
     expect(await ask('mine')).toEqual({ status: 200, body: { part: 'person' } });
-    expect(running.host.features.backupKinds().map((k) => k.key)).toEqual(['mine.git']);
+    expect(running.host.features.gitSites().map((k) => k.key)).toEqual(['mine.git']);
   });
 
   it('keeps to this device’s exceptions, kept by the hub with its settings, and to your default where you have none here', async () => {

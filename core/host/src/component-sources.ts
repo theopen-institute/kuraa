@@ -16,7 +16,7 @@ import { branchToTake, repositoryAddress } from './fromRepository.js';
 import { NON_INTERACTIVE } from './git.js';
 import type { Login, Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
-import { syncGitOf } from './syncGit.js';
+import { syncGitOf, type TokensAt } from './syncGit.js';
 
 export type { ComponentSource };
 
@@ -114,7 +114,7 @@ export interface Fetched {
  * the sign-in Kuraa keeps for its site where it keeps one (0285). `branch`: the one followed; none, main, else master,
  * else the first by name (fromRepository.ts).
  */
-export async function fetchRepository(componentsDir: string, rawUrl: unknown, branch: string | undefined, login?: (url: string) => Promise<Login | null>): Promise<Fetched> {
+export async function fetchRepository(componentsDir: string, rawUrl: unknown, branch: string | undefined, login?: (url: string) => Promise<Login | null>, tokensAt?: TokensAt): Promise<Fetched> {
   const url = repositoryAddress(rawUrl);
   const dir = cacheOf(componentsDir, url);
   const repo = repositoryAt(dir);
@@ -124,7 +124,7 @@ export async function fetchRepository(componentsDir: string, rawUrl: unknown, br
     await repo.setSetting('core.symlinks', 'false');
     await repo.addRemote('origin', url);
   }
-  const f = await syncGitOf(repo, login).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*'], { timeoutMs: 10 * 60_000, env: NON_INTERACTIVE });
+  const f = await syncGitOf(repo, login, false, tokensAt).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*'], { timeoutMs: 10 * 60_000, env: NON_INTERACTIVE });
   if (!f.ok) throw new Error(`Could not fetch ${url}: ${f.said.trim().split('\n').slice(-2).join(' ') || 'it did not answer'}`);
   const branches = (await repo.refs('refs/remotes/origin/')).map((r) => r.name.slice('refs/remotes/origin/'.length)).filter((b) => b && b !== 'HEAD');
   const chosen = branch?.trim() || branchToTake(branches);

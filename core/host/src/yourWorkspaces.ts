@@ -568,7 +568,7 @@ export class YourWorkspaces {
     })) ?? undefined;
   }
 
-  /** Your backups, of the kinds a backup may be copied from here (`backupKinds`). */
+  /** Your backups, of the kinds a backup may be copied from here (`gitSites`). */
   private async backups(store: WorkspaceStore): Promise<StoredBackup[]> {
     const all = (await store.backups?.().catch(() => null)) ?? [];
     const on = await this.o.backupOn?.();

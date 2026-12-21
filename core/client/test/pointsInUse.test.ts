@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, contributionsAsNewest, definePage, contributionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, surfaceToTurnOn, tabsOf } from '../src/pointsInUse.js';
+import { contributedTo, contributes, folderTextFrom, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, surfaceToTurnOn, tabsOf } from '../src/pointsInUse.js';
 import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
 import { namesPoint, type ActiveFeature } from '../src/features.js';
 
@@ -44,6 +44,23 @@ describe('the points the core reads', () => {
     ]);
     // Before the host has said a manifest (navigation as the page starts), a feature's own are taken.
     expect(contributedTo([active('quiet', unnamed.feature.contributes)], KURAA_FILE_MARKS)).toHaveLength(1);
+  });
+
+  it('a folder’s text: one choice for both halves, among those naming either, in the host’s order (1000 K10)', () => {
+    // The host's half only (kuraa.folder-text), listed first; the page's (shell.folder-text) after; one naming neither.
+    const all = [
+      status('host-half', points({ uses: { 'kuraa.folder-text': '1.0' } })),
+      status('other', points({})),
+      status('page-half', points({ requires: { 'shell.folder-text': '1.0' } })),
+      // The host has not said its manifest: taken where it gives the page's half.
+      status('early'),
+    ];
+    const on = () => true;
+    expect(folderTextFrom(all, on, ['page-half', 'early'])).toEqual({ candidates: ['host-half', 'page-half', 'early'], used: 'host-half' });
+    expect(folderTextFrom(all, on, ['page-half'], 'page-half').used).toBe('page-half');
+    // The chosen one not in use: the first that is.
+    expect(folderTextFrom(all, (s) => s.id !== 'host-half', ['page-half'], 'host-half')).toEqual({ candidates: ['page-half'], used: 'page-half' });
+    expect(folderTextFrom([], on, []).used).toBeUndefined();
   });
 
   it('fill a slot from the first feature in use that provides it; a feature’s settings panels and tabs by their places', () => {

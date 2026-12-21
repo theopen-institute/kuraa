@@ -486,7 +486,7 @@ declare const KURAA_BACKUPS: CoreServicePoint<BackupService>;
 /**
  * Your personal backups of the open workspace (0422, `kuraa.backups` 1.0): kept in your settings, so on each of your
  * computers, and copied to by the core, which fetches, merges and pushes. A panel lists them, adds and removes them;
- * the kinds offered are those contributed to the core's point (host-kit's `BACKUPS`, `kuraa.backup-kinds`) by the features on for you. Adding and
+ * the kinds offered are those contributed to the core's point (host-kit's `GIT_SITES`, `kuraa.git-sites`: the git sites) by the features on for you. Adding and
  * removing are refused, saying why, where this host keeps no settings of yours (`canManage`).
  */
 interface BackupService {
@@ -517,7 +517,7 @@ interface Backups {
     kinds: BackupKindView[];
     backups: BackupView[];
 }
-/** A kind of backup offered (a contribution to `BACKUPS`), as a panel shows it. */
+/** A kind of backup offered (a git site, contributed to `GIT_SITES`), as a panel shows it. */
 interface BackupKindView {
     /** `<feature>.<id>`: `sync-git.git`. */
     key: string;
@@ -525,7 +525,7 @@ interface BackupKindView {
     description: string;
     placeholder: string;
     help: string;
-    /** It signs in with a credential (`BackupKind.credential`). */
+    /** It signs in with a credential (`GitSite.credential`). */
     credential?: boolean;
 }
 /** One backup of the open workspace, and how it stands. */
@@ -2713,6 +2713,13 @@ interface DocumentVersion {
      * Notes: Methods, Results (Ada)").
      */
     subject: string;
+    /**
+     * The parts of the document a save the host made on its own changed (`kind` `autosave`), by their headings, in order:
+     * as its message says them, read by the core, which wrote it (1000 K10); none said beyond the first few. Absent for
+     * any other kind.
+     * @since kuraa.documents 1.1
+     */
+    parts?: string[];
 }
 
 /** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
@@ -2994,7 +3001,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
-    readonly 'kuraa.documents': "1.0";
+    readonly 'kuraa.documents': "1.1";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.2";

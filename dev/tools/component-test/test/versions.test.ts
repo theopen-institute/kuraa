@@ -77,7 +77,7 @@ describe('the versions its sources use', () => {
   });
 
   it('sees a type reached through another type’s member: a backup kind’s credential is kuraa.host.credentials’, written with no name of it', () => {
-    const dir = join(import.meta.dirname, 'fixtures/acme-backup-kind');
+    const dir = join(import.meta.dirname, 'fixtures/acme-git-site');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
     expect(checkSources(dir, m)).toEqual([]);
     expect(checkSources(dir, { ...m, requires: { 'kuraa.host': '6.0' } })).toEqual([

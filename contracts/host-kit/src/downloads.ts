@@ -9,7 +9,11 @@
  * @since kuraa.host.downloads 1.0
  */
 export interface Download {
-  /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
+  /**
+   * A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. A component
+   * from elsewhere names its own under its publisher, as its feature's id is (`acme.model`), and may take no other's
+   * (1000 K10).
+   */
   id: string;
   /** Its name, as people know it: 'pandoc'. */
   label: string;
@@ -29,7 +33,8 @@ export interface Download {
    * loaded as a script from the page's own origin): its whole path, or null (not one it serves, or not here). The host
    * serves such a file at `downloads/<id>/<file>` beside the page, to anyone who asks for it, without the workspace's
    * token: only what is public anyway (a library's code), never anything of the person's. A file's name is plain: letters,
-   * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`.
+   * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`. A download that is `data` serves no code
+   * (`.js`, `.mjs`, `.wasm`: 1000 K10), whatever this answers.
    * @since kuraa.host.downloads 1.1
    */
   served?(file: string): Promise<string | null>;
@@ -48,10 +53,11 @@ export interface Download {
 export const SERVED_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(?:js|mjs|css|wasm|json)$/;
 
 /**
- * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
+ * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes, after its publisher's
+ * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10).
  * @since kuraa.host.downloads 1.0
  */
-export const DOWNLOAD_ID = /^[a-z0-9][a-z0-9-]{0,60}$/;
+export const DOWNLOAD_ID = /^(?:[a-z][a-z0-9-]{0,40}\.)?[a-z0-9][a-z0-9-]{0,60}$/;
 
 /**
  * How a download stands on this computer (`GivenDownload.state`).

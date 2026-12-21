@@ -101,7 +101,7 @@ import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
 import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
-import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
+import { backupMakers, backupOffers, makeBackup, tokensAtOf, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
 import { backupXwingHere } from './peers/backupXwing.js';
 import { backupNamed } from './peers/backupKey.js';
@@ -275,14 +275,14 @@ export class Hub implements HubServed, HubParts {
       folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
-      o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
-      o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), log: (m) => this.log(m),
@@ -314,6 +314,7 @@ export class Hub implements HubServed, HubParts {
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), looks: () => this.device.looksForUpdates(), budget: this.budget, reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
       // A private repository's sign-in (0925 §4): the one Kuraa keeps for its site, as a personal backup's.
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
+      tokensAt: () => this.tokensAt(),
     });
     this.preferences = new HubSettings({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list), catalogue: () => this.components.catalogueStanding(),
@@ -1322,6 +1323,11 @@ export class Hub implements HubServed, HubParts {
 
   private async backupMakersHere() {
     return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, await this.yourChoices(null));
+  }
+
+  /** Where a site's token is added (1000 K9): the label of the git site here that keeps tokens by site. */
+  private tokensAt(): string | null {
+    return tokensAtOf(this.o.hosts?.features, this.o.hosts?.manifests);
   }
 
   /** The token kept for a site (`github.com`), here or among those your computers share (0440). */

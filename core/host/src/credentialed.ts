@@ -116,9 +116,9 @@ function featureAskers(host: AskerHost, serverDevice?: string): Asker[] {
  * its backups' (0382) and the features' that say `serverDevice: true` (0385, 0427 §5), where it keeps each: no other feature's.
  */
 export function askers(host: AskerHost): Asker[] {
-  // The kinds of personal backup the features here describe (0422), each by its key, their tokens one for each site
+  // The git sites the features here contribute (0422, 1000 K9), each by its key, their tokens one for each site
   // (`online/<site>`, a site's token serving every backup there, whichever kind).
-  const backups = (keeper: CredentialKeeper): Asker[] => (host.features?.backupKinds() ?? []).filter((k) => k.kind.credential).map((k) => ({
+  const backups = (keeper: CredentialKeeper): Asker[] => (host.features?.gitSites() ?? []).filter((k) => k.kind.credential).map((k) => ({
     kind: 'backups' as const, folder: BACKUP_TOKENS, id: k.key, feature: k.feature, label: k.kind.label, description: k.kind.description ?? '', declared: k.kind.credential!, keeper, fetch: platformFetch,
   }));
   if (inServerDevice(host)) {
@@ -186,6 +186,11 @@ export async function siteSignIn(host: CredentialedHost, url: string): Promise<{
   const site = siteOf(url);
   const kept = a && site ? await a.keeper.read(site) : null;
   return kept ? { username: kept.account.name, password: kept.credential } : null;
+}
+
+/** Where a site's token is added (1000 K9): the label of the git site whose credential `siteSignIn` reads, or null. */
+export function tokensAt(host: CredentialedHost): string | null {
+  return askers(host).find((x) => x.kind === 'backups' && x.declared.perSite)?.label ?? null;
 }
 
 /**

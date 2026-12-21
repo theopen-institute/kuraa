@@ -1,7 +1,7 @@
 // Personal backups (0422; before it the online copy, 0039, 0059, 0115): one person's copies of this workspace on a git
 // server (GitHub, GitLab, any git host, or a folder), through which their own computers meet when they cannot reach
-// each other directly. The core's: a component only describes a kind of them (`kuraa.backup-kinds`, host-kit's
-// `BackupKind`), and the person's settings say which there are, by the workspace's own id, so that each of their
+// each other directly. The core's: a component only describes a kind of them (`kuraa.git-sites`, host-kit's
+// `GitSite`), and the person's settings say which there are, by the workspace's own id, so that each of their
 // computers keeps the same ones (you.ts, `backup:<workspace>/<name>`).
 //
 // - Each save is pushed to every backup (a while after the last), and so is everything at start.
@@ -18,7 +18,7 @@
 // one made for it (marked `remote.<name>.kuraaonline`, and taken away with it). Network calls run outside the host's
 // queue of git work, with the token the person gave Kuraa for an https address's site, or on a computer of theirs their
 // own git sign-in; only the merge runs in the queue.
-import type { BackupKind } from '@kuraa-writer/host-kit';
+import type { GitSite } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
 import { deletableOn, deleteMade } from './backupMaking.js';
 import { oddAddress } from './sites.js';
@@ -35,7 +35,7 @@ export interface BackupStore {
 export interface OfferedKind {
   key: string;
   feature: string;
-  kind: BackupKind;
+  kind: GitSite;
 }
 
 /** How one backup stands, as the app shows it. */

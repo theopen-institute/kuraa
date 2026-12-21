@@ -19,8 +19,9 @@ export const POINTS = Object.freeze({
   // naming it given them as before (src/translate/kuraa-host-5.ts). 6.1: `rename`, `remove`, `setHeaders` (0465). 6.2:
   // `readBytes` (0471). 6.3: `NewFile.copiedFrom`, `FileChange.copiedFrom` (0604). 6.4: `otherWorkspaces.ownFiles` (0798).
   // 6.5: a route's reply streamed, its handler giving chunks as it makes them (`streamOf`, 0907). 6.6: whose a device on
-  // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978).
-  'kuraa.host': '6.6', // service point
+  // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
+  // newest at most (`FeatureHistory.log`'s `max`, 1000 K10).
+  'kuraa.host': '6.7', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
@@ -71,7 +72,7 @@ export const POINTS = Object.freeze({
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
   // 1.1: a kind may make a repository for a new workspace (`make`, 0466). 1.2: and delete one it made, by the id the
   // site gave it (`make` → `id`, `delete`, 0544).
-  'kuraa.backup-kinds': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
+  'kuraa.git-sites': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
   // What the hub tells of for the person to hear while Kuraa is not in front (0628): a notice said, a render or run done,
   // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
   'kuraa.notices': '1.0', // contribution point

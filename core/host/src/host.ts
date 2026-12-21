@@ -19,7 +19,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, siteSignIn, tokensAt } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './base/errors.js';
 import { exists, TEMPORARY_NAME, utf8Text, writeAtomic } from './base/files.js';
@@ -710,13 +710,13 @@ export class Host implements HostPorts, HostServed {
       const backups = new Backups({
         // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
         // its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups),
+        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups, () => tokensAt(this)),
         workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
         startSyncing: async () => void (await this.peersForInvites()),
         store: () => this.options.yourBackups?.() ?? null,
         // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;
         // the host keeps them off, so none of theirs is listed); every one this host has, where it serves no one person.
-        kinds: async () => this.features.backupKinds(),
+        kinds: async () => this.features.gitSites(),
         serverDevice: !!this.options.deviceBackups,
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,

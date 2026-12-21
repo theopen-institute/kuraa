@@ -27,7 +27,7 @@ import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
-import { syncGitOf } from '../syncGit.js';
+import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
@@ -774,6 +774,8 @@ export interface BackupCopyOptions {
   backups: { name: string; url: string }[];
   /** The sign-in for an address's site (0285, 0440): the token you gave Kuraa for it, here or on another computer of yours. */
   login?: (url: string) => Promise<Login | null>;
+  /** Where a token for a site is added, said where the site asks for one (syncGit.ts). */
+  tokensAt?: TokensAt;
   /** Environment for git talking to the site: never a prompt (git.ts, NON_INTERACTIVE). */
   env?: Record<string, string>;
   /** What this device is called. */
@@ -820,7 +822,7 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   if (genesis) await identity.setPin(genesis);
   if (o.name) await identity.setDeviceName(o.name);
   await identity.takeRecords(records);
-  const sync = syncGitOf(git, o.login);
+  const sync = syncGitOf(git, o.login, false, o.tokensAt);
   const why: string[] = [];
   for (const b of o.backups) {
     stopIf(o.signal);

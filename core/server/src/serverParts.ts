@@ -5,13 +5,14 @@
 // server's own process: a person's server device (serverDeviceProcess.ts) loads no server part, nor does any other host.
 //
 // A part's context holds nothing of a workspace or a person: its own folder under the server's data, its log, the
-// network as its manifest says, its options (none until 1001 step 4), clocks, and where the server's web side is.
+// network as its manifest says, its options (1001 §4: serverOptions.ts), clocks, and where the server's web side is.
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SPEND, type FeatureSettings } from '@kuraa-writer/feature-kit';
 import { publisherOf, SERVER_REQUEST_KIND, SERVER_WHO, type HostFeature, type ServerContext, type ServerPart, type ServerRequest } from '@kuraa-writer/host-kit';
 import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
 import { placeOf, routeProblem, type ContributedRoute } from './serverWeb.js';
+import { optionsFor } from './serverOptions.js';
 
 /** Components given to a server (1001): host halves, each with its manifest. */
 export interface ServerComponents {
@@ -28,6 +29,7 @@ export interface ServerFeature {
 /** A server part running, with its life (its clocks, and its context refusing once closed), and the routes taken of it. */
 interface Running {
   feature: HostFeature;
+  manifest: ServerFeature['manifest'];
   part: ServerPart;
   life: PartLife;
   routes: ContributedRoute[];
@@ -42,6 +44,13 @@ export interface ServerPartsOptions {
   address: string | null;
   /** Its components on or off by id, as its settings keep them (settings.ts, `components`). */
   on: { [id: string]: boolean };
+  /**
+   * Their options by id as its settings keep them now (settings.ts, `componentOptions`), read each time a part reads
+   * its own, as whoever runs the server may change them meanwhile (1001 §4).
+   */
+  kept?: () => { [id: string]: FeatureSettings };
+  /** Their options given on its command line (the wake relay's --push-key …), by id: they win over those kept. */
+  given?: { [id: string]: FeatureSettings };
   log?: (m: string) => void;
 }
 
@@ -106,8 +115,16 @@ export class ServerParts {
         this.log(`${f.id} given twice: the first used`);
         continue;
       }
+      // Its options (1001 §4): what is set that it does not take said; one it requires that nothing set keeps it from
+      // starting, said with how to set it.
+      const made = this.optionsMade(f.id, m);
+      for (const why of made.left) this.log(`${f.id}: an option left out: ${why}`);
+      if (made.missing.length) {
+        this.log(`${f.id} is on, but does not start until its ${made.missing.length > 1 ? 'options' : 'option'} ${made.missing.join(', ')} ${made.missing.length > 1 ? 'are' : 'is'} set (kuraa server components ${f.id} ${made.missing.map((n) => `${n}=…`).join(' ')})`);
+        continue;
+      }
       const life = partLife(() => SPEND, (line) => this.o.log?.(`${f.id}: ${line}`));
-      const entry: Running = { feature: f, part: {}, life, routes: [], requests: new Map() };
+      const entry: Running = { feature: f, manifest: m, part: {}, life, routes: [], requests: new Map() };
       this.running.set(f.id, entry);
       const kept = serverPartFolder(this.o.data, f.id);
       await mkdir(kept, { recursive: true, mode: 0o700 });
@@ -182,6 +199,17 @@ export class ServerParts {
     return out;
   }
 
+  /** A component's options as its part is given them now, by its manifest's schema (1001 §4). */
+  private optionsMade(id: string, m: ServerFeature['manifest']) {
+    return optionsFor(m.options, this.o.kept?.()[id], this.o.given?.[id]);
+  }
+
+  /** The options of a part running, as it is given them now (1001 §4); null where none of that id runs. */
+  options(id: string): FeatureSettings | null {
+    const r = this.running.get(id);
+    return r && !this.closed ? this.optionsMade(id, r.manifest).options : null;
+  }
+
   /** The request of that kind a part running answers (1001 §3); undefined where none does. */
   request(feature: string, kind: string): ServerRequest | undefined {
     if (this.closed) return undefined;
@@ -201,8 +229,8 @@ export class ServerParts {
       id: f.id,
       log: (message) => this.o.log?.(`${f.id}: ${message}`),
       kept,
-      // Its options (1001 step 4): none yet.
-      options: (): FeatureSettings => ({}),
+      // Its options (1001 §4), as set now: read again as they change.
+      options: (): FeatureSettings => this.optionsMade(f.id, m).options,
       every: (o) => life.sched.every(o),
       fetch: async (input, init) => {
         life.live();

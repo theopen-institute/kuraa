@@ -16,6 +16,7 @@
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { randomBytes } from 'node:crypto';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, statfs } from 'node:fs/promises';
@@ -46,8 +47,8 @@ import { ReportInbox } from './reports.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
-import { SETTING_KEYS, ServerSettingsFile, readServerSettings, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
-import { ServerParts, serverFeatures, type ServerComponents } from './serverParts.js';
+import { SETTING_KEYS, ServerSettingsFile, componentsKept, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { ServerParts, serverFeatures, type ServerComponents, type ServerFeature } from './serverParts.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
@@ -58,7 +59,9 @@ export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_ME
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
-export { ServerParts, type ServerComponents } from './serverParts.js';
+export { ServerParts, type ServerComponents, type ServerFeature } from './serverParts.js';
+export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
+export { optionProblem, optionsFor, optionTyped, type OptionValue } from './serverOptions.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -143,6 +146,11 @@ export interface ServerOptions {
    * `"scope": "server"` have their part for the server made here, where its settings turn them on; no other is used.
    */
   components?: ServerComponents;
+  /**
+   * Its components' options given on its command line, by id (1001 §4: the wake relay's --push-key, --push-key-id,
+   * --push-team, --push-topic, server-push's): they win over those kept with its settings.
+   */
+  componentOptions?: { [id: string]: FeatureSettings };
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
@@ -245,6 +253,17 @@ export function serverKey(data = defaultServerData()): Promise<SecretPair> {
   return keptKey(join(resolve(data), 'signing.json'));
 }
 
+/**
+ * A server's own components (1001): those whose manifest says `"scope": "server"`, Kuraa's own and those given, each with
+ * its manifest; why each other one is not used said in the log.
+ */
+export function serverComponentsOf(given?: ServerComponents, log?: (m: string) => void): ServerFeature[] {
+  return serverFeatures({
+    features: [...standardFeatures, ...nodeFeatures, ...(given?.features ?? [])],
+    manifests: [...standardManifests, ...nodeManifests, ...(given?.manifests ?? [])],
+  }, log);
+}
+
 /** Start a server: a hub of its workspaces as no person, with its own key (0099). */
 export async function startServer(o: ServerOptions = {}): Promise<RunningServer> {
   const data = resolve(o.data ?? defaultServerData());
@@ -316,10 +335,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   if (updatesItself) await setUpdatesItself(true);
   // Its own components (1001): those whose manifest says "scope": "server", Kuraa's own and those given, their parts made
   // below where its settings turn them on; given to no workspace's host, as they have no part there.
-  const forServer = serverFeatures({
-    features: [...standardFeatures, ...nodeFeatures, ...(o.components?.features ?? [])],
-    manifests: [...standardManifests, ...nodeManifests, ...(o.components?.manifests ?? [])],
-  }, o.log);
+  const forServer = serverComponentsOf(o.components, o.log);
   const serverIds = new Set(forServer.map((s) => s.feature.id));
   let hub: RunningHub;
   try {
@@ -403,7 +419,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
   // Its own components (1001): their parts made below, once its people's requests are listened for.
-  const parts = new ServerParts({ data, address: webAt ?? null, on: readServerSettings(data).settings.components ?? {}, ...(o.log ? { log: o.log } : {}) });
+  const parts = new ServerParts({ data, address: webAt ?? null, on: componentsKept(data).on, kept: () => componentsKept(data).options, ...(o.componentOptions ? { given: o.componentOptions } : {}), ...(o.log ? { log: o.log } : {}) });
   const paired = new Paired({
     keepSettings: async (person, workspace) => {
       await settingsKept.keep(person, workspace);

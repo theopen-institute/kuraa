@@ -972,7 +972,11 @@ interface ServerContext {
      */
     readonly kept: string;
     /**
-     * Its options as whoever runs the server set them (1001 §4): none until a manifest may declare them.
+     * Its options as whoever runs the server set them (1001 §4), as its manifest's `options` declares them (a JSON Schema of
+     * an object, each a string, number, integer or boolean): set by `kuraa server components <id> <option>=<value>` and
+     * kept with the server's settings, or given on its command line, their defaults where nothing set them; what does not
+     * fit left out. Read as it works: they may change while it runs. A part one of whose `required` options nothing set is
+     * not made. A secret is the path of a file holding it (`"secret": "file"`), never its value: the part reads the file.
      * @since kuraa.server 1.0
      */
     options(): FeatureSettings;

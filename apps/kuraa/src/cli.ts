@@ -50,6 +50,8 @@
 // server key [--data <folder>]         its key: what workspaces know it by
 // server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0936), sent by people's
 //                                      devices sealed to it: taken while on, kept 30 days; listed, or one read
+// server components [<id> [on | off | default] [<option>=<value>…]] [--data <folder>]   its own components (1001): on or
+//                                      off as it next starts, and their options (a secret: the path of a file holding it)
 // server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
 //                                      else an admin; they hand it workspaces from any computer of theirs, and the
@@ -69,6 +71,7 @@ import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
+import { componentsKept, keepComponent, optionTyped, serverComponentsOf, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
 import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
@@ -96,13 +99,28 @@ export function reportText(r: Report): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** A server's own component as `components` says it (1001): its id, whether it is on and why, what it is, its options. */
+function showComponent(c: ServerFeature, kept: ComponentsKept): void {
+  const id = c.feature.id;
+  const on = kept.on[id] ?? c.manifest.onByDefault ?? false;
+  console.log(`${id}  ${on ? 'on' : 'off'}${kept.on[id] === undefined ? ' (as it comes)' : ''}  ${c.manifest.label ?? ''}${c.manifest.description ? `: ${c.manifest.description}` : ''}`);
+  const set = kept.options[id] ?? {};
+  const required = new Set(c.manifest.options?.required ?? []);
+  for (const [name, p] of Object.entries(c.manifest.options?.properties ?? {})) {
+    const v = set[name];
+    const shown = v !== undefined ? JSON.stringify(v) : p.default !== undefined ? `${JSON.stringify(p.default)} (its default)` : required.has(name) ? '(not set: needed)' : '(not set)';
+    console.log(`    ${name}=${shown}${p.secret ? ' (a file holding a secret)' : ''}${p.description ? `  ${p.description}` : ''}`);
+  }
+  for (const name of Object.keys(set).filter((n) => !(n in (c.manifest.options?.properties ?? {})))) console.log(`    ${name}=${JSON.stringify(set[name])} (not one of its options: left out)`);
+}
+
 function fail(m: string, code = 1): never {
   for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`);
   process.exit(code);
 }
 
 /** Its commands, besides running it (each has a topic in help.ts). */
-export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin', 'reports'];
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin', 'reports', 'components'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -219,6 +237,41 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
           console.log(`${k.id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : '(does not open)'}`);
         }
       }
+      process.exit(0);
+    }
+    // Its own components (1001): listed with their options; one turned on or off, its options set.
+    if (command === 'components') {
+      const own = serverComponentsOf();
+      const [id, ...said] = rest;
+      if (id) {
+        const c = own.find((x) => x.feature.id === id);
+        if (!c) fail(`no component of the server's is ${id} (${name} components lists them)`, 2);
+        const props = c!.manifest.options?.properties ?? {};
+        const change: Parameters<typeof keepComponent>[2] = {};
+        for (const w of said) {
+          if (w === 'on' || w === 'off' || w === 'default') change.on = w === 'default' ? null : w === 'on';
+          else if (/^[a-z][A-Za-z0-9]*=/.test(w)) {
+            const at = w.indexOf('=');
+            const option = w.slice(0, at);
+            const text = w.slice(at + 1);
+            try {
+              (change.options ??= {})[option] = text === '' ? (props[option] ? null : optionTyped(option, undefined, text)) : optionTyped(option, props[option], text);
+            } catch (e) {
+              fail(`${id}: ${(e as Error).message}`, 2);
+            }
+          } else usage(`${name} components ${id} on | off | default | <option>=<value>: not "${w}"`);
+        }
+        if (change.on === undefined && !change.options) {
+          showComponent(c!, componentsKept(data));
+          process.exit(0);
+        }
+        showComponent(c!, await keepComponent(resolve(data), id!, change));
+        say(`${change.on !== undefined ? 'on or off as the server next starts; ' : ''}its part reads its options as it works: some in effect at once, the rest as the server next starts`);
+        process.exit(0);
+      }
+      const kept = componentsKept(resolve(data));
+      if (!own.length) say('it has no components of its own');
+      for (const c of own) showComponent(c, kept);
       process.exit(0);
     }
     // Your servers (0442, 0456): paired with a person, its owner where it has none, else an admin, who then hands it

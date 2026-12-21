@@ -9,6 +9,7 @@
 // A setting saved takes effect as the server next starts (the app offers to restart it, where a service starts it
 // again). One that would stop it starting (accounts with no mail) is refused as it is saved, and said and left out if
 // it is found so as it starts: nothing set from the app keeps the server from starting.
+import { statSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import { join } from 'node:path';
 import * as z from 'zod';
@@ -50,6 +51,12 @@ export interface ServerSettings {
    * which does not set it yet (where it is drawn there is 1001's Not decided).
    */
   components?: { [id: string]: boolean };
+  /**
+   * Its own components' options (1001 §4), by their ids, as whoever runs it set them (`kuraa server components <id>
+   * <option>=<value>`): each checked by its manifest's `options` as its part is given them (serverOptions.ts). A part reads
+   * them as it works, so a change is in effect as it next reads them; what it reads as it starts, as the server next starts.
+   */
+  componentOptions?: { [id: string]: { [option: string]: string | number | boolean } };
 }
 
 export type SettingKey = ServerSettingKey;
@@ -148,6 +155,7 @@ const keptShape = z.object({
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
   components: z.record(z.string().max(100), z.boolean()).optional().catch(undefined),
+  componentOptions: z.record(z.string().max(100), z.record(z.string().max(40), z.union([z.string().max(4096), z.number(), z.boolean()]))).optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');
@@ -173,6 +181,71 @@ export function readServerSettings(data: string): Kept {
     const why = e instanceof z.ZodError ? (e.issues[0] ? `${e.issues[0].path.join('.') || 'settings'}: ${e.issues[0].message}` : 'not settings') : (e as Error).message;
     throw new Error(`The server's settings (${file}) could not be read (${why}). Put it right, or move it away to start with the defaults: nothing was changed.`, { cause: e });
   }
+}
+
+/** Its components as kept (1001): on or off, and their options, by id. */
+export interface ComponentsKept {
+  on: NonNullable<ServerSettings['components']>;
+  options: NonNullable<ServerSettings['componentOptions']>;
+}
+
+/** The settings file as last read for its components, by when it changed: read again only once it has. */
+const componentsRead = new Map<string, { stamp: string; kept: ComponentsKept }>();
+
+/**
+ * Its components as kept now (1001 §4), read again only where the file changed since (a part reads its options as it
+ * works: `kuraa server components` changes them from another process). A file that cannot be read now: as last read.
+ */
+export function componentsKept(data: string): ComponentsKept {
+  const file = fileOf(data);
+  let stamp: string;
+  try {
+    const s = statSync(file);
+    stamp = `${s.mtimeMs} ${s.size} ${s.ino}`;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return componentsRead.get(file)?.kept ?? { on: {}, options: {} };
+    stamp = 'none';
+  }
+  const was = componentsRead.get(file);
+  if (was?.stamp === stamp) return was.kept;
+  try {
+    const s = readServerSettings(data).settings;
+    const kept = { on: s.components ?? {}, options: s.componentOptions ?? {} };
+    componentsRead.set(file, { stamp, kept });
+    return kept;
+  } catch {
+    return was?.kept ?? { on: {}, options: {} };
+  }
+}
+
+/**
+ * A component of its own turned on or off (null: as its manifest says), and its options set (null: unset), kept with its
+ * settings (1001 §4: `kuraa server components`). The rest kept as it is.
+ */
+export async function keepComponent(data: string, id: string, change: { on?: boolean | null; options?: { [option: string]: string | number | boolean | null } }): Promise<ComponentsKept> {
+  const kept = readServerSettings(data);
+  const settings: ServerSettings = { ...kept.settings };
+  if (change.on !== undefined) {
+    const on = { ...settings.components };
+    if (change.on === null) delete on[id];
+    else on[id] = change.on;
+    if (Object.keys(on).length) settings.components = on;
+    else delete settings.components;
+  }
+  if (change.options) {
+    const all = { ...settings.componentOptions };
+    const mine = { ...all[id] };
+    for (const [k, v] of Object.entries(change.options)) {
+      if (v === null) delete mine[k];
+      else mine[k] = v;
+    }
+    if (Object.keys(mine).length) all[id] = mine;
+    else delete all[id];
+    if (Object.keys(all).length) settings.componentOptions = all;
+    else delete settings.componentOptions;
+  }
+  await writePrivate(fileOf(data), `${JSON.stringify({ v: 1, settings, changes: kept.changes } satisfies Kept, null, 1)}\n`);
+  return { on: settings.components ?? {}, options: settings.componentOptions ?? {} };
 }
 
 /** What the server starts with: what is kept, but what cannot be used, said and left out. */

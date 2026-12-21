@@ -243,7 +243,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   askers that do ask differently: the gate `mayChange` with the space and what lies beside, `access().canWrite`
   without, `mayMake` and the room's `Access.mayWrite` not `mayChange` at all. No device is left apart (the others'
   gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
-  not as they save. One `mayChangeHere`, on every local way to a commit.
+  not as they save. One `mayChangeHere`, on every local way to a commit. *Done in part (r1221-may-change-here): the
+  live sessions' `Access.mayWrite`, which edits a device takes from another, left as it is: made `mayChange`, it
+  needs the protocol raise.*
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
   schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.

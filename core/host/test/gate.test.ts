@@ -9,7 +9,7 @@ import { isShownType, TypeRegistry } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
-import { gate, policyWaits, type GateContext } from '../src/peers/gate.js';
+import { gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
@@ -615,5 +615,51 @@ describe('the gate, step 4', () => {
     expect(await refused(await bos([`Kuraa-Workspace: ${elsewhere}`]), null)).toEqual([['notes.md', 'Ada']]);
     // Not asked (no workspace given): as before, his wherever made.
     expect((await gate(r.git, r.base, await bos([`Kuraa-Workspace: ${elsewhere}`]), { ...ctx, workspace: undefined })).refused).toEqual([]);
+  });
+});
+
+// 1000 R1: what the host asks before it commits is what the gate will ask of the commit.
+describe('may this person change this path, asked here (1000 R1)', () => {
+  it('is the gate’s own mayChange where a policy counts, with the space and what lies beside; anything where none does', () => {
+    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] }, { t: 'rule', path: 'chapters/', by: [ada.id] }).policy;
+    const own = (who: { id: string }) => `notes.md.annotations/@${who.id}.jsonld`;
+    // [who, path, space, beside, may]
+    const cases: [string | null, string, string | null, boolean | undefined, boolean][] = [
+      [ada.id, 'notes.md', null, undefined, true],
+      [bo.id, 'notes.md', null, undefined, false],
+      [bo.id, 'free.md', null, undefined, true],
+      [bo.id, 'chapters/one.md', null, undefined, false],
+      [bo.id, 'chapters/', null, undefined, false],
+      [bo.id, '', null, undefined, true],
+      [null, 'notes.md', null, undefined, false],
+      // The format file, its admins' alone (0975).
+      [bo.id, '.kuraa/format.json', null, undefined, false],
+      [ada.id, '.kuraa/format.json', null, undefined, true],
+      // A person's own file beside a document that is there: theirs alone, whatever the rules say (0082).
+      [bo.id, own(bo), null, true, true],
+      [ada.id, own(bo), null, true, false],
+      // Beside no document: judged by the rules, as any other file.
+      [ada.id, own(bo), null, false, true],
+    ];
+    for (const [who, path, space, beside, may] of cases) {
+      expect(mayChangeHere(p, who, path, space, beside), `${who === bo.id ? 'Bo' : who ? 'Ada' : 'no one'}, ${path}`).toBe(may);
+      expect(mayChangeHere(p, who, path, space, beside)).toBe(mayChange(p, who, path, space, beside));
+    }
+    // No policy (a workspace not shared): anyone, anything.
+    const none = evaluate([], { workspace: WS, pin: null, personOf: () => null });
+    expect(none.founded).toBe(false);
+    for (const [who, path, space, beside] of cases) expect(mayChangeHere(none, who, path, space, beside)).toBe(true);
+  });
+
+  it('agrees with the gate on a commit made as it allows and one it refuses', async () => {
+    const r = repo();
+    const p = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
+    for (const [path, may] of [['notes.md', false], ['free.md', true]] as const) {
+      run(r.dir, 'reset', '-q', '--hard', r.base);
+      expect(mayChangeHere(p.policy, bo.id, path)).toBe(may);
+      const bos = await commit(r, path, 'Bo’s.\n', bo.key);
+      const g = await gate(r.git, r.base, bos, { ...p, from: bo.id });
+      expect(g.refused.map((x) => x.path)).toEqual(may ? [] : [path]);
+    }
   });
 });

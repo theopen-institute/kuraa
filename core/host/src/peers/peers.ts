@@ -18,7 +18,7 @@ import type { WakeAddress } from './wake.js';
 import type { SyncHost } from './sync-host.js';
 import { onlyHere } from './onlyHere.js';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
-import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
+import { PROTOCOL, refsSeqNow, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
 import { SPACES } from '../base/spaceRefs.js';
@@ -605,7 +605,9 @@ export class Peers {
     this.announceAt = Date.now() + ms;
     this.announceTimer = setTimeout(() => {
       this.announceTimer = undefined;
-      void Promise.all([this.node.heads(), this.node.dataRefs()]).then(([heads, data]) => this.node.broadcastRefs(heads, data)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
+      // The number on what is said, taken before the refs are read (1000 A6).
+      const refsSeq = refsSeqNow();
+      void Promise.all([this.node.heads(), this.node.dataRefs()]).then(([heads, data]) => this.node.broadcastRefs(heads, data, refsSeq)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
     }, ms);
   }
 

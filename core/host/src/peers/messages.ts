@@ -56,6 +56,7 @@ const hello = z.looseObject({
   rooms: z.number().int().optional(),
   digest: z.string(),
   heads: refs.optional(),
+  refsSeq: z.number().optional(),
   packs: z.number().optional(),
   offers: z.array(z.unknown()).optional(),
   wake: z.unknown().optional(),
@@ -109,7 +110,7 @@ const roomOps = {
 const kinds = {
   hello,
   welcome,
-  refs: z.looseObject({ type: z.literal('refs'), heads: refs.optional(), data: refs.optional(), spaces: refs.optional(), sealed: refs.optional() }),
+  refs: z.looseObject({ type: z.literal('refs'), heads: refs.optional(), data: refs.optional(), spaces: refs.optional(), sealed: refs.optional(), refsSeq: z.number().optional() }),
   records: z.looseObject({ type: z.literal('records'), records: z.array(z.unknown()), unheld: z.array(hexKey).optional() }),
   ops: z.looseObject({ type: z.literal('ops'), ids: z.array(hexKey) }),
   want: z.looseObject({ type: z.literal('want'), have: z.array(z.string()), reply: z.boolean().optional() }),

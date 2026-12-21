@@ -15,7 +15,7 @@ import type { NodeEvents } from './nodeTypes.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
-import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
+import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
 import type { SigningKey } from '../signer.js';
 
@@ -182,7 +182,8 @@ export class Hearing {
     // says (a hello to a device it is paired with).
     // Where it can be woken (0400), kept with the branches it says, from a hello to a device it is paired with (one
     // that says its branches); one that says none is not woken.
-    if (inWorkspace && h.workspace === this.ctx.ws().id && h.heads !== undefined) this.ctx.saying.wakes.heard(link.key, h.wake, readHeads(h.heads) ?? {});
+    // Its branches as it said them last where this hello was made before (1000 A6).
+    if (inWorkspace && h.workspace === this.ctx.ws().id && h.heads !== undefined) this.ctx.saying.wakes.heard(link.key, h.wake, (link.refsOlder(h.refsSeq) ? link.heads : readHeads(h.heads)) ?? {});
     if (inWorkspace && h.workspace === this.ctx.ws().id && h.offers !== undefined) {
       this.ctx.hintsStore.noteOffers(link.key, h.offers);
       // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
@@ -222,10 +223,8 @@ export class Hearing {
       if (h.workspace !== link.hello?.workspace) return link.close();
       const before = JSON.stringify([link.heads, link.spaces]);
       link.hello = h;
-      link.heads = readHeads(h.heads);
-      link.spaces = readHeads(h.spaces);
-      link.data = readData(h.data);
-      link.sealed = readHeads(h.sealed);
+      // Its refs, unless it said newer since this hello was made (1000 A6: a hello made before they moved, come after).
+      link.takeRefs(h);
       if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
@@ -343,10 +342,7 @@ export class Hearing {
     // A device in that did not show it knows the secret (0916): the removal that carried it anew sealed it to no key of
     // its, or has not reached it; handed over its link. Not one joining, welcomed with it.
     if (same && !link.belongs && !(h.link !== undefined && h.signer !== undefined)) this.ctx.handSecret(link);
-    link.heads = readHeads(h.heads);
-    link.spaces = readHeads(h.spaces);
-    link.data = readData(h.data);
-    link.sealed = readHeads(h.sealed);
+    link.takeRefs(h);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.

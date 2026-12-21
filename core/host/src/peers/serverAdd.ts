@@ -183,6 +183,8 @@ export interface ServerSettingsChange {
 export interface ServerWorkspaceShown {
   id: string;
   name: string;
+  /** The workspace's own id (0394), from a server since 0.37: the app names it as it does where it holds it too. */
+  workspace?: string;
   in: boolean;
   out?: string;
   online: number;

@@ -759,9 +759,18 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-actions > span { white-space: normal; }
 /* Restarting, beside its button: the running bar signing out has (0554). */
 .your-server-actions .signing-out-bar { width: 80px; flex: none; }
-.your-server-workspaces { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
-.your-server-workspaces li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
-.your-server-workspaces li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.your-server-facts { display: grid; gap: var(--sp-2); margin: 0; }
+.your-server-facts > div { display: flex; gap: var(--sp-10); }
+.your-server-facts dt { flex: 0 0 8ch; color: var(--muted); }
+.your-server-facts dd { margin: 0; min-width: 0; }
+.your-server-workspaces-head { margin: var(--sp-10) 0 0; font-size: var(--fs-13); font-weight: 600; color: var(--muted); }
+.your-server-workspaces { list-style: none; margin: 0; padding: 0; display: grid; }
+.your-server-workspaces li { display: grid; gap: var(--sp-1); padding: var(--sp-8) 0; border-top: 1px solid var(--border); }
+.your-server-workspaces li > .muted { font-size: var(--fs-13); }
+.your-server-workspace-head { display: flex; align-items: baseline; gap: var(--sp-10); }
+.your-server-workspace-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.your-server-workspace-head > .muted { flex: none; font-size: var(--fs-13); }
+.your-server-workspace-head button.danger { flex: none; color: var(--warn); font-size: var(--fs-12); padding: var(--sp-1) var(--sp-8); }
 .your-server-changes ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
 .server-workspaces { display: grid; gap: var(--sp-6); }
 .server-workspaces ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }

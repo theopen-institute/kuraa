@@ -182,8 +182,9 @@ to its owner and its admins, each in a card of its own:
   server's row in Your servers as *update available*), with **Update…** for its owner, which downloads it, checks it is
   signed with the release key, and restarts the server to it where a service runs it (started by hand, it is ready for
   its next start, and the panel says so); **Restart…** for its owner, where a service runs it, at any time
-  ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and each workspace it holds (devices connected,
-  when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
+  ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and, beneath how many workspaces it holds and
+  the room they take in all, each one, the latest work first, by the name your device knows it by (a server cannot read
+  a sealed workspace's name), with its size, and beneath it the devices connected and when work last came in; or, one it is not in, why: opening, could not open and why, waiting for a member's
   device to let it in, or taken out), with **Let go…** for its owner, as `server remove` there, its copy deleted: the
   server is still one of the workspace's members until the workspace's owner takes it out. A server holds a workspace
   once: a second copy of one it is in, not in itself, it lets go of within the minute

@@ -624,15 +624,21 @@ export const identityStrings = {
     changes: 'Changes',
     changed: (who: string, when: string, which: string[]) => `${when}: ${who} changed ${which.join(', ')}`,
     standing: 'How it stands',
-    running: (release: string | null, since: string, service: boolean) =>
-      `${release ? `Kuraa ${release}` : 'From the repository'}, started ${since}${service ? '' : ' by hand'}`,
+    /** How it stands, as facts with names (2026-12-21: one run-on line was hard to read). */
+    version: 'Version',
+    release: (release: string | null) => (release ? `Kuraa ${release}` : 'From the repository'),
+    started: 'Started',
+    startedWhen: (since: string, service: boolean) => `${since}${service ? '' : ', by hand'}`,
+    diskLabel: 'Disk',
     disk: (free: string, total: string) => `${free} free of ${total}`,
     noWorkspaces: 'It has no workspaces.',
+    /** Its workspaces, under their own heading: how many, and the room they take in all. */
+    heldWorkspaces: (n: number, size: string | null) => `${n} workspace${n === 1 ? '' : 's'}${size ? ` · ${size} in all` : ''}`,
     /** What its size counts (0858): more than the files, by design (0073). */
     sizeAbout: 'All the server keeps of it: every version, and encrypted copies for its members’ devices. Often several times the files’ size.',
     /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */
-    workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
-      [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size ? `${size} with its history` : null].filter(Boolean).join(' · '),
+    workspaceLine: (online: number, devices: number, last: string | null) =>
+      [devices ? `${online} of ${devices} device${devices === 1 ? '' : 's'} connected` : 'No devices yet', last ? `last work ${last}` : null].filter(Boolean).join(' · '),
     /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */
     notIn: (w: { out?: string; opening?: boolean; error?: string }) =>
       w.out ? 'Taken out: its copy goes within the minute' : w.opening ? 'Opening…' : w.error ? `Could not open: ${w.error}` : 'Waiting for a member’s device to let it in',

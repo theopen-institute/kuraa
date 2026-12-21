@@ -191,7 +191,7 @@ export interface YourServerAbout {
   started: number;
   service: boolean;
   disk: { free: number; total: number } | null;
-  workspaces: { id: string; name: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+  workspaces: { id: string; name: string; workspace?: string; in: boolean; out?: string; opening?: boolean; error?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
   /** The latest release, where newer than the one it runs and one it could take (0951); none from a server before. */
   newer?: string | null;
   /** A release put in place and not yet run (0951): it runs once the server restarts. */

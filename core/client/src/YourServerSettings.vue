@@ -186,6 +186,7 @@ function merge(s: YourServerSettings, sent: Form) {
 }
 
 onMounted(async () => {
+  void props.hub.workspaces().then((l) => (mine.value = l?.workspaces ?? []), () => {});
   busy.value = true;
   try {
     const [s, a] = await Promise.all([props.hub.servers.yourServerSettings(props.server.key), props.hub.servers.yourServerAbout(props.server.key)]);
@@ -501,8 +502,21 @@ async function backAfter(before: number | undefined): Promise<YourServerAbout | 
   return null;
 }
 
-async function leave(w: YourServerAbout['workspaces'][number]) {
-  if (!(await askConfirm(T.leaveAsk(w.name, props.server.name), T.leave.replace(/…$/, ''), true))) return;
+type Held = YourServerAbout['workspaces'][number];
+/** This device's workspaces, by which a server's are named: a sealed one's name the server cannot read ("Shared workspace"). */
+const mine = shallowRef<HubWorkspace[]>([]);
+const nameOf = (w: Held) => (w.workspace && mine.value.find((h) => h.workspace === w.workspace)?.name) || w.name;
+/** Those it is in first, the latest work first; then those taken out, opening or waiting. */
+const heldShown = computed(() => [...(about.value?.workspaces ?? [])].sort((a, b) =>
+  Number(b.in) - Number(a.in) || (b.lastBrought ?? 0) - (a.lastBrought ?? 0) || nameOf(a).localeCompare(nameOf(b))));
+/** The room its workspaces take in all, where it says. */
+const heldBytes = computed(() => {
+  const sizes = (about.value?.workspaces ?? []).filter((w) => w.in && w.bytes !== null).map((w) => w.bytes!);
+  return sizes.length ? sizes.reduce((n, b) => n + b, 0) : null;
+});
+
+async function leave(w: Held) {
+  if (!(await askConfirm(T.leaveAsk(nameOf(w), props.server.name), T.leave.replace(/…$/, ''), true))) return;
   void act(async () => {
     await props.hub.servers.yourServerLeave(props.server.key, w.id);
     // Said by its row, gone or taken out, not by a line below them all (0876: said where it happens).
@@ -925,10 +939,12 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <section v-if="about" class="settings-part">
       <fieldset class="pref-group">
         <legend>{{ T.standing }}</legend>
-        <p class="menu-facts" data-testid="your-server-about">
-          {{ T.running(about.release, ago(about.started), about.service) }}
-          <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
-        </p>
+        <!-- Facts with names, not one run-on line (2026-12-21). -->
+        <dl class="your-server-facts" data-testid="your-server-about">
+          <div><dt>{{ T.version }}</dt><dd>{{ T.release(about.release) }}</dd></div>
+          <div><dt>{{ T.started }}</dt><dd>{{ T.startedWhen(ago(about.started), about.service) }}</dd></div>
+          <div v-if="about.disk"><dt>{{ T.diskLabel }}</dt><dd>{{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</dd></div>
+        </dl>
         <!-- A newer release (0951), or one ready for its next start; Update… and Restart… for its owner, where they work. -->
         <p v-if="about.placed" class="menu-facts" data-testid="your-server-placed">
           {{ T.placed(about.placed) }}<template v-if="owner && !about.service"> {{ T.restartByHand }}</template>
@@ -941,13 +957,20 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <button v-if="about.service && !settings?.pending.length" type="button" :disabled="busy" data-testid="your-server-restart-now" @click="restart('standing')">{{ T.restart }}</button>
         </div>
         <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
-        <ul v-else class="your-server-workspaces">
-          <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
-            <span>{{ w.name }}</span>
-            <span class="muted" :title="w.in && w.bytes !== null ? T.sizeAbout : undefined">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.notIn(w) }}</span>
-            <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
-          </li>
-        </ul>
+        <template v-else>
+          <h4 class="your-server-workspaces-head">{{ T.heldWorkspaces(about.workspaces.length, heldBytes !== null ? S.images.bytes(heldBytes) : null) }}</h4>
+          <!-- Each by the name this device knows it by, its size to the right, how it syncs beneath; Let go… small, at its end. -->
+          <ul class="your-server-workspaces">
+            <li v-for="w in heldShown" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
+              <div class="your-server-workspace-head">
+                <span class="your-server-workspace-name">{{ nameOf(w) }}</span>
+                <span v-if="w.in && w.bytes !== null" class="muted" :title="T.sizeAbout">{{ S.images.bytes(w.bytes) }}</span>
+                <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
+              </div>
+              <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null) : T.notIn(w) }}</span>
+            </li>
+          </ul>
+        </template>
         <template v-if="saidIn === 'standing'">
           <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
           <ErrorBanner v-if="error" :error="error" inline />

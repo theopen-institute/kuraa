@@ -1781,10 +1781,15 @@ export class LibgitRepository implements Repository {
     // What it brings checked as what a device's pack brings is (objectCheck.ts, 0804): the refs it set are those it was
     // asked for, each where it was where what they reach is not sound, and the fetch said to have failed.
     const into = refspecs.map((s) => s.slice(s.indexOf(':') + 1).replace(/\*$/, '')).filter(Boolean);
+    const gitDir = await this.gitDir();
+    // A fetch from this remote no longer waited for, its libgit2 call still going (1000 A10): none other started until
+    // it has ended and what it brought is checked, as two would set the same refs, each from a "before" of its own.
+    const going = `${gitDir}\0${remote}`;
+    if (FETCHES_GOING.has(going)) return { ok: false, out: '', said: `A fetch from ${remote} that took too long is still going: fetched again once it has ended.` };
     // The refs it began from noted until the check is done (0809): a host stopped between the fetch setting them and
     // the check leaves the note, and the next fetch from this copy checks from where that one began, not from refs
     // nothing checked.
-    const note = join(await this.gitDir(), 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
+    const note = join(gitDir, 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
     // A note that cannot be read refuses the fetch (0832): checking from the refs as they are would pass refs nothing checked.
     const text = await readIfThere(note);
     let noted: { name: string; oid: string }[] | null = null;
@@ -1800,7 +1805,24 @@ export class LibgitRepository implements Repository {
       await mkdir(dirname(note), { recursive: true });
       await writeAtomic(note, JSON.stringify(before));
     }
-    const r = await this.fetchUnchecked(remote, refspecs, o);
+    const letGo: { still?: Promise<void> } = {};
+    const r = await this.fetchUnchecked(remote, refspecs, o, (still) => (letGo.still = still));
+    if (letGo.still) {
+      // No longer waited for (its time up), its libgit2 call goes on (1000 A10: under Bare nothing can stop it; under
+      // Node, not where it is not looking) and may set the refs yet: the note kept, and what it set checked once it has
+      // ended, from where it began, as a fetch waited for is. Said to have failed meanwhile, as it has for the caller.
+      const ended = letGo.still
+        .then(async () => {
+          if (!into.length) return;
+          const { putBack } = await this.checkFetched(remote, into, before, r);
+          if (putBack) await rm(note, { force: true });
+        })
+        // The note kept where the check could not be made: the next fetch checks from it (0809).
+        .catch(() => undefined)
+        .finally(() => FETCHES_GOING.delete(going));
+      FETCHES_GOING.set(going, ended);
+      return r;
+    }
     if (!into.length) return r;
     const { checked, putBack } = await this.checkFetched(remote, into, before, r);
     // Kept where its refs could not be put back (0832): the next fetch checks from where this one began, not from refs
@@ -1831,7 +1853,8 @@ export class LibgitRepository implements Repository {
     return { checked: { ok: false, out: r.out, said }, putBack };
   }
 
-  private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {
+  /** `letGo`: told of libgit2's call where it is no longer waited for but goes on, with what settles once it has ended. */
+  private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }, letGo?: (still: Promise<void>) => void): Promise<NetworkResult> {
     // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
     // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
     // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
@@ -1845,7 +1868,7 @@ export class LibgitRepository implements Repository {
       // them, FETCH_HEAD not written (two fetches at once would contend for it).
       await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login, o.confined), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true }, ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}) } }, signal);
       return '';
-    });
+    }, letGo);
   }
 
   async push(remote: string, refspecs: string[], o: NetworkOptions = {}): Promise<NetworkResult> {
@@ -1922,7 +1945,7 @@ export class LibgitRepository implements Repository {
    * failed) past `timeoutMs`, or once it has said nothing for `idleMs`. A failure is said, not thrown, as the
    * program's network calls say theirs.
    */
-  private async network(o: NetworkOptions, run: (signal: AbortSignal | undefined, callbacks: RemoteCallbacks) => Promise<string>): Promise<NetworkResult> {
+  private async network(o: NetworkOptions, run: (signal: AbortSignal | undefined, callbacks: RemoteCallbacks) => Promise<string>, letGo?: (still: Promise<void>) => void): Promise<NetworkResult> {
     const stop = new AbortController();
     let idle: ReturnType<typeof setTimeout> | undefined;
     const going = () => {
@@ -1948,9 +1971,16 @@ export class LibgitRepository implements Repository {
     };
     // Where libgit2 does not stop when asked (in a call that does not look), it is no longer waited for.
     const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(stop.signal.reason as Error), { once: true }));
+    let ended = false;
     try {
       // Under Bare, neither (UNDER_BARE): a call too long is no longer waited for, and says nothing as it goes.
-      return { ok: true, out: await Promise.race([run(UNDER_BARE ? undefined : stop.signal, UNDER_BARE ? {} : callbacks), stopped]), said: '' };
+      const going = run(UNDER_BARE ? undefined : stop.signal, UNDER_BARE ? {} : callbacks).finally(() => (ended = true));
+      try {
+        return { ok: true, out: await Promise.race([going, stopped]), said: '' };
+      } finally {
+        // Let go of while it goes on (1000 A10): said, with what settles once it has ended, to whoever must wait for that.
+        if (!ended) letGo?.(going.then(() => undefined, () => undefined));
+      }
     } catch (e) {
       return { ok: false, out: '', said: (e as Error).message ?? String(e) };
     } finally {
@@ -2153,6 +2183,12 @@ function cleanMessage(message: string): string {
  * (bare-abort-controller) is not one napi-rs can wrap ("Object is not wrapped").
  */
 const UNDER_BARE = typeof (globalThis as { Bare?: unknown }).Bare !== 'undefined';
+
+/**
+ * The fetches no longer waited for whose libgit2 call goes on (1000 A10), by git folder and remote: each until it has
+ * ended and what it brought is checked. Of this thread's repositories, which are all a folder's on this thread.
+ */
+const FETCHES_GOING = new Map<string, Promise<void>>();
 
 /** An address as it may be said: no user:password@ in it. */
 const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');

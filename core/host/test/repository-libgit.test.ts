@@ -2,10 +2,11 @@
 // questions asked of both over one history (a merge, a file become a folder, a link, a script, a submodule's
 // entry), and what each writes the same objects, by the same ids. Skipped where libgit2 is not built here
 // (node core/git-native/build/build-es-git.mjs).
-import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
@@ -116,6 +117,56 @@ const fetchHead = (dir: string) => (existsSync(join(dir, '.git', 'FETCH_HEAD')) 
 
 /** What `git status` says of a copy, by the git program, for both to be compared by. */
 const gitStatus = (dir: string) => git(dir, '-c', 'diff.ignoreSubmodules=all', 'status', '--porcelain', '--untracked-files=all');
+
+/**
+ * A git site over http (git's http-backend) serving the bare repositories in `root`, whose answer to a fetch's asking
+ * for a pack waits until it is let go (`release`): a fetch whose libgit2 call goes on after it is no longer waited for.
+ */
+async function heldSite(root: string): Promise<{ url: string; release: () => void; asked: () => number; close: () => Promise<void> }> {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let asked = 0;
+  const server = createServer((req, res) => {
+    const body: Buffer[] = [];
+    req.on('data', (c: Buffer) => body.push(c));
+    req.on('end', () => {
+      void (async () => {
+        const url = new URL(req.url!, 'http://site');
+        if (req.method === 'POST') {
+          asked++;
+          await held;
+        }
+        const sent = Buffer.concat(body);
+        const child = spawn('git', ['http-backend'], {
+          env: {
+            ...process.env, GIT_PROJECT_ROOT: root, GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: url.pathname, QUERY_STRING: url.search.slice(1), REQUEST_METHOD: req.method!,
+            CONTENT_TYPE: req.headers['content-type'] ?? '', CONTENT_LENGTH: String(sent.length), HTTP_CONTENT_ENCODING: req.headers['content-encoding'] ?? '', HTTP_GIT_PROTOCOL: String(req.headers['git-protocol'] ?? ''),
+          },
+        });
+        child.stdin.end(sent);
+        const out: Buffer[] = [];
+        child.stdout.on('data', (c: Buffer) => out.push(c));
+        child.on('close', () => {
+          // A CGI's answer: its headers (a Status among them), a blank line, then the body.
+          const all = Buffer.concat(out);
+          const at = all.indexOf('\r\n\r\n');
+          const headers: Record<string, string> = {};
+          let status = 200;
+          for (const line of all.subarray(0, at).toString('latin1').split('\r\n')) {
+            const colon = line.indexOf(':');
+            const [k, v] = [line.slice(0, colon).trim(), line.slice(colon + 1).trim()];
+            if (k.toLowerCase() === 'status') status = Number.parseInt(v, 10);
+            else headers[k] = v;
+          }
+          res.writeHead(status, headers).end(all.subarray(at + 4));
+        });
+      })();
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address() as { port: number };
+  return { url: `http://127.0.0.1:${port}`, release, asked: () => asked, close: () => new Promise((r) => server.close(() => r())) };
+}
 
 describe.skipIf(!lg)('the repository through libgit2, against the git program', () => {
   it('names the same commits, trees and objects, and the same refs', async () => {
@@ -931,6 +982,48 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect((await n.fetch('copy', spec)).ok).toBe(false);
     expect(git(nd, 'for-each-ref', 'refs/remotes')).toBe(was[1]);
     expect(existsSync(note)).toBe(false);
+  });
+
+  it('keeps a fetch no longer waited for checked once its libgit2 call ends, and starts no other from that remote meanwhile (1000 A10)', async () => {
+    const dir = history();
+    // The site has a commit this copy has not: the fetch asks for a pack, and its answer is held.
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-site-'));
+    dirs.push(root);
+    const bare = join(root, 'notes.git');
+    execFileSync('git', ['clone', '-q', '--bare', dir, bare]);
+    const tree = git(bare, 'rev-parse', 'main^{tree}');
+    const newer = execFileSync('git', ['-C', bare, 'commit-tree', tree, '-p', 'main', '-m', 'Elsewhere'], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'Bo', GIT_AUTHOR_EMAIL: 'bo@example.org', GIT_COMMITTER_NAME: 'Bo', GIT_COMMITTER_EMAIL: 'bo@example.org' } }).trim();
+    git(bare, 'update-ref', 'refs/heads/main', newer);
+    const site = await heldSite(root);
+    try {
+      const n = new LibgitRepository(lg!, dir);
+      opened.push(n);
+      await n.addRemote('site', `${site.url}/notes.git`);
+      const spec = ['+refs/heads/*:refs/remotes/site/*'];
+      const note = join(dir, '.git', 'kuraa', `fetch-checking-${createHash('sha1').update('site\0refs/remotes/site/').digest('hex').slice(0, 16)}.json`);
+      // Its time up while the site holds its answer: said to have failed, and no longer waited for; libgit2's call goes on.
+      const first = await n.fetch('site', spec, { timeoutMs: 1000 });
+      expect(first.ok).toBe(false);
+      expect(first.said).toMatch(/longer than/);
+      await vi.waitFor(() => expect(site.asked()).toBe(1), { timeout: 10_000 });
+      // What it began from still noted (it was taken away at once, and what the call set later went unchecked).
+      expect(existsSync(note)).toBe(true);
+      // No other fetch from that remote meanwhile.
+      const again = await n.fetch('site', spec, { timeoutMs: 1000 });
+      expect(again.ok).toBe(false);
+      expect(again.said).toMatch(/still going/);
+      expect(site.asked()).toBe(1);
+      // The call ends: what it set checked, and the note taken away.
+      site.release();
+      await vi.waitFor(() => expect(existsSync(note)).toBe(false), { timeout: 30_000 });
+      expect(git(dir, 'rev-parse', 'refs/remotes/site/main')).toBe(newer);
+      // And the next fetch goes ahead.
+      const next = await n.fetch('site', spec, { timeoutMs: 30_000 });
+      expect(next.ok, next.said).toBe(true);
+    } finally {
+      site.release();
+      await site.close();
+    }
   });
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {

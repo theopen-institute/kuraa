@@ -155,6 +155,52 @@ describe('the Components folder', () => {
     expect((await call(h, `/w/${ws}/api/features`)).status).toBe(200);
   });
 
+  it('refuses a component whose features no host could take, added or in the folder as it starts: every workspace opens still, and Remove takes it out at once (1000 K2)', async () => {
+    const { h, folder, ws } = await ownHub(['acme-cloud']);
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-components-checked-'));
+    temps.push(base);
+    const pkg = (name: string, host: string, more: Record<string, unknown> = {}) => {
+      const dir = join(base, name);
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: `@acme/${name}`, version: '1.0.0', type: 'module', kuraa: { id: `acme.${name}`, host: './host.mjs', brings: { features: [`acme.${name}`] }, requires: { 'kuraa.host': '6.0' }, ...more } }));
+      writeFileSync(join(dir, 'host.mjs'), `export default ${host};\n`);
+      return dir;
+    };
+    // Two requiring each other's points, and one with a member of the wrong type.
+    const a = pkg('a', "{ id: 'acme.a', workspace: () => ({}) }", { requires: { 'kuraa.host': '6.0', 'acme.b.stuff': '1.0' }, provides: { 'acme.a.things': '1.0' } });
+    const b = pkg('b', "{ id: 'acme.b', workspace: () => ({}) }", { requires: { 'kuraa.host': '6.0', 'acme.a.things': '1.0' }, provides: { 'acme.b.stuff': '1.0' } });
+    const shaped = pkg('shaped', "{ id: 'acme.shaped', format: 'one', workspace: () => ({}) }");
+    expect((await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: a }) })).status).toBe(200);
+    const refused = await call(h, '/hub/api/components', { method: 'POST', body: JSON.stringify({ path: b }) });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toMatch(/require each other, so none of them could ever be on/);
+    expect(existsSync(join(folder, 'acme.b'))).toBe(false);
+    await h.hub.opened();
+    expect((await call(h, `/w/${ws}/api/features`)).status).toBe(200);
+    // Put in the folder by hand, the hub started again: each listed with why, every workspace open with the rest.
+    await h.close();
+    running.splice(0);
+    cpSync(b, join(folder, 'acme.b'), { recursive: true });
+    cpSync(shaped, join(folder, 'acme.shaped'), { recursive: true });
+    const app = dirname(folder);
+    const again = await startHub({
+      defaultRoot: join(dirname(app), 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      componentsDir: folder, hosts: { timings: FAST, features: [] },
+    });
+    running.push(again);
+    const v = await view(again);
+    expect(v.components.find((c) => c.id === 'acme.b')?.problem).toMatch(/acme\.(a|b) requires acme\.(a|b) requires acme\.(a|b)/);
+    expect(v.components.find((c) => c.id === 'acme.shaped')?.problem).toMatch(/the feature "acme\.shaped": the format of what it keeps/);
+    await again.hub.opened();
+    const features = await call(again, `/w/${ws}/api/features`);
+    expect(features.status).toBe(200);
+    expect(((await features.json()) as { features: { id: string }[] }).features.map((f) => f.id).sort()).toEqual(['acme.a', 'acme.cloud']);
+    // Removed: it brought nothing, so it is gone at once, nothing to restart for.
+    const removed = (await (await call(again, '/hub/api/components/acme.shaped', { method: 'DELETE' })).json()) as View;
+    expect(removed.components.map((c) => c.id)).not.toContain('acme.shaped');
+    expect(existsSync(join(folder, 'acme.shaped'))).toBe(false);
+  });
+
   it('loads a component an author is making again as its build changes, every workspace with it (step 11)', async () => {
     const base = mkdtempSync(join(tmpdir(), 'kuraa-components-dev-'));
     temps.push(base);

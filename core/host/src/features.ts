@@ -41,7 +41,7 @@ import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
-import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
+import { checkFeatures, isCorePoint, knownFeatures, type KnownFeature } from './feature-shape.js';
 import { nameMatches } from './feature-paths.js';
 import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
@@ -146,14 +146,6 @@ export interface FeaturePort {
   /** Told when one of a feature's credentials changes here. Returns how to stop. */
   onCredentialsChange?(feature: string, fn: () => void): () => void;
 }
-
-/**
- * The core's points, its shell's (0417 §1: `shell.surfaces`), the ⋯ menu's foot and the views of shown files' (offered
- * under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403): checked as
- * a component loads, and on the page. The editor's own (`editor.plugins`, `editor.embed`, …) are its component's (0423
- * step 4), a feature's points as any other's.
- */
-const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
 export { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON };

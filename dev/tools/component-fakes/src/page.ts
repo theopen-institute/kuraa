@@ -3,7 +3,7 @@
 // as the host checks them), any `may` refused on request, and services given or absent (the editor's: fakeFormats,
 // fakeBlocks, fakeCode, services.ts). Started with `start(page)`, its contributions read with `contributionsOf`.
 import { isBytes, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, SPEND, type Budget, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
-import { KURAA_SYNC_STATE, type SyncState, type SyncStateService } from '@kuraa-writer/page-kit';
+import { checkedPagePart, KURAA_SYNC_STATE, type SyncState, type SyncStateService } from '@kuraa-writer/page-kit';
 import { callRoute, type PartRoute } from '@kuraa-writer/host-kit';
 import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/page-kit';
 import type { DialogOptions, DocumentFiles, EditorCommand, Elsewhere, FileDrag, FileDropTarget, FileMark, ImageToAdd, Moment, NavigationFile, OpenIn, Page, PageContext, PagePart, PaletteCommand, Platform, PopoverOptions, ProviderSlot, SettingsPlace, ShellProviders, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from '@kuraa-writer/page-kit';
@@ -462,8 +462,13 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
     },
     // Its services read as the page reads them (1000 K1): only those under its own id, an object, in the major its manifest
     // provides; any other is refused here, where the page says it in the console and leaves it out.
+    // What it gives held to what the page kit says, as the page holds it (1000 K2): a part that could not start there, or
+    // an entry the page leaves out, refused here.
     start(page: Page) {
-      part = page.page(ctx) ?? {};
+      const checked = checkedPagePart(page.page(ctx));
+      if ('problem' in checked) throw new Error(`[kuraa] the feature ${page.id} could not start: ${checked.problem}`);
+      if (checked.leftOut.length) throw new Error(`[kuraa] the feature ${page.id}: ${checked.leftOut.join('; ')} (the page leaves it out)`);
+      part = checked.part;
       const provides = o.status?.points?.provides;
       for (const x of offersOf(part.services)) {
         const problem = serviceMajorProblem(x.point, provides?.[x.point.id]);

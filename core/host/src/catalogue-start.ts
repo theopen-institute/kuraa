@@ -5,6 +5,7 @@
 // host that stops within its first minute with it, not closed as it should be, marks it bad as it next starts (§4).
 import valid from 'semver/functions/valid.js';
 import { beginTrial, chosenFetched, endTrial, markBad, markPassed, passedVersions, trialsLeft } from './catalogue-fetched.js';
+import { providedOf } from './catalogue.js';
 import { storedCatalogue, type CatalogueOptions } from './catalogue-store.js';
 import { loadComponents, loadedIds, withLoaded, type ComponentOptions } from './component-packages.js';
 import { hostHalfRuntime } from './host-halves.js';
@@ -48,6 +49,28 @@ export function without<T extends ComponentOptions>(o: T, id: string): T {
   };
 }
 
+/** The lists of a host's options a component's parts are in, each in the order its parts are listed. */
+const LISTS = ['features', 'manifests', 'themes', 'styles', 'languages', 'exportStyles', 'clients', 'types', 'formatServices', 'components'] as const;
+
+/**
+ * `next` (`rest` with a component's fetched version loaded after it) with what it brought at the place the carried
+ * copy's had in `before` (1000 K10): the order Settings' sections, the menus, the editor's plugins and a slot's first
+ * provider follow (own-components' order.ts), the same on every device, whichever version each runs.
+ */
+export function inPlace<T extends ComponentOptions>(before: T, rest: T, next: T): T {
+  const out = { ...next } as Record<string, unknown>;
+  for (const key of LISTS) {
+    const was = before[key] as readonly unknown[] | undefined;
+    const kept = (rest[key] ?? []) as readonly unknown[];
+    const now = next[key] as readonly unknown[] | undefined;
+    if (!was || !now || now.length <= kept.length) continue;
+    // Where the first of the carried copy's was: as many kept before it as stood before it.
+    const at = was.findIndex((x) => !kept.includes(x));
+    if (at >= 0) out[key] = [...now.slice(0, at), ...now.slice(kept.length), ...now.slice(at, kept.length)];
+  }
+  return out as T;
+}
+
 /** What starting with the catalogue's versions did: each replaced, and the versions put on trial by this start. */
 export interface FromCatalogue<T> {
   hosts: T;
@@ -68,7 +91,7 @@ export async function withCatalogueComponents<T extends ComponentOptions>(o: T, 
   }
   const read = await storedCatalogue(componentsDir, c);
   const carried = carriedOf(o);
-  const chosen = await chosenFetched(componentsDir, read?.catalogue ?? null, carried, hostHalfRuntime());
+  const chosen = await chosenFetched(componentsDir, read?.catalogue ?? null, carried, hostHalfRuntime(), undefined, providedOf(o.manifests));
   let hosts = o;
   for (const [id, { version, dir }] of chosen) {
     const rest = without(hosts, id);
@@ -83,7 +106,7 @@ export async function withCatalogueComponents<T extends ComponentOptions>(o: T, 
     // Known as Kuraa's own, as the carried copy was: by its manifest, with its version; not among the components added.
     loaded.manifests = loaded.manifests.map((m) => ((m as Brought).id === id ? { ...m, version } : m));
     loaded.components = [];
-    hosts = withLoaded(rest, loaded);
+    hosts = inPlace(hosts, rest, withLoaded(rest, loaded));
     replaced.set(id, { version, carried: carried.get(id)! });
     log(`the component ${id} runs in version ${version}, from the catalogue (carried: ${carried.get(id)})`);
   }

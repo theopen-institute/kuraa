@@ -19,6 +19,8 @@ export interface CommitInfo {
    * not kept (0072: made by someone who may not change the file; in its history only).
    */
   kind: 'autosave' | 'merge' | 'commit' | 'not-kept';
+  /** The parts of the document an autosave changed, as its message names them, read by the host that wrote it (1000 K10). */
+  parts?: string[];
 }
 
 /** A commit's hash, as a path takes it. */

@@ -292,6 +292,19 @@ describe('features in the client', () => {
     // A required feature the host does not list (not loaded) keeps it out of use too.
     expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], contexts)).toEqual([]);
   });
+  it('say a point nothing here provides by the point, not as an empty name (1000 K10)', () => {
+    // The host says a point no component provides as a feature that is never on (''): the voice needs read-aloud's
+    // voices 1.2, and this Read aloud has 1.1; a point of a component not here by its name.
+    const all: FeatureStatus[] = [
+      { ...status('read-aloud', true), label: 'Read aloud', points: { requires: {}, uses: {}, provides: { 'read-aloud.voices': '1.1' }, may: [] } },
+      { ...status('voice', false), requires: ['', ''], points: { requires: { 'read-aloud.voices': '1.2', 'acme.tts.engines': '1.0', 'kuraa.page': '6.0' }, uses: {}, provides: {}, may: [] } },
+    ];
+    const r = featureRelations(all, {}).get('voice')!;
+    expect(r).toMatchObject({ needs: [], waitingFor: [], unprovided: ['Read aloud’s voices 1.2', 'acme.tts.engines 1.0'] });
+    // One served by a component here is not said.
+    const served = [{ ...all[0]!, points: { requires: {}, uses: {}, provides: { 'read-aloud.voices': '1.3' }, may: [] } }, all[1]!];
+    expect(featureRelations(served, {}).get('voice')!.unprovided).toEqual(['acme.tts.engines 1.0']);
+  });
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
     const ROWS = contributionPoint<{ badge(path: string): string }>('rows.badges', 1);
@@ -330,7 +343,7 @@ describe('features in the client', () => {
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
     for (const f of [nest, old]) f.start(contexts.of(f, all.find((s) => s.id === f.id)!).ctx);
     const r = featureRelations(all, { files, nest, old });
-    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [] });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [], unprovided: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
     expect(r.get('old')!.addsTo).toEqual(['Nesting']);
     expect(r.get('old')!.passedOver).toEqual([

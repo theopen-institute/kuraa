@@ -10,7 +10,8 @@ import { ed25519 } from '@noble/curves/ed25519.js';
 import compare from 'semver/functions/compare.js';
 import valid from 'semver/functions/valid.js';
 import { z } from 'zod';
-import type { PointsServed } from '@kuraa-writer/feature-kit';
+import { serves, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { isCorePoint } from './feature-shape.js';
 import { CORE_POINTS, manifestProblem, type Runtime } from './manifest-schema.js';
 
 /** The form of the file this code reads. A catalogue of a newer form is a newer Kuraa's: refused, saying so. */
@@ -146,10 +147,51 @@ export function versionProblem(v: CatalogueVersion, runtime: Runtime, points: Po
   return null;
 }
 
+/**
+ * The points each component here provides (its manifest's `provides`), by its id: the set a version is chosen over
+ * (1000 K10), each component's the one it runs.
+ */
+export type Provided = ReadonlyMap<string, { readonly [point: string]: string }>;
+
+const objectOf = (v: unknown): { [k: string]: unknown } => (v && typeof v === 'object' && !Array.isArray(v) ? (v as { [k: string]: unknown }) : {});
+
+/** The points the components of these manifests provide, by id (`Provided`). */
+export function providedOf(manifests: readonly unknown[] = []): Map<string, { [point: string]: string }> {
+  const out = new Map<string, { [point: string]: string }>();
+  for (const m of manifests) {
+    const { id, provides } = objectOf(m);
+    if (typeof id === 'string') out.set(id, Object.fromEntries(Object.entries(objectOf(provides)).filter((e): e is [string, string] => typeof e[1] === 'string')));
+  }
+  return out;
+}
+
+/**
+ * Why a version of the component `id` may not run among the rest of the set (1000 K10), or null where it may: each
+ * point of another component's it requires provided there at its major and a minor no older (its own count too), as one
+ * needing a newer `kuraa.host` is refused; and each point the one here provides still provided at that major, as a
+ * component's point never takes a new major (1000, Not decided 4).
+ */
+export function setProblem(v: CatalogueVersion, id: string, set: Provided, points: PointsServed = CORE_POINTS): string | null {
+  const m = objectOf(v.manifest);
+  const own = objectOf(m.provides);
+  for (const [point, asked] of Object.entries(objectOf(m.requires))) {
+    if (typeof asked !== 'string' || isCorePoint(point, points)) continue;
+    const by = typeof own[point] === 'string' ? [own[point]] : [...set].filter(([other]) => other !== id).flatMap(([, p]) => (typeof p[point] === 'string' ? [p[point]] : []));
+    if (!by.some((o) => serves(o as PointVersion, asked))) return `it needs ${point} ${asked}, which nothing here provides${by.length ? ` (here: ${by.join(', ')})` : ''}`;
+  }
+  for (const [point, had] of Object.entries(set.get(id) ?? {})) {
+    const now = own[point];
+    if (typeof now !== 'string' || !serves(now as PointVersion, had)) return `it no longer provides ${point} ${had}, as the one here does`;
+  }
+  return null;
+}
+
 /** What a host has of a component already: the version it carries, and the versions that failed their trial here. */
 export interface Have {
   carried?: string | null;
   bad?: ReadonlySet<string>;
+  /** The set it is chosen over (1000 K10): what each component here provides, this one's the one it runs now. */
+  set?: Provided;
 }
 
 /**
@@ -159,7 +201,7 @@ export interface Have {
  */
 export function chooseVersion(c: CatalogueComponent, runtime: Runtime, have: Have = {}, points: PointsServed = CORE_POINTS): CatalogueVersion | null {
   const runnable = c.versions
-    .filter((v) => !have.bad?.has(v.version) && versionProblem(v, runtime, points) === null)
+    .filter((v) => !have.bad?.has(v.version) && versionProblem(v, runtime, points) === null && (!have.set || setProblem(v, c.id, have.set, points) === null))
     .sort((a, b) => compare(b.version, a.version));
   const best = runnable[0];
   if (!best) return null;
@@ -168,22 +210,53 @@ export function chooseVersion(c: CatalogueComponent, runtime: Runtime, have: Hav
 }
 
 /**
+ * The versions to run of the components here (§4) chosen over the set (1000 K10): each with what the others would
+ * provide, those chosen among them, so that one needing a point a newer version of another brings is chosen with that
+ * one, and not where it is not. `have`: what the host has of each (`set` left to this); the components it has none of
+ * passed over.
+ */
+export function chooseVersions(components: readonly CatalogueComponent[], runtime: Runtime, have: (id: string) => Have | null, set: Provided, points: PointsServed = CORE_POINTS): Map<string, CatalogueVersion> {
+  const chosen = new Map<string, CatalogueVersion>();
+  // Again while a choice changes what the set provides, at most once for each component.
+  for (let round = 0; round <= components.length; round++) {
+    const now: Provided = new Map([...set].map(([id, p]) => [id, chosen.has(id) ? providedOf([chosen.get(id)!.manifest]).get(id) ?? {} : p]));
+    let changed = false;
+    for (const c of components) {
+      const h = have(c.id);
+      if (!h) continue;
+      const best = chooseVersion(c, runtime, { ...h, set: new Map([...now].map(([id, p]) => [id, id === c.id ? set.get(id) ?? {} : p])) }, points);
+      if (best?.version === chosen.get(c.id)?.version) continue;
+      changed = true;
+      if (best) chosen.set(c.id, best);
+      else chosen.delete(c.id);
+    }
+    if (!changed) break;
+  }
+  return chosen;
+}
+
+/**
  * Each component here (`here`: its id and the version this host has of it, carried or added) with a newer version in the
  * catalogue (0944 §4, for Settings): the one this host would run, or, where it may run none, the newest listed and why
- * not. Components the host has none of are not said.
+ * not. Components the host has none of are not said. Chosen over the set (`set`, 1000 K10) where it is given.
  */
-export function offeredFor(catalogue: Catalogue, here: ReadonlyMap<string, string>, runtime: Runtime, points: PointsServed = CORE_POINTS): { [id: string]: { version: string; problem?: string } } {
+export function offeredFor(catalogue: Catalogue, here: ReadonlyMap<string, string>, runtime: Runtime, points: PointsServed = CORE_POINTS, set?: Provided): { [id: string]: { version: string; problem?: string } } {
   const out: { [id: string]: { version: string; problem?: string } } = {};
+  const known = (id: string) => {
+    const have = here.get(id);
+    return have && valid(have) ? have : null;
+  };
+  const chosen = chooseVersions(catalogue.components, runtime, (id) => (known(id) ? { carried: known(id) } : null), set ?? new Map(), points);
   for (const c of catalogue.components) {
-    const have = here.get(c.id);
-    if (!have || !valid(have)) continue;
-    const best = chooseVersion(c, runtime, { carried: have }, points);
+    const have = known(c.id);
+    if (!have) continue;
+    const best = chosen.get(c.id);
     if (best) {
       out[c.id] = { version: best.version };
       continue;
     }
     const newest = c.versions.filter((v) => !v.withdrawn && compare(v.version, have) > 0).sort((a, b) => compare(b.version, a.version))[0];
-    if (newest) out[c.id] = { version: newest.version, problem: versionProblem(newest, runtime, points) ?? 'it may not run here' };
+    if (newest) out[c.id] = { version: newest.version, problem: versionProblem(newest, runtime, points) ?? (set ? setProblem(newest, c.id, set, points) : null) ?? 'it may not run here' };
   }
   return out;
 }

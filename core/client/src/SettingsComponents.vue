@@ -352,7 +352,7 @@ const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
  */
 function needsAttention(x: FeatureRow): boolean {
   const rel = props.featureRelations.get(x.id);
-  return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
+  return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (wanted(x) && !!rel?.unprovided.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
 }
 /** What a feature waits for (0146), said only with a workspace open (0874): with none, its row and page say what it needs. */
 const waitingFor = (x: FeatureRow): string[] => (props.workspaceName ? props.featureRelations.get(x.id)?.waitingFor ?? [] : []);
@@ -665,6 +665,7 @@ const featurePage = computed(() => {
   if (builtOnBy.length) relations.push({ text: S.components.builtOnBy(builtOnBy), testid: `feature-built-on-${x.id}` });
   const problems: PageLine[] = [];
   if (waits.length) problems.push({ text: S.components.waitsFor(waits), testid: `feature-needs-${x.id}` });
+  if (rel?.unprovided.length) problems.push({ text: S.components.unprovided(rel.unprovided), testid: `feature-unprovided-${x.id}` });
   if (rel && rel.otherVersion !== null) problems.push({ text: S.components.otherVersion(rel.otherVersion, POINTS['kuraa.page']), testid: `feature-other-version-${x.id}` });
   for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
   if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
@@ -811,6 +812,7 @@ watch(shownPage, (p) => {
                           <!-- What keeps it from working, in its row (0146). -->
                           <template v-if="featureRelations.get(x.id)">
                             <span v-if="waitingFor(x).length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(waitingFor(x)) }}</span>
+                            <span v-if="featureRelations.get(x.id)!.unprovided.length" class="component-about component-unavailable" :data-testid="`feature-unprovided-${x.id}`">{{ S.components.unprovided(featureRelations.get(x.id)!.unprovided) }}</span>
                             <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, POINTS['kuraa.page']) }}</span>
                             <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                           </template>

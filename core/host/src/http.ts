@@ -24,7 +24,7 @@ import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { MERGE_AUTHOR } from './merging.js';
-import { VERSION_OF_TRAILER } from './messages.js';
+import { VERSION_OF_TRAILER, partsSaid } from './messages.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personChanged, settingsKeyAnew } from './person-acts.js';
@@ -595,7 +595,7 @@ const historyRoutes: Route[] = [
       const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
       // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
       const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: at, kind };
+      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: at, kind, ...(kind === 'autosave' ? { parts: partsSaid(subject) } : {}) };
     };
     const commits = log.map((c) => info(c, c.path));
     // Named versions made after the autosave took every edit (0922): empty commits, which the file's log leaves out,

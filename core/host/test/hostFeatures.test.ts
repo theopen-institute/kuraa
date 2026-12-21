@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineRoute, SPEND, type Budget } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
+import { callRoute, COMPILE_FOLDER, contribute, defineHost, FOLDER_TEXT, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
 
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';
@@ -126,6 +126,24 @@ describe('the workspace’s slots (0417 §7)', () => {
     expect(commits.at(-1)).toBe('Choose Kuraa’s own for compiling folders');
     await expect(host.setSlot('navigation', 'acme', ADA)).rejects.toThrow(/not one of a workspace's slots/);
     await expect(host.setSlot('search', '../x', ADA)).rejects.toThrow(/not a feature's id/);
+  });
+
+  it('a folder’s text: one choice for both halves, so the host asks the one the page does (1000 K10)', async () => {
+    // "page" fills the page's half only (its manifest names shell.folder-text), listed first; "both" fills the host's
+    // too. The page uses the first of those naming either half: so does the host, and "page" says no host half.
+    const page = defineHost({ id: 'page', workspace: () => ({}) });
+    const both = defineHost({ id: 'both', workspace: () => ({ contributes: [contribute(FOLDER_TEXT, { of: (_f, names) => (names.includes('index.md') ? 'index.md' : null) })] }) });
+    const { host, say } = setUp([page, both], [
+      manifestOf('page', { requires: { 'shell.folder-text': '1.0' }, onByDefault: true }),
+      manifestOf('both', { requires: { 'shell.folder-text': '1.0' }, uses: { 'kuraa.folder-text': '1.0' }, onByDefault: true }),
+    ]);
+    await say({});
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBeNull();
+    await say({ $slots: { folderText: 'both' } });
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
+    // The page's own off: the first naming either half, "both".
+    await say({ page: { on: false } });
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
   });
 });
 
@@ -259,6 +277,37 @@ describe('the host’s features', () => {
     await host.emit('commit', payload);
     expect(seen).toEqual([['b.md', 'a.md'], ['b.md', 'a.md']]);
     expect(payload.paths).toEqual(['b.md', 'a.md']);
+  });
+
+  it('tell each feature without waiting for the one before, each its own handlers in turn (1000 K10)', async () => {
+    const heard: string[] = [];
+    let letGo: () => void = () => undefined;
+    const hanging = defineHost({
+      id: 'hanging',
+      workspace: (ctx) => {
+        ctx.on('commit', () => new Promise<void>((r) => (letGo = r)).then(() => void heard.push('hanging')));
+        ctx.on('commit', () => void heard.push('hanging, second'));
+        return {};
+      },
+    });
+    const after = defineHost({ id: 'after', workspace: (ctx) => (ctx.on('commit', () => void heard.push('after')), {}) });
+    const { host, say } = setUp([hanging, after]);
+    await say({});
+    const told = host.emit('commit', { commit: 'c', paths: [] });
+    // The one listed after hears it while the first is still at it.
+    await vi.waitFor(() => expect(heard).toEqual(['after']));
+    letGo();
+    await told;
+    expect(heard).toEqual(['after', 'hanging', 'hanging, second']);
+  });
+
+  it('close the features the last opened first, so one is closed before what it uses (1000 K10)', async () => {
+    const closed: string[] = [];
+    const closing = (id: string) => defineHost({ id, workspace: () => ({ close: () => void closed.push(id) }) });
+    const { host, say } = setUp([closing('provider'), closing('user'), closing('last')]);
+    await say({});
+    await host.close();
+    expect(closed).toEqual(['last', 'user', 'provider']);
   });
 
   it('never wait on a feature that does not finish closing, and never open one again while it is still closing', async () => {

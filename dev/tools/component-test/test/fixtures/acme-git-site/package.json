@@ -15,7 +15,7 @@
       "kuraa.host.credentials": "1.0"
     },
     "uses": {
-      "kuraa.backup-kinds": "1.0"
+      "kuraa.git-sites": "1.0"
     }
   },
   "peerDependencies": {

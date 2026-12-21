@@ -15,7 +15,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
 import type { CatalogueStanding, ComponentUpdate } from '@kuraa-writer/core-routes';
-import { offeredFor } from './catalogue.js';
+import { offeredFor, providedOf } from './catalogue.js';
 import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld, type CatalogueOptions } from './catalogue-store.js';
 import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from './catalogue-fetched.js';
 import { carriedOf } from './catalogue-start.js';
@@ -53,6 +53,8 @@ export interface HubComponentsPort {
   log(m: string): void;
   /** The sign-in Kuraa keeps for a repository's site (0925 §4), else none. */
   signIn?(url: string): Promise<Login | null>;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
 }
 
 /** What a component is added from (0925), as it was asked for, checked. */
@@ -165,7 +167,7 @@ export class HubComponents {
           await cp(from.path, at, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
           source = { kind: 'folder', path: from.path };
         } else if (from.kind === 'git') {
-          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn);
+          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
           at = await writeCommit(r.repo, r.commit, from.folder, join(staging, 'c'));
           source = { kind: 'git', url: r.url, branch: r.branch, ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
         } else {
@@ -343,7 +345,8 @@ export class HubComponents {
     if (!read || read.expired) return;
     const inUse = carriedOf(this.p.o.hosts ?? {});
     this.ownPutOff = false;
-    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node')) {
+    const set = providedOf(this.p.o.hosts?.manifests);
+    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node', undefined, set)) {
       // Each on its own only while the budget allows (0389): the rest once it does again; asked for, regardless.
       if (!asked && this.putOff()) {
         this.ownPutOff = true;
@@ -358,7 +361,7 @@ export class HubComponents {
         this.p.log(`components: could not fetch ${id} ${version.version}: ${(e as Error).message}`);
       }
     }
-    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node'))].map(([id, v]) => [id, v.version]));
+    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node', undefined, set))].map(([id, v]) => [id, v.version]));
     const keep = new Map<string, string[]>([...(this.p.o.fromCatalogue ?? [])].map(([id, r]) => [id, [r.version]]));
     for (const [id, v] of this.ready) keep.set(id, [...(keep.get(id) ?? []), v]);
     await pruneFetched(dir, keep);
@@ -385,7 +388,7 @@ export class HubComponents {
       fetched,
       expired: read?.expired ?? false,
       problem,
-      offered: read ? offeredFor(read.catalogue, here, 'node') : {},
+      offered: read ? offeredFor(read.catalogue, here, 'node', undefined, providedOf(this.p.o.hosts?.manifests)) : {},
       inUse: Object.fromEntries(this.p.o.fromCatalogue ?? []),
       ready: Object.fromEntries(this.ready),
       unfetched: Object.fromEntries(this.fetchProblems),
@@ -423,7 +426,7 @@ export class HubComponents {
   /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
   private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
     try {
-      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
       if (r.commit === s.commit) return null;
       const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
       if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
@@ -456,7 +459,7 @@ export class HubComponents {
       let at: string;
       let commit: string;
       try {
-        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
         if (r.commit === s.commit) throw new HttpError(409, `${c.label} is up to date with ${s.branch}`);
         commit = r.commit;
         at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));

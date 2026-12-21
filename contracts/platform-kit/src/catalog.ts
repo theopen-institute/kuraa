@@ -59,7 +59,10 @@ export type PlatformSide = 'page' | 'host';
 export interface PlatformServiceInfo {
   /** Where it may be given. */
   readonly sides: readonly PlatformSide[];
-  /** Whether a page that is not the app's own (a joined host's, 0127) may ask it; else only the app's own hub's pages. */
+  /**
+   * Whether a page that is not the app's own (a joined host's, 0127) may ask it; else only the app's own hub's pages:
+   * the one rule the app tells its pages by (`forPage`, 1000 K10), as its shell answers them.
+   */
   readonly anyPage: boolean;
   /** What it is, for people: "Needs the system's voices, which this app does not offer." */
   readonly label: string;
@@ -72,10 +75,13 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   share: { sides: ['page'], anyPage: true, label: "the system's sharing" },
   open: { sides: ['page'], anyPage: true, label: 'opening in other apps' },
   menuBar: { sides: ['page'], anyPage: true, label: "the app's menu bar" },
-  pick: { sides: ['page'], anyPage: true, label: 'choosing files' },
+  // A folder by its path (the shell's choose_folder): for the host on this computer, so its own pages alone.
+  pick: { sides: ['page'], anyPage: false, label: 'choosing files' },
   popupMenus: { sides: ['page'], anyPage: true, label: "the system's menus" },
   haptics: { sides: ['page'], anyPage: true, label: 'touch feedback' },
-  device: { sides: ['page', 'host'], anyPage: true, label: "the device's power and network" },
+  // The page's alone (1000 K10): the host is told the device's facts as they change by the app's own line to it
+  // (DeviceBudget.setFacts), never through its platform, which has no way to hear them.
+  device: { sides: ['page'], anyPage: true, label: "the device's power and network" },
   notify: { sides: ['page', 'host'], anyPage: false, label: "the system's notifications" },
   links: { sides: ['page'], anyPage: false, label: 'links from other apps' },
   searchIndex: { sides: ['host'], anyPage: false, label: "the system's search" },
@@ -109,6 +115,14 @@ export function reportFor(side: PlatformSide, report: PlatformReport | undefined
     if (version && isPlatformService(name) && PLATFORM_SERVICES[name].sides.includes(side)) out[name] = version;
   }
   return out;
+}
+
+/**
+ * Of an app's report, what one of its pages is told (1000 K10): all of it on the app's own pages; on another's (a joined
+ * host's, 0127), only the services any page may ask (`anyPage`). Versions as the app said them.
+ */
+export function forPage(report: PlatformReport | undefined, own: boolean): PlatformReport {
+  return Object.fromEntries(Object.entries(report ?? {}).filter(([name]) => own || (isPlatformService(name) && PLATFORM_SERVICES[name].anyPage)));
 }
 
 /** Whether a name is one of the contract's services. */

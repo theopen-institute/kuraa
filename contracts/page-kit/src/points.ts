@@ -102,8 +102,9 @@ export const POINTS = Object.freeze({
   'shell.theme-editor': '1.3', // contribution point
   // The core's services to page halves (`ctx.host`, CoreHost): documents, renders, tools, a document's code, publications.
   // kuraa.code 1.1: a document's runner, the room's (`runner`, 0423 step 2). kuraa.renders 1.1: your name in the files
-  // you export, shown and changed where you export (`nameInFiles`, 0484).
-  'kuraa.documents': '1.0', // service point
+  // you export, shown and changed where you export (`nameInFiles`, 0484). kuraa.documents 1.1: the parts a save
+  // changed, a field (`DocumentVersion.parts`, 1000 K10), not read from its message by pattern.
+  'kuraa.documents': '1.1', // service point
   'kuraa.renders': '1.1', // service point
   'kuraa.tools': '1.0', // service point
   // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842).
@@ -127,7 +128,7 @@ export const POINTS = Object.freeze({
   // (`edit`). 1.2 (0510): the languages the renderers draw (`languages`).
   'kuraa.blocks': '1.2', // service point
   // Your personal backups of the open workspace (0422: `BackupService`), a panel's; the kinds contributed to the core
-  // are host-kit's `kuraa.backup-kinds` (0434 §5). 1.1 (0544): a repository Kuraa made said (`BackupView.made`), and
+  // are host-kit's `kuraa.git-sites` (0434 §5). 1.1 (0544): a repository Kuraa made said (`BackupView.made`), and
   // deleted with its backup where asked (`remove(name, { repository: true })`).
   'kuraa.backups': '1.1', // service point
 } as const satisfies { readonly [id: string]: PointVersion });

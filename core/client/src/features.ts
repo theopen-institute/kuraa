@@ -10,7 +10,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serves, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -382,6 +382,11 @@ export interface FeatureRelations {
   needs: string[];
   /** Of those, what is off here, or switched off for you or this device: why it is not in use. */
   waitingFor: string[];
+  /**
+   * The points it requires that no component here provides at the version it needs (1000 K10), as people read them:
+   * it is never on until one does. Not among `needs`, as no component here is the one it needs.
+   */
+  unprovided: string[];
   /** The features whose points it contributes to, on either part. */
   addsTo: string[];
   /** The features that contribute to its points. */
@@ -430,11 +435,15 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
-    const needs = [...new Set((s.requires ?? []).map(label))];
+    // A point no component here provides the host says as a feature that is never on ('', 0146): said by the point,
+    // not by an empty name (1000 K10).
+    const needs = [...new Set((s.requires ?? []).filter((r) => r !== '').map(label))];
     const waitingFor = [...new Set((s.requires ?? []).filter((r) => {
+      if (r === '') return false;
       const x = status.find((y) => y.id === r);
       return !x?.on || !chosenOn(x, choices);
     }).map(label))];
+    const unprovided = (s.requires ?? []).includes('') ? unprovidedOf(s, status, formats, label) : [];
     const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
     const addsTo = new Set<string>();
     const builtOnBy = new Set<string>();
@@ -458,9 +467,25 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     // Each as people read it; one the device has at an older version, with the version needed (0403).
     const needed = platformNeeds(s.points);
     const lacks = part ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
+    out.set(s.id, { needs, waitingFor, unprovided, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
   }
   return out;
+}
+
+/**
+ * The points a feature requires that nothing here provides at the version it asks (1000 K10): not the core's (the page's,
+ * the host's, the shell's), and not one a loaded component or a format provides at a version serving it. Each as people
+ * read it: a loaded component's point by its label, with the version needed.
+ */
+function unprovidedOf(s: FeatureStatus, status: FeatureStatus[], formats: ReadonlyMap<string, FeaturePoints & { label?: string }>, label: (id: string) => string): string[] {
+  const providers = [...status.filter((x) => x.id !== s.id).map((x) => x.points?.provides ?? {}), ...[...formats.values()].map((f) => f.provides ?? {})];
+  return Object.entries(s.points?.requires ?? {})
+    .filter(([point]) => !(point in POINTS) && !/^(kuraa|shell|shown|platform)\./.test(point))
+    .filter(([point, version]) => !providers.some((p) => p[point] !== undefined && serves(p[point] as `${number}.${number}`, version)))
+    .map(([point, version]) => {
+      const owner = pointOwner(point);
+      return status.some((x) => x.id === owner) ? S.components.pointOf(label(owner), point.slice(owner.length + 1), version) : `${point} ${version}`;
+    });
 }
 
 /** The editor's feature (0423): the owner of the editor's points. */
@@ -815,20 +840,42 @@ const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChang
 const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });
 const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined, needs: async () => [], fetch: async () => undefined, edit: async () => null });
 
+type Member = (...args: unknown[]) => unknown;
+
+/**
+ * A service as a part is given it (1000 K10): read through to the object offered, never a copy of its own properties, so
+ * a class's methods, a getter and a member given later are as it gives them, as the host gives a part a service
+ * (part-lifetime.ts' `view`). Each method is called on the service itself, as `wrap` makes it (null: as it is), the same
+ * function each time it is read.
+ */
+function through<T extends object>(service: T, wrap: (key: string, member: Member) => Member | null): T {
+  const made = new Map<string, { of: unknown; member: Member }>();
+  // Over an object of none of its own whose prototype is the service: a frozen service's members may be given wrapped
+  // (a proxy of the service itself must give a frozen member as it is).
+  return new Proxy(Object.create(service) as T, {
+    get: (_view, key) => {
+      const v: unknown = Reflect.get(service, key);
+      if (typeof v !== 'function' || typeof key !== 'string') return v;
+      let m = made.get(key);
+      if (!m || m.of !== v) {
+        const called: Member = (...args) => Reflect.apply(v as Member, service, args);
+        made.set(key, (m = { of: v, member: wrap(key, called) ?? called }));
+      }
+      return m.member;
+    },
+  });
+}
+
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
 function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(service)) {
-    out[k] = typeof v !== 'function' ? v : (...args: unknown[]) => {
-      const at = current();
-      const r = (v as (...a: unknown[]) => unknown)(...args);
-      return r instanceof Promise ? r.then((answer) => {
-        if (current() !== at) throw new WorkspaceChanged();
-        return answer;
-      }) : r;
-    };
-  }
-  return out as T;
+  return through(service, (_key, member) => (...args) => {
+    const at = current();
+    const r = member(...args);
+    return r instanceof Promise ? r.then((answer) => {
+      if (current() !== at) throw new WorkspaceChanged();
+      return answer;
+    }) : r;
+  });
 }
 
 /**
@@ -874,14 +921,13 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
     stops.add(once);
     return once;
   };
-  // A service's own `on…`, tracked: the core's, and other features' (0298).
-  const tracking = (service: object) => Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v]));
+  // A service's own `on…`, tracked: the core's, and other features' (0298); the rest as it gives it, never copied.
+  const tracking = <T extends object>(service: T): T => through(service, (key, member) => (/^on[A-Z]/.test(key) ? track(member as (...a: unknown[]) => () => void) : null));
   // The rooms it opens (`kuraa.rooms`): each closed with it, where it did not close it itself. Each room is a view of the
   // core's of its own (rooms.ts), so its `close` is made the tracked one in place: the room stays the object the part was
   // given (a room's runner is found by it).
-  const roomsTracked = (rooms: RoomsService): RoomsService => ({
+  const roomsTracked = (rooms: RoomsService): RoomsService => overlay(tracking(rooms), {
     // Its other members (`opens`, and any a later minor adds) as the service gives them, its own `on…` tracked.
-    ...(tracking(rooms) as RoomsService),
     open: (path, options) => {
       const room = rooms.open(path, options);
       const close = room.close;

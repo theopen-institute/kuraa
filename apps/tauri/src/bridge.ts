@@ -15,6 +15,7 @@
 import { definePlatform, invoke, platformTold } from './platform.js';
 import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa-writer/client';
 import { forwardConsole } from './page-console.js';
+import { forPage } from '@kuraa-writer/platform-kit';
 
 // First, so that what the bridge and the page say from the start reaches the terminal too, where the app asked.
 forwardConsole();
@@ -174,12 +175,12 @@ if (!isAppPage && config?.managesHost === true) {
 }
 
 // What the app offers of the platform's services (0369), as the shell reports them, and how each is asked: the
-// device's, in every page the window shows (a joined host's too), but a folder by its path, which is for the host on
-// this computer, the system's notifications, which speak for its workspaces, and files dragged out, which are this
-// computer's: only its own pages (the shell's `choose_folder`, `notify_show` and `drag_out` answer no other).
+// device's, in every page the window shows (a joined host's too), but those the catalog gives the app's own pages alone
+// (`anyPage`: a folder by its path, which is for the host on this computer, the system's notifications, which speak for
+// its workspaces, links, files dragged out, which are this computer's), as the shell's `choose_folder`, `notify_show`
+// and `drag_out` answer no other. One rule, the catalog's (1000 K10).
 const ownPage = isAppPage || config?.managesHost === true;
-const OWN_ONLY = new Set(['pick', 'notify', 'links', 'dragOut']);
-const report: PlatformBridge['report'] = Object.fromEntries(Object.entries(window.__kuraaPlatform ?? {}).filter(([service]) => ownPage || !OWN_ONLY.has(service)));
+const report: PlatformBridge['report'] = forPage(window.__kuraaPlatform, ownPage);
 definePlatform(report);
 
 // The closing page's (static/closing.html, 0131): told once everything is saved as the app quits, each workspace's

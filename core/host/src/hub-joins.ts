@@ -66,6 +66,8 @@ export interface HubJoinsPort {
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
   readonly keys: PersonKeys;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
   /** The hub's workspaces (hub-workspaces.ts): one joined but not kept on the list dropped. */
   readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'closeHost' | 'drop'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
@@ -360,7 +362,7 @@ export class HubJoins {
       try {
         await copyRepository({
           dir, url, env: NON_INTERACTIVE, signal: this.p.signal, log: (m) => this.p.log(`[${id}] ${m}`),
-          login: (u) => backupSignIn(this.p.personFile, this.p.you() ?? null, u), apart: this.p.apartFor(),
+          login: (u) => backupSignIn(this.p.personFile, this.p.you() ?? null, u), tokensAt: () => this.p.tokensAt?.() ?? null, apart: this.p.apartFor(),
         });
       } catch (e) {
         // Its history beside it (0700) taken back in first, so that nothing of the copy is left anywhere.

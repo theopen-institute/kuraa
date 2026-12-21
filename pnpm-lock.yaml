@@ -290,6 +290,9 @@ importers:
       '@kuraa-writer/own-components':
         specifier: workspace:*
         version: link:../../core/own-components
+      '@kuraa-writer/platform-kit':
+        specifier: workspace:*
+        version: link:../../contracts/platform-kit
       '@tauri-apps/cli':
         specifier: 2.12.4
         version: 2.12.4

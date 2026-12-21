@@ -128,7 +128,7 @@ export const credentialRoutes: Route[] = [
       try {
         entered = enteredAddress(b.user ?? '');
       } catch (e) {
-        throw new HttpError(422, (e as Error).message);
+        throw new HttpError(422, (e as Error).message, e);
       }
     }
     const fetch = entered && n.asker.feature && host.features
@@ -141,7 +141,7 @@ export const credentialRoutes: Route[] = [
         { cacheDir: await n.asker.keeper.cacheDir(n.id), log: (m) => host.log(`${labelOf(n)}: ${m}`), fetch },
       );
     } catch (e) {
-      throw new HttpError(422, (e as Error).message);
+      throw new HttpError(422, (e as Error).message, e);
     }
     const { address: _given, ...account } = checked.account;
     checked = { credential: checked.credential, account: entered ? { ...account, address: entered.address } : account };

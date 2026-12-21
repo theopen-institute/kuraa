@@ -101,7 +101,7 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
       try {
         after = await at.properties.write(before, fields);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       if (Buffer.from(after).equals(Buffer.from(before))) return false;
       await writeAtomic(abs, Buffer.from(after));

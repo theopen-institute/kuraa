@@ -1398,7 +1398,7 @@ export class Host implements HostPorts, HostServed {
       try {
         name = cleanName(raw);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       await this.requireWritable();
       if (name === this.sharedName) return name;

@@ -95,6 +95,6 @@ export const keysDo = async (fn: () => Promise<unknown>) => {
     await fn();
   } catch (e) {
     // The identity's key asked for (0454) stays a 428, for the page to say where it is (or ask the server keeping it, 0702).
-    throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+    throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
   }
 };

@@ -185,7 +185,7 @@ export class HubJoins {
         try {
           link = decodeLink(invitation);
         } catch (e) {
-          throw new HttpError(400, (e as Error).message);
+          throw new HttpError(400, (e as Error).message, e);
         }
         // A server joins by a link for a server, as no person (0099).
         if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server needs an invite link for a server. Ask the workspace’s owner for one.');
@@ -264,7 +264,7 @@ export class HubJoins {
           await this.hostAgain(prep.inPlace).joinInPlace(invitation);
           return this.p.list().find((w) => w.id === prep.inPlace.id)!;
         } catch (err) {
-          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
         }
@@ -285,7 +285,7 @@ export class HubJoins {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
           await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => this.p.log(`[${id}] could not remove ${dir}: ${e.message}`));
-          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
         // Its name is in its history: until that comes (0846, on a slow line or sealed, a while), named by whom the link
@@ -337,7 +337,7 @@ export class HubJoins {
     try {
       url = repositoryAddress(raw);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     await this.p.opened();
     const theirs = await this.p.yours()?.byBackup(url);
@@ -366,7 +366,7 @@ export class HubJoins {
         // Its history beside it (0700) taken back in first, so that nothing of the copy is left anywhere.
         await bringRepositoryIn(dir).catch(() => undefined);
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
-        throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message);
+        throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message, e);
       }
       await this.p.serial(async () => {
         this.p.mayAdd();
@@ -466,7 +466,7 @@ export class HubJoins {
         copied = await copy(dir, id, tell);
       } catch (err) {
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
-        throw new HttpError(400, (err as Error).message);
+        throw new HttpError(400, (err as Error).message, err);
       }
       const shownName = (await readWorkspaceName(dir)) ?? name;
       tell({ step: 'opening', slowNetwork: false });

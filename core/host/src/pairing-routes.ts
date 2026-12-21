@@ -33,7 +33,7 @@ export async function askByWords<R extends { signing: string; name: string }>(ho
   finish: (r: R, last: string | undefined) => Promise<Record<string, unknown>>;
 }): Promise<void> {
   const { ASK_MS, PairError, redeemPairing } = await pairing();
-  const said = (e: unknown) => e instanceof HttpError ? e : e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : new HttpError(400, (e as Error).message);
+  const said = (e: unknown) => e instanceof HttpError ? e : e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message, e) : new HttpError(400, (e as Error).message, e);
   const id = randomBytes(12).toString('base64url');
   let shown!: (r: R) => void;
   const asked = new Promise<R>((resolve) => (shown = resolve));
@@ -88,7 +88,7 @@ export async function redeemed(host: Pick<PersonHere, 'options'> | import('./pee
   try {
     got = await redeemPairing(typed, 'options' in host ? { bootstrap: bootstrapOf(host), opaque: host.options.opaque } : host);
   } catch (e) {
-    throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message) : e;
+    throw e instanceof PairError ? new HttpError(e.reason === 'nobody' ? 404 : 400, e.message, e) : e;
   }
   if (got.kind !== kind) throw new HttpError(400, wrongPlace(got.kind, kind));
   return got.line;

@@ -289,7 +289,7 @@ export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'pa
 export function sendError(res: ServerResponse, err: unknown, log: (m: string) => void): void {
   const status = errorStatus(err);
   if (status === 500) log(`error: ${(err as Error).stack ?? err}`);
-  if (!res.headersSent) send(res, status, errorBody(err));
+  if (!res.headersSent) send(res, status, errorBody(err, status));
   else res.end();
 }
 

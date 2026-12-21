@@ -74,7 +74,7 @@ function fromOf(raw: unknown): From {
     try {
       folder = repositoryFolder(git.folder);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     return { kind: 'git', url: git.url, ...(typeof git.branch === 'string' && git.branch.trim() ? { branch: git.branch.trim() } : {}), folder };
   }
@@ -173,7 +173,7 @@ export class HubComponents {
           source = { kind: 'zip', name: from.name };
         }
       } catch (e) {
-        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
       }
       const shown = from.kind === 'folder' ? from.path : from.kind === 'zip' ? from.name : source.kind === 'git' ? source.url : '';
       return await this.p.serial(() => this.install(dir, at, source, shown, from.kind === 'zip' ? from.replace : undefined));
@@ -461,7 +461,7 @@ export class HubComponents {
         commit = r.commit;
         at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));
       } catch (e) {
-        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
       }
       const view = await this.p.serial(() => this.install(dir, at, { ...s, commit }, s.url, id));
       this.checks.delete(id);

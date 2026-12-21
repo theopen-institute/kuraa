@@ -5,7 +5,8 @@
 **Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)); a page opened in it (a person in
-the workspace, a theme, a component) goes back with its **‹** link or a mouse's back button. **You**:
+the workspace, a theme, a component) goes back with its **‹** link, a mouse's back button, or on a touch screen a
+finger drawn in from the window's left edge ([0992](../decisions/0992-back-in-settings-by-a-swipe.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**
@@ -1046,7 +1047,7 @@ file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the
 phone's own settings have it ([0879](../decisions/0879-settings-on-a-phone-a-list-then-a-section.md)): the gear and the
 menu's **Settings…** open it at the list, each section a row with what it is about beneath; a row opens its section,
-whose **‹ Settings** goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
+whose **‹ Settings**, or a swipe in from the left edge, goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name

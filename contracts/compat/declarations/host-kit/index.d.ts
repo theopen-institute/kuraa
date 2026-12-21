@@ -797,7 +797,11 @@ interface GivenCredential {
  * @since kuraa.host.downloads 1.0
  */
 interface Download {
-    /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
+    /**
+     * A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. A component
+     * from elsewhere names its own under its publisher, as its feature's id is (`acme.model`), and may take no other's
+     * (1000 K10).
+     */
     id: string;
     /** Its name, as people know it: 'pandoc'. */
     label: string;
@@ -823,7 +827,8 @@ interface Download {
      * loaded as a script from the page's own origin): its whole path, or null (not one it serves, or not here). The host
      * serves such a file at `downloads/<id>/<file>` beside the page, to anyone who asks for it, without the workspace's
      * token: only what is public anyway (a library's code), never anything of the person's. A file's name is plain: letters,
-     * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`.
+     * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`. A download that is `data` serves no code
+     * (`.js`, `.mjs`, `.wasm`: 1000 K10), whatever this answers.
      * @since kuraa.host.downloads 1.1
      */
     served?(file: string): Promise<string | null>;
@@ -840,7 +845,8 @@ interface Download {
  */
 declare const SERVED_FILE: RegExp;
 /**
- * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
+ * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes, after its publisher's
+ * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10).
  * @since kuraa.host.downloads 1.0
  */
 declare const DOWNLOAD_ID: RegExp;
@@ -1203,7 +1209,8 @@ interface HostFeature<Settings = FeatureSettings> {
      * What it fetches when it is first needed and keeps once per computer (0427 §5: a voice's model), as a renderer
      * declares one (0135): listed with the tools in Settings › Components while the feature is loaded, on or off; fetched
      * by the core when the person or one of its parts asks (`download(id)`), one download of each id at a time for the
-     * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID).
+     * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID),
+     * a component from elsewhere's under its publisher (`acme.model`, 1000 K10).
      * @since kuraa.host.downloads 1.0
      */
     downloads?: Download[];
@@ -1431,10 +1438,15 @@ interface FileAt {
 }
 /** The workspace's history, read only (WorkspaceContext.history, 0125). */
 interface FeatureHistory {
-    /** The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is false. */
+    /**
+     * The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is
+     * false; the newest `max` alone (@since kuraa.host 6.7), and never more than the host's bound, 50,000, the oldest
+     * dropped (1000 K10). Ask for what is wanted (`since`, `max`): a long history is read whole each time otherwise.
+     */
     log(o?: {
         since?: string;
         merges?: boolean;
+        max?: number;
     }): Promise<HistoryCommit[]>;
     /** What each commit changed against its first parent, renames followed, by commit id. */
     changes(commits: string[]): Promise<{
@@ -2806,7 +2818,7 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.6";
+    readonly 'kuraa.host': "6.7";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";

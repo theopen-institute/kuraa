@@ -262,8 +262,12 @@ export interface FileAt {
 
 /** The workspace's history, read only (WorkspaceContext.history, 0125). */
 export interface FeatureHistory {
-  /** The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is false. */
-  log(o?: { since?: string; merges?: boolean }): Promise<HistoryCommit[]>;
+  /**
+   * The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is
+   * false; the newest `max` alone (@since kuraa.host 6.7), and never more than the host's bound, 50,000, the oldest
+   * dropped (1000 K10). Ask for what is wanted (`since`, `max`): a long history is read whole each time otherwise.
+   */
+  log(o?: { since?: string; merges?: boolean; max?: number }): Promise<HistoryCommit[]>;
   /** What each commit changed against its first parent, renames followed, by commit id. */
   changes(commits: string[]): Promise<{ [commit: string]: FileChange[] }>;
   /** Files as they were, all asked at once, in the order asked: their text, or null where there was none or it was not text. */

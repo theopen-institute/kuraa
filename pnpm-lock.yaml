@@ -1736,6 +1736,21 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  components/server-push:
+    dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../../contracts/feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../../contracts/host-kit
+      apns2:
+        specifier: ^14.0.0
+        version: 14.0.0
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
   components/server-reports:
     dependencies:
       '@kuraa-writer/feature-kit':
@@ -2919,9 +2934,6 @@ importers:
       acme-client:
         specifier: ^5.4.0
         version: 5.4.0(supports-color@7.2.0)
-      apns2:
-        specifier: ^14.0.0
-        version: 14.0.0
       http-proxy-3:
         specifier: ^2.0.2
         version: 2.0.2(supports-color@7.2.0)
@@ -2950,6 +2962,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@kuraa-writer/server-push':
+        specifier: workspace:*
+        version: link:../../components/server-push
       '@kuraa-writer/server-reports':
         specifier: workspace:*
         version: link:../../components/server-reports

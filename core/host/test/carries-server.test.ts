@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { carryServer, forgetCarried } from '../src/carries/run.js';
 import serverReportsMoved from '../src/carries/server-reports-moved.js';
+import serverPushMoved from '../src/carries/server-push-moved.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -104,5 +105,24 @@ describe('a server’s carries (0754, 1001)', () => {
     expect(r[0]).toMatchObject({ carried: false, why: 'still needed after carrying' });
     for (const n of ['key.json', ...REPORTS]) expect(existsSync(join(data, 'reports', n))).toBe(true);
     expect(log.some((l) => l.includes('left in') && l.includes('a key of its own'))).toBe(true);
+  });
+
+  it('moves its wake relay’s registrations into its component’s folder; where it has its own, adds those it lacks, none written over; twice, nothing changed', async () => {
+    const data = folder();
+    const kept = { tokens: { ['a'.repeat(32)]: { device: 'a1'.repeat(32), sandbox: false, made: 1, used: 2 } } };
+    writeFileSync(join(data, 'push-relay.json'), JSON.stringify(kept));
+    const ctx = { data, server: true, log: () => undefined };
+    expect((await carryServer(ctx, [serverPushMoved])).map((c) => c.carried)).toEqual([true]);
+    expect(existsSync(join(data, 'push-relay.json'))).toBe(false);
+    expect(JSON.parse(readFileSync(join(data, 'components', 'server-push', 'push-relay.json'), 'utf8'))).toEqual(kept);
+    const after = files(data);
+    expect(await carryServer(ctx, [serverPushMoved])).toEqual([]);
+    expect(files(data)).toEqual(after);
+
+    // An older server run again since, registering one more phone, and the same phone again by another token.
+    writeFileSync(join(data, 'push-relay.json'), JSON.stringify({ tokens: { ['b'.repeat(32)]: { device: 'b2'.repeat(32), sandbox: true, made: 3, used: 3 }, ['c'.repeat(32)]: { device: 'a1'.repeat(32), sandbox: false, made: 4, used: 4 } } }));
+    await carryServer(ctx, [serverPushMoved]);
+    expect(existsSync(join(data, 'push-relay.json'))).toBe(false);
+    expect(Object.keys(JSON.parse(readFileSync(join(data, 'components', 'server-push', 'push-relay.json'), 'utf8')).tokens).sort()).toEqual(['a'.repeat(32), 'b'.repeat(32)]);
   });
 });

@@ -42,7 +42,6 @@ export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } fro
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
-import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
 import { SETTING_KEYS, ServerSettingsFile, componentsKept, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
@@ -189,16 +188,12 @@ export interface WebSideOptions {
   switchedOff?: { backups?: boolean; credentials?: boolean };
   /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
   deviceMemory?: number;
-  /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
-  push?: PushOptions;
   /**
    * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with a
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
   accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
-  /** Tests: how pushes are sent, in place of Apple's service. */
-  pushSender?: PushSender;
   /** Tests: how soon a server device stops unused, and its hosts' timings. */
   serverDeviceIdleMs?: number;
   serverDeviceTimings?: Record<string, number>;
@@ -488,8 +483,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   let certs: Certificates | null = null;
   let serverDevices: ServerDevices | null = null;
   let site: Web | null = null;
-  let relay: PushRelay | null = null;
-  let apns: { close(): Promise<void> } | null = null;
   let mail: { close(): void } | null = null;
   if (o.web) {
     const w = o.web;
@@ -526,13 +519,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!w.accounts) await serverDevices.giveBackPasskeys(join(data, 'accounts.json')).catch((e: Error) => o.log?.(`server devices: accounts' passkeys not given back to their server devices: ${e.message}`));
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
-      }
-      // The wake relay (0400), where this server holds the app's push key.
-      if (w.push || w.pushSender) {
-        const sender = w.pushSender ? { send: w.pushSender, close: async () => undefined } : await apnsSender(w.push!, (m) => o.log?.(m));
-        apns = sender;
-        relay = new PushRelay({ file: join(data, 'push-relay.json'), send: sender.send, log: o.log });
-        o.log?.('web: the wake relay is on (/push/)');
       }
       // Accounts (0611), where whoever runs it offers them: mail is how an address is proved, so none without it.
       if (w.accounts) {
@@ -577,15 +563,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
     } catch (e) {
       await site?.close().catch(() => undefined);
       await parts.close();
-      relay?.close();
-      await apns?.close().catch(() => undefined);
       mail?.close();
       await certs?.close().catch(() => undefined);
       await serverDevices?.close().catch(() => undefined);
@@ -625,8 +609,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         await site?.close().catch(() => undefined);
         // Its components' parts (1001), each waited for no longer than the limit: nothing asks them now.
         await parts.close();
-        relay?.close();
-        await apns?.close().catch(() => undefined);
         mail?.close();
         await certs?.close().catch(() => undefined);
         await serverDevices?.close().catch(() => undefined);

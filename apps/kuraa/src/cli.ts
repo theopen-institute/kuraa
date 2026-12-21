@@ -27,7 +27,8 @@
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
-//                                      woken by the devices they sync with (/push/)
+//                                      woken by the devices they sync with (/push/); its component's options
+//                                      (server-push, 1001), which `server components` sets too
 //     [--accounts --smtp-file <file> --mail-from <address> [--account-domains example.org,…]]
 //                                      accounts (0611): identities kept here, in the server's control, signed in
 //                                      to by an email address and a password; passcodes mailed by SMTP (KURAA_SMTP
@@ -492,11 +493,13 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(switchedOff.backups || switchedOff.credentials ? { switchedOff } : {}),
         ...(deviceMemory !== undefined ? { deviceMemory } : {}),
         ...(accounts ? { accounts } : {}),
-        ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
+  // The wake relay's flags (0400), read as its component's options (1001 §4: server-push's), which they win over.
+  const push = values['push-key'] ? { keyFile: resolve(values['push-key']), keyId: values['push-key-id']!, team: values['push-team']!, ...(values['push-topic'] ? { topic: values['push-topic'] } : {}) } : null;
   say(`starting: its folder ${resolve(data)}${web ? `, its web side at ${web.domain}` : ''}…`);
   const started = startServer({
+    ...(push ? { componentOptions: { 'server-push': push } } : {}),
     data,
     host: values.host,
     port,

@@ -25,7 +25,6 @@ import { HttpError, PUBLISHED_CSP, StaticFiles, dispatch, forServerDevice, readJ
 import { createProxyServer } from 'http-proxy-3';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
-import type { PushRelay } from './push.js';
 import { AccountRefused, MAIL_ALL_AN_HOUR, passkeyWaits, type Account, type Accounts } from './accounts.js';
 import { HeldByNetwork, Paced, networksOf } from './networks.js';
 import type { GivenWorkspaces } from './given.js';
@@ -67,8 +66,6 @@ export interface WebOptions {
    */
   meetAt?: string;
   name: string;
-  /** The wake relay (0400), where the server holds the app's push key: `/push/…`. */
-  push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
@@ -321,29 +318,6 @@ export class Web {
     const closed = new Promise<void>((done) => (this.server ? this.server.close(() => done()) : done()));
     this.server?.closeAllConnections();
     await closed;
-  }
-
-  /** The wake relay's three calls (0400): `register`, `wake`, `forget`, each a POST of JSON. */
-  private async pushed(req: IncomingMessage, res: ServerResponse, relay: PushRelay, call: string, method: string): Promise<void> {
-    if (method !== 'POST') return send(res, 405, { error: 'POST' });
-    let body: Record<string, unknown>;
-    try {
-      body = await readJson(req);
-    } catch (e) {
-      return send(res, e instanceof Refused ? e.status : 400, { error: (e as Error).message });
-    }
-    if (call === 'register') {
-      const token = await relay.register(body.device, body.sandbox, body.renew);
-      if (token === 'full') return send(res, 503, { error: 'This relay has as many phones as it takes' });
-      if (token === 'later') return send(res, 503, { error: 'Apple’s push service could not be reached: try again later' });
-      return token ? send(res, 200, { token }) : send(res, 400, { error: 'Not a push token' });
-    }
-    if (call === 'wake') {
-      const woken = await relay.wake(body.token);
-      return woken === 'unknown' ? send(res, 404, { error: 'No such wake token' }) : send(res, 202, { woken });
-    }
-    if (call === 'forget') return (await relay.forget(body.token)) ? send(res, 200, {}) : send(res, 404, { error: 'No such wake token' });
-    return send(res, 404, { error: 'No such call' });
   }
 
   /**
@@ -697,15 +671,6 @@ export class Web {
         if (!this.o.accounts) return send(res, 404, { error: 'This server keeps no accounts' });
         if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
         return this.account(req, res, url, this.o.accounts);
-      },
-    },
-    {
-      why: 'The wake relay (0400): asked by phones and the devices they sync with, by the wake token they were told, never a page; no cookie read',
-      anyOrigin: true,
-      is: (path) => !!this.o.push && path.startsWith('/push/'),
-      answer: (req, res, url) => {
-        if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-        return this.pushed(req, res, this.o.push!, url.pathname.slice('/push/'.length), req.method ?? 'GET');
       },
     },
     {

@@ -70,7 +70,7 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
             ['--name <name>', 'What it is called to people (default: the domain).'],
             ['--static <folder>', 'The web client (default: the one it came with).'],
             ['--device-memory <MB>', 'The memory each person’s server device, a process of its own, may take for its work (default: a quarter of the computer’s, between 512 and 2048).'],
-            ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
+            ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', `The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together: its component’s options (server-push), which they win over; ${by('components server-push')} sets them too, kept.`],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],
             ['--accounts', 'Keep accounts: people may keep their identity here, in this server’s control, and sign in with a passkey made on its page (an email address proved by a passcode makes or replaces one). Takes --smtp and --mail-from.'],
             ['--smtp-file <file>', 'The mail server’s address, password and all, from a file only you may read (- for standard input). Or set KURAA_SMTP.'],

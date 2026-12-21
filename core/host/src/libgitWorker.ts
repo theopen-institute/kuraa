@@ -17,7 +17,10 @@ const lg = libgit();
 
 /** Each object the host may call, by its number: repositories, and quarantines. */
 const objects = new Map<number, Repository | Quarantine>();
-/** The next number of an object made here (the host numbers what it opens below 2^30; these, from there). */
+/**
+ * The next number of an object made here (the host numbers what it opens below 2^30; these, from there): a worker started
+ * again told where the last left off ('numbers'), so that a handle from before names nothing here (1000 B10).
+ */
 let made = 2 ** 30;
 /** Streams the host is sending (takePack's), each a queue of what came and a wait for more. */
 const streams = new Map<number, { chunks: Uint8Array[]; ended: boolean; wake: (() => void) | null }>();
@@ -122,6 +125,9 @@ function open(h: number, dir: string, env: Record<string, string>, program: bool
 
 port.on('message', (m: FromHost) => {
   switch (m.t) {
+    case 'numbers':
+      made = Math.max(made, m.from);
+      return;
     case 'open':
       try {
         open(m.h, m.dir, m.env, m.program);

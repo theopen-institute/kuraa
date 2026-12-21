@@ -128,7 +128,7 @@ describe('joining, and staying connected', () => {
     // Ada's device, back: his history has none of the workspace's, so none of it is brought in, and Health says which device.
     const a2 = await start(dirA);
     await until(async () => ((await apart(a2)) ?? []).length > 0, 30_000, 'Ada’s Health says bee is not in step');
-    expect(await apart(a2)).toEqual([{ name: 'bee', person: 'Bo', server: false, older: false }]);
+    expect(await apart(a2)).toEqual([{ name: 'bee', person: 'Bo', server: false, older: false, yours: false }]);
     expect(existsSync(join(dirA, 'visit.md'))).toBe(false);
     // His device carries its work onto the workspace's once it may (its next sync, as Ada's work comes): in step again, and nothing said.
     delete sync.apart;

@@ -34,6 +34,8 @@ export interface DeviceServicesPort {
   runsHere(id: string): boolean;
   /** Your settings' keeper (0205), where the hub keeps it. */
   you(): YouKeeper | null;
+  /** The servers this hub's person runs, as Your servers says (0995): their trouble told as theirs to mend. */
+  yourServers?(): Promise<{ key: string; role: string | null }[] | null>;
   /** The hub closing: nothing tried again. */
   closing(): boolean;
   log(m: string): void;
@@ -101,13 +103,14 @@ export class DeviceServices {
   private async lookForSyncTrouble(): Promise<void> {
     if (!this.notices.listening) return;
     const names = new Map(this.p.list().map((w) => [w.id, w.name]));
+    const yours = new Set(((await this.p.yourServers?.().catch(() => null)) ?? []).filter((s) => s.role).map((s) => s.key));
     const workspaces: { id: string; name: string; trouble: ReturnType<typeof troubleOf> }[] = [];
     for (const [id, running] of this.p.hosts) {
       const h = running.host;
       const status = h.peers ? await h.peers.status().catch(() => null) : null;
       const errors: string[] = [];
       for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
-      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors) });
+      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors, yours) });
     }
     await this.notices.tell({ kind: 'sync', workspaces });
   }

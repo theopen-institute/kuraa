@@ -5,6 +5,8 @@
 // light is looked at. That is an online copy that fails while the network is there, this device removed from the
 // workspace, Kuraas apart where nothing carries this device's work (0995), a server whose disk is full. Being offline is not trouble
 // here: the person knows, and nothing is lost meanwhile; nor is an online copy's error while offline, which is only that.
+// Said in the page's words (0995 step 8: core-routes' table, the light's), a server's to whoever runs it as theirs.
+import { syncTroubleWords as W } from '@kuraa-writer/core-routes';
 import type { SyncTrouble } from '@kuraa-writer/host-kit';
 import type { PeersStatus } from './peers/peers.js';
 
@@ -17,12 +19,15 @@ const firstLine = (error: string) => {
   return line.length > 160 ? `${line.slice(0, 159)}…` : line;
 };
 
-/** What keeps a workspace from syncing now: its devices as they stand, and its online copies' errors. */
-export function troubleOf(status: PeersStatus | null, errors: readonly string[]): Trouble | null {
+/**
+ * What keeps a workspace from syncing now: its devices as they stand, and its online copies' errors. `yours`: the keys
+ * of the servers this hub's person runs (owner or admin, Your servers), whose trouble is said as theirs to mend.
+ */
+export function troubleOf(status: PeersStatus | null, errors: readonly string[], yours: ReadonlySet<string> = new Set()): Trouble | null {
   const offline = status?.network?.kind === 'unreachable';
-  if (errors.length && !offline) return { line: `Its personal backup fails: ${firstLine(errors[0]!)}`, since: null };
+  if (errors.length && !offline) return { line: W.online(firstLine(errors[0]!)), since: null };
   if (!status) return null;
-  if (status.removed) return { line: 'This device was removed from the workspace.', since: null };
+  if (status.removed) return { line: W.removed, since: null };
   const devices = status.devices.filter((d) => !d.related);
   // Kuraas apart, told where the light is red (0995): no device that carries the work (the servers, where there are
   // any, else every other device) syncs with this one. Then this one to be updated, where one runs a newer Kuraa; else
@@ -31,11 +36,11 @@ export function troubleOf(status: PeersStatus | null, errors: readonly string[])
   const carriers = servers.length ? servers : devices;
   if (carriers.length && carriers.every((d) => d.kuraa === 'newer' || d.kuraa === 'older')) {
     const other = devices.find((d) => d.kuraa === 'newer');
-    if (other) return { line: `${other.name} runs a newer Kuraa: update this one to sync with it.`, since: null };
+    if (other) return { line: W.newer(other.name), since: null };
     const older = servers.find((d) => d.kuraa === 'older');
-    if (older) return { line: `${older.name} runs an older Kuraa: this device can't sync until it is updated.`, since: null };
+    if (older) return { line: yours.has(older.key) ? W.yourServerOlder(older.name) : W.serverOlder(older.name), since: null };
   }
   const full = devices.find((d) => d.server && d.online && d.health?.lowOnSpace);
-  if (full) return { line: `${full.name} has stopped taking in work: its disk is nearly full.`, since: null };
+  if (full) return { line: yours.has(full.key) ? W.yourServerFull(full.name) : W.serverFull(full.name), since: null };
   return null;
 }

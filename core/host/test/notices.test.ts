@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { contribute, defineHost, NOTICES, type NoticeEvent, type NoticeWays } from '@kuraa-writer/host-kit';
 import { makePlatform, NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { Notices } from '../src/notices.js';
+import { syncTroubleWords } from '@kuraa-writer/core-routes';
 import { troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';
 import type { YouSettings } from '../src/you.js';
@@ -97,16 +98,18 @@ describe('sync trouble (0391)', () => {
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, related: false, ...d })) }) as unknown as PeersStatus;
 
   it('is only what fails (0662): an online copy failing while online, this device removed, another Kuraa, a full server; never delayed or offline', () => {
-    expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: 'Its personal backup fails: fatal: Authentication failed', since: null });
+    expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: syncTroubleWords.online('fatal: Authentication failed'), since: null });
     expect(troubleOf(status({ network: { kind: 'unreachable', tcp: null, lan: false } }), ['fatal: unable to access'])).toBeNull();
-    expect(troubleOf(status({ removed: true }), [])?.line).toBe('This device was removed from the workspace.');
-    expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }] }), [])?.line).toBe('Laptop runs a newer Kuraa: update this one to sync with it.');
+    expect(troubleOf(status({ removed: true }), [])?.line).toBe(syncTroubleWords.removed);
+    expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }] }), [])?.line).toBe('Laptop runs a newer Kuraa. Update Kuraa here to sync with it.');
     // Kuraas apart told only where nothing carries this device's work (0995): a server on this Kuraa still does.
     expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }, { name: 'srv', server: true }] }), [])).toBeNull();
-    expect(troubleOf(status({ devices: [{ name: 'srv', server: true, kuraa: 'older' }] }), [])?.line).toBe('srv runs an older Kuraa: this device can\'t sync until it is updated.');
+    // In the page's words (0995 step 8), a server's as theirs to mend where this person runs it.
+    expect(troubleOf(status({ devices: [{ name: 'srv', key: 'k', server: true, kuraa: 'older' }] }), [])?.line).toBe(syncTroubleWords.serverOlder('srv'));
+    expect(troubleOf(status({ devices: [{ name: 'srv', key: 'k', server: true, kuraa: 'older' }] }), [], new Set(['k']))?.line).toBe(syncTroubleWords.yourServerOlder('srv'));
     // One on an older Kuraa is that one's to update, and told there (0858).
     expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'older' }] }), [])).toBeNull();
-    expect(troubleOf(status({ devices: [{ server: true, online: true, health: { lowOnSpace: true } as never }] }), [])?.line).toBe('Server has stopped taking in work: its disk is nearly full.');
+    expect(troubleOf(status({ devices: [{ server: true, online: true, health: { lowOnSpace: true } as never }] }), [])?.line).toBe(syncTroubleWords.serverFull('Server'));
     // Delayed, not failing: the light is yellow, and nobody is told.
     expect(troubleOf(status({ devices: [{ server: true, online: true, holdsMine: false, behindSince: 5 }] }), [])).toBeNull();
     expect(troubleOf(status({ noContactSince: 7, devices: [{ server: true }] }), [])).toBeNull();

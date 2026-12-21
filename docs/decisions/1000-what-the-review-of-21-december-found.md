@@ -186,7 +186,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `.kuraa/run.json` or `features.json` added by a part that may only add. `kuraa.prosemirror`'s members given with no
   naming asked (`panels.ts:99-128`, `rooms.ts:372`). `ctx.provider(slot)` neither named nor guarded: a citing provider
   that throws fails every document's opening. A format's host service's documented `may` checked by nothing
-  (`format-services.ts:44-86`).
+  (`format-services.ts:44-86`). *Done (r1221-manifest-checks): `create` refuses the core's files as the other ways
+  do; every page-kit member marked `kuraa.prosemirror` (frames, the open document, the ⋯ menu, `overEditor`, a room's
+  binding, a format's editor module) refused to a part not naming it; `provider(slot)` asks the slot's point named
+  (`shell.citing`, which the editor now requires) and is guarded; a format service's `write` needs `workspace.edit`,
+  its downloads `network`.*
 - **K5. A closed part's context refuses.** Only `serial` does now: a round under way commits after its feature is off
   (the Library's, `components/library/src/links.ts:356`), `every` after the end leaves an interval, `onBudget`,
   `onMemoryLow` and the runs service's listeners outlive the part, a room a page part opened is not closed with it and

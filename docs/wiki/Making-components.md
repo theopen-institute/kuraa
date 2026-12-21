@@ -369,7 +369,8 @@ A component that brings a feature by its host part and block renderers by its pa
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
   commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
   then).
-- `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say).
+- `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say), where your manifest
+  names the slot's point in `requires` (`shell.citing` 1.0 for citing); one that fails gives nothing for that call.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
   core's: `kuraa.documents`, `kuraa.sync-state`, `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`,
@@ -415,7 +416,8 @@ component naming the `OpenDocument` type, or any of the frame's, names `shell.do
 reaches a surface and the ⋯ menu as it reaches the shell, `kuraa.prosemirror` 1.2's wherever it is read: a surface's
 frame over an editor (`frame.editor`, that editor's), the open document's beside it (`frame.document.view()`) and the
 ⋯ menu's (`view()`), the last two as `opened()?.view()` gives it; a component reading any of them names `kuraa.prosemirror` 1.2 and
-depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not. A surface or a menu that does without
+depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not; the page refuses it, saying so, to one
+that does not (as `overEditor`, a room's `prosemirror` and `kuraa.formats`' `editor`). A surface or a menu that does without
 the view names `shell.surfaces` or `shell.menus` alone, and a ProseMirror major leaves it as it is. What the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
@@ -613,9 +615,9 @@ a component never imports it.
 
 | `may` | Gates |
 |---|---|
-| `workspace.edit` | host: `write`, `edit`; page: `files.place` |
+| `workspace.edit` | host: `write`, `edit`; page: `files.place`; a format's service: `write` |
 | `workspace.header` | host: `setHeader` |
-| `workspace.create` | host: `create`, `convert`; page: `files.create` |
+| `workspace.create` | host: `create` (new files, never the core's own in `.kuraa/`: what is on, what runs), `convert`; page: `files.create` |
 | `workspace.move` | host: `move`; page: `files.move` |
 | `workspace.delete` | host: `write(path, null)`, `remove`, `replaceFolder`; page: `files.delete` |
 | `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
@@ -625,7 +627,7 @@ a component never imports it.
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
 | `notify` | host: `notice`, and listening to the hub's notices (`kuraa.notices`, with the platform's `notify`); page: `notify`, and the platform's `notify` |
-| `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
+| `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials'); a format's service: its downloads, listed only then |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
 component needs, and says where its manifest falls short; also where its code uses the platform's own `fetch` (or

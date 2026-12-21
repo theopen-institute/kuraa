@@ -16,7 +16,7 @@
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type Json, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
+import { contribute, contributeOpened, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type Json, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
@@ -26,9 +26,12 @@ import { anchorNow, HeadingBook, headingsOf, type Heading } from './headings.js'
 import { S } from './strings.js';
 import { PROJECT_BOOKMARKS, readBookmarks, readBookmarksFile, writeBookmarksFile } from './bookmarks.js';
 import { BOOKMARKS, HEADINGS, ID, IDS, LINKING_DOCUMENTS, SET_BOOKMARKS } from './routes.js';
+import { PROPERTIES } from '@kuraa-writer/search/contract';
+import { linkProperties } from './properties.js';
 
 export { DocumentIds, type Carried } from './ids.js';
 export { LinksCache, linksOut, linksTo, type LinksOut } from './linked.js';
+export { linkValues } from './properties.js';
 export { anchorNow, HeadingBook, headingsOf, pandocIdentifier, reworded, type Heading } from './headings.js';
 export type { IdLookup } from './contract.js';
 
@@ -138,6 +141,8 @@ export const linksFeature = defineHost({
   // The workspace's index (0196, step 14): what links to a document, read once for every component.
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
+  // What a search can be narrowed by (0218, 0990): `links-to:`, `linked-from:`, from the workspace's index.
+  contributes: [contributeOpened(PROPERTIES, linkProperties)],
   workspace(ctx) {
     const ids = new DocumentIds();
     /** Documents imported from other workspaces (0415), by path: where each is from, for its banner. */

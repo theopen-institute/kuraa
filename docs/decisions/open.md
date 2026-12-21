@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-316 not decided and 471 left for later, in 376 records.
+316 not decided and 470 left for later, in 376 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 65
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
-- [How Kuraa is made](#how-kuraa-is-made): 29
+- [How Kuraa is made](#how-kuraa-is-made): 28
 
 ## Writing in the editor
 
@@ -2830,7 +2830,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0921-a-network-sim.md#later)):
 
-- Why a join through the server alone waits 6.4 s before it turns to it, and whether it need.
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a join report), so a failure in the field says which scenario to add.

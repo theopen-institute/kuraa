@@ -8,7 +8,7 @@ import { computed, shallowRef, watch, type Ref } from 'vue';
 import type { EditorView } from 'prosemirror-view';
 import { browserStorage, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing } from '@kuraa-writer/page-kit';
 import type { Json } from '@kuraa-writer/feature-kit';
-import type { ActiveFeature, ShellWindow } from './features.js';
+import { prosemirrorHold, READS_VIEW, type ActiveFeature, type ShellWindow } from './features.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type SurfacePanel } from './surfaces.js';
 import { editorLayers, layerFor } from './editorLayer.js';
 
@@ -96,6 +96,8 @@ export function usePanels(o: PanelsShell, from: PanelsFrom) {
         ...(surface.icon ? { icon: surface.icon } : {}),
         place,
         mount(element, panelCtx) {
+          // The editor's view, ProseMirror's, only where its manifest names kuraa.prosemirror (1000 K4).
+          const pm = prosemirrorHold(active.feature.id, () => active.status.points);
           const frame: SurfaceFrame = {
             id: surface.id,
             arg: () => record()?.arg,
@@ -115,11 +117,11 @@ export function usePanels(o: PanelsShell, from: PanelsFrom) {
             navigation: null,
             document: {
               path: () => panelCtx.path(),
-              view: () => panelCtx.view(),
+              view: pm.held(READS_VIEW, () => panelCtx.view()),
               state: () => panelCtx.state(),
               header: () => panelCtx.header(),
               sync: () => panelCtx.document(),
-              opened: () => panelCtx.open(),
+              opened: () => pm.opened(panelCtx.open()),
               onChange: (fn) => panelCtx.onDocument(fn),
               showVersion: (v) => panelCtx.showVersion(v),
               shownVersion: () => panelCtx.shownVersion(),

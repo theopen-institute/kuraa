@@ -9,7 +9,7 @@ import type { HookBus, HookEvent } from './hook-bus.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { featureCacheDir } from './computer-cache.js';
-import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
+import { CORE_STORED, asStored, editablePath, featurePath, isCoreFile, nameMatches, pathMatches } from './feature-paths.js';
 import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.js';
 import type { KnownFeature } from './feature-shape.js';
 import { componentBase, type ComponentPort } from './component-base.js';
@@ -47,7 +47,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
   const workspaceFile = (given: string) => {
     const p = featurePath(given);
     if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-    if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
+    if (/^\.git(\/|$)/.test(p) || isCoreFile(p) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
     return p;
   };
   // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
@@ -263,9 +263,14 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       may('workspace.create', `converts ${name} to add it`);
       return port.convert(name, bytes, o);
     },
-    // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
+    // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116). Never the core's
+    // own (1000 K4), as every other way of writing refuses them: a part that may only add would set what runs, or what is on.
     create: (files, o) => {
       may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
+      for (const x of files) {
+        const p = featurePath(x.path);
+        if (p !== null && isCoreFile(p)) throw new HttpError(403, `${f.label} may not add ${p}`);
+      }
       return port.create(files, { message: o.message, by: o.by ?? null });
     },
     // A folder's files made these (0471, step 4): never the repository's, nor a folder holding the core's own files.

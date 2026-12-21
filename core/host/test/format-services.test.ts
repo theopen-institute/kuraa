@@ -44,6 +44,9 @@ const boxes: FormatService = {
   },
 };
 
+/** The manifest of the component bringing the boxes' format: what its service may do is what it says (1000 K4). */
+const boxesManifest = (may: string[]) => ({ id: 'boxes', host: './host.js', brings: { formats: ['box'] }, requires: { 'kuraa.format': '4.0' }, may });
+
 describe('format services (0219)', () => {
   let dir: string;
   let running: RunningHost;
@@ -62,7 +65,7 @@ describe('format services (0219)', () => {
     git(dir, 'commit', '-q', '-m', 'Initial');
     opened.length = 0;
     closed = 0;
-    running = await startHost({ dir, types: [...standardTypes, boxFile], formatServices: [['box', boxes]] });
+    running = await startHost({ dir, types: [...standardTypes, boxFile], formatServices: [['box', boxes]], manifests: [boxesManifest(['workspace.edit', 'network'])] });
   });
 
   afterEach(async () => {
@@ -117,6 +120,26 @@ describe('format services (0219)', () => {
     // Never a file of another kind.
     expect((await post('/api/formats/box/write', { path: 'notes.md', text: 'x' })).status).toBe(500);
     expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe('# Notes\n');
+  });
+
+  it('does only what its component’s manifest says it may: writes with workspace.edit, downloads with network (1000 K4)', async () => {
+    await running.close();
+    const logged: string[] = [];
+    running = await startHost({ dir, types: [...standardTypes, boxFile], formatServices: [['box', boxes]], manifests: [boxesManifest([])], log: (m) => void logged.push(m) });
+    // Its write refused, saying so, nothing written; and it is told it may not, before it tries.
+    const r = await post('/api/formats/box/write', { path: 'a.box', text: 'second' }, { name: 'Alice', email: 'alice@example.org' });
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { error: string }).error).toMatch(/^Boxes writes a\.box without its manifest saying it may \("may": \["workspace\.edit"\]\)\.$/);
+    expect(readFileSync(join(dir, 'a.box'), 'utf8')).toBe('first');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    expect(await opened.at(-1)!.canWrite('a.box')).toBe(false);
+    // Reading is no one's to grant: as before.
+    expect(await (await api('/api/formats/box/read?path=a.box')).json()).toEqual({ text: 'first' });
+    // Its downloads not listed, as it may not reach the network; said once.
+    const tools = (await (await api('/api/tools')).json()) as { tools: { id: string }[] };
+    expect(tools.tools.find((t) => t.id === 'boxmaker')).toBeUndefined();
+    await api('/api/tools');
+    expect(logged.filter((m) => m.includes('"may": ["network"]'))).toHaveLength(1);
   });
 
   it('lists what it downloads with the tools, and is closed with the host', async () => {

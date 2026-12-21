@@ -69,7 +69,7 @@ import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import type { TreeWatcher } from './watch.js';
-import { FormatServices } from './format-services.js';
+import { FormatServices, formatServicesMay } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor, type OnBase } from './committer.js';
@@ -685,7 +685,8 @@ export class Host implements HostPorts, HostServed {
     const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
-    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []));
+    // Each doing only what its component's manifest says it may (1000 K4).
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
     this.startBackups();
     await this.startRunner(providers, run);
     await this.startRenders();

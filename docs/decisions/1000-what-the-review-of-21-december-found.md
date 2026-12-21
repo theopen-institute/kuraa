@@ -1,0 +1,363 @@
+---
+status: proposed
+area: process
+---
+# 1000 · What the review of 21 December found
+
+> Follows [0831](0831-what-the-core-audit-of-15-december-found.md), the core audit of 15 December, whose items are all
+> done, and the security audit of 20 December (0966–0976).
+
+**Status: proposed** (the findings are as read; the plan is the owner's to take or change, and its questions are under
+`## Not decided`). The owner asked (2026-12-21): *"Do a review of the core architecture and component kit interfaces.
+Look at code, not just past reviews or decisions. Is everything coherently designed and bug free? Should anything in
+core move to a component?"* Then, of the answer: *"Propose a work plan to address everything you've found"*, and *"write
+the record"*.
+
+Twelve readers each took a part of `core/*` and `contracts/*` on `main` between e4dd3851a and e7eb57601: the host-side
+kits, the page-side kits, a component's life, what in the core is a feature, the host's documents and rooms, HTTP and
+the routes, git and the repositories, the two halves of `peers/`, the hub and your settings, the page's shell, and the
+server with the phone's host and the shells. **Nothing was run**: every item is from reading both sides of the code, so
+each bug is mended with the test that shows it, and an item marked *plausible* has a step the reading could not settle,
+named with it. The leading items of each part were read again against the source before this was written.
+
+Each item is struck by the change that does it, naming its branch or its own record. Pack logs
+(`peers/sealedPacks.ts`) are about to be taken out whole (owner, 2026-12-21): what the review found in them is not
+listed, and what it found between them and the two ways that stay (plain packs, sealed refs) falls with them.
+
+## What it found sound
+
+No package cycle; nothing in `core/*` imports a component but the English language pack at three entries; no kit
+imports the core beyond the kernel built into it; all 111 imports between components go through a `/contract`. All 254
+declared routes have a handler and none is handled outside the table but the components' catch-alls; no page code
+builds a core path by hand; Host, Origin, token and WebSocket are checked in one order by the same helpers on host and
+hub. On every path code is loaded by (git, zip, folder, catalogue, served page parts, downloads) synced data brings
+none. One Hub for the desktop, the phone and the server; one host for a workspace (turn and openings); one policy
+evaluator, pure, with whole cache keys; the stores written atomically, one that cannot be read never written over; a
+failure to read the key store told from no key. The serial queue with `Turn`, the 100 ms from an acknowledgement to the
+journal, outside changes told by their content's hash, the closing order, merges that come out the same on every
+device. `layout.ts`, the page's rooms, file operations bound to their workspace, names checked by the kernel on both
+sides. The sidebar, the file tree and the editor are components in fact, the fallback with them off a minimum and no
+copy.
+
+## 1. Bugs
+
+### 1a. Work lost, misplaced or not synced
+
+- **A1. A cutoff head not held reads as "past the cutoff".** `peers/cuts.ts:60-65` (`commitUnder`) asks
+  `isAncestor(c, h)`, false where `h` is absent (`repositoryLibgit.ts:858`); `gate.ts:276` then cuts the commit and the
+  refusal is written into the merge, which the other devices take as that device's own allowed change: a removed
+  person's earlier, rightful edits undone at the tip for everyone. *Plausible*: not settled whether a sync can merge
+  before it holds every cutoff head. First the test that tries to make that state; if it can be made, an absent head is
+  `'waits'`, as a space with no reader's cutoff is. See `## Not decided` 2 (the protocol).
+- **A2. The Notes app's host runs no carries.** They are called from `hub.ts:533`, `:1081` and `youStore.ts:190` alone;
+  `notes-host.ts` starts `Peers` without them, though the three workspace carries change what the peer layer reads, and
+  `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
+  are dropped.** With it: `carries/checkpoint-from-base.ts:47-53` removes the base and its order where `fromBase`
+  answered false because the node was closed (the carry is not awaited): removed only on "written" or "surely nothing
+  to write".
+- **A3. A document deleted in the file browser while open, or kept warm, has no owner.** `outside.ts:163-175` returns
+  as no commit took it; `outside-files.ts:235` passes it over as held; the pages are not told; typing writes the file
+  again (`saving.ts:87-94`), else the deletion waits uncommitted for the host's next start. The room told gone and
+  closed, the path handed to the outside look.
+- **A4. A file list asked on the change feed's word can be one from before the change.** `hostApi.ts:177-193` shares a
+  GET still on its way; `workspaceTree.ts:65-70` asks so, and the host lists the files before its slow part
+  (`http.ts:343-374`). The same for peers and backups read on a feed topic. A reading asked because something changed
+  shares none asked before it (as feature-ui's `useForHost` does: once more after it).
+- **A5. An ordinary sync fetch is stopped at ten minutes and begins again from nothing.** `peers/transfer.ts:446`: the
+  idle limit only where `progress` is passed, which a join alone does (`bringing.ts:468` does not); the pack is dropped
+  (`packs.ts:477`) and asked whole within a minute, for ever. The idle limit for every fetch.
+- **A6. A hello made before a move and sent after it puts a device's heads back.** `hello` and `refs` each carry the
+  whole state and no number, the last heard kept (`hearing.ts:207`, `inbox.ts:77`); `gossip.ts:411` reads heads once
+  and then awaits for each link. *Plausible*: how often the loop is still sending 200 ms on. A number on what a device
+  says of its refs, the highest kept (an added field: `## Not decided` 2).
+- **A7. A one-person invite link is used up before the newcomer is admitted**, and a failed `admit` only logged
+  (`peers/admission.ts:146-151`). Admitted first, the link used once that is kept, a failure answered "ask again". Of
+  the same shape, the step that cannot be undone coming before the record: **the owner's fork** (`host.ts:1622-1644`
+  announces the founding and sets `node.left` before the policy refuses; the route and `kuraa fork` do not refuse an
+  owner), and **a recovery stopped after `replace`** (`peers/person.ts:803-815`: the old signing key never revoked, a
+  rerun refused as used, `vouchOwn` vouching for the old key again; *plausible*).
+- **A8. A person part's or a format service's `close()` that does not come back holds the host's closing, before its
+  rooms are saved.** `person-parts.ts:270-286`, `format-services.ts:111-122`, awaited at `host.ts:1007-1009`; a
+  workspace part has ten seconds (`features.ts:1185`). The same turn is held by an `onSettings` that never ends.
+- **A9. On a phone, a personal backup of a workspace with spaces is said to fail at every sync.** `backups.ts:546-549`
+  pushes `refs/spaces/*` too; under Bare `repositoryLibgit.ts:1869-1876` answers for `refs/heads/` alone, the rest
+  written `[rejected]`, read as "the backup moved": three rounds, then failure, after every save. Untried on a device.
+- **A10. Under Bare a fetch that timed out goes on, and what it brings is never checked.** `repositoryLibgit.ts:
+  1942-1947` stops waiting with nothing to stop it by; `fetch()` then finds no ref moved and removes its note; the
+  refs it sets later are the next fetch's "before". *Plausible*: es-git's own fetch is not in the repository.
+- **A11. Work asked of another device is asked of the next at every reconnection, the first still running it.** The
+  guard at `peers/peers.ts:317` cannot hold, as `node.ts:948-950` closes and removes the old link before the new is
+  made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
+- **A12. A room opened while the peers start is not said to devices let in already.** `host.peerRooms` is set after
+  `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before.
+- **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
+  `listedFiles.ts:39,100-113`: set, never let go of (titles and icons are), and by path alone, so across workspaces. A
+  later merge's conflicts are not shown until the file is opened again. Goes with M3.
+- **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
+  read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
+- **A15. Undoing several files deleted or moved together loses the rest where one fails** (`fileOps.ts:883-894`,
+  `fileUndo.ts:52-65`: the step is let go of already).
+- **A16. Low.** `saving.ts:309` clears a room's contributors after the commit's awaits (one who edited meanwhile is in
+  no commit's credits). `room-opening.ts:104-118` installs without looking again after its await (two rooms for one
+  file where a branch is switched outside as a page opens it; *plausible*). `merging.ts:530-533` takes a kept path's
+  mode from the caller's side, not the kept one. `peers/transfer.ts:476` retries a thin pack on a link that may be
+  closed (`link.ts:1104`'s `!`). `bringing.ts:492-512` and `sealedRefs.ts:747-792` keep the link they began with.
+  `downloads.ts:116,245-248`: `fetch()` resolves during a removal. A non-UTF-8 name in a tree is rewritten as U+FFFD
+  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer.
+
+### 1b. Servers, hubs and the shells
+
+- **B1. A server with `--auto-update` never says it updates itself.** `setUpdatesItself(true)` is called at
+  `apps/kuraa/src/host-cli.ts:375` alone; the server's `cli.ts:497` calls `autoUpdate` only. So the desktop holds
+  releases that change the protocol for servers that would follow by themselves (against 0293). Its one test sets the
+  flag itself.
+- **B2. `kuraa update` by hand twice, auto-update off and no restart, removes the version that is running.** `prune`
+  (`apps/kuraa/src/selfupdate.ts:160-176`) keeps the command's own version, not the running server's.
+- **B3. A raw file is streamed with no error listener** (`writing.ts:482`, the two other streams have one): a file that
+  cannot be opened is an uncaught exception, which stops a server.
+- **B4. The server's stop limits disagree**: it exits 60 s after a stop begins (`cli.ts:325-328`), each server device
+  has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
+  start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
+- **B5. A call to a server device's process has no limit of time** (`serverDeviceProcess.ts:239-249`): one that does
+  not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
+- **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
+  183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
+  The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1.
+- **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
+  every listing and commit: on Linux, a server.
+- **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then
+  refuses it ("history not here", `hub-folders.ts:116`) though its list's entry says where the history is.
+  *Plausible.*
+- **B9. Switching person**: `deviceHub.ts:217-240` sets `running = null` and awaits before signing in; `ensure()`
+  (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.*
+- **B10. Low.** `hub-joins.ts:216,225`: `hostOf(…)!` after its turn (a TypeError). `hub-workspaces.ts:205-209`: a
+  close that rejects leaves a workspace listed with no host and no error until a restart. A workspace deleted
+  everywhere comes back from a computer that wrote its entry later (*plausible*). `ServerDevices.remove` can race a
+  request (*plausible*). A worker's own handles begin again at 2^30 when it starts again
+  (`libgitWorker.ts:21`). A pack's stream that fails is told to the worker as its end (`repositoryThreaded.ts:228`).
+  A repository opened for each commit not on HEAD with no `collectSoon` (`repositoryLibgit.ts:1274`).
+
+### 1c. The page
+
+- **C1. Rename workspace… acts on whichever workspace is open when the prompt is answered**
+  (`workspaceActions.ts:366-372`; `invite()` the same). Other late answers put into the layout with no look at the
+  workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6.
+- **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
+  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.)
+- **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
+  Sync on opening passed over while another workspace's runs (`workspaceSync.ts:176-193`). A PDF in two panes loses
+  search's reveal after one closes (`shownFiles.ts`, *plausible*). `kuraa.sync-state`'s `policyWaits` is marked for
+  1.2 while its point is 1.1 (`page-kit/src/sync.ts:68`, `points.ts:113`). A popup menu item's `muted` never reaches
+  the app (`platform-kit/src/calls.ts:171`). `--component-dev` reads the manifest's old `client` field and adds a
+  format's service again at each reload (`hub-components.ts:526-557`).
+
+## 2. The kits, before their first publish
+
+What changes or tightens a contract, cheapest while no one outside builds against it.
+
+- **K1. A point's owner taken one way.** The kit and the host take it by the last dot (`pointOwner`,
+  `feature-kit/src/extensions.ts:164`), the page by the first: `core/client/src/features.ts:238, 439, 665, 988`,
+  `workspaceSync.ts:204`, `surfaces.ts:91`, and `hub.ts:650` on the host. So a component with a publisher's id
+  (`acme.words`) can neither offer nor be asked for a page service, and its backup kind turned off is still copied
+  from. An author's tests pass, as the fakes do not look. `pointOwner` everywhere; a fixture with a dotted id and a
+  page service; the page fake reading what a part offers.
+- **K2. What a part gives checked once, at its start.** On the page `features.ts:954` takes `contributes` as given, and
+  every reader does `c.point.id` inside computeds over all features (`pointsInUse.ts:57`, `surfaces.ts:50`): one
+  `false` entry stops navigation, menus, tabs and slots for every component; a command with no `id` the same
+  (`commands.ts:57`); an `async` page function starts with nothing, unsaid. On the host a Components-folder component
+  is checked for shape, a companion suffix taken already and a `requires` loop only in `new HostFeatures`, which
+  throws for every workspace (`features.ts:255-290`, `hub.ts:1097`), and Remove takes effect at the next start. A
+  faulty part is one that "could not start", said, the rest going on; `kuraa-component check` and the catalogue's
+  trial see the same.
+- **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
+  says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
+  host holds a host module to `brings`.
+- **K4. What a manifest names, checked on every way in.** `ctx.create` has no look at the core's own files where
+  `edit`, `write`, `rename`, `remove` and `replaceFolder` refuse them (`workspace-context.ts:267-270`):
+  `.kuraa/run.json` or `features.json` added by a part that may only add. `kuraa.prosemirror`'s members given with no
+  naming asked (`panels.ts:99-128`, `rooms.ts:372`). `ctx.provider(slot)` neither named nor guarded: a citing provider
+  that throws fails every document's opening. A format's host service's documented `may` checked by nothing
+  (`format-services.ts:44-86`).
+- **K5. A closed part's context refuses.** Only `serial` does now: a round under way commits after its feature is off
+  (the Library's, `components/library/src/links.ts:356`), `every` after the end leaves an interval, `onBudget`,
+  `onMemoryLow` and the runs service's listeners outlive the part, a room a page part opened is not closed with it and
+  is the core's own object (`runner`, `status()`, `retoken` within reach). One `closed` for each part; every `on…` the
+  part's; one pair to open and close a part, used by a workspace's, a person's and a format's service (the ten
+  seconds of A8, a thenable, a throw, each handled once).
+- **K6. `uses` of a newer major of a core service answers `null`**, not the older object typed as the newer
+  (`component-base.ts:81-82`, `translate.ts:140-148`). The hosts shipped now are the older hosts of the first core
+  service to take a major. With it, "is this version served here" as one function for the five that ask.
+- **K7. One error shape.** Core routes send `{ error, kind }`, a component's `{ error: { code, message } }`, so the
+  kind (disk full, permission) is lost under a component's route; every 500 carries the thrown error's own words,
+  which can name the host's paths; `allowed()` picks 403 or 400 by the message's wording (`http.ts:676`); `errorKind`
+  reads the words of the host's own refusals. `featureRoute` and `formatRequest` pass over `req`'s 428 and
+  `noWorkspace`.
+- **K8. A page part's address changes with what is served.** It is `/components/<id>/<version>/…`, kept for a year,
+  and an update at the same version is let through (`component-sources.ts:177-181`): the page half stays the old one.
+  The address made from what was loaded.
+- **K9. `kuraa.backup-kinds` named for what it is.** A `BackupKind` is words, a credential and a maker of a repository
+  on a site; every kind is a git remote the core syncs. A *git site*; a transport of its own only when a second is
+  wanted. With it: the core's errors name the component's page ("Settings › Components › Personal backup",
+  `syncGit.ts:64-65`, `backupMaking.ts:80,112`): the kind's label.
+- **K10. Smaller, each a line or a field.** A download's id under its publisher, claimed, and no code served from a
+  `data` download. `FeatureHistory.log` bounded. The history component reads the core's commit subjects by pattern
+  (`components/history/src/history.ts:45`): a field. A `@since` held to its point's table (which would have caught
+  C3's). One pattern for a point's id and a feature's (four are written). `ctx.service`'s copy of own properties
+  said, or a proxy. The device's services reported from the catalogue for each side (`anyPage` is read by nothing;
+  `bridge.ts:181` keeps its own list; `device` is declared for the host and never reaches it). Events told to each
+  feature without waiting for the one before (`features.ts:1273`), and closed in reverse order. A catalogue's choice
+  made over the set, so a version needing a newer component's point is not chosen; such a component said by the point
+  it lacks, not "Needs : off". A carried component run from the catalogue kept at its place in the order.
+  `folderText`'s two halves chosen as one. `pnpm compat` on a method's parameters, the manifest's schema and `may`'s
+  names. The wiki's and the template's words against the code (`kuraa.backups` for `kuraa.backup-kinds`,
+  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment).
+
+## 3. One rule where there are two
+
+- **R1. "May this person change this path", asked by all, alike.** The core's own `FILES.create`, `folder`, `move` and
+  `delete` do not ask (`http.ts:453-539`), nor a live room (`host.ts:871-881`); the page's hiding is the guard. The
+  askers that do ask differently: the gate `mayChange` with the space and what lies beside, `access().canWrite`
+  without, `mayMake` and the room's `Access.mayWrite` not `mayChange` at all. No device is left apart (the others'
+  gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
+  not as they save. One `mayChangeHere`, on every local way to a commit.
+- **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
+  running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
+  schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.
+- **R3. One confinement of a workspace path.** run-kit's `readWorkspaceFile`/`writeWorkspaceFile` are a second one (no
+  `.git` refusal, written in place), in a contract the core imports and uses for `.kuraa/workspace.json`; an engine
+  writes beside the host's queue. And `exists()` takes any error for absent (`base/files.ts:397`), against 0832's
+  `isThere`, on the saving path.
+- **R4. A room named by the disk's spelling everywhere**, not in `room()` alone (`room-opening.ts:49`): where git and
+  the disk spell a name apart, a rename or delete misses the room. *Plausible.*
+- **R5. A refusal read by its code.** Your role on a server is decided by matching "not this server’s owner" in the
+  words (`yourServers.ts:730`, against `server/src/paired.ts:133`), and server and app update apart. And a server's
+  entry in your settings is one value of many fields, read outside any turn and written whole (`yourServers.ts:374…612`):
+  a key for each field written apart.
+- **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
+  `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
+  without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
+  members that come late (rooms, panes, the tree, select) made its own first.
+- **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
+  three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
+  decided` 1.
+- **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
+  starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
+  start; the `holder` scope has no carry.
+- **R9. A device's work one at a time, written once.** "One at a time for each device, again if asked meanwhile" is
+  written six times and differs just where A16's two are. With it, between the two ways history moves: sealed refs
+  take their turn for room on the disk and count their uploads, as plain packs do.
+
+## 4. Core or component
+
+**Out of the core:**
+
+- **M1. A device's options for running code.** `settings.ts:397` makes the one switch the engines `['r']`, `rImages`
+  is a core setting drawn by `SettingsHost.vue:220`, `http.ts:303` takes a run with no header for R: an engine from
+  elsewhere, on for the device, is turned on by `--engine` alone. An options schema on run-kit's `Engine` and
+  `Environment`, kept by the hub; the engines on are the engine components on for the device; a carry.
+- **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
+  `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
+  feature, the run routes. Before `kuraa.code` is an interface to keep.
+- **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
+  `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
+  `shell.menus`, the count a mark the format gives. Ends A13.
+- **M4. Work between devices behind a point.** `peers/work.ts`, `workElsewhere.ts`, `waiting.ts`, `offers.ts` know
+  chunk runs and renders by name; what is the core's is "ask a device that offers X, who may ask, how many at once".
+  `yours`/`yours-answer` could ride it. A11 is in the general part.
+- **M5. Smaller.** The shapes language (`format-kit/src/shapes.ts`, 1,302 lines) to `@kuraa-writer/shapes/contract`,
+  and `pdf-marks.ts` out of feature-kit to Devices' contract. The Markdown reader in `kernel/readable.ts:25-95` to the
+  format's contract, at feature-kit's next major. The author written into exports (`render-author.ts`) to the
+  renderer. `'pandoc'` as the one interchange keyed on in the core (`renders.ts:485,573`), said by the renderer and
+  the type. `core/own-components` names four brokers' points and sixty ids in `ORDER`: two manifest fields.
+  `serverAdd.ts` (the server's administration, twenty kinds of request) and `yourServers.ts`'s admin client with the
+  server, `peers/` keeping `add`. Features' settings held as fixed keys of yours (`you.ts`: `reportsTo`, `editorsOff`,
+  `formatBar`, `shortcuts`, `theme`) under the feature that reads them.
+
+**Into the core:**
+
+- **M6. Document ids.** The convention is the kernel's, the giving Links' (`components/links/src/index.ts:365`), and
+  the core's import across workspaces throws "Turn Links on" (`imports.ts:122-123`); four more components make ids on
+  their own. Given by the core, as a folder's order came to be.
+
+**Stays, having been looked at:** the run and render broker (it names no language or tool, and stands between a
+workspace and the machine), backups' syncing, publications, imports across workspaces, images, themes and fonts
+(`fonts/` is 5.7 MB of faces, a published list), health, disk use, reports, the policy, the gate, the signer, links,
+transports, gossip, meeting, letting go, accounts and the sign-in pages, the layout, file operations and their undo,
+the keys' dispatch. Not worth it now: outside links as a component; the notes kind of workspace; the shortcuts sheet;
+espeak's runner in the Bare host; recent files, the browser's trail, the version's notices; pairing words (when a
+second way to hand a line over is wanted); a server's push relay and reports inbox (see `## Not decided` 3).
+
+## 5. Structure
+
+- **S1. The Notes host on what the hub has.** It is a second `SyncHost` and has none of what the hub gained: carries
+  (A2), bearing errors, a log file, memory and the network told, the early suspend handlers (B6). Built on one start
+  that every device's host passes through (`deviceEntry`, which the `kuraa` host goes round too), or held to a list of
+  what it must match.
+- **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
+  And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
+  `peerRooms` as the concrete `Rooms`.
+- **S3. A sealed-refs pack not held whole in memory** (`peers/sealedRefs.ts:393, 540, 560, 1226`, with no bound of
+  size): built without the binary files in the first place, sealed part by part. Before a large workspace meets a
+  phone.
+- **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
+  file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
+  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin.
+- **S5. The repository's contract as what is checked.** Packs taken in never reach the "long" worker
+  (`repositoryThreaded.ts:367` asks `own !== null`, and a quarantine's repository is the worker's); `timeoutMs` is
+  dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made
+  one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`.
+- **S6. Small stores kept one way.** Five keep a small file, each with its own queue; `SettingsStore` drops on saving
+  the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically.
+- **S7. Left behind.** `TRANSITION(0705, until 0.31)` in `devicePeople.ts` and `deviceHub.ts`, `TRANSITION(0802, until
+  0.33)` at `signerCore.ts:405`. Six routes no page asks (`HUB_PEOPLE.signInNew`, `show`, `signInAlso`,
+  `HUB_SERVERS.open`, `OUTSIDE_LINKS.sync`, `TOOLS.parts`). `sites` and `site-ghost` among `core/host`'s
+  `dependencies`. `turnAwayOlder` and the workspace floors, which nothing can reach while the floor is the protocol.
+  `HookBus`'s veto half. The accounts' file's three readers; "who may use this server as a device" written twice.
+- **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
+  900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
+
+## The order
+
+Each item a branch of its own with the test that shows it, merged one at a time, two at once, as 0831's were.
+
+1. **§1a and §1b**, A1 and A2 first (A1 by its test; A2 before the carries due at 0.36 are dropped).
+2. **§2**, beside the first, as it touches other files: K1, K2, K4 first.
+3. **§3**, after `## Not decided` 1; R1 and R6 first.
+4. **§4**, M1, M2 and M3 before the kits' first publish; M6 with them.
+5. **§5** as time allows, S1 and S3 first.
+
+## Not decided
+
+- Whether the host keeps to "off for you". A person's feature's workspace part, person part, routes, rounds and
+  contributions to the core's points run whatever the person chose (R7; 0592 decided against on cost alone, Kuraa's own
+  being cheap, and did not weigh a component from elsewhere writing while off, nor the template's README telling
+  authors "nothing of it runs"). Kept by the host wherever it serves one person, or left and the README mended.
+- Whether the lowest protocol stays the protocol. `MIN_PROTOCOL` is `PROTOCOL` (33, `peers/link.ts:153,178`), so
+  nothing older syncs and any raise cuts off every device not yet updated, against the stated rule of syncing with the
+  release before. It bears on A1: an old device says "cut" where a new one would wait, and two versions that judge one
+  history apart must not sync, which is a raise. A6's number and A11's id are added fields and need none, where the
+  wire passes over a field it does not know (not looked at).
+- Whether a server takes contributions: a point for its web routes (a fixed table, `server/src/web.ts:627`) and one
+  for its requests (`Paired.answerAs`). Without them nothing of a server's can be a component, Kuraa's or another's.
+- Whether a component's own point may take a new major. A kit's older majors are served through translations; a
+  component's point has one version (`features.ts:294-299`), so with components released on their own (0944) a new
+  major turns every component naming the old one off. A new point each time, said in the wiki, or `provides` naming
+  the majors still read.
+
+## Later
+
+- What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`,
+  `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels, wake) and
+  `peers/letGo.ts`; recovery, succession, spaces and the hub's server files; parts of `server/src/accounts.ts`; the
+  iOS and Android shells beyond suspend; es-git's own Rust (`core/git-native` holds Kuraa's patch on it), so a
+  handle's life under a fetch and a panic crossing into Node.
+- History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that
+  each synced through a server and never with each other.
+- No check of a page's version against its host's: a browser tab kept open across a server's update.
+- A table of which release speaks which protocol, and whether its floor moved, in a file a person and
+  `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
+- `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's
+  next break.
+- run-kit as the shape of what exists: outputs are knitr's (a closed union), an environment a container runner, the
+  engine handed the environment and the operator's options untyped. With a second engine or environment from
+  elsewhere.

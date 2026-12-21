@@ -5,7 +5,7 @@ area: apps
 # 0349 · What a sweep at a phone's width found
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0988](0988-the-drawers-button-at-the-pages-top.md).
+> Changed by [0994](0994-the-drawers-button-at-the-pages-top.md).
 <!-- /made -->
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0348](0348-two-cards-a-row-on-a-narrow-pane.md): for every

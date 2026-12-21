@@ -6,7 +6,7 @@ changes: [0168, 0190]
 # 0294 · The page at a phone's width
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0988](0988-the-drawers-button-at-the-pages-top.md).
+> Changed by [0994](0994-the-drawers-button-at-the-pages-top.md).
 <!-- /made -->
 
 A first pass at step 6 of [0221](0221-a-host-on-phones.md) (*a page for touch and small screens*), its layout

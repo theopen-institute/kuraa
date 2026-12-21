@@ -911,7 +911,7 @@ the window is a phone's width, the sidebar is a drawer, opened from the button a
 drawn out from the window's left edge, where a short grip shows it is; it goes once something is opened from it, and
 stays open when another workspace is chosen in it
 ([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md),
-[0988](../decisions/0988-the-drawers-button-at-the-pages-top.md)).
+[0994](../decisions/0994-the-drawers-button-at-the-pages-top.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,

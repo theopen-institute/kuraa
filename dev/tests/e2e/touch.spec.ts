@@ -212,7 +212,7 @@ test('the keyboard where the app says it rests (0717): taken over a visual viewp
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
 });
 
-test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone; the drawer\'s button there throughout (0988)', async ({ page }) => {
+test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone; the drawer\'s button there throughout (0994)', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `bar-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Tidewater rising.\n' }) })).status).toBe(201);
@@ -227,7 +227,7 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
   await expect(bar).toHaveCount(0);
 
   // The cursor in the text: the bar, its buttons a finger's size; the drawer's button still there, at the page's top
-  // left (0988), above the text, not over it.
+  // left (0994), above the text, not over it.
   await editor.locator('p', { hasText: 'Tidewater' }).tap();
   await expect(bar).toBeVisible();
   await expect(page.getByTestId('show-navigation')).toBeVisible();
@@ -530,7 +530,7 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await expect(open).toHaveCount(0);
   await expect(page.getByTestId('show-navigation')).toBeVisible();
 
-  // The grip at the left edge (0988), half way down, saying the drawer is there: pressed, it opens it; gone while it is
+  // The grip at the left edge (0994), half way down, saying the drawer is there: pressed, it opens it; gone while it is
   // open, back as it closes. The button that opens it is at the page's top left, level with ⋯ at its top right.
   const grip = page.getByTestId('nav-grip');
   const at = (await grip.boundingBox())!;
@@ -1100,7 +1100,7 @@ test('held and then moved, a row is dragged (0347): its menu gone, a copy follow
   await expect.poll(order).toEqual(['a.md', 'b.md', 'c.md']);
 });
 
-test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet leaves the sidebar\'s button at the top (0988); the shortcuts\' help no wider than the screen', async ({ page }) => {
+test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet leaves the sidebar\'s button at the top (0994); the shortcuts\' help no wider than the screen', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `alone-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nJust the page.\n` }) })).status).toBe(201);
@@ -1127,7 +1127,7 @@ test('the page alone left on a touch screen (0349): Done at its upper right, whe
   await expect(done).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
 
-  // A sheet open (the history): the sidebar's button, at the page's top left (0988), above it and still there.
+  // A sheet open (the history): the sidebar's button, at the page's top left (0994), above it and still there.
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await page.getByTestId('document-menu-button').tap();
   await page.locator('.document-menu [role^="menuitem"]', { hasText: 'History' }).tap();

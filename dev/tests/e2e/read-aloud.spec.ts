@@ -269,7 +269,7 @@ test('the voices in the list (0721): your languages and the better voices, More 
   await expect(voice.locator('option:checked')).toHaveText('Ava · Premium · en-US');
   await voice.selectOption({ label: 'Fewer voices' });
   await expect(system).toHaveText(['Ava · Premium · en-US']);
-  // A phone's width: the controls one row, within it (the drawer's button at the page's top since 0988, nothing at the
+  // A phone's width: the controls one row, within it (the drawer's button at the page's top since 0994, nothing at the
   // lower left to keep clear of); the voice's row too.
   const was = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 700 });

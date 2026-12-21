@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-319 not decided and 471 left for later, in 375 records.
-316 not decided and 469 left for later, in 374 records.
+316 not decided and 470 left for later, in 375 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -21,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 65
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 56
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2731,16 +2730,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's records): 0981's Later.
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
 
-### [0988](0988-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
-
-*Later* ([Later](0988-the-drawers-button-at-the-pages-top.md#later)):
-
-- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
 ### [0992](0992-back-in-settings-by-a-swipe.md) Back in Settings by a swipe
 
 *Later* ([Later](0992-back-in-settings-by-a-swipe.md#later)):
 
 - Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take.
+
+### [0994](0994-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
+
+*Later* ([Later](0994-the-drawers-button-at-the-pages-top.md#later)):
+
+- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
 
 ## How Kuraa is made
 

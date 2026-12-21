@@ -3,7 +3,7 @@ status: done
 area: apps
 changes: [0294, 0315, 0342, 0349]
 ---
-# 0988 · The drawer's button at the page's top, and a grip at the edge
+# 0994 · The drawer's button at the page's top, and a grip at the edge
 
 Changes [0294](0294-the-page-at-a-phones-width.md)'s button at the window's lower left that opens the drawer,
 [0315](0315-a-formatting-bar-on-touch-screens.md)'s and [0349](0349-what-a-sweep-at-a-phones-width-found.md)'s

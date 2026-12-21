@@ -134,7 +134,7 @@ const props = defineProps<{
   steady?: boolean;
   /** At the panes' top left, under the window's row there (0564): its top band clear of it (`--row-over`). */
   corner?: boolean;
-  /** At a phone's width, the drawer put away (0988): its top band clear of the button at the top left that opens it. */
+  /** At a phone's width, the drawer put away (0994): its top band clear of the button at the top left that opens it. */
   navCorner?: boolean;
   /** At the window's top with no row over it (0564): dragged by what in its top band is not a control. */
   windowTop?: boolean;

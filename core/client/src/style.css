@@ -532,7 +532,7 @@ dialog.modal-backdrop:focus { outline: none; }
   .pane-right > .pane-header::before { content: ''; position: absolute; top: 5px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: var(--r-2); background: var(--border); }
   .pane-right { animation: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1); }
   /* The core's button that shows navigation, at the lower left, would lie over the sheet's fields (0349): gone while a
-     sheet is open, and back as it goes. Not the drawer's, at the page's top (0988), which a sheet does not reach. */
+     sheet is open, and back as it goes. Not the drawer's, at the page's top (0994), which a sheet does not reach. */
   .panes:not(.nav-drawer):has(.pane-right) .nav-show { display: none; }
   /* Too narrow for panes side by side (0178): the active one alone, all of the main area; its tabs still there. */
   .pane-group:not(.active), .pane-divider { display: none !important; }
@@ -540,7 +540,7 @@ dialog.modal-backdrop:focus { outline: none; }
 }
 
 /* A phone's width (0294, as COMPACT_QUERY in navColumn.ts has it): navigation is a drawer over the page, from the
-   left, and the page has the window's whole width. The drawer closed, the button at the page's top left opens it (0988),
+   left, and the page has the window's whole width. The drawer closed, the button at the page's top left opens it (0994),
    and a grip at the left edge says it is swiped out from there; open, the page behind it is dimmed, and pressed, it
    closes. */
 @media (max-width: 700px) {
@@ -570,7 +570,7 @@ dialog.modal-backdrop:focus { outline: none; }
   }
   .app .panes.nav-drawer .pane-group.active.tabs-shown { background-image: linear-gradient(var(--panel) 0 0); }
   .pane-group:not(.alone).active::before { top: var(--reach-up); }
-  /* The button that opens the drawer (0988): at the page's top left, as ⋯ is at its top right and as phones' apps have
+  /* The button that opens the drawer (0994): at the page's top left, as ⋯ is at its top right and as phones' apps have
      theirs; a finger's size, the page's own text colour, nothing drawn round it. Up there the keyboard, the formatting
      bar at the page's foot, a sheet and a player read aloud never reach it, so it is never put away for them. */
   .panes.nav-drawer .nav-show {
@@ -587,7 +587,7 @@ dialog.modal-backdrop:focus { outline: none; }
   .pane-group.nav-corner .pane-history ~ :is(.centre-stack, .shown-file-pane) { --clear-of-history: calc(108px + var(--nav-corner)); }
   .pane-group.nav-corner .pane-history ~ .centre-stack .document-crumbs { left: var(--clear-of-history); max-width: calc(100% - 172px - var(--nav-corner)); }
   .pane-group.nav-corner:not(.tabs-shown) > .pane-body > :is(.folder-view-pane, .shown-file-pane, .pane-empty):not(.pane-history ~ *) { padding-top: var(--sp-44); }
-  /* The grip (0988): a short bar at the left edge, half way down, where the drawer is drawn out from; pressed, it opens it.
+  /* The grip (0994): a short bar at the left edge, half way down, where the drawer is drawn out from; pressed, it opens it.
      A finger's width to press, the bar drawn within it. */
   .nav-grip {
     position: absolute; z-index: 26; left: 0; top: 50%; width: 24px; height: 64px; min-width: 0; min-height: 0; margin-top: -32px;
@@ -654,7 +654,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   /* The document's menu as a phone's: its lines as the context menu's. */
   .document-menu .menu-item { font-size: var(--fs-15); }
   .document-menu-button { top: 2px; right: 4px; }
-  /* The drawer's button at the page's top left (0988) as ⋯ is at its top right. */
+  /* The drawer's button at the page's top left (0994) as ⋯ is at its top right. */
   .panes.nav-drawer .nav-show { left: 4px; }
   .pane-group.nav-corner { --nav-corner: 48px; }
   .pane-person { top: 8px; right: 8px; }

@@ -263,6 +263,21 @@ describe('your settings in the page (0205)', () => {
     expect(page).toEqual({ name: 'Ada L.', color: '#e5484d', features: { words: { target: 800 }, other: { a: 1 } } });
   });
 
+  it('keeps a change made before the hub first answered: laid over its answer, and sent to it then (1000 C3)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', color: '#30a46c' });
+    let page: YouSettings = { name: 'Ada', color: '#30a46c' };
+    const you = youOn(hub, { owner: () => true, local: () => page, apply: (s) => (page = s) });
+    // The formatting bar hidden at once, the hub not yet answered (the settings it is filled with read before it).
+    page = { ...page, formatBar: false };
+    you.change({ formatBar: false });
+    expect(you.kept.value).toBe(false);
+    await settle();
+    expect(you.kept.value).toBe(true);
+    expect(page).toMatchObject({ name: 'Ada', formatBar: false });
+    expect(calls.at(-1)).toEqual({ change: { formatBar: false }, fill: false });
+    expect(state.kept).toMatchObject({ formatBar: false });
+  });
+
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
     const a = youOn(none.hub, { owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });

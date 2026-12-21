@@ -10,7 +10,7 @@ import { writeAtomic } from './base/files.js';
 import { isPairCode } from './peers/words.js';
 import { decodeLink } from './peers/invite.js';
 import { redeemed } from './pairing-routes.js';
-import { joinWorkspace, copyFromDevice } from './host-start.js';
+import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
 import { cleanName, readWorkspaceName } from './workspace.js';
 import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
 import { bringRepositoryIn } from './repositoryHome.js';
@@ -131,6 +131,16 @@ export class HubJoins {
   }
 
   /**
+   * The host of a workspace held here, found again after the list's turn that found it: one closed meanwhile (Settings
+   * saved, the workspace removed, its folder following a rename) said so (1000 B10).
+   */
+  private hostAgain(e: Entry): KeptHost['host'] {
+    const kept = this.p.table.hostOf(e.id);
+    if (!kept) throw new HttpError(409, `${e.name} was closed meanwhile. Try again.`);
+    return kept.host;
+  }
+
+  /**
    * A workspace joined from an invite link, into a new folder in the hub's
    * folder. Its host goes on with the connections the join made. `progress`: an
    * id the app asks how it is going by (joinStatus) until it is done. It is
@@ -242,7 +252,7 @@ export class HubJoins {
       if ('goOn' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.p.table.hostOf(prep.goOn.id)!.host.goOnIn(invitation);
+          await this.hostAgain(prep.goOn).goOnIn(invitation);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
@@ -251,7 +261,7 @@ export class HubJoins {
       if ('inPlace' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.p.table.hostOf(prep.inPlace.id)!.host.joinInPlace(invitation);
+          await this.hostAgain(prep.inPlace).joinInPlace(invitation);
           return this.p.list().find((w) => w.id === prep.inPlace.id)!;
         } catch (err) {
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);

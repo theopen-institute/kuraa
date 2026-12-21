@@ -129,6 +129,11 @@ export class DeviceHub {
   private starting: Promise<RunningHub> | null = null;
   /** One switch at a time: another asked meanwhile waits for it. */
   private switching: Promise<unknown> = Promise.resolve();
+  /**
+   * The switch letting go of the window's person and signing the next in, while it does: the window's hub asked for
+   * meanwhile (ensure) waits for it, never started for the person leaving (1000 B9).
+   */
+  private switchingOver: Promise<unknown> | null = null;
   /** The hubs of those signed in beside the window's person (0479), by their folder. */
   private readonly others = new Map<string, RunningHub>();
   /** Theirs closed while memory was short (0479): still signed in, started again by `wake`. */
@@ -166,6 +171,7 @@ export class DeviceHub {
   ensure(): Promise<RunningHub> {
     this.stopped = false;
     if (this.running) return Promise.resolve(this.running);
+    if (this.switchingOver) return this.switchingOver.then(() => this.ensure(), () => this.ensure());
     this.starting ??= this.startSignedIn().finally(() => (this.starting = null));
     return this.starting;
   }
@@ -219,19 +225,28 @@ export class DeviceHub {
       const people = this.o.people;
       if (!people) throw new Error('This device keeps one person alone');
       if (folder !== null && !people.read().people.some((p) => p.folder === folder)) throw new Error('No one by that folder is kept on this device');
-      if (folder !== null && folder === people.signedIn() && this.running) return this.running;
+      // A hub starting (the app's start) let go of as one running, never left to start for the person leaving.
+      const leaving = this.running ?? (await this.starting?.catch(() => null)) ?? null;
+      if (folder !== null && folder === people.signedIn() && leaving) return leaving;
       const from = people.signedIn();
-      const leaving = this.running;
       this.running = null;
-      if (leaving) await this.letGo(leaving, from, o);
-      if (folder !== null) await this.closeOther(folder);
-      if (folder === null) {
-        const to = await people.signOut();
-        this.o.log(`signed out: ${to} as on a first run`);
-        if (o.succeed) await this.succession(from, to);
-      } else {
-        await people.signIn(folder);
-        this.o.log(`signed in: ${folder || 'the first person'}`);
+      const over = (async () => {
+        if (leaving) await this.letGo(leaving, from, o);
+        if (folder !== null) await this.closeOther(folder);
+        if (folder === null) {
+          const to = await people.signOut();
+          this.o.log(`signed out: ${to} as on a first run`);
+          if (o.succeed) await this.succession(from, to);
+        } else {
+          await people.signIn(folder);
+          this.o.log(`signed in: ${folder || 'the first person'}`);
+        }
+      })();
+      this.switchingOver = over;
+      try {
+        await over;
+      } finally {
+        this.switchingOver = null;
       }
       const h = await this.ensure();
       this.tellChanged();

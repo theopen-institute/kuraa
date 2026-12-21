@@ -15,7 +15,7 @@ import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { FileUndo, type FileStep } from './fileUndo.js';
+import { FileUndo, togetherStep, type FileStep } from './fileUndo.js';
 import { fileTypeChoices, type FileTypeChoice } from './tree.js';
 import { createdStamp, noteFileName, pathForTitle, slugify } from './filenames.js';
 import { S } from './strings.js';
@@ -742,7 +742,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     changed(was, gone ? null : undefined);
     if (failed) tell.changed();
     if (!done) return;
-    const step = steps.length ? togetherStep(S.fileUndo.deleteSeveral(done), steps) : null;
+    const step = steps.length ? together(S.fileUndo.deleteSeveral, steps) : null;
     if (step) undoing.push(step);
     if (failed) return;
     tell.say({
@@ -886,20 +886,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     }
   }
 
-  /** Steps done together (several moved at once), undone together, the last first. */
-  function togetherStep(said: string, steps: FileStep[]): FileStep {
-    return {
-      said,
-      back: async () => {
-        const again: FileStep[] = [];
-        for (const s of [...steps].reverse()) {
-          const r = await s.back();
-          if (r) again.unshift(r);
-        }
-        return again.length ? togetherStep(said, again) : null;
-      },
-    };
-  }
+  /** Steps done together (several deleted or moved at once), undone together (fileUndo.ts). */
+  const together = (say: (n: number) => string, steps: FileStep[]) => togetherStep(say, steps, S.fileUndo.notUndone);
 
   /**
    * Several chosen together moved into a folder ('' the top) of this workspace, as each would be (a rename): refused
@@ -936,7 +924,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     }
     if (left.length) tell.notice(S.tree.referencesLeft([...new Set(left)]));
     changed(was, follow);
-    if (done.length) undoing.push(togetherStep(S.fileUndo.moveSeveral(done.length), done));
+    if (done.length) undoing.push(together(S.fileUndo.moveSeveral, done));
   }
 
   /** What the components of the workspace moved into did as it arrived (0798: codes brought), each a sentence after the note. */

@@ -24,11 +24,15 @@ import { carried, landed } from './wire.js';
 
 export type FromHost =
   | { t: 'open'; h: number; dir: string; env: Record<string, string>; program: boolean }
+  // The first number a worker gives what it makes, first to a worker started again: on from the last given (1000 B10).
+  | { t: 'numbers'; from: number }
   | { t: 'close'; h: number }
   // Its arguments as they are, or as JSON where that carries them quicker (wire.ts).
   | { t: 'call'; id: number; h: number; method: string; args?: unknown[]; json?: string }
   | { t: 'chunk'; stream: number; value: Uint8Array }
   | { t: 'end'; stream: number }
+  // The stream failed here (a link closed, a bound passed): the worker's taking of it fails with this (1000 B10).
+  | { t: 'streamFail'; stream: number; error: WireError }
   | { t: 'reply'; reply: number; value: unknown }
   | { t: 'replyFail'; reply: number; error: WireError };
 export interface WireError {
@@ -92,6 +96,12 @@ class Thread {
   private readonly streams = new Map<number, AsyncIterator<Uint8Array>>();
   /** What each repository the host opened is, so a worker started again opens it again. */
   private readonly opened = new Map<number, Extract<FromHost, { t: 'open' }>>();
+  /**
+   * The number after the last a worker here gave what it made (a worker's own are from 2^30): a worker started again
+   * numbers on from it, so that a handle of the one before (a quarantine dropped in `finally`) names nothing there,
+   * never what it made since (1000 B10).
+   */
+  private madeFrom = 2 ** 30;
 
   /** Started now, ahead of its first call. */
   warm(): void {
@@ -121,6 +131,7 @@ class Thread {
     w.on('exit', (code) => lost(new Error(`it ended (${code})`)));
     this.worker = w;
     this.idle();
+    w.postMessage({ t: 'numbers', from: this.madeFrom } satisfies FromHost);
     for (const o of this.opened.values()) w.postMessage(o);
     return w;
   }
@@ -198,9 +209,18 @@ class Thread {
     if (m.t === 'done') {
       // As JSON: no bytes in it to make Buffers of.
       const got = landed(m);
+      this.sawMade(got.value);
       c.resolve(got.plain ? got.value : buffers(got.value));
     }
     else c.reject(rebuilt(m.error));
+  }
+
+  /** The numbers of what the worker made, as it gives them (register, libgitWorker.ts): the next one after them. */
+  private sawMade(v: unknown): void {
+    if (!v || typeof v !== 'object') return;
+    const o = v as { __repo?: unknown; __quarantine?: unknown; repo?: unknown };
+    for (const h of [o.__repo, o.__quarantine]) if (typeof h === 'number' && h >= this.madeFrom) this.madeFrom = h + 1;
+    if (typeof o.__quarantine === 'number') this.sawMade(o.repo);
   }
 
   /** A callback the worker called (a commit's signing, a fetch's progress): made here, and what it gave said back. */
@@ -225,9 +245,10 @@ class Thread {
         this.streams.delete(s);
         this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
       } else this.worker?.postMessage({ t: 'chunk', stream: s, value: r.value } satisfies FromHost);
-    } catch {
+    } catch (e) {
       this.streams.delete(s);
-      this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
+      const err = e instanceof Error ? e : new Error(String(e));
+      this.worker?.postMessage({ t: 'streamFail', stream: s, error: { name: err.name, message: err.message, code: (err as NodeJS.ErrnoException).code, notHere: err instanceof NotHere } } satisfies FromHost);
     }
   }
 }

@@ -6,6 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerDevices, type Passkey } from '../src/serverDevices.js';
+import { ServerDeviceProcess } from '../src/serverDeviceProcess.js';
 import { Accounts } from '../src/accounts.js';
 import { newServerDeviceVault, passkeyWrap, wrapServerDevice, writeServerDeviceVault } from '../src/serverDeviceVault.js';
 import { randomBytes } from 'node:crypto';
@@ -344,5 +345,26 @@ describe('a new server device’s own vault key (0709)', () => {
     await expect(s.unlock(ID, { passkey: 'other', prf: randomBytes(32) })).rejects.toThrow();
     await expect(s.unlock(ID, { prf: randomBytes(32) })).rejects.toThrow();
     expect((await s.unlock(ID, { prf: randomBytes(32), fresh: true }))?.equals(made.vault)).toBe(true);
+  });
+});
+
+describe('a server device removed', () => {
+  it('is started by no request that comes while it is removed (1000 B10)', async () => {
+    const { serverDevices: s, dir } = await serverDevices();
+    // No process here: one asked to start is noted, and refused.
+    const started = vi.spyOn(ServerDeviceProcess, 'start').mockImplementation(async () => {
+      throw new Error('started');
+    });
+    try {
+      const removed = s.remove(ID);
+      const asked = s.open(ID).then(() => 'opened', (e: Error) => e.message);
+      await removed;
+      expect(await asked).toBe('No such server device');
+      expect(started).not.toHaveBeenCalled();
+      expect(s.get(ID)).toBeNull();
+      expect(existsSync(dir)).toBe(false);
+    } finally {
+      started.mockRestore();
+    }
   });
 });

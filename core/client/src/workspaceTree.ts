@@ -144,11 +144,14 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     const host = a;
     // Its devices and people, your backups, the downloads (0622): read again as the feed says they changed.
     const told = (what: FeedTopic) => {
+      host.changeHeard();
       if (what === 'downloads') ctx.toolsChanged();
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
     };
     onCleanup(followChanges(() => host.changesSocket(), {
       files: (paths) => {
+        // A reading on its way may be from before the change: what is asked for it now is asked afresh (1000 A4).
+        host.changeHeard();
         // What shows a file that was not there looks again (0882: a document's images), then the list.
         filesChanged(host.baseUrl);
         treeSoon(paths);
@@ -156,6 +159,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
       ready: (first, says) => {
         feedSays(host, says);
+        if (!first) host.changeHeard();
         treeSoon(first ? [] : null);
         if (!first) {
           void ctx.loadYou();

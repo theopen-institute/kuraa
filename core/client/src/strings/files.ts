@@ -98,6 +98,8 @@ export const filesStrings = {
     newFile: (name: string) => `new file ${quote(name)}`,
     undone: (said: string) => `Undone: ${said}.`,
     redone: (said: string) => `Redone: ${said}.`,
+    /** Several undone together, some not (1000 A15): which, and why the first failed; Undo tries them again. */
+    notUndone: (said: string[], why: string) => `Not undone: ${said.join(', ')}. ${why}`,
   }, 'fileUndo'),
 
   newFile: messages('core', {

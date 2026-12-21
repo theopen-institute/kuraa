@@ -151,6 +151,13 @@ export function useYou(o: YouOptions) {
   let sent = 0;
   let newestChange = 0;
   const unanswered = new Map<number, YouSettings>();
+  /**
+   * Changes made here while the hub had not yet said whether it keeps your settings, asked (1000 C3): laid over its
+   * answer and sent then, or they were undone by it (the settings this browser filled it with read before them).
+   */
+  let early: YouSettings | null = null;
+  /** Askings of the hub on their way. */
+  let onItsWay = 0;
   /** Components' settings set otherwise on this device (0669). */
   const featuresHere = ref<Record<string, Differences>>(loadFeaturesHere());
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
@@ -235,30 +242,42 @@ export function useYou(o: YouOptions) {
       kept.value = false;
       return;
     }
+    if (asking !== hub) early = null;
     asking = hub;
     const n = ++sent;
+    onItsWay++;
     try {
       const r = await hub.yourSettings.youAsKept(fill ? without(fillable(o.local()), Object.keys(here.value)) : undefined);
       if (asking !== hub) return;
       if (!r) {
         kept.value = false;
         readOnly.value = false;
+        early = null;
         forgetKnown();
         return;
       }
       kept.value = true;
       readOnly.value = r.readOnly;
       if (JSON.stringify(r.setBy) !== JSON.stringify(setBy.value)) setBy.value = r.setBy;
+      // Changed here before it was known to keep them: over its answer, and sent to it now.
+      const meanwhile = early;
+      early = null;
       // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
-      if (n < newestChange) return;
-      take(r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings));
+      if (n >= newestChange) {
+        const answer = r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings);
+        take(meanwhile ? withChange(answer, meanwhile) : answer);
+      }
+      if (meanwhile) change(meanwhile);
     } catch (e) {
       // Not kept there (an older host, or none for this hub): the page keeps them. Unreachable: as they are.
       if (e instanceof ApiError && (e.status === 404 || e.status === 403 || e.status === 400)) {
         kept.value = false;
         readOnly.value = false;
+        early = null;
         forgetKnown();
       }
+    } finally {
+      onItsWay--;
     }
   }
 
@@ -272,7 +291,12 @@ export function useYou(o: YouOptions) {
     }
     const send = without(c, mine);
     const hub = hubApi.value;
-    if (!kept.value || !hub || !Object.keys(send).length) return;
+    if (!hub || !Object.keys(send).length) return;
+    if (!kept.value) {
+      // Whether the hub keeps them not yet known: kept until it says (load).
+      if (onItsWay && asking === hub) early = withChange(early ?? {}, send);
+      return;
+    }
     if (readOnly.value) {
       // Only read there (0582): kept in this browser, over your settings as they are read.
       readHere = withChange(readHere, send);

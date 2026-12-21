@@ -11,6 +11,7 @@ import { createPerson, homePersonFile, kuraaHome, recoveryLine, severalPeople, s
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { vouchedDevice } from './vouchedDevice.js';
 import type { Report } from '../src/reports.js';
+import type { RunningHub } from '../src/hub.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];
@@ -700,6 +701,47 @@ describe('several people signed in at once (0479, step 2)', () => {
       await device.stop();
     }
   }, 60_000);
+
+  it('gives a hub asked for while the person leaving is let go of the next person’s, never starting one for the person leaving (1000 B9)', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const people = new DevicePeople(join(root, 'people.json'), [join(base, 'data')]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    // Hubs that start at once and are let go of when told: the switch held in its letting go meanwhile.
+    let leaving!: () => void;
+    const left = new Promise<void>((r) => (leaving = r));
+    const started: string[] = [];
+    const device = new DeviceHub({
+      people,
+      data: join(base, 'data'),
+      start: async (p) => {
+        started.push(p.folder);
+        return { url: `http://hub/${p.folder}`, token: 'tok', hub: { leave: async () => (await left, { dirs: [] }) }, close: async () => undefined } as unknown as RunningHub;
+      },
+      log: () => undefined,
+    });
+    try {
+      const ada = await device.ensure();
+      const adaF = people.signedIn();
+      const switched = device.switchTo(grace);
+      await vi.waitFor(() => expect(device.current).toBeNull());
+      // A window reloading meanwhile asks for the hub: it waits for Grace's.
+      const asked = device.ensure();
+      leaving();
+      const [g, a] = await Promise.all([switched, asked]);
+      expect(a).toBe(g);
+      expect(g).not.toBe(ada);
+      expect(g.url).toBe(`http://hub/${grace}`);
+      expect(started).toEqual([adaF, grace]);
+      expect(device.current).toBe(g);
+    } finally {
+      leaving();
+      await device.stop();
+    }
+  });
 });
 
 describe('a report on a device several people use (0998)', () => {

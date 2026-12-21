@@ -635,7 +635,10 @@ What a page part returns is checked as it starts, by page-kit's `checkedPagePart
 all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or
 whose `contributes` is no list, could not start, said in the console; an entry of `contributes` that is no contribution
 (`wide && contribute(…)` giving `false`), or a `shell.menus` command with no id, is left out and said beside the
-component on the Components page, the rest of the part and every other component running as before.
+component on the Components page, the rest of the part and every other component running as before. Its host half is
+checked as it is loaded, `check` loading it the same way: a feature that is not what `defineHost` says (a member of the
+wrong type), a companion suffix another feature loaded has, or features requiring each other's points so that none could
+ever be on, and the component is listed with why and brings nothing, every workspace opening with the rest.
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered on the feature's page in Settings › Components, kept with their

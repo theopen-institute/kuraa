@@ -72,7 +72,7 @@ export async function withCatalogueComponents<T extends ComponentOptions>(o: T, 
   let hosts = o;
   for (const [id, { version, dir }] of chosen) {
     const rest = without(hosts, id);
-    const loaded = await loadComponents([dir], { tolerant: true, loaded: loadedIds(rest) });
+    const loaded = await loadComponents([dir], { tolerant: true, loaded: loadedIds(rest), manifests: rest.manifests });
     const info = loaded.components[0];
     if (!info || info.problem) {
       const why = info?.problem ?? 'it could not be loaded';

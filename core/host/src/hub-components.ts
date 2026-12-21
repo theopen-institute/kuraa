@@ -15,7 +15,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
 import type { CatalogueStanding, ComponentUpdate } from '@kuraa-writer/core-routes';
-import { offeredFor } from './catalogue.js';
+import { offeredFor, providedOf } from './catalogue.js';
 import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld, type CatalogueOptions } from './catalogue-store.js';
 import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from './catalogue-fetched.js';
 import { carriedOf } from './catalogue-start.js';
@@ -345,7 +345,8 @@ export class HubComponents {
     if (!read || read.expired) return;
     const inUse = carriedOf(this.p.o.hosts ?? {});
     this.ownPutOff = false;
-    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node')) {
+    const set = providedOf(this.p.o.hosts?.manifests);
+    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node', undefined, set)) {
       // Each on its own only while the budget allows (0389): the rest once it does again; asked for, regardless.
       if (!asked && this.putOff()) {
         this.ownPutOff = true;
@@ -360,7 +361,7 @@ export class HubComponents {
         this.p.log(`components: could not fetch ${id} ${version.version}: ${(e as Error).message}`);
       }
     }
-    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node'))].map(([id, v]) => [id, v.version]));
+    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node', undefined, set))].map(([id, v]) => [id, v.version]));
     const keep = new Map<string, string[]>([...(this.p.o.fromCatalogue ?? [])].map(([id, r]) => [id, [r.version]]));
     for (const [id, v] of this.ready) keep.set(id, [...(keep.get(id) ?? []), v]);
     await pruneFetched(dir, keep);
@@ -387,7 +388,7 @@ export class HubComponents {
       fetched,
       expired: read?.expired ?? false,
       problem,
-      offered: read ? offeredFor(read.catalogue, here, 'node') : {},
+      offered: read ? offeredFor(read.catalogue, here, 'node', undefined, providedOf(this.p.o.hosts?.manifests)) : {},
       inUse: Object.fromEntries(this.p.o.fromCatalogue ?? []),
       ready: Object.fromEntries(this.ready),
       unfetched: Object.fromEntries(this.fetchProblems),

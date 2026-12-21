@@ -501,6 +501,10 @@ export const settingsStrings = {
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
     otherVersion: (written: string, speaks: string) => `Made for another version of Kuraa (${written}, this is ${speaks}). Not used until one is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
+    /** The points a feature requires that no component here provides (1000 K10): it is never on until one does. */
+    unprovided: (labels: string[]) => `Needs ${list(labels)}, which nothing here provides.`,
+    /** A loaded component's point, at the version a feature needs (1000 K10). */
+    pointOf: (owner: string, name: string, version: string) => `${owner}’s ${name} ${version}`,
     /** What a feature needs of the device that this one does not offer (0369): it is not used here, on whatever tier. */
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device doesn’t have.`,
     /** What the shell refused of a feature (0417 §2): keys others have, a surface it cannot place. */

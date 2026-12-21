@@ -10,7 +10,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serves, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -382,6 +382,11 @@ export interface FeatureRelations {
   needs: string[];
   /** Of those, what is off here, or switched off for you or this device: why it is not in use. */
   waitingFor: string[];
+  /**
+   * The points it requires that no component here provides at the version it needs (1000 K10), as people read them:
+   * it is never on until one does. Not among `needs`, as no component here is the one it needs.
+   */
+  unprovided: string[];
   /** The features whose points it contributes to, on either part. */
   addsTo: string[];
   /** The features that contribute to its points. */
@@ -430,11 +435,15 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
-    const needs = [...new Set((s.requires ?? []).map(label))];
+    // A point no component here provides the host says as a feature that is never on ('', 0146): said by the point,
+    // not by an empty name (1000 K10).
+    const needs = [...new Set((s.requires ?? []).filter((r) => r !== '').map(label))];
     const waitingFor = [...new Set((s.requires ?? []).filter((r) => {
+      if (r === '') return false;
       const x = status.find((y) => y.id === r);
       return !x?.on || !chosenOn(x, choices);
     }).map(label))];
+    const unprovided = (s.requires ?? []).includes('') ? unprovidedOf(s, status, formats, label) : [];
     const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
     const addsTo = new Set<string>();
     const builtOnBy = new Set<string>();
@@ -458,9 +467,25 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     // Each as people read it; one the device has at an older version, with the version needed (0403).
     const needed = platformNeeds(s.points);
     const lacks = part ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
+    out.set(s.id, { needs, waitingFor, unprovided, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
   }
   return out;
+}
+
+/**
+ * The points a feature requires that nothing here provides at the version it asks (1000 K10): not the core's (the page's,
+ * the host's, the shell's), and not one a loaded component or a format provides at a version serving it. Each as people
+ * read it: a loaded component's point by its label, with the version needed.
+ */
+function unprovidedOf(s: FeatureStatus, status: FeatureStatus[], formats: ReadonlyMap<string, FeaturePoints & { label?: string }>, label: (id: string) => string): string[] {
+  const providers = [...status.filter((x) => x.id !== s.id).map((x) => x.points?.provides ?? {}), ...[...formats.values()].map((f) => f.provides ?? {})];
+  return Object.entries(s.points?.requires ?? {})
+    .filter(([point]) => !(point in POINTS) && !/^(kuraa|shell|shown|platform)\./.test(point))
+    .filter(([point, version]) => !providers.some((p) => p[point] !== undefined && serves(p[point] as `${number}.${number}`, version)))
+    .map(([point, version]) => {
+      const owner = pointOwner(point);
+      return status.some((x) => x.id === owner) ? S.components.pointOf(label(owner), point.slice(owner.length + 1), version) : `${point} ${version}`;
+    });
 }
 
 /** The editor's feature (0423): the owner of the editor's points. */

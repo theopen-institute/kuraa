@@ -11,7 +11,7 @@ import valid from 'semver/functions/valid.js';
 import type { PointsServed } from '@kuraa-writer/feature-kit';
 import { hashing } from './base/crypto.js';
 import { absent, isThereFollowing, writeAtomic } from './base/files.js';
-import { chooseVersion, type Catalogue, type CatalogueVersion } from './catalogue.js';
+import { chooseVersions, type Catalogue, type CatalogueVersion, type Provided } from './catalogue.js';
 import { CATALOGUE_DIR } from './catalogue-store.js';
 import { packageOf, stagingFolder, unpackZip, ZIP_MOST_BYTES } from './component-sources.js';
 import type { Runtime } from './manifest-schema.js';
@@ -57,33 +57,33 @@ export async function markBad(componentsDir: string, id: string, version: string
 
 /**
  * The version of each carried component to run in its place (§4): the newest fetched here that the catalogue kept here
- * lists and does not withdraw, that this host may run, that did not fail here, and that is newer than the one carried.
+ * lists and does not withdraw, that this host may run, that did not fail here, that is newer than the one carried, and
+ * whose points of other components the set provides (`set`, 1000 K10: what each here provides, chosen together).
  * An expired catalogue still chooses among what was fetched by it. Where none is: the carried copy (not in the map).
  */
-export async function chosenFetched(componentsDir: string, catalogue: Catalogue | null, carried: ReadonlyMap<string, string>, runtime: Runtime, points?: PointsServed): Promise<Map<string, { version: string; dir: string }>> {
+export async function chosenFetched(componentsDir: string, catalogue: Catalogue | null, carried: ReadonlyMap<string, string>, runtime: Runtime, points?: PointsServed, set: Provided = new Map()): Promise<Map<string, { version: string; dir: string }>> {
   const out = new Map<string, { version: string; dir: string }>();
   if (!catalogue) return out;
   const bad = await badVersions(componentsDir);
-  for (const c of catalogue.components) {
-    const have = carried.get(c.id);
-    if (have === undefined || valid(have) !== have) continue;
-    const here = new Set(await fetchedVersions(componentsDir, c.id));
-    if (!here.size) continue;
-    const best = chooseVersion({ ...c, versions: c.versions.filter((v) => here.has(v.version)) }, runtime, { carried: have, bad: new Set(bad.get(c.id)?.keys()) }, points);
-    if (best) out.set(c.id, { version: best.version, dir: fetchedDir(componentsDir, c.id, best.version) });
-  }
+  const fetched = new Map<string, Set<string>>();
+  for (const c of catalogue.components) if (carried.has(c.id)) fetched.set(c.id, new Set(await fetchedVersions(componentsDir, c.id)));
+  const components = catalogue.components.map((c) => ({ ...c, versions: c.versions.filter((v) => fetched.get(c.id)?.has(v.version)) }));
+  for (const [id, best] of chooseVersions(components, runtime, (id) => haveOf(carried, bad, id), set, points)) out.set(id, { version: best.version, dir: fetchedDir(componentsDir, id, best.version) });
   return out;
 }
 
-/** The versions to fetch (§4): for each carried component, the one this host would run, where it is not here yet. */
-export async function toFetch(componentsDir: string, catalogue: Catalogue, carried: ReadonlyMap<string, string>, runtime: Runtime, points?: PointsServed): Promise<{ id: string; version: CatalogueVersion }[]> {
+/** What the host has of a carried component (`Have`): none where it carries none, at a version semver reads. */
+function haveOf(carried: ReadonlyMap<string, string>, bad: Map<string, Map<string, string>>, id: string) {
+  const have = carried.get(id);
+  return have === undefined || valid(have) !== have ? null : { carried: have, bad: new Set(bad.get(id)?.keys()) };
+}
+
+/** The versions to fetch (§4): for each carried component, the one this host would run (chosen over `set`), where it is not here yet. */
+export async function toFetch(componentsDir: string, catalogue: Catalogue, carried: ReadonlyMap<string, string>, runtime: Runtime, points?: PointsServed, set: Provided = new Map()): Promise<{ id: string; version: CatalogueVersion }[]> {
   const bad = await badVersions(componentsDir);
   const out: { id: string; version: CatalogueVersion }[] = [];
-  for (const c of catalogue.components) {
-    const have = carried.get(c.id);
-    if (have === undefined || valid(have) !== have) continue;
-    const best = chooseVersion(c, runtime, { carried: have, bad: new Set(bad.get(c.id)?.keys()) }, points);
-    if (best && !(await fetchedVersions(componentsDir, c.id)).includes(best.version)) out.push({ id: c.id, version: best });
+  for (const [id, best] of chooseVersions(catalogue.components, runtime, (id) => haveOf(carried, bad, id), set, points)) {
+    if (!(await fetchedVersions(componentsDir, id)).includes(best.version)) out.push({ id, version: best });
   }
   return out;
 }

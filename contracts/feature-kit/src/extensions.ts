@@ -15,6 +15,8 @@
 // soft: with the offering component off, a contribution is simply not asked for.
 // A manifest's `requires` is for a component that is nothing without another's point.
 
+import { POINT_ID } from '@kuraa-writer/kernel/points';
+
 /**
  * A contribution point (0468): its id (the offering component's id, a dot, a name: `files.rows`) and its version,
  * carrying the type of what is contributed to it. Made with contributionPoint(); compared by id and version, never by
@@ -35,12 +37,8 @@ export interface ContributionPoint<T = unknown> {
  */
 export type ExtensionPoint<T = unknown> = ContributionPoint<T>;
 
-/**
- * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
- * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes'. Its component's is all before the
- * last dot.
- */
-export const POINT_ID = /^([a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?)\.([a-z][a-zA-Z0-9-]{0,40})$/;
+/** A point's id ('files.rows', 'acme.wordcloud.shapes'): the kernel's, the one way it is written (1000 K10). */
+export { POINT_ID };
 
 /** A contribution point's token, for its /contract entry: `contributionPoint<RowExtension>('files.rows', 1)`. */
 export function contributionPoint<T>(id: string, version: number): ContributionPoint<T> {

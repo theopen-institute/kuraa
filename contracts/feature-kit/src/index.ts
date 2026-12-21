@@ -87,9 +87,10 @@ export const COMPANIONS_FILE = '.kuraa/companions.json';
 /**
  * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
  * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
- * components nobody coordinated do not take each other's ids.
+ * components nobody coordinated do not take each other's ids. `FEATURE_ID_PATTERN` is it to put inside another pattern
+ * (a route's path). The kernel's, the one way it is written (1000 K10).
  */
-export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?$/;
+export { FEATURE_ID, FEATURE_ID_PATTERN } from '@kuraa-writer/kernel/points';
 
 /** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
 export const publisherOf = (id: string): string | null => (id.includes('.') ? id.slice(0, id.indexOf('.')) : null);

@@ -17,6 +17,7 @@
 // rows over and under it and the header kept out of the page, from the type's `header` (0428 §2); a format says nothing
 // of them.
 import type { FormatType } from '@kuraa-writer/kernel';
+import { POINT_ID } from '@kuraa-writer/kernel/points';
 import { POINTS, versionParts } from './points.js';
 
 /** Dialogs, drawn by the client in its own style. */
@@ -203,7 +204,7 @@ export interface ServiceToken<T extends object = object> {
  * @since kuraa.format 4.1
  */
 export function serviceToken<T extends object>(id: string, version: number): ServiceToken<T> {
-  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-zA-Z0-9-]*)+$/.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name.`);
+  if (!POINT_ID.test(id)) throw new Error(`"${id}" is not a point's id: its component's id, a dot, and a name.`);
   if (!Number.isInteger(version) || version < 1) throw new Error(`The point ${id} needs a version, a whole number from 1.`);
   return Object.freeze({ id, version, kind: 'service' as const });
 }

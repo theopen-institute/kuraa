@@ -2,13 +2,12 @@
 // PDF a document is sent to a tablet as, 0242), and the workspace as such a PDF's origin names it (its first commit,
 // 0181). Rendering is the core's, so these are, whoever sends (the Devices feature, since 0427 §4 the broker of devices).
 import type { RenderedService } from '@kuraa-writer/host-kit';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { HostPorts } from './host-ports.js';
 import { HttpError } from './base/errors.js';
 import { bookName } from './renders.js';
 
 /** What the service needs of the host (0792 R1: its port). */
-type RenderedHost = Pick<HostPorts, 'dir' | 'git' | 'name' | 'relPath' | 'renders' | 'typeFor'>;
+type RenderedHost = Pick<HostPorts, 'dir' | 'git' | 'name' | 'relPath' | 'readPathBytes' | 'renders' | 'typeFor'>;
 
 /** The workspace's first commit: what names it in every copy (shared or not); null before anything is committed. */
 export async function workspaceOrigin(host: RenderedHost): Promise<string | null> {
@@ -20,7 +19,7 @@ export async function titleOf(host: RenderedHost, path: string): Promise<string>
   if (path.endsWith('/')) return path === '/' ? host.name : bookName(path);
   const file = path.split('/').pop() ?? path;
   try {
-    const title = host.typeFor(path)?.header?.title?.read((await readWorkspaceFile(host.dir, path)).toString('utf8'));
+    const title = host.typeFor(path)?.header?.title?.read((await host.readPathBytes(path)).toString('utf8'));
     if (title && title.trim()) return title.trim();
   } catch { /* the file's name, then */ }
   return file.replace(/\.[^.]*$/, '');

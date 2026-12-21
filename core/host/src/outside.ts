@@ -6,7 +6,7 @@ import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/ker
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
-import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
+import { isThereAsync, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
 import type { Turn } from './base/serial.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
@@ -156,11 +156,11 @@ export class OutsideChanges {
     // this one, and the room's edits written into the other's file. Looked at again once git is done, where git went
     // followed first.
     if (st.writing) {
-      const bytes = (await exists(abs)) ? await readNoFollow(abs).catch(() => null) : null;
+      const bytes = (await isThereAsync(abs)) ? await readNoFollow(abs).catch(() => null) : null;
       if (!bytes || !isUtf8(bytes) || blobId(bytes.toString('utf8')) !== rec.lastHash) return this.afterGit(rec);
       return;
     }
-    if (!(await exists(abs))) {
+    if (!(await isThereAsync(abs))) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
       if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(turn, rec);
       // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.

@@ -21,7 +21,8 @@ export { versionParts, type PointVersion };
  */
 export const POINTS = Object.freeze({
   // kuraa.run.engines 1.1: a session's state named by the chunks' keys, kept and gone back to (0842).
-  'kuraa.run.engines': '1.1', // contribution point
+  // kuraa.run.engines 1.2: a package manager's manifest written and committed in the host's turn (PackageContext.write, 1000 R3).
+  'kuraa.run.engines': '1.2', // contribution point
   'kuraa.run.environments': '1.0', // contribution point
   'kuraa.run.tools': '1.0', // contribution point, partly passed on, by kuraa.tools (list())
   // kuraa.run.renderers 1.1: the contributions to a format's own points, for its documents' renders (0906).

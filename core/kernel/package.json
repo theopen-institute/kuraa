@@ -23,7 +23,9 @@
     "./recovery-key": "./src/recoveryKey.ts",
     "./semantics": "./src/semantics.ts",
     "./signed": "./src/signed.ts",
-    "./source": "./src/source.ts"
+    "./source": "./src/source.ts",
+    "./workspace-paths": "./src/node/workspace-paths.ts",
+    "./write-whole": "./src/node/write-whole.ts"
   },
   "types": "./src/index.ts",
   "dependencies": {

@@ -357,7 +357,7 @@ describe('sessions', () => {
       root, stateDir: join(root, 'state'),
       providers: { ...none(), engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]) },
       options: { engines: ['slow'], allowInstalls: true },
-      broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
+      broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined, idleMs,
     });
     const by = { name: 'Ada', email: '', color: '#000' };
     const run = (code: string, index = 0) => runner.run('doc.Rmd', { engine, code, header: 'slow', chunk: { label: null, index, codeHash: code }, by });
@@ -423,7 +423,7 @@ describe('whether the environment is there', () => {
       root, stateDir: join(root, 'state'),
       providers: { ...none(), engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]) },
       options: { engines: ['e'] },
-      broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+      broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined,
     });
     return { runner, checks, root };
   }

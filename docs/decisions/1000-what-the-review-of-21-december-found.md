@@ -128,16 +128,21 @@ copy.
 - **B1. A server with `--auto-update` never says it updates itself.** `setUpdatesItself(true)` is called at
   `apps/kuraa/src/host-cli.ts:375` alone; the server's `cli.ts:497` calls `autoUpdate` only. So the desktop holds
   releases that change the protocol for servers that would follow by themselves (against 0293). Its one test sets the
-  flag itself.
+  flag itself. *Done (r1221-server-process).*
 - **B2. `kuraa update` by hand twice, auto-update off and no restart, removes the version that is running.** `prune`
   (`apps/kuraa/src/selfupdate.ts:160-176`) keeps the command's own version, not the running server's.
+  *Done (r1221-server-process).*
 - **B3. A raw file is streamed with no error listener** (`writing.ts:482`, the two other streams have one): a file that
   cannot be opened is an uncaught exception, which stops a server. *Done (r1221-host-rooms).*
 - **B4. The server's stop limits disagree**: it exits 60 s after a stop begins (`cli.ts:325-328`), each server device
   has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
   start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
+  *Done in part (r1221-server-process): services installed before keep `TimeoutStopSec=90` (launchd's 20 s) until
+  installed again.*
 - **B5. A call to a server device's process has no limit of time** (`serverDeviceProcess.ts:239-249`): one that does
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
+  *Done in part (r1221-server-process): each call bounded, the sweep four at a time; how many server devices run at
+  once is left.*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*

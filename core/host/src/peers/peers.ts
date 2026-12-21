@@ -49,6 +49,8 @@ export { ANOTHER_COPY_HERE };
 import type { Founding } from './founding.js';
 import type { SigningKey } from '../signer.js';
 import { recordKey } from './records.js';
+import { latestEach } from './recordIndex.js';
+import { oneEachDevice } from './deviceCopies.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
@@ -1240,7 +1242,11 @@ export class Peers {
         ...(link?.accepted && this.node.isServerDevice(m.key) ? { health: link.health } : {}),
       });
     }
-    const connected = devices.some((d) => d.online);
+    // One entry for each device of a person's, its earlier copies here folded into it (deviceCopies.ts).
+    const keyOf = new Map(await Promise.all(devices.map(async (d) => [d.key, await id.signingKeyOf(d.key)] as const)));
+    const bound = latestEach('signs', await id.records());
+    const listed = oneEachDevice(devices, (k) => keyOf.get(k) ?? null, (k) => bound.get(k)?.n ?? bound.get(k)?.at ?? 0);
+    const connected = listed.some((d) => d.online);
     const removed = (await id.removed()).includes(this.node.myKey);
     return {
       device: { name: this.node.name, key: this.node.myKey, person: (await id.personOf(this.node.myKey))?.name ?? null, release: kuraaVersion() },
@@ -1248,7 +1254,7 @@ export class Peers {
       // DHT node has noticed: quiet, it may not for minutes.
       network: this.host.budget.budget().online === false ? { ...this.node.network(), kind: 'unreachable' as const } : this.node.network(),
       workspace: { id: this.node.ws.id, forkedFrom: this.node.ws.forkedFrom },
-      devices,
+      devices: listed,
       removed,
       mayFoundAlone: removed && (await this.mayFoundAlone()),
       mayComeBack: removed && (await this.mayComeBack()),

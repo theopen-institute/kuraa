@@ -178,6 +178,7 @@ export class HubPerson {
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
+    removedHere: () => this.removedHere(),
     keptRelays: () => this.keptRelays(),
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
@@ -379,7 +380,17 @@ export class HubPerson {
 
   /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
   private async keysSeen(id: string): Promise<KeysKnown> {
-    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
+    // A workspace that cannot say is said in the log, not taken for one that knows nothing of your keys (the iPhone of
+    // 21 December: removed, and Settings › You never said so).
+    const unread = (e: Error) => (this.p.log(`your keys, as a workspace knows them, not read: ${e.message}`), null);
+    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(unread)) ?? { keys: [], cut: [] })));
+  }
+
+  /** Whether a workspace here says this device was removed by its own person and may come back (PersonScope.removedHere). */
+  private async removedHere(): Promise<boolean> {
+    const unread = (e: Error) => (this.p.log(`whether this device was removed, as a workspace says, not read: ${e.message}`), false);
+    const said = await Promise.all(this.allHosts().map(async (h) => (await h.peers?.mayComeBack().catch(unread)) ?? false));
+    return said.some(Boolean);
   }
 
   /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */

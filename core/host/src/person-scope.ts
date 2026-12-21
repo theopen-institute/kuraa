@@ -28,6 +28,11 @@ export interface PersonScope {
   knownKeys(id: string): Promise<string[]>;
   /** What the workspaces know of this identity's keys (0433: your devices, by name, in Account), together. */
   keysSeen(id: string): Promise<KeysKnown>;
+  /**
+   * Whether a workspace here says this device is out only because its own person revoked the key it signs with (0433:
+   * removed from another device of yours), and may come back by signing in again: as the workspace's People says it.
+   */
+  removedHere(): Promise<boolean>;
   /** Every event of this identity's log the workspaces have, changes beside each other too (0702, principle 4). */
   identityLog(id: string): Promise<KeyEvent[]>;
   /** The keys this identity's keys vouched for in the workspaces, with the key that vouched and when (0702, H3). */
@@ -97,6 +102,7 @@ interface OneHost {
       readonly spaceKeys: { recover(backups: BoxPair[]): Promise<number> };
     };
     keysOf(person: string): Promise<KeysKnown>;
+    mayComeBack(): Promise<boolean>;
     lostHere(r: MemberRecord): Promise<boolean>;
   } | null;
   comeBack(): Promise<void>;
@@ -110,6 +116,7 @@ export function hostScope(host: OneHost): PersonScope {
     knownKeys: async (id) => (host.peers ? (await host.peers.node.identity.people()).find((x) => x.key === id)?.keys ?? [] : []),
     keptRelays: async () => (host.peers ? (await host.peers.node.linkHints().catch(() => ({ relays: [] }))).relays : []),
     keysSeen: async (id) => (host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] }),
+    removedHere: async () => !!(await host.peers?.mayComeBack()),
     identityLog: async (id) => (host.peers ? host.peers.node.identity.identityEvents(id) : []),
     vouchesOf: async (id) => (host.peers ? host.peers.node.identity.vouchesOf(id) : []),
     nameKey: async (...a) => Number(!!(await host.peers?.node.identity.nameKey(...a))),

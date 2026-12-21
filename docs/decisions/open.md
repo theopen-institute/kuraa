@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-320 not decided and 475 left for later, in 380 records.
+320 not decided and 477 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2167,6 +2167,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0979-a-handover-the-identitys-own-act.md#not-decided)):
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
+
+### [1002](1002-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
+
+*Later* ([Later](1002-a-device-listed-once-and-told-it-was-removed.md#later)):
+
+- Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
+- Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
 
 ## Hosts, hubs and servers
 

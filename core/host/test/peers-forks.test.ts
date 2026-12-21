@@ -601,6 +601,21 @@ describe('equal members, and forks', () => {
       await until(() => existsSync(join(dirA, 'back.md')), 30_000, 'the phone’s new document on the laptop');
     });
 
+    it('still says what its key is, started again while out: You is told it was removed (the iPhone of 21 December)', async () => {
+      const { ada, b, dirB, old } = await adaTwice({ retired: true });
+      // Started again with the key revoked: it finds itself out as it starts, and syncs with no one.
+      await b.close();
+      hosts.splice(hosts.indexOf(b), 1);
+      const out = await start(dirB, { person: ada });
+      expect(await out.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true });
+      // What Settings › You reads (personInfo): its key cut, and the workspace's word that it may come back.
+      expect((await out.host.peers!.keysOf(ada.id)).cut).toContain(old);
+      expect(await out.host.person.removedHere()).toBe(true);
+      // Signed in again: no longer said to be removed.
+      const again = await signInAgain(out, dirB, ada);
+      expect(await again.host.person.removedHere()).toBe(false);
+    });
+
     it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.

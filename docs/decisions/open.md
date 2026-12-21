@@ -9,8 +9,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 316 not decided and 470 left for later, in 373 records.
+317 not decided and 469 left for later, in 374 records.
 
-- [Writing in the editor](#writing-in-the-editor): 39
+- [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
 - [The window](#the-window): 146
@@ -128,7 +129,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
-- The analysis for direct effects and instruments, which DAGitty's library also works out.
 
 ### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
 

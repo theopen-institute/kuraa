@@ -66,8 +66,9 @@ variable's place):
 - **Move about**: drag a variable to move it (the arrow keys nudge it), drag empty space to move the whole drawing,
   pinch to zoom; **Fit** shows it all again, **Tidy layout** lays it out anew.
 - **Analysis**, beside or below the drawing, says what DAGitty works out as you draw: what to adjust for to estimate the
-  exposure's effect on the outcome (**Mark as adjusted** marks it so), whether a biasing path is still open, and what
-  the diagram says should hold in data.
+  exposure's effect on the outcome (**Mark as adjusted** marks it so), whether a biasing path is still open, what to
+  adjust for to estimate its direct effect (not through what lies between), the instruments for it (with what each is
+  conditional on, where so; for one exposure and one outcome), and what the diagram says should hold in data.
 
 ⌘Z undoes there as in the text; **Code** at the block's header changes it as text instead, **Drawing** goes back, and Esc
 leaves it (the first Esc lets go of what is selected).

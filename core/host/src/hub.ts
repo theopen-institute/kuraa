@@ -580,6 +580,8 @@ export class Hub implements HubServed, HubParts {
             h.host.changes?.youChanged();
             // Your backups are kept there (0422): each workspace reads its own again.
             h.host.backups?.youChanged();
+            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
+            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
@@ -602,6 +604,8 @@ export class Hub implements HubServed, HubParts {
             h.host.changes?.youChanged();
             // Your backups are kept there (0422): each workspace reads its own again.
             h.host.backups?.youChanged();
+            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
+            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();

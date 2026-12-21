@@ -26,7 +26,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
@@ -218,6 +218,11 @@ export class HostFeatures {
   private noWorkspace = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
+  /**
+   * What this host's person switched for themselves, where it serves one person (1000 R7: `setPersonChoices`), with this
+   * workspace's exceptions; null where it serves no one person (a server's own), every person's feature then on.
+   */
+  private you: PersonChoices | null = null;
   /** The refresh under way, the next waiting for it (0189). */
   private refreshing: Promise<void> = Promise.resolve();
   /** Features being closed, by id, until they have (0189). */
@@ -338,11 +343,12 @@ export class HostFeatures {
   }
 
   /**
-   * In use for the person (0427 §2): on for the host, and every feature it requires too (0403 step 3b: a provider is
-   * off while its broker is), whatever a workspace says: what its person part runs by.
+   * In use for the person (0427 §2): on for the host and for them (1000 R7: by your default, as no workspace is theirs),
+   * and every feature it requires too (0403 step 3b: a provider is off while its broker is), whatever a workspace says:
+   * what its person part runs by.
    */
   onForPerson(id: string): boolean {
-    return inUseWith(id, (x) => this.onForHost(x), (x) => this.requiredFeatures(x));
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForYou(x, false), (x) => this.requiredFeatures(x));
   }
 
   /** On for the workspace, here: the host has it on, and the workspace too. */
@@ -515,9 +521,9 @@ export class HostFeatures {
   }
 
   /**
-   * The kinds of personal backup the features loaded here describe (0422, `kuraa.backup-kinds`), each by its key
-   * (`<feature>.<id>`), with the feature's id and whether it is on by default: whether it is on for the person is
-   * theirs to say (a person's feature), which the caller reads. A kind whose id is not one, or given twice, is passed over.
+   * The kinds of personal backup the features on here describe (0422, `kuraa.backup-kinds`), each by its key
+   * (`<feature>.<id>`), with the feature's id and whether it is on by default: those on for this host's person alone, where
+   * it serves one (1000 R7, `isOn`). A kind whose id is not one, or given twice, is passed over.
    */
   backupKinds(): { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] {
     const out: { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] = [];
@@ -571,9 +577,47 @@ export class HostFeatures {
     return chosenOf(from, this.slots[slot], (c) => c.from);
   }
 
-  /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
+  /**
+   * On here: for the host, the workspace and you (1000 R7: where this host serves one person), and every feature it
+   * requires is on too (0146). What runs by it: its workspace part, its routes and rounds, its contributions to the
+   * core's points.
+   */
   isOn(id: string): boolean {
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x) && this.onForYou(x), (x) => this.requiredFeatures(x));
+  }
+
+  /**
+   * On for the host and the workspace, whoever's choices (what the page is told as `on`: it lays the person's over it
+   * itself, chosenOn, with this device's exceptions it alone keeps).
+   */
+  private onForAll(id: string): boolean {
     return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.requiredFeatures(x));
+  }
+
+  /**
+   * Whether a feature is on for this host's person (1000 R7): a person's as feature-kit's `onForYou` reads their choices,
+   * with this workspace's exceptions (`inWorkspace`) or by their default alone (their person part's, of no workspace);
+   * any other, and every one where this host serves no one person, yes.
+   */
+  onForYou(id: string, inWorkspace = true): boolean {
+    const f = this.loaded.get(id);
+    if (!f || f.scope !== 'person' || !this.you) return true;
+    return onForYou(f, inWorkspace ? this.you : { ...this.you, workspace: {} });
+  }
+
+  /**
+   * What this host's person switched for themselves (1000 R7), read as it starts and again as they change; null where it
+   * serves no one person. The features opened or closed to match, as on a workspace's switch.
+   */
+  async setPersonChoices(choices: PersonChoices | null): Promise<void> {
+    if (this.takePersonChoices(choices)) await this.refresh();
+  }
+
+  /** What this host's person switched for themselves taken, nothing opened or closed yet (as it starts): whether it changed. */
+  takePersonChoices(choices: PersonChoices | null): boolean {
+    if (stable(choices) === stable(this.you)) return false;
+    this.you = choices;
+    return true;
   }
 
   /**
@@ -829,7 +873,7 @@ export class HostFeatures {
       id: f.id,
       label: f.label,
       description: f.description ?? '',
-      on: this.isOn(f.id),
+      on: this.onForAll(f.id),
       host: this.onForHost(f.id),
       workspace: this.onForWorkspace(f.id),
       ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
@@ -1220,7 +1264,8 @@ export class HostFeatures {
         const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
         if (s) return s;
       }
-      return this.port.personService?.(point, providers);
+      // Not one off for you in this workspace (1000 R7).
+      return this.port.personService?.(point, providers.filter((x) => this.onForYou(x)));
     },
     inUse: (id) => this.isOn(id),
     partContributes: (id) => this.port.personContributes?.(id) ?? [],
@@ -1272,7 +1317,8 @@ export class HostFeatures {
   /** The route a request to a feature's part is for (/api/features/<id>/<rest>), once its part is made; refused where none is. */
   async findRoute(id: string, method: Method, rest: string): Promise<FoundRoute> {
     if (!this.loaded.has(id)) throw new HttpError(404, `No feature "${id}" here`);
-    if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for this workspace`);
+    // Off for you (1000 R7), where this host serves you alone: answered as one off for the workspace is.
+    if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for ${this.onForAll(id) ? 'you' : 'this workspace'}`);
     await this.open.get(id)?.ready;
     const found = findRoute(this.open.get(id)?.session.routes, method, rest);
     if (!found) throw new HttpError(404, `${this.loaded.get(id)!.label} has no ${method} ${rest}`);

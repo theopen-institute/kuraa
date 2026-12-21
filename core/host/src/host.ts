@@ -11,7 +11,7 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import { onForYou, type Budget, type Notice, type PointsServed } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
@@ -493,6 +493,8 @@ export class Host implements HostPorts, HostServed {
   private personContributes: ((id: string) => readonly import('@kuraa-writer/host-kit').Contribution[]) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
+  /** What its person switched for themselves changed (1000 R7): their parts started or closed to match, once joined. */
+  private personPartsSwitched: (() => Promise<void>) | undefined;
   /** Who acts for this host's person across their workspaces (0613 2G): its hub's, else this host alone. */
   readonly person: PersonScope;
 
@@ -593,6 +595,8 @@ export class Host implements HostPorts, HostServed {
     const laidOut = await this.readSpaces();
     this.offerCoreServices();
     steps.begin('opening its features');
+    // As its person switched them for themselves (1000 R7), where it serves one person: those off for them not opened.
+    this.features.takePersonChoices(await this.personChoicesNow());
     await this.features.refresh();
     steps.begin('readying its backups, runs and renders');
     await this.readyRunsAndRenders(steps);
@@ -711,12 +715,9 @@ export class Host implements HostPorts, HostServed {
         workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
         startSyncing: async () => void (await this.peersForInvites()),
         store: () => this.options.yourBackups?.() ?? null,
-        // Of the features on for you here, as the page reads your choices (1000 R7: feature-kit's onForYou, with this
-        // workspace's exceptions); every one this host has, where it serves no one person.
-        kinds: async () => {
-          const choices = await this.options.personChoices?.().catch(() => null);
-          return this.features.backupKinds().filter((k) => !choices || onForYou(this.features.loaded.get(k.feature) ?? { id: k.feature, onByDefault: k.onByDefault }, choices));
-        },
+        // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;
+        // the host keeps them off, so none of theirs is listed); every one this host has, where it serves no one person.
+        kinds: async () => this.features.backupKinds(),
         serverDevice: !!this.options.deviceBackups,
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
@@ -935,15 +936,39 @@ export class Host implements HostPorts, HostServed {
   }
 
   /**
+   * What its person switched for themselves (1000 R7), where it serves one person (`personChoices`); null where it serves
+   * no one person, or they could not be read (said in the log).
+   */
+  private async personChoicesNow(): Promise<PersonChoices | null> {
+    const read = this.options.personChoices;
+    return read ? await read().catch((e: Error) => (this.log(`what you switched for yourself could not be read: ${e.message}`), null)) : null;
+  }
+
+  /**
+   * What its person switched for themselves changed (1000 R7: their settings, here or on another computer of theirs):
+   * read again, and the features opened or closed to match, their workspace parts and their parts for them, as on a
+   * workspace's switch.
+   */
+  async personChoicesChanged(): Promise<void> {
+    if (!this.options.personChoices) return;
+    const choices = await this.personChoicesNow();
+    // Not read: as they were, never every one on.
+    if (!choices) return;
+    await this.features.setPersonChoices(choices);
+    await this.personPartsSwitched?.();
+  }
+
+  /**
    * What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
    * a server device that keeps its person's devices, theirs (0385).
    */
   private async startPersonParts(): Promise<void> {
-    const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourSettingsChanged } = await import('./person-parts.js');
+    const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourChoicesChanged, yourSettingsChanged } = await import('./person-parts.js');
     this.personRoutes = (id) => personRoutesOf(this, id);
     this.personService = (name, from) => personServiceOf(this, name, from);
     this.personContributes = (id) => personContributesOf(this, id);
     this.yourSettingsChanged = () => void yourSettingsChanged(this).catch((e: Error) => this.log(`your settings, for the parts for you: ${e.message}`));
+    this.personPartsSwitched = () => yourChoicesChanged(this);
     this.leavePersonParts = await joinPersonParts(this);
   }
 

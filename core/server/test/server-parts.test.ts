@@ -12,7 +12,8 @@ import { z } from 'zod';
 import { BYTES, defineRoute, routeError } from '@kuraa-writer/feature-kit';
 import { serverRequest, serverRoute, type ServerRoute } from '@kuraa-writer/host-kit';
 import { SettingsStore, pairingWords, personKeys, serverAdds, startHub, type AddRequest, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
-import { pairServer, startServer, type RunningServer } from '../src/index.js';
+import { keepComponent, optionTyped, optionsFor, pairServer, startServer, type RunningServer } from '../src/index.js';
+import { manifestProblem } from '@kuraa-writer/host';
 import { serverComponent } from './fixtures/server-component.js';
 
 const dirs: string[] = [];
@@ -35,7 +36,7 @@ const tmp = (name: string) => {
 /** A server with the components given, its settings' `components` as said (none: nothing said). */
 async function server(components: ReturnType<typeof serverComponent>[], on?: Record<string, boolean>, more: Parameters<typeof startServer>[0] = {}): Promise<{ s: RunningServer; log: string[]; data: string }> {
   testnet ??= await createTestnet(3);
-  const data = tmp('data');
+  const data = more.data ?? tmp('data');
   if (on) writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { components: on }, changes: [] }));
   const log: string[] = [];
   const s = await startServer({
@@ -223,8 +224,9 @@ describe('what a server’s components answer on its web side with no one signed
     // Outside it, as before: a session asked for.
     expect((await fetch(`${url}/hub/api/workspaces`)).status).toBe(401);
 
-    // Paced by the pace it names, for this component apart: an upload's, twenty an hour from one address (three tried above).
-    for (let i = 0; i < 17; i++) expect((await upload(new Uint8Array(1))).status).toBe(200);
+    // Paced by the pace it names, for this component apart: an upload's, twenty an hour from one address (two tried above;
+    // one said to be larger than it takes refused before it is counted, 1001 §5).
+    for (let i = 0; i < 18; i++) expect((await upload(new Uint8Array(1))).status).toBe(200);
     const late = await upload(new Uint8Array(1));
     expect(late.status).toBe(429);
     expect(late.headers.get('retry-after')).toBe('3600');
@@ -249,9 +251,9 @@ describe('what a server’s components answer on its web side with no one signed
     expect(await (await fetch(`${url}/c/acme.fixture/mine`)).json()).toEqual({ at: 'mine' });
     expect((await fetch(`${url}/c/acme.unsaid/mine`)).status).toBe(404);
     expect((await fetch(`${url}/hi`)).status).toBe(401);
-    // A path the core answers itself (its reports' key) stays the core's, said once.
-    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: 'This server takes no reports' });
-    expect(log).toContain('web: fixture: a route not answered: GET /reports/key is a path the server answers itself');
+    // A path another component answers (the reports inbox's key, one of Kuraa's own, on by default) stays that one's.
+    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: { code: 'not-found', message: 'This server takes no reports' } });
+    expect(log).toContain('components: fixture: a route not answered: GET reports/key could be the same path as server-reports\'s GET /reports/key');
   });
 });
 
@@ -334,5 +336,66 @@ describe('what a server’s components answer its people’s computers (1001, st
       await expect(askServer(line.at, { t: 'component', feature, kind: 'hello' }, { bootstrap: testnet!.bootstrap as never, as: ada })).rejects.toMatchObject({ code: 'no-such-request' });
     }
     expect(asked.n).toBe(0);
+  });
+});
+
+describe('a server component’s options (1001, step 4)', () => {
+  /** A manifest's options: a key's file (a secret), a name, a count with its default, and whether it is taken. */
+  const OPTIONS = {
+    options: {
+      type: 'object',
+      properties: {
+        keyFile: { type: 'string', secret: 'file', description: 'The key' },
+        name: { type: 'string', maxLength: 20 },
+        count: { type: 'integer', minimum: 1, default: 3 },
+        takes: { type: 'boolean', default: false },
+      },
+      required: ['keyFile'],
+    },
+  };
+
+  it('gives a part its options as kept with the server’s settings, those given on its command line winning, each as its manifest says; read again as they change', async () => {
+    const c = serverComponent('fixture', { manifest: OPTIONS });
+    const testnetData = tmp('opts');
+    writeFileSync(join(testnetData, 'settings.json'), JSON.stringify({ v: 1, settings: { components: { fixture: true }, componentOptions: { fixture: { keyFile: '/etc/key.p8', name: 'Kept', count: 0, stray: 1 } } }, changes: [] }));
+    const { log, data } = await server([c], undefined, { data: testnetData, componentOptions: { fixture: { name: 'Given' } } });
+    expect(c.made.made).toBe(1);
+    // Its defaults, what is kept, what is given (which wins); what it does not take left out and said.
+    expect(c.made.ctx!.options()).toEqual({ keyFile: '/etc/key.p8', name: 'Given', count: 3, takes: false });
+    expect(log).toContain('components: fixture: an option left out: count is at least 1, not 0');
+    expect(log).toContain('components: fixture: an option left out: stray is not one of its options');
+    // Set meanwhile (as `kuraa server components` does, from another process): read again.
+    await keepComponent(data, 'fixture', { options: { takes: true, count: null } });
+    expect(c.made.ctx!.options()).toMatchObject({ takes: true, count: 3 });
+  });
+
+  it('does not start a part whose required options nothing set, saying how to set them', async () => {
+    const c = serverComponent('fixture', { manifest: OPTIONS });
+    const { log } = await server([c], { fixture: true });
+    expect(c.made.made).toBe(0);
+    expect(log).toContain('components: fixture is on, but does not start until its option keyFile is set (kuraa server components fixture keyFile=…)');
+  });
+
+  it('takes a value typed for an option as its type reads it, a secret as a file’s path that is there, and refuses one it does not take', () => {
+    const props = OPTIONS.options.properties as never as Record<string, Parameters<typeof optionTyped>[1]>;
+    const dir = tmp('typed');
+    writeFileSync(join(dir, 'key.p8'), 'secret');
+    expect(optionTyped('count', props.count, '5')).toBe(5);
+    expect(() => optionTyped('count', props.count, '1.5')).toThrow('count is a whole number, not 1.5');
+    expect(optionTyped('takes', props.takes, 'true')).toBe(true);
+    expect(() => optionTyped('takes', props.takes, 'yes')).toThrow('takes is true or false');
+    expect(optionTyped('keyFile', props.keyFile, 'key.p8', dir)).toBe(join(dir, 'key.p8'));
+    expect(() => optionTyped('keyFile', props.keyFile, 'nothing.p8', dir)).toThrow(/there is no file at/);
+    expect(() => optionTyped('other', undefined, 'x')).toThrow('other is not one of its options');
+    expect(optionsFor(OPTIONS.options as never, { name: 'x'.repeat(21) }, undefined).left).toEqual(['name is at most 20 characters']);
+  });
+
+  it('refuses a manifest whose options are not as a server’s feature’s may be', () => {
+    const m = (more: object) => ({ id: 'fixture', label: 'Fixture', host: './host.js', scope: 'server', brings: { features: ['fixture'] }, requires: { 'kuraa.server': '1.0' }, ...more });
+    expect(manifestProblem(m(OPTIONS), true)).toBeNull();
+    expect(manifestProblem(m({ options: { type: 'object', properties: { key: { type: 'object' } } } }), true)).toMatch(/each of its "options"/);
+    expect(manifestProblem(m({ options: { type: 'object', properties: { key: { type: 'string', secret: 'file', default: '/k' } } } }), true)).toMatch(/with no default/);
+    expect(manifestProblem(m({ options: { type: 'object', properties: {}, required: ['key'] } }), true)).toMatch(/names options it has/);
+    expect(manifestProblem({ ...m(OPTIONS), scope: 'person', requires: { 'kuraa.host': '6.0' } }, true)).toMatch(/only a server's feature has/);
   });
 });

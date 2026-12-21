@@ -96,6 +96,9 @@ await build({
   // says which functions it went through.
   minifyWhitespace: true,
   minifySyntax: true,
+  // Apple's push service's library (the wake relay's, a server's component: 1001 §6), loaded only as a server makes its
+  // part, which no desktop host does: left out, never asked for here.
+  external: ['apns2'],
   // What it shares with components' host halves: beside it, given by name (0196), each by its exact name.
   plugins: [
     nativeAddons,

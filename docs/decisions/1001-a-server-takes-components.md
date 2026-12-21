@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: components
 changes: [1000]
 ---
@@ -7,7 +7,7 @@ changes: [1000]
 
 > Settles [1000](1000-what-the-review-of-21-december-found.md)'s third question, and is built with its items.
 
-**Status: in progress** (steps 1–3 built, r1221-server-parts). The review of 21 December found that nothing of a server's can be a component,
+**Status: done** (steps 1–3 built, r1221-server-parts; 4–7, r1221-server-components). The review of 21 December found that nothing of a server's can be a component,
 Kuraa's own or another's: what its web side answers with no session is a fixed table (`core/server/src/web.ts`,
 `opens`), what it answers a person's computer over the pairing channel a fixed list of kinds (`Paired.answerAs`,
 `AddRequest`), and what it runs beside its hub is made by hand in `core/server/src/index.ts`. The owner (2026-12-21):
@@ -69,16 +69,38 @@ Every kind of component is meant to be addable from elsewhere (0196); a server i
    request for an admin and is refused for anyone else. *Built (r1221-server-parts): `ServerPart.requests`,
    `serverRequest`, `{ t: 'component', … }` answered `{ t: 'component', body }`, refusals by their code (`RefusalCode`);
    a server before it answers the kind as a request it does not take.*
-4. Options: the schema, kept and set; the flags read as options.
-5. `server-reports` out of `core/server/src/reports.ts` and its route, with its carry.
-6. `server-push` out of `core/server/src/push.ts` and its route, with its carry.
-7. The wiki's pages (Making components, Running a server) and the component template.
+4. Options: the schema, kept and set; the flags read as options. *Built (r1221-server-components): the manifest's
+   `options`, a JSON Schema of an object (each a string, number, integer or boolean; `"secret": "file"` the path of a
+   file holding it), a server's feature's alone for now; kept with the server's settings (`componentOptions`), set by
+   `kuraa server components <id> <option>=<value>` (which also turns one on or off) or given on its command line, which
+   wins; checked as its part is given them (`serverOptions.ts`), read again as they change (`ctx.options()`); a part
+   whose required options nothing set not made, the log saying how to set them. A secret as a credential is not built:
+   a server keeps no credentials of its own yet. Setting them from the app waits on Not decided's second item.*
+5. `server-reports` out of `core/server/src/reports.ts` and its route, with its carry. *Built
+   (r1221-server-components): `components/server-reports`, on by default (its default; whether it takes reports its
+   option `takes`, so a server that took none still answers that it takes none, as devices know it); its routes at
+   `/reports/key` and `/reports`; how many at once the route's (`server.web` 1.1's `atOnce`); the carry
+   `server-reports-moved` (the carries' new scope, a server's, run as it starts and by `kuraa server reports`) moves
+   `reports/` into the component's folder, every report kept and none written over, and `takes` into the option;
+   `kuraa server reports` the core's command over the component's store (Not decided's first item answered so, for
+   now). Its replies are 200 where 201 was, and its refusals `{ error: { code, message } }`, which the host reads.*
+6. `server-push` out of `core/server/src/push.ts` and its route, with its carry. *Built (r1221-server-components):
+   `components/server-push`, on by default, made only where its required options are set (the app's push key: the
+   `--push-*` flags, read as its options, or `kuraa server components server-push keyFile=…`), as the relay ran only
+   with them before; its routes at `/push/register`, `/push/wake`, `/push/forget`; Apple's library loaded only as its
+   part is made, and left out of the desktop app's host; the carry `server-push-moved` moves `push-relay.json` into its
+   folder. The phone's registering and being woken unchanged but for its statuses (200 where 202 was).*
+7. The wiki's pages (Making components, Running a server) and the component template. *Built
+   (r1221-server-components): Making components' "A server's part", Running a server's components and options, the
+   template's commented server part and its README; `fakeServer` in the test kit's fakes. And a page's `FeatureStatus`
+   never a server's (its `scope` narrowed): no host loads a server's feature, and Kuraa's own two are a group apart
+   (own-components' `serverFeatures`), passed to a server alone.*
 
 ## Not decided
 
 - A component's commands. `kuraa server reports [on | off | <id> | remove <id>]` opens the inbox's folder from a second
   process while the server runs: whether a server part gives commands, asked of the running
-  server, or the reports' stay the core's command over the component's store.
+  server, or the reports' stay the core's command over the component's store. For now the latter (step 5).
 - Where a server component's settings are drawn in the app. Your server's page has its parts (0722, no new sections):
   whether a server component's options are drawn there from its schema alone, or its page part may contribute a panel.
 - Whether a component from elsewhere may ever name a path at the top, or only under `/c/<id>/`.

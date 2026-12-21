@@ -24,8 +24,10 @@ import type { Person } from '../peers/person.js';
  *   words permit (signerActs.ts), as this device's own vouch is. It signs while the act waits, and says what it signed
  *   in the workspaces after, not waited for: the act may hold a workspace's turn (its serial), which saying a record
  *   waits for (as hub-person.ts's nameXwings does, 0755).
+ * - `server`: in a server's own folder (its data), as it starts, before its own components' parts are made (1001), and
+ *   as its command line reads that folder (`kuraa server reports`): what a server's own process keeps, no person's.
  */
-export type Scope = 'device' | 'workspace' | 'settings' | 'holder';
+export type Scope = 'device' | 'workspace' | 'settings' | 'holder' | 'server';
 
 interface Place {
   /** A line in the log, of this place (the runner says what it carried; a carry says more where it must). */
@@ -63,7 +65,13 @@ export interface HolderContext extends Place {
   person: Person;
 }
 
+/** A server's own folder (its data, 0099): as it starts, or as its command line reads it. */
+export interface ServerDataContext extends Place {
+  data: string;
+}
+
 export interface Contexts {
+  server: ServerDataContext;
   device: DeviceContext;
   workspace: WorkspaceContext;
   settings: SettingsContext;

@@ -1,0 +1,76 @@
+{
+  "name": "@kuraa-writer/server-push",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "A server's wake relay (0400, 1001): a phone woken by an empty background push for the devices it syncs with, where the server holds the app's push key.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "server-push",
+    "label": "Wake relay",
+    "description": "Phones woken to sync by the devices they sync with, by an empty background push, where this server holds the app’s push key.",
+    "scope": "server",
+    "category": "system",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "runtimes": [
+      "node"
+    ],
+    "brings": {
+      "features": [
+        "server-push"
+      ]
+    },
+    "requires": {
+      "kuraa.server": "1.0",
+      "server.web": "1.0"
+    },
+    "may": [
+      "server.web"
+    ],
+    "options": {
+      "type": "object",
+      "properties": {
+        "keyFile": {
+          "type": "string",
+          "secret": "file",
+          "description": "The app team’s token key, a .p8 file from Apple’s developer site (--push-key)"
+        },
+        "keyId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The key’s id (--push-key-id)"
+        },
+        "team": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The app team’s id (--push-team)"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "default": "org.kuraa.ios",
+          "description": "The app’s bundle identifier (--push-topic)"
+        }
+      },
+      "required": [
+        "keyFile",
+        "keyId",
+        "team"
+      ]
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "apns2": "^14.0.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
+  }
+}

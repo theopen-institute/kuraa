@@ -1,4 +1,4 @@
-// The wake relay (decision 0400, step 2): a server holding the app's push key wakes a phone for the devices it syncs
+// The wake relay (decision 0400, step 2; a component of the server's since 1001 §6, its registrations in its own folder): a server holding the app's push key wakes a phone for the devices it syncs
 // with, by an empty background push, so that it syncs (0327's round) without waiting for iOS to choose a moment.
 //
 // - A phone registers its push token (APNs' device token, which iOS gives the app without asking anyone) and is given
@@ -17,9 +17,8 @@
 // says it is none of the app's, so that made-up tokens never fill the relay; and one neither registered again nor woken
 // for REGISTRATION_UNUSED_MS is let go of (a phone registers each time its app starts).
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { ApnsClient, ApnsError, Errors, Host, SilentNotification } from 'apns2';
-import { readIfThere, setAsideUnreadable, writePrivate } from '@kuraa-writer/host';
+import { open as openFile, readFile, rename } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 /** The least time between two pushes to one phone: Apple's guidance is no more than two or three background pushes an hour. */
 export const WAKE_GAP_MS = 20 * 60_000;
@@ -35,7 +34,10 @@ const USE_WRITTEN_MS = 24 * 60 * 60_000;
 /** How long a write of the registrations waits for others to join it. */
 const SAVE_MS = 1_000;
 
-/** The relay as whoever runs the server chooses (`--push-key`, `--push-key-id`, `--push-team`, `--push-topic`). */
+/**
+ * The relay as whoever runs the server chooses: its options (1001 §4: `kuraa server components server-push keyFile=…`, or
+ * the flags `--push-key`, `--push-key-id`, `--push-team`, `--push-topic`).
+ */
 export interface PushOptions {
   /** The app team's token key (a `.p8` file from Apple's developer site). */
   keyFile: string;
@@ -63,8 +65,39 @@ const DEVICE = /^[0-9a-f]{64,200}$/i;
 /** A wake token as the relay makes it. */
 const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 
-/** Apple's push service, for the production app and for one built from Xcode (sandbox). */
+/** A file's text, or null where there is none: one that cannot be read thrown, never taken for none (0832). */
+async function readIfThere(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw e;
+  }
+}
+
+/** A file written whole, readable by whoever runs the server alone: beside it first, flushed, then put in its place. */
+async function writePrivate(file: string, text: string): Promise<void> {
+  const tmp = join(dirname(file), `.${randomBytes(6).toString('hex')}.tmp`);
+  const h = await openFile(tmp, 'wx', 0o600);
+  try {
+    await h.writeFile(text);
+    await h.sync();
+  } finally {
+    await h.close();
+  }
+  await rename(tmp, file);
+}
+
+/** A file that is not what it should hold set aside beside it, so that what is written in its place never writes over it. */
+async function setAsideUnreadable(file: string): Promise<string> {
+  const to = `${file}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+  await rename(file, to);
+  return to;
+}
+
+/** Apple's push service, for the production app and for one built from Xcode (sandbox). Its library loaded only here. */
 export async function apnsSender(o: PushOptions, log: (m: string) => void): Promise<{ send: PushSender; close(): Promise<void> }> {
+  const { ApnsClient, ApnsError, Errors, Host, SilentNotification } = await import('apns2');
   const signingKey = await readFile(o.keyFile, 'utf8');
   const client = (host: string) => new ApnsClient({ team: o.team, keyId: o.keyId, signingKey, defaultTopic: o.topic, host });
   const clients = { production: client(Host.production), sandbox: client(Host.development) };

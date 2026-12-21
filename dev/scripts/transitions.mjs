@@ -77,7 +77,7 @@ export function dueAt(version) {
 const CARRIES = 'core/host/src/carries';
 /** What makes a carry, not a carry: its kind, its list, its runner. */
 const NOT_CARRIES = new Set(['carry.ts', 'index.ts', 'run.ts']);
-const SCOPES = ['device', 'workspace', 'settings', 'holder'];
+const SCOPES = ['device', 'workspace', 'settings', 'holder', 'server'];
 
 /**
  * The carries (0754) checked: each file in their folder listed once in its index, the list naming no file that is not

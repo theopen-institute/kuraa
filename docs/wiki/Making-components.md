@@ -688,16 +688,67 @@ your copy of the workspace wrong or incomplete?*
   listener to the hub's notices, `kuraa.notices`, as System notifications' is) and says what it rests on
   (`acknowledges`).
 - `"server"`, where it runs in a server's own process, beside its hub, and nowhere else
-  ([1001](../decisions/1001-a-server-takes-components.md)): on where whoever runs the server turns it on (the server's
-  `settings.json`, `"components": { "<id>": true }`; else its `onByDefault`). Its host part has a part for the server
-  alone (`server(ctx)`, requiring `kuraa.server`), given the server's folder for it, its log, the network as its
-  manifest says and where the server's web side is, never a workspace or a person: what its web side answers with no
-  one signed in (`routes`, `server.web`) and what it answers its people's computers (`requests`, `server.requests`), each
-  named in `requires` and in `may`.
+  ([1001](../decisions/1001-a-server-takes-components.md)): on where whoever runs the server turns it on (`kuraa server
+  components <id> on`, kept in the server's `settings.json`; else its `onByDefault`). Its host part has a part for the
+  server alone (`server(ctx)`, requiring `kuraa.server`): [A server's part](#a-servers-part) says what it is given and
+  what it may answer.
 
 A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
 workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default
 in each.
+
+## A server's part
+
+A component may be a server's own ([1001](../decisions/1001-a-server-takes-components.md)): `"scope": "server"`, its host
+part a part for the server alone, `defineHost({ id, server(ctx) { … } })`, requiring `kuraa.server`. It is made once in
+the server's own process as it starts, where whoever runs the server has it on, and closed as it stops (`close()`);
+never on a person's computer, phone or server device. Kuraa's own wake relay (`components/server-push`) and reports
+inbox (`components/server-reports`) are two; the template's `src/host.ts` has one, commented.
+
+Its context holds nothing of a workspace or a person:
+
+- `ctx.kept`: a folder of its own under the server's data (`components/<id>/`), for whoever runs the server alone. What
+  it keeps it writes there, as files, written whole.
+- `ctx.options()`: its options, as whoever runs the server set them. Its manifest declares them, as a JSON Schema of an
+  object, each option a string, number, integer or boolean, with a `description`, and where it has one a `default`,
+  `enum`, `minimum`, `maximum`, `minLength`, `maxLength` or `pattern`; `required` names those it cannot start without:
+  ```json
+  "options": {
+    "type": "object",
+    "properties": {
+      "keyFile": { "type": "string", "secret": "file", "description": "The service's key, a file" },
+      "region": { "type": "string", "enum": ["eu", "us"], "default": "eu" }
+    },
+    "required": ["keyFile"]
+  }
+  ```
+  They are set with `kuraa server components <id> <option>=<value>` and kept with the server's settings. A secret is
+  never a value: `"secret": "file"` makes the option the path of a file holding it, which the part reads. Read them as
+  you work, not once: they may change while the server runs. What does not fit the schema is left out and said in the
+  server's log; a part whose required options are not set is not made, and the log says which to set.
+- `ctx.log`, `ctx.every` (a round on a clock, as a workspace part's), `ctx.fetch` (only with `network` in `may`, to its
+  `hosts`), and `ctx.address`, where the server's web side is (null where it has none).
+
+What it answers:
+
+- **Its web side, with no one signed in** (`routes`, the point `server.web`): `serverRoute(defineRoute({ method, path,
+  … }), said, handle)`, a typed route as a feature's ([Routes, typed](#routes-typed)), at `/c/<its id>/<path>`. What it
+  says beside: `why` it may be answered with no one signed in, in words for whoever runs the server (shown among the
+  server's open paths); `pace`, how its tries are counted for each address (`page`, sixty a minute; `device`, sixty a
+  minute; `upload`, twenty an hour); `anyOrigin`, where a page elsewhere may ask it (it reads no cookie, so gains it
+  nothing); `maxBytes`, the most its body may be (256 KiB where unsaid); `stream`, its body given as it comes
+  (`call.stream`, as `application/octet-stream`), never held whole; and (1.1) `atOnce: { each, all }`, how many of its
+  requests are answered at once, from one network and from all. The server counts and refuses before your handler
+  hears of a request, and gives it no cookie and no word of who asks. Only Kuraa's own may be at the top of the server's
+  paths (`top`), where phones and devices already ask (`/push/`, `/reports`).
+- **Its people's computers** (`requests`, the point `server.requests`): `serverRequest({ kind, who, body, reply, answer })`,
+  asked over the server's own channel. `who` is who may ask (`owner`, `admin`, `account`: anyone with an account here,
+  `anyone`); the server refuses the rest before your part hears of it, and gives `answer` who asks (their identity, name,
+  role, whether they have an account here).
+
+Each point is named in `requires` (or `uses`) and in `may` (`"may": ["server.web"]`), or the server answers none of its
+routes or requests, and says why. Test it with the server fake (`fakeServer` in the test kit,
+[Testing](#testing)): its routes and requests asked as the server would, its options as the test gives them.
 
 ## Its group: category
 
@@ -742,7 +793,8 @@ followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in
 `fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, `fakeWorkspaces` for `kuraa.workspaces` (its changes recorded in `edits`, told by `tell`), a surface's frame, the editor's view, a document tab's frame
-and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
+and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), `fakeServer` for a server's part (its routes and
+requests asked as a server asks them, its options set as whoever runs it sets them), and `fakePlatform`.
 The template's test uses them.
 
 Kuraa's own components pass the same check as anyone's ([decision 0426](../decisions/0426-every-component-sealed.md)):

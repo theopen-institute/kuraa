@@ -15,6 +15,7 @@
 // to review, as names set by DOM code are. Read from the bundle, not from the component's .vue sources: what is checked
 // is what is published, which need not carry its sources, built by whatever an author builds with.
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInThisContext } from 'node:vm';
@@ -230,11 +231,17 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
       modules.set(spec, STUB_MODULE);
       continue;
     }
+    // As the page would give it: here, else from the component's own folder (its dependencies as installed there: another
+    // component's contract, whose points its contributions name, 1000 K2), else a stub.
+    let got: object | null = null;
     try {
-      modules.set(spec, { __esModule: true, ...((await import(spec)) as object) });
+      got = (await import(spec)) as object;
     } catch {
-      modules.set(spec, STUB_MODULE);
+      try {
+        got = (await import(pathToFileURL(createRequire(file).resolve(spec)).href)) as object;
+      } catch { /* not installed there either */ }
     }
+    modules.set(spec, got ? { __esModule: true, ...got } : STUB_MODULE);
   }
   const loaded = new Map<string, { exports: Record<string, unknown> }>();
   const load = (f: string): Record<string, unknown> => {

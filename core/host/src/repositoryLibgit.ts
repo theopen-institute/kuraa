@@ -1863,13 +1863,20 @@ export class LibgitRepository implements Repository {
         proxy: { auto: true },
         ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}),
       }, signal);
-      // Under Bare, with no callback to say so (UNDER_BARE): a ref pushed is one whose remote-tracking ref libgit2 moved
-      // to what was pushed, as it does for each ref the remote took; any other said not pushed, which online copies
-      // answer by fetching, merging and pushing again.
+      // Under Bare, with no callback to say so (UNDER_BARE): a branch pushed is one whose remote-tracking ref libgit2
+      // moved to what was pushed, as it does for each ref the remote took; a branch not moved said not pushed, which
+      // online copies answer by fetching, merging and pushing again. Every other ref (a space's, refs/spaces/*, 0757)
+      // has no remote-tracking ref to read: taken, as the push came back without an error (1000 A9; it was said not
+      // pushed, and a backup with spaces failed at every sync). A ref the remote has moved since is refused by libgit2
+      // before anything is sent (not a fast-forward, or not here: the push fails, below), so what goes unsaid is a
+      // remote refusing one ref alone (a hook of its own), which the next sync's fetch, merge and push meets.
       if (UNDER_BARE) {
         for (const spec of refspecs) {
           const [src, dst] = spec.replace(/^\+/, '').split(':') as [string, string];
-          if (!dst.startsWith('refs/heads/')) continue;
+          if (!dst.startsWith('refs/heads/')) {
+            answers.set(dst, null);
+            continue;
+          }
           const pushed = /^[0-9a-f]{40}$/.test(src) ? src : (() => { try { return repo.revparseSingle(src); } catch { return null; } })();
           if (pushed && repo.findReference(`refs/remotes/${remote}/${dst.slice('refs/heads/'.length)}`)?.target() === pushed) answers.set(dst, null);
         }

@@ -58,6 +58,7 @@ holds. What is slow is around it:
 
 - What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's
   `slow:` lines read from a real session first. The workspace's queue says already whose step was slow.
+  *Answered in [0986](0986-the-starts-other-work-after-the-first-screen.md): every burst of slow requests in the log was a start, the other workspaces opening and looking outside the app beside the first screen; held back there.*
 - "Connection lost" shown where the host is busy, not gone.
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.

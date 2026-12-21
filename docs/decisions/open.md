@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 318 not decided and 469 left for later, in 373 records.
+317 not decided and 470 left for later, in 373 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
@@ -16,11 +17,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 116
+- [Sync, history and backups](#sync-history-and-backups): 115
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 65
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 52
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 55
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -1784,7 +1785,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0985-a-lost-device-looked-for-in-a-moment.md#later)):
 
-- What holds the host's thread on a phone while it syncs (0917: 5–7.5 s for the first page's requests): the phone's `slow:` lines read from a real session first.
 - "Connection lost" shown where the host is busy, not gone.
 - A phone on cellular whose only other device is a computer at home has no relay to go through.
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
@@ -2707,7 +2707,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0981-a-start-timed-and-the-iphones-host-started-first.md#later)):
 
 - Measured on an iPhone: what steps 2–4 gave, by step 1's lines.
-- The work that starts beside the first screen held back until it is answered: your settings' workspace, the other workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s).
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old versions, off the main thread; a compile cache for the host's code.
 - The text's place kept as the editor takes the preview's place.
@@ -2729,6 +2728,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The render page looked at on coming back, as the app's page is.
 - The offline line shown 3.5 s after a connection is made anew, whatever the host is doing.
 - `Hub.suspend` and `resume` given a limit: a save or a device's connection that never ends holds the next.
+
+### [0986](0986-the-starts-other-work-after-the-first-screen.md) The start's other work after the first screen is answered
+
+*Not decided* ([Not decided](0986-the-starts-other-work-after-the-first-screen.md#not-decided)):
+
+- Whether your settings' workspace's start (its look outside the app, its signing again of what is sealed in it, up to 10 s of its queue on the phone) waits for the first screen as well; the page reads your settings…
+
+*Later* ([Later](0986-the-starts-other-work-after-the-first-screen.md#later)):
+
+- Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
+- What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's records): 0981's Later.
+- The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
 
 ## How Kuraa is made
 

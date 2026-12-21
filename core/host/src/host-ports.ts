@@ -78,6 +78,8 @@ export type { RoomView };
 
 /** The host's options the split-off modules read (HostOptions extends these: each is said there). */
 export interface PortOptions {
+  /** Told when a page says its start went (WORKSPACE.started, 0981): its first screen answered (0986). */
+  pageStarted?: () => void;
   /**
    * Where renders run their WebAssembly, for a host that runs none (0300: the app's render page, RenderPage); absent,
    * renderers run it themselves.

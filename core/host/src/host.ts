@@ -164,6 +164,11 @@ export interface HostOptions extends PortOptions {
    */
   answersEarly?: (host: Host) => void;
   /**
+   * The start's work that can wait (0986): what changed outside the app while it was not running looked for, run by
+   * the hub once a page's first screen is answered, one workspace's at a time. Run at once where not given.
+   */
+  afterFirstScreen?: (work: () => Promise<void>) => void;
+  /**
    * Who may talk to it from a web page (origins.ts). Default: what listening at
    * `host` allows, with no other origins; a hub gives its own, as requests to its
    * workspaces come through it.
@@ -950,7 +955,12 @@ export class Host implements HostPorts, HostServed {
     // found, never left in the room cache for a room no one opens again.
     await this.serial((turn) => this.desk.closing.keepOrphaned(turn)).catch((e) => this.log(`could not keep the edits kept for files no longer there: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
-    if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
+    // Once a page's first screen is answered, where a hub holds it back (0986): on a phone it held each workspace's queue
+    // for 1.5–5 s, all at once, as the first screen was being answered.
+    if (this.options.watchFiles !== false) {
+      if (this.options.afterFirstScreen) this.options.afterFirstScreen(() => this.outsideFiles.sweep());
+      else this.outsideFiles.soon(null);
+    }
     // This device's history checked, and mended where it can be (0826): a minute after it starts, then each day, in
     // full once a week. Not where it is to look for nothing of the kind (a test's host, say: `checkHistory: false`).
     if (this.options.checkHistory !== false) this.historyCheckSoon(HISTORY_FIRST_MS);

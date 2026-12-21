@@ -14,6 +14,7 @@ const PAGE_STEPS: readonly (readonly [string, string])[] = [
   ['files', 'the files shown'],
   ['text', 'the document’s text shown'],
   ['editor', 'the editor ready'],
+  ['answered', 'all it asked answered'],
 ];
 
 let began: number | null = null;

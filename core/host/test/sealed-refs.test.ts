@@ -371,6 +371,32 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
+  // 1000 A16: the fetch went on with the link it began with, and ended with it: what the device said on the link that
+  // replaced it meanwhile was not fetched until it said it again.
+  it('fetch what a device says on a link that replaced the one a fetch from it began with, once that one ends', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const first = await linkTo(a);
+    const fetchFrom = b.refs.fetchFrom.bind(b.refs);
+    let once = false;
+    b.refs.fetchFrom = async (l: PeerLink) => {
+      const n = await fetchFrom(l);
+      if (!once) {
+        once = true;
+        // The device moves on, and reconnects as the first fetch from it ends: its old link closed, a new one says so.
+        await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+        (first as { closed: boolean }).closed = true;
+        await b.refs.heard(await linkTo(a));
+      }
+      return n;
+    };
+    await b.refs.heard(first);
+    expect(await b.refs.said()).toEqual(await a.refs.said());
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('take nothing of a device whose person does not read the space, nor commits not signed by its key now', async () => {
     const a = workspace();
     const b = workspace(OTHER);

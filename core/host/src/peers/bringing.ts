@@ -515,6 +515,9 @@ export class Bringing {
   syncData(link: PeerLink): Promise<void> {
     if (this.port.closed() || !this.port.data() || link.hello?.workspace !== this.node.ws.id) return Promise.resolve();
     const remote = link.remote!;
+    // The newest link to it counts, as for its branches (syncNow): a device that reconnected meanwhile says its data
+    // on the new one (1000 A16).
+    if (!link.closed || !this.linkTo.has(remote)) this.linkTo.set(remote, link);
     const running = this.fetchingData.get(remote);
     if (running) {
       this.againData.add(remote);
@@ -523,11 +526,13 @@ export class Bringing {
     const run = (async () => {
       do {
         this.againData.delete(remote);
-        if (!(await this.port.data()!.lacks(link.data))) continue;
+        const l = this.linkTo.get(remote) ?? link;
+        if (l.closed) return;
+        if (!(await this.port.data()!.lacks(l.data))) continue;
         const asked = Date.now();
         if (!(await this.node.fetchData(remote))) return;
         this.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
-        await this.port.data()!.adopt(remote, link.key);
+        await this.port.data()!.adopt(remote, l.key);
       } while (this.againData.has(remote) && !this.port.closed());
     })().catch((e: Error) => this.host.log(`peers: taking ${remote}’s device data failed: ${e.message}`)).finally(() => this.fetchingData.delete(remote));
     this.fetchingData.set(remote, run);

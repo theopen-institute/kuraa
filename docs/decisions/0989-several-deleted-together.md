@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0150, 0397]
 ---
-# 0988 · Several deleted together
+# 0989 · Several deleted together
 
 > Goes on from [0542](0542-several-moved-together.md), which moved files and folders chosen together
 > ([0150](0150-files-chosen-together.md)) as one, and left deleting them together open. Changes

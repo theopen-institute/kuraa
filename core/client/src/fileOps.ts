@@ -133,7 +133,7 @@ export interface FileDialogs {
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-/** More files than this deleted together are asked first (0988), as 0821 counts deletions made outside the app many. */
+/** More files than this deleted together are asked first (0989), as 0821 counts deletions made outside the app many. */
 const MANY_AT_ONCE = 10;
 
 /**
@@ -176,7 +176,7 @@ export interface FileOperations {
   rename(path: string): void;
   renameInPlace(path: string, typed: string): Promise<string | null>;
   remove(path: string): Promise<void>;
-  /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0988). */
+  /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0989). */
   removeChosen(path: string): Promise<void>;
   move(from: string, folder: string): Promise<boolean>;
   place(from: string, folder: string, names: string[]): Promise<boolean>;
@@ -704,7 +704,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   }
 
   /**
-   * Several chosen together deleted (0988): those inside a folder chosen go with it, not on their own. Asked once where a
+   * Several chosen together deleted (0989): those inside a folder chosen go with it, not on their own. Asked once where a
    * folder is among them or they are many (as 0821 counts many); else at once, as one file is. Each deleted as one is,
    * in turn; one that fails stops the rest, those deleted staying so. Said once, and undone together.
    */
@@ -748,7 +748,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     });
   }
 
-  /** The file view's Delete (its key): the rows chosen with it, where it is one of them (0988); else that row. */
+  /** The file view's Delete (its key): the rows chosen with it, where it is one of them (0989); else that row. */
   async function removeChosen(path: string) {
     const together = chosenWith(path);
     return together ? removeAll(together) : remove(path);

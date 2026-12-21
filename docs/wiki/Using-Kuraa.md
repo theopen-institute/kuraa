@@ -543,7 +543,7 @@ or one less) and two or more show together as one text, a folder chosen with all
 The menu of a row chosen with others acts on all of them: **Move N items to…**
 ([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
 folder is among them or they are more than ten, and undone together
-([0988](../decisions/0988-several-deleted-together.md)).
+([0989](../decisions/0989-several-deleted-together.md)).
 
 ## Panes and tabs
 

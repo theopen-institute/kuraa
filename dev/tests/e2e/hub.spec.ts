@@ -802,7 +802,7 @@ test('several chosen together moved by Move to…: within the workspace, still c
   }
 });
 
-test('several chosen together deleted: files at once, said once and undone together; with a folder among them, asked once (0988)', async ({ page }) => {
+test('several chosen together deleted: files at once, said once and undone together; with a folder among them, asked once (0989)', async ({ page }) => {
   test.setTimeout(60_000);
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-delete-all-'));
   const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });

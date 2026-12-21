@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 318 not decided and 469 left for later, in 373 records.
+319 not decided and 469 left for later, in 374 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
@@ -19,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 115
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 65
+- [Components and the core](#components-and-the-core): 64
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 55
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
@@ -2513,7 +2514,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The first real release: Khaani's version raised and merged, `main` pushed and passed, `pnpm component-release khaani`; then a desktop seen to fetch it, say so in Settings › Components, and run it after Restart.
 - The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under way, or the window in the background; at most once a day; said once, quietly (Updated Khaani to 1.4).
-- Downloads paced by the device's budget (0389): none on a metered connection or low battery.
 - A feature a newer version no longer gives: its page part built into the page still drawn; taken out with the rest of the component's.
 - Servers (§5): a Components folder of their own, the catalogue's versions fetched and chosen as the desktop's are, and the host started again at the hour the operator sets (04:00 by default), or now from the server's…
 - Step 5: a component not carried, fetched when it is first turned on, what it does and may do shown first.

@@ -20,6 +20,7 @@ import type { FileOps } from './fileOps.js';
 import type { Renaming } from './renames.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
+import { workspaceScopes, type WorkspaceScope } from './workspaceScope.js';
 
 /** Files by path, the first where two have one: a lookup, not a scan of the list (0613 2H). */
 export function byPath<F extends { path: string }>(list: readonly F[]): Map<string, F> {
@@ -39,6 +40,11 @@ export interface ShellShared {
   ready: Readonly<Ref<boolean>>;
   chosen: Readonly<Ref<string | null>>;
   editingSettings: Ref<boolean>;
+  /**
+   * The open workspace's scope (1000 R6, workspaceScope.ts): made anew as the workspace chosen changes, holding what is
+   * that workspace's alone; a late answer acts only while the scope it was asked in is still open (`isOpen`).
+   */
+  scope: Readonly<Ref<WorkspaceScope>>;
   /** The open workspace as its host says it, its files, and the same by path. */
   workspace: ShallowRef<WorkspaceInfo | null>;
   files: ShallowRef<TreeFile[]>;
@@ -150,13 +156,17 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
   const layout = over.layout ?? shallowRef(L.single());
   const notice = over.notice ?? shallowRef<Notice | null>(null);
   const error = over.error ?? shallowRef<unknown>(null);
+  const api = over.api ?? shallowRef(new HostApi('http://localhost', ''));
+  const chosen = over.chosen ?? ref<string | null>(null);
   const shared: ShellShared = {
     hubApi: shallowRef(new HubApi('http://localhost', '')),
     hub: shallowRef(null),
-    api: shallowRef(new HostApi('http://localhost', '')),
+    api,
     ready: ref(true),
-    chosen: ref(null),
+    chosen,
     editingSettings: ref(false),
+    // Made anew as the test changes the host or the workspace chosen, as the window's is.
+    scope: over.scope ?? workspaceScopes(api, chosen),
     workspace: shallowRef(null),
     files,
     fileByPath: computed(() => byPath(files.value)),

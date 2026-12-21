@@ -1101,7 +1101,7 @@ export class PeerLink {
         cb(err);
       },
     });
-    const channel = this.mux.createChannel({
+    const made = this.mux.createChannel({
       protocol,
       id,
       ondrain: () => {
@@ -1117,7 +1117,19 @@ export class PeerLink {
         if (!ended) stream.push(null);
         stream.destroy();
       },
-    })!;
+    });
+    // None made (1000 A16): the connection gone, a link closed a moment before (or one of that id open already). The
+    // stream ends at once, as one does whose link closes, not thrown at the caller.
+    if (!made) {
+      if (counted) {
+        counted = false;
+        this.streams--;
+      }
+      opened = false;
+      stream.destroy();
+      return stream;
+    }
+    const channel = made;
     // One request a channel: protomux delivers a message as often as it is sent, and each request served runs a
     // process (git upload-pack) or opens a connection (a tunnel), which MAX_STREAMS, counting channels, did not bound.
     let asked = false;

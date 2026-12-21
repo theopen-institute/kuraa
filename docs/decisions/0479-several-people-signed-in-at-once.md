@@ -6,7 +6,7 @@ changes: [0136, 0402]
 # 0479 · Several people signed in at once on one device
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md) and [0719](0719-a-person-made-with-their-file.md).
+> Changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md) and [1002](1002-a-testers-reports-of-21-december.md).
 <!-- /made -->
 
 Changes [0402](0402-signing-out-of-a-device.md) (*one person signed in at a time*, *several at once left for later*) and

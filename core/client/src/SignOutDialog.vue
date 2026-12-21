@@ -157,6 +157,8 @@ function cancel() {
 </template>
 
 <style scoped>
+/* The box and its words apart, as in the other dialogs. */
+.check { display: flex; gap: var(--sp-8); align-items: baseline; }
 .sign-out-warning {
   border-left: 3px solid var(--warn);
   padding-left: 0.75rem;

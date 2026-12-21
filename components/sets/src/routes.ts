@@ -28,6 +28,8 @@ const DocumentSet = z.object({
     hideFinished: z.boolean(),
     // Where a document clicked opens (0490): as a page where a host from before it does not say.
     open: z.enum(OPEN_AS).catch('page'),
+    // A document added opened at once (1002): unsaid by a host from before it.
+    openAdded: z.boolean().optional(),
     filters: z.array(z.object({ key: z.string(), op: z.enum(OPS), value: Value })),
     sort: z.object({ key: z.string(), descending: z.boolean() }).nullable(),
   }),
@@ -81,6 +83,7 @@ export const SAVE_SET = defineRoute({
       titleAt: z.number().optional(),
       hideFinished: z.boolean().optional(),
       open: z.enum(OPEN_AS).optional(),
+      openAdded: z.boolean().optional(),
       filters: z.array(z.unknown()).optional(),
       sort: z.object({ key: z.string(), descending: z.boolean().optional() }).nullable().optional(),
     }).optional(),

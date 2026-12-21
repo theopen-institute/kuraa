@@ -1584,15 +1584,18 @@ export class Host implements HostPorts, HostServed {
       });
       // Its devices and people as they change, said on the change feed (0622).
       peers.onStatus = () => this.changes?.told('peers');
+      // Its live editing the host's before the node starts (1000 A12): a device let in as it starts is told the rooms
+      // open then (Rooms.connected), and one opened meanwhile was told to none, its session apart from theirs.
+      this.peerRooms = rooms;
       try {
         await peers.start();
       } catch (e) {
+        if (this.peerRooms === rooms) this.peerRooms = null;
         // What its constructor made (its live editing, its node) closed, not left running for a peer layer never kept.
         await peers.close().catch(() => undefined);
         throw e;
       }
       this.peers = peers;
-      this.peerRooms = rooms;
       // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
       // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
       const { node: _given, ...again } = options;

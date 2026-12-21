@@ -121,6 +121,10 @@ function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], w
   if ('titleAt' in list) next.list.titleAt = titleAtOf(list.titleAt);
   if (list.hideFinished !== undefined) next.list.hideFinished = list.hideFinished;
   if (list.open !== undefined) next.list.open = list.open;
+  if (list.openAdded !== undefined) {
+    if (list.openAdded) next.list.openAdded = true;
+    else delete next.list.openAdded;
+  }
   if ('filters' in list) next.list.filters = (list.filters ?? []).map(readFilter).filter((f): f is Filter => !!f);
   if ('sort' in list) {
     const s = list.sort;

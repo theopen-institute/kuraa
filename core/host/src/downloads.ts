@@ -243,7 +243,11 @@ export function givenDownload(f: { id: string; downloads?: Download[] }, id: str
       return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable, bytes: d.downloadBytes };
     },
     fetch: async () => {
-      const r = await device.start(d, log).done;
+      // Refused at once, where it is (1000 A16): while it is being removed, `done` is the removal's, whose success is
+      // no download's.
+      const started = device.start(d, log);
+      if (!started.ok) throw new Error(started.message);
+      const r = await started.done;
       if (!r.ok) throw new Error(r.message);
     },
   };

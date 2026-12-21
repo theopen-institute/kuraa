@@ -5,6 +5,10 @@ changes: [0442]
 ---
 # 0718 · A server added to several workspaces at once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1002](1002-a-testers-reports-of-21-december.md).
+<!-- /made -->
+
 > Amends [0442](0442-your-servers-take-your-new-workspaces.md): a server of yours, handed a workspace one at a time from that workspace's
 > People, may be handed several from its own view.
 

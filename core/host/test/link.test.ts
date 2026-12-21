@@ -167,6 +167,20 @@ describe('git streams between devices', () => {
     b.close();
   });
 
+  // 1000 A16: a stream asked of a link closed a moment before threw (protomux makes no channel on a connection gone),
+  // where its caller looks for an end, as of a link that closes while the stream is open.
+  it('asked of a link closed already, end at once, thrown by none', async () => {
+    const [a, b] = linked();
+    a.close();
+    for (const open of [() => a.openGit('kuraa-pack', '1'), () => a.openTunnel({ to: 'a'.repeat(64), from: 'b'.repeat(64) }), () => a.openWork({})]) {
+      const stream = open();
+      if (!stream.destroyed) await new Promise((r) => stream.once('close', r));
+      expect(stream.destroyed).toBe(true);
+    }
+    expect(a.openStreams).toBe(0);
+    b.close();
+  });
+
   // 0136: a channel was opened for whoever asked, and took up to 2 MiB of what it was sent before any request came to be
   // refused: 32 of them, 64 MB held for a stranger for as long as it was given to say hello.
   it('are not opened for a device not let in: nothing it sends on one is taken, and the stream is closed for it', async () => {

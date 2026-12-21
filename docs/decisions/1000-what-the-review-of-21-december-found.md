@@ -164,7 +164,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `workspaceSync.ts:204`, `surfaces.ts:91`, and `hub.ts:650` on the host. So a component with a publisher's id
   (`acme.words`) can neither offer nor be asked for a page service, and its backup kind turned off is still copied
   from. An author's tests pass, as the fakes do not look. `pointOwner` everywhere; a fixture with a dotted id and a
-  page service; the page fake reading what a part offers.
+  page service; the page fake reading what a part offers. *Done (r1221-page-ids).*
 - **K2. What a part gives checked once, at its start.** On the page `features.ts:954` takes `contributes` as given, and
   every reader does `c.point.id` inside computeds over all features (`pointsInUse.ts:57`, `surfaces.ts:50`): one
   `false` entry stops navigation, menus, tabs and slots for every component; a command with no `id` the same
@@ -175,7 +175,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   trial see the same.
 - **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
   says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
-  host holds a host module to `brings`.
+  host holds a host module to `brings`. *Done (r1221-page-ids): held to the features its manifest brings, which the
+  host's list now says (a component may bring several: `marks` and `mark-lengths`).*
 - **K4. What a manifest names, checked on every way in.** `ctx.create` has no look at the core's own files where
   `edit`, `write`, `rename`, `remove` and `replaceFolder` refuse them (`workspace-context.ts:267-270`):
   `.kuraa/run.json` or `features.json` added by a part that may only add. `kuraa.prosemirror`'s members given with no

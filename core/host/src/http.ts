@@ -1035,7 +1035,7 @@ const featureRoutes: Route[] = [
     return found.pack;
   }),
   // Components' client halves (0196, step 6): where the page loads each from (this origin, under /components/).
-  served(FEATURES.clients, async ({ host }) => ({ clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c), requires: c.requires ?? {}, ...(c.uses ? { uses: c.uses } : {}) })) })),
+  served(FEATURES.clients, async ({ host }) => ({ clients: (host.options.clients ?? []).map((c) => ({ id: c.id, url: clientUrl(c), requires: c.requires ?? {}, ...(c.uses ? { uses: c.uses } : {}), features: c.features ?? [c.id] })) })),
   // Everyone's own files beside a document by a companion suffix, with their text: as they are, or at a commit (a past version).
   served(FEATURES.companions, async ({ host, query: read }) => {
     const asked = read(z.object({

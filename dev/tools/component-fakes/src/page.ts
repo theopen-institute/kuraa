@@ -2,7 +2,7 @@
 // recorded, its settings in memory, its routes answered by the handlers the test gives (checked by their definitions,
 // as the host checks them), any `may` refused on request, and services given or absent (the editor's: fakeFormats,
 // fakeBlocks, fakeCode, services.ts). Started with `start(page)`, its contributions read with `contributionsOf`.
-import { isBytes, serviceName, SPEND, type Budget, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
+import { isBytes, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, SPEND, type Budget, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type FeatureStatus, type Json, type Person, type RouteDef, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncState, type SyncStateService } from '@kuraa-writer/page-kit';
 import { callRoute, type PartRoute } from '@kuraa-writer/host-kit';
 import { KURAA_ROOMS, type RoomsService } from '@kuraa-writer/page-kit';
@@ -55,7 +55,8 @@ export interface FakePageOptions {
   notYours?: string[];
   /**
    * Services its manifest names, by name (null: none here now): the core's (`kuraa.formats`: fakeFormats; `kuraa.blocks`:
-   * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Others throw.
+   * fakeBlocks; `kuraa.code`: fakeCode), the editor's, other features'. Its own (under its id) its part offers, once
+   * started, as the page gives them; others throw.
    */
   services?: { [name: string]: object | null };
   /** Slots' providers (`ctx.provider`), by slot: none where unsaid. */
@@ -178,6 +179,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
   const order = { ...o.order };
   let alone = false;
   let part: PagePart | void;
+  /** The services its part offers while it runs, read as the page reads them (`ownServices`). */
+  let offered: { [name: string]: object } = {};
   let shownPage: { page: string; arg: Json } | null = null;
   const subs = new Set<() => void>();
   const sub = (stop: () => void) => {
@@ -308,6 +311,8 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       const name = serviceName(asked);
       if (name === KURAA_SYNC_STATE.id && o.syncState !== undefined) return syncService;
       if (name === KURAA_ROOMS.id && o.rooms) return roomsService;
+      // Its own (1000 K1: under its whole id, `acme.words.counts` acme.words'), as its part offers it, named or not.
+      if (pointOwner(name) === id && !(o.services && name in o.services)) return offered[name] ?? null;
       if (!o.services || !(name in o.services)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so`);
       return o.services[name] ?? null;
     }) as PageContext['service'],
@@ -455,12 +460,26 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       target.drop(drag);
       return true;
     },
+    // Its services read as the page reads them (1000 K1): only those under its own id, an object, in the major its manifest
+    // provides; any other is refused here, where the page says it in the console and leaves it out.
     start(page: Page) {
-      return (part = page.page(ctx) ?? {});
+      part = page.page(ctx) ?? {};
+      const provides = o.status?.points?.provides;
+      for (const x of offersOf(part.services)) {
+        const problem = serviceMajorProblem(x.point, provides?.[x.point.id]);
+        if (problem) throw new Error(`[kuraa] the feature ${page.id}'s service ${x.point.id}: ${problem}: the page leaves it out`);
+      }
+      const given = servicesByName(part.services) ?? {};
+      for (const [name, service] of Object.entries(given)) {
+        if (pointOwner(name) !== page.id || !service || typeof service !== 'object') throw new Error(`[kuraa] the feature ${page.id}'s service ${name} is not one of its own (${page.id}.…), or not an object: the page leaves it out`);
+      }
+      offered = given;
+      return part;
     },
     stop() {
       part?.close?.();
       part = undefined;
+      offered = {};
       for (const stop of [...subs]) stop();
     },
     listening: () => subs.size,

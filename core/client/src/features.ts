@@ -10,7 +10,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { namedAs, offersOf, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { namedAs, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -235,7 +235,7 @@ export class FeatureContexts {
    * given in use or not yet said to be (a view drawn before the host has said how features stand, as on reload).
    */
   service(name: string, by?: string): object | null {
-    const owner = name.slice(0, name.indexOf('.'));
+    const owner = pointOwner(name);
     const provider = this.inUse().find((f) => f.feature.id === owner) ?? (by === owner ? this.made.get(owner)?.active : undefined);
     return provider?.feature.services()?.[name] ?? null;
   }
@@ -436,7 +436,7 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     const listed = s?.listedWith ? status.find((x) => x.id === s.listedWith) : undefined;
     return (listed ?? s)?.label ?? formats.get(id)?.label ?? id;
   };
-  const owner = (point: string) => point.slice(0, point.indexOf('.'));
+  const owner = pointOwner;
   // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which part offers
   // one, so each part is taken to.
   const own = (s: FeatureStatus) => Object.entries(s.points?.provides ?? {}).map(([id, v]) => ({ id, version: versionParts(v as `${number}.${number}`).major }));
@@ -487,8 +487,8 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   return out;
 }
 
-/** The editor's feature (0423): the owner of the editor's points, as a point's id begins with its owner's. */
-const EDITOR_FEATURE = Object.keys(EDITOR_POINTS)[0]!.split('.')[0]!;
+/** The editor's feature (0423): the owner of the editor's points. */
+const EDITOR_FEATURE = pointOwner(Object.keys(EDITOR_POINTS)[0]!);
 
 /**
  * Which feature each part serves (0585, step 1): a feature is a part of another when that is the one feature here it is
@@ -662,7 +662,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length));
       // Its own (`library.references` the Library's) it provides, whether or not the host has said its manifest yet.
-      if (name.slice(0, name.indexOf('.')) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+      if (pointOwner(name) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name);
     }) as PageContext['service'],
     provider: (slot) => app.provider?.(slot) ?? null,
@@ -985,7 +985,7 @@ function ownServices(feature: string, given: PagePart['services'], points?: Feat
   }
   for (const [name, service] of Object.entries(servicesByName(given) ?? {})) {
     if (wrong.has(name)) continue;
-    if (name.slice(0, name.indexOf('.')) !== feature || !service || typeof service !== 'object') {
+    if (pointOwner(name) !== feature || !service || typeof service !== 'object') {
       console.error(`[kuraa] the feature ${feature}'s service ${name} is not one of its own (${feature}.…), or not an object: left out`);
       continue;
     }

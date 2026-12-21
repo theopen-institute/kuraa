@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
+import { describe, expect, it, vi } from 'vitest';
+import { contribute, definePage, contributionPoint, offer, POINTS, servicePoint, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
 import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
+import { S } from '../src/strings.js';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
 /** A manifest's points (0403), as the host says them: what is not said, none. */
@@ -117,6 +118,33 @@ describe('features in the client', () => {
     expect(made).toEqual(['library']);
     // Another's still only where its manifest names it.
     expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
+  });
+
+  it('from elsewhere (acme.words) offer and are asked for their services by their whole id, as its points are (1000 K1)', () => {
+    const COUNTS = servicePoint<{ count(): number }>('acme.words.counts', 1);
+    const SHAPES = contributionPoint<object>('acme.words.shapes', 1);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const words = page('acme.words', { services: [offer(COUNTS, { count: () => 3 })] });
+    const reader = page('acme.reader', { contributes: [contribute(SHAPES, {})] });
+    const all: FeatureStatus[] = [
+      { ...named('acme.words', true, { provides: { 'acme.words.counts': '1.0', 'acme.words.shapes': '1.0' } }), label: 'Words' },
+      { ...named('acme.reader', true, { uses: { 'acme.words.counts': '1.0', 'acme.words.shapes': '1.0' } }), label: 'Reader', contributes: [] },
+    ];
+    let inUse: ActiveFeature[] = [];
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => all, () => inUse);
+    inUse = started(activeFeatures({ 'acme.words': words, 'acme.reader': reader }, all, contexts));
+    expect(errors).not.toHaveBeenCalled();
+    expect(Object.keys(words.services() ?? {})).toEqual(['acme.words.counts']);
+    // Its own, asked by itself, its manifest naming no use of it.
+    expect(inUse.find((f) => f.feature.id === 'acme.words')!.ctx.service(COUNTS)?.count()).toBe(3);
+    const asker = inUse.find((f) => f.feature.id === 'acme.reader')!.ctx;
+    expect(asker.service(COUNTS)?.count()).toBe(3);
+    // What it adds to, and what builds on it, as Settings › Components says them.
+    const r = featureRelations(all, { 'acme.words': words, 'acme.reader': reader });
+    expect(r.get('acme.reader')!.addsTo).toEqual(['Words']);
+    expect(r.get('acme.words')!.builtOnBy).toEqual(['Reader']);
+    expect(S.components.passedOver('acme.words.shapes', 2, 'Words', [1])).toMatch(/^Made for version 2 of Words’s shapes,/);
+    errors.mockRestore();
   });
 
   it('are given drags only where their manifests name kuraa.drag, or kuraa.page 5, which gave them (0434 §5)', () => {

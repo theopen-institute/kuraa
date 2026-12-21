@@ -4,6 +4,10 @@ area: apps
 ---
 # 0349 · What a sweep at a phone's width found
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0994](0994-the-drawers-button-at-the-pages-top.md).
+<!-- /made -->
+
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0348](0348-two-cards-a-row-on-a-narrow-pane.md): for every
 small screen and every touch screen, as the owner asked (2026-12-04: *"keep going with improvements"*). Each item of a
 document's ⋯ menu, and the drawer's own menus and search, were opened in the test browser at an iPhone's size, and

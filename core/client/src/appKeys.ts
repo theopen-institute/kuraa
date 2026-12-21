@@ -2,7 +2,7 @@
 // page. While a dialog is open, what would act on the page beneath it waits.
 import { onBeforeUnmount, onMounted, type Ref } from 'vue';
 import { dialogOpen, dialogsOpen } from './focus.js';
-import { APP_KEYS, backspaceGoesBack, keyMatches, onlyTypes, typesText } from './keys.js';
+import { APP_KEYS, backspaceGoesBack, keyMatches, onlyTypes, tabKeyOf, typesText } from './keys.js';
 import { useShellState } from './shellState.js';
 import { handedOn } from './shortcuts.js';
 import type { ReleaseNotes, Shell } from './shell.js';
@@ -46,6 +46,12 @@ export interface AppKeysContext {
   /** The active pane split right or down (0489). */
   splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser, which keeps them for its own tabs. */
+  tabKeys: boolean;
+  /** The next or the previous tab of the pane worked in, one by its place (9 its last), the next or the previous pane (0993). */
+  stepTab: (step: -1 | 1) => void;
+  showTabAt: (n: number) => void;
+  stepPane: (step: -1 | 1) => void;
   /** A workspace's key (0532): that workspace opened; true where it was one. Settings too, open alone (0552). */
   workspaceKey: (e: KeyboardEvent) => boolean;
   /** One of the app's commands without keys at first, by the keys you gave it (0526): whether it was one. */
@@ -129,6 +135,20 @@ export function useAppKeys(ctx: AppKeysContext) {
     ctx.goTab(back ? -1 : 1);
   };
 
+  // Among the tabs and the panes (0993): ⌃Tab and ⌃⇧Tab, a tab by its place (⌃1–⌃9; Alt+1–9 elsewhere), ⌃` and ⌃⇧`.
+  // In the app alone, before anything in the page has them (an editor's Tab is never one of them); they wait while a
+  // dialog is open, and a pane is not gone to while the page is shown alone.
+  const onTabKey = (e: KeyboardEvent) => {
+    if (!ctx.tabKeys || handedOn(e) || !ready.value || dialogOpen()) return;
+    const key = tabKeyOf(e);
+    if (!key || ('pane' in key && pageAlone.value)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if ('tab' in key) ctx.stepTab(key.tab);
+    else if ('pane' in key) ctx.stepPane(key.pane);
+    else ctx.showTabAt(key.at);
+  };
+
   /** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
   function onMouseBack(e: MouseEvent) {
     if ((e.button !== 3 && e.button !== 4) || !ready.value || dialogOpen()) return;
@@ -141,6 +161,7 @@ export function useAppKeys(ctx: AppKeysContext) {
     window.addEventListener('keydown', onBackspace);
     window.addEventListener('keydown', onKey);
     window.addEventListener('keydown', onGoKey, true);
+    window.addEventListener('keydown', onTabKey, true);
     window.addEventListener('mouseup', onMouseBack);
     const shell = ctx.shell();
     // The desktop app's own menus: Settings… (its menu bar icon's, 0244) is the page's, as in a browser. New Document,
@@ -194,6 +215,7 @@ export function useAppKeys(ctx: AppKeysContext) {
     window.removeEventListener('keydown', onBackspace);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('keydown', onGoKey, true);
+    window.removeEventListener('keydown', onTabKey, true);
     window.removeEventListener('mouseup', onMouseBack);
   });
   /** The page's keys, for a key that reaches them another way (0526: one an editor gave away, kept from it). */

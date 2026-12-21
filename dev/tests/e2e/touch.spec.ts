@@ -212,7 +212,7 @@ test('the keyboard where the app says it rests (0717): taken over a visual viewp
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
 });
 
-test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone, and the drawer\'s button back', async ({ page }) => {
+test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone; the drawer\'s button there throughout (0994)', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `bar-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Tidewater rising.\n' }) })).status).toBe(201);
@@ -226,10 +226,13 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
   // Not edited yet: no bar.
   await expect(bar).toHaveCount(0);
 
-  // The cursor in the text: the bar, its buttons a finger's size; the drawer's button not over the text.
+  // The cursor in the text: the bar, its buttons a finger's size; the drawer's button still there, at the page's top
+  // left (0994), above the text, not over it.
   await editor.locator('p', { hasText: 'Tidewater' }).tap();
   await expect(bar).toBeVisible();
-  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  const show = (await page.getByTestId('show-navigation').boundingBox())!;
+  expect(show.y + show.height).toBeLessThanOrEqual((await editor.boundingBox())!.y + 1);
   for (const b of ['undo', 'bold', 'heading', 'bullets', 'table', 'done']) expect((await button(b).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   // Nothing selected: Link has nothing to link, and is dimmed.
   await expect(button('link')).toBeDisabled();
@@ -279,7 +282,7 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
   await expect(page.getByTestId('table:row-below')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // The keyboard put away: the text no longer edited, the bar gone, the drawer's button back.
+  // The keyboard put away: the text no longer edited, the bar gone, the drawer's button where it was.
   await editor.locator('p', { hasText: 'rising' }).tap();
   await expect(bar).toBeVisible();
   await button('done').tap();
@@ -480,25 +483,40 @@ test('a long press that is a menu\'s is the menu\'s alone (0342): WebKit\'s own 
 });
 
 /** A finger drawn on the page from (x0, y0) to (x1, y1), a move a frame, as touch events (Playwright's touchscreen only taps). */
-async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8) {
-  await page.evaluate(async ({ from, to, steps }) => {
+/**
+ * A finger drawn from `from` to `to`. `second`: another finger put down beside it halfway, and both lifted at the end;
+ * `cancel`: the touch taken by the system at the end (its own gesture), not lifted.
+ */
+async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8, how: { second?: boolean; cancel?: boolean } = {}) {
+  await page.evaluate(async ({ from, to, steps, how }) => {
     const target = document.elementFromPoint(from[0], from[1]) ?? document.body;
-    const send = (type: string, x: number, y: number, ended = false) => {
-      const t = { identifier: 3, clientX: x, clientY: y, target };
+    const finger = (x: number, y: number, identifier = 3) => ({ identifier, clientX: x, clientY: y, target });
+    type Finger = ReturnType<typeof finger>;
+    const send = (type: string, touches: Finger[], changed: Finger) => {
       const e = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(e, 'touches', { value: ended ? [] : [t] });
-      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      Object.defineProperty(e, 'touches', { value: touches });
+      Object.defineProperty(e, 'changedTouches', { value: [changed] });
       target.dispatchEvent(e);
     };
     const frame = () => new Promise((r) => setTimeout(r, 20));
-    send('touchstart', from[0], from[1]);
+    let second: Finger | null = null;
+    const first = finger(from[0], from[1]);
+    send('touchstart', [first], first);
     for (let i = 1; i <= steps; i++) {
       await frame();
-      send('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      const at = finger(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      if (how.second && i === Math.ceil(steps / 2)) {
+        second = finger(from[0] + 40, from[1] + 120, 4);
+        send('touchstart', [at, second], second);
+      }
+      send('touchmove', second ? [at, second] : [at], at);
     }
     await frame();
-    send('touchend', to[0], to[1], true);
-  }, { from, to, steps });
+    const last = finger(to[0], to[1]);
+    if (how.cancel) send('touchcancel', [], last);
+    else send('touchend', second ? [second] : [], last);
+    if (second) send('touchend', [], second);
+  }, { from, to, steps, how });
 }
 
 test('the drawer swiped (0342): drawn out from the left edge, back over it to close; a scroll from the edge, or a short draw, opens nothing', async ({ page }) => {
@@ -526,6 +544,86 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2]);
   await expect(open).toHaveCount(0);
   await expect(page.getByTestId('show-navigation')).toBeVisible();
+
+  // A swipe given up leaves the drawer as it was, nothing of it left drawn: a second finger put down partway, or the
+  // touch taken by the system (its own swipe from the edge) however far it was drawn; open, the same.
+  const drawn = () => drawer.evaluate((el) => el.style.transform + el.style.visibility);
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2], 8, { second: true });
+  await expect(open).toHaveCount(0);
+  expect(await drawn()).toBe('');
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2], 8, { cancel: true });
+  await expect(open).toHaveCount(0);
+  expect(await drawn()).toBe('');
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2]);
+  await expect(open).toHaveCount(1);
+  await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2], 8, { cancel: true });
+  await expect(open).toHaveCount(1);
+  expect(await drawn()).toBe('');
+  await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+  await expect(open).toHaveCount(0);
+
+  // The grip at the left edge (0994), half way down, saying the drawer is there: pressed, it opens it; gone while it is
+  // open, back as it closes. The button that opens it is at the page's top left, level with ⋯ at its top right.
+  const grip = page.getByTestId('nav-grip');
+  const at = (await grip.boundingBox())!;
+  expect(at.x).toBeLessThan(2);
+  expect(Math.abs(at.y + at.height / 2 - height / 2)).toBeLessThan(height / 4);
+  await grip.tap();
+  await expect(open).toHaveCount(1);
+  await expect(grip).toBeHidden();
+  await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+  await expect(open).toHaveCount(0);
+  await expect(grip).toBeVisible();
+  const show = (await page.getByTestId('show-navigation').boundingBox())!;
+  const menu = (await page.getByTestId('document-menu-button').boundingBox())!;
+  expect(show.x).toBeLessThan(20);
+  expect(Math.abs(show.y - menu.y)).toBeLessThan(2);
+  await page.getByTestId('show-navigation').tap();
+  await expect(open).toHaveCount(1);
+});
+
+test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  // The drawer behind as Settings left it: a swipe in Settings neither opens nor closes it.
+  const behind = await drawerOpen.count();
+  const { width, height } = page.viewportSize()!;
+  const list = page.getByTestId('settings-tab-you');
+
+  // The list of sections: no ‹ to go back by, so a swipe from the edge does nothing (nor opens the drawer behind).
+  await expect(list).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(drawerOpen).toHaveCount(behind);
+
+  // A section: a short draw puts it back, a scroll from the edge is a scroll; drawn far in, the list again.
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await swipe(page, [6, height / 2], [40, height / 2], 16);
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await swipe(page, [6, height / 2], [10, height / 2 - 200]);
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  // A second finger put down partway: given up, the page slid back where it was.
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2], 8, { second: true });
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await expect.poll(() => page.locator('dialog.modal-backdrop[open] > *').first().evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toBeHidden();
+  await expect(drawerOpen).toHaveCount(behind);
+
+  // A component's page, a level further in: back to Components, then to the list.
+  await page.getByTestId('settings-tab-components').tap();
+  await page.locator('[data-testid^="open-component-"]').filter({ visible: true }).first().tap();
+  await expect(page.getByTestId('subpanel-back')).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(page.getByTestId('subpanel-back')).toHaveCount(0);
+  await expect(page.getByTestId('settings-back')).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(drawerOpen).toHaveCount(behind);
 });
 
 test('the formatting bar in a folder\'s documents as one text (0342): at the pane\'s foot, not the document\'s, and for the one edited', async ({ page }) => {
@@ -551,7 +649,7 @@ test('the formatting bar in a folder\'s documents as one text (0342): at the pan
   const pane = (await page.locator('.pane-body', { has: bar }).boundingBox())!;
   const at = (await bar.boundingBox())!;
   expect(Math.abs(at.y + at.height - (pane.y + pane.height))).toBeLessThan(2);
-  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
 
   // Its buttons act on the document edited: a word made bold there, the other untouched.
   await page.evaluate((path) => {
@@ -1038,7 +1136,7 @@ test('held and then moved, a row is dragged (0347): its menu gone, a copy follow
   await expect.poll(order).toEqual(['a.md', 'b.md', 'c.md']);
 });
 
-test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet hides the sidebar\'s button; the shortcuts\' help no wider than the screen', async ({ page }) => {
+test('the page alone left on a touch screen (0349): Done at its upper right, where the ⋯ was; a sheet leaves the sidebar\'s button at the top (0994); the shortcuts\' help no wider than the screen', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `alone-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Alone ${id}\n---\n\nJust the page.\n` }) })).status).toBe(201);
@@ -1065,12 +1163,14 @@ test('the page alone left on a touch screen (0349): Done at its upper right, whe
   await expect(done).toHaveCount(0);
   await expect(page.getByTestId('document-menu-button')).toBeVisible();
 
-  // A sheet open (the history): the sidebar's button, which would lie over it, gone; closed, back.
+  // A sheet open (the history): the sidebar's button, at the page's top left (0994), above it and still there.
   await expect(page.getByTestId('show-navigation')).toBeVisible();
   await page.getByTestId('document-menu-button').tap();
   await page.locator('.document-menu [role^="menuitem"]', { hasText: 'History' }).tap();
   await expect(page.locator('.pane-right')).toBeVisible();
-  await expect(page.getByTestId('show-navigation')).toBeHidden();
+  await expect(page.getByTestId('show-navigation')).toBeVisible();
+  const show = (await page.getByTestId('show-navigation').boundingBox())!;
+  expect(show.y + show.height).toBeLessThanOrEqual((await page.locator('.pane-right').boundingBox())!.y);
   await page.locator('.pane-right .pane-header button').last().tap();
   await expect(page.locator('.pane-right')).toHaveCount(0);
   await expect(page.getByTestId('show-navigation')).toBeVisible();

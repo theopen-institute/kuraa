@@ -6,7 +6,7 @@ changes: [0377, 0391]
 # 0666 · The light says how the workspace syncs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md) and [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md).
+> Changed by [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md), [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) and [0995](0995-warnings-the-colour-says-what-it-does.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-12); built.** It changes what the light beside the workspace's name shows

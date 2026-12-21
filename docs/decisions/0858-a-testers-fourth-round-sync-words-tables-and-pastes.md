@@ -6,7 +6,7 @@ changes: [0159, 0412, 0666]
 # 0858 · A tester's fourth round: syncing's words, a table's columns, pastes and folders
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md).
+> Changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md) and [0995](0995-warnings-the-colour-says-what-it-does.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-16), from a tester's fourth round (0853 and 0857 have the rest of it); built.**

@@ -16,7 +16,7 @@ import { CODE_RUN_KEYS } from '@kuraa-writer/page-kit';
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { normalKeys } from './commands.js';
 import { helpMatches, helpSheet, keyOwners, listed, type HelpGroup, type KeyOwnerLine, type KeySlot, type SheetItem, type WorkspaceKeyLine } from './help.js';
-import { isMac, keyLabel, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
+import { isMac, keyLabel, RESERVED_KEYS, tabNumberSpec, WORKSPACE_NUMBERS } from './keys.js';
 import { acceptable, keysOfPress, type Shortcuts } from './shortcuts.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -31,6 +31,8 @@ const props = defineProps<{
   coreKeys?: (id: string) => string;
   /** Opened to change shortcuts (Go to file's Change shortcuts…). */
   changing?: boolean;
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser. */
+  tabKeys?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
@@ -39,7 +41,7 @@ const changing = ref(!!props.changing && !!props.shortcuts);
 
 /** Every line, as the keys are now. */
 const all = computed<HelpGroup[]>(() =>
-  helpSheet(props.editors, { workspaces: props.workspaceKeys, editorKeys: props.shortcuts?.editorKeys, coreKeys: props.coreKeys }),
+  helpSheet(props.editors, { workspaces: props.workspaceKeys, editorKeys: props.shortcuts?.editorKeys, coreKeys: props.coreKeys, tabKeys: props.tabKeys }),
 );
 /** The lines shown: those with keys or a cue; while changing, those with keys that may be given too. */
 const groups = computed<HelpGroup[]>(() =>
@@ -91,6 +93,7 @@ const kept = computed(() => {
   say('Mod-y', h.appKeeps(keyLabel('Mod-y')));
   for (const k of Object.values(CODE_RUN_KEYS)) say(k, h.appKeeps(keyLabel(k)));
   for (const n of WORKSPACE_NUMBERS) for (const k of [`Mod-${n}`, `Ctrl-Mod-${n}`]) say(k, h.workspaceKeeps(keyLabel(k)));
+  for (const n of WORKSPACE_NUMBERS) say(tabNumberSpec(n), h.appKeeps(keyLabel(tabNumberSpec(n))));
   return out;
 });
 

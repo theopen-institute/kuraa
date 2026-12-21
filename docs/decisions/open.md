@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-316 not decided and 469 left for later, in 373 records.
+316 not decided and 471 left for later, in 376 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 146
+- [The window](#the-window): 145
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 115
+- [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 65
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 55
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -783,7 +783,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- Keys to close a tab and to move between panes and tabs: a browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs.
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
@@ -1775,6 +1774,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 
+### [0995](0995-warnings-the-colour-says-what-it-does.md) Warnings: the colour says what it does, the words what to do
+
+*Later* ([Later](0995-warnings-the-colour-says-what-it-does.md#later)):
+
+- A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2730,6 +2735,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
 - What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's records): 0981's Later.
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
+
+### [0992](0992-back-in-settings-by-a-swipe.md) Back in Settings by a swipe
+
+*Later* ([Later](0992-back-in-settings-by-a-swipe.md#later)):
+
+- Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take.
+
+### [0994](0994-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
+
+*Later* ([Later](0994-the-drawers-button-at-the-pages-top.md#later)):
+
+- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
 
 ## How Kuraa is made
 

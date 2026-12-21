@@ -5,7 +5,8 @@
 **Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)); a page opened in it (a person in
-the workspace, a theme, a component) goes back with its **‹** link or a mouse's back button. **You**:
+the workspace, a theme, a component) goes back with its **‹** link, a mouse's back button, or on a touch screen a
+finger drawn in from the window's left edge ([0992](../decisions/0992-back-in-settings-by-a-swipe.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**
@@ -562,7 +563,11 @@ along all of that side. With several panes, pointing at one shows its **×** and
 move the pane to a side of another, to an edge of the window, or onto another to swap the two; click it for its menu
 (split it, move it to a side of the window, close it). Panes are split and moved only where each keeps room to be used
 ([0489](../decisions/0489-panes-of-any-shape.md)). In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
-window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window. Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
+window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window.
+In the app (not in a browser, which keeps these keys for its own tabs), **⌃Tab** and **⌃⇧Tab** go to the next and the
+previous tab of the pane you are in, **⌃1** to **⌃8** (Alt+1 to 8 on Windows and Linux) to that tab, **⌃9** (Alt+9) to its
+last, and **⌃`** and **⌃⇧`** to the next and the previous pane; ⌘1 to ⌘9 stay your workspaces'
+([0993](../decisions/0993-keys-for-the-tabs-and-the-panes.md)). Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
 there, or to an edge of the window for a pane along all of it; drag the dividers between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
@@ -902,9 +907,11 @@ far down. What you copy, link or cite from there names the workspace it goes int
 ([decision 0429](../decisions/0429-yours-beside-the-workspaces.md)). Below the header are
 the files (⇧⌘E), with a quiet bar above them, their name (a menu of the workspace's views, where a component adds one) and
 a magnifier at its right for Search (⇧⌘F); ‹ in the bar goes back from Search to the view it was opened over. Where
-the window is a phone's width, the sidebar is a drawer, opened and put away from the button at the window's lower left;
-it goes once something is opened from it, and stays open when another workspace is chosen in it
-([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md)).
+the window is a phone's width, the sidebar is a drawer, opened from the button at the page's top left, level with ⋯, or
+drawn out from the window's left edge, where a short grip shows it is; it goes once something is opened from it, and
+stays open when another workspace is chosen in it
+([0190](../decisions/0190-the-sidebar-without-its-strip.md), [0294](../decisions/0294-the-page-at-a-phones-width.md),
+[0994](../decisions/0994-the-drawers-button-at-the-pages-top.md)).
 Below it, the workspace folder; right-click the space below the files for a new file or folder, or a folder for one inside it. Documents (Markdown and R Markdown) are listed by their **title**;
 text and source files by filename, each with a small icon its type defines (a page, code, data,
 settings, a bibliography, …: [decision 0023](../decisions/0023-file-icons.md)). A PDF opens in a tab like any file,
@@ -1042,15 +1049,19 @@ file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the
 phone's own settings have it ([0879](../decisions/0879-settings-on-a-phone-a-list-then-a-section.md)): the gear and the
 menu's **Settings…** open it at the list, each section a row with what it is about beneath; a row opens its section,
-whose **‹ Settings** goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
+whose **‹ Settings**, or a swipe in from the left edge, goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
 says how it syncs with your other devices and online copies: green, all is well; grey, this computer is offline (your
 work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. A backup's sync that fails
 in a way that may pass (its site not reached, say) is yellow while it is tried again, and red once it has lasted ten
-minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). Another device on an
-older Kuraa is yellow, as that one is to be updated, and red there ([0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Yellow and red say why
+minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). The colour says what it does to your work, and
+the words what to do or who does it ([0995](../decisions/0995-warnings-the-colour-says-what-it-does.md), changing [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Devices on Kuraas apart:
+this one on the older is said, saying to update Kuraa here, red where no device that carries your work (the servers, or
+with none, every other device) syncs with it, else yellow; another device on an older Kuraa is not said here, only on
+that one, unless the servers are and none syncs with this one: red, saying to update it in Settings › You › Your servers
+where you own or administer it, else that whoever runs it must. Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

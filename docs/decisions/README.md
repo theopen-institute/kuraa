@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 73 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 62 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 63 records
 - [How Kuraa is made](#how-kuraa-is-made): 59 records
 - [Open](#open): 63 records proposed, decided or in progress
 
@@ -576,7 +576,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0327](0327-a-phone-syncs-in-the-background.md) | A phone syncs in the background, and how fast its host is | done; changed by [0360](0360-every-transport-let-go-in-the-background.md), [0861](0861-a-phones-round-syncs-with-its-backup.md), [0984](0984-back-from-the-background-without-a-wait.md) |
 | [0340](0340-addresses-read-by-ipaddr.md) | Addresses read by ipaddr.js | done |
 | [0346](0346-libgit2-the-hosts-only-git.md) | libgit2 the host's only git; the program for what it does better | done |
-| [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0818](0818-files-written-whole-everywhere.md), [0821](0821-deletions-made-outside-asked.md) |
+| [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done; changed by [0800](0800-a-move-made-in-the-file-browser.md), [0818](0818-files-written-whole-everywhere.md), [0821](0821-deletions-made-outside-asked.md), [0986](0986-the-starts-other-work-after-the-first-screen.md) |
 | [0376](0376-your-workspaces-on-all-your-computers.md) | Your workspaces on all your computers | done; changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md), [0789](0789-one-of-your-workspaces-from-its-server.md), [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md), [0935](0935-settings-written-less-and-held-work-waits-for-nothing.md) |
 | [0377](0377-sync-with-nothing-to-press.md) | Sync with nothing to press, and a warning when it cannot | done; changed by [0666](0666-the-light-says-how-it-syncs.md) |
 | [0383](0383-a-phone-keeps-a-personal-backup.md) | A phone keeps a personal backup | done; changed by [0422](0422-the-personal-backup-a-persons-feature.md), [0861](0861-a-phones-round-syncs-with-its-backup.md) |
@@ -660,7 +660,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0894](0894-a-change-both-made-taken-once-where-a-word-repeats.md) | Merge version 13: a change both made taken once where a word repeats | done |
 | [0896](0896-behind-since-the-oldest-work-it-lacks.md) | Behind since the oldest work it lacks | done |
 | [0901](0901-a-fetch-waits-to-be-let-in-and-a-refusal-says-why.md) | A fetch waits to be let in, and a refusal says why | done; changed by [0961](0961-a-copy-that-cannot-fill-says-why.md) |
-| [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done |
+| [0917](0917-the-other-workspaces-ready-as-they-open.md) | The other workspaces shown ready as they open | done; changed by [0986](0986-the-starts-other-work-after-the-first-screen.md) |
 | [0922](0922-a-named-version-is-always-a-commit.md) | A named version is always a commit | done |
 | [0927](0927-a-first-copy-shows-how-far-it-has-come.md) | A first copy shows how far it has come | done |
 | [0934](0934-device-data-signed-again-after-a-key-change.md) | Device data signed again after a key change; the page's WebSocket closed on the phone | done |
@@ -1098,6 +1098,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) | A browser opened by a code good once, and phones' photos kept without where they were taken | done |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress |
+| [0986](0986-the-starts-other-work-after-the-first-screen.md) | The start's other work after the first screen is answered | done |
 
 ## How Kuraa is made
 

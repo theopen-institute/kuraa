@@ -165,8 +165,9 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
-// How the page's start went, told to the workspace's host once (0981).
-tellStart(() => (ready.value ? api.value : null));
+// How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
+const startQueries = useQueryClient();
+tellStart(() => (ready.value ? api.value : null), () => startQueries.isFetching() + startQueries.isMutating());
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the

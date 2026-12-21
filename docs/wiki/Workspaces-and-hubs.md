@@ -98,10 +98,13 @@ then *Opening…*. Chosen, it opens once ready. The notice at the foot of the wi
 [0562](../decisions/0562-a-workspace-not-ready-greyed-with-a-sync-icon.md)). A large workspace takes as long as it takes: its
 copy stops only once nothing has come for five minutes.
 
-As Kuraa starts, it opens the workspace you had on screen first, then the others together. The menu shows them as it
-shows any other, not as loading: they are on the device already. One chosen before it has opened is opened at once, and
-shows its files as soon as it can ([0741](../decisions/0741-the-workspace-shown-opened-first.md),
-[0917](../decisions/0917-the-other-workspaces-ready-as-they-open.md)).
+As Kuraa starts, it opens the workspace you had on screen first, then the others together once its first screen is
+shown, a few seconds at most; what changed in their folders while Kuraa was not running is looked for after that too,
+one workspace at a time. The menu shows them as it shows any other, not as loading: they are on the device already. One
+chosen before it has opened is opened at once, and shows its files as soon as it can
+([0741](../decisions/0741-the-workspace-shown-opened-first.md),
+[0917](../decisions/0917-the-other-workspaces-ready-as-they-open.md),
+[0986](../decisions/0986-the-starts-other-work-after-the-first-screen.md)).
 
 Where none of your computers that hold it answers (it is off), it comes from a server that holds the workspace
 instead, as its records name them, and the notice says so (*Mateo's Mac is not on, so from the workspace's server,

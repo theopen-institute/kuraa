@@ -143,8 +143,19 @@ export class OutsideFiles {
     if (path === null) this.everything = true;
     else this.pending.add(path);
     if (this.timer) clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.run(), ms);
+    this.timer = setTimeout(() => void this.run(), ms);
     this.timer.unref?.();
+  }
+
+  /**
+   * Commit what changed everywhere now, with whatever was waiting to be (0986: the start's look, held back by the hub):
+   * done once it is committed, or could not be.
+   */
+  sweep(): Promise<void> {
+    if (this.closed) return Promise.resolve();
+    this.everything = true;
+    if (this.timer) clearTimeout(this.timer);
+    return this.run();
   }
 
   close(): void {
@@ -153,12 +164,12 @@ export class OutsideFiles {
     this.timer = null;
   }
 
-  private run(): void {
+  private run(): Promise<void> {
     this.timer = null;
     const scope = this.everything ? null : [...this.pending];
     this.everything = false;
     this.pending.clear();
-    void this.host.serial((turn) => this.commit(turn, scope))
+    return this.host.serial((turn) => this.commit(turn, scope))
       // At the top of an arranged folder (0306), as a file added in the app is: after, in a turn of its own.
       .then((made) => (made.length ? this.host.placeNew(made) : undefined))
       // And what moves leave to follow (0800), each in turns of its own.

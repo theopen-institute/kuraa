@@ -10,7 +10,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { namedAs, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -264,20 +264,12 @@ export class FeatureContexts {
   }
 }
 
-/** Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id. */
-export interface FeatureChoices {
-  /** A person's features as you switched them: your default, everywhere (0657). */
-  person: Readonly<Record<string, boolean>>;
+/**
+ * Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id: yours as the
+ * host reads them too (feature-kit's `PersonChoices`, 1000 R7), with this device's and the server's name.
+ */
+export interface FeatureChoices extends PersonChoices {
   device: Readonly<Record<string, boolean>>;
-  /** A person's features set otherwise for the open workspace (0657), over your default. */
-  workspace?: Readonly<Record<string, boolean>>;
-  /** A person's features set otherwise on this device (0657), over the workspace's and your default. */
-  here?: Readonly<Record<string, boolean>>;
-  /**
-   * What the server keeping your identity sets for you (0699): a component on or off at first, under your own switch;
-   * or always (`fixed`), over every switch of yours, which is then not offered.
-   */
-  server?: Readonly<Record<string, Readonly<{ on: boolean; fixed: boolean }>>>;
   /** That server's name, to say where a switch is not offered. */
   serverName?: string;
 }
@@ -285,43 +277,24 @@ export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
 
 /**
  * Whether a feature is on by its scope's choice (0417 §10): a workspace's always (the host has said); a device's as
- * switched for this device; a person's as set on this device, else for the open workspace, else as your default (0657);
- * else as its manifest's `onByDefault` says.
+ * switched for this device; a person's as `onForYou` says (feature-kit, 1000 R7: the host's reading too); else as its
+ * manifest's `onByDefault` says.
  */
 export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean {
   const scope = status.scope ?? 'workspace';
   if (scope === 'workspace') return true;
-  const id = switchedAs(status);
-  if (scope === 'person') {
-    const fixed = fixedOn(status, choices);
-    return fixed ?? choices.here?.[id] ?? choices.workspace?.[id] ?? defaultOn(status, choices);
-  }
-  return choices.device[id] ?? status.onByDefault === true;
+  if (scope === 'person') return onForYou(status, choices);
+  return choices.device[switchedAs(status)] ?? status.onByDefault === true;
 }
 
-/**
- * A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception;
- * where you never switched it, as the server keeping your identity sets it (0699), else as its manifest says. Always
- * as that server sets it, where it fixed it.
- */
-export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => {
-  const id = switchedAs(status);
-  const set = choices.server?.[id];
-  return (set?.fixed ? set.on : undefined) ?? choices.person[id] ?? set?.on ?? status.onByDefault === true;
-};
+/** A person's feature as your default has it (0657), before any exception: feature-kit's `defaultForYou`. */
+export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => defaultForYou(status, choices);
 
 /** A person's feature the server keeping your identity set always on or off (0699): how; null where it did not. */
-export const fixedOn = (status: Pick<FeatureStatus, 'id' | 'listedWith'>, choices: FeatureChoices): boolean | null => {
-  const set = choices.server?.[switchedAs(status)];
-  return set?.fixed ? set.on : null;
-};
+export const fixedOn = (status: Pick<FeatureStatus, 'id' | 'listedWith'>, choices: FeatureChoices): boolean | null => fixedForYou(status, choices);
 
-/**
- * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one
- * (`listedWith`: Library sources, the Library's), so that it is switched with it; its own otherwise. Its own
- * `onByDefault` stands where neither is switched.
- */
-export const switchedAs = (status: Pick<FeatureStatus, 'id' | 'listedWith'>): string => status.listedWith ?? status.id;
+/** The id a feature's choice is kept under (0667): feature-kit's. */
+export { switchedAs };
 
 /** Exceptions to a person's default (0657): by workspace (its id where it syncs, else its id on this hub's list), each feature on or off. */
 export type PersonExceptions = Readonly<Record<string, Readonly<Record<string, boolean>>>>;

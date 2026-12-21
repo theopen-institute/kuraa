@@ -5,6 +5,7 @@
 // The maker reaches only the hosts it declares, over https (network.ts). The id the site gave it is kept with the backup,
 // so that it, and no other repository, may be deleted from Kuraa as its backup is removed (0544, `deleteMade`).
 import { BACKUPS, type BackupKind, type BackupMaker, type HostFeature } from '@kuraa-writer/host-kit';
+import { onForYou, type PersonChoices } from '@kuraa-writer/feature-kit';
 import { knownFeatures } from './feature-shape.js';
 import { checkedFetch } from './network.js';
 
@@ -34,12 +35,13 @@ interface Maker extends BackupOffer {
 
 /**
  * The makers of the kinds of backup the features here contribute, for each of their sites: those of a person's feature
- * on for the person (as they switched it, else as its manifest says), in the order the features are listed.
+ * on for the person (as `onForYou` reads their choices, 1000 R7: no workspace's exceptions, as the workspace is new), in
+ * the order the features are listed.
  */
-export function backupMakers(features: readonly HostFeature[] = [], manifests: readonly unknown[] = [], chosen: Record<string, boolean> = {}): Maker[] {
+export function backupMakers(features: readonly HostFeature[] = [], manifests: readonly unknown[] = [], choices: PersonChoices = { person: {} }): Maker[] {
   const out: Maker[] = [];
   for (const f of knownFeatures(features, manifests)) {
-    if (f.scope !== 'person' || !(chosen[f.id] ?? f.onByDefault === true)) continue;
+    if (f.scope !== 'person' || !onForYou(f, choices)) continue;
     for (const c of f.contributes ?? []) {
       if (c.point.id !== BACKUPS.id || c.point.version !== BACKUPS.version || c.opened) continue;
       const kind = c.contribution as BackupKind | undefined;

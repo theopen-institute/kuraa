@@ -11,7 +11,7 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
+import { onForYou, type Budget, type Notice, type PointsServed } from '@kuraa-writer/feature-kit';
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
@@ -711,12 +711,11 @@ export class Host implements HostPorts, HostServed {
         workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
         startSyncing: async () => void (await this.peersForInvites()),
         store: () => this.options.yourBackups?.() ?? null,
+        // Of the features on for you here, as the page reads your choices (1000 R7: feature-kit's onForYou, with this
+        // workspace's exceptions); every one this host has, where it serves no one person.
         kinds: async () => {
-          const yours = await this.options.yourSettings?.().catch(() => null);
-          // Your exceptions for this workspace over your default (0657), by its own id.
-          const id = yours?.personFeaturesIn ? await this.git.setting('kuraa.workspace').catch(() => null) : null;
-          const here = (id && yours?.personFeaturesIn?.[id]) || {};
-          return this.features.backupKinds().filter((k) => here[k.feature] ?? yours?.personFeatures?.[k.feature] ?? k.onByDefault);
+          const choices = await this.options.personChoices?.().catch(() => null);
+          return this.features.backupKinds().filter((k) => !choices || onForYou(this.features.loaded.get(k.feature) ?? { id: k.feature, onByDefault: k.onByDefault }, choices));
         },
         serverDevice: !!this.options.deviceBackups,
         nonInteractive: NON_INTERACTIVE,

@@ -3,7 +3,7 @@
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
-import type { Budget, Notice } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, PersonChoices } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import type { FileHandle } from 'node:fs/promises';
@@ -158,6 +158,13 @@ export interface PortOptions {
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
+  /**
+   * Where this host serves one person (a computer's or a phone's own, a server device: 1000 R7): what they switched for
+   * themselves (0657, 0699), with this workspace's exceptions, as feature-kit's `onForYou` reads them; the defaults alone
+   * where their settings are not open yet. Absent: a host serving no one person (a server's own), where every person's
+   * feature it has runs. Read again as they change (`personChoicesChanged`).
+   */
+  personChoices?: () => Promise<PersonChoices>;
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   /**

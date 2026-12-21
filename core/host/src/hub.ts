@@ -66,6 +66,8 @@ import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
 import { backupKindOn, type YouSettings } from './you.js';
+import { knownFeatures } from './feature-shape.js';
+import type { PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -650,11 +652,9 @@ export class Hub implements HubServed, HubParts {
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
-        // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
-        backupOn: async () => {
-          const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
-          return backupKindOn(chosen);
-        },
+        // A kind of backup of a feature off for you (Settings › Components) is not copied from: as the page reads it
+        // (1000 R7), with no workspace's exceptions, as none is open for it.
+        backupOn: async () => backupKindOn(await this.yourChoices(null), knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests)),
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
@@ -1071,6 +1071,9 @@ export class Hub implements HubServed, HubParts {
         // Your settings, for the features' parts for you (0417 §4).
         // With what the server keeping your identity sets for you laid over them (0699).
         yourSettings: () => this.yoursSet(),
+        // What you switched for yourself, with this workspace's exceptions (1000 R7): where this hub keeps your settings,
+        // it serving you alone (a computer's, a phone's, a server device's); not a server's own, which serves many.
+        ...(this.o.you ? { personChoices: () => this.yourChoices(e.id) } : {}),
         settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.device.setDeviceName(name) } : {}),
@@ -1314,8 +1317,7 @@ export class Hub implements HubServed, HubParts {
   }
 
   private async backupMakersHere() {
-    const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
-    return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, chosen);
+    return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, await this.yourChoices(null));
   }
 
   /** The token kept for a site (`github.com`), here or among those your computers share (0440). */
@@ -1325,6 +1327,19 @@ export class Hub implements HubServed, HubParts {
 
   /** Your servers and what is given to them (hub-servers.ts): the routes'. */
   readonly giving: HubServers;
+
+  /**
+   * What you switched for yourself (0657) and what the server keeping your identity sets for you (0699), as feature-kit's
+   * `onForYou` reads them (1000 R7): with a workspace's exceptions, by the key your settings name it by (its own id where
+   * it syncs, else its id on this hub's list); none for `null`. The defaults alone where your settings are not open.
+   */
+  async yourChoices(workspace: string | null): Promise<PersonChoices> {
+    const yours = this.you ? ((await this.you.read().catch(() => null)) ?? null) : null;
+    const server = (await this.servers?.setForYou().catch(() => null))?.sets.components;
+    const key = workspace === null ? null : (this.table.ownIdOf(workspace) ?? workspace);
+    const exceptions = key === null ? undefined : yours?.personFeaturesIn?.[key];
+    return { person: yours?.personFeatures ?? {}, ...(exceptions ? { workspace: exceptions } : {}), ...(server ? { server } : {}) };
+  }
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */
   private async yoursSet(): Promise<YouSettings | null> {

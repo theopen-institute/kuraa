@@ -4,6 +4,7 @@
 // apart are merged to the later change, the same on every device (0025), from the files alone.
 import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
+import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
@@ -872,8 +873,15 @@ const BACKUP_PREFIX = 'backup:';
 export const BACKUP_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 /** A kind of backup: its feature's id (its publisher's with it: `acme.words`), a dot, and the kind's own id there (`sync-git.git`). */
 export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)?\.[a-z0-9][a-z0-9-]*$/;
-/** Whether a kind of backup is copied from: not where you turned its feature off (Settings › Components), `acme.words` of `acme.words.git`. */
-export const backupKindOn = (chosen: { readonly [feature: string]: boolean }) => (kind: string): boolean => chosen[pointOwner(kind)] !== false;
+/**
+ * Whether a kind of backup is copied from: where its feature (`acme.words` of `acme.words.git`) is on for you, as the page
+ * reads your choices (feature-kit's `onForYou`, 1000 R7), by the feature as it is here (`features`); one not here is on
+ * unless you turned it off.
+ */
+export const backupKindOn = (choices: PersonChoices, features: readonly SwitchedFeature[] = []) => (kind: string): boolean => {
+  const id = pointOwner(kind);
+  return onForYou(features.find((f) => f.id === id) ?? { id, onByDefault: true }, choices);
+};
 const MOST_ADDRESS = 2048;
 
 /**

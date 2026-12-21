@@ -37,7 +37,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon' | 'documentIds'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;
@@ -63,6 +63,9 @@ export class OutsideChanges {
           this.watchTimers.delete(rel);
           // Features are told of a file's change on the disk (0154: Search keeps its index by it).
           if (!gitFile) void this.host.features.emit('disk', { paths: [rel], all: false });
+          // A copy made outside the app (Finder, an editor's Save As), given an id of its own (1000 M6). Not a room's
+          // file, which the host writes itself as people type.
+          if (!gitFile && !this.port.rooms().hasPath(rel)) void this.host.documentIds.copiedOnDisk(rel);
           // And the pages (0204): a file made, changed, renamed or deleted outside the app. Not a room's file, which
           // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
           if (!gitFile && !this.port.rooms().hasPath(rel)) this.host.filesChanged([rel]);

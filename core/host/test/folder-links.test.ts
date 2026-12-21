@@ -155,6 +155,12 @@ const tabletFeature = defineHost({
 const tabletManifest = { id: 'folder-tablet', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['folder-tablet'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'devices.kinds': '1.1' } };
 const PAIRING = 'features.folder-tablet/pairing';
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('a tablet’s folder linked whole (0465)', () => {
   let dir: string;
   let running: RunningHost;
@@ -218,7 +224,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
       'My Tablet/monday.md.files/page-1.svg',
       'paper.md',
     ]);
-    expect(read('My Tablet/monday.md').replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Monday"\nkuraa-tablet-notebook: "nb-a"\nkuraa-tablet-folder: "notes"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Monday\n\n![Handwriting](<monday.md.files/page-1.svg>)\n');
+    expect(idAside(read('My Tablet/monday.md')).replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Monday"\nkuraa-tablet-notebook: "nb-a"\nkuraa-tablet-folder: "notes"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Monday\n\n![Handwriting](<monday.md.files/page-1.svg>)\n');
     expect(read('My Tablet/a-paper.md')).toContain('kuraa-tablet-document: "pdf-b"\nkuraa-tablet-folder: "notes"\n');
     expect(read('My Tablet/a-paper.md')).toContain('A PDF on your Tablet');
     // The notebook outside the folder is not brought in; nothing of the tablet but what is in its folder.

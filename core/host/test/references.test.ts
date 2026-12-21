@@ -178,6 +178,12 @@ const KEY_NAME = 'features.test-refs/key';
  */
 const forgetChoices = () => rmSync(join(dirname(personFile()), 'features', 'references'), { recursive: true, force: true });
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('reference libraries on a host', () => {
   let dir: string;
   let running: RunningHost;
@@ -416,7 +422,7 @@ describe('reference libraries on a host', () => {
     // which names no bibliography: the workspace's own is read with every document (0195).
     const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
     expect(r).toEqual({ path: 'notes/reading-notes.md', lost: [] });
-    expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
+    expect(idAside(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8'))).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
     expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Copy a note from Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
     // What it cites put in the bibliography first, then the note copied: a commit each (0196, step 10: the Library's).
@@ -452,7 +458,7 @@ describe('reference libraries on a host', () => {
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
     // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
-    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
+    expect(idAside(doc()).replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });

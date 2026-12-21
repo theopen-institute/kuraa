@@ -21,6 +21,12 @@ const ADA = { name: 'Ada Lima', email: 'ada@example.org', color: '#d33' };
 const PIXEL = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe.skipIf(!pandocWasm())('Import', () => {
   let dir: string;
   let running: RunningHost;
@@ -81,7 +87,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ folder: 'books/The Coast', first: 'books/The Coast/arrival.md', documents: 2, images: 1, left: [] });
     const arrival = read('books/The Coast/arrival.md');
-    expect(arrival).toMatch(/^---\ntitle: Arrival\n---\n\nWe came\. !\[A pixel\]\(arrival\.md\.files\/[a-z0-9-]+\.png\)[\s\S]*\n# The quay\n\nBoats\.\n$/);
+    expect(idAside(arrival)).toMatch(/^---\ntitle: Arrival\n---\n\nWe came\. !\[A pixel\]\(arrival\.md\.files\/[a-z0-9-]+\.png\)[\s\S]*\n# The quay\n\nBoats\.\n$/);
     expect(existsSync(join(dir, 'books/The Coast', /\((arrival\.md\.files\/[^)]+)\)/.exec(arrival)![1]!))).toBe(true);
     expect(read('books/The Coast/.kuraa-order')).toMatch(/\narrival\.md\ndeparture\.md\n$/);
     expect(read('books/The Coast/.kuraa-compile.yml')).toMatch(/title: The Coast\nauthor: Ada Byron/);
@@ -122,7 +128,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
     const r = await post('run', { session: 'session-scriv-1', kind: 'scrivener', into: '', name: 'Coast', snapshots: false });
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ folder: 'Coast Novel', documents: 2, others: 1 });
-    expect(read('Coast Novel/Draft/arrival.md')).toBe('---\ntitle: Arrival\nsynopsis: They arrive.\nlabel: Scene\n---\n\nWe came by **sea** into the harbour at dawn[^s1].\n\n[^s1]: The log, 1902.\n');
+    expect(idAside(read('Coast Novel/Draft/arrival.md'))).toBe('---\ntitle: Arrival\nsynopsis: They arrive.\nlabel: Scene\n---\n\nWe came by **sea** into the harbour at dawn[^s1].\n\n[^s1]: The log, 1902.\n');
     expect(r.body).toMatchObject({ comments: 1 });
     // Added in the import's one commit.
     expect(git(dir, 'show', '--name-only', '--format=', 'HEAD')).toContain(`Coast Novel/Draft/arrival.md.annotations/@${me}.jsonld`);

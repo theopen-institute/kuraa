@@ -21,6 +21,12 @@ const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 }
 const DONE = { key: 'done', name: 'Done', type: 'checkbox', default: false };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('document sets', () => {
   let dir: string;
   let running: RunningHost;
@@ -95,7 +101,7 @@ describe('document sets', () => {
     expect(r.status).toBe(200);
     const { path } = (await r.json()) as { path: string };
     expect(path).toBe('todo/call-ana-about-tuesday.md');
-    expect(read(path)).toBe('---\ntitle: "Call Ana: about Tuesday"\n---\n\n');
+    expect(idAside(read(path))).toBe('---\ntitle: "Call Ana: about Tuesday"\n---\n\n');
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/^Add Call Ana: about Tuesday to todo[\s\S]*Co-authored-by: Ana Lima/);
     expect((await post('item', { folder: 'todo/later', title: 'x' })).status).toBe(404);
     expect((await post('item', { folder: 'todo', title: '  ' })).status).toBe(400);
@@ -103,7 +109,7 @@ describe('document sets', () => {
     // Checked in the list: the core's header service writes the one field, the rest (a comment too) as it was.
     const set = (p: string, fields: object) => api('/api/documents/header', { method: 'POST', body: JSON.stringify({ path: p, fields, by: ANA }) });
     expect((await set(path, { done: true })).status).toBe(200);
-    expect(read(path)).toBe('---\ntitle: "Call Ana: about Tuesday"\ndone: true\n---\n\n');
+    expect(idAside(read(path))).toBe('---\ntitle: "Call Ana: about Tuesday"\ndone: true\n---\n\n');
     expect((await set('todo/milk.md', { done: false })).status).toBe(200);
     expect(read('todo/milk.md')).toBe('---\ntitle: Buy milk\ndone: false\n# kept\npriority: high\n---\n\nSemi-skimmed, **two** litres.\n');
     // Cleared: the field gone, the set's default taken again.

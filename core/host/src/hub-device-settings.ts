@@ -217,6 +217,34 @@ export class DeviceSettings {
   }
 
   /**
+   * A person's features set otherwise on this device (0657), by id; null where the hub keeps no settings of its own (the
+   * page then keeps them, as it did before 1000 R7).
+   */
+  personHere(): Record<string, boolean> | null {
+    return this.p.o.settings ? { ...this.p.o.settings.current.personHere } : null;
+  }
+
+  /**
+   * A person's feature set otherwise on this device (0657), on or off, or (null) as elsewhere: kept at once, and each
+   * workspace's features and the parts for you opened or closed to match (1000 R7).
+   */
+  async setPersonHere(id: string, on: boolean | null): Promise<Record<string, boolean>> {
+    const store = this.p.o.settings;
+    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
+    const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id);
+    // One not here kept all the same, as your settings keep switches for features this device does not have.
+    if (f && f.scope !== 'person') throw new HttpError(409, `${f.label} is not switched for a person`);
+    const changed = await this.p.serial(() => {
+      const next = { ...store.saved.personHere };
+      if (on === null) delete next[id];
+      else next[id] = on;
+      return store.save({ ...store.saved, personHere: next });
+    });
+    if (changed) for (const { host } of this.p.hosts.values()) await host.personChoicesChanged().catch((e: Error) => host.log(`what you switched for yourself: ${e.message}`));
+    return this.personHere() ?? {};
+  }
+
+  /**
    * Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one
    * not here. A hub that keeps no settings of its own (a server's, a server device's) has no switch: every device's
    * feature it was given is on, as whoever runs it chose them (0874; what runs code is the operator's, run-providers.ts).

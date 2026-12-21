@@ -238,41 +238,70 @@ class PersonParts {
     // The person's settings, where the hub keeps them (0205), for each part's own (`settings`).
     const yours = await host.options.yourSettings?.().catch(() => null) ?? null;
     for (const f of host.features.loaded.values()) {
-      // In use for the person: loaded, and the features it requires too (0427 §2: a provider off while its broker is). A
-      // feature whose manifest does not name kuraa.host.person (0434 §5) has none: the host left it out as it loaded it.
-      if (!f.person || !host.features.onForPerson(f.id)) continue;
-      const life = partLife(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
-      const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
-      // Running from now, with no routes, services or contributions until its part is given: closed with the others
-      // though it has not come yet, and then closed as it comes.
-      const entry: RunningPart = { part: {}, life, settings };
-      this.running.set(f.id, entry);
-      let now = true;
-      // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, said so, where before it
-      // was a part with nothing in it; a throw, its opening failed.
-      void openPart<PersonPart>(
-        // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-        () => f.person!(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, life, settings))),
-        {
-          maker: `${f.id}: person()`,
-          log: (m) => host.log(m),
-          wanted: () => this.running.get(f.id) === entry,
-          take: (made) => {
-            entry.part = this.taken(host, f, made ?? {});
-            // Come later: what it contributes and provides is there to be read now.
-            if (!now) this.changed((m) => host.log(m));
-          },
-          failed: (e) => {
-            if (this.running.get(f.id) === entry) this.running.delete(f.id);
-            life.end();
-            host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
-          },
-        },
-      );
-      now = false;
+      // In use for the person: loaded, on for them (1000 R7), and the features it requires too (0427 §2: a provider off
+      // while its broker is). A feature whose manifest does not name kuraa.host.person (0434 §5) has none: the host left
+      // it out as it loaded it.
+      if (f.person && host.features.onForPerson(f.id)) this.startOne(host, f, yours);
     }
     // Every part started: what each contributes and provides is there to be read (0427 §5).
     this.changed((m) => host.log(m));
+  }
+
+  /**
+   * What the person switched for themselves changed (1000 R7), as the host the parts run through reads it: a part of one
+   * now off for them closed, one now on started, as on a workspace's switch.
+   */
+  choicesChanged(host: PartsHost): Promise<void> {
+    return this.inTurn(async () => {
+      if (this.through !== host) return;
+      let changed = false;
+      let yours: { features?: { [id: string]: unknown } } | null | undefined;
+      for (const f of host.features.loaded.values()) {
+        if (!f.person) continue;
+        const wanted = host.features.onForPerson(f.id);
+        if (wanted === this.running.has(f.id)) continue;
+        changed = true;
+        if (!wanted) await this.closeOne(f.id);
+        else {
+          yours ??= (await host.options.yourSettings?.().catch(() => null)) ?? null;
+          this.startOne(host, f, yours);
+        }
+      }
+      if (changed) this.changed((m) => host.log(m));
+    });
+  }
+
+  /** One feature's part started for the person, through a host. */
+  private startOne(host: PartsHost, f: HostFeature, yours: { features?: { [id: string]: unknown } } | null): void {
+    const life = partLife(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
+    const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
+    // Running from now, with no routes, services or contributions until its part is given: closed with the others
+    // though it has not come yet, and then closed as it comes.
+    const entry: RunningPart = { part: {}, life, settings };
+    this.running.set(f.id, entry);
+    let now = true;
+    // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, said so, where before it
+    // was a part with nothing in it; a throw, its opening failed.
+    void openPart<PersonPart>(
+      // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
+      () => f.person!(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, life, settings))),
+      {
+        maker: `${f.id}: person()`,
+        log: (m) => host.log(m),
+        wanted: () => this.running.get(f.id) === entry,
+        take: (made) => {
+          entry.part = this.taken(host, f, made ?? {});
+          // Come later: what it contributes and provides is there to be read now.
+          if (!now) this.changed((m) => host.log(m));
+        },
+        failed: (e) => {
+          if (this.running.get(f.id) === entry) this.running.delete(f.id);
+          life.end();
+          host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
+        },
+      },
+    );
+    now = false;
   }
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as a workspace part's. */
@@ -293,17 +322,23 @@ class PersonParts {
 
   private async closeAll(): Promise<void> {
     const log = (m: string) => this.through?.log(m);
-    for (const [id, { part, life }] of this.running) {
-      life.closing();
-      // Waited for no longer than the limit (part-lifetime.ts, 1000 A8): a part that never closes holds neither the
-      // host's closing, before its rooms are saved, nor the turn every later join, leave and change of settings waits on.
-      await closePart(part, (why) => log(`${id}: its part for you did not close cleanly: ${why}`));
-      // Closed: what it still has running refuses from now on (1000 K5), its listeners stopped.
-      life.end();
-    }
-    this.running.clear();
+    for (const id of [...this.running.keys()]) await this.closeOne(id);
     this.through = null;
     this.changed((m) => log(m));
+  }
+
+  /** One running part closed, and no longer listed. */
+  private async closeOne(id: string): Promise<void> {
+    const running = this.running.get(id);
+    if (!running) return;
+    this.running.delete(id);
+    const { part, life } = running;
+    life.closing();
+    // Waited for no longer than the limit (part-lifetime.ts, 1000 A8): a part that never closes holds neither the
+    // host's closing, before its rooms are saved, nor the turn every later join, leave and change of settings waits on.
+    await closePart(part, (why) => this.through?.log(`${id}: its part for you did not close cleanly: ${why}`));
+    // Closed: what it still has running refuses from now on (1000 K5), its listeners stopped.
+    life.end();
   }
 }
 
@@ -335,6 +370,15 @@ export async function joinPersonParts(host: PartsHost): Promise<() => Promise<vo
 export function yourSettingsChanged(host: PartsHost): Promise<void> {
   const folder = personFolderOf(host);
   return (folder === null ? undefined : people.get(folder)?.settingsChanged()) ?? Promise.resolve();
+}
+
+/**
+ * What a host's person switched for themselves changed (1000 R7), the host having read it: their parts started or closed
+ * to match, where they run through that host.
+ */
+export function yourChoicesChanged(host: PartsHost): Promise<void> {
+  const folder = personFolderOf(host);
+  return (folder === null ? undefined : people.get(folder)?.choicesChanged(host)) ?? Promise.resolve();
 }
 
 /** A person part's route, for a host that keeps its person's things; undefined where none answers it. */

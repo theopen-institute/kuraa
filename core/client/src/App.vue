@@ -943,11 +943,7 @@ function setPersonFeature(id: string, on: boolean) {
   const was = fh.personIn.value;
   const exceptions = withoutExceptions(was, id);
   if (exceptions !== was) fh.setPersonExceptions(exceptions);
-  if (id in fh.personHere.value) {
-    const here = { ...fh.personHere.value };
-    delete here[id];
-    fh.setPersonHere(here);
-  }
+  if (id in fh.personHere.value) fh.setPersonHere(id, null);
   you.change({ personFeatures: next, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
 }
 /** A feature for you set otherwise for one workspace (0657), or (null) as your default there: kept with your settings. */
@@ -958,10 +954,7 @@ function setPersonFeatureIn(workspace: string, id: string, on: boolean | null) {
 }
 /** A feature for you set otherwise on this device (0657), or (null) as elsewhere: this device's alone. */
 function setPersonFeatureHere(id: string, on: boolean | null) {
-  const next = { ...fh.personHere.value };
-  if (on === null) delete next[id];
-  else next[id] = on;
-  fh.setPersonHere(next);
+  fh.setPersonHere(id, on);
 }
 
 function toggleHelp() {

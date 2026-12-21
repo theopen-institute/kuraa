@@ -90,6 +90,12 @@ export interface Settings {
    */
   deviceFeatures: Record<string, boolean>;
   /**
+   * A person's features set otherwise on this device (0657), over the workspace's and your default, by id: this device's
+   * alone, never sent with your settings. Kept by the hub (1000 R7), so that what runs for you here keeps to it, as the
+   * device's features are (PUT /hub/api/person-here); absent, none.
+   */
+  personHere?: Record<string, boolean>;
+  /**
    * What this device chose for its slots (0417 §7: Settings › Host), by slot: the navigation region's surface (its
    * id), the feature drawing the page's menus. One not named is Kuraa's own. Kept as `deviceFeatures` is (PUT
    * /hub/api/device-slots).
@@ -226,6 +232,10 @@ function settingsSchema(strict: boolean) {
     deviceFeatures: z.preprocess(
       (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) : {}),
       z.record(z.string(), z.boolean()),
+    ),
+    personHere: z.preprocess(
+      (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) : undefined),
+      z.record(z.string(), z.boolean()).optional(),
     ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),

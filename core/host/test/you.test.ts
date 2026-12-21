@@ -167,8 +167,18 @@ describe('your backups (0422)', () => {
   it('of a component from elsewhere (acme.words) are kept, and not copied from where you turned it off (1000 K1)', () => {
     const text = changeBackups('', [{ workspace: ws, name: 'words', backup: { kind: 'acme.words.git', url: 'https://example.org/words.git' } }], 1);
     expect(readBackups(text).map((b) => b.kind)).toEqual(['acme.words.git']);
-    const on = backupKindOn({ 'acme.words': false, acme: true });
+    const on = backupKindOn({ person: { 'acme.words': false, acme: true } });
     expect([on('acme.words.git'), on('sync-git.git')]).toEqual([false, true]);
-    expect(backupKindOn({ 'sync-git': false })('sync-git.git')).toBe(false);
+    expect(backupKindOn({ person: { 'sync-git': false } })('sync-git.git')).toBe(false);
+  });
+
+  it('are copied from as the page reads your switch (1000 R7): its manifest’s default, the server’s word, one it is listed with', () => {
+    const features = [{ id: 'acme.words', onByDefault: false }, { id: 'sync-git', onByDefault: true }, { id: 'acme.more', listedWith: 'sync-git' }];
+    // Never switched: as its manifest says, where it is here; on, where it is not (nothing here says otherwise).
+    expect(['acme.words.git', 'sync-git.git', 'other.git'].map(backupKindOn({ person: {} }, features))).toEqual([false, true, true]);
+    // Switched as the feature it is listed with (0667).
+    expect(backupKindOn({ person: { 'sync-git': false } }, features)('acme.more.git')).toBe(false);
+    // The server keeping your identity fixing it, over your own switch (0699).
+    expect(backupKindOn({ person: { 'sync-git': true }, server: { 'sync-git': { on: false, fixed: true } } }, features)('sync-git.git')).toBe(false);
   });
 });

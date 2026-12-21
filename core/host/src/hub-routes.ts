@@ -108,7 +108,7 @@ export interface HubServed {
  */
 export interface HubParts {
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, past versions, its features and slots. */
-  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'deviceSlots' | 'setDeviceSlot'>;
+  readonly device: Pick<DeviceSettings, 'deviceName' | 'setDeviceName' | 'saveChoices' | 'setSaveChoices' | 'pastVersions' | 'setPastVersions' | 'letGoOpened' | 'updateLooks' | 'setUpdateLooks' | 'scopedFeatures' | 'deviceFeatures' | 'setDeviceFeature' | 'personHere' | 'setPersonHere' | 'deviceSlots' | 'setDeviceSlot'>;
   /** Reports of what went wrong (0936, hub-reports.ts): one sent, or given as a file. */
   readonly reports: Pick<HubReports, 'send' | 'asFile' | 'whereTo'>;
   /** What the workspaces here take on the disk (0742). */
@@ -404,6 +404,16 @@ const deviceRoutes: HubRoute[] = [
   served(HUB_DEVICE.setDeviceFeature, 'owner', async ({ parts, body: read }) => {
     const b = await read(z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
     return { features: await parts.device.setDeviceFeature(b.id, b.on) };
+  }),
+  // A person's features set otherwise on this device (0657), kept by its hub so that what runs for you here keeps to them
+  // (1000 R7): the owner's, as this device's features are.
+  served(HUB_DEVICE.personHere, 'owner', async ({ parts, res }) => {
+    const chosen = parts.device.personHere();
+    return chosen ? { features: chosen } : refused(res, 404, 'This host keeps no settings of its own');
+  }),
+  served(HUB_DEVICE.setPersonHere, 'owner', async ({ parts, body: read }) => {
+    const b = await read(z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean().nullable() }, { error: 'A person’s feature (id) and whether it is on here (on), or null' }));
+    return { features: await parts.device.setPersonHere(b.id, b.on) };
   }),
   // What this device chose for its slots (0417 §7: which navigation, which pop-up menus).
   served(HUB_DEVICE.deviceSlots, 'token', async ({ parts, res }) => {

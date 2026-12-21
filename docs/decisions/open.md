@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-322 not decided and 475 left for later, in 381 records.
+321 not decided and 475 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 70
+- [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 33
 
@@ -2452,12 +2452,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0632-the-workspaces-files-a-port-of-their-own.md#not-decided)):
 
 - A component's delete undone: Subdocuments' join (a document joined to the one before it) deletes the second through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back.
-
-### [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) A person's feature set otherwise on its page; Settings' explanations behind (?)
-
-*Not decided* ([Not decided](0657-a-persons-feature-set-otherwise-on-its-page.md#not-decided)):
-
-- The host's other uses of your default (which backups a new workspace is offered, which a backup is copied from) read the default alone: they are not of one open workspace.
 
 ### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
 

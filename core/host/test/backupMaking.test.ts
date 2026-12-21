@@ -19,7 +19,10 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
     expect(makers.map((m) => m.key)).toEqual(['backup.git@example.org', 'backup.git@other.org']);
     expect(await backupOffers(makers, token)).toEqual([{ key: 'backup.git@example.org', kind: 'backup.git', feature: 'backup', site: 'example.org', label: 'Back up to Example' }]);
     // Turned off for you: none.
-    expect(backupMakers(features, manifests, { backup: false })).toEqual([]);
+    expect(backupMakers(features, manifests, { person: { backup: false } })).toEqual([]);
+    // Read as the page reads it (1000 R7, feature-kit's onForYou): the server keeping your identity fixing it off, over
+    // your own switch.
+    expect(backupMakers(features, manifests, { person: { backup: true }, server: { backup: { on: false, fixed: true } } })).toEqual([]);
   });
 
   it('makes one with the site’s token, and gives the kind and its address', async () => {

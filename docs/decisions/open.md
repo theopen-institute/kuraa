@@ -1782,11 +1782,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 
-### [0990](0990-yellow-is-what-you-can-do.md) Yellow is what you can do: Kuraas apart said where someone here can mend it
+### [0990](0990-warnings-the-colour-says-what-it-does.md) Warnings: the colour says what it does, the words what to do
 
-*Later* ([Later](0990-yellow-is-what-you-can-do.md#later)):
+*Later* ([Later](0990-warnings-the-colour-says-what-it-does.md#later)):
 
-- The rule of 1 for the light's other yellow lines: a backup tried again (0782), a server long missing your work, no server reached, a key or a permissions change awaited.
+- A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
 
 ## Identity, keys and permissions
 

@@ -101,6 +101,9 @@ describe('sync trouble (0391)', () => {
     expect(troubleOf(status({ network: { kind: 'unreachable', tcp: null, lan: false } }), ['fatal: unable to access'])).toBeNull();
     expect(troubleOf(status({ removed: true }), [])?.line).toBe('This device was removed from the workspace.');
     expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }] }), [])?.line).toBe('Laptop runs a newer Kuraa: update this one to sync with it.');
+    // Kuraas apart told only where nothing carries this device's work (0990): a server on this Kuraa still does.
+    expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }, { name: 'srv', server: true }] }), [])).toBeNull();
+    expect(troubleOf(status({ devices: [{ name: 'srv', server: true, kuraa: 'older' }] }), [])?.line).toBe('srv runs an older Kuraa: this device can\'t sync until it is updated.');
     // One on an older Kuraa is that one's to update, and told there (0858).
     expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'older' }] }), [])).toBeNull();
     expect(troubleOf(status({ devices: [{ server: true, online: true, health: { lowOnSpace: true } as never }] }), [])?.line).toBe('Server has stopped taking in work: its disk is nearly full.');

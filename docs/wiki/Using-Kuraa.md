@@ -1047,11 +1047,12 @@ of a workspace's row, where it syncs, syncs it now (with how many saves your bac
 says how it syncs with your other devices and online copies: green, all is well; grey, this computer is offline (your
 work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. A backup's sync that fails
 in a way that may pass (its site not reached, say) is yellow while it is tried again, and red once it has lasted ten
-minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). Devices on Kuraas
-apart: this one on the older is yellow, saying to update Kuraa here; another device on an older Kuraa is not said here,
-only on that one, unless every server of the workspace is: a server you own or administer is then yellow, saying to
-update it in Settings › You › Your servers, and another's red, as nothing here can mend it
-([0990](../decisions/0990-yellow-is-what-you-can-do.md), changing [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Yellow and red say why
+minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). The colour says what it does to your work, and
+the words what to do or who does it ([0990](../decisions/0990-warnings-the-colour-says-what-it-does.md), changing [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Devices on Kuraas apart:
+this one on the older is said, saying to update Kuraa here, red where no device that carries your work (the servers, or
+with none, every other device) syncs with it, else yellow; another device on an older Kuraa is not said here, only on
+that one, unless the servers are and none syncs with this one: red, saying to update it in Settings › You › Your servers
+where you own or administer it, else that whoever runs it must. Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

@@ -110,19 +110,19 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours:
     if (!said.has(text)) out.push({ level, text });
     said.add(text);
   };
-  // Yellow is for what this person can do something about, and says what; red, for what they can't (0990). Kuraa on
-  // versions apart: this one to be updated, yellow, saying so. Another device on an older Kuraa is not said here (its
-  // own light says it, there), unless every server is: then nothing reaches the others through one. A server of
-  // theirs, yellow, to update in Your servers; another's, red.
+  // Kuraas apart (0990): the colour says what it does to this device's work, the words what to do or who does it. Cut
+  // off, red: no device that carries the work syncs with this one (its servers, where it has any, else every other
+  // device). This one to be updated: said, red where it is cut off, else yellow. Another device on an older Kuraa: not
+  // said here (its own light says it, there), unless it is a server and no server syncs with this one: red, saying
+  // to update it in Your servers where this person runs it (owner or admin, 0951), else that whoever runs it must.
+  const apart = (d: SyncStanding) => d.why?.reason === 'newer-kuraa' || d.why?.reason === 'older-kuraa';
   const servers = devices.filter((d) => d.server);
-  const serversOlder = servers.length > 0 && servers.every((d) => d.why?.reason === 'older-kuraa');
+  const carriers = servers.length ? servers : devices;
+  const cutOff = carriers.length > 0 && carriers.every(apart);
   for (const d of devices) {
     const who = label({ name: d.name, person: d.person ?? null });
-    if (d.why?.reason === 'newer-kuraa') once('delayed', S.syncTrouble.newer(who));
-    else if (d.why?.reason === 'older-kuraa' && d.server && serversOlder) {
-      if (yours.has(d.id)) once('delayed', S.syncTrouble.yourServerOlder(d.name));
-      else once('failing', S.syncTrouble.serverOlder(d.name));
-    }
+    if (d.why?.reason === 'newer-kuraa') once(cutOff ? 'failing' : 'delayed', S.syncTrouble.newer(who));
+    else if (d.why?.reason === 'older-kuraa' && d.server && cutOff) once('failing', yours.has(d.id) ? S.syncTrouble.yourServerOlder(d.name) : S.syncTrouble.serverOlder(d.name));
     if (!d.server || !d.connected) continue;
     if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) once('delayed', S.syncTrouble.serverBehind(d.name, time(new Date(d.since).toISOString())));
     if (d.why?.reason === 'full') once('failing', S.syncTrouble.serverFull(d.name));

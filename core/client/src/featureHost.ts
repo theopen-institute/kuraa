@@ -10,7 +10,7 @@ import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
@@ -274,7 +274,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
     rooms: () => o.rooms?.() ?? null,
     formats: () => o.formatsService?.() ?? null,
     blocks: () => o.blocksService?.() ?? null,
-    provider: (slot) => slotProvided(slot, provider(slot)?.given ?? null) as never,
+    // A slot's provider as a part is given it, guarded as a contribution is (1000 K4): one that throws or rejects, a
+    // citing one say, gives nothing for that call, said once, and the part asking goes on (the editor opens its document).
+    provider: (slot) => {
+      const p = provider(slot);
+      return guarded(slotProvided(slot, p?.given ?? null), (e) => slotFailed(p!.active.feature.id, slot, e)) as never;
+    },
     // The layer over an editor (0417 §2), in the element it gives: its frames the shell's (editorLayer.ts).
     overEditor: (element, view) => editorLayer(view, element).stop,
     openLink: (href, from) => o.followLink?.(href, from),
@@ -295,6 +300,13 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const chosenFor = (slot: WorkspaceSlot | DeviceSlot): string | undefined => (isDeviceSlot(slot) ? o.device?.slots()[slot] : workspaceSlots.value[slot]);
   /** The one provider of a page's slot used now (0417 §7). */
   const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
+  /** A slot's provider failed as a part asked it: said once for each provider and slot. */
+  const slotFailures = new Set<string>();
+  const slotFailed = (id: string, slot: string, e: unknown) => {
+    if (slotFailures.has(`${id}:${slot}`)) return;
+    slotFailures.add(`${id}:${slot}`);
+    console.error(`[kuraa] the feature ${id} failed as the provider of ${slot}: taken as giving nothing`, e);
+  };
   /** Citing (0177) as the slot's provider gives it, for the editors: none where none does. */
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */

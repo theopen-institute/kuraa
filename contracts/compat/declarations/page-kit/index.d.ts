@@ -1423,7 +1423,9 @@ interface PageContext {
     /**
      * A slot's provider (0417 §7), as the part that uses one reads it: the one chosen in Settings, where it is in use,
      * else the first in use that fills it; null where none does. Citing (`citing`: 0177) for an editor, say. Ask each time
-     * it is wanted: which one fills it changes as components come and go and the choice is changed.
+     * it is wanted: which one fills it changes as components come and go and the choice is changed. Only where the
+     * part's manifest names the slot's point (`shell.citing` for `citing`, as `requires`), else it throws, saying so. What
+     * it gives is guarded as a contribution is: a function of it that throws or rejects gives nothing (undefined).
      */
     provider<K extends Exclude<ProviderSlot, 'themeEditor'>>(slot: K): NonNullable<ShellProviders[K]> | null;
     /** What the device may spend now (0389): whether to save its battery, its data, whether it is online. */

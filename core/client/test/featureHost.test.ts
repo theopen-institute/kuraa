@@ -294,6 +294,36 @@ describe("the workspace's slots (0417 §7)", () => {
     expect(offeredSlots(host.slotOffers.value, 'workspace').map((o) => o.slot)).toEqual(['openLink']);
     host.dispose();
   });
+
+  it('give a slot’s provider to a part whose manifest names its point, guarded: one that throws gives nothing for that call, said once (1000 K4)', async () => {
+    const named = (id: string, requires: Record<string, string>): FeatureStatus => ({ ...status(id), points: { requires: { 'kuraa.page': '6.0', ...requires }, uses: {}, provides: {}, may: [] } });
+    const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [named('lone', { 'shell.citing': '1.0' }), named('editor', { 'shell.citing': '1.0' }), named('plain', {})] } as unknown as HostApi);
+    let calls = 0;
+    const clients = {
+      lone: definePage('lone', () => ({ contributes: [contribute(SHELL_CITING, { citing: () => {
+        calls++;
+        throw new Error('no library');
+      } })] })),
+      editor: definePage('editor', () => ({})),
+      plain: definePage('plain', () => ({})),
+    };
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const host = useFeatureHost({
+      clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.waitFor(() => expect(host.features.value.length).toBe(3));
+    const ctx = (id: string) => host.features.value.find((f) => f.feature.id === id)!.ctx;
+    // Its citing throws: nothing cited, for each call, the asker going on; said once.
+    expect(ctx('editor').provider('citing')!()).toBeUndefined();
+    expect(ctx('editor').provider('citing')!()).toBeUndefined();
+    expect(calls).toBe(2);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]![0])).toMatch(/lone.*citing/);
+    // Asked by a part whose manifest does not name shell.citing: refused, saying so, as a service is.
+    expect(() => ctx('plain').provider('citing')).toThrow(/^The feature plain asks for what provides citing without its manifest saying so \("requires": \{ "shell\.citing": "1\.0" \}\)\.$/);
+    host.dispose();
+  });
 });
 
 describe('moments a person may feel (0369, step 4)', () => {

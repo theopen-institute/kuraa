@@ -674,7 +674,14 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       if (pointOwner(name) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name);
     }) as PageContext['service'],
-    provider: (slot) => app.provider?.(slot) ?? null,
+    // A slot's provider (0417 §7), only where its manifest names the slot's point (1000 K4: `shell.citing` for citing),
+    // as a service is; given where the host has not said its manifest yet.
+    provider: (slot) => {
+      const point = SLOT_NAMED[slot];
+      const p = status().points;
+      if (p && !namesPoint(p, point)) throw new Error(`The feature ${id} asks for what provides ${slot} without its manifest saying so ("requires": { "${point}": "${POINTS[point]}" }).`);
+      return app.provider?.(slot) ?? null;
+    },
     budget: () => app.budget(),
     onBudget: (fn) => app.onBudget(fn),
     moment: (m) => app.moment(m),
@@ -785,6 +792,9 @@ export function prosemirrorHold(id: string, points: () => FeaturePoints | undefi
   };
 }
 const KURAA_PROSEMIRROR = 'kuraa.prosemirror';
+
+/** The point each slot a part may ask for is (0434 §5), which its manifest names to ask for it (1000 K4). */
+const SLOT_NAMED = Object.freeze({ popupMenus: 'shell.popup-menus', citing: 'shell.citing', search: 'shell.search', openLink: 'shell.open-link', folderText: 'shell.folder-text' } as const satisfies { [K in Exclude<ProviderSlot, 'themeEditor'>]: keyof typeof POINTS });
 /** What a part reading the editor's view is said to do, refused. */
 export const READS_VIEW = 'reads the editor’s view';
 

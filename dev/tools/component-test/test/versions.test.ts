@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
-import { checkComponent, checkSources, importProblems, pointsUsed, sourceFiles, versionProblems } from '../src/index.js';
+import { checkComponent, checkSources, importProblems, pointMajorProblems, pointsUsed, publishedPoints, sourceFiles, versionProblems } from '../src/index.js';
 import { vueAwareHost, vueScript } from '../src/sources.js';
 import { workspacePackages } from '../../../scripts/package-folders.mjs';
 
@@ -279,5 +279,37 @@ describe('what the host would refuse of its host half (1000 K2)', () => {
     // One alone, requiring its own point: no loop.
     const alone = write({ brings: { features: ['acme.pair'] }, requires: { 'kuraa.host': '6.0', 'acme.pair.things': '1.0' }, provides: { 'acme.pair.things': '1.0' } }, "{ id: 'acme.pair', workspace: () => ({}) }");
     expect(await checkComponent(alone, { sources: false })).toEqual([]);
+  });
+});
+
+describe('its own points against the version published (1000, Not decided 4)', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const write = (name: string, kuraa: object) => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-own-points-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '0.2.0', type: 'module', kuraa: { label: 'Cloud', page: './dist/client.js', ...kuraa } }));
+    return dir;
+  };
+  const own = (problems: string[]) => problems.filter((p) => p.startsWith('its own point'));
+
+  it('says a point taking a new major; a minor, a point added or one dropped is not this rule’s', () => {
+    expect(pointMajorProblems({ 'acme.cloud.shapes': '2.0', 'acme.cloud.words': '1.4', 'acme.cloud.shapes2': '1.0' }, { 'acme.cloud.shapes': '1.3', 'acme.cloud.words': '1.2', 'acme.cloud.gone': '1.0' })).toEqual([
+      expect.stringMatching(/^its own point acme\.cloud\.shapes is 2\.0 where the version published offers 1\.3: a component's point never takes a new major.*keep acme\.cloud\.shapes at 1\.x/),
+    ]);
+  });
+
+  it('holds a component to the version published it is given, and one of Kuraa’s own to what pnpm compat knows of it', async () => {
+    const cloud = write('@acme/kuraa-cloud', { id: 'acme.cloud', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.page': '6.0' }, provides: { 'acme.cloud.shapes': '2.0' } });
+    expect(own(await checkComponent(cloud, { sources: false, published: { 'acme.cloud.shapes': '1.3' } }))).toHaveLength(1);
+    expect(own(await checkComponent(cloud, { sources: false }))).toEqual([]);
+    // Kuraa's own: compat's record of it (contracts/compat/declarations/kits.json).
+    const kinds = publishedPoints('@kuraa-writer/annotations')!['annotations.kinds']!;
+    expect(kinds).toMatch(/^1\.\d+$/);
+    const annotations = write('@kuraa-writer/annotations', { id: 'annotations', brings: { features: ['annotations'] }, requires: { 'kuraa.page': '6.0' }, provides: { 'annotations.kinds': '2.0' } });
+    expect(own(await checkComponent(annotations, { sources: false }))).toEqual([expect.stringContaining(`its own point annotations.kinds is 2.0 where the version published offers ${kinds}`)]);
+    expect(publishedPoints('@acme/kuraa-cloud')).toBeNull();
   });
 });

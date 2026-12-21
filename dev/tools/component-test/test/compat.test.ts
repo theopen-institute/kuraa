@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compare as compareWith, DECLARATIONS, differences, packagesNow, ROOT, writeDeclarations, type KitPackages, type KitsRecord } from '../../../scripts/compat.js';
+import { compare as compareWith, DECLARATIONS, differences, narrowedFrom, packagesNow, ROOT, writeDeclarations, type KitPackages, type KitsRecord } from '../../../scripts/compat.js';
 
 let dir: string;
 beforeAll(() => {
@@ -74,7 +74,7 @@ describe('a break of a published kit (0434 §7)', () => {
   it('is none where nothing changed, or where only what keeps old components working did', () => {
     expect(compare(old(), snapshot('same'))).toEqual({ refused: [], told: [] });
     // A member added to what the host gives; an optional one to what components give; a run-time export added.
-    const more = snapshot('more', (t) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;').replace('  label: string;', '  label: string;\n  icon?: string;') + 'export declare function extra(): void;\n');
+    const more = snapshot('more', (t) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;').replace('  label: string;', '  label: string;\n  icon?: string;').replace("'kuraa.page': '5.1'", "'kuraa.page': '5.2'") + 'export declare function extra(): void;\n', record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
     expect(compare(old(), more)).toEqual({ refused: [], told: [] });
   });
 
@@ -105,6 +105,20 @@ describe('a break of a published kit (0434 §7)', () => {
     ]);
   });
 
+  it('refuses a method’s parameter narrowed where the host gives it, or what a contribution’s method is given made smaller (1000 K10)', () => {
+    // TypeScript lets a method's parameters through either way: compat holds them as a function's.
+    const narrowed = snapshot('parameter', (t) => t.replace('  notify(text: string): void;', "  notify(text: 'saved' | 'failed'): void;"));
+    expect(compare(old(), narrowed).refused.map((b) => b.what).sort()).toEqual(['page-kit/index: PageContext', 'page-kit/index: definePage']);
+    expect(compare(old(), narrowed).refused.find((b) => b.what.endsWith('PageContext'))!.why).toMatch(/notify/);
+    // Widened is no break: an old component's text is still taken.
+    expect(compare(old(), snapshot('widened', (t) => t.replace('  notify(text: string): void;', '  notify(text: string | number, kind?: string): void;'))).refused).toEqual([]);
+    // A tab's own method, called by the host: what it is given may grow, not shrink.
+    const mounting = (frame: string) => (t: string) => t.replace('  label: string;', `  label: string;\n  mount(frame: ${frame}): void;`);
+    const was = snapshot('mount-old', mounting('{ id: string; size: number }'));
+    expect(compare(was, snapshot('mount-more', mounting('{ id: string; size: number; at: number }'))).refused).toEqual([]);
+    expect(compare(was, snapshot('mount-less', mounting('{ id: string }'))).refused).toEqual([expect.objectContaining({ what: 'page-kit/index: Tab', why: expect.stringMatching(/^an old provider's contribution no longer satisfies it .*size/) })]);
+  });
+
   it('refuses a point no longer served: a component naming it would be refused', () => {
     const tabs2 = (served: KitsRecord[string]['served']) => record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served });
     expect(compare(old(), snapshot('point', undefined, tabs2({}))).refused).toEqual([
@@ -112,8 +126,8 @@ describe('a break of a published kit (0434 §7)', () => {
     ]);
     // Its old major served, through its translation: no break.
     expect(compare(old(), snapshot('served', undefined, tabs2({ 'shell.tabs': ['1.0'] }))).refused).toEqual([]);
-    // A minor gone back is as bad.
-    expect(compare(old(), snapshot('minor', undefined, record({ points: { 'kuraa.page': '5.0', 'shell.tabs': '1.0' } }))).refused.map((b) => b.what)).toEqual(['page-kit: kuraa.page 5.1']);
+    // A minor gone back is as bad (and its 5.1 member's tag now ahead of its table).
+    expect(compare(old(), snapshot('minor', undefined, record({ points: { 'kuraa.page': '5.0', 'shell.tabs': '1.0' } }))).refused.map((b) => b.what)).toEqual([expect.stringMatching(/@since kuraa\.page 5\.1$/), 'page-kit: kuraa.page 5.1']);
   });
 
   it('tells, not refuses, an unpublished kit’s break (merit over compatibility, 0434 §4), unless strict', () => {
@@ -132,6 +146,124 @@ describe('a break of a published kit (0434 §7)', () => {
     // Not without the kit's major.
     const minor = snapshot('no-major', removed, record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }));
     expect(compare(old(), minor).refused.map((b) => b.what)).toEqual(['page-kit/index: OldPanel']);
+  });
+});
+
+describe('a `@since` held to its point’s table (1000 K10)', () => {
+  const ahead = (t: string) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;');
+
+  it('refuses a member marked newer than its point’s table, published or not (C3’s policyWaits: 1.2 where the table said 1.1)', () => {
+    const unpublished = snapshot('since-old', undefined, record({ private: true }));
+    const marked = snapshot('since-ahead', ahead, record({ private: true }));
+    const { refused, told } = compare(unpublished, marked);
+    expect(told).toEqual([]);
+    expect(refused).toEqual([expect.objectContaining({ kit: 'page-kit', what: expect.stringMatching(/^page-kit\/index\.d\.ts:\d+: @since kuraa\.page 5\.2$/), why: expect.stringContaining("its point's table says kuraa.page 5.1") })]);
+    // A major ahead of the table, by a point's whole id, as much.
+    const major = snapshot('since-major', (t) => t.replace('/** @since shell.tabs 1.0 */', '/** @since shell.tabs 2.0 */'));
+    expect(compare(old(), major).refused.map((b) => b.what)).toEqual([expect.stringMatching(/@since shell\.tabs 2\.0$/)]);
+  });
+
+  it('lets be a tag its table has, an older major’s, and one naming no point (a package’s version)', () => {
+    const raised = snapshot('since-raised', ahead, record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
+    expect(compare(old(), raised).refused).toEqual([]);
+    const others = snapshot('since-others', (t) => t.replace('/** What a page half is given. */', '/** What a page half is given. @since page 4.9, @since feature-kit 9.0 */'));
+    expect(compare(old(), others)).toEqual({ refused: [], told: [] });
+  });
+});
+
+const old = () => snapshot('old');
+
+describe('the manifest a component’s author writes (1000 K10)', () => {
+  const old = () => snapshot('old');
+  /** A small manifest's schema, as zod makes the host's. */
+  const SCHEMA = {
+    type: 'object',
+    properties: {
+      id: { type: 'string', pattern: '^[a-z]+$' },
+      label: { type: 'string', maxLength: 60, description: 'What people call it.' },
+      scope: { type: 'string', enum: ['workspace', 'person'] },
+      may: { type: 'array', items: { type: 'string', enum: ['notify', 'network'] } },
+      brings: { type: 'object', properties: { features: { type: 'array', minItems: 1, items: { type: 'string' } } }, additionalProperties: false },
+    },
+    required: ['id'],
+    additionalProperties: false,
+    anyOf: [{ required: ['host'] }, { required: ['page'] }],
+  };
+  type Schema = typeof SCHEMA & { [k: string]: unknown };
+  const changed = (change: (s: Schema) => void) => {
+    const copy = structuredClone(SCHEMA) as Schema;
+    change(copy);
+    return copy;
+  };
+  const why = (change: (s: Schema) => void) => narrowedFrom(SCHEMA, changed(change)).map((n) => `${n.at}: ${n.why}`);
+
+  it('says where a manifest the old schema took may be refused now', () => {
+    expect(why((s) => delete (s.properties as { label?: unknown }).label)).toEqual(['/properties/label: nothing is taken there now']);
+    expect(why((s) => s.required.push('label'))).toEqual(['/: "label" is required now']);
+    expect(why((s) => (s.properties.scope.enum = ['workspace']))).toEqual(['/properties/scope: "person" no longer taken']);
+    expect(why((s) => (s.properties.label.maxLength = 40))).toEqual(['/properties/label: its maxLength lowered to 40 from 60']);
+    expect(why((s) => (s.properties.label.type = 'number'))).toEqual(['/properties/label: a string is no longer taken']);
+    expect(why((s) => (s.properties.id.pattern = '^[a-z]{1,9}$'))).toEqual([expect.stringMatching(/^\/properties\/id: its pattern changed, from "\^\[a-z\]\+\$" to .*compare them by hand$/)]);
+    expect(why((s) => (s.properties.brings.properties.features.minItems = 2))).toEqual(['/properties/brings/properties/features: its minItems raised to 2 from 1']);
+    expect(why((s) => (s.anyOf = [{ required: ['host'] }]))).toEqual([expect.stringMatching(/^\/: its anyOf's way 2 \(\{"required":\["page"\]\}\) is no longer taken/)]);
+    expect(why((s) => (s.not = { anyOf: [{ required: ['client'] }] }))).toEqual(['/: it refuses {"required":["client"]} now']);
+  });
+
+  it('says nothing where it takes as much or more', () => {
+    expect(narrowedFrom(SCHEMA, SCHEMA)).toEqual([]);
+    expect(why((s) => {
+      s.properties.scope.enum.push('device');
+      s.properties.label.maxLength = 80;
+      s.properties.label.description = 'Its name.';
+      (s.properties as { [k: string]: unknown }).category = { type: 'string' };
+      s.anyOf.push({ required: ['theme'] });
+      delete (s as { required?: unknown }).required;
+    })).toEqual([]);
+  });
+
+  /** Two snapshots of the small kit, each with a manifest's schema. */
+  const withSchema = (name: string, schema: object, kits = record()) => {
+    const at = snapshot(name, undefined, kits);
+    writeFileSync(join(at, 'manifest.schema.json'), JSON.stringify(schema));
+    return at;
+  };
+
+  it('refuses a name "may" took gone, and the rest of the schema narrowed, as feature-kit’s: told while it is unpublished', () => {
+    const was = withSchema('manifest-old', SCHEMA);
+    const now = withSchema('manifest-new', changed((s) => {
+      s.properties.may.items.enum = ['notify'];
+      s.required.push('label');
+    }));
+    expect(compare(was, now).refused).toEqual([
+      expect.objectContaining({ kit: 'feature-kit', what: 'manifest: may "network"', why: expect.stringContaining('a manifest whose "may" says "network" would be refused') }),
+      expect.objectContaining({ kit: 'feature-kit', what: 'manifest: /', why: expect.stringContaining('"label" is required now') }),
+    ]);
+    const unpublished = { ...record(), packages: { ...record().packages, 'feature-kit': { version: '7.0.0', private: true } } };
+    const { refused, told } = compare(withSchema('manifest-unpublished', SCHEMA, unpublished), now);
+    expect(refused).toEqual([]);
+    expect(told.map((b) => b.what)).toEqual(['manifest: may "network"', 'manifest: /']);
+    // None compared where a side keeps no schema (a release from before it was kept, and nothing at its old place).
+    expect(compare(old(), now).refused).toEqual([]);
+  });
+});
+
+describe('a component’s own point (1000, Not decided 4)', () => {
+  const old = () => snapshot('old');
+  /** The small kit, and a component's contract with its points, unpublished. */
+  const withOwn = (points: KitsRecord[string]['points']) => ({ kits: { ...record().kits, annotations: { points, served: {} } }, packages: { ...record().packages, annotations: { version: '0.5.0', private: true } } });
+
+  it('refuses a new major, published or not: what breaks it is a new point', () => {
+    const was = snapshot('own-old', undefined, withOwn({ 'annotations.kinds': '1.1' }));
+    expect(compare(was, snapshot('own-major', undefined, withOwn({ 'annotations.kinds': '2.0' })))).toEqual({
+      refused: [expect.objectContaining({ kit: 'annotations', what: 'annotations: annotations.kinds 1.1 to 2.0', why: expect.stringContaining("a component's point never takes a new major") })],
+      told: [],
+    });
+    // A minor, or a new point beside the old: no break.
+    expect(compare(was, snapshot('own-minor', undefined, withOwn({ 'annotations.kinds': '1.2', 'annotations.kinds2': '1.0' })))).toEqual({ refused: [], told: [] });
+    // The old one dropped is its owner's choice: told as any point no longer served, while unpublished.
+    expect(compare(was, snapshot('own-dropped', undefined, withOwn({ 'annotations.kinds2': '1.0' }))).refused).toEqual([]);
+    // A kit's point takes a major, its old one served through its translation.
+    expect(compare(old(), snapshot('kit-major', undefined, record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }))).refused).toEqual([]);
   });
 });
 

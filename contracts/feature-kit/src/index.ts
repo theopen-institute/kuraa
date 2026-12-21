@@ -5,17 +5,19 @@
 // A feature has two parts (0417), as a format has a core and an editor module, each with a kit of its own (0434):
 //
 //   @kuraa-writer/host-kit     its host part: its data and its parts, for a workspace and for its person
-//                              (defineHost, `kuraa.host` 6.0)
+//                              (defineHost, `kuraa.host` 6.x)
 //   @kuraa-writer/page-kit     its page part: a function of the page's context that contributes to the shell's points,
-//                              the editor's and others' (definePage, `kuraa.page` 5.0)
+//                              the editor's and others' (definePage, `kuraa.page` 6.x)
 //
 // This kit is what both halves share, and every other kit builds on: plain data, no Node, no DOM. It describes no
-// point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit).
+// point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit, format-kit,
+// prosemirror-kit, run-kit).
 //
-// A feature is on where three say so: the host loads it and has it on (its
-// operator: Settings › Host, --feature), the workspace has it on (its
-// .kuraa/features.json, committed, the same for everyone in it), and the person
-// has not hidden it (Settings › Components, You column, in their browser). Off never changes a file.
+// A feature is on where its host loads it, and where its manifest's `scope` (0592) says who switches it: a workspace's
+// for everyone in it (its .kuraa/features.json, committed), a person's for each person (their default, set otherwise for
+// one workspace or this device: `onForYou`, the page's and the host's alike, which keeps it off for them wherever a host
+// serves them alone, 1000 R7), a device's for this device, a server's by whoever runs the server. Off never changes a
+// file.
 //
 // Two rules hold whatever a feature does: it never writes a document (only its
 // own companions and the files it declares), and it cannot refuse or hold up
@@ -87,9 +89,10 @@ export const COMPANIONS_FILE = '.kuraa/companions.json';
 /**
  * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
  * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
- * components nobody coordinated do not take each other's ids.
+ * components nobody coordinated do not take each other's ids. `FEATURE_ID_PATTERN` is it to put inside another pattern
+ * (a route's path). The kernel's, the one way it is written (1000 K10).
  */
-export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?$/;
+export { FEATURE_ID, FEATURE_ID_PATTERN } from '@kuraa-writer/kernel/points';
 
 /** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
 export const publisherOf = (id: string): string | null => (id.includes('.') ? id.slice(0, id.indexOf('.')) : null);

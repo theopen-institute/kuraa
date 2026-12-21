@@ -1,0 +1,161 @@
+// A server's own components (1001): the features whose manifest says `"scope": "server"`, each with a part for the
+// server (`HostFeature.server`), made once as the server starts where whoever runs it has the component on (its settings'
+// `components`, else its manifest's `onByDefault`, else off), and closed as it stops; opened and closed by the one pair
+// every part is (part-lifetime.ts: a thenable, a throw and the limit on `close()` handled once). Made here alone, in the
+// server's own process: a person's server device (serverDeviceProcess.ts) loads no server part, nor does any other host.
+//
+// A part's context holds nothing of a workspace or a person: its own folder under the server's data, its log, the
+// network as its manifest says, its options (none until 1001 step 4), clocks, and where the server's web side is.
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { SPEND, type FeatureSettings } from '@kuraa-writer/feature-kit';
+import { publisherOf, type HostFeature, type ServerContext, type ServerPart } from '@kuraa-writer/host-kit';
+import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
+
+/** Components given to a server (1001): host halves, each with its manifest. */
+export interface ServerComponents {
+  features: readonly HostFeature[];
+  manifests: readonly unknown[];
+}
+
+/** A server's feature, with its manifest (serverFeatures). */
+export interface ServerFeature {
+  feature: HostFeature;
+  manifest: ReturnType<typeof manifestSchema.parse>;
+}
+
+/** A server part running, with its life (its clocks, and its context refusing once closed). */
+interface Running {
+  feature: HostFeature;
+  part: ServerPart;
+  life: PartLife;
+}
+
+export interface ServerPartsOptions {
+  /** The server's folder: each part's own under it (`components/<id>/`). */
+  data: string;
+  /** Where its web side is, as a browser sees it; null where it has none. */
+  address: string | null;
+  /** Its components on or off by id, as its settings keep them (settings.ts, `components`). */
+  on: { [id: string]: boolean };
+  log?: (m: string) => void;
+}
+
+/** The folder a server part keeps its own in (ServerContext.kept). */
+export const serverPartFolder = (data: string, id: string) => join(data, 'components', id);
+
+/**
+ * Which of the components given are a server's, and why each other server's is not used: a manifest that says
+ * `"scope": "server"`, that the manifest is one (manifestProblem), its host half as the contract says (featureProblem),
+ * with a part for the server and nothing a server's feature does not have (scopeProblem).
+ */
+export function serverFeatures(given: ServerComponents, log: (m: string) => void = () => undefined): ServerFeature[] {
+  const byFeature = new Map<string, ReturnType<typeof manifestSchema.parse>>();
+  for (const m of given.manifests) {
+    const parsed = manifestSchema.safeParse(m);
+    if (parsed.success) for (const id of parsed.data.brings?.features ?? []) byFeature.set(id, parsed.data);
+  }
+  const out: ServerFeature[] = [];
+  for (const f of given.features) {
+    const m = byFeature.get(f.id);
+    if (m?.scope !== 'server') continue;
+    // Given by whoever starts the server (Kuraa's own, or named by them): an id of Kuraa's own taken as theirs to give.
+    const why = manifestProblem(m, true) ?? featureProblem(f) ?? (f.server ? scopeProblem(f, 'server') : ': it says it is a server\'s ("scope": "server") but has no part for the server ("server")');
+    if (why) {
+      log(`components: ${f.id} not used${why.startsWith(':') ? why : `: ${why}`}`);
+      continue;
+    }
+    out.push({ feature: f, manifest: m });
+  }
+  return out;
+}
+
+/** The server's own components' parts, while it runs (1001). */
+export class ServerParts {
+  private readonly running = new Map<string, Running>();
+  private closed = false;
+
+  constructor(private readonly o: ServerPartsOptions) {}
+
+  private log(m: string): void {
+    this.o.log?.(`components: ${m}`);
+  }
+
+  /** The ids of the parts running now (one that has not come yet among them). */
+  ids(): string[] {
+    return [...this.running.keys()];
+  }
+
+  /**
+   * Each server's feature (serverFeatures) that is on here, its part made (at once, or as it comes: openPart). One whose
+   * part fails to open said in the log; the rest go on.
+   */
+  async open(features: readonly ServerFeature[]): Promise<void> {
+    const opening: Promise<void>[] = [];
+    for (const { feature: f, manifest: m } of features) {
+      const on = this.o.on[f.id] ?? m.onByDefault ?? false;
+      if (!on) {
+        this.log(`${f.id} is off here (its settings' "components" turn it on)`);
+        continue;
+      }
+      if (this.running.has(f.id)) {
+        this.log(`${f.id} given twice: the first used`);
+        continue;
+      }
+      const life = partLife(() => SPEND, (line) => this.o.log?.(`${f.id}: ${line}`));
+      const entry: Running = { feature: f, part: {}, life };
+      this.running.set(f.id, entry);
+      const kept = serverPartFolder(this.o.data, f.id);
+      await mkdir(kept, { recursive: true, mode: 0o700 });
+      const ctx = this.contextFor(f, m, life, kept);
+      opening.push(openPart<ServerPart>(() => f.server!(ctx), {
+        maker: `${f.id}: server()`,
+        log: (line) => this.log(line),
+        wanted: () => this.running.get(f.id) === entry && !this.closed,
+        take: (made) => {
+          entry.part = made ?? {};
+          this.log(`${f.id} is on`);
+        },
+        failed: (e) => {
+          if (this.running.get(f.id) === entry) this.running.delete(f.id);
+          life.end();
+          this.log(`${f.id}: its part for the server could not start: ${e instanceof Error ? e.message : String(e)}`);
+        },
+      }));
+    }
+    await Promise.all(opening);
+  }
+
+  /** What a part is given (1001 §1): its folder, log, network, options, clocks and the server's address; no more. */
+  private contextFor(f: HostFeature, m: ReturnType<typeof manifestSchema.parse>, life: PartLife, kept: string): ServerContext {
+    const may = m.may ?? [];
+    const fetch = checkedFetch({ id: f.id, may: () => may.includes('network'), hosts: () => m.hosts ?? [] });
+    return {
+      id: f.id,
+      log: (message) => this.o.log?.(`${f.id}: ${message}`),
+      kept,
+      // Its options (1001 step 4): none yet.
+      options: (): FeatureSettings => ({}),
+      every: (o) => life.sched.every(o),
+      fetch: async (input, init) => {
+        life.live();
+        return fetch(input, init);
+      },
+      address: this.o.address,
+    };
+  }
+
+  /** Every part closed (as the server stops), each waited for no longer than the limit, then its context refusing. */
+  async close(): Promise<void> {
+    this.closed = true;
+    for (const [id, { part, life }] of this.running) {
+      life.closing();
+      await closePart(part, (why) => this.log(`${id}: its part for the server did not close cleanly: ${why}`));
+      life.end();
+    }
+    this.running.clear();
+  }
+}
+
+/** Whether an id is one of Kuraa's own (no publisher): as manifestProblem lets only Kuraa's own take one. */
+export const isKuraasOwn = (id: string) => publisherOf(id) === null;

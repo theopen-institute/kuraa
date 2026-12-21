@@ -793,9 +793,10 @@ type FeatureSettings = {
  * workspace's changes how it is organised or what its documents hold for everyone, switched for everyone in it (in its
  * .kuraa/features.json); a person's is a way of seeing or working that nobody else notices, switched by each person in
  * every workspace and with none open (kept with their settings), the reading of a manifest that says none; a device's
- * works with the device's hardware or system, switched for this device (kept on it).
+ * works with the device's hardware or system, switched for this device (kept on it); a server's (1001) runs in a
+ * server's own process, beside its hub, switched by whoever runs the server (kept with its settings), nowhere else.
  */
-type FeatureScope = 'workspace' | 'person' | 'device';
+type FeatureScope = 'workspace' | 'person' | 'device' | 'server';
 /**
  * What a feature does for the writer, its manifest's `category` (0585, step 4): the group Settings › Components lists
  * it under. One of a fixed list, so that every component, Kuraa's own or another's, lands in a group people know: what

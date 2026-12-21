@@ -10,6 +10,7 @@ import { RouteError, checked, isBytes, isStream, type Offer, type ServicePoint, 
 import type { FeatureCredential, GivenCredential } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
 import type { PersonContext, PersonPart } from './person.js';
+import type { ServerContext, ServerPart } from './server.js';
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 export type MemoryLevel = 'low' | 'critical';
@@ -121,6 +122,13 @@ export interface HostFeature<Settings = FeatureSettings> {
    * @since kuraa.host.person 1.0
    */
   person?(ctx: PersonContext): PersonPart;
+  /**
+   * Its part for a server (1001 §1): made once in a server's own process as it starts, where whoever runs it has the
+   * feature on, and closed as it stops; never in a person's server device, nor on any other host. Its manifest says
+   * `"scope": "server"` and requires `kuraa.server`; such a feature has no other part.
+   * @since kuraa.server 1.0
+   */
+  server?(ctx: ServerContext): ServerPart;
 }
 
 /**

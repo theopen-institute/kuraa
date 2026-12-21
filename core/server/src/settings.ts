@@ -44,6 +44,12 @@ export interface ServerSettings {
   autoUpdate?: boolean;
   /** Reports taken (0936): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
   reports?: boolean;
+  /**
+   * The server's own components (1001 §2), on or off by their ids, as whoever runs it set them: in effect as it next
+   * starts. One not named is as its manifest says (`onByDefault`), else off. Kept through every change from the app,
+   * which does not set it yet (where it is drawn there is 1001's Not decided).
+   */
+  components?: { [id: string]: boolean };
 }
 
 export type SettingKey = ServerSettingKey;
@@ -141,6 +147,7 @@ const keptShape = z.object({
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
+  components: z.record(z.string().max(100), z.boolean()).optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');

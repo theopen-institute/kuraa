@@ -46,7 +46,8 @@ import { ReportInbox } from './reports.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
-import { SETTING_KEYS, ServerSettingsFile, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { SETTING_KEYS, ServerSettingsFile, readServerSettings, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { ServerParts, serverFeatures, type ServerComponents } from './serverParts.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
@@ -57,6 +58,7 @@ export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_ME
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
+export { ServerParts, type ServerComponents } from './serverParts.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -136,6 +138,11 @@ export interface ServerOptions {
   runCode?: RunCode;
   /** Renders made for the members' devices that run no code (0368, step 4): none unless `members`, as a server has no person. */
   renderFor?: 'members';
+  /**
+   * Components given beside Kuraa's own (1001): host halves and their manifests. Those whose manifest says
+   * `"scope": "server"` have their part for the server made here, where its settings turn them on; no other is used.
+   */
+  components?: ServerComponents;
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
@@ -307,6 +314,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // update to a release that changes the protocol does not hold it back for this server, which follows (0293).
   const updatesItself = o.updates === 'on';
   if (updatesItself) await setUpdatesItself(true);
+  // Its own components (1001): those whose manifest says "scope": "server", Kuraa's own and those given, their parts made
+  // below where its settings turn them on; given to no workspace's host, as they have no part there.
+  const forServer = serverFeatures({
+    features: [...standardFeatures, ...nodeFeatures, ...(o.components?.features ?? [])],
+    manifests: [...standardManifests, ...nodeManifests, ...(o.components?.manifests ?? [])],
+  }, o.log);
+  const serverIds = new Set(forServer.map((s) => s.feature.id));
   let hub: RunningHub;
   try {
     hub = await startHub({
@@ -337,7 +351,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,
       formatServices: standardFormatServices,
-      features: [...standardFeatures, ...nodeFeatures],
+      features: [...standardFeatures, ...nodeFeatures].filter((f) => !serverIds.has(f.id)),
       manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests],
       languages: standardLanguages,
       run: {
@@ -445,6 +459,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   });
   part.use((req, res, url) => paired.api(req, res, url));
   await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); tried again at the next server pair, and server join still works`));
+  // Its own components' parts (1001), made once as it starts, where its settings turn them on (read as it starts: a
+  // change takes effect at the next), before its web side answers for them.
+  const parts = new ServerParts({ data, address: webAt ?? null, on: readServerSettings(data).settings.components ?? {}, ...(o.log ? { log: o.log } : {}) });
+  await parts.open(forServer);
   // The web side (0170): server devices, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;
@@ -547,6 +565,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
     } catch (e) {
       await site?.close().catch(() => undefined);
+      await parts.close();
       relay?.close();
       await apns?.close().catch(() => undefined);
       mail?.close();
@@ -586,6 +605,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       try {
         // The web side first: no one signed in, every server device stopped (each its edits written and committed), then the server.
         await site?.close().catch(() => undefined);
+        // Its components' parts (1001), each waited for no longer than the limit: nothing asks them now.
+        await parts.close();
         relay?.close();
         await apns?.close().catch(() => undefined);
         mail?.close();

@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@kuraa-writer/core-routes": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/own-components": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",

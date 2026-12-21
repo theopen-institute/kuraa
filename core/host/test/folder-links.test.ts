@@ -409,6 +409,8 @@ describe('a tablet’s folder linked whole (0465)', () => {
     git(dir, 'mv', 'My Tablet', 'Tablet');
     git(dir, 'commit', '-q', '-m', 'Moved elsewhere');
     await expect.poll(declaredAt).toEqual(['Shared', 'Tablet']);
+    // Its documents read where they are now (the core's kept headers), as a round finds them.
+    await expect.poll(() => banner('Tablet/monday.md')).not.toBeNull();
     LIB.push({ id: 'nb-d', name: 'Tuesday', parent: 'notes', folder: false, modified: null, version: 'd1' });
     FORMATS['nb-d'] = 'notebook';
     await sync();

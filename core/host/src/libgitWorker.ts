@@ -23,7 +23,7 @@ const objects = new Map<number, Repository | Quarantine>();
  */
 let made = 2 ** 30;
 /** Streams the host is sending (takePack's), each a queue of what came and a wait for more. */
-const streams = new Map<number, { chunks: Uint8Array[]; ended: boolean; wake: (() => void) | null }>();
+const streams = new Map<number, { chunks: Uint8Array[]; ended: boolean; failed?: Error; wake: (() => void) | null }>();
 
 const send = (m: ToHost) => port.postMessage(m);
 /** Callbacks called on the host's thread, waiting for what they give. */
@@ -98,7 +98,7 @@ function revive(v: unknown, call: number): unknown {
 
 /** A stream the host sends, piece by piece: each asked for as the last is taken (one in flight). */
 async function* incoming(s: number): AsyncGenerator<Uint8Array> {
-  const st = { chunks: [] as Uint8Array[], ended: false, wake: null as (() => void) | null };
+  const st: { chunks: Uint8Array[]; ended: boolean; failed?: Error; wake: (() => void) | null } = { chunks: [], ended: false, wake: null };
   streams.set(s, st);
   try {
     for (;;) {
@@ -108,6 +108,8 @@ async function* incoming(s: number): AsyncGenerator<Uint8Array> {
       }
       const c = st.chunks.shift();
       if (c) yield c;
+      // Failed on the host's side: thrown here, its cause said, never taken as the stream's end (1000 B10).
+      else if (st.failed) throw st.failed;
       else if (st.ended) return;
     }
   } finally {
@@ -150,10 +152,12 @@ port.on('message', (m: FromHost) => {
       return;
     }
     case 'chunk':
-    case 'end': {
+    case 'end':
+    case 'streamFail': {
       const st = streams.get(m.stream);
       if (!st) return;
       if (m.t === 'chunk') st.chunks.push(m.value);
+      else if (m.t === 'streamFail') st.failed = Object.assign(new Error(m.error.message), { name: m.error.name, code: m.error.code });
       else st.ended = true;
       const wake = st.wake;
       st.wake = null;

@@ -31,6 +31,8 @@ export type FromHost =
   | { t: 'call'; id: number; h: number; method: string; args?: unknown[]; json?: string }
   | { t: 'chunk'; stream: number; value: Uint8Array }
   | { t: 'end'; stream: number }
+  // The stream failed here (a link closed, a bound passed): the worker's taking of it fails with this (1000 B10).
+  | { t: 'streamFail'; stream: number; error: WireError }
   | { t: 'reply'; reply: number; value: unknown }
   | { t: 'replyFail'; reply: number; error: WireError };
 export interface WireError {
@@ -243,9 +245,10 @@ class Thread {
         this.streams.delete(s);
         this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
       } else this.worker?.postMessage({ t: 'chunk', stream: s, value: r.value } satisfies FromHost);
-    } catch {
+    } catch (e) {
       this.streams.delete(s);
-      this.worker?.postMessage({ t: 'end', stream: s } satisfies FromHost);
+      const err = e instanceof Error ? e : new Error(String(e));
+      this.worker?.postMessage({ t: 'streamFail', stream: s, error: { name: err.name, message: err.message, code: (err as NodeJS.ErrnoException).code, notHere: err instanceof NotHere } } satisfies FromHost);
     }
   }
 }

@@ -47,3 +47,17 @@ describe('a worker of libgit2’s started again', () => {
     await after.drop();
   });
 });
+
+describe('a pack’s stream that fails on the host’s side', () => {
+  it('is told to the worker as a failure, its cause said, never as its end (a pack cut short taken)', async () => {
+    const repo = ThreadedRepository.at(join(dir, 'b'), { GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@x', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@x' }, null);
+    await repo.init('main');
+    const q = await repo.quarantine();
+    // eslint-disable-next-line require-yield -- a stream that fails before its first piece
+    const cut = async function* (): AsyncGenerator<Uint8Array> {
+      throw new Error('the link closed');
+    };
+    await expect(q.repo.takePack(cut())).rejects.toThrow('the link closed');
+    await q.drop();
+  });
+});

@@ -232,14 +232,16 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **K6. `uses` of a newer major of a core service answers `null`**, not the older object typed as the newer
   (`component-base.ts:81-82`, `translate.ts:140-148`). The hosts shipped now are the older hosts of the first core
   service to take a major. With it, "is this version served here" as one function for the five that ask.
+  *Done (r1221-kit-contract): `servedHere`, the page's `service` held to it too.*
 - **K7. One error shape.** Core routes send `{ error, kind }`, a component's `{ error: { code, message } }`, so the
   kind (disk full, permission) is lost under a component's route; every 500 carries the thrown error's own words,
   which can name the host's paths; `allowed()` picks 403 or 400 by the message's wording (`http.ts:676`); `errorKind`
   reads the words of the host's own refusals. `featureRoute` and `formatRequest` pass over `req`'s 428 and
-  `noWorkspace`.
+  `noWorkspace`. *Done in part (r1221-kit-contract): the server's web side (core/server's `serverWeb.ts`) still sends
+  `{ error: { code, message } }` (`serveTyped`'s `failures: 'coded'`), to be moved with 1001's work.*
 - **K8. A page part's address changes with what is served.** It is `/components/<id>/<version>/…`, kept for a year,
   and an update at the same version is let through (`component-sources.ts:177-181`): the page half stays the old one.
-  The address made from what was loaded.
+  The address made from what was loaded. *Done (r1221-kit-contract).*
 - **K9. `kuraa.backup-kinds` named for what it is.** A `BackupKind` is words, a credential and a maker of a repository
   on a site; every kind is a git remote the core syncs. A *git site*; a transport of its own only when a second is
   wanted. With it: the core's errors name the component's page ("Settings › Components › Personal backup",

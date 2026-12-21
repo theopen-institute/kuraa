@@ -1061,7 +1061,7 @@ the words what to do or who does it ([0995](../decisions/0995-warnings-the-colou
 this one on the older is said, saying to update Kuraa here, red where no device that carries your work (the servers, or
 with none, every other device) syncs with it, else yellow; another device on an older Kuraa is not said here, only on
 that one, unless the servers are and none syncs with this one: red, saying to update it in Settings › You › Your servers
-where you own or administer it, else that whoever runs it must. Yellow and red say why
+where you own or administer it, else that whoever runs it must. So with a server's other trouble (missing your work for long, its disk full): what to do there if you run it, else whose it is. The system's notifications say the same words as the light. Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

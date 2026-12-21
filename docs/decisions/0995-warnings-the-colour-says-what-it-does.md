@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 changes: [0858, 0666]
 ---
@@ -10,7 +10,7 @@ changes: [0858, 0666]
 > says Kuraas apart. Keeps 0666's colours and
 > [0782](0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)'s failures that pass by themselves.
 
-**Status: asked for by the owner (2026-12-21); step 1 built, the rest to do.**
+**Status: asked for by the owner (2026-12-21); built.**
 
 The owner first asked: *"Don't show the yellow warning if someone else in the workspace is behind in versions. Only show
 if you're behind others or if all servers are behind. … Only show the server behind if you're the server owner. Yellow
@@ -50,21 +50,31 @@ the colour stays the consequence, and the owner's rule goes into the words and i
      servers."* To others: *"The server … runs an older Kuraa. This device can't sync with it until whoever runs it
      updates it."*
    - The facts of `kuraa.sync-state` are unchanged: only the words and colours read from them.
-2. **A server's disk full**: red for all, as it takes in no one's work; to whoever runs it, what to do (free space
-   where it runs), with its page in Your servers; to others, that whoever runs it must.
-3. **A server missing your work for long**: the light's words and People's the same (People says to check it is
-   running and up to date; the light, that Kuraa keeps sending it); to whoever runs it, to check it in Your servers;
-   to others, that Kuraa keeps sending it and who runs it.
-4. **No device connected for long**: not the guess *"This device may have been removed"*; what to do instead (check
-   the server is reached, or ask an admin whether this device is still in).
-5. **Health's old versions fetched wrong** ([0756](0756-past-versions-of-large-files-fetched-when-opened.md)): yellow while Kuraa fetches them again (it passes by itself), red only
-   where they could not be had (*lacking*, as now).
-6. **Health's history sent with a part missing by another's device** ([0868](0868-sealed-packs-on-refs-of-their-own.md)): yellow here (only that device's work does
-   not arrive), saying its person must have it repaired; this device's own, red, with what to do.
-7. **Health's device not in step on an older Kuraa** ([0962](0962-health-says-a-device-not-in-step.md)): *"Update Kuraa there"* only for a device of this
-   person's own; another's said as not in step, which mends itself once its person updates.
-8. **The system's notices in the app's words**: the host now writes its own English lines (syncNotices.ts), apart from
-   the page's strings; one set of words for both.
+2. **A server's disk full**: red for all, as it takes in no one's work. To whoever runs it: *"Your server … has stopped
+   taking in work: its disk is nearly full. Free space on the computer it runs on. Settings › You › Your servers shows
+   what it keeps."* To others: *"… Whoever runs it has to free space on it."* People's server says it the same way.
+   *Built* (syncTrouble.ts, MemberView.vue, the host's notice).
+3. **A server missing your work for long**: the light and People say it alike. To whoever runs it: *"Your server … has
+   been missing some of your work since …. Check that it is running and up to date in Settings › You › Your
+   servers."* To others: *"… Kuraa keeps sending it. If this lasts, tell whoever runs it."* *Built.*
+4. **No device connected for long**: not the guess *"This device may have been removed"*, but what to check: *"Check
+   that this computer can reach the server. If it can, ask an admin whether this device is still in the workspace."*
+   *Built.*
+5. **Health's old versions fetched wrong** ([0756](0756-past-versions-of-large-files-fetched-when-opened.md)): yellow, as
+   Kuraa fetches them again from another by itself; red only where they could not be had (*lacking*, as before).
+   *Built* (workspaceHealth.ts).
+6. **Health's history sent with a part missing** ([0868](0868-sealed-packs-on-refs-of-their-own.md)): another's device,
+   yellow here (only its work does not arrive; its words already say its person's device must repair it); this
+   device's own, red, now saying what happens by itself: Kuraa tries again with each change, and to mend the history
+   each day (0826). *Built.*
+7. **Health's device not in step on an older Kuraa** ([0962](0962-health-says-a-device-not-in-step.md)): *"Update Kuraa
+   there"* only for a device of this person's own (the host says which: `yours`, by the person whose device it is);
+   another's: *"… It runs an older Kuraa, and adds its work to this workspace's by itself once Kuraa is updated there.
+   Nothing is lost."* *Built* (peers.ts `apart`, workspaceHealth.ts).
+8. **The system's notices in the app's words**: the sync-trouble table moved to the core's routes
+   (`core-routes/src/strings.ts`, `syncTroubleWords`), which the page's `S.syncTrouble` is and the host's notices say,
+   its keys unchanged; the hub gives the host's notices its Your servers, so a server's trouble is told as the light
+   tells it. A device is named there by its name alone, not whose it is. *Built* (syncNotices.ts, hub-device-services.ts).
 
 ## Later
 
@@ -74,5 +84,9 @@ the colour stays the consequence, and the owner's rule goes into the words and i
 
 `core/client/test/syncTrouble.test.ts`: this device to be updated, said once, red where cut off (no server, no other
 device on this Kuraa), yellow where a server or another device still syncs with it; another device on an older Kuraa
-unsaid; servers on an older Kuraa unsaid while one is not, else red, yours and another's in their own words.
-`core/host/test/notices.test.ts`: the notice only where cut off, for this device to be updated or its servers.
+unsaid; servers on an older Kuraa unsaid while one is not, else red, yours and another's in their own words; a server
+long behind and one full, to whoever runs it and to others; no device connected, what to check.
+`core/client/test/workspaceHealth.test.ts`: old versions fetched wrong, yellow; another's history with a part missing
+yellow, this device's red; a device not in step on an older Kuraa, to update only where it is yours.
+`core/host/test/notices.test.ts`: the notice only where cut off, for this device to be updated or its servers, in the
+page's words, yours as yours.

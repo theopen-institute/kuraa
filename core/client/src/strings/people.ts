@@ -200,8 +200,9 @@ export const peopleStrings = {
     takingMine: 'Taking in your latest work…',
     /** How it says it stands (0121): room on its disk, when it last took in work, anyone's (0890: not yours, which `behind` says). */
     health: (free: string | null, last: string | null) => [free ? `${free} free on its disk` : null, last ? `last took in anyone’s work at ${last}` : null].filter(Boolean).join('; ').replace(/^./, (c) => c.toUpperCase()) + '.',
-    lowOnSpace: 'It has stopped taking in work. Its disk has less than 1 GB free.',
-    behind: (since: string) => `Missing some of your work since ${since}. Check that the server is running and up to date.`,
+    /** Said as the light says it (0995 steps 2, 3): to whoever runs it, what to do there; to others, whose it is to mend. */
+    lowOnSpace: (yours: boolean) => `It has stopped taking in work: its disk has less than 1 GB free. ${yours ? 'Free space on the computer it runs on.' : 'Whoever runs it has to free space on it.'}`,
+    behind: (since: string, yours: boolean) => `Missing some of your work since ${since}. ${yours ? 'Check that it is running and up to date in Settings › You › Your servers.' : 'Kuraa keeps sending it. If this lasts, tell whoever runs it.'}`,
     behindTag: 'behind',
     behindTitle: 'It does not have your latest work',
     block: 'Block this server’s access…',

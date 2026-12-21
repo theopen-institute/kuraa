@@ -346,13 +346,15 @@ export const settingsStrings = {
     /** 0846, 0962: a device whose copy began a history of its own, its work not yet added to the workspace's. */
     apart: message('Not in step with {device}: no history in common. It adds its work to this workspace’s by itself once it is on and has the workspace’s history. Nothing is lost.', 'device'),
     apartOlder: message('Not in step with {device}: no history in common. It runs an older Kuraa. Update Kuraa there, and it adds its work to this workspace’s by itself.', 'device'),
+    /** Another person's device (0995 step 7): theirs to update, not this person's. */
+    apartOlderOther: message('Not in step with {device}: no history in common. It runs an older Kuraa, and adds its work to this workspace’s by itself once Kuraa is updated there. Nothing is lost.', 'device'),
     /** 0.34.2: the same changes read differently since an update (reading.ts). */
     rereadPeople: message('Since Kuraa was updated ({at}), this device reads who is in this workspace differently from the same changes: {change}. If that looks wrong, tell the owner.', 'at', 'change'),
     rereadIn: message('{names} now in', 'names'),
     rereadOut: message('{names} now out', 'names'),
     rereadRole: message('{names} in another role', 'names'),
     rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.', 'at', 'count'),
-    sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired.', 'at', 'why'),
+    sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired. Kuraa tries again with each change, and tries to mend the history each day.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Changes made through a server in the last 30 days. A server acts for the people who use Kuraa on it: if one of these was not really theirs, undo it in People and block that server.',
     fromServer: message('{by}, from {server}: {what}, {at}', 'by', 'server', 'what', 'at'),

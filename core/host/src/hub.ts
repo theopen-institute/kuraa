@@ -340,6 +340,7 @@ export class Hub implements HubServed, HubParts {
     this.services = new DeviceServices({
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
       list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
+      yourServers: () => this.giving.yourServers(),
     });
     this.notices = this.services.notices;
     // This person's choices, kept apart from other people's hubs' on the device's one budget (0831).

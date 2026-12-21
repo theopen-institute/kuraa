@@ -108,9 +108,10 @@ export interface WorkspaceHealthInfo {
   /**
    * Devices not in step with the host's (0846, 0962): each began a history of its own, with no commit in common with the
    * workspace's, and has not carried its work onto it yet; `older`: it runs an older Kuraa than the host's, which
-   * updating mends. None from a host before, or where all are in step.
+   * updating mends; `yours`: a device of the host's person's own (0995 step 7), absent from a host before. None from a
+   * host before, or where all are in step.
    */
-  apart?: { name: string; person: string | null; server: boolean; older: boolean }[];
+  apart?: { name: string; person: string | null; server: boolean; older: boolean; yours?: boolean }[];
 }
 
 /** Whom a permission, a rule or an audience names: people's IDs, `group:<name>`, `admins`. */

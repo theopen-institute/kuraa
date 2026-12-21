@@ -162,8 +162,8 @@ describe('a server’s owner and admins (0451)', () => {
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
     await expect(ask({ t: 'claim', claim: line.claim! }, bob)).rejects.toThrow(/have expired or were used/);
     expect(await ask({ t: 'people' }, ada)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', name: line.name });
-    // No role, no answer.
-    await expect(ask({ t: 'people' }, bob)).rejects.toThrow(/not this server’s owner/);
+    // No role, no answer: said by its code (1000 R5), which the app reads, and in words.
+    await expect(ask({ t: 'people' }, bob)).rejects.toMatchObject({ code: 'no-role', message: expect.stringMatching(/not this server’s owner/) });
 
     // The owner's words: Bob an admin.
     const words = await ask({ t: 'admin-words' }, ada);

@@ -1,6 +1,7 @@
 // A server's name follows the server (0645): each answer says its name as it is now, and the entry kept in your
 // settings takes it where it differs, sealed as before, its role kept beside it; an answer saying none, or no name this
-// app takes, leaves it as it was. The server itself is stood in for: its answers are given here.
+// app takes, leaves it as it was. And your role there read from its refusal by its code (1000 R5), not its words. The
+// server itself is stood in for: its answers are given here.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,15 +11,20 @@ import type { Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 
 const answers: AddAnswer[] = [];
-vi.mock('../src/peers/serverAdd.js', async (original) => ({
-  ...(await original<typeof import('../src/peers/serverAdd.js')>()),
-  holdDht: async () => async () => undefined,
-  askServer: async () => {
-    const a = answers.shift();
-    if (!a) throw new Error('No answer given');
-    return a;
-  },
-}));
+vi.mock('../src/peers/serverAdd.js', async (original) => {
+  const real = await original<typeof import('../src/peers/serverAdd.js')>();
+  return {
+    ...real,
+    holdDht: async () => async () => undefined,
+    // A refusal thrown as askServer throws it (its words, and its code where it says one).
+    askServer: async () => {
+      const a = answers.shift();
+      if (!a) throw new Error('No answer given');
+      if (a.t === 'refused') throw new real.ServerAskError(`The server refused: ${a.message}`, 'refused', a.code);
+      return a;
+    },
+  };
+});
 
 const { YourServers, openServer, sealServer } = await import('../src/yourServers.js');
 const { ensureSealKey } = await import('../src/sealing.js');
@@ -40,15 +46,33 @@ async function setUp() {
   const key = await ensureSealKey(personFile);
   const kept: Record<string, string> = {};
   const changes: Record<string, string | null>[] = [];
+  const apply = (change: Record<string, string | null>) => {
+    if (!Object.keys(change).length) return;
+    changes.push(change);
+    for (const [k, v] of Object.entries(change)) {
+      if (v === null) delete kept[k];
+      else kept[k] = v;
+    }
+  };
+  // As the store's host has it: its changes one at a time, each reading the file as its turn comes; a read takes a
+  // moment, as the file is read from the disk.
+  let turn = Promise.resolve();
+  const inTurn = (fn: () => Promise<void>) => {
+    const done = turn.then(fn);
+    turn = done.catch(() => undefined);
+    return done;
+  };
+  const moment = () => new Promise<void>((resolveRead) => setImmediate(resolveRead));
   const store = {
-    servers: async () => ({ ...kept }),
-    changeServers: async (change: Record<string, string | null>) => {
-      changes.push(change);
-      for (const [k, v] of Object.entries(change)) {
-        if (v === null) delete kept[k];
-        else kept[k] = v;
-      }
+    servers: async () => {
+      await moment();
+      return { ...kept };
     },
+    changeServers: (change: Record<string, string | null>) => inTurn(async () => apply(change)),
+    changeServersBy: (fn: (servers: Record<string, string>) => Record<string, string | null>) => inTurn(async () => {
+      await moment();
+      apply(fn({ ...kept }));
+    }),
   };
   kept[KEY] = sealServer(key, { name: 'kuraa.mateo.lol', key: KEY, at: AT, newWorkspaces: true, paired: 1, role: 'owner' });
   const ada = { name: 'Ada', id: 'ee'.repeat(32), publicKey: Buffer.alloc(32), secretKey: Buffer.alloc(64, 1) } as unknown as Person;
@@ -92,5 +116,49 @@ describe('a server’s name, as it says it (0645)', () => {
     expect(sealed()).toMatchObject({ name: 'Mateo’s server', role: 'admin' });
     expect(changes.length).toBe(written);
     expect(answers).toEqual([]);
+  });
+});
+
+describe('your role on a server, as its refusal says it (1000 R5)', () => {
+  const refused = (message: string, code?: 'no-role' | 'not-owner'): AddAnswer => ({ t: 'refused', message, ...(code ? { code } : {}) });
+
+  it('is none where the server refuses for want of one, by its code, whatever its words', async () => {
+    const { servers, sealed } = await setUp();
+    // Its words put otherwise (a newer server's, or another apostrophe): the code says it.
+    answers.push(refused('you have no role here any more', 'no-role'));
+    expect(await servers.status(KEY)).toEqual({ name: 'kuraa.mateo.lol', reached: true, role: null });
+    expect(sealed()!.role).toBeUndefined();
+    // Asked again at once, not taken as reached a moment ago: it said you had no role.
+    answers.push(people({ you: 'admin' }));
+    expect(await servers.status(KEY)).toMatchObject({ reached: true, role: 'admin' });
+    expect(sealed()!.role).toBe('admin');
+  });
+
+  it('is kept where it refuses for another reason, though its words name the owner', async () => {
+    const { servers, sealed } = await setUp();
+    answers.push(refused('only the server’s owner may do that; not this server’s owner', 'not-owner'));
+    await expect(servers.settings(KEY)).rejects.toMatchObject({ status: 400 });
+    expect(sealed()!.role).toBe('owner');
+  });
+
+  it('is none from a server before the code, by its words', async () => {
+    const { servers, sealed } = await setUp();
+    answers.push(refused('you are not this server’s owner or an admin: pair it again'));
+    await expect(servers.people(KEY, { fresh: true })).rejects.toMatchObject({ status: 400 });
+    expect(sealed()!.role).toBeUndefined();
+  });
+});
+
+describe('a server’s entry, changed by two at once (1000 R5)', () => {
+  it('keeps each change: the hub’s hourly marks and what a page asks, made while the others are', async () => {
+    const { servers, sealed } = await setUp();
+    // The workspace handed to the server keeping your identity, those it gives you to keep, one joined, and new
+    // workspaces no longer going to it, all at once: each read before the others wrote, none written over.
+    await Promise.all([servers.markHanded(KEY, 'handed-1'), servers.setKept(KEY, ['kept-1']), servers.markJoined(KEY, 'joined-1'), servers.set(KEY, { newWorkspaces: false })]);
+    expect(sealed()).toMatchObject({ handed: ['handed-1'], kept: ['kept-1'], joined: ['joined-1'], newWorkspaces: false, role: 'owner' });
+    // And your role there as it says, while another workspace is handed to it.
+    answers.push(people({ you: 'admin' }));
+    await Promise.all([servers.status(KEY), servers.markHanded(KEY, 'handed-2')]);
+    expect(sealed()).toMatchObject({ handed: ['handed-1', 'handed-2'], role: 'admin', kept: ['kept-1'], joined: ['joined-1'] });
   });
 });

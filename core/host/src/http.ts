@@ -27,10 +27,11 @@ import { MERGE_AUTHOR } from './merging.js';
 import { VERSION_OF_TRAILER, partsSaid } from './messages.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
-import { personChanged, personGate, settingsKeyAnew, type PersonGate } from './person-acts.js';
+import { personChanged, settingsKeyAnew } from './person-acts.js';
+import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
-import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readBody, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type Route as RouteOf } from './http-core.js';
-import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type CompanionFile, type ComponentsInfo, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
+import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type CompanionFile, type ComponentsInfo, type CoreRoute, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { pageStartLine } from './startTimeline.js';
@@ -97,8 +98,8 @@ export interface HostServed {
 
 /** The host as its routes have it: its ports, what acts for its person (PersonHere), and what they alone reach. */
 type ServedHost = HostPorts & PersonHere & HostServed;
-/** A route of the host's own, answering through ServedHost unless it says otherwise; your identity's behind their gate. */
-type Route<H = ServedHost> = RouteOf<H, PersonGate>;
+/** A route of the host's own, answering through ServedHost unless it says otherwise, behind the gate it names (host-gates.ts). */
+type Route<H = ServedHost> = RouteOf<H, HostGate>;
 
 /**
  * What this host runs, for the page: as the runner describes it, and where code cannot run here (off, or where it runs
@@ -166,8 +167,13 @@ function route<H>(method: Route['method'], path: Route['path'], a: Pick<Route, '
   return typeof a === 'function' ? { method, path, handle: a } : { method, path, ...a, handle: b! };
 }
 
-/** A core route served from its definition (0831 R10e), answering through ServedHost; `o`, the most its body may be. */
-const served = servedBy<ServedHost, PersonGate>();
+/** A core route served from its definition (0831 R10e), answering through ServedHost; `o`, its gate and the most its body may be. */
+const served = servedBy<ServedHost, HostGate>();
+
+/** A route of a workspace shared with other devices, behind `shared` (1000 R2): its handler given the workspace's peers. */
+function sharedServed<D extends CoreRoute>(def: D, handle: (c: Served<ServedHost, D>, peers: Peers) => Promise<CoreAnswer<D>>): Route {
+  return served(def, { gate: 'shared' }, (c) => handle(c, sharedPeers(c.host)));
+}
 
 /** Whether a workspace path is a file that is there (itself, not a link to one) and of a kind this host opens. */
 async function isDocument(host: ServedHost, path: string): Promise<boolean> {
@@ -177,10 +183,6 @@ async function isDocument(host: ServedHost, path: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function requireRunning(host: ServedHost, hint = ''): void {
-  if (!host.runner.enabled) throw new HttpError(403, `Running code is turned off on this host.${hint}`);
 }
 
 const workspaceRoutes: Route[] = [
@@ -275,13 +277,11 @@ const workspaceRoutes: Route[] = [
 // Running chunks (see runner.ts): progress and outputs reach clients as room
 // messages. Packages for an engine (R): declared per workspace, stored once per host.
 const runRoutes: Route[] = [
-  served(RUNS.packages, async ({ host, query }) => {
-    requireRunning(host);
+  served(RUNS.packages, { gate: 'running' }, async ({ host, query }) => {
     return { packages: await host.runner.listPackages(query(z.object({ engine: given('engine') })).engine) };
   }),
 
-  ...(['install', 'remove'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
-    requireRunning(host);
+  ...(['install', 'remove'] as const).map((op) => served(RUNS[op], { gate: 'running' }, async ({ host, body: read }) => {
     // Packages by `refs` (or `names`, as older clients say), each a name or reference under 200 characters; others passed over.
     const ref = z.string().min(1).max(199);
     const b = await read(body({ engine: given('engine'), refs: z.array(z.unknown()).optional().catch(undefined), names: opaque, by: opaque }));
@@ -323,10 +323,9 @@ const runRoutes: Route[] = [
     throw new HttpError(host.runner.enabled && engine ? 503 : 403, [here, there.why].filter(Boolean).join(' '));
   }),
 
-  ...(['interrupt', 'restart', 'clear'] as const).map((op) => served(RUNS[op], async ({ host, body: read }) => {
-    // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code. And
-    // an interrupt reaches the devices this one asked to run code for the document (0368), code running here or not.
-    if (op === 'restart') requireRunning(host, ' Whoever runs the host can turn it on.');
+  // Clearing outputs runs nothing: those another device published can be cleared on a device that runs no code. And an
+  // interrupt reaches the devices this one asked to run code for the document (0368), code running here or not.
+  ...(['interrupt', 'restart', 'clear'] as const).map((op) => served(RUNS[op], op === 'restart' ? { gate: 'running' } : {}, async ({ host, body: read }) => {
     const b = await read(body({ path: given('path'), chunk: ChunkRefIn }));
     const path = host.relPath(b.path);
     if (op === 'interrupt') {
@@ -703,12 +702,11 @@ const peerRoutes: Route[] = [
     return { enabled: true as const, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] };
   }),
 
-  served(PEERS.links, async ({ host }) => {
-    if (!host.options.invites) throw new HttpError(403, 'Making invitations from the app is turned off on this host');
+  served(PEERS.links, { gate: 'invites' }, async ({ host }) => {
     return { links: host.peers ? await host.peers.links() : [] };
   }),
 
-  served(PEERS.createLink, async ({ host, req, body: read }) => {
+  served(PEERS.createLink, { gate: 'invites' }, async ({ host, req, body: read }) => {
     const lasts = { error: 'A link lasts some hours (up to a year), or has no expiry (null)' };
     const b = await read(body({
       hours: z.union([z.null(), z.coerce.number(lasts).gt(0, lasts).lte(24 * 366, lasts)], lasts),
@@ -734,7 +732,7 @@ const peerRoutes: Route[] = [
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
   }),
 
-  served(PEERS.revokeLink, async ({ host, params }) => {
+  served(PEERS.revokeLink, { gate: 'invites' }, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await peers.revokeLink(params.id);
     return { ok: true };
@@ -744,7 +742,7 @@ const peerRoutes: Route[] = [
   // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
   // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
   // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
-  served(PEERS.removeDevice, async ({ host, body: read, params }) => {
+  served(PEERS.removeDevice, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { secret, closeLinks } = await read(body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
     let revoked: boolean;
@@ -773,35 +771,35 @@ const peerRoutes: Route[] = [
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
     return allowed(() => peers.claimPlan());
   }),
-  served(PEERS.fork, async ({ host, req }) => {
-    const body = await readBody(req);
-    await allowed(() => host.fork({ reclaims: body.reclaims === true, offer: body.offer !== false }));
+  served(PEERS.fork, async ({ host, body: read }) => {
+    const b = await read(body({ reclaims: z.boolean().catch(false), offer: z.boolean().catch(true) }));
+    await allowed(() => host.fork({ reclaims: b.reclaims, offer: b.offer }));
     return { ok: true };
   }),
 
   // A server taken out (0099): the owner's; it keeps its copy. Invited back by a new link, unless ?for-good=1 (its key
   // lost or stolen), after which that key never comes in again.
-  served(PEERS.removeServer, async ({ host, params, q }) => {
+  served(PEERS.removeServer, { gate: 'invites' }, async ({ host, params, q }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.removeServer(params.key, { forGood: q.get('for-good') === '1' }));
     return peers.people();
   }),
 
   // The workspace's people (0066): an admin makes someone an admin or a member, or takes them out (with their devices).
-  served(PEERS.setRole, async ({ host, body: read, params }) => {
+  served(PEERS.setRole, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { role } = await read(body({ role: z.enum(['admin', 'member'], { error: 'A person is an admin or a member' }) }));
     await allowed(() => peers.setRole(params.id, role));
     return peers.people();
   }),
   // Who can change the workspace as a whole (0508): everyone in it, or the people chosen; and whether one person may.
-  served(PEERS.changers, async ({ host, body: read }) => {
+  served(PEERS.changers, { gate: 'invites' }, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const { to } = await read(body({ to: z.enum(['everyone', 'chosen'], { error: 'Everyone, or the people chosen' }) }));
     await allowed(() => peers.setChangers(to));
     return peers.people();
   }),
-  served(PEERS.changes, async ({ host, body: read, params }) => {
+  served(PEERS.changes, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { may } = await read(body({ may: z.boolean({ error: 'Whether they may change it' }) }));
     await allowed(() => peers.setChanges(params.id, may));
@@ -809,26 +807,26 @@ const peerRoutes: Route[] = [
   }),
   // The owner gives their role to someone in the workspace (0070), staying an admin: their identity's own act (0979),
   // asked with them there, or approved on the page of the server keeping it (the request's grant).
-  served(PEERS.owner, async ({ host, req, params }) => {
+  served(PEERS.owner, { gate: 'invites' }, async ({ host, req, params }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.makeOwner(params.id, req.headers));
     return peers.people();
   }),
   // Someone who lost their identity recognised in a new one already in (0686): the new one takes their place.
-  served(PEERS.continues, async ({ host, body: read, params }) => {
+  served(PEERS.continues, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { lost } = await read(body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
     const { spacesLeft } = await allowed(() => peers.recognise(lost, params.id));
     return { ...(await peers.people()), spacesLeft };
   }),
   // What People proposes (0702, H5): spaces carried over to someone's new identity, places given back, as you chose.
-  served(PEERS.proposals, async ({ host }) => {
+  served(PEERS.proposals, { gate: 'invites' }, async ({ host }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.acceptProposals());
     return peers.people();
   }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
-  served(PEERS.removePerson, async ({ host, body: read, params }) => {
+  served(PEERS.removePerson, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     const { closeLinks } = await read(body({ closeLinks: z.boolean().optional() }));
     // A workspace the server keeping your identity gives you to keep (0698): not left from here while it keeps it.
@@ -851,16 +849,12 @@ const peerRoutes: Route[] = [
     return { may: host.peers ? await host.peers.mayMake(folder) : true };
   }),
   // A file's or folder's permissions (0069): who may change it, who reads it (a folder's: what is made in it).
-  served(ACCESS.permissions, async ({ host, query }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
+  sharedServed(ACCESS.permissions, async ({ host, query }, peers) => {
     const raw = query(RulePathIn).path;
     const path = raw === '' || raw === '/' ? '' : raw.endsWith('/') ? `${host.relPath(raw.slice(0, -1))}/` : host.relPath(raw);
     return peers.permissions(path);
   }),
-  served(ACCESS.setPermissions, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Permissions are for a workspace shared with other devices');
+  sharedServed(ACCESS.setPermissions, async ({ host, body: read }, peers) => {
     // Who may change it and who reads it: each a list, null for everyone, or left as it is if not said.
     const list = whom('Name people, groups or admins').nullable().optional();
     const b = await read(body({ path: rulePath, write: list, read: list }));
@@ -871,9 +865,7 @@ const peerRoutes: Route[] = [
     return peers.permissions(path);
   }),
   // Who reads a file (0066): everyone in the workspace (null), or an audience; it moves to that audience's space.
-  served(ACCESS.audience, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
+  sharedServed(ACCESS.audience, async ({ host, body: read }, peers) => {
     const b = await read(body({ path: given('path'), audience: whom('An audience is a list of people, groups or admins, or null for everyone').nullable() }));
     const path = host.relPath(b.path);
     const audience = b.audience;
@@ -881,68 +873,48 @@ const peerRoutes: Route[] = [
     return peers.access(path);
   }),
   // A reader's yes to whom a file's audience now names (0073, step 2b), where someone who did not read it added them.
-  served(ACCESS.agree, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
+  sharedServed(ACCESS.agree, async ({ host, body: read }, peers) => {
     const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.agreeToReaders(path));
     return peers.access(path);
   }),
   // A reader's no to whom a file's audience proposes (0073, step 5): the audience agreed to said again.
-  served(ACCESS.decline, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
+  sharedServed(ACCESS.decline, async ({ host, body: read }, peers) => {
     const path = host.relPath((await read(body({ path: given('path') }))).path);
     await allowed(() => peers.declineReaders(path));
     return peers.access(path);
   }),
   // Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's word.
-  served(ACCESS.ownerReads, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+  sharedServed(ACCESS.ownerReads, async ({ body: read }, peers) => {
     const { on } = await read(body({ on: z.boolean() }));
     await allowed(() => peers.ownerReads(on));
     return { ownerReads: on };
   }),
   // Seal… (0914): a workspace founded unsealed by its owner's choice, sealed by their word, for good.
-  served(ACCESS.seal, async ({ host }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+  sharedServed(ACCESS.seal, async (_c, peers) => {
     await allowed(() => peers.sealOnRefs());
     return { sealed: true as const };
   }),
   // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
-  served(ACCESS.sealedRefs, async ({ host }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+  sharedServed(ACCESS.sealedRefs, async (_c, peers) => {
     await allowed(() => peers.switchSealedRefs());
     return { sealedRefs: true as const };
   }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
-  served(ACCESS.publications, async ({ host, query }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
-    return peers.publications(host.relPath(query(PathIn).path));
-  }),
-  served(ACCESS.publish, async ({ host, body: read }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+  sharedServed(ACCESS.publications, async ({ host, query }, peers) => peers.publications(host.relPath(query(PathIn).path))),
+  sharedServed(ACCESS.publish, async ({ host, body: read }, peers) => {
     const b = await read(body({ path: given('path'), update: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }).optional() }));
     const path = host.relPath(b.path);
     return allowed(() => peers.publish(path, b.update));
   }),
-  served(ACCESS.unpublish, async ({ host, query }) => {
-    const peers = host.peers;
-    if (!peers) throw new HttpError(400, 'Pages are published from a workspace shared through a server');
+  sharedServed(ACCESS.unpublish, async ({ host, query }, peers) => {
     const { path, id } = query(z.object({ path: z.string({ error: 'Say which file' }), id: z.string().regex(/^[0-9a-f]{32}$/, { error: 'Not a page published' }) }));
     return allowed(() => peers.unpublish(host.relPath(path), id));
   }),
   // What the workspace is made of, counted (0744): its owner's and admins', who can do something about what it shows;
   // anyone's where it has no policy yet (everyone has the same say) or does not sync.
-  served(ACCESS.health, async ({ host }) => {
+  served(ACCESS.health, { gate: 'admin' }, async ({ host }) => {
     const peers = host.peers;
-    const people = peers ? await peers.people() : null;
-    if (people?.founded && !people.admin) throw new HttpError(403, 'A workspace’s health is for its owner and admins');
     const id = peers?.node.identity;
     return workspaceHealth({
       dir: host.dir,
@@ -954,25 +926,25 @@ const peerRoutes: Route[] = [
   }),
   served(ACCESS.rules, async ({ host }) => (host.peers ? await host.peers.rules() : { admin: false, rules: [], groups: [], permissions: [], clashes: [] })),
   // A clash's losing change made again, on purpose, after both (0078): an admin's (as the change needs).
-  served(ACCESS.redo, async ({ host, params }) => {
+  served(ACCESS.redo, { gate: 'invites' }, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.redo(params.op));
     return peers.rules();
   }),
   // A change that had no effect, no longer said in Health on this device (0937): its line dismissed, nothing else.
-  served(ACCESS.dismissClash, async ({ host, params }) => {
+  served(ACCESS.dismissClash, { gate: 'invites' }, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await peers.dismissClash(params.op);
     return peers.rules();
   }),
-  served(ACCESS.setRule, async ({ host, body: read }) => {
+  served(ACCESS.setRule, { gate: 'invites' }, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const rule = 'A rule has a path and whom it names';
     const { path, by } = await read(body({ path: z.string({ error: rule }), by: whom(rule) }));
     await allowed(() => peers.setRule(path, by));
     return peers.rules();
   }),
-  served(ACCESS.group, async ({ host, body: read, params }) => {
+  served(ACCESS.group, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();
     // An admin or a member of the group; anything else, out of it.
     const { who, role } = await read(body({ who: given('who'), role: z.enum(['admin', 'member']).nullable().catch(null) }));
@@ -980,7 +952,7 @@ const peerRoutes: Route[] = [
     return peers.rules();
   }),
 
-  served(PEERS.rename, async ({ host, body: read }) => {
+  served(PEERS.rename, { gate: 'invites' }, async ({ host, body: read }) => {
     const peers = await host.peersForInvites();
     const { name } = await read(body({ name: given('name') }));
     try {
@@ -1114,7 +1086,8 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...accountRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
+/** The host's table (1000 R2: its gates listed in its test, host-gates.test.ts). */
+export const HOST_ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...accountRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** What an open path of a host's is given: the request, and what it serves files from. */
 export interface HostAsked extends OpenAsked {
@@ -1202,7 +1175,7 @@ export function createRequestHandler(host: ServedHost) {
       return true;
     }
     // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
-    return dispatch(ROUTES, { host, req, res, url, q: url.searchParams }, { log, check: personGate, none: `No route: ${req.method} ${path}`, slow: true });
+    return dispatch(HOST_ROUTES, { host, req, res, url, q: url.searchParams }, { log, check: hostGate, none: `No route: ${req.method} ${path}`, slow: true });
   }
 }
 

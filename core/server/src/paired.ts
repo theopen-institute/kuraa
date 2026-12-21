@@ -134,6 +134,7 @@ const IDENTITY_ONLY = 'this needs your identity key: do it on the device that ha
 const NOT_HERE = 'this server does not do that yet: update it';
 /** How soon a restart asked for begins: its answer given time to reach the app first. */
 const RESTART_AFTER_MS = 1000;
+/** You have no role here: said by its code too (1000 R5, `no-role`), which the app reads, these words being for people. */
 const NO_ROLE = 'you are not this server’s owner or an admin: pair it again';
 const NO_ONE = 'No one with a role here has that id';
 
@@ -304,7 +305,7 @@ export class Paired {
     if (r.t === 'device-key' || r.t === 'device') return this.device(r, me, role);
     if (r.t === 'device-vault' || r.t === 'device-open') return this.openDevice(r, me);
     if (r.t !== 'add' && r.t !== 'keep-settings') return this.answerAs(r, me, role);
-    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
+    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', code: 'no-role', message: NO_ROLE };
     // Your settings' store to carry, sealed (0830): by a link for a server to it, as a workspace is handed over, and kept
     // as yours once joined.
     let settings: string | null = null;
@@ -316,7 +317,7 @@ export class Paired {
       settings = l.workspace.id;
     }
     const as = role ?? (await this.byAccount(r.link.trim(), me));
-    if (!as) return { t: 'refused', message: NO_ROLE };
+    if (!as) return { t: 'refused', code: 'no-role', message: NO_ROLE };
     if (typeof as === 'object') return { t: 'refused', message: as.refused };
     // Kept for a person with an account (0697): within what it keeps for each (0699), and remembered as theirs.
     const forPeople = as === 'account' ? this.o.forPeople?.() : null;
@@ -439,7 +440,7 @@ export class Paired {
       }
       return { t: 'claimed', role: got };
     }
-    if (!role) return { t: 'refused', message: NO_ROLE };
+    if (!role) return { t: 'refused', code: 'no-role', message: NO_ROLE };
     if (r.t === 'people') {
       const reports = await this.o.reportsAt?.().catch(() => null);
       const newer = this.o.releases?.newer();

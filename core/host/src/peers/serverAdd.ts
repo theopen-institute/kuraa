@@ -353,9 +353,10 @@ type Answered =
 
 /**
  * Why a server refused, where it says by a code as well as in words (1000 R5): read by the code, the words for people.
- * A component's request (1001 §3): `not-owner`, `no-role` (not its owner or an admin), `no-account` (none here), who
- * may ask it; `no-such-request` (no component on answers it); `bad-request` (its body is not as the request says);
- * `failed` (the component's answer threw, or is not as it says). A server before these says none.
+ * `no-role`: you are not its owner or an admin, of any request that needs either (your role there is read by it:
+ * yourServers.ts). A component's request (1001 §3): `not-owner`, `no-role`, `no-account` (none here), who may ask it;
+ * `no-such-request` (no component on answers it); `bad-request` (its body is not as the request says); `failed` (the
+ * component's answer threw, or is not as it says). A server before these says none.
  */
 export type RefusalCode = 'not-owner' | 'no-role' | 'no-account' | 'no-such-request' | 'bad-request' | 'failed';
 

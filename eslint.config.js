@@ -167,8 +167,9 @@ const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
   try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }
 });
 // The core (0418): what may read the component kits without being a component. The editor's contract (0417 §1, 0418
-// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e).
-const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'editor', 'core-routes'];
+// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e),
+// and the server, which makes a server's components' parts (1001).
+const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'editor', 'core-routes', 'server'];
 // Components (0426, every one sealed): every package with a component's manifest that has code (a host or a page half),
 // read from the packages themselves, so that a new one is kept to the rules below from its first commit and no list is
 // edited for it.

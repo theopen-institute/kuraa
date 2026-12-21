@@ -36,7 +36,8 @@ export const OFFERED: { readonly [point: string]: PointVersion } = CORE_POINTS.o
  * manifest; its host part under `kuraa.host`, its page part under `kuraa.page`).
  */
 export const BRINGS = {
-  features: { points: ['kuraa.host', 'kuraa.page'], half: 'either', label: 'features' },
+  // A server's (1001): its host part under `kuraa.server` alone.
+  features: { points: ['kuraa.host', 'kuraa.page', 'kuraa.server'], half: 'either', label: 'features' },
   // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
@@ -55,9 +56,10 @@ export type Runtime = (typeof RUNTIMES)[number];
  * document seen and changed with every component's state in it), read the export styles of the person's other workspaces
  * on this computer (0471, step 4: `otherWorkspaces`), read and change the person's workspaces on this device (0629:
  * `kuraa.workspaces`), tell the person something, and reach the network (a feature's
- * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
+ * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials'); a server's part, answer
+ * its web side with no one signed in, and its people's computers (1001: `server.web`, `server.requests`).
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network', 'server.web', 'server.requests'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
@@ -73,8 +75,8 @@ const acknowledged = z
   .refine((a) => acknowledgmentProblem(a) === null, { error: (iss) => acknowledgmentProblem(iss.input) ?? ACKNOWLEDGES });
 const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
 const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on where nothing says otherwise (a workspace, you or this device, by its "scope")';
-/** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device. */
-export const SCOPES = ['workspace', 'person', 'device'] as const satisfies readonly FeatureScope[];
+/** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device, a server (1001). */
+export const SCOPES = ['workspace', 'person', 'device', 'server'] as const satisfies readonly FeatureScope[];
 const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
 const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
 const LISTED_WITH = 'its "listedWith" is the id of the feature it is listed with: lower-case letters, digits and dashes, as an id is';
@@ -118,7 +120,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0592): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
+        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0592): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device), "server" (1001: it runs in a server’s own process, beside its hub, and nowhere else: switched by whoever runs the server; its host half has a part for the server alone, and requires "kuraa.server"). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
       category: z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()
@@ -238,7 +240,9 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   }
   // A feature's host part is written for kuraa.host, its page part for kuraa.page (0417 §3, §4), each required where it is.
   if (v.brings?.features?.length) {
-    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${points.offered['kuraa.host']}" })`;
+    // A server's host part is written for kuraa.server (1001).
+    const hostPoint = v.scope === 'server' ? 'kuraa.server' : 'kuraa.host';
+    if (v.host !== undefined && !asked.has(hostPoint)) return `its host part brings features but it does not require "${hostPoint}" ("requires": { "${hostPoint}": "${points.offered[hostPoint]}" })`;
     // A page part beside a host part, bringing block renderers, may be those alone (DAGitty's: 0475): the feature its host
     // part's. One that gives a page part too (definePage) requires kuraa.page, else the page does not use it (featureHost).
     const renderersAlone = v.host !== undefined && !!v.brings?.blocks?.length;
@@ -288,9 +292,16 @@ export function scopeOf(said: FeatureScope | undefined, half: Partial<HostFeatur
  * feature has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a
  * renderer) and what it rests on, as data; what it does for the person is on the page of the device it is on. A
  * person's may have a part for the open workspace (what it reads of it, its routes) and one for the person, but no room
- * and no companions: what everyone in a workspace shares is the workspace's, there for all of them or for none.
+ * and no companions: what everyone in a workspace shares is the workspace's, there for all of them or for none. A
+ * server's (1001) has its part for the server alone, which no other scope's has.
  */
 export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): string | null {
+  // A server's (1001): its part for the server and what it rests on alone; and a part for the server is a server's alone.
+  if (scope === 'server') {
+    const more = Object.keys(f).filter((k) => !['id', 'server', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);
+    return more.length ? `: a server's feature ("scope": "server") runs in the server's own process alone, and has no host part but its part for the server ("server") and what it rests on ("acknowledges"), not ${more.map((k) => `"${k}"`).join(', ')}.` : null;
+  }
+  if (f.server !== undefined) return `: it has a part for a server ("server"), which a server's feature alone has ("scope": "server"), not a ${scope}'s.`;
   if (scope === 'workspace') return null;
   if (scope === 'device') {
     const more = Object.keys(f).filter((k) => !['id', 'contributes', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);

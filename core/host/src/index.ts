@@ -14,7 +14,13 @@ export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows }
 export { runProviders, type RunProviders } from './run-providers.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** What this host serves of the core's points: the kits' newest versions, older majors and translations (0434 §2, §4). */
-export { CORE_POINTS } from './manifest-schema.js';
+export { CORE_POINTS, manifestSchema, scopeOf, scopeProblem } from './manifest-schema.js';
+// What a server's parts are opened, kept and reached by (1001), as every part is: core/server's serverParts.ts.
+export { featureProblem } from './feature-shape.js';
+export { closePart, openPart, partLife, PartClosed, type PartLife } from './part-lifetime.js';
+export { checkedFetch } from './network.js';
+export { serveTyped } from './feature-routes.js';
+export { sendFeatureFile } from './http-core.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
@@ -74,7 +80,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, RefusalCode, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
 /** The meeting point (0806, step 2): a server waiting there for its people, a device finding them (loaded only when called). */
 export function meetingPoint() {

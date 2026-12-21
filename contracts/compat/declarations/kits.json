@@ -7,6 +7,9 @@
     "points": {
       "kuraa.host": "6.6",
       "kuraa.host.person": "1.0",
+      "kuraa.server": "1.0",
+      "server.web": "1.0",
+      "server.requests": "1.0",
       "kuraa.host.credentials": "1.2",
       "kuraa.host.downloads": "1.2",
       "kuraa.linked-documents": "1.0",

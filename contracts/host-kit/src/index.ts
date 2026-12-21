@@ -7,11 +7,13 @@
 // host gives each only to a feature whose manifest names it.
 //
 // A file for each point (0792 R7): `kuraa.host` (host.ts), `kuraa.host.person` (person.ts), `.credentials`,
-// `.downloads`, the notices, the core's points on the host (core-points.ts), the kinds of backup (backups.ts) and the
-// core's services (services.ts); this entry gives them all.
+// `.downloads`, the notices, the core's points on the host (core-points.ts), the kinds of backup (backups.ts), the
+// core's services (services.ts) and a feature's part for a server (`kuraa.server`, server.ts: 1001); this entry gives
+// them all.
 export * from '@kuraa-writer/feature-kit';
 export * from './host.js';
 export * from './person.js';
+export * from './server.js';
 export * from './credentials.js';
 export * from './downloads.js';
 export * from './notices.js';

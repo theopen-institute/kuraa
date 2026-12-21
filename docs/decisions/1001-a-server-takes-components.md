@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: components
 changes: [1000]
 ---
@@ -7,7 +7,7 @@ changes: [1000]
 
 > Settles [1000](1000-what-the-review-of-21-december-found.md)'s third question, and is built with its items.
 
-**Status: decided** (nothing built yet). The review of 21 December found that nothing of a server's can be a component,
+**Status: in progress** (steps 1–3 built, r1221-server-parts). The review of 21 December found that nothing of a server's can be a component,
 Kuraa's own or another's: what its web side answers with no session is a fixed table (`core/server/src/web.ts`,
 `opens`), what it answers a person's computer over the pairing channel a fixed list of kinds (`Paired.answerAs`,
 `AddRequest`), and what it runs beside its hub is made by hand in `core/server/src/index.ts`. The owner (2026-12-21):
@@ -58,11 +58,17 @@ Every kind of component is meant to be addable from elsewhere (0196); a server i
 ## Steps
 
 1. The server part, its context and scope: host-kit (a minor), the manifest's schema, loading in `core/server`, on and
-   off in the server's settings; a fixture component that only logs.
+   off in the server's settings; a fixture component that only logs. *Built (r1221-server-parts): `kuraa.server` 1.0,
+   `"scope": "server"`, core/server's `serverParts.ts`; on and off in its `settings.json` (`components`), else the
+   manifest's `onByDefault`, not yet from the app nor `kuraa server`.*
 2. `server.web`: the point, the table made from the core's own and the contributions, pacing and bounds in the core;
-   the fixture answers a route.
+   the fixture answers a route. *Built (r1221-server-parts): `ServerPart.routes`, `serverRoute`, `serverWeb.ts`; each
+   component's tries counted apart by its pace; a body read whole or given as it comes (`stream`); nothing else under
+   `/c/` answered.*
 3. `server.requests`: the point, the one kind on the wire, who-may-ask checked before the part; the fixture answers a
-   request for an admin and is refused for anyone else.
+   request for an admin and is refused for anyone else. *Built (r1221-server-parts): `ServerPart.requests`,
+   `serverRequest`, `{ t: 'component', … }` answered `{ t: 'component', body }`, refusals by their code (`RefusalCode`);
+   a server before it answers the kind as a request it does not take.*
 4. Options: the schema, kept and set; the flags read as options.
 5. `server-reports` out of `core/server/src/reports.ts` and its route, with its carry.
 6. `server-push` out of `core/server/src/push.ts` and its route, with its carry.

@@ -309,7 +309,11 @@ export type AddRequest =
   // Your server device opened by a device of yours, not a browser (0073, step 4b): its key as sealed to the asking
   // device's box key; then given back opened, for the server device to start with, for a while.
   | { t: 'device-vault'; as?: AsIdentity }
-  | { t: 'device-open'; vault: string; as?: AsIdentity };
+  | { t: 'device-open'; vault: string; as?: AsIdentity }
+  // A request one of the server's own components answers (1001 §3: `server.requests`), by its feature's id and the
+  // request's kind: who may ask checked by the server before the component hears of it. One kind for every component's,
+  // so a component adds none here. A server before it refuses it as a request it does not take.
+  | { t: 'component'; feature: string; kind: string; body?: unknown; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
@@ -343,12 +347,22 @@ type Answered =
   | { t: 'device'; link: string; expires: number }
   | { t: 'device-vault'; vault: string | null }
   | { t: 'device-open'; until: number }
+  /** A component's answer (1001 §3), as it gave it. */
+  | { t: 'component'; body: unknown }
   | { t: 'done' };
 
-/** The server's answer: its name beside it (0645), or a refusal. */
-export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
+/**
+ * Why a server refused, where it says by a code as well as in words (1000 R5): read by the code, the words for people.
+ * A component's request (1001 §3): `not-owner`, `no-role` (not its owner or an admin), `no-account` (none here), who
+ * may ask it; `no-such-request` (no component on answers it); `bad-request` (its body is not as the request says);
+ * `failed` (the component's answer threw, or is not as it says). A server before these says none.
+ */
+export type RefusalCode = 'not-owner' | 'no-role' | 'no-account' | 'no-such-request' | 'bad-request' | 'failed';
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'updated', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'device-vault', 'device-open', 'done']);
+/** The server's answer: its name beside it (0645), or a refusal, by its code where it gives one. */
+export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string; code?: RefusalCode };
+
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'updated', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'device-vault', 'device-open', 'component', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -472,6 +486,8 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), xwing: z.unknown().optional(), as }),
   z.object({ t: z.literal('device-vault'), as }),
   z.object({ t: z.literal('device-open'), vault: z.string().regex(/^[0-9a-f]{64}$/), as }),
+  // 1001 §3: the body is the component's to check, by the schema its request declares (the server's serverParts.ts).
+  z.object({ t: z.literal('component'), feature: z.string().regex(/^[a-z0-9][a-z0-9.-]{0,99}$/), kind: z.string().regex(/^[a-z][a-z0-9-]{0,62}$/), body: z.unknown().optional(), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */
@@ -555,9 +571,9 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
   };
 }
 
-/** Why asking a server failed: not reached, or it refused (its words). */
+/** Why asking a server failed: not reached, or it refused (its words, and its code where it gives one: 1000 R5). */
 export class ServerAskError extends Error {
-  constructor(message: string, readonly reason: 'unreached' | 'refused') {
+  constructor(message: string, readonly reason: 'unreached' | 'refused', readonly code?: RefusalCode) {
     super(message);
   }
 }
@@ -608,7 +624,7 @@ export async function askServer(at: string, request: AddRequest, o: AskOptions):
           const why = byDevice && a.message === UNCHECKED
             ? 'this device’s word for your identity could not be checked: do this on the device keeping your identity'
             : a.message;
-          done(new ServerAskError(`${who} refused: ${why}`, 'refused'));
+          done(new ServerAskError(`${who} refused: ${why}`, 'refused', typeof a.code === 'string' ? a.code : undefined));
         }
         else done(new ServerAskError(`${who} gave an answer this app does not read: update it`, 'refused'));
       }, () => done(new ServerAskError(`${who} closed the connection without answering: update it`, 'unreached')));

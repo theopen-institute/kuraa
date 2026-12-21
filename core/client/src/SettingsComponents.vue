@@ -271,13 +271,15 @@ function toggleEditor(id: string, on: boolean) {
 
 // ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
-type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope; category: FeatureCategory | null; listedWith: string | null };
+// A server's (1001) runs in its server's own process alone, switched by whoever runs it: never one of these tabs'.
+type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: Exclude<FeatureScope, 'server'>; category: FeatureCategory | null; listedWith: string | null };
+const notServers = <T extends { scope?: FeatureScope }>(x: T): x is T & { scope?: Exclude<FeatureScope, 'server'> } => x.scope !== 'server';
 const featureRows = computed<FeatureRow[]>(() => {
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
-  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
-  const rows: FeatureRow[] = props.features.map(row);
+  const row = (x: FeatureStatus & { scope?: Exclude<FeatureScope, 'server'> }): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
+  const rows: FeatureRow[] = props.features.filter(notServers).map(row);
   // The features for you and for this device, with no workspace open too (0417 §10).
-  for (const x of props.scopedFeatures ?? []) if (!rows.some((r) => r.id === x.id)) rows.push(row(x));
+  for (const x of (props.scopedFeatures ?? []).filter(notServers)) if (!rows.some((r) => r.id === x.id)) rows.push(row(x));
   // With no workspace open, its owner still sees every feature the host has.
   for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
   return rows;
@@ -398,7 +400,7 @@ function groupsOf(entries: Entries): { id: Group; entries: Entries; n: number }[
 // besides (Document formats, yours; the downloads no component gives, the host's).
 type Tab = 'you' | 'workspace' | 'device';
 const TABS: Tab[] = ['you', 'workspace', 'device'];
-const SCOPE_OF: Record<Tab, FeatureScope> = { you: 'person', workspace: 'workspace', device: 'device' };
+const SCOPE_OF: Record<Tab, FeatureRow['scope']> = { you: 'person', workspace: 'workspace', device: 'device' };
 const tabOf = (x: FeatureRow): Tab => (x.scope === 'person' ? 'you' : x.scope);
 const tab = ref<Tab>('you');
 const rowsOf = (t: Tab) => featureRows.value.filter((x) => x.scope === SCOPE_OF[t]);

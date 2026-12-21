@@ -15,7 +15,8 @@ import type { Person } from '../peers/person.js';
  * Where a carry applies:
  * - `device`: on the device as it starts, for each person whose Kuraa starts there (their hub), before their
  *   workspaces open;
- * - `workspace`: in each workspace as it opens, its host started, those added or opened later too (a server's as well);
+ * - `workspace`: in each workspace as it opens, its host started, those added or opened later too (a server's as well,
+ *   and the notes app's as its peer layer starts);
  * - `settings`: in your settings' store, as it opens where this process keeps it, and again as it changes (another
  *   computer of yours may have written it as an older version does);
  * - `holder`: in the next act on the device holding your identity, while its key is held for the act (identityKey), so

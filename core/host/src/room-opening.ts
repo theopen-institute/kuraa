@@ -112,6 +112,12 @@ export class RoomOpening {
       return existing;
     }
     const prep = await this.prepareRecord(path, branch, draft);
+    // One opened apart from the queue while this read the file (openApart, 1000 A16): that one, never a second over it.
+    const opened = this.port.rooms().get(prep.key);
+    if (opened) {
+      this.keepRecord(opened);
+      return opened;
+    }
     const rec = this.installRecord(prep);
     if (rec.needsOutsideCheck) await this.port.applyOutside(turn, rec, prep.text);
     else this.noteCommitted(rec, prep.text);

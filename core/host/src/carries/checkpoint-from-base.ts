@@ -43,7 +43,13 @@ export const baseToCheckpoint = {
     const { store, order } = await left(host.git);
     const read = await readOrder(order);
     // On the owner's device: what the base settled, placed as it was. Elsewhere, or where the base settled nothing, nothing to carry.
-    if (read && host.peers && (await host.peers.node.checkpointing.fromBase(read))) log(`the base's order carried into the first checkpoint: ${read.settled} settled as it was`);
+    if (read) {
+      // Not syncing now, or closed meanwhile: whether it is the owner's device, to write the checkpoint, cannot be told
+      // now. The base and its order kept, so the carry is still needed, and carries the next time (1000 A2).
+      const came = host.peers ? await host.peers.node.checkpointing.fromBase(read) : 'not now';
+      if (came === 'not now') return;
+      if (came === 'written') log(`the base's order carried into the first checkpoint: ${read.settled} settled as it was`);
+    }
     await rm(store, { recursive: true, force: true });
     await rm(order, { force: true });
   },

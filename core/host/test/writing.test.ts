@@ -3,7 +3,7 @@
 // document, and who made a commit and when.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
@@ -67,6 +67,20 @@ describe('writing: images and files', () => {
     expect((await call('/api/raw?path=missing.png')).status).toBe(404);
     expect((await call('/api/raw?path=chapters')).status).toBe(404);
     expect((await fetch(`${running.url}/api/raw?path=plot.png`)).status).toBe(401);
+  });
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('answers for a file it cannot read, and goes on (1000 B3)', async () => {
+    // Not this user's to read: before, the stream's error was heard by nothing, which stops a server.
+    writeFileSync(join(dir, 'locked.txt'), 'not yours\n');
+    chmodSync(join(dir, 'locked.txt'), 0o000);
+    try {
+      const res = await call('/api/raw?path=locked.txt');
+      expect(res.status).toBe(500);
+      expect(await res.text()).not.toContain('not yours');
+      expect((await call('/api/raw?path=refs.bib')).status).toBe(200);
+    } finally {
+      chmodSync(join(dir, 'locked.txt'), 0o644);
+    }
   });
 
   it('never follows a symbolic link', async () => {

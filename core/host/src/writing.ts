@@ -471,6 +471,13 @@ export const writingRoutes: Route[] = [
     const { abs, rel } = workspaceFile(host, String(q.get('path') ?? ''));
     const ext = /\.([A-Za-z0-9]+)$/.exec(rel)?.[1]?.toLowerCase() ?? '';
     const type = TYPES[ext];
+    // Opened before anything is said (1000 B3): a file that cannot be read (gone since the look, not this user's to read,
+    // a disk's error) is answered, never an error nothing listens for, which stops a server; one failing as it is sent
+    // ends its answer.
+    const file = createReadStream(abs);
+    await new Promise<void>((resolve, reject) => file.once('open', () => resolve()).once('error', reject)).catch((e: NodeJS.ErrnoException) => {
+      throw e.code === 'ENOENT' || e.code === 'ENOTDIR' ? new HttpError(404, 'No such file') : new HttpError(500, 'The file could not be read');
+    });
     res.writeHead(200, {
       'content-type': type ?? 'application/octet-stream',
       'x-content-type-options': 'nosniff',
@@ -479,7 +486,7 @@ export const writingRoutes: Route[] = [
       'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
       ...(type ? {} : { 'content-disposition': 'attachment' }),
     });
-    createReadStream(abs).pipe(res);
+    file.on('error', () => res.destroy()).pipe(res);
     return SENT;
   }),
   served(WRITING.image, { body: { max: MAX_IMAGE_BYTES } }, async (c) => {

@@ -228,7 +228,9 @@ export class Saving {
     if (st.branch !== rec.branch && !rec.dirty && !rec.uncommitted && !rec.companions.size) return null;
     // Companions written from the room's state go into the same commit (0082).
     const companions = [...rec.companions];
-    const people = [...rec.contributors.values()];
+    // Who is credited with it, as it is taken (1000 A16): one whose first edit comes while it is made is the next's.
+    const taken = [...rec.contributors];
+    const people = taken.map(([, u]) => u);
     // A named version names its document, so History finds it where its commit is empty (0922).
     const extra = message === undefined ? [AUTOSAVE_TRAILER] : [`${VERSION_OF_TRAILER}: ${oneLine(rec.path)}`];
     // A named version is a commit of its own, even where the autosave took every edit before it (0922): History shows
@@ -306,7 +308,7 @@ export class Saving {
       if (rec.session) this.host.peerRooms?.committed(rec.room);
       return null;
     }
-    rec.contributors.clear();
+    for (const [k] of taken) rec.contributors.delete(k);
     // The text written last, as the room was then: what the commit holds (0246, said with it to the others).
     const committedAt = rec.commitMade(committed, st.branch === rec.branch);
     this.port.broadcast(rec, { type: 'committed', at: committedAt, commit: committed, message: text });

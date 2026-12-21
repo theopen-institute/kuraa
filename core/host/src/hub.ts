@@ -43,6 +43,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
+import { LET_GO_MS } from './base/paces.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { startLine } from './startTimeline.js';
@@ -146,12 +147,9 @@ export async function shared(dir: string): Promise<boolean> {
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
 export const OWNER_OFF = 'Settings, folders and your identity key are not available while this host is open to the network. Start it without --host to use them.';
 
-/** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
-/** How long letting go of the devices is waited for as the app goes away, once everything is saved (Hub.suspend). */
-export const LET_GO_MS = 4000;
-
 /** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
+/** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
 export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its settings and folders are for whoever runs it.';
 
 export { slugOf } from './hub-folders.js';

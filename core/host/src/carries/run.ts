@@ -1,8 +1,9 @@
 // The carries run where each applies (0754): a runner per scope, called by the hub as the device starts and as each
-// workspace opens, by your settings' keeper as they open and change, and in each act on your identity's holder while its
-// key is held (person.ts, whileIdentityHeld). Each carry of the scope asked whether it is needed here, from the state;
-// carried where it is, then asked again: still needed, it could not carry. What was carried, and what could not be, said
-// in the place's log, and kept for the place in this process (since Kuraa started), for a workspace's Health (0744).
+// workspace opens (and by the notes app's host as its one workspace's peer layer starts: notes-host.ts), by your settings'
+// keeper as they open and change, and in each act on your identity's holder while its key is held (person.ts,
+// whileIdentityHeld). Each carry of the scope asked whether it is needed here, from the state; carried where it is, then
+// asked again: still needed, it could not carry. What was carried, and what could not be, said in the place's log, and
+// kept for the place in this process (since Kuraa started), for a workspace's Health (0744).
 import type { AnyCarry, Contexts, Scope } from './carry.js';
 import { CARRIES } from './index.js';
 

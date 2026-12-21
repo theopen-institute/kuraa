@@ -58,11 +58,11 @@ copy.
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
   are dropped.** With it: `carries/checkpoint-from-base.ts:47-53` removes the base and its order where `fromBase`
   answered false because the node was closed (the carry is not awaited): removed only on "written" or "surely nothing
-  to write".
+  to write". *Done (r1221-notes-host).*
 - **A3. A document deleted in the file browser while open, or kept warm, has no owner.** `outside.ts:163-175` returns
   as no commit took it; `outside-files.ts:235` passes it over as held; the pages are not told; typing writes the file
   again (`saving.ts:87-94`), else the deletion waits uncommitted for the host's next start. The room told gone and
-  closed, the path handed to the outside look.
+  closed, the path handed to the outside look. *Done (r1221-host-rooms).*
 - **A4. A file list asked on the change feed's word can be one from before the change.** `hostApi.ts:177-193` shares a
   GET still on its way; `workspaceTree.ts:65-70` asks so, and the host lists the files before its slow part
   (`http.ts:343-374`). The same for peers and backups read on a feed topic. A reading asked because something changed
@@ -107,7 +107,7 @@ copy.
   mode from the caller's side, not the kept one. `peers/transfer.ts:476` retries a thin pack on a link that may be
   closed (`link.ts:1104`'s `!`). `bringing.ts:492-512` and `sealedRefs.ts:747-792` keep the link they began with.
   `downloads.ts:116,245-248`: `fetch()` resolves during a removal. A non-UTF-8 name in a tree is rewritten as U+FFFD
-  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer.
+  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer. *Done in part (r1221-host-rooms): the contributors, `ensureRecord` and a merge's mode; the rest left.*
 
 ### 1b. Servers, hubs and the shells
 
@@ -118,7 +118,7 @@ copy.
 - **B2. `kuraa update` by hand twice, auto-update off and no restart, removes the version that is running.** `prune`
   (`apps/kuraa/src/selfupdate.ts:160-176`) keeps the command's own version, not the running server's.
 - **B3. A raw file is streamed with no error listener** (`writing.ts:482`, the two other streams have one): a file that
-  cannot be opened is an uncaught exception, which stops a server.
+  cannot be opened is an uncaught exception, which stops a server. *Done (r1221-host-rooms).*
 - **B4. The server's stop limits disagree**: it exits 60 s after a stop begins (`cli.ts:325-328`), each server device
   has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
   start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
@@ -126,7 +126,7 @@ copy.
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
-  The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1.
+  The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
 - **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
   every listing and commit: on Linux, a server.
 - **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then

@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400, outsideCommitMs: 200 };
@@ -214,5 +216,49 @@ describe('files changed outside the app (0373)', () => {
     await until(() => committed(dir).includes('beside.txt'), 15_000, 'the other file committed');
     // Only the file made outside: notes.md, whose room is open, is its room's to commit.
     expect(git(dir, 'diff', '--name-only', before, 'HEAD')).toBe('beside.txt');
+  });
+
+  // 1000 A3: deleted in the file browser while its room was open, or kept warm, no commit taking it: before, nobody
+  // committed the deletion, and the room went on as if the file were there.
+  const ALICE = { name: 'Alice Ng', email: 'alice@example.org', color: '#d33' };
+  const connect = async (h: RunningHost, path: string): Promise<HeadlessClient> => {
+    const { room } = (await (await fetch(`${h.url}/api/rooms?path=${encodeURIComponent(path)}`, { headers: { authorization: `Bearer ${h.token}` } })).json()) as { room: string };
+    const c = connectHeadless({ url: h.url.replace(/^http/, 'ws') + '/collab', room, token: h.token, user: ALICE, schema: pandocMarkdown.schema });
+    await c.ready;
+    return c;
+  };
+
+  it('closes a room whose file is deleted outside the app while it is open, telling its people, and commits the deletion (1000 A3)', async () => {
+    const dir = repo();
+    const h = await start(dir);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    const c = await connect(h, 'notes.md');
+    try {
+      unlinkSync(join(dir, 'notes.md'));
+      await until(() => c.messages.some((m) => m.type === 'gone'), 15_000, 'the room told its file is gone');
+      expect((c.messages.find((m) => m.type === 'gone') as { to: string | null }).to).toBeNull();
+      await until(() => !committed(dir).includes('notes.md'), 15_000, 'the deletion committed');
+      expect(lastMessage(dir)).toBe('Delete notes.md');
+      // Not written again by the room.
+      await new Promise((r) => setTimeout(r, FAST.flushMs + FAST.idleCommitMs + 200));
+      expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    } finally {
+      c.destroy();
+    }
+  });
+
+  it('closes a room kept warm whose file is deleted outside the app, and commits the deletion (1000 A3)', async () => {
+    const dir = repo();
+    const h = await startHost({ dir, timings: { ...FAST, dropMs: 60_000 } });
+    running.push(h);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    // Opened, and left: kept warm a minute.
+    (await connect(h, 'notes.md')).destroy();
+    await new Promise((r) => setTimeout(r, 300));
+    unlinkSync(join(dir, 'notes.md'));
+    await until(() => !committed(dir).includes('notes.md'), 15_000, 'the deletion committed');
+    expect(lastMessage(dir)).toBe('Delete notes.md');
+    // Asked for again: no room, as there is no file.
+    expect((await fetch(`${h.url}/api/rooms?path=notes.md`, { headers: { authorization: `Bearer ${h.token}` } })).status).toBe(404);
   });
 });

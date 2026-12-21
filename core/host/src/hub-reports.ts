@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type LogApart, type Report, type ReportWhy } from './reports.js';
+import { failedJoins } from './peers/joinReport.js';
 import type { YouSettings } from './you.js';
 import type { HubWorkspace } from './hub-types.js';
 
@@ -143,11 +144,15 @@ export class HubReports {
   }
 
   private async make(why: ReportWhy, asked: ReportAsked): Promise<Report> {
+    const apart = (await this.p.apart?.()) ?? null;
     return makeReport(this.p.logs, {
       why, ...(asked.what ? { what: asked.what } : {}), console: asked.console ?? [],
       device: { name: await this.p.deviceName(), release: this.p.version(), platform: `${process.platform} ${process.arch}`, system: `${safe(osType)} ${safe(release)}` },
       workspaces: this.p.list().map((w) => ({ id: w.id, name: w.name })),
-    }, undefined, (await this.p.apart?.()) ?? null);
+      // The joins that failed here lately, each with what it tried (0996): the process's, so none where others use the
+      // device too (0998), whose they were not known.
+      ...(apart ? {} : { joins: failedJoins() }),
+    }, undefined, apart);
   }
 
   /** A report sent where your settings say (Send a report…): where, and the id it was kept by. */

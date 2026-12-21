@@ -13,6 +13,7 @@ import { type RecordParts } from '../src/peers/gossip.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import { repositoryAt } from '../src/repositoryAt.js';
+import { failedJoins } from '../src/peers/joinReport.js';
 import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, personFor, repo, start, testnet, until } from './peers-setup.js';
 
 describe('invite links', () => {
@@ -195,6 +196,29 @@ describe('invite links', () => {
     await own.message(hello);
     expect(own.said.map((m) => m.type)).toContain('welcome');
     expect(own.link.accepted).toBe(true);
+  });
+
+  it('a join that fails says in its log what it tried and how each ended, and keeps it for a report (0996)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
+    await a.host.peers!.revokeLink(decodeLink(link).id);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-late-'));
+    dirs.push(parent);
+    const said: string[] = [];
+    await expect(joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'late', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, log: (m) => said.push(m) })).rejects.toThrow('Could not join: the link was revoked');
+    const report = said.find((m) => m.startsWith('join report: '));
+    expect(report).toBeDefined();
+    const lines = report!.split('\n');
+    expect(lines[0]).toMatch(/^join report: failed: Could not join: the link was revoked, after \d+\.\d s$/);
+    // Ada's device reached, and what it said.
+    const ada = a.host.peers!.node.myKey.slice(0, 8);
+    expect(lines.some((l) => new RegExp(`^ +\\d+\\.\\d s {2}(DHT|local network|TCP) to .*${ada}…`).test(l))).toBe(true);
+    expect(lines.some((l) => new RegExp(`^ +\\d+\\.\\d s {2}${ada}… connected`).test(l))).toBe(true);
+    expect(lines.some((l) => / turned it away: .*revoked/.test(l))).toBe(true);
+    // How this computer stands on the network, last.
+    expect(lines.at(-1)).toMatch(/^ {2}This computer/);
+    expect(failedJoins().at(-1)).toBe(report);
   });
 
   it('stop working once revoked (on every device) or expired, whichever admin made them', async () => {

@@ -741,8 +741,8 @@ export class PeerNode {
   }
 
   /** A joining node's tries to reach a device, and what it saw of the network as lines for Details (nodeTransport.ts). */
-  joinSeen(): { tries: readonly Try[]; lines: string[] } {
-    return { tries: this.transport.tries, lines: this.transport.seenLines() };
+  joinSeen(): { tries: readonly Try[]; lines: string[]; here: string[] } {
+    return { tries: this.transport.tries, lines: this.transport.seenLines(), here: this.transport.hereLines() };
   }
 
   /**
@@ -985,6 +985,8 @@ export class PeerNode {
       key,
     });
     this.links.set(key, link);
+    // Joining: said in the join's report (0996), with the way it came.
+    this.o.report?.saw(`${key.slice(0, 8)}… connected${link.way ? ` (${link.way})` : ''}`);
     // One message at a time, in the order sent: a room message never overtakes the hello before it. A device sending
     // faster than they are taken waits (link.ts, serve).
     link.serve((m) => this.message(link, m), (e) => this.o.log(`peers: ${e.message}`));

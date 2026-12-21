@@ -29,7 +29,9 @@ what Ada's workspaces and settings said: their names, folders and devices.
 3. **Told apart by the workspaces' lists**, the device's people's, read as the report is made: a workspace the reporting
    person lists is theirs, even where another lists one by the same id. Settings tagged `your settings` alone are the
    device's first person's (before 0705 gave them a folder of their own), so theirs alone.
-4. **On a device with one person, nothing changes.** Nor does anything for the page's console, which is its person's.
+4. **The failed joins' reports** ([0996](0996-a-joins-wait-and-its-report.md)) are kept by the process, every hub's in it,
+   not by person: on a device others use too, a report holds none of them. Their lines in the log stay as above.
+5. **On a device with one person, nothing changes.** Nor does anything for the page's console, which is its person's.
 
 ## Why so
 
@@ -39,5 +41,5 @@ no one's work.
 
 ## Not decided
 
-- A workspace another person has let go of is no longer on their list, so its lines, still in the log, are no longer
-  told apart. Its id would need to be kept somewhere; not done while a device's people are its owner's colleagues.
+- A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are
+  not told apart. Its id would need to be kept somewhere; not done while a device's people are its owner's colleagues.

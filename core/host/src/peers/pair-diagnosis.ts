@@ -4,6 +4,7 @@
 // this computer stands on the network (its public address, its router, its addresses on the local network).
 import { networkInterfaces } from 'node:os';
 import type HyperDHT from 'hyperdht';
+import type { JoinReport } from './joinReport.js';
 
 /** HyperDHT's reasons a connection was not made, in plain words. */
 const SAID: Record<string, string> = {
@@ -35,7 +36,7 @@ const MAX_TRIES = 64;
  * `dht`, its connections watched: each try to reach an offer kept with why it failed, which Hyperswarm keeps to itself
  * (it only counts them). The same node, its every other use passed through.
  */
-export function watchedConnects(dht: HyperDHT, tries: Try[] = []): { dht: HyperDHT; tries: Try[] } {
+export function watchedConnects(dht: HyperDHT, tries: Try[] = [], report?: JoinReport): { dht: HyperDHT; tries: Try[] } {
   const watched = new Proxy(dht, {
     get(t, prop) {
       if (prop !== 'connect') return Reflect.get(t, prop) as unknown;
@@ -44,10 +45,19 @@ export function watchedConnects(dht: HyperDHT, tries: Try[] = []): { dht: HyperD
         const at: Try = { key: Buffer.isBuffer(publicKey) ? publicKey.toString('hex').slice(0, 8) : String(publicKey).slice(0, 8), why: null, opened: false };
         tries.push(at);
         if (tries.length > MAX_TRIES) tries.splice(0, tries.length - MAX_TRIES);
-        socket.on('open', () => (at.opened = true));
+        // A join's report (0996): the try, with the relay Hyperswarm gave it to fall back on, if any, and how it ended.
+        const relay = (opts as { relayThrough?: unknown } | undefined)?.relayThrough;
+        const ended = report?.tried('DHT', `${at.key}…${Buffer.isBuffer(relay) ? `, relay ${relay.toString('hex').slice(0, 8)}… at hand` : ''}`);
+        socket.on('open', () => {
+          at.opened = true;
+          const raw = (socket as unknown as { rawStream?: { remoteHost?: string; remotePort?: number } }).rawStream;
+          ended?.(true, raw?.remoteHost ? `at ${raw.remoteHost}:${raw.remotePort}` : '');
+        });
         socket.on('error', (e: Error & { code?: unknown }) => {
           at.why ??= typeof e.code === 'string' ? e.code : e.message || 'an error';
+          ended?.(false, whyOf(at.why));
         });
+        socket.on('close', () => ended?.(false, whyOf(at.why)));
         return socket;
       };
     },

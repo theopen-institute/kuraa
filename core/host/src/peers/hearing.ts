@@ -22,6 +22,22 @@ import type { SigningKey } from '../signer.js';
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
 const MAX_VERSIONS = 256;
 
+/** A bye's reason where this device is older than the other: said from the sender's side, as it goes. */
+const THEY_ARE_OLDER = 'the other device runs an older kuraa: update that one to sync';
+/** Where the sender is the older. */
+const I_AM_OLDER = 'this device runs an older kuraa: update it to sync';
+
+/**
+ * A bye's reason as the device that gets it says it: a bye says "this device" and "the other device" from its sender's
+ * side, and shown as it came, a device joining by a link told "the other device runs an older kuraa" sought the update
+ * on the device the link came from, not on itself. Any other reason is left as it came.
+ */
+export function byeHeardHere(reason: string): string {
+  if (reason === THEY_ARE_OLDER) return 'this device runs an older Kuraa: update it to sync';
+  if (reason === I_AM_OLDER) return 'the other device runs an older Kuraa: update that one to sync';
+  return reason;
+}
+
 /**
  * The most hellos taken from a device not let in yet (0225: a stranger's tens of thousands, each heard, in the moment
  * before its link closed): its first, the one with what shows it is in (prove), and what it says again as it learns
@@ -110,7 +126,7 @@ export class Hearing {
       const theirs = this.protocols.get(link);
       if (theirs === undefined || theirs >= minProtocolFor(policy.sealed, policy.sealedRefs, true) || this.turnedAway.has(link) || link.closed) continue;
       this.ctx.log(`peers: ${link.key.slice(0, 8)}… runs an older kuraa, which a workspace with sealed files does not sync with until it is updated`);
-      link.send({ type: 'bye', reason: 'the other device runs an older kuraa: update that one to sync' });
+      link.send({ type: 'bye', reason: THEY_ARE_OLDER });
       this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);
     }
@@ -192,7 +208,7 @@ export class Hearing {
       if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);
       if (known !== theirs) this.ctx.log(`peers: ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
       if (theirs > PROTOCOL && inWorkspace) heardNewerProtocol(theirs, this.ctx.ws().id);
-      link.send({ type: 'bye', reason: theirs > PROTOCOL ? 'this device runs an older kuraa: update it to sync' : 'the other device runs an older kuraa: update that one to sync' });
+      link.send({ type: 'bye', reason: theirs > PROTOCOL ? I_AM_OLDER : THEY_ARE_OLDER });
       this.turnedAway.add(link);
       setTimeout(() => link.close(), 100);
       return;

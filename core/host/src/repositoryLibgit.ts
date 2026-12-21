@@ -1282,6 +1282,9 @@ export class LibgitRepository implements Repository {
     } else {
       await this.worktreeRepo();
       repo = await this.lg.openRepository(this.dir);
+      // Let go of as this call ends: collected soon, as one let go of is (0864, 1000 B10), not left with what libgit2
+      // keeps for it (its pack indexes mapped) until a collection comes of itself.
+      collectSoon();
       index = this.lg.Index.inMemory();
       if (o.base) index.readTree(repo.getTree(o.base));
       repo.setIndex(index);

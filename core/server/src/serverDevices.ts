@@ -176,6 +176,8 @@ export class ServerDevices {
   private readonly starting = new Map<string, Promise<ServerDeviceProcess>>();
   /** Server devices' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
   private readonly stopping = new Map<string, Promise<void>>();
+  /** Those being removed: started by no request meanwhile, in a folder being deleted (1000 B10). */
+  private readonly removing = new Set<string>();
   /** Told when a server device's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the server device removed). */
   private readonly ended: ((id: string) => Promise<void>)[] = [];
   /** Told when a server device's process ended unasked (0795: it ran out of memory, say): the web side closes its WebSockets. */
@@ -686,6 +688,15 @@ export class ServerDevices {
 
   /** A server device, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
+    this.removing.add(id);
+    try {
+      await this.removeNow(id);
+    } finally {
+      this.removing.delete(id);
+    }
+  }
+
+  private async removeNow(id: string): Promise<void> {
     // Its copy deleted with its folder, not sealed first.
     await this.stop(id, { seal: false });
     this.fresh.delete(id);
@@ -1018,7 +1029,7 @@ export class ServerDevices {
    * that key is shown to be its own; this process keeps nothing of it once handed over.
    */
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
-    const e = this.get(id);
+    const e = this.removing.has(id) ? null : this.get(id);
     if (!e) throw new Error('No such server device');
     if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
     const dir = this.dir(id);

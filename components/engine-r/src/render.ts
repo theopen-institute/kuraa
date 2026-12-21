@@ -80,13 +80,14 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   const filters = [req.links && Object.keys(req.links).length ? linksLuaFilter(req.links) : null, drawings].filter((f): f is string => !!f);
   const links = filters.length ? filters.join('\n') : null;
   if (links) await writeFile(join(ctx.files, 'links.lua'), links);
-  // A document's comments, for Word (0216; this engine's since 0311): as pandoc's markup for Word's comments, in a copy
-  // of its text in scratch, never in the workspace; what it refers to found beside the document still.
+  // A document's comments, for Word (0216; this engine's since 0311; a book's, each in its document's part: 0999): as
+  // pandoc's markup for Word's comments, in a copy of its text in scratch, never in the workspace; what it refers to
+  // found beside the document still.
   let commented: Commented | null = null;
   let input = req.input;
   let resources = req.resources ?? [];
   if (req.comments?.length && req.format === 'docx') {
-    commented = withWordComments(await readFile(req.input, 'utf8'), req.comments);
+    commented = withWordComments(await readFile(req.input, 'utf8'), req.comments, req.parts);
     input = join(ctx.scratch, 'in', basename(req.input));
     await mkdir(dirname(input), { recursive: true });
     await writeFile(input, commented.text);
@@ -150,7 +151,7 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   if (exit.reason) return { ok: false, message: `The render was stopped. ${exit.reason}`, log: text };
   if (r?.ok === true && exit.code === 0) {
     const notes = Array.isArray(r.notes) ? r.notes.filter((n): n is string => typeof n === 'string') : [];
-    return { ok: true, output: `out/document.${req.format}`, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text, ...(commented ? { comments: { placed: commented.placed, atStart: commented.atStart } } : {}) };
+    return { ok: true, output: `out/document.${req.format}`, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text, ...(commented ? { comments: { placed: commented.placed, atStart: commented.atStart, ...(commented.leftOut !== undefined ? { leftOut: commented.leftOut } : {}) } } : {}) };
   }
   const why = typeof r?.message === 'string' && r.message.trim() ? r.message.trim() : `Rendering stopped unexpectedly (${exit.signal ?? `status ${exit.code}`}).`;
   return { ok: false, message: `The document could not be rendered: ${why}`, log: text };

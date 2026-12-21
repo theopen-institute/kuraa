@@ -7,7 +7,7 @@ import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
-import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
+import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type SentComment, type ShownText, type ShownType } from '@kuraa-writer/kernel';
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
@@ -2342,7 +2342,16 @@ export class Host implements HostPorts, HostServed {
         // A folder that is a link, or outside: nothing there is found.
       }
     }
-    return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}) };
+    // Its documents' comments, where asked for (0999: a Word book with comments): each document's, as the features in
+    // use give them, on its words in its own part of the book, which begins at its anchor.
+    let comments: { comments: SentComment[]; parts: string[] } | null = null;
+    if (book.comments && book.anchors) {
+      const anchors = Object.entries(book.anchors);
+      const people = (await this.peers?.node.identity.people().catch(() => null)) ?? [];
+      const got = await this.features.documentComments(anchors.map(([p]) => p), Object.fromEntries(people.map((p) => [p.key, p.name])));
+      comments = { comments: anchors.flatMap(([p, within]) => (got.get(p) ?? []).map((c) => ({ ...c, within }))), parts: anchors.map(([, a]) => a) };
+    }
+    return { text: book.text, resources: [...new Set(resources)], files, ...(book.anchors ? { anchors: book.anchors } : {}), ...(comments ?? {}) };
   }
 
   /** Whether an edit from another device (`via>origin`, or the device itself) was made on one of this host's person's devices. */

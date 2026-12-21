@@ -30,6 +30,7 @@
     },
     "uses": {
       "kuraa.format": "4.11",
+      "kuraa.document-comments": "1.0",
       "search.properties": "1.0",
       "devices.devices": "1.0",
       "kuraa.renders": "1.0",

@@ -4,6 +4,10 @@ area: research
 ---
 # 0216 · Comments exported to Word
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0999](0999-a-books-comments-in-word.md).
+<!-- /made -->
+
 **Status: built.** The Comments panel has **Export to Word with comments**. It renders the document
 as Word with the comments shown in the panel as Word's own comments, each on the words it is on, and
 saves it. [0082](0082-annotations.md) had left "comments in Word" for later.
@@ -75,7 +79,7 @@ nowhere. It is read now.
 
 ### Not yet
 
-- A compiled book's documents' comments, each on its document's words.
+- A compiled book's documents' comments, each on its document's words. *Done in [0999](0999-a-books-comments-in-word.md).*
 - Word's own threads (replies under the comment they answer), which pandoc does not write.
 - Resolved comments marked resolved; comments' dates.
 - An option in Export for it, beside the panel's button.

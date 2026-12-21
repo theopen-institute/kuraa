@@ -13,6 +13,11 @@
 // whoever wrote them, after it. A comment on the whole document, or one whose
 // passage is not in this version, is on the start of the text, saying so. A
 // highlight with nothing written is left out: a Word comment has words.
+//
+// In a book joined from several documents (0999), a comment that names where its
+// document begins (`within`) is found only in that document's part, from the line
+// with that identifier to the line with the next of `parts`: at the part's start
+// where it is on the whole document, and left out where its words are not there.
 import type { SentComment } from '@kuraa-writer/run-kit';
 import { findQuote, readable } from '@kuraa-writer/feature-kit/workspace';
 import { pandocIdentifier } from '@kuraa-writer/links/contract';
@@ -24,6 +29,19 @@ export interface Commented {
   placed: number;
   /** Comments at the start: on the whole document, or their words not found. */
   atStart: number;
+  /** In a book: comments left out, their words not in their document's part. */
+  leftOut?: number;
+}
+
+/** Where each of a book's documents is in the source, by its identifier: from its line to the next one's (0999). */
+function partsOf(source: string, ids: ReadonlySet<string>): Map<string, [number, number]> {
+  const starts: { id: string; at: number }[] = [];
+  for (const id of ids) {
+    const i = source.indexOf(`{#${id}}`);
+    if (i >= 0) starts.push({ id, at: source.lastIndexOf('\n', i - 1) + 1 });
+  }
+  starts.sort((a, b) => a.at - b.at);
+  return new Map(starts.map((x, i) => [x.id, [x.at, starts[i + 1]?.at ?? source.length]]));
 }
 
 /**
@@ -49,22 +67,23 @@ function guarded(source: string): { blocks: [number, number][]; inline: [number,
 }
 
 /** Where a passage is in the source, from its first character to after its last; null where it is not found. */
-function findPassage(source: string, read: { text: string; at: number[] }, q: NonNullable<SentComment['quote']>): [number, number] | null {
+function findPassage(source: string, read: { text: string; at: number[] }, q: NonNullable<SentComment['quote']>, [lo, hi]: [number, number] = [0, read.text.length]): [number, number] | null {
   const exact = readable(q.exact, false).text.trim();
   if (!exact) return null;
   const prefix = q.prefix ? readable(q.prefix, false).text : '';
   const suffix = q.suffix ? readable(q.suffix, false).text : '';
-  // Exactly, the occurrence its prefix and suffix agree with best; else approximately (the kernel's findQuote).
-  const best = findQuote(read.text, exact, { prefix, suffix });
+  // Exactly, the occurrence its prefix and suffix agree with best; else approximately (the kernel's findQuote). In
+  // what is read from `lo` to `hi` (a book's document's part, 0999).
+  const best = findQuote(read.text.slice(lo, hi), exact, { prefix, suffix });
   if (!best || best.end <= best.start) return null;
-  const from = read.at[best.start]!;
-  const last = read.at[best.end - 1]!;
+  const from = read.at[best.start + lo]!;
+  const last = read.at[best.end - 1 + lo]!;
   const to = last + ((source.codePointAt(last) ?? 0) > 0xffff ? 2 : 1);
   return [from, to];
 }
 
 /** A document's Markdown with its comments as Word's (see the top of this file). */
-export function withWordComments(source: string, comments: readonly SentComment[]): Commented {
+export function withWordComments(source: string, comments: readonly SentComment[], bookParts: readonly string[] = []): Commented {
   const read = readable(source);
   const { blocks, inline } = guarded(source);
   // The start of the text: where what reads first is (after the header), else the end of the header; not in a
@@ -83,9 +102,20 @@ export function withWordComments(source: string, comments: readonly SentComment[
   let id = 0;
   let placed = 0;
   let atStart = 0;
+  let leftOut = 0;
+  // A book's documents' parts (0999), where its comments name them: each to where the next document begins.
+  const book = comments.some((c) => c.within !== undefined);
+  const parts = book ? partsOf(source, new Set([...bookParts, ...comments.flatMap((c) => (c.within !== undefined ? [c.within] : []))])) : new Map<string, [number, number]>();
+  /** Where in what is read each part is, from its first character read to after its last. */
+  const first = (a: number) => {
+    const i = read.at.findIndex((x) => x >= a);
+    return i < 0 ? read.at.length : i;
+  };
+  const partsRead = new Map([...parts].map(([k, [a, b]]) => [k, [first(a), first(b)] as [number, number]]));
   for (const c of comments) {
     if (c.highlightOnly && !c.text.trim()) continue;
-    let range = c.quote ? findPassage(source, read, c.quote) : null;
+    const inPart = c.within !== undefined ? partsRead.get(c.within) : undefined;
+    let range = c.quote && (c.within === undefined || inPart) ? findPassage(source, read, c.quote, inPart) : null;
     if (range) {
       let [from, to] = range;
       // An escape's backslash stays with what it escapes.
@@ -99,8 +129,18 @@ export function withWordComments(source: string, comments: readonly SentComment[
       else range = [from, to];
     }
     const said = !c.quote ? 'On the document: ' : !range ? `On “${c.quote.exact.slice(0, 80)}${c.quote.exact.length > 80 ? '…' : ''}” (not found in this version): ` : '';
+    if (c.within !== undefined && !range) {
+      // In a book: on the whole document, at the start of its part (not in a heading, where there is more); else left out.
+      const reads = inPart ? read.at.slice(inPart[0], inPart[1]) : [];
+      const start = c.quote ? undefined : (reads.find((i) => !inHeading(i)) ?? reads[0]);
+      if (start === undefined) {
+        leftOut++;
+        continue;
+      }
+      range = [start, start];
+    }
     const [from, to] = range ?? [top, top];
-    if (range) placed++;
+    if (range && c.quote) placed++;
     else atStart++;
     // In a heading with no identifier of its own: the one its words make, written out after it.
     for (const pos of new Set([from, to])) {
@@ -130,5 +170,5 @@ export function withWordComments(source: string, comments: readonly SentComment[
     const m = marks.get(pos)!;
     text = `${text.slice(0, pos)}${m.ends.join('')}${m.starts.join('')}${m.after.join('')}${text.slice(pos)}`;
   }
-  return { text, placed, atStart };
+  return { text, placed, atStart, ...(book ? { leftOut } : {}) };
 }

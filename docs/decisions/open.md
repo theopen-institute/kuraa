@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-316 not decided and 468 left for later, in 376 records.
+316 not decided and 468 left for later, in 377 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -416,7 +416,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0216-comments-exported-to-word.md#not-yet)):
 
-- A compiled book's documents' comments, each on its document's words.
 - Word's own threads (replies under the comment they answer), which pandoc does not write.
 - Resolved comments marked resolved; comments' dates.
 - An option in Export for it, beside the panel's button.
@@ -681,6 +680,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0967-a-link-kept-by-the-computer-it-was-made-on.md#later)):
 
 - A comprehensive review of the `.kuraa-link` architecture, settling in one design what this record only closed.
+
+### [0999](0999-a-books-comments-in-word.md) A book's comments in Word
+
+*Later* ([Later](0999-a-books-comments-in-word.md#later)):
+
+- A book's comments by one person only (Only yours).
 
 ## The window
 

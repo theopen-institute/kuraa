@@ -1,7 +1,8 @@
 // The core's own points on the host (0417 §5, 0418 §2): `kuraa.compile-folder`, `.new-document`, `.send-back`,
-// `.moved-in`, `.draft-text`, `.render-links`, `.outside-links`, `.folder-text` and `.commit-line`, what the core asks
-// of the features in use, each a contribution point of its own, and what each is given and gives.
-import type { ResolvedLinks } from '@kuraa-writer/kernel';
+// `.moved-in`, `.draft-text`, `.render-links`, `.document-comments` (0999), `.outside-links`, `.folder-text` and
+// `.commit-line`, what the core asks of the features in use, each a contribution point of its own, and what each is
+// given and gives.
+import type { ResolvedLinks, SentComment } from '@kuraa-writer/kernel';
 import { contributionPoint, type Json, type Person } from '@kuraa-writer/feature-kit';
 
 /**
@@ -20,6 +21,13 @@ export interface CompiledFolder {
    * heading of its own) is not linked to.
    */
   anchors?: { [path: string]: string };
+  /**
+   * Its documents' comments asked for (0999: a Word book with comments): the core puts each document's in, as the
+   * features in use give them (`DOCUMENT_COMMENTS`), each on its words in that document's part of the book (by its
+   * anchor), where what renders it puts comments into the format.
+   * @since kuraa.compile-folder 1.1
+   */
+  comments?: boolean;
 }
 
 /** What a render is of, for links in it to be resolved (0182). */
@@ -120,6 +128,19 @@ export interface RenderLinks {
 }
 /** `kuraa.render-links` 1.x, a contribution point: links of its own in what is rendered, resolved (0182; the slot, `renderLinks`). */
 export const RENDER_LINKS = contributionPoint<RenderLinks>('kuraa.render-links', 1);
+
+/**
+ * A document's comments as they are sent out with it (0999, after 0216: a book's documents' comments, in its Word
+ * render), everyone's this device holds: each comment or highlight with something written, on its passage or the
+ * whole document, with its replies, by whose own file it is in, by the name the workspace knows them by (`names`, by
+ * identity ID; else the name written in it). By document, for the documents asked for; none for one with none. Asked
+ * of every feature in use, in turn: what each gives is put in.
+ */
+export interface DocumentComments {
+  comments(paths: readonly string[], names: { readonly [person: string]: string }): Promise<{ [path: string]: SentComment[] }>;
+}
+/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999). */
+export const DOCUMENT_COMMENTS = contributionPoint<DocumentComments>('kuraa.document-comments', 1);
 
 /**
  * `kuraa.outside-links` 1.x, a contribution point: its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above

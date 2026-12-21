@@ -21,6 +21,10 @@ import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';
 import { DeviceDownloads, Downloads } from '../src/downloads.js';
 import { PANDOC, withCode } from './code-features.js';
+import { standardManifests } from '@kuraa-writer/own-components';
+import { annotationsFeature } from '@kuraa-writer/annotations';
+import { commentsFeature } from '@kuraa-writer/comments';
+import { compileFeature } from '@kuraa-writer/compile';
 
 const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');
@@ -189,6 +193,44 @@ describe('rendering documents', () => {
   });
 });
 
+describe.skipIf(!pandocWasm())('a book exported to Word with its documents’ comments (0999)', () => {
+  it('each document’s comments on its words in its own part; left out where its words are not there', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'T');
+    git(dir, 'config', 'user.email', 't@example.org');
+    mkdirSync(join(dir, 'novel/a.md.annotations'), { recursive: true });
+    mkdirSync(join(dir, 'novel/b.md.annotations'), { recursive: true });
+    writeFileSync(join(dir, 'novel/a.md'), '---\ntitle: Arrival\n---\n\nThe sea came in at dawn.\n');
+    writeFileSync(join(dir, 'novel/b.md'), '---\ntitle: Departure\n---\n\nThe sea went out at dawn.\n');
+    const page = (items: object[]) => JSON.stringify({ '@context': 'http://www.w3.org/ns/anno.jsonld', id: 'x', type: 'AnnotationPage', items });
+    const comment = (id: string, name: string, text: string, exact: string, prefix: string) => ({
+      id: `urn:uuid:${id}`, type: 'Annotation', motivation: 'commenting', created: '2026-12-01T00:00:00Z', creator: { type: 'Person', name }, body: { type: 'TextualBody', value: text }, target: { source: '../x.md', selector: [{ type: 'TextQuoteSelector', exact, prefix, suffix: '.' }] },
+    });
+    writeFileSync(join(dir, `novel/a.md.annotations/@${'a'.repeat(64)}.jsonld`), page([comment('1', 'Ada', 'Which dawn?', 'at dawn', 'came in '), comment('2', 'Ada', 'Not here.', 'went out', 'sea ')]));
+    writeFileSync(join(dir, `novel/b.md.annotations/@${'b'.repeat(64)}.jsonld`), page([comment('3', 'Ben', 'Again?', 'at dawn', 'went out ')]));
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    running = await startHost({ dir, port: 0, run: { engines: [] }, ...withCode([PANDOC], { features: [annotationsFeature, commentsFeature, compileFeature], manifests: standardManifests }), timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 } });
+    const asked = await api('/api/renders', { method: 'POST', body: JSON.stringify({ path: 'novel/', format: 'docx', compile: { comments: true }, by: ADA }) });
+    expect(asked.status).toBe(202);
+    let state: RenderState | undefined;
+    for (let i = 0; i < 500 && state?.state !== 'done' && state?.state !== 'failed'; i++) {
+      await new Promise((r) => setTimeout(r, 20));
+      state = ((await (await api(`/api/renders?path=${encodeURIComponent('novel/')}`)).json()) as RenderInfo).renders.find((r) => r.format === 'docx');
+    }
+    expect(state).toMatchObject({ state: 'done', message: expect.stringContaining('With 2 comments. 1 comment left out: its words are not in the book.') });
+    const zip = unzipSync(new Uint8Array(await (await api(`/api/renders/file?path=${encodeURIComponent('novel/')}&format=docx`)).arrayBuffer()));
+    const comments = strFromU8(zip['word/comments.xml']!);
+    expect([...comments.matchAll(/w:author="([^"]*)"/g)].map((m) => m[1])).toEqual(['Ada', 'Ben']);
+    const text = [...strFromU8(zip['word/document.xml']!).matchAll(/<w:t[^>]*>([^<]*)<\/w:t>|<w:comment(Range(?:Start|End)) w:id="(\d+)"/g)]
+      .map((m) => (m[1] !== undefined ? m[1] : `[${m[2] === 'RangeStart' ? '' : '/'}${m[3]}]`)).join('');
+    expect(text).toContain('The sea came in [0]at dawn[/0].');
+    expect(text).toContain('The sea went out [1]at dawn[/1].');
+    expect(text.indexOf('Arrival')).toBeLessThan(text.indexOf('Departure'));
+  });
+});
+
 describe.skipIf(!pandocWasm())('rendering Markdown with no environment (0107)', () => {
   it('renders Markdown with running code off, reading the workspace only as the host lets it; leaves R Markdown to where code runs', async () => {
     await host({ engines: [] }, { pandoc: true });
@@ -276,14 +318,14 @@ describe('renders at once', () => {
   });
 
   /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
-  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments'] } = {}): Renders {
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments']; compile?: ConstructorParameters<typeof Renders>[0]['compile'] } = {}): Renders {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
     for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
     const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}) };
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
       root: dir, stateDir: join(dir, '.state'), runner, downloads: new Downloads(() => undefined, new DeviceDownloads()), flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
-      compile: async () => 'no', read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
+      compile: o.compile ?? (async () => 'no'), read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
     });
     closing.push(renders);
     return renders;
@@ -356,6 +398,32 @@ describe('renders at once', () => {
     const html = await (await renders.render('a.md', 'html', null, undefined, comments)).done;
     expect(asked[1]!.comments).toBeUndefined();
     expect(html.message).toBe('Rendered.');
+  });
+
+  it('a book’s documents’ comments, where its compile asked for them: given with where each document begins; what was left out said (0999)', async () => {
+    const asked: RenderRequest[] = [];
+    const comments = [
+      { quote: { exact: 'tide' }, by: 'Ed', text: 'Which?', replies: [], within: 'kuraa-document-1' },
+      { quote: null, by: 'Ana', text: 'Good.', replies: [], within: 'kuraa-document-2' },
+    ];
+    let given: typeof comments | [] = comments;
+    const renders = setup(async (ctx, req) => {
+      asked.push(req);
+      const r = await made(ctx);
+      return req.comments ? { ...r, comments: { placed: 1, atStart: 1, leftOut: 1 } } : r;
+    }, {
+      takesComments: ['docx'],
+      compile: async () => ({ text: '# A {#kuraa-document-1}\n\nThe tide.\n\n# B {#kuraa-document-2}\n\nOut.\n', resources: [], comments: given, parts: ['kuraa-document-1', 'kuraa-document-2'] }),
+    });
+    const docx = await (await renders.render('book/', 'docx', null, {})).done;
+    expect(asked[0]!.comments).toEqual(comments);
+    expect(asked[0]!.parts).toEqual(['kuraa-document-1', 'kuraa-document-2']);
+    expect(docx.message).toBe('Rendered. With 2 comments (1 on a whole document, at its start). 1 comment left out: its words are not in the book.');
+    // Asked for, and none there: said.
+    given = [];
+    const none = await (await renders.render('book/', 'docx', null, {})).done;
+    expect(asked[1]!.comments).toBeUndefined();
+    expect(none.message).toBe('Rendered. No comments to put in.');
   });
 
   it('in documents that need no environment are so many on a host; the rest wait their turn, saying so (0107)', async () => {

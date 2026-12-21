@@ -67,6 +67,33 @@ interface Reference {
 declare const WORKSPACE_BIBLIOGRAPHY = ".kuraa/references.json";
 
 /**
+ * A comment sent out of Kuraa with the passage it is on (as an annotation names it; null: on the whole document), by
+ * whom, its text and its replies: drawn into a PDF sent to a device (0181, step 4) or put into a render (0216).
+ */
+interface SentComment {
+    quote: {
+        exact: string;
+        prefix?: string;
+        suffix?: string;
+    } | null;
+    by: string;
+    text: string;
+    /** A highlight kept, with nothing written: only its passage highlighted, no box. */
+    highlightOnly?: boolean;
+    replies: {
+        by: string;
+        text: string;
+    }[];
+    /**
+     * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
+     * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
+     * (RenderRequest.parts). One
+     * on the whole document is at the start of that part; one whose words are not found there is left out (0999).
+     * @since kuraa.run.renderers 1.2
+     */
+    within?: string;
+}
+/**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
  * them, both together where it is on no words.
  */
@@ -2032,6 +2059,13 @@ interface CompiledFolder {
     anchors?: {
         [path: string]: string;
     };
+    /**
+     * Its documents' comments asked for (0999: a Word book with comments): the core puts each document's in, as the
+     * features in use give them (`DOCUMENT_COMMENTS`), each on its words in that document's part of the book (by its
+     * anchor), where what renders it puts comments into the format.
+     * @since kuraa.compile-folder 1.1
+     */
+    comments?: boolean;
 }
 /** What a render is of, for links in it to be resolved (0182). */
 interface RenderOf {
@@ -2132,6 +2166,22 @@ interface RenderLinks {
 }
 /** `kuraa.render-links` 1.x, a contribution point: links of its own in what is rendered, resolved (0182; the slot, `renderLinks`). */
 declare const RENDER_LINKS: _kuraa_writer_feature_kit.ContributionPoint<RenderLinks>;
+/**
+ * A document's comments as they are sent out with it (0999, after 0216: a book's documents' comments, in its Word
+ * render), everyone's this device holds: each comment or highlight with something written, on its passage or the
+ * whole document, with its replies, by whose own file it is in, by the name the workspace knows them by (`names`, by
+ * identity ID; else the name written in it). By document, for the documents asked for; none for one with none. Asked
+ * of every feature in use, in turn: what each gives is put in.
+ */
+interface DocumentComments {
+    comments(paths: readonly string[], names: {
+        readonly [person: string]: string;
+    }): Promise<{
+        [path: string]: SentComment[];
+    }>;
+}
+/** `kuraa.document-comments` 1.x, a contribution point: documents' comments, for a book's render (0999). */
+declare const DOCUMENT_COMMENTS: _kuraa_writer_feature_kit.ContributionPoint<DocumentComments>;
 /**
  * `kuraa.outside-links` 1.x, a contribution point: its documents linked to something outside the workspace (0191: a note in a reference library), for the banner above
  * a linked document (`OutsideLinks`). Asked of every feature in use.
@@ -2532,12 +2582,13 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.rendered': "1.0";
     readonly 'kuraa.document-types': "1.0";
     readonly 'kuraa.workspaces': "1.0";
-    readonly 'kuraa.compile-folder': "1.0";
+    readonly 'kuraa.compile-folder': "1.1";
     readonly 'kuraa.new-document': "1.0";
     readonly 'kuraa.send-back': "1.0";
     readonly 'kuraa.moved-in': "1.0";
     readonly 'kuraa.draft-text': "1.0";
     readonly 'kuraa.render-links': "1.0";
+    readonly 'kuraa.document-comments': "1.0";
     readonly 'kuraa.outside-links': "1.0";
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
@@ -2558,5 +2609,5 @@ declare const SERVED: Readonly<{
 /** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

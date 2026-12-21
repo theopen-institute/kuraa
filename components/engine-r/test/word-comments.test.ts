@@ -63,6 +63,20 @@ describe('comments put into the Markdown, as Word’s', () => {
     expect(r.text).toBe('The [See \\`\\<w\\:r\\>\\<w\\:t\\>X\\<\\/w\\:t\\>\\<\\/w\\:r\\>\\`\\{\\=openxml\\} \\!\\[i\\]\\(http\\:\\/\\/e.x\\/i.png\\) \\*now\\*]{.comment-start id="0" author="Ed\\"} x"}quay[]{.comment-end id="0"}.\n');
   });
 
+  it('in a book, each in its own document’s part; on a whole document at its part’s start; the rest left out (0999)', () => {
+    const book = '# Arrival {#kuraa-document-1}\n\nThe sea came in at dawn.\n\n# Departure {#kuraa-document-2}\n\nThe sea went out at dawn.\n';
+    const within = (w: string, x: ReturnType<typeof c>) => ({ ...x, within: w });
+    const r = withWordComments(book, [
+      within('kuraa-document-2', c('at dawn', 'Again?')),
+      within('kuraa-document-2', c(null, 'Too short.', 'Ana')),
+      within('kuraa-document-1', c('went out', 'Not here.')),
+      within('kuraa-document-3', c('The sea', 'Left out.')),
+    ], ['kuraa-document-1', 'kuraa-document-2']);
+    expect(r.text).toBe('# Arrival {#kuraa-document-1}\n\nThe sea came in at dawn.\n\n# Departure {#kuraa-document-2}\n\n'
+      + '[On the document\\: Too short.]{.comment-start id="1" author="Ana"}[]{.comment-end id="1"}The sea went out [Again\\?]{.comment-start id="0" author="Ed"}at dawn[]{.comment-end id="0"}.\n');
+    expect(r).toEqual(expect.objectContaining({ placed: 1, atStart: 1, leftOut: 2 }));
+  });
+
   it('keeps an escape with what it escapes', () => {
     expect(withWordComments('A \\*starred\\* word.\n', [c('*starred*', 'Odd.')]).text).toBe('A [Odd.]{.comment-start id="0" author="Ed"}\\*starred\\*[]{.comment-end id="0"} word.\n');
   });

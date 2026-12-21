@@ -118,6 +118,8 @@ const referenceDoc = ref('');
 const cover = ref('');
 /** The book's export style (0471): '' the workspace's default, `none`, or a style's id. */
 const style = ref('');
+/** A Word book with its documents' comments (0999): asked each time, not kept for the folder. */
+const withComments = ref(false);
 /** Whether the documents directly in the folder compiled have their titles as headings. */
 const topTitles = computed(() => (folder.value === null ? true : settingsOf(folder.value)?.titles ?? true));
 /**
@@ -307,6 +309,7 @@ async function compile() {
       ...(style.value ? { style: style.value } : {}),
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
+      ...(format.value === 'docx' && withComments.value ? { comments: true } : {}),
     };
     const compiled = format.value;
     state.value = await ctx.service(KURAA_RENDERS).render(p, compiled, request as unknown as Json);
@@ -396,6 +399,10 @@ onBeforeUnmount(() => {
               <option value="">{{ choices.templates.length || referenceDoc ? S.none : S.noTemplates }}</option>
               <option v-for="t in withKept(choices.templates, referenceDoc)" :key="t" :value="t">{{ t }}</option>
             </select>
+          </label>
+          <label v-if="format === 'docx'" class="compile-check" :title="S.commentsTitle">
+            <input v-model="withComments" type="checkbox" :disabled="busy" data-testid="compile-comments" />
+            {{ S.comments }}
           </label>
           <label v-if="format === 'epub'" class="compile-field">
             <span>{{ S.cover }}</span>

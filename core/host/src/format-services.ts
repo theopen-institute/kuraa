@@ -2,13 +2,16 @@
 // host half's, format-kit's FormatService: LibreOffice, for office documents), opened for this workspace the first time
 // its routes are asked here, where the host has its type, and closed when the host stops. Its routes are under
 // /api/formats/<type>/<path>; what it reads and writes is only ever files of its own type in the workspace, never
-// through a link, and what it writes is committed as the host commits anything, in the file's space.
+// through a link, and what it writes is committed as the host commits anything, in the file's space. What it may do is
+// its component's manifest's `may`, as a workspace part's is (1000 K4): `workspace.edit` to write, `network` for its
+// downloads; a service no manifest brings may do neither.
 import { lstat, readFile } from 'node:fs/promises';
 import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
-import { HttpError } from './base/errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
+import { manifestSchema } from './manifest-schema.js';
 import { writeAtomic } from './base/files.js';
 import { workspaceFile } from './writing.js';
 
@@ -18,15 +21,47 @@ type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'd
 /** The media types a route's bytes may be served as (images, shown); anything else is a download. */
 const SHOWN = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
+/**
+ * What each format's service may do (`FormatService`: "what it may do is its manifest's `may`"), by the type it serves:
+ * the `may` of the manifest that brings the format (`brings.formats`); none for a type no manifest brings.
+ */
+export function formatServicesMay(manifests: readonly unknown[] = []): (type: string) => readonly string[] {
+  const may = new Map<string, readonly string[]>();
+  for (const m of manifests) {
+    const parsed = manifestSchema.safeParse(m);
+    if (!parsed.success) continue;
+    for (const type of parsed.data.brings?.formats ?? []) may.set(type, parsed.data.may ?? []);
+  }
+  return (type) => may.get(type) ?? [];
+}
+
 export class FormatServices {
   private readonly sessions = new Map<string, FormatServiceSession>();
   private closed = false;
+  /** The services whose downloads were left out, said once. */
+  private readonly unsaid = new Set<string>();
 
-  constructor(private readonly host: FormatServicesHost, private readonly services: Map<string, FormatService>) {}
+  constructor(private readonly host: FormatServicesHost, private readonly services: Map<string, FormatService>, private readonly mayOf: (type: string) => readonly string[]) {}
 
-  /** What the services fetch when first needed (LibreOffice), listed with the tools, each with the format it is for. */
+  /**
+   * What the services fetch when first needed (LibreOffice), listed with the tools, each with the format it is for:
+   * only a service's whose manifest says it may reach the network (1000 K4), the others left out, said once.
+   */
   downloads(): { component: string; download: FormatDownload }[] {
-    return [...this.services].flatMap(([type, s]) => (s.downloads ?? []).map((download) => ({ component: type, download })));
+    return [...this.services].flatMap(([type, s]) => {
+      if (!s.downloads?.length) return [];
+      if (!this.mayOf(type).includes('network')) {
+        if (!this.unsaid.has(type)) this.host.log(`${s.label}: its downloads are left out: its manifest does not say it may reach the network ("may": ["network"])`);
+        this.unsaid.add(type);
+        return [];
+      }
+      return s.downloads.map((download) => ({ component: type, download }));
+    });
+  }
+
+  /** Whether a type's service may change files (`workspace.edit`), as its manifest says. */
+  private mayEdit(type: string): boolean {
+    return this.mayOf(type).includes('workspace.edit');
   }
 
   /** The service for a type the host has, or a 404. */
@@ -55,7 +90,7 @@ export class FormatServices {
         const { abs } = workspaceFile(this.host, rel);
         return new Uint8Array(await readFile(abs));
       },
-      canWrite: async (path) => !this.host.peers || (await this.host.peers.access(this.host.relPath(path))).canWrite,
+      canWrite: async (path) => this.mayEdit(type) && (!this.host.peers || (await this.host.peers.access(this.host.relPath(path))).canWrite),
       write: (path, bytes, o) => this.write(type, path, bytes, o),
       log: (m) => this.host.log(`${service.label}: ${m}`),
     });
@@ -66,6 +101,7 @@ export class FormatServices {
   /** A file of the type written whole and committed, in its space, credited to `by`. */
   private async write(type: string, path: string, bytes: Uint8Array, o: { message: string; by?: { name: string; email: string } | null }): Promise<void> {
     const rel = this.host.relPath(path);
+    if (!this.mayEdit(type)) throw new NotAllowed(`${this.services.get(type)?.label ?? type} writes ${rel} without its manifest saying it may ("may": ["workspace.edit"]).`);
     if (!this.isOfType(type, rel)) throw new Error(`${rel} is not a file of this format.`);
     if (this.host.peers && !(await this.host.peers.access(rel)).canWrite) throw new Error(`You may not change ${rel}.`);
     await this.host.serial(async (turn) => {
@@ -94,6 +130,8 @@ export class FormatServices {
       return await r.handle({ method, path, query, body, person, signal });
     } catch (e) {
       if (e instanceof HttpError) throw e;
+      // What its manifest does not say it may (1000 K4).
+      if (e instanceof NotAllowed) throw new HttpError(403, e.message);
       // A status of its own (410: that document is no longer open here), with its words.
       const status = (e as { status?: unknown }).status;
       if (typeof status === 'number' && status >= 400 && status < 600) throw new HttpError(status, (e as Error).message);

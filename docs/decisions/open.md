@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-317 not decided and 467 left for later, in 378 records.
+320 not decided and 475 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -19,9 +19,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 65
+- [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
-- [How Kuraa is made](#how-kuraa-is-made): 27
+- [How Kuraa is made](#how-kuraa-is-made): 33
 
 ## Writing in the editor
 
@@ -2543,6 +2543,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A document's own files: The pictures and files a document shows.
 - Citations in the index: `cites:` parses each document with an `@` at each search that asks.
 
+### [1001](1001-a-server-takes-components.md) A server takes components
+
+*Not decided* ([Not decided](1001-a-server-takes-components.md#not-decided)):
+
+- A component's commands.
+- Where a server component's settings are drawn in the app.
+- Whether a component from elsewhere may ever name a path at the top, or only under `/c/<id>/`.
+
+*Later* ([Later](1001-a-server-takes-components.md#later)):
+
+- A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the meeting point (`meeting.ts`).
+- A server part's contributions to what a person's server device does (none today: the two are apart by design).
+
 ## The desktop and phone apps
 
 ### [0051](0051-the-app-updates-itself.md) The desktop app updates itself from signed releases; devices say which protocol they speak
@@ -2861,3 +2874,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0980-transitions-due-at-0-36-dropped.md#later)):
 
 - The first person's move (0705) split from the making of their folder, and dropped.
+
+### [1000](1000-what-the-review-of-21-december-found.md) What the review of 21 December found
+
+*Later* ([Later](1000-what-the-review-of-21-december-found.md#later)):
+
+- What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`, `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels,…
+- History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that each synced through a server and never with each other.
+- No check of a page's version against its host's: a browser tab kept open across a server's update.
+- A table of which release speaks which protocol, and whether its floor moved, in a file a person and `serversLeftBehind` both read; the prose of `peers/link.ts:56-153` in the records.
+- `core/editor`'s contract holds points of two owners (the editor component's and the core's): with that contract's next break.
+- run-kit as the shape of what exists: outputs are knitr's (a closed union), an environment a container runner, the engine handed the environment and the operator's options untyped.

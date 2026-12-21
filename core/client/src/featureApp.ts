@@ -16,7 +16,7 @@ import type { ShellState } from './shellState.js';
 import type { RoomStatus } from './types.js';
 
 /** What the features' runtime is given as App.vue had it: passed through. */
-type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'codeSession' | 'typeOf'>;
+type Given = Omit<FeatureHostOptions, 'hub' | 'api' | 'ready' | 'notify' | 'budget' | 'onBudget' | 'you' | 'author' | 'nameInFiles' | 'openFile' | 'onCommandListChange' | 'moveFile' | 'deleteFile' | 'filesChanged' | 'showPage' | 'shownPage' | 'order' | 'place' | 'newFile' | 'addFiles' | 'documentShown' | 'documentPath' | 'versionShown' | 'fileShown' | 'committed' | 'marksChanged' | 'panelAsked' | 'documentView' | 'runEditorCommand' | 'showNavigation' | 'hideNavigation' | 'navigationShown' | 'codeSession' | 'typeOf' | 'runInfo'>;
 
 /** What the shared state does not give. */
 export interface FeatureAppParts extends Given {
@@ -78,6 +78,8 @@ export function makeFeatureApp(state: ShellState, parts: FeatureAppParts): Featu
     },
     api: state.api,
     ready: state.ready,
+    // What the open workspace's host runs, and where (0368): `kuraa.running`'s (1000 M2).
+    runInfo: () => state.workspace.value?.run,
     // Your name as the author of the files you export (0458), unless you turned it off; whether it is put in, shown and
     // changed where you export (0484): the renders' (nameInFiles.ts).
     author: () => nameInFiles.author(),

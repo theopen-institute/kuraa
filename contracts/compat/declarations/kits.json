@@ -63,9 +63,10 @@
       "kuraa.renders": "1.1",
       "kuraa.tools": "1.0",
       "kuraa.code": "1.2",
+      "kuraa.running": "1.0",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.2",
-      "kuraa.rooms": "2.0",
+      "kuraa.rooms": "2.1",
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "kuraa.backups": "1.1"

@@ -13,6 +13,7 @@ describe('a room as a page part is given it (1000 K5)', () => {
       mayChange: () => true,
       fileText: async () => '# A',
       close: () => void closed.push('a.md'),
+      onWord: (word: string, fn: (m: unknown) => void) => (word === 'kuraa.runs' && fn({ type: 'packages', engine: 'r', message: 'Installed' }), () => undefined),
       // The shell's alone.
       status: () => ({ runner: {} }),
       runner: {},
@@ -26,6 +27,10 @@ describe('a room as a page part is given it (1000 K5)', () => {
     expect(view.ready).toBe(core.ready);
     expect(view.mayChange()).toBe(true);
     expect(view.standing()).toEqual({ connection: 'connected' });
+    // A service's word of the document (1000 M2), heard through the view as the core's room says it.
+    const heard: unknown[] = [];
+    view.onWord('kuraa.runs', (m) => void heard.push(m));
+    expect(heard).toEqual([{ type: 'packages', engine: 'r', message: 'Installed' }]);
     // Its own for each open: closing one closes the core's room it is a view of.
     expect(roomView(core)).not.toBe(view);
     view.close();

@@ -117,6 +117,7 @@ export function roomView(room: Room): Room {
     onStanding: (fn) => room.onStanding(fn),
     state: (feature) => room.state(feature),
     onSeeded: (fn) => room.onSeeded(fn),
+    onWord: (word, fn) => room.onWord(word, fn),
     mayChange: () => room.mayChange(),
     onMayChange: (fn) => room.onMayChange(fn),
     fileText: () => room.fileText(),
@@ -173,6 +174,8 @@ export function useRooms(ctx: RoomsContext) {
     let wentTo: string | null = null;
     let moving = false;
     const told = { standing: new Set<(s: RoomStanding) => void>(), replaced: new Set<() => void>(), gone: new Set<(to: string | null) => void>(), may: new Set<(may: boolean) => void>() };
+    /** Who hears a service's word of the document (`onWord`, 1000 M2), by the word. */
+    const words = new Map<string, Set<(message: Json) => void>>();
     const states = new Map<string, RoomFeature>();
     const tell = <A extends unknown[]>(fns: Set<(...a: A) => void>, ...a: A) => {
       for (const fn of [...fns]) {
@@ -232,6 +235,11 @@ export function useRooms(ctx: RoomsContext) {
 
     const onMessage = (m: RoomMessage) => {
       if (closed) return;
+      // A service's word of the document (1000 M2: the run broker's, on its own word), to whoever listens for it.
+      if (m.type === 'feature') {
+        const hear = words.get(m.feature);
+        if (hear?.size) tell(hear, m.message);
+      }
       // The run broker's word (0627): the document's runs, its session, packages; the runner's alone.
       if (m.type === 'feature' && m.feature === RUNS_WORD) return void runner?.receive(m.message as unknown as RunsMessage);
       const pane = holder !== null;
@@ -388,6 +396,12 @@ export function useRooms(ctx: RoomsContext) {
         return f.seeded() ? f : null;
       },
       onSeeded: (fn) => live().onSeeded(fn),
+      onWord: (word, fn) => {
+        let hear = words.get(word);
+        if (!hear) words.set(word, (hear = new Set()));
+        hear.add(fn);
+        return () => void hear.delete(fn);
+      },
       mayChange: () => may,
       onMayChange: (fn) => {
         told.may.add(fn);
@@ -431,6 +445,7 @@ export function useRooms(ctx: RoomsContext) {
         told.replaced.clear();
         told.gone.clear();
         told.may.clear();
+        words.clear();
       },
       reconnect: (o) => conn?.reconnect(o),
       setUser: (u) => conn?.setUser(u),

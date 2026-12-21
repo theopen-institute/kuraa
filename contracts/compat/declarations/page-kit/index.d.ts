@@ -122,6 +122,202 @@ interface PackageInfo {
  * describes (0196, step 9), its id its publisher's (`acme.slides`).
  */
 type RenderFormat = string;
+/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
+type ChunkOutput = {
+    type: 'text';
+    text: string;
+} | {
+    type: 'message';
+    text: string;
+} | {
+    type: 'warning';
+    text: string;
+} | {
+    type: 'error';
+    text: string;
+} | {
+    type: 'note';
+    text: string;
+} | {
+    type: 'image';
+    mime: string;
+    data: string;
+    width: number;
+    height: number;
+} | {
+    type: 'table';
+    columns: string[];
+    types: string[];
+    data: string[][];
+    rownames: string[] | null;
+    nrow: number;
+    ncol: number;
+};
+/**
+ * Which chunk a run belongs to. Chunks have no ids in the file, so a client
+ * matches outputs to chunks by label, then by code, then by position.
+ */
+interface ChunkRef {
+    /** The chunk's label, if it has one. */
+    label: string | null;
+    /** Position among the document's runnable chunks. */
+    index: number;
+    /** hashText of the chunk's code when it ran. */
+    codeHash: string;
+    /** Only part of the chunk ran (a line or a selection). */
+    partial?: boolean;
+    /**
+     * The state a session reaches by running the document from the top down to this chunk, in order, from a fresh start
+     * (0842): a hash of `from` and the chunk's code and the options that change what runs. Absent from older pages.
+     * @since kuraa.run.engines 1.1
+     */
+    key?: string;
+    /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0842). @since kuraa.run.engines 1.1 */
+    from?: string;
+}
+type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
+/**
+ * A chunk's run as a session remembers it. A session's steps, in the order they
+ * ran, say what it holds: which version of which chunk it has run.
+ */
+interface RunStep {
+    label: string | null;
+    index: number;
+    codeHash: string;
+    /** The whole chunk ran, without an error. */
+    complete: boolean;
+}
+/** What a run's outputs were computed from: what its session had run before it. */
+interface RunBasis {
+    /** The session it ran in. */
+    session: string;
+    steps: RunStep[];
+    /**
+     * The state its session held as it began (0842): FRESH_STATE, a chunk's key, or null where it held what no reading
+     * of the document makes. Absent from older hosts. @since kuraa.run.engines 1.1
+     */
+    at?: string | null;
+}
+/**
+ * What an output was made from (0081): the commit of each history its code could read, and the files it
+ * could read that differed from them. Enough to put those files together again, as they were.
+ */
+interface MadeFrom {
+    /** The workspace's own branch, at the commit it was on (null: none yet). */
+    commit: string | null;
+    /** Each space its code could read (0066), with the commit it was read at. */
+    spaces: {
+        id: string;
+        commit: string;
+    }[];
+    /** Files its code could read that differed from those commits (edited, new or taken away): the first 50. */
+    uncommitted: string[];
+    /** How many more there were. */
+    more?: number;
+}
+interface RunRecord {
+    id: string;
+    path: string;
+    chunk: ChunkRef;
+    /** The engine that ran it, by id (absent on runs from older hosts). */
+    engine?: string;
+    /** What its session had run before it (absent on runs that never started, or from older hosts). */
+    basis?: RunBasis;
+    /** What its code could read, as it ran (0081; absent on runs that never started, or from older hosts). */
+    madeFrom?: MadeFrom;
+    state: RunState;
+    outputs: ChunkOutput[];
+    by: {
+        name: string;
+        color: string;
+    };
+    /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
+    device?: string;
+    /** Waiting on the device that asked for it until `device`, which would run it, is online (0368). */
+    waiting?: boolean;
+    queuedAt: string;
+    finishedAt: string | null;
+    ms: number | null;
+}
+type RunSessionState = 'none' | 'starting' | 'ready' | 'busy' | 'stopped' | 'failed';
+/** A document's session with an engine (R, say), in an environment (a container, say): the host's run-messages.ts's. */
+interface RunSessionInfo {
+    path: string;
+    engine: string | null;
+    environment: string | null;
+    state: RunSessionState;
+    /** Progress while starting, why it failed or stopped, or a description once ready (the R version). */
+    message: string | null;
+    /** The live session, if there is one. */
+    id: string | null;
+    /** What the live session has run, in order: none without one. */
+    steps: RunStep[];
+    /**
+     * The state it holds (0842): `fresh`, a chunk's key, or null where it holds what no reading of the document makes (or
+     * there is none). Absent from older hosts.
+     */
+    at?: string | null;
+    /** The states its engine keeps, by key (0842), and whether it keeps any at all (`keeps`). Absent from older hosts. */
+    kept?: string[];
+    keeps?: boolean;
+}
+/** A chunk to run: its document, its engine and code, its header's language, where it is, and who asks. */
+interface RunRequest {
+    path: string;
+    engine: string;
+    code: string;
+    header: string;
+    chunk: ChunkRef;
+    by: {
+        name: string;
+        email: string;
+        color: string;
+    };
+}
+/** A document's runs as the page loads them. */
+interface DocumentRuns {
+    runs: RunRecord[];
+    /** Runs waiting their turn. */
+    pending: RunRecord[];
+    session: RunSessionInfo;
+    /** The runs this host asked other devices for (0368): the page's to stop, though it was loaded since. */
+    asked?: string[];
+}
+/** What this host runs, for the page. */
+interface RunInfo {
+    enabled: boolean;
+    engines: {
+        id: string;
+        label: string;
+        handles: string[];
+        packages: boolean;
+    }[];
+    /** Whether people may install packages here. */
+    allowInstalls: boolean;
+    /** Where this workspace's code runs, and whether that is available. */
+    environment: {
+        id: string;
+        label: string;
+        sandboxed: boolean;
+        available: boolean;
+        message: string;
+    } | null;
+    /** Where code cannot run here: which other device of the workspace could (0368), in words. */
+    elsewhere?: string;
+    /**
+     * The devices that would run code for this one (0368), the first to be asked first: what they run, and whether they
+     * are online. A chunk none here runs is sent to them.
+     */
+    runsFor?: {
+        device: string;
+        online: boolean;
+        engines: {
+            id: string;
+            label: string;
+            handles: string[];
+        }[];
+    }[];
+}
 
 interface ParsedDocument {
     text: string;
@@ -2310,6 +2506,14 @@ interface Room {
     /** Be told when the room is seeded for a component after it opened (one turned on meanwhile). Returns how to stop. */
     onSeeded(fn: () => void): () => void;
     /**
+     * Be told what a service of the host says of the document in its room, on the service's word: the run broker's of its
+     * runs on `kuraa.runs` (`RUNS_WORD`, `kuraa.running`), say. Whoever has the room hears it, as it has every component's
+     * state in it (`state`): a room is handed from part to part (the editor's to the runner that matches its chunks), and
+     * the word is the host's to everyone in the room. Returns how to stop.
+     * @since kuraa.rooms 2.1
+     */
+    onWord(word: string, fn: (message: Json) => void): () => void;
+    /**
      * Whether the person may change the document (0066), as the core has it from the host: until the host has said, not,
      * unless nothing could say otherwise (a document just made here, a workspace not shared, which has no rules). Followed
      * as the rules change, on this device or another, and as the document becomes a link's alone (0191). An editor shows
@@ -2858,6 +3062,70 @@ interface NameInFiles {
     onChange(fn: () => void): () => void;
 }
 
+/** `kuraa.running` 1.x, a service point of the core's, always given: running a document's code. @since kuraa.running 1.0 */
+declare const KURAA_RUNNING: CoreServicePoint<RunningService>;
+/**
+ * The word a document's room carries what the host's run broker says of its runs on (`Room.onWord`): the runs service's
+ * name (run-kit's RUNS_SERVICE), each word a RunsWord.
+ * @since kuraa.running 1.0
+ */
+declare const RUNS_WORD = "kuraa.runs";
+/** What the host's run broker says in a document's room (`RUNS_WORD`). @since kuraa.running 1.0 */
+type RunsWord = 
+/** A run of the room's document, new or changed (`cancelled`: gone). */
+{
+    type: 'run';
+    run: RunRecord;
+}
+/** These runs are gone: cleared here, or on another device of the workspace. */
+ | {
+    type: 'runs-removed';
+    path: string;
+    ids: string[];
+}
+/** The document's session changed. */
+ | {
+    type: 'run-session';
+    session: DocumentRuns['session'];
+}
+/** A workspace's packages changed (installed, removed, restored): for an engine, what it says. */
+ | {
+    type: 'packages';
+    engine: string;
+    message: string;
+};
+/**
+ * Running a document's code (1000 M2): what the open workspace's host runs, and its routes. Each call is the open
+ * workspace's, and rejects as the page's own calls do (the host refusing a run says why). Who asks is you: the core
+ * names you in what it asks.
+ * @since kuraa.running 1.0
+ */
+interface RunningService {
+    /**
+     * What the open workspace's host runs and where (0368): its engines, where it runs them and whether that is available,
+     * the devices that would run code for this one. Nothing runs (`enabled` false, no `runsFor`) until the host has said.
+     */
+    info(): RunInfo;
+    /** Be told when what the host runs, or where, changed. Returns how to stop. */
+    onInfo(fn: () => void): () => void;
+    /** A document's runs as the host keeps them, those waiting, its session, and the runs this device asked others for. */
+    runs(path: string): Promise<DocumentRuns>;
+    /** Run a chunk (or part of it): here, or on a device that runs code for this one (0368). The run as it is queued. */
+    run(request: Omit<RunRequest, 'by'>): Promise<RunRecord>;
+    /** Stop what runs for a document, here and on the devices asked to run it; drop what waits. */
+    interrupt(path: string): Promise<unknown>;
+    /** Start the document's session again, fresh. */
+    restart(path: string): Promise<unknown>;
+    /** Clear a document's outputs, for everyone: a chunk's, or (none said) every chunk's. */
+    clear(path: string, chunk?: ChunkRef): Promise<unknown>;
+    /** The workspace's packages for an engine (0014). */
+    packages(engine: string): Promise<PackageInfo[]>;
+    /** Install packages for an engine. */
+    install(engine: string, refs: string[]): Promise<PackageResult>;
+    /** Remove packages for an engine. */
+    remove(engine: string, names: string[]): Promise<PackageResult>;
+}
+
 /** `kuraa.tools` 1.x, a service point of the core's, always given: the tools a render needs (0045). @since kuraa.tools 1.0 */
 declare const KURAA_TOOLS: CoreServicePoint<ToolService>;
 /** A tool (TeX, say) as far as a component follows it (0045). */
@@ -2894,6 +3162,8 @@ interface CoreHost {
     renders: RenderService;
     tools: ToolService;
     code: CodeService;
+    /** What the open workspace's host runs, and its routes for running code (1000 M2). @since kuraa.running 1.0 */
+    running: RunningService;
     documents: DocumentService;
     /** A document's pages published (0268, 0328). */
     publications: PublicationService;
@@ -3005,9 +3275,10 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.2";
+    readonly 'kuraa.running': "1.0";
     readonly 'kuraa.publications': "1.0";
     readonly 'kuraa.sync-state': "1.2";
-    readonly 'kuraa.rooms': "2.0";
+    readonly 'kuraa.rooms': "2.1";
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";
     readonly 'kuraa.backups': "1.1";
@@ -3843,5 +4114,5 @@ declare function matchInText(text: string, target: MatchTarget): {
     offset: number;
 } | null;
 
-export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_RUNNING, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, RUNS_WORD, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

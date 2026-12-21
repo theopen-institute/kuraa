@@ -1040,7 +1040,7 @@ and [0586](0586-shapes.md).
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0988](0988-the-catalogue-waits-for-the-budget.md) | The catalogue waits for the device's budget | done |
 | [0990](0990-search-by-links-and-citations.md) | Search by links and citations | done |
-| [1001](1001-a-server-takes-components.md) | A server takes components | decided |
+| [1001](1001-a-server-takes-components.md) | A server takes components | in progress |
 
 ## The desktop and phone apps
 
@@ -1254,5 +1254,5 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | decided; changed by [1001](1001-a-server-takes-components.md) |
-| [1001](1001-a-server-takes-components.md) | A server takes components | decided |
+| [1001](1001-a-server-takes-components.md) | A server takes components | in progress |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |

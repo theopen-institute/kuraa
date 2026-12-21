@@ -591,6 +591,8 @@
       "elsewhere.homepage": "Its page",
       "elsewhere.may.network": "reach the internet",
       "elsewhere.may.notify": "tell you things",
+      "elsewhere.may.server.requests": "answer what the server’s people ask of it from their computers",
+      "elsewhere.may.server.web": "answer at the server’s web address, with no one signed in",
       "elsewhere.may.workspace.create": "add files to the workspace",
       "elsewhere.may.workspace.delete": "delete the workspace’s files",
       "elsewhere.may.workspace.edit": "change the workspace’s files",

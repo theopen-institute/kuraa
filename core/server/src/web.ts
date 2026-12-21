@@ -34,6 +34,8 @@ import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
 import { NO_PRF, prfAsked, prfOf } from './vault.js';
 import { ServerDeviceLocked, ServerDeviceNotOffered } from './serverDeviceVault.js';
+import { answerRoute, isRoute, sampleOf, type ContributedRoute } from './serverWeb.js';
+import type { ServerPace } from '@kuraa-writer/host-kit';
 
 export interface WebOptions {
   /** The domain people reach it at: what passkeys are made for (their relying party). Never taken from a request. */
@@ -76,6 +78,8 @@ export interface WebOptions {
   given?: GivenWorkspaces | null;
   /** What it sets for its accounts' people (0699), told them with the workspaces given them. */
   forPeople?: ForPeople | null;
+  /** Its components' routes (1001 §3: `server.web`), answered with no session after its own (`opens`). */
+  parts?: { routes(): readonly ContributedRoute[] } | null;
   log?: (m: string) => void;
 }
 
@@ -116,6 +120,11 @@ const MAIL_ASKED = { per: HOUR_MS, each: 10, site: 30 };
 const MAIL_SHARED_AN_HOUR = MAIL_ALL_AN_HOUR * 0.8;
 /** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0969, S-3). */
 const REPORTS_SENT = { per: HOUR_MS, each: 20, site: 60 };
+/**
+ * A component's route's tries (1001 §3), by the pace it names, counted for each component apart, never with the core's
+ * own: a page's as pages published are, a device's as the wake relay is, an upload's as reports are.
+ */
+const PACES: Record<ServerPace, { per: number; each: number; site: number }> = { page: PAGE_TRIES, device: TRIES, upload: REPORTS_SENT };
 /**
  * Reports being received at once (0969, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
  * refused at once. A device sends its reports one at a time; each is written to the disk as it comes, so these bound open
@@ -231,6 +240,10 @@ export class Web {
   private readonly reportsSent = new Paced(REPORTS_SENT);
   /** Reports being received now (REPORTS_COMING), by network. */
   private readonly reportsComing = new Map<string, number>();
+  /** Its components' routes' tries (1001 §3), by component and pace (`<id> <pace>`). */
+  private readonly partTries = new Map<string, Paced>();
+  /** Each component's route as the table has it: its open path, or null where the core answers its path itself. */
+  private readonly partOpens = new WeakMap<ContributedRoute, WebOpen | null>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -555,7 +568,7 @@ export class Web {
   private forget(): void {
     const now = Date.now();
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
-    for (const paced of [this.tries, this.pageTries, this.mailAsked, this.reportsSent]) paced.forget(now);
+    for (const paced of [this.tries, this.pageTries, this.mailAsked, this.reportsSent, ...this.partTries.values()]) paced.forget(now);
     this.o.accounts?.forget();
   }
 
@@ -620,11 +633,55 @@ export class Web {
   }
 
   /**
-   * What this server's web side answers with no session (0792 A5), in the order asked, each saying why; everything else
-   * is a signed-in person's server device's, by their session (pass). `anyOrigin`: asked before the checks of where a
-   * request comes from, as it reads no cookie (so a page elsewhere gains nothing by asking it); the rest after them.
+   * What this server's web side answers with no session (0792 A5), in the order asked, each saying why: its own, then its
+   * components' routes (1001 §3), then nothing else under `/c/`; everything else is a signed-in person's server device's,
+   * by their session (pass). `anyOrigin`: asked before the checks of where a request comes from, as it reads no cookie
+   * (so a page elsewhere gains nothing by asking it); the rest after them.
    */
-  readonly opens: readonly WebOpen[] = [
+  get opens(): readonly WebOpen[] {
+    return [...this.own, ...this.contributed(), COMPONENTS_LEFT];
+  }
+
+  /**
+   * Its components' routes as open paths (1001 §3): each paced by the pace it names, for its component apart; one whose
+   * path the core answers itself, said once in the log and left out.
+   */
+  private contributed(): WebOpen[] {
+    const out: WebOpen[] = [];
+    for (const c of this.o.parts?.routes() ?? []) {
+      let open = this.partOpens.get(c);
+      if (open === undefined) {
+        const at = sampleOf(c.place);
+        open = this.own.some((o) => o.is(at, c.route.def.method)) ? null : this.routeOpen(c);
+        if (!open) this.log(`${c.feature}: a route not answered: ${c.route.def.method} /${c.place} is a path the server answers itself`);
+        this.partOpens.set(c, open);
+      }
+      if (open) out.push(open);
+    }
+    return out;
+  }
+
+  /** A component's route as an open path: its tries counted, then answered (serverWeb.ts). */
+  private routeOpen(c: ContributedRoute): WebOpen {
+    const key = `${c.feature} ${c.route.pace}`;
+    return {
+      why: `${c.feature}: ${c.route.why}`,
+      ...(c.route.anyOrigin ? { anyOrigin: true as const } : {}),
+      is: (path, method) => isRoute(c, path, method),
+      answer: (req, res, url) => {
+        let paced = this.partTries.get(key);
+        if (!paced) this.partTries.set(key, (paced = new Paced(PACES[c.route.pace])));
+        if (this.tooOften(req, paced)) {
+          res.setHeader('retry-after', c.route.pace === 'upload' ? '3600' : '60');
+          return send(res, 429, { error: c.route.pace === 'upload' ? 'Too many from here: try again later' : 'Too many tries: wait a minute' });
+        }
+        return answerRoute(c, req, res, url, (m) => this.log(m));
+      },
+    };
+  }
+
+  /** The core's own open paths (0792 A5). */
+  private readonly own: readonly WebOpen[] = [
     {
       why: 'Accounts (0611): asked by a person’s app, and by this server’s own pages, by a passkey or a code mailed to an address; no cookie read, and a page elsewhere refused by its Origin, which a browser always sends with what it posts',
       anyOrigin: true,
@@ -1257,6 +1314,14 @@ export class Web {
     for (const [socket, k] of this.sockets) if (k.serverDevice === serverDevice && !live.has(k.session)) socket.destroy();
   }
 }
+
+/** Under `/c/`, what no component on answers (1001 §3): not found, nothing read, never passed to a server device. */
+const COMPONENTS_LEFT: WebOpen = {
+  why: 'A component’s paths (1001): one that no component on here answers, not found; never a person’s server device’s',
+  anyOrigin: true,
+  is: (path) => path === '/c' || path.startsWith('/c/'),
+  answer: (_req, res) => send(res, 404, { error: 'No component here answers that' }),
+};
 
 /** A short page saying why there is nothing to show (a page published, 0268): plain, its own, running nothing. */
 function notice(res: ServerResponse, status: number, title: string, text: string, method: string): void {

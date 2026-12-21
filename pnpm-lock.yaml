@@ -2880,9 +2880,15 @@ importers:
       '@kuraa-writer/core-routes':
         specifier: workspace:*
         version: link:../core-routes
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../../contracts/feature-kit
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../../contracts/host-kit
       '@kuraa-writer/language-en':
         specifier: workspace:*
         version: link:../../components/language-en

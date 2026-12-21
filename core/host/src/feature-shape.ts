@@ -40,6 +40,7 @@ export const FeatureShape = z.looseObject({
   }, { error: roomNeeds }).optional(),
   workspace: fn(': its part for a workspace (workspace) is a function of its context.').optional(),
   person: fn(': its part for the person (person) is a function of their context.').optional(),
+  server: fn(': its part for a server (server) is a function of its context.').optional(),
   format: z.number(formatAt).int(formatAt).positive(formatAt).optional(),
   migrate: fn(': what it does with what it kept at an older format (migrate) is a function.').optional(),
   // What its settings are (0417 §4): a schema that speaks Standard Schema, as a route's body is.

@@ -121,8 +121,15 @@ export class NodeTransport {
       void this.announcing.retopic();
     },
     close: async () => {
+      const swarm = this.swarm;
+      if (!swarm) return;
       // Quitting, the notices on the DHT are left to expire (0774); `force` leaves the shared DHT node alone (dht.ts).
-      await this.swarm?.destroy(this.ctx.quitting() ? { force: true } : undefined);
+      if (this.ctx.quitting()) return void (await swarm.destroy({ force: true }));
+      // Its server closed beside its topics let go of, not after them (0996): a topic it announces waits for the server
+      // to listen, which waits for the DHT to answer, and where the DHT cannot be reached (a network letting no UDP out)
+      // that is some 6 s on, a join through a server alone waiting as long to open. Closing the server ends that wait.
+      await Promise.all([swarm.server.close(), swarm.clear()]);
+      await swarm.destroy();
     },
   };
 
@@ -192,6 +199,7 @@ export class NodeTransport {
       direct: (key) => this.o.direct?.(key),
       mayDialThisComputer: (key, address) => !!this.o.dialThisComputer || !!this.o.ownHints?.includes(`${key}@${address}`),
       connected: (conn) => this.connected(conn),
+      report: () => this.o.report,
       log: (m) => ctx.log(m),
     });
     // Tunnels through and to the devices here, and what they reach.
@@ -340,7 +348,7 @@ export class NodeTransport {
     const swarm = new Hyperswarm({
       keyPair,
       // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
-      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries).dht : dht,
+      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries, this.o.report).dht : dht,
       firewall: (remote) => {
         const key = this.weekly.of.get(remote.toString('hex')) ?? remote.toString('hex');
         return key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
@@ -356,8 +364,13 @@ export class NodeTransport {
 
   /** What a join saw of the network, as lines for Details: each try to reach a device and why it failed, and how this computer stands. */
   seenLines(): string[] {
+    return [...triesLines(this.tries, 'The device'), ...this.hereLines()];
+  }
+
+  /** How this computer stands on the network, as its DHT node sees it (pair-diagnosis.ts, hereLines). */
+  hereLines(): string[] {
     const dht = this.swarm?.dht as HyperDHT | undefined;
-    return [...triesLines(this.tries, 'The device'), ...(dht ? hereLines(dht) : [])];
+    return dht ? hereLines(dht) : [];
   }
 
   /** What the DHT node says of the network, followed: as the swarm starts, and for each made again (rekey). */

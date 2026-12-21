@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
 import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type Report, type ReportWhy } from './reports.js';
+import { failedJoins } from './peers/joinReport.js';
 import type { YouSettings } from './you.js';
 import type { HubWorkspace } from './hub-types.js';
 
@@ -142,6 +143,8 @@ export class HubReports {
       why, ...(asked.what ? { what: asked.what } : {}), console: asked.console ?? [],
       device: { name: await this.p.deviceName(), release: this.p.version(), platform: `${process.platform} ${process.arch}`, system: `${safe(osType)} ${safe(release)}` },
       workspaces: this.p.list().map((w) => ({ id: w.id, name: w.name })),
+      // The joins that failed here lately, each with what it tried (0996).
+      joins: failedJoins(),
     });
   }
 

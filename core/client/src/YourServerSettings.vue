@@ -186,6 +186,7 @@ function merge(s: YourServerSettings, sent: Form) {
 }
 
 onMounted(async () => {
+  void props.hub.workspaces().then((l) => (mine.value = l?.workspaces ?? []), () => {});
   busy.value = true;
   try {
     const [s, a] = await Promise.all([props.hub.servers.yourServerSettings(props.server.key), props.hub.servers.yourServerAbout(props.server.key)]);
@@ -265,15 +266,43 @@ const changeIn = (part: SettingsPart) =>
   Object.fromEntries(Object.entries(change.value).filter(([k]) => PART_OF[k as keyof YourServerSettingsChange] === part)) as YourServerSettingsChange;
 /** Accounts cannot be turned on until Mail is set up, as the server would refuse them. */
 const accountsNeedMail = computed(() => !!settings.value && !settings.value.accounts && !(settings.value.smtp && settings.value.mailFrom));
-/** Who can make an account (0952): no one (accounts off), those its owner invites, or anyone at an allowed address. */
-type AccountsWho = 'none' | 'invited' | 'addresses';
+/**
+ * Who can make an account (0952): no one (accounts off), those its owner invites, anyone at an allowed address, or
+ * anyone (no addresses). Only the third has addresses: choosing another lets them go, as hidden they would still limit.
+ */
+type AccountsWho = 'none' | 'invited' | 'addresses' | 'anyone';
+/** At an allowed address chosen, its addresses not given yet: nothing saved until they are, lest it open to anyone. */
+const addressesToCome = ref(false);
 const accountsWho = computed<AccountsWho>({
-  get: () => (!form.value.accounts ? 'none' : form.value.accountsByInvitation ? 'invited' : 'addresses'),
+  get: () => {
+    const f = form.value;
+    if (addressesToCome.value) return 'addresses';
+    if (!f.accounts) return 'none';
+    if (f.accountsByInvitation) return 'invited';
+    return domains(f.accountDomains).length ? 'addresses' : 'anyone';
+  },
   set: (v) => {
-    form.value.accounts = v !== 'none';
-    if (v !== 'none') form.value.accountsByInvitation = v === 'invited';
+    const f = form.value;
+    addressesToCome.value = v === 'addresses' && !domains(f.accountDomains).length;
+    if (addressesToCome.value) return;
+    f.accounts = v !== 'none';
+    if (v === 'none') return;
+    f.accountsByInvitation = v === 'invited';
+    if (v !== 'addresses') f.accountDomains = '';
   },
 });
+/** The allowed addresses changed: saved once there are some; emptied, they wait for others rather than open it to anyone. */
+function addressesChanged() {
+  const f = form.value;
+  if (!domains(f.accountDomains).length) {
+    addressesToCome.value = true;
+    return;
+  }
+  addressesToCome.value = false;
+  f.accounts = true;
+  f.accountsByInvitation = false;
+  void commit('accounts');
+}
 
 /** Saves one after another, each asking what is left to save as its turn comes. */
 let queued: Promise<void> = Promise.resolve();
@@ -473,8 +502,21 @@ async function backAfter(before: number | undefined): Promise<YourServerAbout | 
   return null;
 }
 
-async function leave(w: YourServerAbout['workspaces'][number]) {
-  if (!(await askConfirm(T.leaveAsk(w.name, props.server.name), T.leave.replace(/…$/, ''), true))) return;
+type Held = YourServerAbout['workspaces'][number];
+/** This device's workspaces, by which a server's are named: a sealed one's name the server cannot read ("Shared workspace"). */
+const mine = shallowRef<HubWorkspace[]>([]);
+const nameOf = (w: Held) => (w.workspace && mine.value.find((h) => h.workspace === w.workspace)?.name) || w.name;
+/** Those it is in first, the latest work first; then those taken out, opening or waiting. */
+const heldShown = computed(() => [...(about.value?.workspaces ?? [])].sort((a, b) =>
+  Number(b.in) - Number(a.in) || (b.lastBrought ?? 0) - (a.lastBrought ?? 0) || nameOf(a).localeCompare(nameOf(b))));
+/** The room its workspaces take in all, where it says. */
+const heldBytes = computed(() => {
+  const sizes = (about.value?.workspaces ?? []).filter((w) => w.in && w.bytes !== null).map((w) => w.bytes!);
+  return sizes.length ? sizes.reduce((n, b) => n + b, 0) : null;
+});
+
+async function leave(w: Held) {
+  if (!(await askConfirm(T.leaveAsk(nameOf(w), props.server.name), T.leave.replace(/…$/, ''), true))) return;
   void act(async () => {
     await props.hub.servers.yourServerLeave(props.server.key, w.id);
     // Said by its row, gone or taken out, not by a line below them all (0876: said where it happens).
@@ -641,12 +683,13 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                   <option value="none">{{ T.accountsWhoChoices.none }}</option>
                   <option value="invited" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.invited }}</option>
                   <option value="addresses" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.addresses }}</option>
+                  <option value="anyone" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.anyone }}</option>
                 </select>
               </label>
               <p v-if="owner && accountsNeedMail && !fixed('accounts')" class="muted components-note" data-testid="your-server-accounts-need-mail">{{ T.accountsNeedMail }}</p>
-              <label v-if="form.accounts" class="field">
+              <label v-if="accountsWho === 'addresses'" class="field">
                 <span>{{ T.accountDomains }}</span>
-                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="commit('accounts')">
+                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="addressesChanged">
               </label>
               <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}<HelpTip :text="T.noRecoveryKeyAbout" :about="T.noRecoveryKey" /></p>
             </template>
@@ -666,11 +709,15 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               <label v-if="settings.devicesFor !== undefined" class="field" :title="whyFixed('devicesFor') ?? undefined">
                 <span>{{ T.devicesFor }}</span>
                 <select v-model="form.devicesFor" :disabled="locked('devicesFor')" data-testid="your-server-setting-devices-for" @change="commit('devices')">
+                  <!-- Anyone using Kuraa only where the server understands it (0.37); one before refuses it. -->
+                  <option v-if="settings.devicesForAnyone || settings.devicesFor === 'anyone'" value="anyone">{{ T.devicesForChoices.anyone }}</option>
                   <option value="members">{{ T.devicesForChoices.members }}</option>
                   <option value="admins">{{ T.devicesForChoices.admins }}</option>
-                  <option value="none">{{ T.devicesForChoices.none }}</option>
+                  <option value="none">{{ settings.accounts ? T.devicesForAccountsOnly : T.devicesForChoices.none }}</option>
                 </select>
               </label>
+              <!-- People with accounts always can (0950): said where accounts are on, unless the choice already says it. -->
+              <p v-if="settings.devicesFor !== undefined && settings.accounts && form.devicesFor !== 'none'" class="muted components-note" data-testid="your-server-devices-accounts-too">{{ T.devicesForAccountsToo }}</p>
               <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
                 <span>{{ T.deviceMemory }}</span>
                 <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory" @change="commit('devices')">
@@ -896,10 +943,12 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <section v-if="about" class="settings-part">
       <fieldset class="pref-group">
         <legend>{{ T.standing }}</legend>
-        <p class="menu-facts" data-testid="your-server-about">
-          {{ T.running(about.release, ago(about.started), about.service) }}
-          <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
-        </p>
+        <!-- Facts with names, not one run-on line (2026-12-21). -->
+        <dl class="your-server-facts" data-testid="your-server-about">
+          <div><dt>{{ T.version }}</dt><dd>{{ T.release(about.release) }}</dd></div>
+          <div><dt>{{ T.started }}</dt><dd>{{ T.startedWhen(ago(about.started), about.service) }}</dd></div>
+          <div v-if="about.disk"><dt>{{ T.diskLabel }}</dt><dd>{{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</dd></div>
+        </dl>
         <!-- A newer release (0951), or one ready for its next start; Update… and Restart… for its owner, where they work. -->
         <p v-if="about.placed" class="menu-facts" data-testid="your-server-placed">
           {{ T.placed(about.placed) }}<template v-if="owner && !about.service"> {{ T.restartByHand }}</template>
@@ -912,13 +961,20 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <button v-if="about.service && !settings?.pending.length" type="button" :disabled="busy" data-testid="your-server-restart-now" @click="restart('standing')">{{ T.restart }}</button>
         </div>
         <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
-        <ul v-else class="your-server-workspaces">
-          <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
-            <span>{{ w.name }}</span>
-            <span class="muted" :title="w.in && w.bytes !== null ? T.sizeAbout : undefined">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.notIn(w) }}</span>
-            <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
-          </li>
-        </ul>
+        <template v-else>
+          <h4 class="your-server-workspaces-head">{{ T.heldWorkspaces(about.workspaces.length, heldBytes !== null ? S.images.bytes(heldBytes) : null) }}</h4>
+          <!-- Each by the name this device knows it by, its size to the right, how it syncs beneath; Let go… small, at its end. -->
+          <ul class="your-server-workspaces">
+            <li v-for="w in heldShown" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
+              <div class="your-server-workspace-head">
+                <span class="your-server-workspace-name">{{ nameOf(w) }}</span>
+                <span v-if="w.in && w.bytes !== null" class="muted" :title="T.sizeAbout">{{ S.images.bytes(w.bytes) }}</span>
+                <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
+              </div>
+              <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null) : T.notIn(w) }}</span>
+            </li>
+          </ul>
+        </template>
         <template v-if="saidIn === 'standing'">
           <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
           <ErrorBanner v-if="error" :error="error" inline />

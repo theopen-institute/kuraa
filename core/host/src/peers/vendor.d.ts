@@ -40,6 +40,10 @@ declare module 'hyperswarm' {
     dht: { randomized: boolean; firewalled: boolean; on(event: 'network-change' | 'network-update', fn: () => void): unknown };
     join(topic: Buffer, opts?: { server?: boolean; client?: boolean }): Discovery;
     leave(topic: Buffer): Promise<void>;
+    /** Every topic left, its notices on the DHT taken back. */
+    clear(): Promise<unknown>;
+    /** Its DHT server, taking connections to its key: closed, its own notices taken back. */
+    server: { close(): Promise<void> };
     joinPeer(publicKey: Buffer): void;
     /** Accept connections to its key, without a topic. */
     listen(): Promise<void>;

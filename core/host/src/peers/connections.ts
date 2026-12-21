@@ -14,6 +14,7 @@ import type { Identity } from './identity.js';
 import type { Hints } from './hints.js';
 import type { PeerLink } from './link.js';
 import { dialTcp, parseAddress } from './tcp.js';
+import type { JoinReport } from './joinReport.js';
 
 /** How a device is connected here: on the local network, over TCP to a public address, through another device, or by the DHT. */
 export type Via = 'lan' | 'tcp' | 'tunnel' | 'internet';
@@ -124,6 +125,8 @@ export interface ConnectionsContext {
   mayDialThisComputer(key: string, address: string): boolean;
   /** A connection whose other end proved its key: a link (nodeTransport.ts, connected). */
   connected(conn: SwarmConnection): void;
+  /** Joining: where each try is said for the join's report (0996). */
+  report?(): JoinReport | undefined;
   log(m: string): void;
 }
 
@@ -192,8 +195,11 @@ export class Connections {
     const at = parseAddress(address);
     if (!at || this.ctx.closing() || key === this.ctx.myKey() || this.ctx.isOut(key) || this.live(key) || this.ownDialling.has(key) || this.ctx.direct(key) === false) return false;
     this.ownDialling.add(key);
-    this.ownOpened(dialTcp(at.host, at.port, key, this.ctx.key()), kind, () => {
+    // Joining: the try said in the join's report (0996), as it ends.
+    const ended = this.ctx.report?.()?.tried(kind === 'lan' ? 'local network' : 'TCP', `${address} (${key.slice(0, 8)}…)`);
+    this.ownOpened(dialTcp(at.host, at.port, key, this.ctx.key()), kind, (ok, why) => {
       this.ownDialling.delete(key);
+      ended?.(ok, ok ? '' : why);
       settled?.();
     });
     return true;
@@ -238,6 +244,7 @@ export class Connections {
     if (!ip) {
       const why = !found.length ? 'not found' : !thisComputer && found.some((a) => isThisComputer(a)) ? 'this computer\'s own address' : 'an address on a network this device is not on';
       if (!this.hintsRefused.has(address)) this.ctx.log(`peers: not dialling ${address}, said to reach ${key.slice(0, 8)}…: ${why}`);
+      this.ctx.report?.()?.tried('TCP', `${address} (${key.slice(0, 8)}…)`)(false, `not dialled: ${why}`);
       this.hintsRefused.add(address);
       return;
     }
@@ -269,21 +276,25 @@ export class Connections {
    * other end has proved its key (`expect`, if known), a link like any other,
    * unless there is one.
    */
-  ownOpened(stream: NoiseSecretStream, kind: Exclude<Via, 'internet'>, done: () => void, expect?: string, also = false): void {
-    stream.on('error', () => undefined);
+  ownOpened(stream: NoiseSecretStream, kind: Exclude<Via, 'internet'>, done: (ok: boolean, why: string) => void, expect?: string, also = false): void {
+    // Its first error kept, to say why it did not open (a join's report, 0996): refused, timed out, closed.
+    let error = '';
+    stream.on('error', (e: Error & { code?: string }) => {
+      error ||= e.code ?? e.message;
+    });
     // Gone quiet (both ends send keepalives every 5 s): the other end is asleep or off the network, and the
     // link closes, rather than seeming open until TCP gives up many minutes later. The handshake too.
     stream.setTimeout(QUIET_MS);
     void stream.opened.then((ok) => {
-      done();
+      done(ok, error || 'closed before the first exchange ended');
       const key = stream.remotePublicKey?.toString('hex');
       if (!ok || !key || (expect && key !== expect) || this.ctx.closing() || this.ctx.refuse(key) || (this.live(key) && !this.replaces(key, stream, kind)) || (kind !== 'tunnel' && this.ctx.direct(key) === false)) return void stream.destroy();
       (stream as unknown as { rawStream?: { setTimeout?(ms: number): void } }).rawStream?.setTimeout?.(0);
       this.kinds.set(stream, kind);
       if (also) this.alsoStreams.add(stream);
       this.ctx.connected(stream as unknown as SwarmConnection);
-    }, () => {
-      done();
+    }, (e: Error) => {
+      done(false, error || e.message);
       stream.destroy();
     });
   }

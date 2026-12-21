@@ -248,7 +248,7 @@ export class ServerPart implements ServerRole {
   private async listing(): Promise<HeldWorkspace[]> {
     return Promise.all(this.hub.list().map(async (w) => {
       const out = await this.outOf(w.id);
-      return { id: w.id, name: w.name, path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
+      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), path: w.path, in: !out && (await this.isIn(w.id)), ...(out ? { out } : {}), ...(this.hub.opening(w.id) ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}) };
     }));
   }
 
@@ -302,7 +302,7 @@ export class ServerPart implements ServerRole {
   async status(): Promise<HeldWorkspaceStatus[]> {
     return Promise.all((await this.listing()).map(async (w) => {
       const m = await this.members(w.id);
-      return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
+      return { id: w.id, name: w.name, ...(w.workspace ? { workspace: w.workspace } : {}), in: w.in, ...(w.out ? { out: w.out } : {}), ...(w.opening ? { opening: true } : {}), ...(w.error ? { error: w.error } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };
     }));
   }
 

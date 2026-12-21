@@ -21,6 +21,9 @@
 // - no exported type or run-time export is gone (0434 §4: run-time exports stay backward compatible across majors).
 // A break is let through only where its kit's major went up and its declaration names (`@since <point> <major>.n`) a point
 // whose major is served still, through its translation (0434 §2: the old declarations leave a kit only at its major).
+// And, whatever a kit's being published, each `@since <point> <major>.<minor>` in its declarations is held to its point's
+// table (1000 K10): a member marked newer than its point's version (C3's `policyWaits`, `@since kuraa.sync-state 1.2`
+// with the table at 1.1) is asked for by `kuraa-component check` where no Kuraa serves it, and is refused.
 //
 // The baseline is the declarations committed in contracts/compat/declarations/ at the last release (the newest tag `v*` that has
 // them), each kit's bundled declarations as its build writes them (dev/scripts/contract-types.mjs), their imports of other
@@ -392,6 +395,8 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
     const free = o.packages.old[b.kit]?.private === true && !o.strict;
     (free || letThrough ? out.told : out.refused).push(letThrough ? { ...b, why: `${b.why} (let through: its kit's major went up, and its point's old major is served through its translation)` } : free ? { ...b, why: `${b.why} (told, not refused: ${b.kit} is not published yet)` } : b);
   };
+  // Each `@since` no newer than its point's table, published or not.
+  out.refused.push(...sinceAhead(newDir, newKits));
   // Every point offered, newest or older, still served: a component naming it still runs.
   for (const [kit, record] of Object.entries(oldKits)) {
     for (const [point, version] of [...Object.entries(record.points), ...Object.entries(record.served).flatMap(([p, vs]) => vs.map((v): [string, string] => [p, v]))]) {
@@ -475,6 +480,40 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
     }
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+  return out;
+}
+
+/** A `@since` as the kits write it: a point (or a kit's bare tag), then its version (`@since page 5.1`, `@since 4.5`). */
+const SINCE = /@since\s+(?:([A-Za-z][\w.-]*)\s+)?(\d+)\.(\d+)/g;
+/** The point a kit's bare `@since <major>.<minor>` names, as kuraa-component check reads it (its sources.ts' BARE_SINCE). */
+const BARE_SINCE: { readonly [kit: string]: string } = { 'format-kit': 'kuraa.format' };
+
+/**
+ * Each `@since` in a folder of declarations whose point's table (kits.json) is older than it (1000 K10): a member said
+ * to come at a version its point does not have yet, which `kuraa-component check` then asks a component to name, and
+ * no Kuraa serves. A tag naming a point by its whole id or its core name (`page` for `kuraa.page`), or a kit's bare
+ * one; one naming no point of the tables (a package's version, `@since feature-kit 5.0`) is not a point's, and is let be.
+ */
+export function sinceAhead(dir: string, kits: KitsRecord): Break[] {
+  const newest: { [point: string]: PointVersion } = {};
+  for (const record of Object.values(kits)) Object.assign(newest, record.points);
+  const known = (name: string) => newest[name] !== undefined || Object.values(kits).some((k) => k.served[name]);
+  const out: Break[] = [];
+  for (const kit of KITS) {
+    for (const [file, text] of filesOf(join(dir, kit))) {
+      if (!file.endsWith('.d.ts')) continue;
+      for (const m of text.matchAll(SINCE)) {
+        const point = m[1] ? (known(m[1]) ? m[1] : known(`kuraa.${m[1]}`) ? `kuraa.${m[1]}` : null) : BARE_SINCE[kit] ?? null;
+        const table = point ? newest[point] : undefined;
+        if (!point || !table) continue;
+        const said = { major: Number(m[2]), minor: Number(m[3]) };
+        const now = versionParts(table);
+        if (said.major < now.major || (said.major === now.major && said.minor <= now.minor)) continue;
+        const line = text.slice(0, m.index).split('\n').length;
+        out.push({ kit, what: `${kit}/${file}:${line}: @since ${point} ${said.major}.${said.minor}`, why: `its point's table says ${point} ${table}: a member marked newer than its point is asked for by kuraa-component check where no Kuraa serves it (raise the point's minor in its points.ts with it, or mend the tag)` });
+      }
+    }
   }
   return out;
 }

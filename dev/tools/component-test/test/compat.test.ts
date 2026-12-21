@@ -74,7 +74,7 @@ describe('a break of a published kit (0434 §7)', () => {
   it('is none where nothing changed, or where only what keeps old components working did', () => {
     expect(compare(old(), snapshot('same'))).toEqual({ refused: [], told: [] });
     // A member added to what the host gives; an optional one to what components give; a run-time export added.
-    const more = snapshot('more', (t) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;').replace('  label: string;', '  label: string;\n  icon?: string;') + 'export declare function extra(): void;\n');
+    const more = snapshot('more', (t) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;').replace('  label: string;', '  label: string;\n  icon?: string;').replace("'kuraa.page': '5.1'", "'kuraa.page': '5.2'") + 'export declare function extra(): void;\n', record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
     expect(compare(old(), more)).toEqual({ refused: [], told: [] });
   });
 
@@ -112,8 +112,8 @@ describe('a break of a published kit (0434 §7)', () => {
     ]);
     // Its old major served, through its translation: no break.
     expect(compare(old(), snapshot('served', undefined, tabs2({ 'shell.tabs': ['1.0'] }))).refused).toEqual([]);
-    // A minor gone back is as bad.
-    expect(compare(old(), snapshot('minor', undefined, record({ points: { 'kuraa.page': '5.0', 'shell.tabs': '1.0' } }))).refused.map((b) => b.what)).toEqual(['page-kit: kuraa.page 5.1']);
+    // A minor gone back is as bad (and its 5.1 member's tag now ahead of its table).
+    expect(compare(old(), snapshot('minor', undefined, record({ points: { 'kuraa.page': '5.0', 'shell.tabs': '1.0' } }))).refused.map((b) => b.what)).toEqual([expect.stringMatching(/@since kuraa\.page 5\.1$/), 'page-kit: kuraa.page 5.1']);
   });
 
   it('tells, not refuses, an unpublished kit’s break (merit over compatibility, 0434 §4), unless strict', () => {
@@ -134,6 +134,30 @@ describe('a break of a published kit (0434 §7)', () => {
     expect(compare(old(), minor).refused.map((b) => b.what)).toEqual(['page-kit/index: OldPanel']);
   });
 });
+
+describe('a `@since` held to its point’s table (1000 K10)', () => {
+  const ahead = (t: string) => t.replace('  budget(): number;', '  budget(): number;\n  /** @since page 5.2 */\n  moment(): void;');
+
+  it('refuses a member marked newer than its point’s table, published or not (C3’s policyWaits: 1.2 where the table said 1.1)', () => {
+    const unpublished = snapshot('since-old', undefined, record({ private: true }));
+    const marked = snapshot('since-ahead', ahead, record({ private: true }));
+    const { refused, told } = compare(unpublished, marked);
+    expect(told).toEqual([]);
+    expect(refused).toEqual([expect.objectContaining({ kit: 'page-kit', what: expect.stringMatching(/^page-kit\/index\.d\.ts:\d+: @since kuraa\.page 5\.2$/), why: expect.stringContaining("its point's table says kuraa.page 5.1") })]);
+    // A major ahead of the table, by a point's whole id, as much.
+    const major = snapshot('since-major', (t) => t.replace('/** @since shell.tabs 1.0 */', '/** @since shell.tabs 2.0 */'));
+    expect(compare(old(), major).refused.map((b) => b.what)).toEqual([expect.stringMatching(/@since shell\.tabs 2\.0$/)]);
+  });
+
+  it('lets be a tag its table has, an older major’s, and one naming no point (a package’s version)', () => {
+    const raised = snapshot('since-raised', ahead, record({ points: { 'kuraa.page': '5.2', 'shell.tabs': '1.0' } }));
+    expect(compare(old(), raised).refused).toEqual([]);
+    const others = snapshot('since-others', (t) => t.replace('/** What a page half is given. */', '/** What a page half is given. @since page 4.9, @since feature-kit 9.0 */'));
+    expect(compare(old(), others)).toEqual({ refused: [], told: [] });
+  });
+});
+
+const old = () => snapshot('old');
 
 describe('the committed declarations', () => {
   it('say each kit’s points as its table has them', () => {

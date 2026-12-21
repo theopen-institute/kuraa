@@ -528,6 +528,12 @@ code runs at all, and which languages, stays the host's operator's (on Running c
 and the flags `--engine` and `--env`). Settings › Components lists it, on or off for this device, and its page says what
 it gives.
 
+A workspace file it reads itself (a lock file, its package manifest) is read with `readWorkspaceFile` (or
+`readWorkspaceFileSync`) from `@kuraa-writer/run-kit/node`, confined as the host confines every workspace path: never
+outside the workspace, never in `.git`, never through a link. An engine's package manager writes its manifest with its
+context's `write(path, text, message)` (`kuraa.run.engines` 1.2), which the host does in its turn and commits, crediting
+whoever asked; on an older host, with `writeWorkspaceFile` (written whole, confined as a read is) and then `commit`.
+
 ## Slots: one at a time, chosen in Settings
 
 Some points take one contribution at a time: the navigation region (`shell.surfaces`' `region: 'navigation'`), the

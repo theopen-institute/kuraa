@@ -1199,7 +1199,9 @@ button.device-tag:disabled { cursor: progress; }
 /* Kuraa's own, above them (0964): its licence in a line, and the link to its source. */
 .acknowledged-own a { color: var(--accent); }
 .settings-value { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
-.settings .danger { color: var(--warn); }
+/* A danger that is not the one to press: in the warning's colour. The one to press keeps its own words' colour on the
+   warning's ground (feature-ui's button.primary.danger): this rule, more specific, drew them in the ground's colour. */
+.settings .danger:not(.primary) { color: var(--warn); }
 .components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }
 /* The workspace's devices and online copy, as in the rest of the window. */
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }

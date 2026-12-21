@@ -645,6 +645,13 @@ onBeforeUnmount(stopDrawerSwipe);
 function drawerOpened() {
   if (navDrawer.value) fh.moment('menu');
 }
+/**
+ * At a phone's width, the drawer put away (0994): the button that opens it at the page's top left, mirroring ⋯ at its
+ * top right, where the keyboard, the formatting bar, a sheet and a player read aloud never reach it; the active pane's
+ * top band moved over clear of it; and a grip at the left edge, where the drawer is swiped out from. Not while the page
+ * is alone (0120), where the button is not drawn.
+ */
+const navCorner = computed(() => navDrawer.value && navHidden.value && !pageAlone.value);
 
 
 /** Open a file at a range of its text (a feature asked). */
@@ -1676,8 +1683,11 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         v-bind="rowProps"
         short
       />
+      <!-- Hidden, not taken out, while navigation is drawn: a swipe begun on it, the drawer opening under the finger, keeps
+           its touches coming to the page (0994; a node taken out would take them with it). -->
       <button
-        v-if="layoutMount && !navAway && navHidden"
+        v-if="layoutMount && !navAway"
+        v-show="navHidden"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1686,6 +1696,18 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
         data-testid="show-navigation"
         @click="setNavHidden(false); drawerOpened()"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
+      <!-- At a phone's width (0994): a grip at the left edge, where the drawer is swiped out from (0342), saying it is
+           there; pressed, it opens it too. The button above is the way to it for a screen reader and the keyboard. -->
+      <button
+        v-if="navDrawer && !pageAlone"
+        v-show="navCorner"
+        type="button"
+        class="nav-grip"
+        tabindex="-1"
+        aria-hidden="true"
+        data-testid="nav-grip"
+        @click="setNavHidden(false); drawerOpened()"
+      />
       <FallbackMenu
         v-if="(fallback || navAway) && (ready || hub)"
         :workspaces="hubItems"
@@ -1736,6 +1758,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             :in-row="v.id === rowPane?.id"
             :steady="rowShown && !compact && treeViews.length === 1"
             :corner="v.id === cornerPane"
+            :nav-corner="navCorner && v.active"
             :window-top="topPanes.has(v.id)"
             :person="v.id === personPane ? rowPerson : null"
           />

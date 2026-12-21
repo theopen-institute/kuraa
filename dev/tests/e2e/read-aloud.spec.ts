@@ -269,14 +269,14 @@ test('the voices in the list (0721): your languages and the better voices, More 
   await expect(voice.locator('option:checked')).toHaveText('Ava · Premium · en-US');
   await voice.selectOption({ label: 'Fewer voices' });
   await expect(system).toHaveText(['Ava · Premium · en-US']);
-  // A phone's width: the controls one row, within it and clear of the button at the lower left; the voice's row too.
+  // A phone's width: the controls one row, within it (the drawer's button at the page's top since 0994, nothing at the
+  // lower left to keep clear of); the voice's row too.
   const was = page.viewportSize()!;
   await page.setViewportSize({ width: 375, height: 700 });
   const controls = player.locator('.read-aloud-controls');
   const fits = async () => {
     await expect.poll(() => controls.evaluate((el) => el.getBoundingClientRect().height)).toBeLessThan(60);
-    const nav = (await page.getByTestId('show-navigation').boundingBox())!;
-    await expect.poll(async () => (await player.boundingBox())!.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+    await expect.poll(async () => (await player.boundingBox())!.x).toBeGreaterThanOrEqual(0);
     await expect.poll(() => player.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 375)).toBe(true);
     await expect.poll(() => voice.evaluate((el) => el.getBoundingClientRect().right <= 375)).toBe(true);
   };

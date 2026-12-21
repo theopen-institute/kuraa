@@ -43,6 +43,8 @@ export function routeProblem(feature: string, route: ServerRoute, own: boolean, 
   if (typeof route.why !== 'string' || route.why.trim().length < 10) return `${at} does not say why it may be answered with no one signed in ("why")`;
   if (!SERVER_PACES.includes(route.pace)) return `${at} names no pace its tries are counted by ("pace": ${SERVER_PACES.map((p) => `"${p}"`).join(', ')})`;
   if (route.maxBytes !== undefined && !(Number.isSafeInteger(route.maxBytes) && route.maxBytes > 0)) return `${at}: the most its body may be ("maxBytes") is a whole number of bytes above 0`;
+  const whole = (n: unknown) => Number.isSafeInteger(n) && (n as number) > 0;
+  if (route.atOnce !== undefined && !(whole(route.atOnce?.each) && whole(route.atOnce?.all) && route.atOnce.each <= route.atOnce.all)) return `${at}: how many of its requests are answered at once ("atOnce") is { each, all }, whole numbers above 0, each no more than all`;
   if (route.stream && (def.body !== undefined || def.method === 'GET')) return `${at} takes its body as it comes ("stream"), so its definition names no body, and it is not a GET`;
   if (route.top) {
     if (!own) return `${at} is at the top of the server's paths, which Kuraa's own components alone may be: a component from elsewhere answers under /c/${feature}/`;

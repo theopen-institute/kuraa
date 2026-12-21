@@ -879,8 +879,11 @@ interface FeatureStatus {
      * it: an entry for it in the workspace's file is not read.
      */
     workspace: boolean;
-    /** Where it is switched on (0417 §10): absent, for a workspace. */
-    scope?: FeatureScope;
+    /**
+     * Where it is switched on (0417 §10): absent, for a workspace. Never a server's (1001): a server's feature runs in the
+     * server's own process, and no host lists one to a page.
+     */
+    scope?: Exclude<FeatureScope, 'server'>;
     /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
     category?: FeatureCategory;
     /**

@@ -1,82 +1,86 @@
-// A server's reports inbox (0936): off until turned on; reports sent by devices sealed to its key, kept 30 days, opened
-// here alone; its web side's `/reports`.
+// A server's reports inbox (0936), a component of the server's since 1001 §5 (components/server-reports): it takes none
+// until whoever runs the server has it take them (its option `takes`); reports sent by devices sealed to its key, kept,
+// opened here alone; its web side's `/reports`, at most so many coming at once, each written as it comes.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { request, type ClientRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { makeReport, packReport, sendReport } from '@kuraa-writer/host';
-import { ReportInbox, ReportRefused } from '../src/reports.js';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
+import { makeReport, openReport, packReport, sendReport, unpackReport } from '@kuraa-writer/host';
+import { ReportInbox } from '@kuraa-writer/server-reports/inbox';
 import { Web } from '../src/web.js';
+import { ServerParts, serverPartFolder } from '../src/serverParts.js';
+import { serverComponentsOf } from '../src/index.js';
 
 const dirs: string[] = [];
-const closing: Web[] = [];
+const closing: { close(): Promise<void> }[] = [];
 const temp = () => {
   const d = mkdtempSync(join(tmpdir(), 'kuraa-inbox-'));
   dirs.push(d);
   return d;
 };
 afterEach(async () => {
-  for (const w of closing.splice(0)) await w.close();
+  for (const w of closing.splice(0).reverse()) await w.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function site(reports: ReportInbox): Promise<string> {
+/** A web side with the reports inbox on, its options as `options` says now: where it is, and the inbox's store. */
+async function site(options: FeatureSettings): Promise<{ url: string; inbox: ReportInbox }> {
+  const data = temp();
+  const parts = new ServerParts({ data, address: null, on: {}, kept: () => ({ 'server-reports': options }) });
+  await parts.open(serverComponentsOf().filter((c) => c.feature.id === 'server-reports'));
+  closing.push(parts);
   const staticDir = temp();
   mkdirSync(join(staticDir, 'assets'));
   writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Kuraa</title>');
   writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
   const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
-  const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: { publishedPage: async () => null } as never, serverKey: 'ab'.repeat(32), name: 'Field server', reports });
+  const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: { publishedPage: async () => null } as never, serverKey: 'ab'.repeat(32), name: 'Field server', parts });
   const { port } = await web.start();
   closing.push(web);
-  return `http://127.0.0.1:${port}`;
+  return { url: `http://127.0.0.1:${port}`, inbox: new ReportInbox(serverPartFolder(data, 'server-reports')) };
 }
 
 const report = async (what: string) => packReport(await makeReport([], { why: 'asked', what, console: [], device: { name: 'Laptop', release: null, platform: 'darwin arm64', system: '' }, workspaces: [] }));
 
+/** A report kept, opened as `kuraa server reports <id>` opens it: with the inbox's seed. */
+async function opened(inbox: ReportInbox, id: string) {
+  const [seed, sealed] = await Promise.all([inbox.seed(), inbox.sealed(id)]);
+  const packed = seed && sealed ? openReport(seed, sealed) : null;
+  return packed ? unpackReport(packed) : null;
+}
+
 describe('a server’s reports inbox', () => {
   it('takes none until turned on, then keeps them sealed, opened here; off, takes no more', async () => {
-    const inbox = new ReportInbox(join(temp(), 'reports'));
-    const url = await site(inbox);
+    const options: FeatureSettings = {};
+    const { url, inbox } = await site(options);
     expect((await fetch(`${url}/reports/key`)).status).toBe(404);
     await expect(sendReport(url, await report('nothing'))).rejects.toThrow('takes no reports');
 
-    const key = await inbox.on();
-    expect(await inbox.on()).toBe(key);
+    // Taken (its option, as the app or `kuraa server reports on` sets it): read as it works.
+    options.takes = true;
+    const { key } = (await (await fetch(`${url}/reports/key`)).json()) as { key: string };
+    expect(key).toBe(await inbox.key());
     const { id } = await sendReport(url, await report('It froze.'));
     expect((await inbox.list()).map((r) => r.id)).toEqual([id]);
-    expect((await inbox.open(id))?.what).toBe('It froze.');
+    expect((await opened(inbox, id))?.what).toBe('It froze.');
     // Not a report: refused, nothing kept.
     expect((await fetch(`${url}/reports`, { method: 'POST', body: 'hello', headers: { 'content-type': 'application/octet-stream' } })).status).toBe(400);
     expect(await inbox.list()).toHaveLength(1);
     // Too large: refused before it is read.
     expect((await fetch(`${url}/reports`, { method: 'POST', body: new Uint8Array(17 * 1024 * 1024) })).status).toBe(413);
 
-    await inbox.off();
+    options.takes = false;
     expect((await fetch(`${url}/reports/key`)).status).toBe(404);
-    expect((await inbox.open(id))?.what).toBe('It froze.');
-    expect(await inbox.open('../key')).toBeNull();
-  });
-
-  it('lets go of those kept past 30 days', async () => {
-    const dir = join(temp(), 'reports');
-    const inbox = new ReportInbox(dir);
-    await inbox.on();
-    const old = await inbox.keep(Buffer.alloc(2000));
-    const fresh = await inbox.keep(Buffer.alloc(2000));
-    const long = new Date(Date.now() - 31 * 24 * 60 * 60_000);
-    utimesSync(join(dir, `${old}.sealed`), long, long);
-    await inbox.sweep();
-    expect((await inbox.list()).map((r) => r.id)).toEqual([fresh]);
-    expect(readdirSync(dir).sort()).toEqual([`${fresh}.sealed`, 'key.json']);
+    expect((await opened(inbox, id))?.what).toBe('It froze.');
   });
 
   it('takes at most two reports at once from one network and eight in all, each written to the disk as it comes, never held (0969, S-2)', async () => {
-    const dir = join(temp(), 'reports');
-    const inbox = new ReportInbox(dir);
-    await inbox.on();
-    const url = new URL(await site(inbox));
+    const at = await site({ takes: true });
+    const { inbox } = at;
+    const dir = inbox.dir;
+    const url = new URL(at.url);
     const open: ClientRequest[] = [];
     // A report begun, its first 64 KiB sent and the rest held back, as a slow sender's: its answer, when there is one.
     const begun = (from: string) => {
@@ -111,24 +115,5 @@ describe('a server’s reports inbox', () => {
     await until(() => coming().length === 0);
     expect(await inbox.list()).toEqual([]);
     expect((await sendReport(url.origin, await report('It froze.'))).id).toEqual(expect.any(String));
-  });
-
-  it('keeps no part of a report past its most, and lets the oldest go past the most all may take (0969, S-2)', async () => {
-    const dir = join(temp(), 'reports');
-    const inbox = new ReportInbox(dir, undefined, { bytesMost: 5000 });
-    await inbox.on();
-    async function* chunks(n: number, size: number) {
-      for (let i = 0; i < n; i++) yield Buffer.alloc(size);
-    }
-    await expect(inbox.keepFrom(chunks(3, 1000), 2500)).rejects.toEqual(expect.objectContaining({ status: 413 }));
-    await expect(inbox.keepFrom(chunks(1, 100), 2500)).rejects.toBeInstanceOf(ReportRefused);
-    expect(readdirSync(dir)).toEqual(['key.json']);
-    const ids: string[] = [];
-    for (let i = 0; i < 3; i++) ids.push(await inbox.keepFrom(chunks(2, 1000), 2500));
-    // Three of 2,000 bytes are more than 5,000: one let go of as the third came (the oldest; here all came in one second).
-    const kept = await inbox.list();
-    expect(kept).toHaveLength(2);
-    expect(kept.every((r) => ids.includes(r.id))).toBe(true);
-    expect(kept.reduce((n, r) => n + r.bytes, 0)).toBeLessThanOrEqual(5000);
   });
 });

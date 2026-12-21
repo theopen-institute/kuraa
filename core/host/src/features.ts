@@ -251,12 +251,16 @@ export class HostFeatures {
   ) {
     // Each host part checked as it is given, then named by its manifest (a page half alone is its manifest's, checked).
     checkFeatures(features);
-    for (const f of knownFeatures(features, manifests)) this.loaded.set(f.id, f);
+    const known = knownFeatures(features, manifests);
     // Each host half as its scope allows (0417 §10): refused, saying why, as checkFeatures refuses one.
+    const scopes = new Map(known.map((f) => [f.id, f.scope]));
     for (const f of features) {
-      const problem = scopeProblem(f, this.loaded.get(f.id)!.scope);
+      const problem = scopeProblem(f, scopes.get(f.id)!);
       if (problem) throw new Error(`the feature "${f.id}"${problem}`);
     }
+    // A server's (1001) runs in a server's own process alone (core/server's ServerParts): a host loads none, so none
+    // is listed to a page, as the app's own host is given every one of Kuraa's own (the reports inbox, the wake relay).
+    for (const f of known) if (f.scope !== 'server') this.loaded.set(f.id, f);
     for (const m of manifests) {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
@@ -886,7 +890,8 @@ export class HostFeatures {
       on: this.onForAll(f.id),
       host: this.onForHost(f.id),
       workspace: this.onForWorkspace(f.id),
-      ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
+      // Never a server's: none is loaded (above).
+      ...(f.scope !== 'workspace' && f.scope !== 'server' ? { scope: f.scope } : {}),
       ...(f.category !== undefined ? { category: f.category } : {}),
       ...(f.listedWith !== undefined ? { listedWith: f.listedWith } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),

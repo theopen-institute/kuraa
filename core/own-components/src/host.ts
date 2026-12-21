@@ -18,10 +18,12 @@ export interface OwnHosts {
   standardFormatServices: [type: string, service: FormatService][];
   /** Each provider, by its kind. */
   providers: { feature: HostFeature; manifest: OwnManifest; kind: ProviderKind }[];
+  /** A server's own (1001, `"scope": "server"`): the reports inbox, the wake relay. Passed to a server alone, no host. */
+  serverFeatures: HostFeature[];
 }
 
 export function sorted(hosts: readonly { readonly folder: string; readonly host: unknown }[]): OwnHosts {
-  const out: OwnHosts = { standardFeatures: [], standardTypes: [], standardFormatServices: [], providers: [] };
+  const out: OwnHosts = { standardFeatures: [], standardTypes: [], standardFormatServices: [], providers: [], serverFeatures: [] };
   const manifestOf = (folder: string) => manifests.find((m) => m.folder === folder)?.manifest;
   for (const { folder, host } of placed(hosts, (h) => manifestOf(h.folder)?.id ?? h.folder)) {
     const manifest = manifestOf(folder);
@@ -45,7 +47,8 @@ export function sorted(hosts: readonly { readonly folder: string; readonly host:
     }
     const kind = providerOf(manifest);
     for (const feature of items as HostFeature[]) {
-      if (kind) out.providers.push({ feature, manifest, kind });
+      if (manifest.scope === 'server') out.serverFeatures.push(feature);
+      else if (kind) out.providers.push({ feature, manifest, kind });
       else out.standardFeatures.push(feature);
     }
   }

@@ -7,6 +7,8 @@ export interface OwnManifest {
   readonly page?: string;
   readonly runtimes?: readonly string[];
   readonly requires?: { readonly [point: string]: string };
+  /** Where it is switched on (0417 §10): a server's (1001) runs in a server's own process alone. */
+  readonly scope?: string;
   /** Its package's version, beside the manifest (0944 §4): the one the program carries. */
   readonly version?: string;
 }

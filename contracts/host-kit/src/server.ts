@@ -32,7 +32,11 @@ export interface ServerContext {
    */
   readonly kept: string;
   /**
-   * Its options as whoever runs the server set them (1001 §4): none until a manifest may declare them.
+   * Its options as whoever runs the server set them (1001 §4), as its manifest's `options` declares them (a JSON Schema of
+   * an object, each a string, number, integer or boolean): set by `kuraa server components <id> <option>=<value>` and
+   * kept with the server's settings, or given on its command line, their defaults where nothing set them; what does not
+   * fit left out. Read as it works: they may change while it runs. A part one of whose `required` options nothing set is
+   * not made. A secret is the path of a file holding it (`"secret": "file"`), never its value: the part reads the file.
    * @since kuraa.server 1.0
    */
   options(): FeatureSettings;
@@ -131,6 +135,13 @@ export interface ServerRouteSaid {
   /** The most its body may be, in bytes: 256 KiB where unsaid. More is refused (413) as it comes. @since server.web 1.0 */
   maxBytes?: number;
   /**
+   * How many of its requests are answered at once: from one network (an IPv4 address, an IPv6 /48), and from all.
+   * Past either, refused (503, try again in a minute) before anything is read or counted: an upload taken as it comes
+   * holds a file and a connection open while it does. Where unsaid, as many as come.
+   * @since server.web 1.1
+   */
+  atOnce?: { each: number; all: number };
+  /**
    * Its body taken as it comes (`ServerRouteCall.stream`, as `application/octet-stream`), never held whole by the core:
    * an upload kept as it arrives. Its definition then names no body.
    * @since server.web 1.0
@@ -154,6 +165,7 @@ export interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteS
  * A server route (1001 §3): what it gives back is checked against its definition's reply and sent; throw
  * `routeError(code, message)` to fail, as a feature's route does.
  * @since server.web 1.0
+ * @may server.web
  */
 export function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D> {
   return { ...said, def, handle };
@@ -222,6 +234,7 @@ export interface ServerRequest<B = unknown, R = unknown> {
 /**
  * A request a server's component answers (1001 §3), its types from its schemas.
  * @since server.requests 1.0
+ * @may server.requests
  */
 export function serverRequest<B = unknown, R = unknown>(request: ServerRequest<B, R>): ServerRequest {
   return request as unknown as ServerRequest;

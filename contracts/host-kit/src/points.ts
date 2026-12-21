@@ -29,8 +29,9 @@ export const POINTS = Object.freeze({
   // A feature's part for a server (1001 §1: `HostFeature.server`, `ServerContext`, `ServerPart`), made in a server's own
   // process alone, for a feature whose manifest says `"scope": "server"`.
   'kuraa.server': '1.0', // service point
-  // What a server's web side answers with no one signed in (1001 §3: `ServerPart.routes`, `serverRoute`).
-  'server.web': '1.0', // contribution point
+  // What a server's web side answers with no one signed in (1001 §3: `ServerPart.routes`, `serverRoute`). 1.1: how many
+  // of a route's requests are answered at once (`atOnce`, 1001 §5: the reports inbox's).
+  'server.web': '1.1', // contribution point
   // What a server's part answers a person's computer, by kind, who may ask checked by the core (1001 §3:
   // `ServerPart.requests`, `serverRequest`).
   'server.requests': '1.0', // contribution point

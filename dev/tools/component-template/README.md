@@ -65,6 +65,18 @@ uses, and a host older than that refuses it. `uses` names points it uses where t
 editor's), each from the major whose types it was written against and with no upper bound: whether a Kuraa runs it is
 for its points to say, not a kit's major (0434 §3). A theme, a style or a language pack is data and names no package.
 
+## A server's part
+
+A feature of a server's own (`"scope": "server"`, [decision 1001](../../../docs/decisions/1001-a-server-takes-components.md))
+has no part for a workspace: `src/host.ts`'s `server(ctx)`, commented out there, is its part, made once as the server
+starts, with routes anyone may ask (`server.web`, under `/c/<id>/` on the server) and requests its owner, admins or
+people with an account there ask over the paired channel (`server.requests`). What whoever runs the server sets of it is
+its manifest's `"options"` (a JSON Schema of an object, each a string, number, integer or boolean; a secret, `"secret":
+"file"`, the path of a file holding it), read as `ctx.options()` and set by `kuraa server components <id>
+<option>=<value>`. Its manifest names each point it uses in `requires` (`"kuraa.server": "1.0"`, `"server.web": "1.1"`,
+`"server.requests": "1.0"`) and in `may` (`"may": ["server.web", "server.requests"]`), or the server answers none of it,
+and says why. [Making components](../../../docs/wiki/Making-components.md#a-servers-part) says the rest.
+
 ## Building
 
 `build.mjs` makes each half one module in `dist/`, with Vite (and Vue's plugin, so a page part may draw with
@@ -143,6 +155,10 @@ host and no page (nothing of Node's in them: they run in a test with a page too)
   `fakeNavigation` (a view of `shell.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
   `fakeEditorDocument` (an open document for `editor.plugins`, with a view over a few paragraphs: `open` your
   contribution in it; `fakeRoomState` is its room's).
+- `fakeServer(feature, o)`: a server's part (`"scope": "server"`), made as a server makes it: its folder (`kept`, a
+  test's own), its options as whoever runs the server set them (`setOptions` changes them, as they would), the network
+  as you answer it, its clock. Ask its routes (`server.route('GET', 'hello/Ada')`) and its requests
+  (`server.ask(kind, body, { role: 'owner' })`), each checked by its schemas, who may ask a request checked first.
 - `fakePlatform(o)`: the device's services, each call recorded; give one of your own, or leave one out (`lacks`) to
   try a device without it.
 

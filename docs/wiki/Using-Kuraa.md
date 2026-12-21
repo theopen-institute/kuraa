@@ -540,6 +540,10 @@ another as one text, each written in where it stands (its own file, its own room
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)).
+The menu of a row chosen with others acts on all of them: **Move N items to…**
+([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
+folder is among them or they are more than ten, and undone together
+([0989](../decisions/0989-several-deleted-together.md)).
 
 ## Panes and tabs
 

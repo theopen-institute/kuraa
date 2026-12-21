@@ -9,6 +9,8 @@ import type { ServerPerson } from './hub-servers.js';
 export interface HeldWorkspace {
   id: string;
   name: string;
+  /** The workspace's own id, the same on every device that holds it (0394), where it is known here. */
+  workspace?: string;
   path: string;
   in: boolean;
   /** Out (0112): taken out by its owner, or its key blocked; its copy here goes within the minute. */
@@ -21,6 +23,8 @@ export interface HeldWorkspace {
 export interface HeldWorkspaceStatus {
   id: string;
   name: string;
+  /** The workspace's own id (0394), by which its owner's app names it as it does: a sealed one's name is unread here. */
+  workspace?: string;
   in: boolean;
   out?: string;
   opening?: boolean;

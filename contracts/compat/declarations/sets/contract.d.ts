@@ -51,6 +51,8 @@ interface ListView {
     hideFinished: boolean;
     /** Where a document clicked opens (0490, 0541): as a page, in place of the set; in a peek over it; a tab; a pane beside. */
     open: OpenAs;
+    /** A document added by Return opened at once, where `open` says (1002); else the field kept for the next (0388). */
+    openAdded?: boolean;
     filters: Filter[];
     sort: Sort | null;
 }

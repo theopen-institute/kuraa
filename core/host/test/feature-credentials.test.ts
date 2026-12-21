@@ -164,7 +164,7 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     // Its manifest says no "network": refused before anything is sent, saying the entry it needs.
     const r = await api(`/api/features/keyed/reach?url=${encodeURIComponent('https://api.example.org/x')}`);
     expect(r.status).toBe(403);
-    expect(((await r.json()) as { error: { message: string } }).error.message).toMatch(/reaches the network without its manifest saying it may \("may": \["network"\]\)/);
+    expect(((await r.json()) as { error: string }).error).toMatch(/reaches the network without its manifest saying it may \("may": \["network"\]\)/);
   });
 });
 

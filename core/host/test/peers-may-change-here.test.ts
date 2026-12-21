@@ -1,10 +1,10 @@
 // "May this person change this path", asked on every way of the host's own to a commit, as the gate will ask it of the
 // commit (1000 R1): the core's file routes refuse what is not this person's to change before anything is written, and
-// do what is.
+// do what is; a live room takes no edit of theirs to such a file.
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { api, git, head, repo, start, until } from './peers-setup.js';
+import { ADA, api, connect, git, head, insertAt, repo, start, until } from './peers-setup.js';
 
 /** Someone else, named by a rule: no one on this device. */
 const SOMEONE = 'c'.repeat(64);
@@ -62,5 +62,28 @@ describe('the file routes ask whether this person may change the path (1000 R1)'
     expect((await a.host.peers!.access('drafts/free.md')).canWrite).toBe(true);
     expect(await a.host.peers!.mayMake('chapters')).toBe(false);
     expect(await a.host.peers!.mayMake('drafts')).toBe(true);
+  });
+});
+
+describe('a live room asks whether this person may change its file (1000 R1)', () => {
+  it('takes no edit of theirs to a file the policy keeps from them; takes it where it does not', async () => {
+    const { a, dir } = await onlyReading();
+    const before = head(dir);
+    const notes = readFileSync(join(dir, 'notes.md'), 'utf8');
+    const c = await connect(a, ADA, 'notes.md');
+    await until(() => c.read().textContent.includes('tide'), 5000, 'the document');
+    // A page that types in it anyway (it shows it read only: FileAccess.canWrite): not taken by the host.
+    c.write(insertAt(c.read(), 'The tide', 'Ada was here: '));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(await a.host.liveTextOf('notes.md')).not.toContain('Ada was here');
+    expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toBe(notes);
+    expect(head(dir)).toBe(before);
+    // A file the rules leave to anyone: taken, written and committed.
+    writeFileSync(join(dir, 'free.md'), '# Free\n\nThe tide came in.\n');
+    await until(() => git(dir, 'status', '--porcelain') === '', 10_000, 'free.md committed');
+    const free = await connect(a, ADA, 'free.md');
+    await until(() => free.read().textContent.includes('tide'), 5000, 'free.md');
+    free.write(insertAt(free.read(), 'The tide', 'Ada was here: '));
+    await until(() => readFileSync(join(dir, 'free.md'), 'utf8').includes('Ada was here'), 10_000, 'free.md written');
   });
 });

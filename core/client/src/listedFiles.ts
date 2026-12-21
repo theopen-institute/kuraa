@@ -8,6 +8,7 @@ import type { TreeFile } from './api.js';
 import { byPath, useShellState } from './shellState.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
+import { scopeKind } from './workspaceScope.js';
 
 /**
  * The window's shared state (0635) gives the rest: the host's list and the same by path (byPath), the open document,
@@ -28,29 +29,45 @@ export interface ListedFilesContext {
 
 const NO_ROWS: readonly string[] = Object.freeze([]);
 
+/**
+ * The open documents' titles, conflicts and icons as they are being edited, ahead of the host's list, by path: the open
+ * workspace's (1000 R6), a file of the same path in another being another document. With, for titles and icons, what
+ * the list said of each when it was last shown (below).
+ */
+const LIVE = scopeKind('the open documents as they are edited', () => ({
+  titles: shallowRef(new Map<string, string | null>()),
+  conflicts: shallowRef(new Map<string, number>()),
+  icons: shallowRef(new Map<string, string | null>()),
+  titleListedWhenLeft: new Map<string, string | null | undefined>(),
+  iconListedWhenLeft: new Map<string, string | undefined>(),
+}));
+
 export function useListedFiles(ctx: ListedFilesContext) {
   const state = useShellState();
   const { files, fileByPath, path, workspace } = state;
   const { shown } = ctx;
 
+  /** What is typed in the open workspace's documents (LIVE). */
+  const liveOf = () => state.scope.value.of(LIVE);
   /** The open documents' titles as they are being edited, ahead of the host's list, by path (0178: every pane's). */
-  const liveTitles = shallowRef(new Map<string, string | null>());
+  const liveTitles = computed(() => liveOf().titles.value);
   /** Their conflicts as they are being edited, likewise. */
-  const liveConflicts = shallowRef(new Map<string, number>());
+  const liveConflicts = computed(() => liveOf().conflicts.value);
   const setLiveTitle = (p: string, t: string | null) => {
     // A document named by its file (0878, 0877) has its file's name for its title, as the host lists it: never what its
     // header says as it is edited.
     if (workspace.value?.parameters?.naming === 'file') return;
-    if (liveTitles.value.get(p) !== t || !liveTitles.value.has(p)) liveTitles.value = new Map(liveTitles.value).set(p, t);
+    const { titles } = liveOf();
+    if (titles.value.get(p) !== t || !titles.value.has(p)) titles.value = new Map(titles.value).set(p, t);
   };
   /**
    * A document no pane shows has no live title, once the host's list has caught up with it (0310): its title as typed
    * is kept until the list has it, or has another (renamed meanwhile, here or elsewhere), which is then the one shown.
-   * Its title as listed when it was last shown, by path, to tell.
+   * Its title as listed when it was last shown, by path, to tell (`titleListedWhenLeft`).
    */
-  const listedWhenLeft = new Map<string, string | null | undefined>();
   watch([shown, files, liveTitles], () => {
-    const live = liveTitles.value;
+    const { titles, titleListedWhenLeft: listedWhenLeft } = liveOf();
+    const live = titles.value;
     if (!live.size) return;
     const open = new Set(shown.value);
     const listed = fileByPath.value;
@@ -67,19 +84,20 @@ export function useListedFiles(ctx: ListedFilesContext) {
       (next ??= new Map(live)).delete(p);
       listedWhenLeft.delete(p);
     }
-    if (next) liveTitles.value = next;
+    if (next) titles.value = next;
   });
   /**
    * Their icons as they are being edited (0413), likewise: kept while a pane shows the document, and until the host's
    * list has the same, or the list has changed since it was left (the icon changed elsewhere meanwhile).
    */
-  const liveIcons = shallowRef(new Map<string, string | null>());
+  const liveIcons = computed(() => liveOf().icons.value);
   const setLiveIcon = (p: string, icon: string | null) => {
-    if (liveIcons.value.get(p) !== icon || !liveIcons.value.has(p)) liveIcons.value = new Map(liveIcons.value).set(p, icon);
+    const { icons } = liveOf();
+    if (icons.value.get(p) !== icon || !icons.value.has(p)) icons.value = new Map(icons.value).set(p, icon);
   };
-  const iconListedWhenLeft = new Map<string, string | undefined>();
   watch([shown, files, liveIcons], () => {
-    const live = liveIcons.value;
+    const { icons, iconListedWhenLeft } = liveOf();
+    const live = icons.value;
     if (!live.size) return;
     const open = new Set(shown.value);
     const listed = fileByPath.value;
@@ -95,10 +113,11 @@ export function useListedFiles(ctx: ListedFilesContext) {
       (next ??= new Map(live)).delete(p);
       iconListedWhenLeft.delete(p);
     }
-    if (next) liveIcons.value = next;
+    if (next) icons.value = next;
   });
   const setLiveConflicts = (p: string, n: number) => {
-    if (liveConflicts.value.get(p) !== n) liveConflicts.value = new Map(liveConflicts.value).set(p, n);
+    const { conflicts } = liveOf();
+    if (conflicts.value.get(p) !== n) conflicts.value = new Map(conflicts.value).set(p, n);
   };
   /**
    * The host's list as shown: what features keep beside a document (0082), and its own files (0109), are shown with it,

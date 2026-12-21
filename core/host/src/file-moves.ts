@@ -7,7 +7,7 @@ import { basename, dirname, join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { filesFolderOf } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
-import { HttpError } from './base/errors.js';
+import { HttpError, NotAllowed } from './base/errors.js';
 import { exists, isThere, renameOver, unportablePath } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import type { Turn } from './base/serial.js';
@@ -51,6 +51,24 @@ export async function movesOnBase(host: Pick<MovesHost, 'git' | 'spaces'>, pairs
   if (!unsaid.length) return undefined;
   const said = pairs.filter((p) => !unsaid.includes(p));
   return { message: `Links follow ${what}`, extra: said.map(([a, b]) => movedTrailer(a, b)) };
+}
+
+/**
+ * Refused before anything is written (1000 R1), where this person may not change one of the paths a move or delete
+ * changes, as the gate will judge its commit (Peers.mayChangeHere): a file, or each file in a folder but others' own
+ * files (0082: kept where they are by a delete, carried unchanged with their documents by a move, which the gate takes
+ * from anyone). `to`: where a move takes them.
+ */
+async function mayChangeAll(host: Pick<MovesHost, 'features' | 'listFiles' | 'peers'>, path: string, isFolder: boolean, to?: string): Promise<void> {
+  const peers = host.peers;
+  if (!peers) return;
+  const me = host.features.person();
+  const files = isFolder ? (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && (ownerOf(p) === null || ownerOf(p) === me)) : [];
+  for (const p of [path, ...files]) {
+    if (!(await peers.mayChangeHere(p))) throw new NotAllowed(`You may not change ${p}`);
+    const next = to === undefined ? null : `${to}${p.slice(path.length)}`;
+    if (next !== null && !(await peers.mayChangeHere(next))) throw new NotAllowed(`You may not make ${next}`);
+  }
 }
 
 /** Remove the empty folders under a folder, and it if that leaves it empty. */
@@ -118,6 +136,8 @@ export async function renameFile(host: MovesHost, from: string, to: string, o: {
   // Its permissions go with it (0069): refused, rather than left behind, where this person cannot carry them.
   const why = host.peers ? await host.peers.whyNotMove(from, isFolder) : null;
   if (why) throw new HttpError(403, why);
+  // Not this person's to change (1000 R1): refused as they ask, not committed and found not kept after.
+  await mayChangeAll(host, from, isFolder, to);
   // What is kept beside a file goes with it (0082): its companion folders, everyone's files in them, unchanged; a folder's go with it anyway.
   // And its own files (0109: `report.md.files/`), all of them.
   const companions = isFolder ? [] : [...host.features.foldersOf(from), filesFolderOf(from)].filter((c) => lexists(host.resolvePath(c, { link: 'self' }))).map((c) => [c, `${to}${c.slice(from.length)}`] as const);
@@ -177,6 +197,8 @@ export async function deleteFile(host: MovesHost, path: string, o: { message?: s
   const abs = host.resolvePath(path, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, 'No such file');
   const isFolder = (await lstat(abs)).isDirectory();
+  // Not this person's to change (1000 R1): refused as they ask, before it is taken into the hold.
+  await mayChangeAll(host, path, isFolder);
   // What is kept beside a file: only the deleter's own goes with it; others' stay, theirs (0082).
   const companions = isFolder ? [] : await host.features.ownFilesOf(path);
   // Its own files (0109: `report.md.files/`) are the document's: they go with it, all of them.

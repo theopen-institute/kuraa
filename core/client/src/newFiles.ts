@@ -108,9 +108,10 @@ export function useNewFiles(ctx: NewFilesContext) {
    * None where you may not make a file there (0508: someone who only reads): nothing is open instead.
    */
   async function makeBlank(still: () => boolean = () => true) {
+    const here = state.scope.value;
     if (ctx.mayMakeIn && !(await ctx.mayMakeIn(''))) return;
-    // Asked of the host first: made only if it is still wanted.
-    if (!still()) return;
+    // Asked of the host first: made only if it is still wanted, in the workspace it was asked of (1000 C1).
+    if (!still() || !here.isOpen()) return;
     makingBlank = true;
     try {
       void state.fileOps().create('', { checked: true });

@@ -63,8 +63,7 @@ describe('where you were in an open document', () => {
     places.keepDocumentPlace(tab, 'a.md', { anchor: 3 });
     editorAt = { anchor: 9 };
 
-    // Another workspace opened (leaveWorkspace, then the next one's panes read).
-    places.leaveLayout();
+    // Another workspace opened: the one left as its scope is let go of, then the next one's panes read (1000 A14).
     chosen.value = 'w2';
     api.value = { baseUrl: 'http://host' } as HostApi;
     await nextTick();
@@ -75,7 +74,6 @@ describe('where you were in an open document', () => {
     expect(JSON.parse(localStorage.getItem('kuraa:tab-places:w2') ?? '{}')[key]).toBeUndefined();
 
     // Back: where it was.
-    places.leaveLayout();
     chosen.value = 'w1';
     api.value = { baseUrl: 'http://host' } as HostApi;
     await nextTick();

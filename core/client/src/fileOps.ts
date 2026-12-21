@@ -438,7 +438,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       if (!c.checked) await newFile(folder);
       return null;
     }
+    // Made and opened in the workspace it was asked in, while it is the one open once the host has said you may (1000 C1:
+    // newFiles' drafts and documents made here).
+    const here = state.scope.value;
     if (!c.checked && !(await mayMake(folder))) return null;
+    if (!here.isOpen()) return null;
     const dir = folder ? `${folder}/` : '';
     const type = typeChoices.value.find((t) => t.id === newType.value);
     if (!type) return null;
@@ -549,6 +553,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * Sealed (0073, step 5), nothing is said where it is theirs alone: only where the owner reads everything by its rule.
    */
   async function newPrivate(folder: string) {
+    const here = state.scope.value;
     if (!(await mayMake(folder))) return;
     const store = browserStorage().local;
     const sealed = o.sealed();
@@ -558,12 +563,14 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       if (said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
     }
     const type = typeChoices.value.find((t) => t.id === newType.value);
-    if (!type) return;
+    // Made in the workspace it was asked in, where it is still the one open once you have answered (1000 C1).
+    if (!type || !here.isOpen()) return;
     const path = pathForTitle(`${S.tree.untitledName} ${createdStamp(new Date())} ${freshLetters()}`, type.extension, folder ? `${folder}/` : '', paths.value);
     tell.reveal(path);
     if (await act(() => o.api().createFile(path, '', { private: true }), path)) {
       undoing.push(madeStep(S.fileUndo.newFile(nameOf(path)), path, false));
-      tell.created(path);
+      // Opened, with the cursor in it, in its own workspace only (1000 C1).
+      if (here.isOpen()) tell.created(path);
     }
   }
 

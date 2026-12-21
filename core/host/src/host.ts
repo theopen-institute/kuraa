@@ -884,6 +884,9 @@ export class Host implements HostPorts, HostServed {
       load: (room) => this.desk.life.loadRoom(room),
       loaded: (room) => this.desk.life.onRoomLoaded(room),
       changed: (room, user) => this.onClientChange(room, user),
+      // Each edit a page here sends to a file this person may not change (1000 R1): refused, not taken, as the gate would
+      // refuse its commit (the page shows such a file read only: FileAccess.canWrite, asked the same).
+      mayChange: (room) => this.mayChangeRoom(room),
       empty: (room) => this.desk.life.onRoomEmpty(room),
       // A room no one is in here stays open, still in its session, until it is dropped (dropMs).
       keep: (room) => {
@@ -1150,6 +1153,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** What is typed in a room, said by the relay (room-life.ts). */
+  /** Whether this host's person may change a room's file (1000 R1): in the space it was opened in. Any room where no policy counts. */
+  private async mayChangeRoom(room: string): Promise<boolean> {
+    const rec = this.desk.records.named(room);
+    if (!rec || !this.peers) return true;
+    return this.peers.mayChangeHere(rec.path, { space: rec.openedIn });
+  }
+
   private onClientChange(room: string, user: PresenceUser | null): void {
     this.desk.life.onClientChange(room, user);
   }

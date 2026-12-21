@@ -109,6 +109,7 @@ copy.
   later merge's conflicts are not shown until the file is opened again. Goes with M3.
 - **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
+  *Done (r1221-workspace-owned).*
 - **A15. Undoing several files deleted or moved together loses the rest where one fails** (`fileOps.ts:883-894`,
   `fileUndo.ts:52-65`: the step is let go of already).
 - **A16. Low.** `saving.ts:309` clears a room's contributors after the commit's awaits (one who edited meanwhile is in
@@ -158,7 +159,8 @@ copy.
 
 - **C1. Rename workspace… acts on whichever workspace is open when the prompt is answered**
   (`workspaceActions.ts:366-372`; `invite()` the same). Other late answers put into the layout with no look at the
-  workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6.
+  workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6. *Done (r1221-workspace-owned): the
+  scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
   information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.)
 - **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
@@ -248,7 +250,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   askers that do ask differently: the gate `mayChange` with the space and what lies beside, `access().canWrite`
   without, `mayMake` and the room's `Access.mayWrite` not `mayChange` at all. No device is left apart (the others'
   gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
-  not as they save. One `mayChangeHere`, on every local way to a commit.
+  not as they save. One `mayChangeHere`, on every local way to a commit. *Done in part (r1221-may-change-here): the
+  live sessions' `Access.mayWrite`, which edits a device takes from another, left as it is: made `mayChange`, it
+  needs the protocol raise.*
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
   schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.
@@ -265,7 +269,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
   `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
   without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
-  members that come late (rooms, panes, the tree, select) made its own first.
+  members that come late (rooms, panes, the tree, select) made its own first. *Done in part (r1221-workspace-owned): the
+  first step, `WorkspaceScope` (workspaceScope.ts) in ShellState, made anew as the workspace chosen or its address
+  changes, holding the pane last closed, held reveals, carried edits, the live maps and the renames on their way, the
+  leaving done by it; the late members made its own, and the rest per workspace (`joined`, the tree's timers, the drafts
+  and documents made here, `shownDrawn`), are the next steps.*
 - **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
   decided` 1.

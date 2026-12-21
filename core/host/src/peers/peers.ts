@@ -845,6 +845,11 @@ export class Peers {
     return this.paths.mayMake(folder);
   }
 
+  /** Whether this person may change a path here, as the gate will judge it (1000 R1): pathRules.ts. */
+  mayChangeHere(path: string, o?: { space?: string | null }): Promise<boolean> {
+    return this.paths.mayChangeHere(path, o);
+  }
+
   marks(paths: string[]): ReturnType<PathRules['marks']> {
     return this.paths.marks(paths);
   }

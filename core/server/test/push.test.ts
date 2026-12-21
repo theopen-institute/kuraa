@@ -69,7 +69,7 @@ describe('the wake relay, a component of the server’s', () => {
     o.answer = 'failed';
     const later = await post('register', { device: 'cd'.repeat(32) });
     expect(later.status).toBe(503);
-    expect(await later.json()).toEqual({ error: { code: 'unavailable', message: 'Apple’s push service could not be reached: try again later' } });
+    expect(await later.json()).toEqual({ error: 'Apple’s push service could not be reached: try again later', code: 'unavailable' });
     expect((await post('forget', { token })).status).toBe(200);
     expect((await post('forget', { token })).status).toBe(404);
     // Not JSON: refused.

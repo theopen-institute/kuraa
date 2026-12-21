@@ -258,7 +258,7 @@ const peopleRoutes: HubRoute[] = [
     if (!people) return SENT;
     if (!people.signInNew) return refused(c.res, 404, 'Not found');
     const started = await people.signInNew().catch((e: Error) => {
-      throw new HttpError(400, e.message);
+      throw new HttpError(400, e.message, e);
     });
     return withStatus(201, started);
   }),
@@ -279,7 +279,7 @@ const peopleRoutes: HubRoute[] = [
     const { folder } = await c.body(z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
     if (!people.signInAlso) return refused(c.res, 404, 'Not found');
     const started = await people.signInAlso(folder).catch((e: Error) => {
-      throw new HttpError(400, e.message);
+      throw new HttpError(400, e.message, e);
     });
     return withStatus(201, started);
   }),
@@ -306,7 +306,7 @@ const peopleRoutes: HubRoute[] = [
   served(HUB_PEOPLE.recoverySaved, 'owner', async (c) => {
     if (!peopleOr404(c)) return SENT;
     await c.own.keys().recoverySaved().catch((e: Error) => {
-      throw new HttpError(400, e.message);
+      throw new HttpError(400, e.message, e);
     });
     return c.parts.person.keysHere();
   }),
@@ -340,7 +340,7 @@ const peopleRoutes: HubRoute[] = [
     if (!people) return SENT;
     const f = await c.body(z.object({ folder: z.string(), force: z.boolean().optional() }, { error: 'Whose folder to forget (folder)' }));
     const only = await people.forget(f.folder, { force: f.force === true }).catch((e: Error) => {
-      throw new HttpError(400, e.message);
+      throw new HttpError(400, e.message, e);
     });
     if (only) {
       send(c.res, 409, { error: 'Some of their workspaces have work no other device has yet', ...only });
@@ -456,13 +456,13 @@ const ownerRoutes: HubRoute[] = [
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) {
-        send(res, 409, { ...errorBody(e), notRepository });
+        send(res, 409, { ...errorBody(e, 409), notRepository });
         return SENT;
       }
       // A copy of another device's workspace (0696): what it is, for the app to ask how to open it.
       const copied = (e as { copied?: unknown }).copied;
       if (copied) {
-        send(res, 409, { ...errorBody(e), copied });
+        send(res, 409, { ...errorBody(e, 409), copied });
         return SENT;
       }
       throw e;
@@ -932,7 +932,7 @@ export async function hubRequest(hub: HubServed, parts: HubParts, own: HubOwn, r
     // A newer Kuraa wrote this device's data (0644): your identity is not read, nor a workspace added or joined, until
     // this one is updated (an identity read as none would be made anew). Said as what it is (`newer-data`).
     const newer = hub.newerDataHere();
-    if (newer && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair') || (url.pathname === '/hub/api/workspaces' && req.method === 'POST'))) return send(res, 409, errorBody(newer));
+    if (newer && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair') || (url.pathname === '/hub/api/workspaces' && req.method === 'POST'))) return send(res, 409, errorBody(newer, 409));
     if (url.pathname.startsWith('/hub/api/')) return await answer(c, HUB_ROUTES, `No route: ${req.method} ${url.pathname}`);
     // Your identity, with no workspace asked for (0386: the welcome signs you in from another device; Settings › You):
     // the hub's own, where it keeps its owner's, as each of its workspaces' hosts answers them.

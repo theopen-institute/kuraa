@@ -60,7 +60,6 @@ import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
 import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
-import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { rereadNamed, workspaceHealth } from './health.js';
 
@@ -660,7 +659,7 @@ const backupRoutes: Route[] = [
     try {
       await backups.add(k, target);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     return withStatus(201, await backupsInfo(host));
   }),
@@ -670,19 +669,22 @@ const backupRoutes: Route[] = [
     try {
       await backups.remove(params.name, { repository: q.get('repository') === '1' });
     } catch (e) {
-      throw new HttpError(e instanceof RepositoryNotDeleted ? 409 : 404, (e as Error).message);
+      throw new HttpError(e instanceof RepositoryNotDeleted ? 409 : 404, (e as Error).message, e);
     }
     return backupsInfo(host);
   }),
 ];
 
-/** Done, or refused by the workspace's policy (403: this person is not an admin) or as asked (400). */
+/**
+ * Done, or refused by the workspace's policy (403: a NotAllowed, this person is not an admin) or as asked (400). By the
+ * error's class, not its words (1000 K7): a refusal reworded stays one.
+ */
 async function allowed<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    throw new HttpError(e instanceof NotAllowed || /^Only (an admin|the)/.test((e as Error).message) || /^A server keeps the key that signs for you here/.test((e as Error).message) ? 403 : 400, (e as Error).message);
+    throw new HttpError(e instanceof NotAllowed ? 403 : 400, (e as Error).message, e);
   }
 }
 
@@ -750,7 +752,7 @@ const peerRoutes: Route[] = [
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
-      throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message);
+      throw new HttpError(e instanceof NotAllowed ? 403 : 404, (e as Error).message, e);
     }
     // One's own key revoked: said in your other workspaces too (each revocation carrying their secret anew, 0916), and
     // what your devices share sealed with a key it does not have (0454).
@@ -958,7 +960,7 @@ const peerRoutes: Route[] = [
       if (host.options.renameDevice) await host.options.renameDevice(name);
       else await peers.rename(name);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     return { name: peers.node.name };
   }),
@@ -1125,8 +1127,9 @@ const NO_PAGE = new StaticFiles(undefined);
 export function createRequestHandler(host: ServedHost) {
   const page = new StaticFiles(host.options.staticDir);
   const log = (m: string) => host.log(m);
+  // What failed outside a table's routes answered as theirs (1000 K7): its status by its class, a 500 logged and said plainly.
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
-    if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
+    sendError(res, err, log);
     return true;
   });
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
@@ -1301,7 +1304,11 @@ async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerRes
       clearTimeout(limit);
       clearTimeout(quiet);
       if (res.destroyed) return resolveDone();
-      if (!headerDone) send(res, 500, { error: `git http-backend failed (${why}): ${stderr}` });
+      // What git said logged, not sent (1000 K7): it names the host's paths.
+      if (!headerDone) {
+        host.log(`git http-backend failed (${why}): ${stderr}`);
+        send(res, 500, { error: 'git http-backend failed: the host’s log says what.' });
+      }
       else res.end();
       resolveDone();
     };

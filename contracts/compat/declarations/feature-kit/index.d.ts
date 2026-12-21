@@ -293,12 +293,15 @@ declare const ROUTE_ERRORS: {
     readonly unavailable: 503;
 };
 type RouteErrorCode = keyof typeof ROUTE_ERRORS;
-/** How a route's failure is sent. */
+/**
+ * How a route's failure is sent (1000 K7): as the core's routes send theirs, its words (`error`), its code, and the kind
+ * of what failed where the host knows one (`disk-full`, `permission`: the page has plain words for it). What else the host
+ * says of it (`needIdentity`, an act needing your identity's key) beside them.
+ */
 interface RouteFailure {
-    error: {
-        code: RouteErrorCode;
-        message: string;
-    };
+    error: string;
+    code: RouteErrorCode;
+    kind?: string;
 }
 /** A route's failure: thrown by a handler (`routeError`), and what the page catches. */
 declare class RouteError extends Error {
@@ -308,11 +311,14 @@ declare class RouteError extends Error {
     readonly status: number;
     constructor(code: RouteErrorCode, message: string, status?: number);
 }
-/** A failure to throw from a route's handler: sent as `{ error: { code, message } }`. */
+/** A failure to throw from a route's handler: sent as `{ error: message, code }`. */
 declare function routeError(code: RouteErrorCode, message: string): RouteError;
 /** The code of a status, for a failure that came without one (a host's own refusal). */
 declare function codeOfStatus(status: number): RouteErrorCode;
-/** A failure as the page has it, from a status and what came with it: the one shape, or a host's own (`{ error }`). */
+/**
+ * A failure as the page has it, from a status and what came with it: the one shape (`{ error, code, kind? }`, 1000 K7),
+ * a core route's (`{ error, kind? }`, its code the status's), or the body's `message`, else `fallback`.
+ */
 declare function failureOf(status: number, body: unknown, fallback: string): RouteError;
 /** Bytes, as a body or a reply: sent as they are, not as JSON. */
 declare const BYTES: {
@@ -342,7 +348,7 @@ declare function streamOf<S extends StandardSchemaV1>(chunk: S): Stream<S>;
 declare const isStream: (s: Shape | undefined) => s is Stream;
 /**
  * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
- * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * the way, its failure in the one shape (`RouteFailure`). A stream that stops with neither was cut short.
  * @since kuraa.host 6.5
  */
 type StreamLine = {
@@ -627,6 +633,17 @@ declare function pointsServed(kits: readonly {
  * the older major served (`served`) that does. One asked for that is not a version (`major.minor`) is served by none.
  */
 declare function servedBy(offered: PointVersion | undefined, served: readonly PointVersion[] | undefined, asked: string): PointVersion | null;
+/**
+ * Whether what a manifest names of a point (`asked`, `major.minor`; undefined: it names none) is served here (1000 K6):
+ * the version serving it (`servedBy`), or null. The one question asked wherever the host gives a point (a core service)
+ * or takes one (the contributions to the core's points, a run provider, a notice listener). A point the table does not
+ * hold is not one it judges: served as asked, as `givenAs` gives it as it is. `newerMinor`: a newer minor of a major
+ * served is taken as served, as a service's members added within a major are looked for by their `@since`; a newer
+ * major, or an older one no longer served, is not.
+ */
+declare function servedHere(ps: PointsServed, point: string, asked: string | undefined, o?: {
+    newerMinor?: boolean;
+}): string | null;
 /**
  * What the host gives a component of a point (its context, a service), in the major its manifest names (`asked`,
  * `major.minor`): the newest's object as it is where that is the major asked (or the point is not one served here),
@@ -947,5 +964,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
 export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

@@ -114,6 +114,25 @@ export function servedBy(offered: PointVersion | undefined, served: readonly Poi
   return (served ?? []).find((v) => serves(v, asked)) ?? null;
 }
 
+/**
+ * Whether what a manifest names of a point (`asked`, `major.minor`; undefined: it names none) is served here (1000 K6):
+ * the version serving it (`servedBy`), or null. The one question asked wherever the host gives a point (a core service)
+ * or takes one (the contributions to the core's points, a run provider, a notice listener). A point the table does not
+ * hold is not one it judges: served as asked, as `givenAs` gives it as it is. `newerMinor`: a newer minor of a major
+ * served is taken as served, as a service's members added within a major are looked for by their `@since`; a newer
+ * major, or an older one no longer served, is not.
+ */
+export function servedHere(ps: PointsServed, point: string, asked: string | undefined, o: { newerMinor?: boolean } = {}): string | null {
+  if (asked === undefined) return null;
+  const offered = ps.offered[point];
+  const served = ps.served[point];
+  if (offered === undefined && served === undefined) return asked;
+  const found = servedBy(offered, served, asked);
+  if (found || !o.newerMinor) return found;
+  const major = majorOf(asked);
+  return major === null ? null : servedBy(offered, served, `${major}.0`);
+}
+
 /** The major of a version written `major.minor` (as a manifest says it), or null. */
 const majorOf = (version: string): number | null => {
   const at = /^(\d+)\.\d+$/.exec(version);

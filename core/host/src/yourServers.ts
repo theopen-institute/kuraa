@@ -418,7 +418,7 @@ export class YourServers {
         // where accounts are off, said as the server's state for a minute).
         if (e.reason !== 'refused') {
           this.heard.delete(s.at);
-          throw new HttpError(502, e.message);
+          throw new HttpError(502, e.message, e);
         }
         const refused = new ServerRefused(e.message, e.code);
         this.heard.set(s.at, { at: Date.now(), ...(request.t === 'people' ? { why: e.message, ...(saysNoRole(refused) ? { noRole: true as const } : {}) } : {}) });

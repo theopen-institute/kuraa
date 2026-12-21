@@ -4,7 +4,7 @@
 // which major (0403, 0434 §4), what its own points are contributed (0146, 0427 §5), its downloads and credentials where
 // its manifest names their points (0434 §5), the network as its manifest says (0417 §9), notices only where it may
 // (0391), and the device's budget and memory (0389, 0401), clocks and queues.
-import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { contributionsAsNewest, contributionsTo, givenAs, servedHere, serviceMajorProblem, serviceName, versionParts, type Budget, type Notice, type PointVersion, type ServicePoint } from '@kuraa-writer/feature-kit';
 import type { BaseContext, Contribution, Download, Extending, GivenCredential, GivenDownload, HostFeature, MemoryLevel, PersonContext } from '@kuraa-writer/host-kit';
 import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
@@ -82,21 +82,23 @@ export function componentBase(f: HostFeature, port: ComponentPort, life: PartLif
       const wrongMajor = serviceMajorProblem(token, asked);
       if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
       // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older; as this part
-      // is given it, what it listens to its own (1000 K5).
+      // is given it, what it listens to its own (1000 K5). None in a major this host does not serve, a newer one (1000
+      // K6): not the older object typed as the newer.
       const core = port.coreService(point);
-      if (core !== undefined) return core === null ? null : life.view(givenAs<T>(features.served, point, asked, core));
+      if (core !== undefined) return core === null || !servedHere(features.served, point, asked, { newerMinor: true }) ? null : life.view(givenAs<T>(features.served, point, asked, core));
       return (port.partService(point, features.providersOf(point, asked)) as T | undefined) ?? null;
     }) as BaseContext['service'],
     // Its own points' contributions, from the features in use (0146), each guarded: their host halves' and their other
     // parts' (0427 §5). Only where its manifest provides the point, its major the token's, and from those whose
-    // manifests name it (0403).
+    // manifests name it (0403) at a version it serves (1000 K6).
     contributions: (point) => {
       const provided = features.pointsOf(f.id).provides[point.id];
       if (provided === undefined || versionParts(provided as PointVersion).major !== point.version) {
         throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
       }
+      const own = { offered: { [point.id]: provided as PointVersion }, served: {}, translations: [] };
       const inUse: Extending[] = [...features.loaded.values()]
-        .filter((x) => port.inUse(x.id) && features.names(x.id, point.id))
+        .filter((x) => port.inUse(x.id) && features.names(x.id, point.id) && servedHere(own, point.id, features.askedOf(x.id, point.id)) !== null)
         .map((x) => ({ id: x.id, contributes: contributionsAsNewest(features.served, [...(x.contributes ?? []), ...port.partContributes(x.id)]) }));
       const failed = (from: string, e: unknown) => port.log(`${from}: its contribution to ${point.id} failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
       return contributionsTo({ id: f.id, provides: [point] }, point, inUse, failed, port.opened ? (from, make) => port.opened!(from, make) : undefined);

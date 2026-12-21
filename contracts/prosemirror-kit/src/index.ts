@@ -116,6 +116,25 @@ export interface FormatCommands {
 }
 
 /**
+ * One of a format's commands as the app's menus list it (`FormatEditor.menu`, 1000 M3).
+ * @since kuraa.prosemirror 1.9
+ */
+export interface FormatMenuCommand {
+  /** Its name among what the module's `commands` gives ('insertTable'). */
+  id: string;
+  /** What it is called in menus: 'Insert a table'. */
+  label: string;
+  /** Its keys, as the module's key bindings bind them ('Mod-Alt-t'): shown beside it, as the person changed them. */
+  keys?: string;
+  /**
+   * When it is offered: where the document may be changed (`editing`, the default); always, as going somewhere in it
+   * is (`always`); while the document keeps conflicts a merge left (`conflicts`), which the bar saying how many over
+   * the document does too.
+   */
+  when?: 'editing' | 'always' | 'conflicts';
+}
+
+/**
  * An icon as Lucide gives it (the `lucide` package's `IconNode`): its elements, each a tag and its attributes, on a 24
  * by 24 grid, stroked. @since kuraa.prosemirror 1.1
  */
@@ -235,8 +254,15 @@ export interface FormatEditor {
    * @since kuraa.prosemirror 1.5
    */
   chunkFor?(language: string, schema: Schema): { type: NodeType; attrs: Attrs } | null;
-  /** Commands the client may offer by name (FormatCommands). */
+  /** Commands the client may offer by name (FormatCommands); and those `menu` names, by their ids. */
   commands?(ctx: EditorContext): FormatCommands;
+  /**
+   * Its commands as the app's menus list them (1000 M3): in the menu bar's Document, in Go to file (after `>`) and on the
+   * shortcuts sheet, while a document of the format is open in its rich view with this module on. Each done by name, as
+   * `commands` gives it; the core names none of them.
+   * @since kuraa.prosemirror 1.9
+   */
+  menu?: FormatMenuCommand[];
   /**
    * The formatting bar's buttons, in order (0315): shown on a touch screen above its keyboard while the text is edited,
    * and on a computer over the text, while the person has it shown (0396). Without it, the bar has the client's own

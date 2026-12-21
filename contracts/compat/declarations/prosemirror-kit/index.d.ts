@@ -5,7 +5,7 @@ import { EditorUi, WorkspaceFiles, ServiceToken, Format } from '../format-kit/in
 
 /** prosemirror-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.prosemirror': "1.8";
+    readonly 'kuraa.prosemirror': "1.9";
 }>;
 /**
  * The older majors of prosemirror-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -119,6 +119,24 @@ interface FormatCommands {
      * the address): as the format's own key for it does (⌘K). The bubble beside a link (0250) offers it as Edit (0316).
      */
     editLink?: Command;
+}
+/**
+ * One of a format's commands as the app's menus list it (`FormatEditor.menu`, 1000 M3).
+ * @since kuraa.prosemirror 1.9
+ */
+interface FormatMenuCommand {
+    /** Its name among what the module's `commands` gives ('insertTable'). */
+    id: string;
+    /** What it is called in menus: 'Insert a table'. */
+    label: string;
+    /** Its keys, as the module's key bindings bind them ('Mod-Alt-t'): shown beside it, as the person changed them. */
+    keys?: string;
+    /**
+     * When it is offered: where the document may be changed (`editing`, the default); always, as going somewhere in it
+     * is (`always`); while the document keeps conflicts a merge left (`conflicts`), which the bar saying how many over
+     * the document does too.
+     */
+    when?: 'editing' | 'always' | 'conflicts';
 }
 /**
  * An icon as Lucide gives it (the `lucide` package's `IconNode`): its elements, each a tag and its attributes, on a 24
@@ -249,8 +267,15 @@ interface FormatEditor {
         type: NodeType;
         attrs: Attrs;
     } | null;
-    /** Commands the client may offer by name (FormatCommands). */
+    /** Commands the client may offer by name (FormatCommands); and those `menu` names, by their ids. */
     commands?(ctx: EditorContext): FormatCommands;
+    /**
+     * Its commands as the app's menus list them (1000 M3): in the menu bar's Document, in Go to file (after `>`) and on the
+     * shortcuts sheet, while a document of the format is open in its rich view with this module on. Each done by name, as
+     * `commands` gives it; the core names none of them.
+     * @since kuraa.prosemirror 1.9
+     */
+    menu?: FormatMenuCommand[];
     /**
      * The formatting bar's buttons, in order (0315): shown on a touch screen above its keyboard while the text is edited,
      * and on a computer over the text, while the person has it shown (0396). Without it, the bar has the client's own
@@ -352,4 +377,4 @@ interface RoomPresence {
 }
 
 export { DELIBERATE_EDIT, POINTS, SERVED, TRANSLATIONS, UNDO_STEP, defineFormat };
-export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };
+export type { ContributionToken, EditorContext, EditorFormat, EditorView, FormatBarChoice, FormatBarItem, FormatCommands, FormatContribution, FormatEditor, FormatMenuCommand, HelpItem, IconNode, NodeLook, ProseMirrorRoom, RoomPresence };

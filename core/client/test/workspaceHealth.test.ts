@@ -63,10 +63,10 @@ describe('a workspace’s health', () => {
 
   it('says what the sync light says, the failing first', () => {
     const lines = healthLines(facts({
-      peers: peers({ devices: [device({ name: 'new', kuraa: 'newer' })], settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }),
+      peers: peers({ devices: [device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })], settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: null } }),
     }), NOW);
     expect(lines.map((l) => l.level)).toEqual(['failing', 'delayed']);
-    expect(lines[0]!.text).toBe(S.syncTrouble.newer('new'));
+    expect(lines[0]!.text).toBe(S.syncTrouble.serverFull('srv'));
   });
 
   it('weighs the records: a day busier than the week before', () => {

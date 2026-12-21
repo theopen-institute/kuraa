@@ -423,6 +423,9 @@ importers:
 
   components/code:
     dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../../contracts/feature-kit
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../../contracts/host-kit
@@ -435,6 +438,10 @@ importers:
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
+    devDependencies:
+      '@kuraa-writer/component-fakes':
+        specifier: workspace:*
+        version: link:../../dev/tools/component-fakes
 
   components/coding:
     dependencies:

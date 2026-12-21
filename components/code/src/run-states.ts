@@ -1,10 +1,9 @@
-// A session's state named by the chunks' keys (0842), the core's runner's (runs.ts): each chunk's key, a hash of the
+// A session's state named by the chunks' keys (0842), the runner's (runner.ts, the core's until 1000 M2): each chunk's key, a hash of the
 // key above it and its code and the options that change what runs, names the state a session reaches by running the
 // document from the top down to it, in order, from a fresh start. The host follows which state its session holds (`at`)
 // and which its engine keeps; here, whether an output is up to date, what the session will hold once the runs queued
 // are done, and from where to run to reach a chunk.
-import type { RunRecord } from '@kuraa-writer/run-kit';
-import { CODE_FRESH_STATE } from '@kuraa-writer/page-kit';
+import { CODE_FRESH_STATE, type RunRecord } from '@kuraa-writer/page-kit';
 
 export const FRESH = CODE_FRESH_STATE;
 

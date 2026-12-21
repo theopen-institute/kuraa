@@ -2,7 +2,8 @@
 // session, connected here (the person's token, name and colour, this browser's cache of it), whatever opens it. The
 // core keeps every room's standing (connected, who is here, edits not sent, written, committed, saving), which the
 // shell shows, and handles what the host says in it: a commit, the file gone or moved (followed in the panes), an
-// outside edit's notice, saving paused, a component's word about the document, tools changed, the document's runs. What
+// outside edit's notice, saving paused, a component's word about the document, tools changed; a service's word (the run
+// broker's of the document's runs) to whoever has the room and listens (`onWord`: Running code's runner, 1000 M2). What
 // was typed in a room the host never had is carried into the room that replaced it, and across a rename to the room
 // of the file where it went (0136). An editor opens its room through the service and reads none of that: it binds
 // its view to the room with ProseMirror's adapter (`room.prosemirror`), and opens the document again where the person
@@ -14,17 +15,15 @@
 // Who may change a room's document (0066) is the room's too (`mayChange`, 0423 step 3): a pane's room has it as the
 // pane does (paneAccess.ts: the host asked, its rules followed from other devices, the document's link, a draft, a
 // document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
-import { computed, markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
+import { markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
-import { browserStorage, type FeatureState, type Json, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
+import { browserStorage, RUNS_WORD, type FeatureState, type Json, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
-import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
-import type { RunInfo } from './api.js';
 import { onCameBack } from './cameBack.js';
 import { carryOver } from './carry.js';
-import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
@@ -44,8 +43,8 @@ export interface CarriedEdits {
 const CARRIED = scopeKind('edits carried to the next room', () => new Map<string, CarriedEdits[]>());
 
 /**
- * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, what the workspace's
- * host runs, and whether the device saves its battery (0389: the host asked again a minute apart, not ten seconds).
+ * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, and whether the device
+ * saves its battery (0389: the host asked again a minute apart, not ten seconds).
  */
 export interface RoomsContext {
   /** A document's type, as the page opens it (a draft's by its name). */
@@ -73,8 +72,7 @@ export interface RoomsContext {
   writableUntilKnown(): boolean;
 }
 
-const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
-const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
+const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null });
 
 /** The standing as a page part reads it (`kuraa.rooms`): the core's, without what is the shell's alone. */
 function standingOf(s: RoomStatus): RoomStanding {
@@ -92,21 +90,17 @@ function standingOf(s: RoomStatus): RoomStanding {
 interface CoreRoom extends Room {
   readonly holder: string | null;
   status(): RoomStatus;
-  /** The document's runner, where it may have code to run (step 2 gives it through `kuraa.code`). */
-  readonly runner: ChunkRunner | null;
   /** Try to connect again now (Try again, while offline). */
   reconnect(o?: { stale?: boolean }): void;
   /** The person's name or colour changed. */
   setUser(user: { name: string; email: string; color: string }): void;
-  /** What the host runs changed. */
-  runChanged(): void;
   /** The person's access code changed: opened again with it. */
   retoken(): void;
 }
 
 /**
  * A room as a page part is given it (1000 K5): its members as `kuraa.rooms` says them, a view of the core's own and not
- * that object, so that what is the shell's (`status`, `runner`, `retoken`, `reconnect`) is out of its reach. A view of
+ * that object, so that what is the shell's (`status`, `retoken`, `reconnect`) is out of its reach. A view of
  * its own for each `open`, so that the part's context may close it with the part.
  */
 export function roomView(room: Room): Room {
@@ -147,15 +141,6 @@ export function useRooms(ctx: RoomsContext) {
     const s = state.settings.value;
     return { name: s.name, email: s.email, color: s.color };
   };
-  // What the host runs, told to the rooms' runners when it changes, not on every workspace refresh. Code runs here, or
-  // another device would run it for this one (0368).
-  const runKey = computed(() => {
-    // What the host runs, and where; none if nothing.
-    const run = state.workspace.value?.run ?? null;
-    return run?.enabled || run?.runsFor?.length ? JSON.stringify(run) : '';
-  });
-  const runInfo = (): RunInfo => (runKey.value ? (JSON.parse(runKey.value) as RunInfo) : NO_RUN);
-
   function openRoom(path: string, draft: boolean, holder: string | null): CoreRoom {
     const type = ctx.typeOf(path);
     const api = state.api.value;
@@ -194,25 +179,6 @@ export function useRooms(ctx: RoomsContext) {
       if (told.standing.size) tell(told.standing, standingOf(status));
     };
 
-    // A runner whenever the document may have code to run, though what the host runs is not known yet (the workspace's
-    // answer can come after the document opens) or runs nothing: told when that changes, it shows its chunks as they
-    // then stand. Shown once the room is ready.
-    // As its type reads its nodes (0428 §3: a block its `semantics.code` says runs).
-    const runnable = !!type && runsCode(type);
-    const runner = runnable ? markRaw(new ChunkRunner(api, path, runInfo(), user)) : null;
-    let runnerShown = false;
-    let runnerLoaded = false;
-    /** Code runs here, or another device would run it for this one (0368): the session in the ⋯ menu, the outputs kept with the document shown. */
-    const showRunner = () => {
-      if (!runner || !runnerShown || closed) return;
-      const on = runner.info.enabled || !!runner.info.runsFor?.length;
-      update({ runner: on ? runner : null });
-      if (on && !runnerLoaded) {
-        runnerLoaded = true;
-        runner.load().catch(() => update({ notice: { kind: 'warn', text: S.editor.outputsFailed } }));
-      }
-    };
-
     /**
      * Moved to the room that replaced this one. A branch switched (`why`): the old room stays, on its branch, and edits
      * on their way still reach it. Otherwise (another device's room taken in its place, or the room started again): the
@@ -240,8 +206,8 @@ export function useRooms(ctx: RoomsContext) {
         const hear = words.get(m.feature);
         if (hear?.size) tell(hear, m.message);
       }
-      // The run broker's word (0627): the document's runs, its session, packages; the runner's alone.
-      if (m.type === 'feature' && m.feature === RUNS_WORD) return void runner?.receive(m.message as unknown as RunsMessage);
+      // The run broker's word (0627: the document's runs, its session, packages) is Running code's runner's alone (1000 M2).
+      if (m.type === 'feature' && m.feature === RUNS_WORD) return;
       const pane = holder !== null;
       if (m.type === 'flushed') update({ lastFlushAt: m.at });
       else if (m.type === 'committed') {
@@ -324,8 +290,6 @@ export function useRooms(ctx: RoomsContext) {
         if (doc) pm.apply(doc);
       }
       c.settle();
-      runnerShown = true;
-      showRunner();
     })();
     // Said by whoever waits for it; none here.
     ready.catch(() => undefined);
@@ -377,7 +341,6 @@ export function useRooms(ctx: RoomsContext) {
       path,
       holder,
       ready,
-      runner,
       status: () => status,
       standing: () => standingOf(status),
       onStanding: (fn) => {
@@ -449,11 +412,6 @@ export function useRooms(ctx: RoomsContext) {
       },
       reconnect: (o) => conn?.reconnect(o),
       setUser: (u) => conn?.setUser(u),
-      runChanged: () => {
-        if (!runner) return;
-        runner.setInfo(runInfo());
-        showRunner();
-      },
       retoken: () => {
         if (!closed && !moving) tell(told.replaced);
       },
@@ -470,9 +428,6 @@ export function useRooms(ctx: RoomsContext) {
     const u = user();
     for (const r of open) r.setUser(u);
   });
-  watch(runKey, () => {
-    for (const r of open) r.runChanged();
-  });
   // Another access code: every room opened again with it, where the person was.
   watch(() => state.settings.value.token, () => {
     for (const r of [...open]) r.retoken();
@@ -482,21 +437,13 @@ export function useRooms(ctx: RoomsContext) {
     for (const r of open) r.reconnect({ stale });
   }));
 
-  /** The core's room each view a page part was given is of (roomView): its runner found by it. */
-  const coreOf = new WeakMap<Room, CoreRoom>();
-  const viewOf = (room: CoreRoom): Room => {
-    const view = roomView(room);
-    coreOf.set(view, room);
-    return view;
-  };
-
   const services = new Map<string | null, RoomsService>();
   return {
     /** The service as an editor is given it (a page part's context would give it so), its rooms held by `holder`: a pane's group, or none. */
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
       if (!s) {
-        s = { open: (path, options) => viewOf(openRoom(path, !!options?.draft, holder)), opens: (path) => !!ctx.typeOf(path) };
+        s = { open: (path, options) => roomView(openRoom(path, !!options?.draft, holder)), opens: (path) => !!ctx.typeOf(path) };
         services.set(holder, s);
       }
       return s;
@@ -511,12 +458,6 @@ export function useRooms(ctx: RoomsContext) {
     savePaused: (holder: string): string | null => {
       const s = standings.get(holder)?.saving;
       return s?.state === 'paused' ? s.message : null;
-    },
-    /** A room's runner (0423 step 2: `kuraa.code` 1.1's `runner`), made with the room through the core; none for another's. */
-    runnerOf: (room: Room): DocumentRunner | null => {
-      const core = coreOf.get(room);
-      const r = core && open.has(core) ? core.runner : null;
-      return r ? documentRunner(r) : null;
     },
     /** What was carried for files other than `path` let go of: a file opened elsewhere, the renamed one's tab not followed (0136). */
     letGoOfCarried(path: string) {

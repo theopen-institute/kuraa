@@ -59,5 +59,12 @@ export interface RunningService {
   remove(engine: string, names: string[]): Promise<PackageResult>;
 }
 
+/**
+ * A chunk's code hashed as runs name it (`ChunkRef.codeHash`), the same everywhere a run is matched to its chunk: the
+ * kernel's, given here for the runner that asks the host to run a chunk.
+ * @since kuraa.running 1.0
+ */
+export { hashText } from '@kuraa-writer/kernel';
+
 /** A run's shapes, as the page is given them: the kernel's, the same as run-kit's and the host's. */
 export type { ChunkOutput, ChunkRef, DocumentRuns, MadeFrom, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep } from '@kuraa-writer/kernel';

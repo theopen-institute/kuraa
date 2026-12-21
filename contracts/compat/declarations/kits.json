@@ -174,6 +174,12 @@
     },
     "served": {}
   },
+  "code": {
+    "points": {
+      "code.runner": "1.0"
+    },
+    "served": {}
+  },
   "coding": {
     "points": {
       "coding.codebook": "1.3",

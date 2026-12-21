@@ -74,6 +74,8 @@ describe('the versions its sources use', () => {
     // The core's service asked for by name, and named, as any of the host's.
     expect(checkSources(dir, { ...m, uses: {} })).toEqual([expect.stringMatching(/asks for the service kuraa\.rendered \(.*src\/host\.ts:\d+\), but its manifest names no kuraa\.rendered/)]);
     expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);
+    // Never asked for, but a newer member of it used on what another part handed it (a room, 1000 M2): named for that.
+    expect(versionProblems({ uses: { 'kuraa.rooms': '2.1' } }, { since: { 'kuraa.rooms': { version: '2.1', member: 'onWord', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} })).toEqual([]);
   });
 
   it('sees a type reached through another type’s member: a backup kind’s credential is kuraa.host.credentials’, written with no name of it', () => {

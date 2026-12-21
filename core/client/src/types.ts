@@ -7,7 +7,6 @@ import type { SyncState } from '@kuraa-writer/page-kit';
 import type { ConnectionStatus, Peer } from '@kuraa-writer/session/client';
 import type { DeletedElsewhere } from '@kuraa-writer/core-routes';
 import type { RoomInfo } from './api.js';
-import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import type { SyncHealth } from './syncTrouble.js';
@@ -106,6 +105,4 @@ export interface RoomStatus {
   notice: Notice | null;
   /** Saving is paused or failing, and why; null while it works. */
   saving: SaveTrouble | null;
-  /** Runs this document's code chunks, when the host allows it and the document has any. */
-  runner: ChunkRunner | null;
 }

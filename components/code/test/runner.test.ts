@@ -1,11 +1,9 @@
 // Chunks and their runs: the state the runner gives components to advise on (0320: whether code ran on the chunks
 // above as they now read is the code component's), which run is which chunk's, and outputs from other devices.
 import { describe, expect, it } from 'vitest';
-import { hashText } from '@kuraa-writer/kernel';
-import type { RunRecord, RunStep } from '@kuraa-writer/run-kit';
-import type { RunSessionInfo } from '../src/api.js';
-import { ChunkRunner, type Chunk } from '../src/runs.js';
-import type { HostApi, RunInfo } from '../src/api.js';
+import { hashText } from '@kuraa-writer/page-kit';
+import type { RunInfo, RunningService, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/page-kit';
+import { ChunkRunner, type Chunk } from '../src/runner.js';
 
 const chunk = (index: number, code: string, label: string | null = null, engine = 'r'): Chunk =>
   ({ pos: index * 100, index, engine, label, header: engine, code, codeHash: hashText(code) });
@@ -13,7 +11,6 @@ const step = (c: Chunk, complete = true): RunStep => ({ label: c.label, index: c
 
 describe('ChunkRunner', () => {
   const info: RunInfo = { enabled: true, engines: [{ id: 'r', label: 'R', handles: ['r'], packages: false }], allowInstalls: false, environment: null } as RunInfo;
-  const user = () => ({ name: 'Ada', email: 'ada@example.org', color: '#123456' });
 
   function setup(chunks: Chunk[]) {
     const sent: string[] = [];
@@ -23,8 +20,8 @@ describe('ChunkRunner', () => {
         sent.push(req.code);
         return record(`q${n++}`, req.chunk, 'queued');
       },
-    } as unknown as HostApi;
-    const runner = new ChunkRunner(api, 'doc.Rmd', info, user);
+    } as unknown as RunningService;
+    const runner = new ChunkRunner(api, 'doc.Rmd', info);
     runner.setChunks(chunks);
     return { runner, sent };
   }
@@ -69,8 +66,8 @@ describe('ChunkRunner', () => {
 
   it('sends each whole chunk’s key and the one above it, and runs what is out of date from the state the session holds (0842)', async () => {
     const asked: RunRecord['chunk'][] = [];
-    const api = { run: async (req: { code: string; chunk: RunRecord['chunk'] }) => (asked.push(req.chunk), record(`q${asked.length}`, req.chunk, 'queued')) } as unknown as HostApi;
-    const runner = new ChunkRunner(api, 'doc.Rmd', info, user);
+    const api = { run: async (req: { code: string; chunk: RunRecord['chunk'] }) => (asked.push(req.chunk), record(`q${asked.length}`, req.chunk, 'queued')) } as unknown as RunningService;
+    const runner = new ChunkRunner(api, 'doc.Rmd', info);
     runner.setChunks([a, b, c]);
     const keyOf = (x: Chunk) => runner.chunkState(x.pos)!.chunk.key!;
     await runner.run(a);
@@ -81,7 +78,7 @@ describe('ChunkRunner', () => {
     expect(runner.chunkState(c.pos)!.from).toBe(keyOf(b));
     // Chunk 1 up to date in a session that holds it: Run out of date runs chunks 2 and 3, from there.
     const done = { ...record('r1', { ...ref(a), from: 'fresh', key: keyOf(a) }, 'done'), basis: { session: 's1', steps: [step(a)], at: 'fresh' } };
-    const other = new ChunkRunner(api, 'doc.Rmd', info, user);
+    const other = new ChunkRunner(api, 'doc.Rmd', info);
     other.setChunks([a, b, c]);
     other.receive({ type: 'run', run: done });
     other.receive({ type: 'run-session', session: { ...session([step(a)]), at: keyOf(a), kept: [], keeps: false } });
@@ -110,7 +107,7 @@ describe('outputs from another device (0058)', () => {
   });
 
   it('shows the newest run of a chunk, whichever device it ran on, and drops runs cleared anywhere', () => {
-    const runner = new ChunkRunner({} as HostApi, 'doc.Rmd', info, () => ({ name: 'Ada', email: '', color: '#d33' }));
+    const runner = new ChunkRunner({} as RunningService, 'doc.Rmd', info);
     runner.setChunks([a]);
     runner.receive({ type: 'run', run: theirs('old', '2026-11-20T10:00:00.000Z') });
     runner.receive({ type: 'run', run: theirs('new', '2026-11-21T10:00:00.000Z') });
@@ -122,7 +119,7 @@ describe('outputs from another device (0058)', () => {
   });
 
   it('shows another device’s run under way as such, but not as this device’s to stop, nor as a step of its session (0062)', () => {
-    const runner = new ChunkRunner({} as HostApi, 'doc.Rmd', { ...info, enabled: true }, () => ({ name: 'Ada', email: '', color: '#d33' }));
+    const runner = new ChunkRunner({} as RunningService, 'doc.Rmd', { ...info, enabled: true });
     const next = chunk(1, 'y <- x', 'next');
     runner.setChunks([a, next]);
     const running = { ...theirs('r1', '2026-11-22T10:00:00.000Z'), state: 'running' as const, outputs: [], finishedAt: null, ms: null };
@@ -145,7 +142,7 @@ describe('which run is which chunk’s', () => {
     by: { name: 'Ada', color: '#d33' }, queuedAt, finishedAt: queuedAt, ms: 1,
   });
   const runnerOf = (chunks: Chunk[]) => {
-    const runner = new ChunkRunner({} as HostApi, 'doc.Rmd', info, () => ({ name: 'Ada', email: '', color: '#d33' }));
+    const runner = new ChunkRunner({} as RunningService, 'doc.Rmd', info);
     runner.setChunks(chunks);
     return runner;
   };
@@ -172,7 +169,6 @@ describe('which run is which chunk’s', () => {
 });
 
 describe('chunks another device runs for this one (0368)', () => {
-  const user = () => ({ name: 'Bo', email: 'bo@example.org', color: '#33d' });
   const R = { id: 'r', label: 'R', handles: ['r'] };
   const podman = (available: boolean) => ({ id: 'podman', label: 'Podman', sandboxed: true, available, message: available ? '' : 'Podman is not running.' });
   const phone: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
@@ -184,8 +180,8 @@ describe('chunks another device runs for this one (0368)', () => {
         id: 'q1', path: 'doc.Rmd', chunk: req.chunk, engine: 'r', state: 'queued', outputs: [], by: { name: 'Bo', color: '#33d' },
         queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, ...(device ? { device } : {}),
       }),
-    } as unknown as HostApi;
-    const r = new ChunkRunner(api, 'doc.Rmd', info, user);
+    } as unknown as RunningService;
+    const r = new ChunkRunner(api, 'doc.Rmd', info);
     r.setChunks([c]);
     return r;
   }
@@ -238,8 +234,8 @@ describe('chunks another device runs for this one (0368)', () => {
     const queued = { id: 'q1', path: 'doc.Rmd', chunk: { label: null, index: 0, codeHash: c.codeHash }, engine: 'r', state: 'queued', outputs: [], by: { name: 'Bo', color: '#33d' }, queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, device: 'Mac mini' } as RunRecord;
     const theirs = { ...queued, id: 'o1', by: { name: 'Ada', color: '#d33' } } as RunRecord;
     const session = { path: 'doc.Rmd', engine: null, environment: null, state: 'none', message: null, id: null, steps: [] };
-    const api = { runs: async () => ({ runs: [], pending: [queued, theirs], session, asked: ['q1'] }) } as unknown as HostApi;
-    const r = new ChunkRunner(api, 'doc.Rmd', { ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] }, user);
+    const api = { runs: async () => ({ runs: [], pending: [queued, theirs], session, asked: ['q1'] }) } as unknown as RunningService;
+    const r = new ChunkRunner(api, 'doc.Rmd', { ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] });
     r.setChunks([c]);
     await r.load();
     expect(r.askedHere('q1')).toBe(true);
@@ -250,8 +246,8 @@ describe('chunks another device runs for this one (0368)', () => {
 
   it('are drawn as this device’s to stop when the run’s broadcast came before the answer to asking', async () => {
     let answer: (record: RunRecord) => void = () => undefined;
-    const api = { run: () => new Promise<RunRecord>((res) => (answer = res)) } as unknown as HostApi;
-    const r = new ChunkRunner(api, 'doc.Rmd', { ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] }, user);
+    const api = { run: () => new Promise<RunRecord>((res) => (answer = res)) } as unknown as RunningService;
+    const r = new ChunkRunner(api, 'doc.Rmd', { ...phone, runsFor: [{ device: 'Mac mini', online: true, engines: [R] }] });
     r.setChunks([c]);
     const queued = { id: 'q1', path: 'doc.Rmd', chunk: { label: null, index: 0, codeHash: c.codeHash }, engine: 'r', state: 'queued', outputs: [], by: { name: 'Bo', color: '#33d' }, queuedAt: new Date(0).toISOString(), finishedAt: null, ms: null, device: 'Mac mini' } as RunRecord;
     const asking = r.run(c);

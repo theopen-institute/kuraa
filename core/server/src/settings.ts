@@ -55,10 +55,10 @@ export interface ServerSettings {
   components?: { [id: string]: boolean };
   /**
    * Its own components' options (1001 §4), by their ids, as whoever runs it set them (`kuraa server components <id>
-   * <option>=<value>`): each checked by its manifest's `options` as its part is given them (serverOptions.ts). A part reads
+   * <option>=<value>`): each checked by its manifest's `options` as its part is given them (the host's component-options.ts). A part reads
    * them as it works, so a change is in effect as it next reads them; what it reads as it starts, as the server next starts.
    */
-  componentOptions?: { [id: string]: { [option: string]: string | number | boolean } };
+  componentOptions?: { [id: string]: { [option: string]: string | number | boolean | string[] } };
 }
 
 export type SettingKey = ServerSettingKey;
@@ -162,7 +162,7 @@ const keptShape = z.object({
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
   components: z.record(z.string().max(100), z.boolean()).optional().catch(undefined),
-  componentOptions: z.record(z.string().max(100), z.record(z.string().max(40), z.union([z.string().max(4096), z.number(), z.boolean()]))).optional().catch(undefined),
+  componentOptions: z.record(z.string().max(100), z.record(z.string().max(40), z.union([z.string().max(4096), z.number(), z.boolean(), z.array(z.string().max(4096)).max(100)]))).optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');
@@ -229,7 +229,7 @@ export function componentsKept(data: string): ComponentsKept {
  * A component of its own turned on or off (null: as its manifest says), and its options set (null: unset), kept with its
  * settings (1001 §4: `kuraa server components`). The rest kept as it is.
  */
-export async function keepComponent(data: string, id: string, change: { on?: boolean | null; options?: { [option: string]: string | number | boolean | null } }): Promise<ComponentsKept> {
+export async function keepComponent(data: string, id: string, change: { on?: boolean | null; options?: { [option: string]: string | number | boolean | string[] | null } }): Promise<ComponentsKept> {
   const kept = readServerSettings(data);
   const settings: ServerSettings = { ...kept.settings };
   if (change.on !== undefined) {

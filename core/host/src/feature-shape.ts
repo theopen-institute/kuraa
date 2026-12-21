@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { COMPANION_SUFFIX, CREDENTIAL_NAME, DOWNLOAD_ID, FEATURE_ID, HOST_PATTERN, extendingProblem, type HostFeature } from '@kuraa-writer/host-kit';
 import { isStandardSchema, requiresLoop, type FeatureCategory, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
-import { CORE_POINTS, manifestSchema, scopeOf, serves, type Manifest } from './manifest-schema.js';
+import { CORE_POINTS, manifestSchema, scopeOf, serves, type Manifest, type OptionsSchema } from './manifest-schema.js';
 
 /** A function, as the contract has one: what it is said in `error` if not. */
 const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
@@ -85,7 +85,7 @@ export const FeatureShape = z.looseObject({
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
  * where its manifest's `scope` says (0417 §10), for a workspace where none says.
  */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory; listedWith?: string };
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory; listedWith?: string; options?: OptionsSchema };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
@@ -105,6 +105,8 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
     ...(m?.category !== undefined ? { category: m.category } : {}),
     ...(m?.listedWith !== undefined ? { listedWith: m.listedWith } : {}),
+    // Its options (1001 §4, 1000 M1): a device's set by its owner, a server's by whoever runs it.
+    ...(m?.options !== undefined ? { options: m.options } : {}),
     // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
     scope: scopeOf(m?.scope, half, m !== undefined),
   });

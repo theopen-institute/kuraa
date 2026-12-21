@@ -269,7 +269,7 @@
       "additionalProperties": false
     },
     "options": {
-      "description": "Its options (1001 §4), a server’s feature’s alone for now: a JSON Schema of an object, each option a string, number, integer or boolean, set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`. A secret is the path of a file holding it (\"secret\": \"file\"), never its value.",
+      "description": "Its options (1001 §4, 1000 M1), a server’s feature’s or a device’s: a JSON Schema of an object, each option a string, number, integer, boolean or list of strings. A server’s are set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`; a device’s (an engine’s, an environment’s) by the device’s owner, on its page in Settings › Components or `--option <id>.<option>=<value>` where Kuraa starts, and given to what it contributes to running code. A secret is the path of a file holding it (\"secret\": \"file\"), never its value; a program run with the owner’s rights its path (\"program\": true), given only where Kuraa starts.",
       "type": "object",
       "properties": {
         "type": {
@@ -291,7 +291,8 @@
                   "string",
                   "number",
                   "integer",
-                  "boolean"
+                  "boolean",
+                  "array"
                 ]
               },
               "title": {
@@ -305,10 +306,22 @@
                 "maxLength": 300
               },
               "default": {
-                "type": [
-                  "string",
-                  "number",
-                  "boolean"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
                 ]
               },
               "enum": {
@@ -340,12 +353,43 @@
               "pattern": {
                 "type": "string"
               },
+              "items": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "string"
+                  },
+                  "minLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "maxLength": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "pattern": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              },
               "secret": {
                 "description": "Kuraa’s own word: its value is the path of a file holding the secret (a key), read by the part; never the secret itself, which no setting holds.",
                 "type": "string",
                 "enum": [
                   "file"
                 ]
+              },
+              "program": {
+                "description": "Kuraa’s own word (1000 M1): its value is the path of a program run with the device’s owner’s rights (an environment’s container runner): given where Kuraa starts (`--option`), never set from a page nor kept from one.",
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [

@@ -58,7 +58,7 @@ export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDevicePro
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
 export { ServerParts, serverPartFolder, type ServerComponents, type ServerFeature } from './serverParts.js';
 export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
-export { optionProblem, optionsFor, optionTyped, type OptionValue } from './serverOptions.js';
+export { optionProblem, optionsFor, optionTyped, type OptionValue } from '@kuraa-writer/host';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');

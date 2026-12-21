@@ -165,6 +165,11 @@ const sealingKey = (o: { key: Buffer | null }): Buffer => {
 export interface ServerStore {
   servers(): Promise<Record<string, string> | null>;
   changeServers(change: Record<string, string | null>): Promise<void>;
+  /**
+   * Changed as `fn` says of the servers as they are now, read and written in one turn of the store's (1000 R5): what a
+   * change of one field of an entry is made by, so that another's change made meanwhile is not written over.
+   */
+  changeServersBy(fn: (servers: Record<string, string>) => Record<string, string | null>): Promise<void>;
 }
 
 /**
@@ -309,15 +314,49 @@ export class YourServers {
     // The key to seal with now (0660: the one your store says, null while this computer waits for it), and the others
     // this computer has: what opens only with one but the first is sealed again with it, where there is one to seal with.
     const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
-    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.keys.file)).filter((k) => !key || !k.equals(key))];
+    const keys = await this.openingKeys(key);
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
     if (stale.length && key) {
-      await store.changeServers(Object.fromEntries(servers.filter((s) => stale.some((x) => x.key === s.key)).map((s) => [s.key, sealServer(key, s)])))
-        .catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
+      // Each sealed again as it is when the store's turn comes (1000 R5), where it is still sealed with an older key.
+      const again = (now: Record<string, string>) => Object.fromEntries(stale.flatMap(({ key: k }) => {
+        const e = now[k] === undefined ? null : openServer(keys, k, now[k]!);
+        if (!e?.stale) return [];
+        const { stale: _, ...s } = e;
+        void _;
+        return [[k, sealServer(key, s)]];
+      }));
+      await store.changeServersBy(again).catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
     }
     return { store, key, person, servers: servers.sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)) };
+  }
+
+  /** The keys an entry is opened with: the one sealed with now first, then the others this computer has. */
+  private async openingKeys(key: Buffer | null): Promise<Buffer[]> {
+    return [...(key ? [key] : []), ...(await sealKeys(this.o.keys.file)).filter((k) => !key || !k.equals(key))];
+  }
+
+  /**
+   * A server's entry changed as `f` says of it as it is now (1000 R5): opened, changed and sealed again in one turn of
+   * your store's, so a change of one field (a role, a workspace handed, a name) made while another is made keeps the
+   * other's. `f` is given the entry (null where there is none) and gives it changed, or null to leave it as it is.
+   * Whether it changed it.
+   */
+  private async changeOne(o: { store: ServerStore; key: Buffer | null }, serverKey: string, f: (s: YourServer | null) => YourServer | null): Promise<boolean> {
+    const key = sealingKey(o);
+    const keys = await this.openingKeys(key);
+    let changed = false;
+    await o.store.changeServersBy((stored) => {
+      const sealed = stored[serverKey];
+      const opened = sealed === undefined ? null : openServer(keys, serverKey, sealed);
+      const { stale: _, ...was } = opened ?? { stale: undefined };
+      void _;
+      const now = f(opened ? (was as YourServer) : null);
+      changed = !!now;
+      return now ? { [serverKey]: sealServer(key, now) } : {};
+    });
+    return changed;
   }
 
   /** What opens only with a settings key before the one now sealed again with it (0454). */
@@ -403,10 +442,8 @@ export class YourServers {
     s.name = name;
     try {
       const o = await this.open();
-      const kept = o?.servers.find((x) => x.key === s.key);
-      if (!o || !kept || kept.name === name) return;
-      await o.store.changeServers({ [kept.key]: sealServer(sealingKey(o), { ...kept, name }) });
-      this.o.log(`your servers: ${was} is now called ${name}, as it says`);
+      if (!o?.servers.some((x) => x.key === s.key && x.name !== name)) return;
+      if (await this.changeOne(o, s.key, (kept) => (kept && kept.name !== name ? { ...kept, name } : null))) this.o.log(`your servers: ${was} is now called ${name}, as it says`);
     } catch (e) {
       this.o.log(`your servers: ${was}’s new name, ${name}, not kept: ${(e as Error).message}`);
     }
@@ -442,15 +479,18 @@ export class YourServers {
    * Your role as the server last said it, kept to show; and whether its people are to be looked at since a recovery
    * (`recovered`: a time, marked; null, looked at; left out, as it was).
    */
-  private async keepRole(o: { store: ServerStore; key: Buffer | null }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<YourServer> {
-    const mark = recovered === undefined ? s.recovered : recovered ?? undefined;
-    if ((s.role ?? null) === role && mark === s.recovered) return s;
-    const { role: before, recovered: was, ...rest } = s;
-    void before;
-    void was;
-    const now: YourServer = { ...rest, ...(role ? { role } : {}), ...(mark ? { recovered: mark } : {}) };
-    await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), now) });
-    return now;
+  private async keepRole(o: { store: ServerStore; key: Buffer | null }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<void> {
+    const changed = (k: YourServer) => {
+      const mark = recovered === undefined ? k.recovered : recovered ?? undefined;
+      if ((k.role ?? null) === role && mark === k.recovered) return null;
+      const { role: before, recovered: was, ...rest } = k;
+      void before;
+      void was;
+      return { ...rest, ...(role ? { role } : {}), ...(mark ? { recovered: mark } : {}) };
+    };
+    // As it was read, nothing to change: not asked of the store.
+    if (!changed(s)) return;
+    await this.changeOne(o, s.key, (k) => k && changed(k));
   }
 
   /** Your servers, as a page is shown them; null where your settings are not kept here. */
@@ -479,15 +519,11 @@ export class YourServers {
     }
     const { claim, ...rest } = line;
     void claim;
-    const before = o.servers.find((x) => x.key === line.key);
     if (a.t !== 'claimed') throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
-    const s: YourServer = {
-      ...rest,
-      newWorkspaces: before?.newWorkspaces ?? true,
-      paired: before?.paired ?? Date.now(),
-      role: a.role,
-    };
-    await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), s) });
+    const role = a.role;
+    const r: { now: YourServer } = { now: { ...rest, newWorkspaces: true, paired: Date.now(), role } };
+    await this.changeOne(o, line.key, (before) => (r.now = { ...rest, newWorkspaces: before?.newWorkspaces ?? true, paired: before?.paired ?? r.now.paired, role }));
+    const s = r.now;
     // Your settings carried by it too, sealed (0830): asked again, as it may have refused before you had a role there.
     this.settingsRefused.delete(s.key);
     void this.keepSettings().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
@@ -502,17 +538,22 @@ export class YourServers {
   async keepAccount(line: ServerLine, keeps = true): Promise<YourServer | null> {
     const o = await this.open();
     if (!o?.key) return null;
-    const before = o.servers.find((x) => x.key === line.key);
-    if (before?.account && before.at === line.at && !!before.keeps === keeps) return before;
-    const { keeps: _, ...was } = before ?? ({} as Partial<YourServer>);
-    void _;
-    // New workspaces go to it where it keeps them, as you made them; where it keeps only your identity, none do.
-    const s: YourServer = before
-      ? { ...(was as YourServer), at: line.at, account: true, ...(keeps ? { keeps: true as const } : {}) }
-      : { name: line.name, key: line.key, at: line.at, newWorkspaces: keeps, paired: Date.now(), account: true, ...(keeps ? { keeps: true as const } : {}) };
-    await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
-    if (!before?.account || !!before.keeps !== keeps) this.o.log(`your servers: ${s.name} keeps your identity${keeps ? ' and your workspaces (0697)' : ''}`);
-    return s;
+    const kept = o.servers.find((x) => x.key === line.key);
+    if (kept?.account && kept.at === line.at && !!kept.keeps === keeps) return kept;
+    const r: { before: YourServer | null; now: YourServer | null } = { before: null, now: null };
+    await this.changeOne(o, line.key, (before) => {
+      r.before = before;
+      if (before?.account && before.at === line.at && !!before.keeps === keeps) return null;
+      const { keeps: _, ...rest } = before ?? ({} as Partial<YourServer>);
+      void _;
+      // New workspaces go to it where it keeps them, as you made them; where it keeps only your identity, none do.
+      return (r.now = before
+        ? { ...(rest as YourServer), at: line.at, account: true, ...(keeps ? { keeps: true as const } : {}) }
+        : { name: line.name, key: line.key, at: line.at, newWorkspaces: keeps, paired: Date.now(), account: true, ...(keeps ? { keeps: true as const } : {}) });
+    });
+    if (!r.now) return r.before;
+    if (!r.before?.account || !!r.before.keeps !== keeps) this.o.log(`your servers: ${r.now.name} keeps your identity${keeps ? ' and your workspaces (0697)' : ''}`);
+    return r.now;
   }
 
   /**
@@ -523,12 +564,17 @@ export class YourServers {
   async keepDevice(line: ServerLine): Promise<YourServer | null> {
     const o = await this.open();
     if (!o?.key) return null;
-    const before = o.servers.find((x) => x.key === line.key);
-    if (before?.device && before.at === line.at) return before;
-    const s: YourServer = before ? { ...before, at: line.at, device: true } : { name: line.name, key: line.key, at: line.at, newWorkspaces: false, paired: Date.now(), device: true };
-    await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
-    this.o.log(`your servers: ${s.name} is one of your devices, asked to open while you are away (0073)`);
-    return s;
+    const kept = o.servers.find((x) => x.key === line.key);
+    if (kept?.device && kept.at === line.at) return kept;
+    const r: { before: YourServer | null; now: YourServer | null } = { before: null, now: null };
+    await this.changeOne(o, line.key, (before) => {
+      r.before = before;
+      if (before?.device && before.at === line.at) return null;
+      return (r.now = before ? { ...before, at: line.at, device: true } : { name: line.name, key: line.key, at: line.at, newWorkspaces: false, paired: Date.now(), device: true });
+    });
+    if (!r.now) return r.before;
+    this.o.log(`your servers: ${r.now.name} is one of your devices, asked to open while you are away (0073)`);
+    return r.now;
   }
 
   /**
@@ -556,7 +602,7 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || s.joined?.includes(workspace)) return;
-    await o.store.changeServers({ [s.key]: sealServer(o.key, { ...s, joined: [...(s.joined ?? []), workspace].slice(-HANDED_MOST) }) });
+    await this.changeOne(o, s.key, (k) => (k && !k.joined?.includes(workspace) ? { ...k, joined: [...(k.joined ?? []), workspace].slice(-HANDED_MOST) } : null));
   }
 
   /** The workspaces it gives you to keep (0698), as it says now. */
@@ -564,9 +610,12 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || JSON.stringify(s.kept ?? []) === JSON.stringify(kept)) return;
-    const { kept: _, ...rest } = s;
-    void _;
-    await o.store.changeServers({ [s.key]: sealServer(o.key, kept.length ? { ...rest, kept } : rest) });
+    await this.changeOne(o, s.key, (k) => {
+      if (!k || JSON.stringify(k.kept ?? []) === JSON.stringify(kept)) return null;
+      const { kept: _, ...rest } = k;
+      void _;
+      return kept.length ? { ...rest, kept } : rest;
+    });
   }
 
   /** What it sets for you (0699), as it says now; whether that changed. */
@@ -575,10 +624,12 @@ export class YourServers {
     const s = o?.servers.find((x) => x.key === serverKey);
     const now = sets && (Object.keys(sets.components).length || sets.reportsTo) ? sets : null;
     if (!o?.key || !s || JSON.stringify(s.sets ?? null) === JSON.stringify(now)) return false;
-    const { sets: _, ...rest } = s;
-    void _;
-    await o.store.changeServers({ [s.key]: sealServer(o.key, now ? { ...rest, sets: now } : rest) });
-    return true;
+    return this.changeOne(o, s.key, (k) => {
+      if (!k || JSON.stringify(k.sets ?? null) === JSON.stringify(now)) return null;
+      const { sets: _, ...rest } = k;
+      void _;
+      return now ? { ...rest, sets: now } : rest;
+    });
   }
 
   /** What the server keeping your identity sets for you (0699), with its name; null where none does, or it sets nothing. */
@@ -611,14 +662,17 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s?.account) return;
-    // What it gave you to keep (0698) is yours to leave once it no longer keeps your identity.
-    // And what it set for you (0699).
-    const { account: _, keeps: _k, kept: _kept, sets: _sets, ...rest } = s;
-    void _;
-    void _k;
-    void _kept;
-    void _sets;
-    await o.store.changeServers({ [s.key]: sealServer(o.key, rest) });
+    await this.changeOne(o, s.key, (k) => {
+      if (!k?.account) return null;
+      // What it gave you to keep (0698) is yours to leave once it no longer keeps your identity.
+      // And what it set for you (0699).
+      const { account: _, keeps: _k, kept: _kept, sets: _sets, ...rest } = k;
+      void _;
+      void _k;
+      void _kept;
+      void _sets;
+      return rest;
+    });
   }
 
   /** A workspace (its own id) handed to the server keeping your identity (0697), not to be handed again. */
@@ -626,7 +680,7 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || s.handed?.includes(workspace)) return;
-    await o.store.changeServers({ [s.key]: sealServer(o.key, { ...s, handed: [...(s.handed ?? []), workspace].slice(-HANDED_MOST) }) });
+    await this.changeOne(o, s.key, (k) => (k && !k.handed?.includes(workspace) ? { ...k, handed: [...(k.handed ?? []), workspace].slice(-HANDED_MOST) } : null));
   }
 
   /** The server keeping your identity, as kept (0697): null where none is kept so. */
@@ -637,10 +691,9 @@ export class YourServers {
   /** Whether new workspaces go to it. */
   async set(serverKey: string, change: { newWorkspaces?: boolean }): Promise<ServerShown> {
     const o = await this.one(serverKey);
-    const { store, s } = o;
-    const now: YourServer = { ...s, ...(typeof change.newWorkspaces === 'boolean' ? { newWorkspaces: change.newWorkspaces } : {}) };
-    await store.changeServers({ [s.key]: sealServer(sealingKey(o), now) });
-    return shown(now);
+    const r = { now: o.s };
+    await this.changeOne(o, o.s.key, (k) => (k ? (r.now = { ...k, ...(typeof change.newWorkspaces === 'boolean' ? { newWorkspaces: change.newWorkspaces } : {}) }) : null));
+    return shown(r.now);
   }
 
   /**

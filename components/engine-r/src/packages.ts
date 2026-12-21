@@ -218,7 +218,9 @@ async function saveManifest(ctx: PackageContext, m: Manifest, message: string): 
   const next = formatManifest(m);
   const now = await readWorkspaceFile(ctx.workspace, MANIFEST).then((b) => b.toString('utf8'), () => '');
   if (now === next) return;
-  // Never through a link (0037).
+  // In the host's turn, as every write of the workspace (1000 R3); an older host's: written here, never through a link
+  // (0037), then committed.
+  if (ctx.write) return ctx.write(MANIFEST, next, message);
   await writeWorkspaceFile(ctx.workspace, MANIFEST, next);
   await ctx.commit([MANIFEST], message);
 }

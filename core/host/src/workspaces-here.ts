@@ -8,7 +8,6 @@
 // Only a hub that is its person's own makes one (never a server's, whose workspaces are other people's; never a server device's).
 import type { WorkspaceDocument, WorkspaceHere, WorkspacesChange, WorkspacesService } from '@kuraa-writer/host-kit';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { utf8OrNull } from './feature-disk.js';
 import { editablePath, featurePath } from './feature-paths.js';
@@ -155,7 +154,7 @@ export class WorkspacesHere {
         if (path === null || !type) return null;
         let text = await host.liveTextOf(path).catch(() => undefined);
         if (text === undefined) {
-          const bytes = await readWorkspaceFile(host.dir, path).catch(() => null);
+          const bytes = await host.readPathBytes(path).catch(() => null);
           if (!bytes) return null;
           // One too large to read whole is found by its title alone, as the workspace's index lists it.
           if (bytes.length > MOST_READ) return '';

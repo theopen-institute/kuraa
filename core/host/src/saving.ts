@@ -10,7 +10,7 @@ import type { ParsedDocument } from '@kuraa-writer/kernel';
 import type { Committer } from './committer.js';
 import { withTrailers } from './committer.js';
 import { HttpError } from './base/errors.js';
-import { exists, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
+import { isThereAsync, isFolder, readNoFollow, writeAtomic, writeAtomicOver } from './base/files.js';
 import { blobId } from './git.js';
 import { pausedBecause, type GitState } from './git-state.js';
 import type { Turn } from './base/serial.js';
@@ -84,7 +84,7 @@ export class Saving {
     let disk: Buffer | null;
     try {
       abs = this.host.resolvePath(rec.path);
-      disk = (await exists(abs)) ? await readNoFollow(abs) : null;
+      disk = (await isThereAsync(abs)) ? await readNoFollow(abs) : null;
     } catch (e) {
       this.saveFailed(rec, e);
       throw e;
@@ -114,7 +114,7 @@ export class Saving {
     rec.editsTaken();
     if (text !== rec.previous.text || notText) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
-      const making = rec.draft && !(await exists(abs));
+      const making = rec.draft && !(await isThereAsync(abs));
       // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
       // template untouched; it stays a draft, no file made, until something is.
       if (making && !notText && nothingWritten(rec.type, text, (await this.host.features.draftText(rec.path)) ?? '')) return;
@@ -250,7 +250,7 @@ export class Saving {
           const before = await this.host.textAt(this.host.refFor(rec.path), rec.path);
           const beside = this.host.features.describe(await Promise.all(companions.map(async (c) => {
             const abs = this.host.resolvePath(c);
-            return { path: c, before: await this.host.textAt(this.host.refFor(c), c), after: (await exists(abs)) ? await readFile(abs, 'utf8') : null };
+            return { path: c, before: await this.host.textAt(this.host.refFor(c), c), after: (await isThereAsync(abs)) ? await readFile(abs, 'utf8') : null };
           })));
           text = describeEdit(rec.type, rec.path, before, rec.previous.text, people.map((u) => u.name), beside);
         }
@@ -286,7 +286,7 @@ export class Saving {
         // put back as the branch checked out has them.
         for (const c of companions) {
           const abs = this.host.resolvePath(c);
-          const own = (await exists(abs)) ? await readFile(abs, 'utf8') : null;
+          const own = (await isThereAsync(abs)) ? await readFile(abs, 'utf8') : null;
           if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().trailersHere())]), { ...opened, always: false })) ?? committed;
           if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
           else await this.host.features.removeOwn(c);
@@ -392,7 +392,7 @@ export class Saving {
     for (const c of await this.host.features.ownFilesOf(rec.path)) before.set(c, await readFile(this.host.resolvePath(c), 'utf8').catch(() => null));
     const written = await this.host.features.writeRoom(turn, rec.path, rec.type, doc, parsed, view, rec.mine);
     if (!written.length) return;
-    const beside = this.host.features.describe(await Promise.all(written.map(async (c) => ({ path: c, before: before.get(c) ?? null, after: (await exists(this.host.resolvePath(c))) ? await readFile(this.host.resolvePath(c), 'utf8') : null }))));
+    const beside = this.host.features.describe(await Promise.all(written.map(async (c) => ({ path: c, before: before.get(c) ?? null, after: (await isThereAsync(this.host.resolvePath(c))) ? await readFile(this.host.resolvePath(c), 'utf8') : null }))));
     await this.host.commitPaths(turn, written, describeEdit(rec.type, rec.path, parsed.text, parsed.text, [], beside.length ? beside : this.host.features.labelsOf(written)));
   }
 
@@ -440,7 +440,7 @@ export class Saving {
         // Open again already: its room commits it.
         if (this.port.rooms().at(raw.branch, path)) continue;
         const abs = this.host.resolvePath(path);
-        const bytes = (await exists(abs)) && (await lstat(abs)).isFile() ? await readNoFollow(abs) : null;
+        const bytes = (await isThereAsync(abs)) && (await lstat(abs)).isFile() ? await readNoFollow(abs) : null;
         if (bytes && isUtf8(bytes)) {
           const text = bytes.toString('utf8');
           const was = await this.host.textAt(this.host.refFor(path), path);

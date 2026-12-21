@@ -3,7 +3,7 @@
 // lent to a render (renderTools), which adds the parts its documents need, or its log says were missing.
 import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
 import type { Tool, ToolUse, RenderTools } from '@kuraa-writer/run-kit';
-import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import { confinedTo } from '@kuraa-writer/kernel/workspace-paths';
 import type { RunProviders } from './run-providers.js';
 import type { RunEnvironment, RunOptions } from './run-environment.js';
 import type { ToolEnv, ToolInfo, ToolResult, ToolStore, ToolStores } from './tools.js';
@@ -23,8 +23,8 @@ export class RunTools {
     options: RunOptions | undefined;
     /** To everyone with any document of the workspace open. */
     broadcastAll: (message: RoomMessage) => void;
-    /** Commit workspace files (a tool's record of its parts), crediting `by`. */
-    commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
+    /** Write a workspace file (a tool's record of its parts) and commit it, crediting `by`, in the host's turn (1000 R3). */
+    write: (path: string, text: string, message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
     /** The device's tool stores (Device.tools, 0831 R7): its host's device's. Default: the process's device's. */
     tools?: ToolStores;
@@ -126,7 +126,7 @@ export class RunTools {
   private async recordedParts(tool: Tool): Promise<string[]> {
     if (!tool.parts) return [];
     try {
-      const parsed = JSON.parse((await readWorkspaceFile(this.o.root, tool.parts.record)).toString('utf8')) as { packages?: unknown };
+      const parsed = JSON.parse((await confinedTo(this.o.root).readBytes(tool.parts.record)).toString('utf8')) as { packages?: unknown };
       return Array.isArray(parsed.packages) ? parsed.packages.filter((p): p is string => typeof p === 'string' && tool.parts!.valid(p)) : [];
     } catch {
       return [];
@@ -139,9 +139,7 @@ export class RunTools {
     const now = await this.recordedParts(tool);
     const fresh = names.filter((n) => !now.includes(n));
     if (!fresh.length) return;
-    // Never through a link (0037).
-    await writeWorkspaceFile(this.o.root, parts.record, `${JSON.stringify({ packages: [...new Set([...now, ...fresh])].sort() }, null, 2)}\n`);
-    await this.o.commit([parts.record], `${parts.label}: add ${fresh.join(', ')}`, by);
+    await this.o.write(parts.record, `${JSON.stringify({ packages: [...new Set([...now, ...fresh])].sort() }, null, 2)}\n`, `${parts.label}: add ${fresh.join(', ')}`, by);
   }
 
   /**

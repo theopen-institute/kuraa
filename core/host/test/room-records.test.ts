@@ -134,6 +134,33 @@ describe('its session', () => {
     expect([rec.session, rec.leading, leads(rec)]).toEqual([null, true, true]);
   });
 
+  it('looked up by any spelling the table’s fold takes for its path, and by no other (1000 R4)', () => {
+    // As a Mac's disk takes names: either form of an accent, either case.
+    const fold = (p: string) => p.normalize('NFC').toLowerCase();
+    const table = new RoomTable(fold);
+    const nfd = newRecord({ key: 'main:Dossier/cafe\u0301.md', path: 'Dossier/cafe\u0301.md', branch: 'main', type: plain, baseCommit: null, previous: plain.parse(''), lastHash: blobId(''), state: null, dirty: false }, 'ws', null);
+    table.add(nfd);
+    for (const p of ['Dossier/cafe\u0301.md', 'Dossier/caf\u00e9.md', 'dossier/CAF\u00c9.md']) {
+      expect(table.at('main', p)).toBe(nfd);
+      expect(table.hasPath(p)).toBe(true);
+      expect(table.ofPath(p)).toEqual([nfd]);
+    }
+    expect(table.under('dossier')).toEqual([nfd]);
+    expect(table.under('Dossier/')).toEqual([nfd]);
+    // Another branch's, another file: none.
+    expect(table.at('other', 'Dossier/caf\u00e9.md')).toBeUndefined();
+    expect(table.hasPath('Dossier/cafe.md')).toBe(false);
+    expect(table.under('Doss')).toEqual([]);
+    // Forgotten: by no spelling.
+    table.forget(nfd);
+    expect(table.at('main', 'Dossier/caf\u00e9.md')).toBeUndefined();
+    // Where the disk keeps spellings apart (the table's default, and Linux's), only the path as it is.
+    const apart = new RoomTable();
+    apart.add(nfd);
+    expect(apart.at('main', 'Dossier/caf\u00e9.md')).toBeUndefined();
+    expect(apart.hasPath('Dossier/cafe\u0301.md')).toBe(true);
+  });
+
   it('renamed for its next session, the table keeping its names with it', () => {
     const table = new RoomTable();
     const rec = room();

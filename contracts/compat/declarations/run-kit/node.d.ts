@@ -8,7 +8,7 @@ import '@kuraa-writer/host-kit';
 declare function readWorkspaceFile(root: string, rel: string): Promise<Buffer>;
 /** readWorkspaceFile, for code that cannot wait. */
 declare function readWorkspaceFileSync(root: string, rel: string): Buffer;
-/** Write a workspace file, making its folders, never through a link. */
+/** Write a workspace file whole, making its folders, never through a link. */
 declare function writeWorkspaceFile(root: string, rel: string, data: string | Uint8Array): Promise<void>;
 
 /**

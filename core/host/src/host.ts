@@ -52,7 +52,6 @@ import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import type { WorkspaceFiles } from './workspace-files.js';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders, type RunProviders } from './run-providers.js';
 import { createRequestHandler, type HostServed } from './http.js';
 import { sameToken, send } from './http-core.js';
@@ -779,6 +778,15 @@ export class Host implements HostPorts, HostServed {
       broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
         await this.serial((turn) => this.commitPaths(turn, paths, message, creditFor(by)));
+      },
+      // In the host's turn, as every write of the workspace (1000 R3), where it can be committed.
+      write: async (path, text, message, by) => {
+        await this.serial(async (turn) => {
+          await this.requireWritable();
+          if ((await this.paths.readPlainBytes(path))?.toString('utf8') === text) return;
+          await this.paths.write(path, text);
+          await this.commitPaths(turn, [path], message, creditFor(by));
+        });
       },
       log: (m) => this.log(m),
       tools: this.device.tools,
@@ -2024,8 +2032,7 @@ export class Host implements HostPorts, HostServed {
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async (turn) => {
-      for (const rec of this.desk.records.values()) {
-        if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+      for (const rec of path ? [...this.desk.records.ofPath(path), ...this.desk.records.under(path)] : [...this.desk.records.values()]) {
         await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });
@@ -2210,7 +2217,7 @@ export class Host implements HostPorts, HostServed {
     get changes() {
       return h.filesChangedCount;
     },
-    read: (path) => readWorkspaceFile(h.dir, path),
+    read: (path) => h.paths.readBytes(path),
     stat: async (path) => {
       try {
         return await stat(h.paths.resolve(path));

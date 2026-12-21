@@ -17,7 +17,7 @@ import {
   type ComponentContext, type Engine, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type Policy, type RenderContext, type Renderer, type RenderTools,
 } from '@kuraa-writer/run-kit';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import { confinedTo, PathRefused } from '@kuraa-writer/kernel/workspace-paths';
 import type { RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage } from './run-messages.js';
 import { absent } from './base/files.js';
@@ -276,12 +276,12 @@ export class RunEnvironment {
   /** What the workspace asks for, in .kuraa/run.json. */
   async config(): Promise<WorkspaceRunConfig> {
     try {
-      // Never through a link (0037).
-      const parsed = JSON.parse((await readWorkspaceFile(this.o.root, '.kuraa/run.json')).toString('utf8')) as unknown;
+      // Never through a link (0037), confined as every workspace path (1000 R3).
+      const parsed = JSON.parse((await confinedTo(this.o.root).readBytes('.kuraa/run.json')).toString('utf8')) as unknown;
       return parsed && typeof parsed === 'object' ? (parsed as WorkspaceRunConfig) : {};
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
-      if (code === 'ELOOP') this.o.log(`ignoring .kuraa/run.json: ${(e as Error).message}`);
+      if (code === 'ELOOP' || e instanceof PathRefused) this.o.log(`ignoring .kuraa/run.json: ${(e as Error).message}`);
       else if (code !== 'ENOENT') this.o.log(`.kuraa/run.json is not valid JSON; ignoring it (${(e as Error).message})`);
       return {};
     }

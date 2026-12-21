@@ -5,6 +5,10 @@ changes: [0345, 0483]
 ---
 # 0879 · Settings on a phone: the list of sections, then a section
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0992](0992-back-in-settings-by-a-swipe.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-17); built.** It changes [0345](0345-sheets-pinches-and-what-hover-showed.md)
 (Settings on a phone: a row of tabs across the top, fading at its right) and [0483](0483-settings-open-at-you.md)
 (Settings opens at You however it is opened) on a phone.

@@ -81,7 +81,10 @@ variable again, so that dagitty.net shows the whole of a model pasted into it.
 
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
-- The analysis for direct effects and instruments, which DAGitty's library also works out.
+- The analysis for direct effects and instruments, which DAGitty's library also works out. *Done: once an exposure and an
+  outcome are marked, the panel also says what to adjust for to estimate the direct effect (or that it is the total
+  effect, where nothing lies between), and, for one exposure and one outcome, the instruments and what each is given
+  (`listMsasDirectEffect`, `conditionalInstruments`; `analyse` in `components/blocks-dagitty/src/model.ts`).*
 
 ## Untried
 

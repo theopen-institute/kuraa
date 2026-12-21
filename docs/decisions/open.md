@@ -9,18 +9,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 318 not decided and 469 left for later, in 374 records.
+316 not decided and 470 left for later, in 375 records.
 
-- [Writing in the editor](#writing-in-the-editor): 39
+- [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
-- [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 146
+- [Reading and research](#reading-and-research): 112
+- [The window](#the-window): 145
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 64
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 55
+- [Components and the core](#components-and-the-core): 65
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -128,7 +129,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An arrow's bend dragged: a bend the text gives (`a -> b [pos="…"]`) is drawn, but cannot yet be changed in the drawing.
 - Several variables selected at once (a box dragged round them, Shift-click), to move or mark together.
-- The analysis for direct effects and instruments, which DAGitty's library also works out.
 
 ### [0791](0791-the-texts-right-click-menu.md) The text's right-click menu, and no bar beside a selection
 
@@ -549,12 +549,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
 - Whether other kinds want a date of their own (a reading response's when read).
 
-### [0603](0603-khaani-shown-at-once.md) Khaani shown at once
-
-*Not decided* ([Not decided](0603-khaani-shown-at-once.md#not-decided)):
-
-- What each commit changed is not kept between runs of the host: the first reading, in the background, is redone each time the app starts (2.6 s above).
-
 ### [0604](0604-observations-by-day-and-a-field-memo-copied.md) Observations by day, and a field memo begun as a copy
 
 *Not decided* ([Not decided](0604-observations-by-day-and-a-field-memo-copied.md#not-decided)):
@@ -790,7 +784,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- Keys to close a tab and to move between panes and tabs: a browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs.
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.
@@ -2381,7 +2374,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0218-search-properties-from-other-components.md#not-decided)):
 
-- Other contributors: Links (`links-to:`, `linked-from:`), references (`cites:`), a document's own files.
 - Caching: Annotations reads its files at each search that asks.
 
 ### [0403](0403-one-manifest-versioned-points.md) A component said by its manifest alone; everything it meets a point with a version
@@ -2540,6 +2532,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
+
+### [0990](0990-search-by-links-and-citations.md) Search by links and citations
+
+*Later* ([Later](0990-search-by-links-and-citations.md#later)):
+
+- A document's own files: The pictures and files a document shows.
+- Citations in the index: `cites:` parses each document with an `@` at each search that asks.
 
 ## The desktop and phone apps
 
@@ -2737,6 +2736,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
 - What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's records): 0981's Later.
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
+
+### [0992](0992-back-in-settings-by-a-swipe.md) Back in Settings by a swipe
+
+*Later* ([Later](0992-back-in-settings-by-a-swipe.md#later)):
+
+- Untried on an iPhone, beside iOS's own swipe back from the edge, which the app's web view does not take.
+
+### [0994](0994-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
+
+*Later* ([Later](0994-the-drawers-button-at-the-pages-top.md#later)):
+
+- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
 
 ## How Kuraa is made
 

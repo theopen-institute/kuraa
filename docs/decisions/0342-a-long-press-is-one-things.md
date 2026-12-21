@@ -5,7 +5,7 @@ area: interface
 # 0342 · A long press is one thing's, and the drawer swiped
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0347](0347-held-then-moved-a-drag.md).
+> Changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md) and [0994](0994-the-drawers-button-at-the-pages-top.md).
 <!-- /made -->
 
 The rest of [0221](0221-a-host-on-phones.md)'s step 6 (the page for touch), after [0309](0309-a-long-press-for-a-right-click.md)
@@ -54,6 +54,16 @@ half out or flicked out (faster than 0.4 px a ms, measured over a frame at least
 that moves up or down first is a scroll, and left to the page. Touch events, not pointer events: once a swipe is told
 apart from a scroll, the page is kept from scrolling under it, which a pointer's events cannot do (they are cancelled
 as the page begins to scroll).
+
+Mended (2026-12-21, from a review of where swipes work on a phone): a swipe given up leaves the drawer as it was
+before it. A second finger put down partway used to leave it stopped where it was drawn, and drawn there still once
+closed, until the next swipe; and a touch the system took (its own gesture from the edge, a call) was settled as a
+finger let go there, so the drawer could open on its own. Nor is the drawer drawn out from a component's window at the
+page's foot (a sheet, [0679](0679-a-phones-frictions.md)), which is over it, as since 0992 from a dialog.
+Once a finger's move is the drawer's swipe, its moves and its lift go no further than the drawer: an EPUB's book
+([0460](0460-epubs-a-format-shown-as-it-is.md)) follows a finger's moves of its own, and would turn back a page under
+the drawer being drawn. Over a book the drawer is drawn out from the window's first 12 px only: the chapter's frame
+begins there, and a touch in a frame is the frame's document's, which the page does not hear.
 
 ## The formatting bar in a folder's text
 

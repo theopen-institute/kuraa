@@ -27,6 +27,8 @@ export interface PaneCommandsContext {
   narrow: () => boolean;
   /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
   area: () => { w: number; h: number } | null;
+  /** The focus put in a pane gone to by its key (0993): its document, where it shows one; else out of the pane left. */
+  focusPane: (group: string) => void;
 }
 
 export function usePaneCommands(ctx: PaneCommandsContext) {
@@ -101,6 +103,21 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   }
   function showTab(group: string, tab: string) {
     layout.value = L.activate(layout.value, group, tab);
+  }
+  /** The next (1) or the previous (-1) tab of the pane worked in, round (0993: ⌃Tab, ⌃⇧Tab). */
+  function stepTab(step: -1 | 1) {
+    layout.value = L.stepTab(layout.value, layout.value.active, step);
+  }
+  /** A tab of the pane worked in by its place, 9 its last (0993: ⌃1–⌃9). */
+  function showTabAt(n: number) {
+    layout.value = L.tabAt(layout.value, layout.value.active, n);
+  }
+  /** The next (1) or the previous (-1) pane worked in, round, the focus in it (0993: ⌃`, ⌃⇧`). */
+  function stepPane(step: -1 | 1) {
+    const group = L.paneAfter(layout.value, step);
+    if (!group) return;
+    activateGroup(group);
+    ctx.focusPane(group);
   }
   function closeTab(group: string, tab: string) {
     layout.value = L.close(layout.value, group, tab);
@@ -288,5 +305,5 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
 
   // A file opened, for the composables made before this that open one (the file list, new files).
   state.give({ select });
-  return { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
+  return { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

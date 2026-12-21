@@ -63,6 +63,11 @@ export const shellStrings = {
     splitWindowDown: 'Split the window down',
     closePane: 'Close this pane',
     closeTab: 'Close this tab',
+    /** Among the tabs of the pane worked in, and the panes (0993). */
+    nextTab: 'Next tab',
+    previousTab: 'Previous tab',
+    nextPane: 'Next pane',
+    previousPane: 'Previous pane',
     /** Navigation's column (0168), whichever surface is in it (the sidebar, or another: 0424). */
     showNavigation: 'Show navigation',
     hideNavigation: 'Hide navigation',
@@ -377,6 +382,9 @@ export const shellStrings = {
     openWorkspace: (name: string) => `Open ${name}`,
     /** Its key is its place in the workspaces' order (0532), arranged in Settings › You, not here. */
     workspaceNote: 'by its place in the workspaces menu',
+    /** A tab of the pane worked in by its place (0993), 9 its last. */
+    tabAt: 'A tab by its place',
+    tabAtNote: '9 is the last',
     menu: 'Settings',
     /** ⌥⌘, (0483: Settings at You, as ⌘, opens it), the one Safari lets the page have (0526). */
     preferences: 'Settings (another key)',

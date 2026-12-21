@@ -23,6 +23,11 @@ const PLACE: { readonly [id: string]: string } = {
   'core:split-window-right': 'view',
   'core:split-window-down': 'view',
   'core:close-pane': 'view',
+  // Among the tabs and the panes (0993), beside the panes' own.
+  'core:next-tab': 'view',
+  'core:previous-tab': 'view',
+  'core:next-pane': 'view',
+  'core:previous-pane': 'view',
   'core:source': 'view',
   'core:format-bar': 'view',
   'core:back': 'go',

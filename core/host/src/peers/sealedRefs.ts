@@ -163,8 +163,11 @@ export interface SealedRefsContext {
   signingKeyOf(device: string): Promise<string | null>;
   /** Whether a device's person reads a space now (the everyone-space: everyone in the workspace). */
   reads(device: string, space: string): boolean;
-  /** The most a fetch may bring, in bytes: the room on the disk, measured as it is asked (transfer.ts). */
-  roomBytes(): number | Promise<number>;
+  /**
+   * A fetch given the most it may bring, in bytes: the room on the disk, measured once its turn has come, in the turns
+   * fetches of branches take while room is short (transfer.ts, inRoomTurn: 1000 R9).
+   */
+  inRoomTurn<T>(fetch: (room: number) => Promise<T>): Promise<T>;
   /** Its refs moved here (a chain of its written, or another's taken): said to the devices let in. */
   moved(): void;
   /** The most it carries of one device's chains, in bytes (CARRY_MOST, where not said). */
@@ -795,6 +798,11 @@ export class SealedRefs {
    */
   async fetchFrom(link: PeerLink): Promise<number> {
     const sealed = await this.sealed();
+    // In its turn for the room on the disk, as a fetch of branches is (1000 R9): what it takes is written there too.
+    return this.ctx.inRoomTurn((room) => this.fetchWithin(sealed, link, room));
+  }
+
+  private async fetchWithin(sealed: Repository, link: PeerLink, roomGiven: number): Promise<number> {
     const stream = link.openGit(SEALED_PACK_SERVICE, SEALED_VERSION);
     let idle: NodeJS.Timeout | undefined;
     const stop = (why: string) => stream.destroy(new Error(why));
@@ -813,7 +821,7 @@ export class SealedRefs {
       if (typeof said.error === 'string') throw new Error(`the other device said: ${saidByPeer(said.error)}`);
       const objects = Array.isArray(said.objects) ? said.objects : null;
       if (!said.refs || typeof said.refs !== 'object' || !objects || objects.length > MOST_OBJECTS) throw new Error('the other device answered wrongly');
-      let room = await this.ctx.roomBytes();
+      let room = roomGiven;
       for (const o of objects as { type?: unknown; size?: unknown }[]) {
         const size = typeof o.size === 'number' && Number.isSafeInteger(o.size) && o.size >= 0 && o.size <= MOST_OBJECT_BYTES ? o.size : -1;
         if ((o.type !== 'commit' && o.type !== 'tree') || size < 0) throw new Error('the other device named its commits wrongly');

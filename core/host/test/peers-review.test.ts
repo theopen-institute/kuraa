@@ -681,8 +681,8 @@ describe('a stream between devices', () => {
     // Git's own fetch: refused at once.
     expect(serve(bo, 'git-upload-pack').destroyed).toBe(true);
     const streams = Array.from({ length: 6 }, () => serve(bo));
-    expect(streams.map((s) => s.writableEnded)).toEqual([false, false, false, false, true, true]);
-    expect(said(streams[4]!)).toMatch(/busy: 4 fetches of yours are going already/);
+    expect(streams.map((s) => s.writableEnded)).toEqual([false, false, false, false, false, true]);
+    expect(said(streams[5]!)).toMatch(/busy: 5 fetches of yours are going already/);
     // Another device's not counted against them.
     const cy = serve('c'.repeat(64));
     expect(cy.destroyed).toBe(false);

@@ -7,14 +7,14 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { duplexPair } from 'node:stream';
+import { duplexPair, type Duplex } from 'node:stream';
 import { libgit } from '@kuraa-writer/git-native';
 import type { Repository } from '../src/repository.js';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { ProgramRepository } from './programRepository.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { checkReached, commitProblem, gitmodulesProblem, treeProblem } from '../src/peers/objectCheck.js';
-import { fetchPack, frame, isHidden, NO_ANSWER, Reader, refNameOk, servePack } from '../src/peers/packs.js';
+import { fetchPack, frame, isHidden, NO_ANSWER, PACK_SERVICE, Reader, refNameOk, servePack } from '../src/peers/packs.js';
 import { rm } from 'node:fs/promises';
 import { whenLetGo } from '../src/heldFiles.js';
 import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } from '../src/peers/letGo.js';
@@ -22,7 +22,8 @@ import { Access } from '../src/peers/access.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
 import type { PeerLink } from '../src/peers/link.js';
-import { GitTransfer } from '../src/peers/transfer.js';
+import { GitTransfer, inRoomTurn, type TransferContext } from '../src/peers/transfer.js';
+import { SEALED_PACK_SERVICE, SEALED_VERSION } from '../src/peers/sealedRefs.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -813,6 +814,82 @@ describe('a thin pack refused, asked again (transfer.ts, 1000 A16)', () => {
 
 // 0901: a stream the other device closed with nothing on it said "the stream ended before its frame", as one cut short
 // in its first bytes did: one is a refusal or a link replaced, asked again; the other a fault.
+describe('the room on the disk, fetch by fetch (0121; 1000 R9)', () => {
+  /** A fetch that waits at a gate, saying when it began. */
+  const held = () => {
+    let open!: () => void;
+    const gate = new Promise<void>((r) => (open = r));
+    return { gate, open };
+  };
+
+  it('while room is short, one fetch at a time, of branches or of sealed refs alike, each measuring the room in its turn', async () => {
+    let free = 5 * 1024 ** 3;
+    let measured = 0;
+    const measure = async () => (measured++, free);
+    const began: string[] = [];
+    const first = held();
+    const branches = inRoomTurn(measure, async (room) => {
+      began.push(`branches ${room}`);
+      await first.gate;
+      free -= 1024 ** 3;
+    });
+    const sealed = inRoomTurn(measure, async (room) => void began.push(`sealed refs ${room}`));
+    await new Promise((r) => setTimeout(r, 20));
+    // The second waits for the first, and sees the room the first left.
+    expect(began).toEqual([`branches ${5 * 1024 ** 3}`]);
+    first.open();
+    await Promise.all([branches, sealed]);
+    expect(began).toEqual([`branches ${5 * 1024 ** 3}`, `sealed refs ${4 * 1024 ** 3}`]);
+    expect(measured).toBe(4);
+  });
+
+  it('with room enough, each at once', async () => {
+    const measure = async () => 100 * 1024 ** 3;
+    const first = held();
+    const began: string[] = [];
+    const one = inRoomTurn(measure, async () => {
+      began.push('branches');
+      await first.gate;
+    });
+    await inRoomTurn(measure, async () => void began.push('sealed refs'));
+    expect(began).toEqual(['branches', 'sealed refs']);
+    first.open();
+    await one;
+  });
+});
+
+describe('fetches served a device at once (transfer.ts, 1000 R9)', () => {
+  it('counts its fetches of sealed refs with its packs: past the most at once, either refused saying it is busy', async () => {
+    const dir = repo();
+    const serving: Duplex[] = [];
+    const ctx = {
+      dir: () => dir, log: () => undefined, closing: () => false, isOut: () => false, myKey: () => 'a'.repeat(64),
+      can: () => false, hiddenRefs: () => [],
+      // Its sealed refs served until the stream closes.
+      sealedRefs: () => ({ serve: (stream: Duplex) => (serving.push(stream), new Promise<void>((done) => stream.once('close', () => done()))) }),
+    } as unknown as TransferContext;
+    const transfer = new GitTransfer(ctx);
+    const link = { key: 'b'.repeat(64), accepted: true } as unknown as PeerLink;
+    const ask = (service: string, protocol: string) => {
+      const [asking, served] = duplexPair();
+      transfer.serveGit(link, service, protocol, served);
+      return { asking, served };
+    };
+    const refused = async (s: Duplex) => ((await new Reader(s).frame()) as { error?: string }).error;
+    const sealed = Array.from({ length: 5 }, () => ask(SEALED_PACK_SERVICE, SEALED_VERSION));
+    expect(serving).toHaveLength(5);
+    expect(await refused(ask(SEALED_PACK_SERVICE, SEALED_VERSION).asking)).toMatch(/busy: 5 fetches of yours are going already/);
+    expect(await refused(ask(PACK_SERVICE, '').asking)).toMatch(/busy/);
+    expect(serving).toHaveLength(5);
+    // One done, another may begin.
+    sealed[0]!.served.destroy();
+    await new Promise((r) => setTimeout(r, 10));
+    ask(SEALED_PACK_SERVICE, SEALED_VERSION);
+    expect(serving).toHaveLength(6);
+    for (const s of serving) s.destroy();
+  });
+});
+
 describe('a stream closed unanswered (0901)', () => {
   it('is said as unanswered where nothing came on it, and as ended before its frame where a part of one did', async () => {
     const [x, y] = duplexPair();

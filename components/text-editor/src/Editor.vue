@@ -1383,15 +1383,20 @@ function onTextMenu(e: MouseEvent) {
 /** A feature's state in the open document's room, for its panels (null if it keeps none here). */
 const featureState = (id: string): FeatureState | null => featureEditors.find((f) => f.id === id)?.state ?? null;
 
-/** Run a command the format offers by name; false if it has none, or it did not apply. */
-function command(name: Exclude<keyof FormatCommands, 'insertFile'>): boolean {
+/**
+ * Run a command the format offers by name (those its menu lists among them, 1000 M3); false if it has none, or it did
+ * not apply.
+ */
+function command(name: string): boolean {
   const v = view.value;
-  const c = commands[name];
-  if (!v || !c || showSource.value) return false;
-  // What changes the document is not done to one that may not be changed (0136); going to a conflict is.
-  if (!v.editable && name !== 'nextConflict') return false;
+  const c = name === 'insertFile' ? undefined : (commands as Readonly<Record<string, unknown>>)[name];
+  if (!v || typeof c !== 'function' || showSource.value) return false;
+  // What changes the document is not done to one that may not be changed (0136); going somewhere in it is (its menu's
+  // `when`: going to a conflict).
+  const when = formatEditor.value?.menu?.find((m) => m.id === name)?.when ?? (name === 'nextConflict' ? 'conflicts' : 'editing');
+  if (!v.editable && when === 'editing') return false;
   v.focus();
-  return c(v.state, v.dispatch, v);
+  return (c as Command)(v.state, v.dispatch, v);
 }
 // Features' parts over the editor (0313) are the rich view's: stopped as the Source view is shown, drawn again as it goes.
 watch(() => showSource.value, (s) => {
@@ -1452,7 +1457,7 @@ const openDocument: OpenDocument = markRaw({
     return () => void changeListeners.delete(fn);
   },
   reveal: (at: Reveal) => documentActions.reveal(at),
-  command: (name: string) => command(name as Exclude<keyof FormatCommands, 'insertFile'>),
+  command: (name: string) => command(name),
   run: (feature: string, id: string) => runFeatureCommand(feature, id),
   text: () => documentActions.text(),
   replaceText: (text: string) => documentActions.replaceText(text),

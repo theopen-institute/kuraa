@@ -309,10 +309,11 @@ export class YouKeeper {
       ...(this.o.device ? { device: this.o.device } : {}),
       ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
+      // What carries your settings to how this version has it (0754: their store waiting since the 0.29 releases among
+      // them), run where their peer layer starts (1000 R8), and again as they change (refsMoved).
+      carries: 'settings',
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
-    // What carries your settings to how this version has it (0754: their store waiting since the 0.29 releases among them).
-    this.carry();
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.

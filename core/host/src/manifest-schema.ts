@@ -6,7 +6,7 @@
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
 import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel/acknowledgments';
-import { FEATURE_CATEGORIES, FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, FEATURE_ID, POINT_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -41,7 +41,8 @@ export const BRINGS = {
   // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
-  // A run component's devices: the bridge until 0427's Devices merge. What runs code is a feature's (0427 §6).
+  // A format's block renderers (`kuraa.block`), its page half's. What runs code is a feature's (0427 §6), and a kind of
+  // device a provider's of Devices (0427 §4): neither is a kind here.
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;
@@ -61,8 +62,6 @@ export type Runtime = (typeof RUNTIMES)[number];
  */
 export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network', 'server.web', 'server.requests'] as const;
 
-/** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
-export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
 
 const part = (name: string, what: string) => z.string({ error: `its "${name}" is the path of a file in its package` }).min(1, { error: `its "${name}" is the path of a file in its package` }).optional().describe(what);

@@ -19,6 +19,7 @@ import {
   isArgumentElement, isDateElement, isNumberElement, isPluralElement, isSelectElement, isTagElement, isTimeElement, type MessageFormatElement,
 } from '@formatjs/icu-messageformat-parser';
 import { IntlMessageFormat } from 'intl-messageformat';
+import { FEATURE_ID } from '@kuraa-writer/kernel/points';
 import { POINTS, versionParts } from './points.js';
 /** The points this kit describes, each at its version (0403, 0434). */
 export { POINTS, SERVED } from './points.js';
@@ -68,7 +69,8 @@ export interface NamedLanguagePack {
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const COMPONENT = /^[a-z][a-z0-9-]{0,40}(\.[a-z][a-z0-9-]{0,40})?$/;
+/** A pack's component, by its id: the kernel's pattern (1000 K10). */
+const COMPONENT = FEATURE_ID;
 const KEY = /^[A-Za-z0-9_-]{1,60}(\.[A-Za-z0-9_-]{1,60}){0,5}$/;
 /** The patterns a pack's components and keys are named by, for the JSON Schema published for its authors (0344). */
 export const LANGUAGE_PATTERNS = { component: COMPONENT, key: KEY } as const;

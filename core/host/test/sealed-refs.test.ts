@@ -67,7 +67,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     log: (m) => void said.push(m),
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
-    roomBytes: async () => o.room?.value ?? 1e9,
+    inRoomTurn: (fetch) => fetch(o.room?.value ?? 1e9),
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
     ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),

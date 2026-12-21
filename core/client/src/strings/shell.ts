@@ -76,10 +76,8 @@ export const shellStrings = {
     /** The formatting bar over the text, on a computer (0396). */
     showFormatBar: 'Show the formatting bar',
     hideFormatBar: 'Hide the formatting bar',
-    insertTable: 'Insert a table',
     /** A `kuraa://open` link to the open document, for other apps (0502). */
     copyLink: 'Copy Kuraa link',
-    nextConflict: 'Next conflict',
     settings: 'Settings',
     /** The shortcuts sheet, opened to change them (0526). */
     changeShortcuts: 'Change shortcuts…',
@@ -325,7 +323,6 @@ export const shellStrings = {
     /** The bar over a document while it keeps conflicts (0192: their Next was in the ⋯ menu). */
     conflicts: (n: number) => `${count(n, 'conflict', 'conflicts')} in the text`,
     nextConflict: 'Next',
-    nextConflictTitle: 'Go to the next conflict',
     /** The menu's foot: what was typed here has reached the host (it keeps it, and writes it to the file). */
     allSaved: 'All changes saved',
     saving: 'Saving…',

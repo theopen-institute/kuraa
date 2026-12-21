@@ -139,6 +139,22 @@ describe('a carry run where it applies (0754)', () => {
     expect(carriedIn(dir).filter((o) => !o.carried)).toHaveLength(3);
   });
 
+  it('one that builds on an earlier one that could not carry is not run, and said to wait for it; on one not needed, it runs (1000 R8)', async () => {
+    const dir = folder();
+    const throws = carry({ id: 'first', record: '0754', version: '0.30.0', scope: 'workspace', what: 'a thing', needed: async () => true, carry: async () => { throw new Error('the disk is full'); } });
+    const quiet = carry({ id: 'quiet', record: '0754', version: '0.30.0', scope: 'workspace', what: 'nothing here', needed: async () => false, carry: async () => undefined });
+    let ran = 0;
+    const builds = (id: string, on: string) => carry({ id, record: '0754', version: '0.30.0', scope: 'workspace', after: [on], what: 'on it', needed: async () => ran === 0, carry: async () => void ran++ });
+    const { lines, log } = logged();
+    const out = await carryWorkspace({ id: 'w', dir, host: fakeHost, log, server: false }, [throws, quiet, builds('second', 'first'), builds('third', 'quiet')] as AnyCarry[]);
+    expect(out.map((o) => [o.id, o.carried, o.why])).toEqual([
+      ['first', false, 'the disk is full'],
+      ['second', false, 'waits for first, not carried'],
+      ['third', true, undefined],
+    ]);
+    expect(lines[1]).toBe('not carried (0754, second): on it: waits for first, not carried');
+  });
+
   it('one run at a time in a place: asked again meanwhile, it runs once more after, seeing what the first did', async () => {
     const dir = folder();
     writeFileSync(join(dir, 'old.txt'), 'x');
@@ -202,6 +218,12 @@ describe('each carry in the list', () => {
     for (const c of CARRIES) {
       expect(c.record).toMatch(/^\d{4}$/);
       expect(c.version).toMatch(/^\d+\.\d+\.\d+$/);
+    }
+  });
+
+  it('builds only on carries of its own scope listed before it (1000 R8): one dropped goes from the `after` of those that name it', () => {
+    for (const [i, c] of CARRIES.entries()) {
+      for (const id of c.after ?? []) expect(CARRIES.slice(0, i).some((e) => e.id === id && e.scope === c.scope), `${c.id} after ${id}`).toBe(true);
     }
   });
 

@@ -2,8 +2,9 @@
 // and what the session tells of it (that a room holds one, that a change touched it) holds for any kind.
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
+import { FEATURE_ID_PATTERN } from '@kuraa-writer/kernel/points';
 import { hasDocument } from '../src/content.js';
-import { updateIn, whatChanged } from '../src/features.js';
+import { FEATURE_ID_PATTERN as SESSION_FEATURE_ID, updateIn, whatChanged } from '../src/features.js';
 import { FRAGMENT } from '../src/model.js';
 
 const PERSON = 'a'.repeat(64);
@@ -45,5 +46,11 @@ describe('a room’s document, whatever its engine', () => {
     expect(whatChanged(text, changeOf(text, (c) => c.getText(FRAGMENT).insert(0, 'My ')))).toEqual({ doc: true, people: new Set(), other: false });
     expect(whatChanged(text, changeOf(text, (c) => updateIn(c, 'marks', PERSON, { set: { m: 1 } })))).toEqual({ doc: false, people: new Set([PERSON]), other: false });
     expect(whatChanged(text, changeOf(text, (c) => c.getMap('elsewhere').set('x', 1)))).toEqual({ doc: false, people: new Set(), other: true });
+  });
+});
+
+describe('a feature’s id', () => {
+  it('is the kernel’s pattern, written again as the session imports no package of Kuraa’s (1000 K10)', () => {
+    expect(SESSION_FEATURE_ID).toBe(FEATURE_ID_PATTERN);
   });
 });

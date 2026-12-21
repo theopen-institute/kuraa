@@ -110,7 +110,9 @@ copy.
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
   `listedFiles.ts:39,100-113`: set, never let go of (titles and icons are), and by path alone, so across workspaces. A
-  later merge's conflicts are not shown until the file is opened again. Goes with M3.
+  later merge's conflicts are not shown until the file is opened again. Goes with M3. *Done (r1221-format-commands): let
+  go of as titles and icons are (across workspaces already mended by R6); the count stays a file's in the list, not a
+  mark (M3).*
 - **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
   *Done (r1221-workspace-owned).*
@@ -257,11 +259,14 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   it lacks, not "Needs : off". A carried component run from the catalogue kept at its place in the order.
   `folderText`'s two halves chosen as one. `pnpm compat` on a method's parameters, the manifest's schema and `may`'s
   names. The wiki's and the template's words against the code (`kuraa.backups` for `kuraa.backup-kinds`,
-  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment). *Done in
-  part (r1221-git-sites): the runtime half (a download's id, `log` bounded, the commit's parts a field, `ctx.service` a
-  proxy, the device's services from the catalogue, events and closing, the catalogue's choice over the set, the carried
-  component's place, `folderText`); the checking half (`@since` against its table, one id pattern, `pnpm compat` on
-  parameters, schema and `may`, the wiki's and the template's words) is b25's.*
+  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment). *Done
+  (r1221-git-sites, r1221-kit-checks): the runtime half (a download's id, `log` bounded, the commit's parts a field,
+  `ctx.service` a proxy, the device's services from the catalogue, events and closing, the catalogue's choice over the
+  set, the carried component's place, `folderText`) in r1221-git-sites; the checking half in r1221-kit-checks: `pnpm
+  compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
+  contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
+  declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
 
 ## 3. One rule where there are two
 
@@ -315,10 +320,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   this device's exceptions kept by the hub so that it can.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
-  start; the `holder` scope has no carry.
+  start; the `holder` scope has no carry. *Done (r1221-carries-turns).*
 - **R9. A device's work one at a time, written once.** "One at a time for each device, again if asked meanwhile" is
   written six times and differs just where A16's two are. With it, between the two ways history moves: sealed refs
-  take their turn for room on the disk and count their uploads, as plain packs do.
+  take their turn for room on the disk and count their uploads, as plain packs do. *Done (r1221-carries-turns).*
 
 ## 4. Core or component
 
@@ -338,7 +343,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   feature, the run routes. Before `kuraa.code` is an interface to keep.
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
-  `shell.menus`, the count a mark the format gives. Ends A13.
+  `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
+  the format's editor module's `menu` (`kuraa.prosemirror` 1.9, not `shell.menus`: a format runs no page part), listed
+  only where the open editor has them; the conflicts bar stays the core's, its Next the format's command. Left for the
+  owner: the count as a mark (a format gives no page-side marks, and a mark has no count or action).*
 - **M4. Work between devices behind a point.** `peers/work.ts`, `workElsewhere.ts`, `waiting.ts`, `offers.ts` know
   chunk runs and renders by name; what is the core's is "ask a device that offers X, who may ask, how many at once".
   `yours`/`yours-answer` could ride it. A11 is in the general part.
@@ -430,7 +438,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   major turns every component naming the old one off. A new point each time, said in the wiki, or `provides` naming
   the majors still read. *Settled (owner, 2026-12-21): a component's point never takes a new major; what breaks it is a
   new point, the old one served while its owner cares to. Said in the wiki, and refused by `kuraa-component check` and
-  `pnpm compat` (with K10).*
+  `pnpm compat` (with K10).* *Done (r1221-kit-checks): `pnpm compat` refuses it of Kuraa's own, published or not;
+  `kuraa-component check` against the version published (`--published`, or `pnpm compat`'s record of Kuraa's own).*
 - Where who else is in the document is drawn at a phone's width (C2). Neither place it has is free there: the lower
   right is the formatting bar's (its band at the page's foot) and the keyboard's, and the page's top band holds the
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,

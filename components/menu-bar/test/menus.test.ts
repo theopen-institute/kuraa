@@ -12,7 +12,8 @@ it("puts the core's commands where a computer's apps have them, every component'
     c('core:close-tab', 'Close'),
     c('core:back', 'Back', 'Ctrl-Mod-ArrowLeft'),
     c('core:beside', 'Open a Pane Beside', 'Mod-\\'),
-    c('core:insert-table', 'Insert Table', 'Mod-Alt-t'),
+    c('core:document-settings', 'Document Settings…'),
+    c('format:insertTable', 'Insert a table', 'Mod-Alt-t', 'The open document'),
     c('core:settings', 'Settings', 'Mod-,'),
     c('core:help', 'Markdown and Shortcuts', 'Mod-/'),
     c('core:undo', 'Undo', 'Mod-z'),
@@ -35,7 +36,8 @@ it("puts the core's commands where a computer's apps have them, every component'
     { id: 'view', label: 'view', items: [{ id: 'core:beside', label: 'Open a Pane Beside', keys: 'Mod-\\' }] },
     // Forward greyed while there is nowhere to go (0734).
     { id: 'go', label: 'Go', items: [{ id: 'core:back', label: 'Back', keys: 'Ctrl-Mod-ArrowLeft' }, { id: 'core:forward', label: 'Forward', disabled: true }] },
-    { id: 'document', label: 'Document', items: [{ id: 'core:insert-table', label: 'Insert Table', keys: 'Mod-Alt-t' }] },
+    // The format's own (1000 M3) in Document, with the core's about the document, not in Tools.
+    { id: 'document', label: 'Document', items: [{ id: 'core:document-settings', label: 'Document Settings…' }, { id: 'format:insertTable', label: 'Insert a table', keys: 'Mod-Alt-t' }] },
     {
       id: 'tools',
       label: 'Tools',

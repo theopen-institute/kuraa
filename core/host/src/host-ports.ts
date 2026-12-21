@@ -106,6 +106,11 @@ export interface PortOptions {
    */
   peers?: PeerOptions | boolean;
   /**
+   * Whose carries its peer layer's state takes as syncing starts (0754, 1000 R8): a workspace's (the default), or your
+   * settings' store's (youStore.ts).
+   */
+  carries?: 'workspace' | 'settings';
+  /**
    * Let people using the app make invitations and subscription links for this
    * workspace (a hub always does, for its workspaces: every member has the same
    * say, 0038). Making one starts syncing with devices if it is not on, with

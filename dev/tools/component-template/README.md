@@ -50,7 +50,7 @@ it does, and whether a workspace has it on until someone turns it off. `host` an
 whose work is all in the page has no `host`, and is known by its manifest alone. `runtimes` says where its host part
 runs: `node` (computers and servers), and
 `bare` (phones) where it uses nothing of Node's that Bare lacks; unsaid, Node alone. `brings` names what its code
-brings (`features`, `formats`, `blocks`, and `devices` until devices are features too) and id: a host loads it only
+brings (`features`, `formats` and `blocks`) and id: a host loads it only
 where its host half gives all of that and nothing more. A language code runs in, an environment, a tool or a renderer
 is a feature's, contributed to the core's point for it (`kuraa.run.engines`, `kuraa.run.environments`,
 `kuraa.run.tools`, `kuraa.run.renderers`). `requires` names each point it is nothing without, `major.minor`
@@ -209,4 +209,7 @@ What a component should do, so that people can trust it and it keeps working as 
   its routes are refused, its rounds do not run and its contributions are left out. A server's own host serves many
   people at once, so there a person's feature that is loaded runs for everyone, whoever turned it off.
 - **Version honestly.** A change a component built for your last version could break on is a new major version of
-  your package, as Kuraa's contracts are versioned.
+  your package, as Kuraa's contracts are versioned. Your own points (`provides`) are the exception: one never takes a
+  new major, as every component naming the old would be turned off. What would break it is a new point beside it, the
+  old one served while you care to; `npx kuraa-component check --published <the published version's folder>` refuses a
+  point of yours at a higher major.

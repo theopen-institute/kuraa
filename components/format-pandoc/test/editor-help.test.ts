@@ -45,3 +45,18 @@ describe('the shortcuts sheet', () => {
     expect(bold).toEqual([expect.objectContaining({ type: '**bold**', keys: ['Mod-b'] })]);
   });
 });
+
+describe('the commands the app’s menus list (1000 M3)', () => {
+  it('are among the module’s commands, each with the keys its key bindings give it', () => {
+    const menu = pandocEditor.menu ?? [];
+    const commands = pandocEditor.commands!(ctx) as unknown as Record<string, unknown>;
+    const keys = pandocKeys(md.schema, ctx);
+    expect(menu.map((c) => c.id)).toEqual(['insertTable', 'nextConflict']);
+    for (const c of menu) {
+      expect(typeof commands[c.id]).toBe('function');
+      expect(c.keys && keys[c.keys]).toBe(commands[c.id]);
+    }
+    // The next conflict offered while the document keeps some, not only where it may be changed.
+    expect(menu.find((c) => c.id === 'nextConflict')?.when).toBe('conflicts');
+  });
+});

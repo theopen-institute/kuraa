@@ -27,15 +27,39 @@ const MIN_FREE_BYTES = 1024 ** 3;
 const LOW_FREE_BYTES = 10 * 1024 ** 3;
 /** The most one fetch brings, but a server's first copy (2 GiB). */
 const DEFAULT_FETCH_BYTES = 2 * 1024 ** 3;
-/** The fetch whose turn it is, while room is short (0121). */
+/** The fetch whose turn it is, while room is short (0121): of branches, of device data, or of sealed refs (1000 R9). */
 let fetchTurn: Promise<void> = Promise.resolve();
 
+/** The room free on a disk now; Infinity where it cannot be told. */
+const freeOn = (dir: string): Promise<number> => statfs(dir).then((f) => f.bavail * f.bsize, () => Infinity);
+
 /**
- * The most `git upload-pack`s run here for one device at once (serveGit): a device
- * fetches its branches and its device data, one fetch of each at a time (queueFetch);
- * any more are refused, not each given a process.
+ * A fetch given the room free on the disk (0112): while room is short, one fetch at a time in this process (0121), each
+ * measuring the room once its turn has come; else several, each seeing the same room, would fill it between them. A
+ * fetch of branches and one of sealed refs take the same turns (1000 R9): each writes what it fetches to the disk.
  */
-const MAX_UPLOADS = 4;
+export async function inRoomTurn<T>(measure: () => Promise<number>, fetch: (free: number) => Promise<T>): Promise<T> {
+  let free = await measure();
+  let release: (() => void) | null = null;
+  if (free < LOW_FREE_BYTES) {
+    const before = fetchTurn;
+    fetchTurn = new Promise<void>((r) => (release = r));
+    await before;
+    free = await measure();
+  }
+  try {
+    return await fetch(free);
+  } finally {
+    (release as (() => void) | null)?.();
+  }
+}
+
+/**
+ * The most fetches served here for one device at once (serveGit): a device fetches its branches, its device data and
+ * its sealed refs, one fetch of each at a time (queueFetch; sealedRefs.ts, heard), and asks for past versions; any more
+ * are refused, not each given its work. Sealed refs counted too since 1000 R9, one more allowed for them.
+ */
+const MAX_UPLOADS = 5;
 /**
  * A fetch from a device is stopped once nothing has come on it for this long (1000 A5): never for how long it takes. The
  * wait counts from the asking too, while the other device makes its pack: a sync's fetch ten minutes, as its whole
@@ -134,13 +158,16 @@ export class GitTransfer {
   }
 
   /**
-   * maxBytes, with the room on the disk measured now: for a fetch of sealed refs (0868), which a sealed workspace's
-   * server may be the only one to answer, so no fetch of branches measures it again after a moment the disk was all but
-   * full (the trial, 2026-12-18: an iPhone, a minute under 1 GB free, refused every chain while the app ran).
+   * A fetch of sealed refs (0868) given maxBytes, with the room on the disk measured once its turn has come, in the turns
+   * fetches of branches take while room is short (inRoomTurn, 1000 R9). Measured each time: a sealed workspace's server
+   * may be the only one to answer, so no fetch of branches measures it again after a moment the disk was all but full
+   * (the trial, 2026-12-18: an iPhone, a minute under 1 GB free, refused every chain while the app ran).
    */
-  async roomNow(): Promise<number> {
-    this.freeBytes = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
-    return this.maxBytes();
+  inRoomTurn<T>(fetch: (room: number) => Promise<T>): Promise<T> {
+    return inRoomTurn(() => freeOn(this.ctx.dir()), (free) => {
+      this.freeBytes = free;
+      return fetch(this.maxBytes());
+    });
   }
 
   /**
@@ -156,14 +183,10 @@ export class GitTransfer {
     if (!link.accepted) return refuse(stream, 'this device has not let yours in yet');
     if (this.ctx.isOut(link.key)) return refuse(stream, 'your device is out of the workspace');
     // The sealed repository (0868, step 3), to every device let in: each carries every space, unread (0073, step 6).
+    const chains = service === SEALED_PACK_SERVICE ? this.ctx.sealedRefs?.() : undefined;
     if (service === SEALED_PACK_SERVICE) {
-      const chains = this.ctx.sealedRefs?.();
       if (!chains) return refuse(stream, 'this device keeps no sealed refs of the workspace');
       if (protocol !== SEALED_VERSION) return refuse(stream, `this device speaks ${SEALED_VERSION} of sealed refs, not ${protocol || 'none'}`);
-      return void chains.serve(stream).catch((e: Error) => {
-        if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
-        stream.destroy();
-      });
     }
     // Past versions only from a whole copy (0756): a server that reads, or a device of full history (0073 step 6) for
     // what it reads, with nothing let go of (it would fetch them for another). A carrier answers for the blocks of the
@@ -172,17 +195,20 @@ export class GitTransfer {
     const whole = versions && (this.ctx.can(this.ctx.myKey(), 'wholeCopy') || !!this.ctx.fullHistory?.());
     const carried = versions ? this.ctx.sealed?.() : undefined;
     if (versions && !whole && !carried?.carries()) return refuse(stream, 'this device keeps no whole copy of past versions');
-    // So many running for it already (MAX_UPLOADS): refused, its fetch tried again at its next sync.
+    // So many running for it already (MAX_UPLOADS), sealed refs as plain packs (1000 R9): refused, its fetch tried again
+    // at its next sync (sealed refs: as it next says them).
     const running = this.uploads.get(link.key) ?? 0;
     if (running >= MAX_UPLOADS) return refuse(stream, `this device is busy: ${MAX_UPLOADS} fetches of yours are going already`);
     // The version asked of each (PACK_VERSION, VERSIONS_VERSION) is the one each speaks.
     void protocol;
     this.uploads.set(link.key, running + 1);
-    // The refs it may not fetch hidden as git hides them, nothing they alone reach sent.
-    const hidden = this.ctx.hiddenRefs(link.key);
-    const serving = service === PACK_SERVICE
-      ? servePack(this.ctx.git(), stream, { hidden })
-      : this.serveVersionsNow(stream, hidden, whole, carried?.carries() ? carried : null);
+    // The refs it may not fetch hidden as git hides them, nothing they alone reach sent (sealed refs: every space, unread).
+    const hidden = chains ? [] : this.ctx.hiddenRefs(link.key);
+    const serving = chains
+      ? chains.serve(stream)
+      : service === PACK_SERVICE
+        ? servePack(this.ctx.git(), stream, { hidden })
+        : this.serveVersionsNow(stream, hidden, whole, carried?.carries() ? carried : null);
     void serving.catch((e: Error) => {
       if (!this.ctx.closing()) this.ctx.log(`peers: ${e.message}`);
       // Whatever went wrong, the asking end is told by the stream's end, never left waiting for what will not come.
@@ -424,21 +450,8 @@ export class GitTransfer {
   private async fetchNow(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {
     if (this.ctx.closing()) return false;
     // Not where the disk is all but full (0112): a device sending more and more would fill it, refused or not. While
-    // room is short, one fetch at a time in this process (0121), each limited to the room left: else several, each seeing
-    // the same room, would fill it between them.
-    let free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
-    let release: (() => void) | null = null;
-    if (free < LOW_FREE_BYTES) {
-      const before = fetchTurn;
-      fetchTurn = new Promise<void>((r) => (release = r));
-      await before;
-      free = await statfs(this.ctx.dir()).then((f) => f.bavail * f.bsize, () => Infinity);
-    }
-    try {
-      return await this.fetchWithin(remote, refspecs, free, progress);
-    } finally {
-      (release as (() => void) | null)?.();
-    }
+    // room is short, one fetch at a time in this process (0121), each limited to the room left (inRoomTurn).
+    return inRoomTurn(() => freeOn(this.ctx.dir()), (free) => this.fetchWithin(remote, refspecs, free, progress));
   }
 
   private async fetchWithin(remote: string, refspecs: string[], free: number, progress?: (said: string) => void): Promise<boolean> {

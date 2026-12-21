@@ -24,11 +24,10 @@ import { strayServices } from './features.js';
 import { keptAs } from './feature-disk.js';
 import { componentBase, type ComponentPort } from './component-base.js';
 import { featureCacheDir } from './computer-cache.js';
-import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential } from './credentialed.js';
 import { stable } from './featureFiles.js';
 import { mayOf } from './workspaces-here.js';
-import { closePart, openPart, waitedFor } from './part-lifetime.js';
+import { closePart, openPart, partLife, waitedFor, type PartLife } from './part-lifetime.js';
 
 /** What a person's parts are given by each of their hosts (0792 R1: its port). */
 type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
@@ -48,15 +47,15 @@ interface PartSettings {
 /** A part running for the person, with its clocks and queues, what is stopped as it closes, and its settings. */
 interface RunningPart {
   part: PersonPart;
-  sched: PartScheduler;
-  stops: (() => void)[];
+  /** Its life (part-lifetime.ts): clocks, queues, what it listens to, and its context refusing once closed (1000 K5). */
+  life: PartLife;
   settings: PartSettings;
 }
 
-/** What a core service for a person part is made for: its feature, and what is stopped as the part closes. */
+/** What a core service for a person part is made for: its feature, and its part's life (what is stopped as it closes). */
 interface ServedPart {
   feature: HostFeature;
-  stops: (() => void)[];
+  life: PartLife;
 }
 
 /**
@@ -66,7 +65,7 @@ interface ServedPart {
  */
 const SERVICES: Record<string, (host: PartsHost, part: ServedPart) => object | null> = {
   [DOCUMENT_TYPES_SERVICE.id]: (host) => (host.coreServices.get(DOCUMENT_TYPES_SERVICE.id)?.() ? formatsService(host) : null),
-  [WORKSPACES_SERVICE.id]: (host, { feature, stops }) => host.options.workspacesHere?.serviceFor(mayOf(feature.id, host.features.pointsOf(feature.id).may), stops) ?? null,
+  [WORKSPACES_SERVICE.id]: (host, { feature, life }) => host.options.workspacesHere?.serviceFor(mayOf(feature.id, host.features.pointsOf(feature.id).may), life.kept) ?? null,
   'platform.searchIndex': (host, { feature }) => host.options.devicePlatform?.('searchIndex', feature.id) ?? null,
   'platform.onnx': (host, { feature }) => host.options.devicePlatform?.('onnx', feature.id) ?? null,
 };
@@ -76,24 +75,23 @@ const SERVICES: Record<string, (host: PartsHost, part: ServedPart) => object | n
  * parts' services and contributions). A core service only where the host gives it, and in a server device its own cache, in its
  * folder.
  */
-function contextFor(host: PartsHost, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
+function contextFor(host: PartsHost, folder: string, f: HostFeature, parts: PersonParts, life: PartLife, settings: PartSettings): PersonContext {
   const serverDevice = !host.options.managePerson;
   return {
     // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
     // notices, the budget, clocks and queues.
-    ...componentBase(f, basePort(host, parts, { feature: f, stops }), { sched, stops }),
+    ...componentBase(f, basePort(host, parts, { feature: f, life }), life),
     // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
     settings: () => settings.now,
     onSettings: (fn) => {
       settings.told.add(fn);
-      const stop = () => void settings.told.delete(fn);
-      stops.push(stop);
-      return stop;
+      return life.kept(() => void settings.told.delete(fn));
     },
     shownType: (name) => shownTypeFor(host.shown, name),
     cacheDir: () => (serverDevice ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     kept: (name) => keptAs(keptFile(folder, join('features', f.id), 'what a feature keeps', name, null)),
     tell: (message) => {
+      life.live();
       for (const h of parts.joinedHosts()) h.changes?.feature(f.id, message);
     },
   };
@@ -243,19 +241,18 @@ class PersonParts {
       // In use for the person: loaded, and the features it requires too (0427 §2: a provider off while its broker is). A
       // feature whose manifest does not name kuraa.host.person (0434 §5) has none: the host left it out as it loaded it.
       if (!f.person || !host.features.onForPerson(f.id)) continue;
-      const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
-      const stops: (() => void)[] = [];
+      const life = partLife(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
       // Running from now, with no routes, services or contributions until its part is given: closed with the others
       // though it has not come yet, and then closed as it comes.
-      const entry: RunningPart = { part: {}, sched, stops, settings };
+      const entry: RunningPart = { part: {}, life, settings };
       this.running.set(f.id, entry);
       let now = true;
       // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, said so, where before it
       // was a part with nothing in it; a throw, its opening failed.
       void openPart<PersonPart>(
         // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-        () => f.person!(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, sched, stops, settings))),
+        () => f.person!(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, life, settings))),
         {
           maker: `${f.id}: person()`,
           log: (m) => host.log(m),
@@ -267,8 +264,7 @@ class PersonParts {
           },
           failed: (e) => {
             if (this.running.get(f.id) === entry) this.running.delete(f.id);
-            sched.end();
-            for (const stop of stops.splice(0)) stop();
+            life.end();
             host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
           },
         },
@@ -297,13 +293,13 @@ class PersonParts {
 
   private async closeAll(): Promise<void> {
     const log = (m: string) => this.through?.log(m);
-    for (const [id, { part, sched, stops }] of this.running) {
-      sched.stopRounds();
+    for (const [id, { part, life }] of this.running) {
+      life.closing();
       // Waited for no longer than the limit (part-lifetime.ts, 1000 A8): a part that never closes holds neither the
       // host's closing, before its rooms are saved, nor the turn every later join, leave and change of settings waits on.
       await closePart(part, (why) => log(`${id}: its part for you did not close cleanly: ${why}`));
-      sched.end();
-      for (const stop of stops.splice(0)) stop();
+      // Closed: what it still has running refuses from now on (1000 K5), its listeners stopped.
+      life.end();
     }
     this.running.clear();
     this.through = null;

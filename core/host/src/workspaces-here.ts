@@ -113,17 +113,13 @@ export class WorkspacesHere {
 
   /**
    * The `kuraa.workspaces` service as one feature's person part is given it: each member checked against what its
-   * manifest says it may (`may`, which throws), its listeners stopped as the part closes (`stops`).
+   * manifest says it may (`may`, which throws), its listeners stopped as the part closes (`kept`).
    */
-  serviceFor(may: (entry: string, doing: string) => void, stops: (() => void)[]): WorkspacesService {
+  serviceFor(may: (entry: string, doing: string) => void, kept: (stop: () => void) => () => void): WorkspacesService {
     const opened = (id: string) => this.opened(id).host;
     return {
       list: () => this.list(),
-      on: (fn) => {
-        const stop = this.on(fn);
-        stops.push(stop);
-        return stop;
-      },
+      on: (fn) => kept(this.on(fn)),
       documents: async (workspace) => {
         may('workspaces.read', 'reads your workspaces on this device');
         const host = opened(workspace);

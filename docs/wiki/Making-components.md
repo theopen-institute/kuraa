@@ -19,11 +19,15 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
   `@kuraa-writer/page-kit`, its `id` one its manifest's `brings` › `features` names (a page part under another is not
   used, and the console says so). It is started when the feature is on, and closed when it is turned off or the
-  workspace closes.
+  workspace closes; what it listened to, the popovers it opened and the documents' rooms it left open are closed with
+  it.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
   `@kuraa-writer/host-kit`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
-  `workspace` part is made for each open workspace, its `person` part for its person.
+  `workspace` part is made for each open workspace, its `person` part for its person. Give each part at once (one
+  given as a promise is taken when it comes, and the log says so); its `close()` is waited for ten seconds at most. Once
+  it has closed, its context refuses what would change or reach anything (a round still under way changes nothing),
+  and what it listened to is stopped.
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
 

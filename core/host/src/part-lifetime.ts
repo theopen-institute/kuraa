@@ -4,7 +4,12 @@
 // log (a maker gives its part at once, and starts what takes longer from there), taken when it comes, or closed then
 // where the part was closed meanwhile; a throw, or a promise that rejects: its opening failed. Closing waits for the
 // part's `close()` no longer than a limit, said in the log where it throws or runs over, so that no part holds the
-// host's closing, or a turn others wait on, before the host has saved its rooms.
+// host's closing, or a turn others wait on, before the host has saved its rooms. And each part's life between (K5):
+// once closed, its context refuses what would change or reach anything, and what it listened to is let go of.
+import type { Budget } from '@kuraa-writer/feature-kit';
+import { PartClosed, partScheduler, type PartScheduler } from './scheduler.js';
+
+export { PartClosed };
 
 /** How long a part is waited for as it closes (0189), or as it is told something in a turn others wait on. */
 export const partLimits = { closeMs: 10_000 };
@@ -85,4 +90,82 @@ export async function waitedFor(run: () => unknown, said: (why: string) => void,
  */
 export function closePart(part: ClosablePart | undefined, said: (why: string) => void): Promise<void> {
   return waitedFor(() => part?.close?.(), said, 'still closing');
+}
+
+/**
+ * A part's own while it is open (1000 K5): its clocks and queues, what it listens to, and one `closed`, after which its
+ * context refuses what would change something or reach beyond the part (PartClosed, as its queues refuse), and a
+ * listener it asks for is let go of at once. Closed once its `close()` has returned or was no longer waited for, or
+ * as it failed to open: what it still has running (a round under way, a request answered late) writes nothing then.
+ */
+export interface PartLife {
+  readonly sched: PartScheduler;
+  /** Whether it has closed. */
+  readonly closed: boolean;
+  /** Throws PartClosed once it has closed: asked first by each member of its context that changes or reaches anything. */
+  live(): void;
+  /** How to stop something it began (a listener), stopped as it closes; at once where it has closed already. Returns it. */
+  kept(stop: () => void): () => void;
+  /**
+   * A core service as the part is given it: each member refused once it has closed, and what one returns that is a
+   * function (how to stop what it began: `onRun`, `share`) stopped as it closes, not the core's to keep.
+   */
+  view<T extends object>(service: T): T;
+  /** As it begins to close: no round begins; what its close gives its queues is still done. */
+  closing(): void;
+  /** Closed: its queues and clocks end, what it began is stopped, and its context refuses from now on. */
+  end(): void;
+}
+
+/** A part's life, from its opening: `budget` and `log` for its clocks. */
+export function partLife(budget: () => Budget, log: (m: string) => void): PartLife {
+  const sched = partScheduler(budget, log);
+  const stops = new Set<() => void>();
+  let closed = false;
+  const live = () => {
+    if (closed) throw new PartClosed();
+  };
+  const kept = (stop: () => void): (() => void) => {
+    if (closed) {
+      stop();
+      return () => undefined;
+    }
+    const once = () => {
+      if (stops.delete(once)) stop();
+    };
+    stops.add(once);
+    return once;
+  };
+  return {
+    sched,
+    get closed() {
+      return closed;
+    },
+    live,
+    kept,
+    view: <T extends object>(service: T): T => new Proxy(service, {
+      get: (target, key) => {
+        const member: unknown = Reflect.get(target, key);
+        if (typeof member !== 'function') return member;
+        return (...args: unknown[]) => {
+          live();
+          const out: unknown = (member as (...a: unknown[]) => unknown).apply(target, args);
+          return typeof out === 'function' ? kept(out as () => void) : out;
+        };
+      },
+    }),
+    closing: () => sched.stopRounds(),
+    end: () => {
+      if (closed) return;
+      sched.end();
+      closed = true;
+      for (const stop of [...stops]) {
+        try {
+          stop();
+        } catch (e) {
+          log(`did not stop cleanly: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+    },
+  };
 }

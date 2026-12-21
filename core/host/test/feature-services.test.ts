@@ -118,6 +118,22 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(await (await feature('greet?name=Ada')).json()).toBeNull();
   });
 
+  it('of the core’s, as a part is given them, are its own: what it listens to stopped as it closes, and none asked for after (1000 K5)', async () => {
+    const told = new Set<() => void>();
+    running.host.coreServices.set('core.thing', () => ({
+      on: (fn: () => void) => {
+        told.add(fn);
+        return () => void told.delete(fn);
+      },
+    }));
+    const caller = ctxOf.caller!;
+    caller.service<{ on(fn: () => void): () => void }>('core.thing')!.on(() => undefined);
+    expect(told.size).toBe(1);
+    await api('/api/features/caller', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
+    await vi.waitFor(() => expect(told.size).toBe(0));
+    expect(() => caller.service('core.thing')).toThrow(/closed: no more work is taken/);
+  });
+
   it('change any file the person may, declared, committed and credited; made where it is not there', async () => {
     expect(await (await feature('cite', { path: 'refs.json', line: 'one' })).json()).toEqual({ changed: true });
     expect(readFileSync(join(dir, 'refs.json'), 'utf8')).toBe('[]\none\n');
@@ -310,6 +326,27 @@ describe('a feature’s part for the person (0298, step 1)', () => {
       const host = await startHost({ dir, managePerson: true, features: [sly], manifests: [manifestOf('sly', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] } });
       await host.close();
       expect(refused).toMatch(/uses the service references without its manifest saying so/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('written async is taken once it comes, said so, and closed with the others, as a workspace part is (1000 A8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-later-'));
+    let closed = 0;
+    const later = defineHost({
+      id: 'later',
+      person: (async () => ({ routes: [route(WHICH, () => ({ part: 'later' }))], close: () => void closed++ })) as unknown as NonNullable<Parameters<typeof defineHost>[0]['person']>,
+    });
+    const logs: string[] = [];
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const running = await startHost({ dir, managePerson: true, features: [later], manifests: [manifestOf('later', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] }, log: (m) => void logs.push(m) });
+      const r = await fetch(`${running.url}/api/features/later/which`, { headers: { authorization: `Bearer ${running.token}` } });
+      expect(await r.json()).toEqual({ part: 'later' });
+      expect(logs.join('\n')).toMatch(/later: person\(\) answered later \(a promise\)/);
+      await running.close();
+      expect(closed).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

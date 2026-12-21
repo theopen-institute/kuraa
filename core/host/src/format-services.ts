@@ -14,7 +14,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { manifestSchema } from './manifest-schema.js';
 import { writeAtomic } from './base/files.js';
 import { workspaceFile } from './writing.js';
-import { openPart, waitedFor } from './part-lifetime.js';
+import { openPart, PartClosed, waitedFor } from './part-lifetime.js';
 
 /** What the formats' services need of the host (0792 R1: its port). */
 type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'dir' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
@@ -37,8 +37,8 @@ export function formatServicesMay(manifests: readonly unknown[] = []): (type: st
 }
 
 export class FormatServices {
-  /** Each type's session, once asked for: as it opens. */
-  private readonly sessions = new Map<string, Promise<FormatServiceSession>>();
+  /** Each type's session, once asked for: as it opens, and how its context is closed once it has (1000 K5). */
+  private readonly sessions = new Map<string, { ready: Promise<FormatServiceSession>; end(): void }>();
   private closed = false;
   /** The services whose downloads were left out, said once. */
   private readonly unsaid = new Set<string>();
@@ -82,8 +82,11 @@ export class FormatServices {
   private session(type: string): Promise<FormatServiceSession> {
     if (this.closed) throw new HttpError(503, 'The host is stopping.');
     const there = this.sessions.get(type);
-    if (there) return there;
+    if (there) return there.ready;
     const service = this.serviceFor(type);
+    // Once it has closed (or was no longer waited for), what it writes is refused (1000 K5): a save that comes after the
+    // host stopped waiting commits nothing into a host that is closing.
+    let ended = false;
     const ctx: FormatServiceContext = {
       workspace: this.host.dir,
       isOfType: (path) => this.isOfType(type, this.host.relPath(path)),
@@ -94,7 +97,10 @@ export class FormatServices {
         return new Uint8Array(await readFile(abs));
       },
       canWrite: async (path) => this.mayEdit(type) && (!this.host.peers || (await this.host.peers.access(this.host.relPath(path))).canWrite),
-      write: (path, bytes, o) => this.write(type, path, bytes, o),
+      write: async (path, bytes, o) => {
+        if (ended) throw new PartClosed();
+        return this.write(type, path, bytes, o);
+      },
       log: (m) => this.host.log(`${service.label}: ${m}`),
     };
     let made: FormatServiceSession | undefined;
@@ -113,9 +119,9 @@ export class FormatServices {
       if (made) return made;
       // Not opened: asked again next time.
       this.sessions.delete(type);
-      throw failure ?? new HttpError(503, 'The host is stopping.');
+      throw failure ?? (this.closed ? new HttpError(503, 'The host is stopping.') : new Error(`${service.label}: its service gave no session`));
     });
-    this.sessions.set(type, opened);
+    this.sessions.set(type, { ready: opened, end: () => void (ended = true) });
     return opened;
   }
 
@@ -175,6 +181,9 @@ export class FormatServices {
     const all = [...this.sessions.values()];
     this.sessions.clear();
     // One still opening, closed once it has (or as it comes, by openPart: no longer wanted), in the same time.
-    await Promise.all(all.map((opening) => waitedFor(async () => (await opening.catch(() => undefined))?.close?.(), (why) => this.host.log(`a format service did not close: ${why}`), 'still closing')));
+    await Promise.all(all.map(async ({ ready, end }) => {
+      await waitedFor(async () => (await ready.catch(() => undefined))?.close?.(), (why) => this.host.log(`a format service did not close: ${why}`), 'still closing');
+      end();
+    }));
   }
 }

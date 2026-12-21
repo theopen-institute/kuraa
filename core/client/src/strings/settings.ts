@@ -756,6 +756,7 @@ export const settingsStrings = {
   'you.styles': 'keep export styles as your own, offered in every workspace of yours',
       notify: 'tell you things',
       network: 'reach the internet',
+      'server.web': 'answer at the server’s web address, with no one signed in',
     } as Record<string, string>,
     mayList: (things: string[]) => `Can ${things.join(', ')}.`,
     runtimes: { node: 'computers', bare: 'phones' } as Record<string, string>,

@@ -3,10 +3,14 @@
 // alone (its folder under the server's data, its log, its options, clocks, the network as its manifest says), and closed
 // as it stops; a person's server device, a hub as any other, makes none.
 import { afterEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import { z } from 'zod';
+import { BYTES, defineRoute, routeError } from '@kuraa-writer/feature-kit';
+import { serverRoute, type ServerRoute } from '@kuraa-writer/host-kit';
 import { SettingsStore, startHub, type RunningHub } from '../../host/test/kuraa-host.js';
 import { startServer, type RunningServer } from '../src/index.js';
 import { serverComponent } from './fixtures/server-component.js';
@@ -42,6 +46,26 @@ async function server(components: ReturnType<typeof serverComponent>[], on?: Rec
   running.push(s);
   return { s, log, data };
 }
+
+const freePort = () => new Promise<number>((done) => {
+  const srv = createServer();
+  srv.listen(0, '127.0.0.1', () => {
+    const { port } = srv.address() as { port: number };
+    srv.close(() => done(port));
+  });
+});
+
+/** A web side for a server (0170), on this computer behind a proxy, its pages a stand-in. */
+async function webSide(): Promise<NonNullable<Parameters<typeof startServer>[0]>['web']> {
+  const staticDir = tmp('static');
+  mkdirSync(join(staticDir, 'assets'));
+  writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Kuraa</title>');
+  writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
+  return { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Test server' };
+}
+
+/** A manifest's words for routes of a server's web side (1001 §3). */
+const WEB = { requires: { 'kuraa.server': '1.0', 'server.web': '1.0' }, may: ['server.web'] };
 
 describe('a server’s own components (1001, step 1)', () => {
   it('makes a part for the server once as it starts where its settings turn it on, given its own folder and nothing of a workspace or a person, and closes it as it stops', async () => {
@@ -132,5 +156,101 @@ describe('a server’s own components (1001, step 1)', () => {
     const source = readFileSync(join(import.meta.dirname, '../src/serverDeviceProcess.ts'), 'utf8');
     expect(source).not.toMatch(/serverParts|ServerParts/);
     expect(existsSync(join(base, 'components'))).toBe(false);
+  });
+});
+
+describe('what a server’s components answer on its web side with no one signed in (1001, step 2: server.web)', () => {
+  it('answers a component’s routes under /c/<its id>/, as typed routes, paced and bounded by the core, given no cookie and no word of who asks', async () => {
+    const calls: Record<string, unknown>[] = [];
+    const routes: ServerRoute[] = [
+      serverRoute(defineRoute({ method: 'GET', path: 'hello/:name', reply: z.object({ said: z.string() }) }), { why: 'A greeting for anyone, reading nothing of anyone’s', pace: 'page', anyOrigin: true }, (call) => {
+        calls.push(call as never);
+        return { said: `Hello, ${call.params.name}` };
+      }),
+      serverRoute(defineRoute({ method: 'POST', path: 'echo', body: z.object({ text: z.string() }), reply: z.object({ said: z.string() }) }), { why: 'Said back, from this server’s own pages alone', pace: 'device', maxBytes: 64 }, ({ body }) => {
+        if (body.text === 'fail') throw routeError('conflict', 'Not now');
+        return { said: body.text };
+      }),
+      serverRoute(defineRoute({ method: 'POST', path: 'upload', reply: z.object({ bytes: z.number() }) }), { why: 'An upload kept as it comes, from devices', pace: 'upload', anyOrigin: true, stream: true, maxBytes: 1000 }, async ({ stream }) => {
+        let bytes = 0;
+        for await (const chunk of stream!) bytes += chunk.length;
+        return { bytes };
+      }),
+      serverRoute(defineRoute({ method: 'GET', path: 'file', reply: BYTES }), { why: 'A file of its own, for anyone', pace: 'page', anyOrigin: true }, () => ({ data: new TextEncoder().encode('hi'), type: 'text/plain' })),
+    ];
+    const c = serverComponent('acme.fixture', { manifest: WEB, part: () => ({ routes }) });
+    const { s, log } = await server([c], { 'acme.fixture': true }, { web: await webSide() });
+    const origin = s.web!.origin;
+    const url = s.web!.url;
+    expect(c.made.ctx!.address).toBe(origin);
+    expect(log).toContain('components: acme.fixture is on, answering GET /c/acme.fixture/hello/:name, POST /c/acme.fixture/echo, POST /c/acme.fixture/upload, GET /c/acme.fixture/file');
+    // Listed among what the web side answers with no session, saying why.
+    expect(s.web!.web.opens.map((o) => o.why)).toContain('acme.fixture: A greeting for anyone, reading nothing of anyone’s');
+
+    // A GET from anywhere: its params decoded, its handler given what a route is and no more (no cookie, no person).
+    const hello = await fetch(`${url}/c/acme.fixture/hello/Ada%20L`, { headers: { cookie: '__Host-kuraa=whatever', origin: 'https://elsewhere.example' } });
+    expect(hello.status).toBe(200);
+    expect(await hello.json()).toEqual({ said: 'Hello, Ada L' });
+    expect(hello.headers.get('x-frame-options')).toBe('DENY');
+    expect(hello.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Object.keys(calls[0]!).sort()).toEqual(['body', 'params', 'query', 'signal', 'stream']);
+    expect(calls[0]!.stream).toBeNull();
+
+    // Not anyOrigin: only from the server's own pages.
+    const echo = (body: unknown, headers: Record<string, string> = { origin }) => fetch(`${url}/c/acme.fixture/echo`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    expect((await echo({ text: 'hi' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
+    const said = await echo({ text: 'hi' });
+    expect(said.status).toBe(200);
+    expect(await said.json()).toEqual({ said: 'hi' });
+    // Its body as its route says, and no larger than it takes; a failure in the routes' one shape.
+    expect((await echo({ words: 1 })).status).toBe(400);
+    expect((await echo({ text: 'x'.repeat(100) })).status).toBe(413);
+    const failed = await echo({ text: 'fail' });
+    expect(failed.status).toBe(409);
+    expect(await failed.json()).toEqual({ error: { code: 'conflict', message: 'Not now' } });
+
+    // Taken as it comes, as bytes alone, no more than it takes.
+    const upload = (body: Uint8Array<ArrayBuffer>, type = 'application/octet-stream') => fetch(`${url}/c/acme.fixture/upload`, { method: 'POST', headers: { 'content-type': type }, body });
+    expect(await (await upload(new Uint8Array(600))).json()).toEqual({ bytes: 600 });
+    expect((await upload(new Uint8Array(10), 'text/plain')).status).toBe(400);
+    expect((await upload(new Uint8Array(2000))).status).toBe(413);
+    // Bytes sent as they are.
+    expect(await (await fetch(`${url}/c/acme.fixture/file`)).text()).toBe('hi');
+
+    // Under /c/, nothing else: not found, never asked for a session.
+    expect((await fetch(`${url}/c/acme.fixture/nothing`)).status).toBe(404);
+    expect((await fetch(`${url}/c/acme.other/hello/x`)).status).toBe(404);
+    // Outside it, as before: a session asked for.
+    expect((await fetch(`${url}/hub/api/workspaces`)).status).toBe(401);
+
+    // Paced by the pace it names, for this component apart: an upload's, twenty an hour from one address (three tried above).
+    for (let i = 0; i < 17; i++) expect((await upload(new Uint8Array(1))).status).toBe(200);
+    const late = await upload(new Uint8Array(1));
+    expect(late.status).toBe(429);
+    expect(late.headers.get('retry-after')).toBe('3600');
+    // The page's, apart: still answered.
+    expect((await fetch(`${url}/c/acme.fixture/hello/Bob`)).status).toBe(200);
+  });
+
+  it('refuses as the part opens a route at another’s path, at the top for one from elsewhere, or at the core’s; answers one of Kuraa’s own at the top', async () => {
+    const route = (path: string, o: { top?: boolean; method?: 'GET' | 'POST' } = {}) => serverRoute(defineRoute({ method: o.method ?? 'GET', path, reply: z.object({ at: z.string() }) }), { why: 'Where it is, for anyone to ask', pace: 'page', anyOrigin: true, ...(o.top ? { top: true } : {}) }, () => ({ at: path }));
+    const own = serverComponent('fixture', { manifest: WEB, part: () => ({ routes: [route('hello', { top: true }), route('c/acme.fixture/hello', { top: true }), route('auth/x', { top: true }), route('reports/key', { top: true }), route('mine')] }) });
+    const elsewhere = serverComponent('acme.fixture', { manifest: WEB, part: () => ({ routes: [route('hi', { top: true }), route('mine')] }) });
+    const unsaid = serverComponent('acme.unsaid', { manifest: { requires: { 'kuraa.server': '1.0' } }, part: () => ({ routes: [route('mine')] }) });
+    const { s, log } = await server([own, elsewhere, unsaid], { fixture: true, 'acme.fixture': true, 'acme.unsaid': true }, { web: await webSide() });
+    const url = s.web!.url;
+    expect(log).toContain('components: acme.fixture: a route not answered: GET hi is at the top of the server\'s paths, which Kuraa\'s own components alone may be: a component from elsewhere answers under /c/acme.fixture/');
+    expect(log).toContain('components: fixture: a route not answered: GET c/acme.fixture/hello is under /c/, where each component\'s are under its own id: not another\'s');
+    expect(log).toContain('components: fixture: a route not answered: GET auth/x is at a path the server keeps for itself (/auth)');
+    expect(log).toContain('components: acme.unsaid: its routes are not answered: its manifest names "server.web" in "requires" and in "may"');
+    // One of Kuraa's own at the top, and each under its own id.
+    expect(await (await fetch(`${url}/hello`)).json()).toEqual({ at: 'hello' });
+    expect(await (await fetch(`${url}/c/fixture/mine`)).json()).toEqual({ at: 'mine' });
+    expect(await (await fetch(`${url}/c/acme.fixture/mine`)).json()).toEqual({ at: 'mine' });
+    expect((await fetch(`${url}/c/acme.unsaid/mine`)).status).toBe(404);
+    expect((await fetch(`${url}/hi`)).status).toBe(401);
+    // A path the core answers itself (its reports' key) stays the core's, said once.
+    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: 'This server takes no reports' });
+    expect(log).toContain('web: fixture: a route not answered: GET /reports/key is a path the server answers itself');
   });
 });

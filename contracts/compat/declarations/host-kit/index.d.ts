@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, Json, Budget, Notice, ServicePoint, Anchor, StandardSchemaV1, Person, RouteDef, RouteArgs, RouteInput, RouteReply, BytesReply, RouteAnswer, AnyTranslation } from '../feature-kit/index.js';
+import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, StandardSchemaV1, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -1001,11 +1001,87 @@ interface ServerContext {
  */
 interface ServerPart {
     /**
+     * What the server's web side answers with no one signed in (1001 §3: `server.web`), each at `/c/<its id>/<its path>`;
+     * one of Kuraa's own may be at the top (`top`). Answered only with `server.web` in its manifest's `requires` (or
+     * `uses`) and its `may`; a route of another's path, or the core's, is refused as the part opens, said in the log.
+     * @since server.web 1.0
+     */
+    routes?: ServerRoute[];
+    /**
      * Called as the server stops, or the part is let go of: waited for no longer than the host waits for any part's.
      * @since kuraa.server 1.0
      */
     close?(): void | Promise<void>;
 }
+/**
+ * How a server's web side counts the tries at a route (1001 §3), each from one address (an IPv6 one by its network), for
+ * each component apart: a page's (sixty a minute, as pages published are), a device's (sixty a minute, as a phone's
+ * wake relay is), an upload's (twenty an hour, as reports are). Past it, refused (429) before the part hears of it.
+ * @since server.web 1.0
+ */
+type ServerPace = 'page' | 'device' | 'upload';
+/** The paces a route may name. */
+declare const SERVER_PACES: readonly ServerPace[];
+/**
+ * What a server route's handler is given: its params, query and body, checked, as a feature's route's are; a signal,
+ * aborted when the asker goes; and, for a route that takes its body as it comes (`stream`), the body's bytes as they
+ * arrive, refused past the most the route takes. Never who asked: no one is signed in, and no cookie is read.
+ * @since server.web 1.0
+ */
+interface ServerRouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
+    /** @since server.web 1.0 */
+    signal: AbortSignal;
+    /** Its body as it comes, for a route that says `stream`; null for any other. @since server.web 1.0 */
+    stream: AsyncIterable<Uint8Array> | null;
+}
+/**
+ * What a server route says beside its definition (1001 §3): why it may be answered with no one signed in, how its tries
+ * are counted, whether it is asked before the checks of where a request comes from, where it is, and how much it takes.
+ * @since server.web 1.0
+ */
+interface ServerRouteSaid {
+    /** Why it may be answered with no one signed in, in words for whoever runs the server (0792 A5). @since server.web 1.0 */
+    why: string;
+    /** How its tries are counted. @since server.web 1.0 */
+    pace: ServerPace;
+    /**
+     * Asked before the checks of where a request comes from (another site's page, a phone, a device): it reads no cookie,
+     * and a page elsewhere gains nothing by asking it. Else only from the server's own pages, as the sign-in page's calls.
+     * @since server.web 1.0
+     */
+    anyOrigin?: boolean;
+    /**
+     * At the top of the server's paths (`/<path>`), not under `/c/<its id>/`: Kuraa's own alone (an id with no publisher),
+     * where phones and devices already out ask (`/push/`, `/reports`). Refused for a component from elsewhere.
+     * @since server.web 1.0
+     */
+    top?: boolean;
+    /** The most its body may be, in bytes: 256 KiB where unsaid. More is refused (413) as it comes. @since server.web 1.0 */
+    maxBytes?: number;
+    /**
+     * Its body taken as it comes (`ServerRouteCall.stream`, as `application/octet-stream`), never held whole by the core:
+     * an upload kept as it arrives. Its definition then names no body.
+     * @since server.web 1.0
+     */
+    stream?: boolean;
+}
+/**
+ * A route of a server's web side (1001 §3: `server.web`): its definition (`defineRoute`: its method, its path under
+ * `/c/<its id>/`, its query, body and reply), what it says beside, and its handler. Made by `serverRoute`.
+ * @since server.web 1.0
+ */
+interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteSaid {
+    /** @since server.web 1.0 */
+    readonly def: D;
+    /** @since server.web 1.0 */
+    handle(call: ServerRouteCall<D>): unknown;
+}
+/**
+ * A server route (1001 §3): what it gives back is checked against its definition's reply and sent; throw
+ * `routeError(code, message)` to fail, as a feature's route does.
+ * @since server.web 1.0
+ */
+declare function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D>;
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 type MemoryLevel = 'low' | 'critical';
@@ -2650,6 +2726,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.6";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.server': "1.0";
+    readonly 'server.web': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";
     readonly 'kuraa.linked-documents': "1.0";
@@ -2685,5 +2762,5 @@ declare const SERVED: Readonly<{
 /** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerContext, ServerPart, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRoute };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerContext, ServerPace, ServerPart, ServerRoute, ServerRouteCall, ServerRouteSaid, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

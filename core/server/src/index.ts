@@ -559,7 +559,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       }
       // Its reports inbox (0936): those kept let go of after their days, looked for each hour.
       setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
-      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };

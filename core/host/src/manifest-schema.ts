@@ -56,9 +56,10 @@ export type Runtime = (typeof RUNTIMES)[number];
  * document seen and changed with every component's state in it), read the export styles of the person's other workspaces
  * on this computer (0471, step 4: `otherWorkspaces`), read and change the person's workspaces on this device (0629:
  * `kuraa.workspaces`), tell the person something, and reach the network (a feature's
- * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
+ * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials'); a server's part, answer
+ * its web side with no one signed in (1001: `server.web`).
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network', 'server.web'] as const;
 
 /** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
 export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;

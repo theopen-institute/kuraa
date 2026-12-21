@@ -29,6 +29,8 @@ export const POINTS = Object.freeze({
   // A feature's part for a server (1001 §1: `HostFeature.server`, `ServerContext`, `ServerPart`), made in a server's own
   // process alone, for a feature whose manifest says `"scope": "server"`.
   'kuraa.server': '1.0', // service point
+  // What a server's web side answers with no one signed in (1001 §3: `ServerPart.routes`, `serverRoute`).
+  'server.web': '1.0', // contribution point
   // What a feature asks the person for (0417's credentials step: `HostFeature.credentials`, a server device's too, 0385), and a
   // part's `credential(name)`; the declaration's shape, which a device's kind and a kind of backup declare too. 1.1: what
   // to do where it was made, should it be in someone else's hands (`revoke`, 0474).

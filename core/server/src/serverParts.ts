@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { SPEND, type FeatureSettings } from '@kuraa-writer/feature-kit';
 import { publisherOf, type HostFeature, type ServerContext, type ServerPart } from '@kuraa-writer/host-kit';
 import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
+import { placeOf, routeProblem, type ContributedRoute } from './serverWeb.js';
 
 /** Components given to a server (1001): host halves, each with its manifest. */
 export interface ServerComponents {
@@ -24,11 +25,12 @@ export interface ServerFeature {
   manifest: ReturnType<typeof manifestSchema.parse>;
 }
 
-/** A server part running, with its life (its clocks, and its context refusing once closed). */
+/** A server part running, with its life (its clocks, and its context refusing once closed), and the routes taken of it. */
 interface Running {
   feature: HostFeature;
   part: ServerPart;
   life: PartLife;
+  routes: ContributedRoute[];
 }
 
 export interface ServerPartsOptions {
@@ -103,7 +105,7 @@ export class ServerParts {
         continue;
       }
       const life = partLife(() => SPEND, (line) => this.o.log?.(`${f.id}: ${line}`));
-      const entry: Running = { feature: f, part: {}, life };
+      const entry: Running = { feature: f, part: {}, life, routes: [] };
       this.running.set(f.id, entry);
       const kept = serverPartFolder(this.o.data, f.id);
       await mkdir(kept, { recursive: true, mode: 0o700 });
@@ -114,7 +116,8 @@ export class ServerParts {
         wanted: () => this.running.get(f.id) === entry && !this.closed,
         take: (made) => {
           entry.part = made ?? {};
-          this.log(`${f.id} is on`);
+          entry.routes = this.routesOf(f.id, m, entry.part);
+          this.log(`${f.id} is on${entry.routes.length ? `, answering ${entry.routes.map((r) => `${r.route.def.method} /${r.place}`).join(', ')}` : ''}`);
         },
         failed: (e) => {
           if (this.running.get(f.id) === entry) this.running.delete(f.id);
@@ -124,6 +127,34 @@ export class ServerParts {
       }));
     }
     await Promise.all(opening);
+  }
+
+  /**
+   * The routes a part gives its web side (1001 §3: `server.web`) that are answered: only where its manifest names the
+   * point (`requires` or `uses`) and may (`may`); each that is not one, says too little, or is at another's path or the
+   * core's, said in the log and left out.
+   */
+  private routesOf(id: string, m: ServerFeature['manifest'], part: ServerPart): ContributedRoute[] {
+    const given = part.routes ?? [];
+    if (!given.length) return [];
+    const named = m.requires?.['server.web'] ?? m.uses?.['server.web'];
+    if (named === undefined || !(m.may ?? []).includes('server.web')) {
+      this.log(`${id}: its routes are not answered: its manifest names "server.web" in "requires" and in "may"`);
+      return [];
+    }
+    const taken = [...this.running.values()].flatMap((r) => r.routes);
+    const out: ContributedRoute[] = [];
+    for (const route of given) {
+      const why = routeProblem(id, route, isKuraasOwn(id), [...taken, ...out]);
+      if (why) this.log(`${id}: a route not answered: ${why}`);
+      else out.push({ feature: id, route, place: placeOf(id, route) });
+    }
+    return out;
+  }
+
+  /** The routes of every part running, in the order they opened (1001 §3), for the web side's table. */
+  routes(): ContributedRoute[] {
+    return [...this.running.values()].flatMap((r) => r.routes);
   }
 
   /** What a part is given (1001 §1): its folder, log, network, options, clocks and the server's address; no more. */

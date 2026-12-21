@@ -2,7 +2,7 @@
 // runs it has the feature on, and closed as it stops; the context it is given, which holds nothing of a workspace or a
 // person. The host gives it only to a feature whose manifest names the point and says `"scope": "server"`; a person's
 // server device, and every other host, makes none.
-import type { FeatureSettings } from '@kuraa-writer/feature-kit';
+import type { FeatureSettings, RouteAnswer, RouteArgs, RouteDef } from '@kuraa-writer/feature-kit';
 import type { Round, RoundOptions } from './host.js';
 
 /**
@@ -62,8 +62,92 @@ export interface ServerContext {
  */
 export interface ServerPart {
   /**
+   * What the server's web side answers with no one signed in (1001 §3: `server.web`), each at `/c/<its id>/<its path>`;
+   * one of Kuraa's own may be at the top (`top`). Answered only with `server.web` in its manifest's `requires` (or
+   * `uses`) and its `may`; a route of another's path, or the core's, is refused as the part opens, said in the log.
+   * @since server.web 1.0
+   */
+  routes?: ServerRoute[];
+  /**
    * Called as the server stops, or the part is let go of: waited for no longer than the host waits for any part's.
    * @since kuraa.server 1.0
    */
   close?(): void | Promise<void>;
+}
+
+/**
+ * How a server's web side counts the tries at a route (1001 §3), each from one address (an IPv6 one by its network), for
+ * each component apart: a page's (sixty a minute, as pages published are), a device's (sixty a minute, as a phone's
+ * wake relay is), an upload's (twenty an hour, as reports are). Past it, refused (429) before the part hears of it.
+ * @since server.web 1.0
+ */
+export type ServerPace = 'page' | 'device' | 'upload';
+
+/** The paces a route may name. */
+export const SERVER_PACES: readonly ServerPace[] = ['page', 'device', 'upload'];
+
+/**
+ * What a server route's handler is given: its params, query and body, checked, as a feature's route's are; a signal,
+ * aborted when the asker goes; and, for a route that takes its body as it comes (`stream`), the body's bytes as they
+ * arrive, refused past the most the route takes. Never who asked: no one is signed in, and no cookie is read.
+ * @since server.web 1.0
+ */
+export interface ServerRouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
+  /** @since server.web 1.0 */
+  signal: AbortSignal;
+  /** Its body as it comes, for a route that says `stream`; null for any other. @since server.web 1.0 */
+  stream: AsyncIterable<Uint8Array> | null;
+}
+
+/**
+ * What a server route says beside its definition (1001 §3): why it may be answered with no one signed in, how its tries
+ * are counted, whether it is asked before the checks of where a request comes from, where it is, and how much it takes.
+ * @since server.web 1.0
+ */
+export interface ServerRouteSaid {
+  /** Why it may be answered with no one signed in, in words for whoever runs the server (0792 A5). @since server.web 1.0 */
+  why: string;
+  /** How its tries are counted. @since server.web 1.0 */
+  pace: ServerPace;
+  /**
+   * Asked before the checks of where a request comes from (another site's page, a phone, a device): it reads no cookie,
+   * and a page elsewhere gains nothing by asking it. Else only from the server's own pages, as the sign-in page's calls.
+   * @since server.web 1.0
+   */
+  anyOrigin?: boolean;
+  /**
+   * At the top of the server's paths (`/<path>`), not under `/c/<its id>/`: Kuraa's own alone (an id with no publisher),
+   * where phones and devices already out ask (`/push/`, `/reports`). Refused for a component from elsewhere.
+   * @since server.web 1.0
+   */
+  top?: boolean;
+  /** The most its body may be, in bytes: 256 KiB where unsaid. More is refused (413) as it comes. @since server.web 1.0 */
+  maxBytes?: number;
+  /**
+   * Its body taken as it comes (`ServerRouteCall.stream`, as `application/octet-stream`), never held whole by the core:
+   * an upload kept as it arrives. Its definition then names no body.
+   * @since server.web 1.0
+   */
+  stream?: boolean;
+}
+
+/**
+ * A route of a server's web side (1001 §3: `server.web`): its definition (`defineRoute`: its method, its path under
+ * `/c/<its id>/`, its query, body and reply), what it says beside, and its handler. Made by `serverRoute`.
+ * @since server.web 1.0
+ */
+export interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteSaid {
+  /** @since server.web 1.0 */
+  readonly def: D;
+  /** @since server.web 1.0 */
+  handle(call: ServerRouteCall<D>): unknown;
+}
+
+/**
+ * A server route (1001 §3): what it gives back is checked against its definition's reply and sent; throw
+ * `routeError(code, message)` to fail, as a feature's route does.
+ * @since server.web 1.0
+ */
+export function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D> {
+  return { ...said, def, handle };
 }

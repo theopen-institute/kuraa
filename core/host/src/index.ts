@@ -19,6 +19,8 @@ export { CORE_POINTS, manifestSchema, scopeOf, scopeProblem } from './manifest-s
 export { featureProblem } from './feature-shape.js';
 export { closePart, openPart, partLife, PartClosed, type PartLife } from './part-lifetime.js';
 export { checkedFetch } from './network.js';
+export { serveTyped } from './feature-routes.js';
+export { sendFeatureFile } from './http-core.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';

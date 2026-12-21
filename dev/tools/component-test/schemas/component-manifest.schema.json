@@ -231,7 +231,8 @@
           "workspaces.edit",
           "you.styles",
           "notify",
-          "network"
+          "network",
+          "server.web"
         ]
       }
     },

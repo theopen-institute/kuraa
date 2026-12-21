@@ -74,7 +74,9 @@ copy.
 - **A6. A hello made before a move and sent after it puts a device's heads back.** `hello` and `refs` each carry the
   whole state and no number, the last heard kept (`hearing.ts:207`, `inbox.ts:77`); `gossip.ts:411` reads heads once
   and then awaits for each link. *Plausible*: how often the loop is still sending 200 ms on. A number on what a device
-  says of its refs, the highest kept (an added field: `## Not decided` 2).
+  says of its refs, the highest kept (an added field: `## Not decided` 2). *Done (r1221-wire-fields): `refsSeq` on
+  hello and refs, taken before the refs are read; one without it taken as now; 0.36.1 passes over it (`messages.ts`:
+  loose objects).*
 - **A7. A one-person invite link is used up before the newcomer is admitted**, and a failed `admit` only logged
   (`peers/admission.ts:146-151`). Admitted first, the link used once that is kept, a failure answered "ask again". Of
   the same shape, the step that cannot be undone coming before the record: **the owner's fork** (`host.ts:1622-1644`
@@ -95,6 +97,9 @@ copy.
 - **A11. Work asked of another device is asked of the next at every reconnection, the first still running it.** The
   guard at `peers/peers.ts:317` cannot hold, as `node.ts:948-950` closes and removes the old link before the new is
   made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
+  *Done (r1221-wire-fields): every run had its id already (`host.ts` `runElsewhere`, since 0368's step 5); the doer
+  joins a run asked again under its id; the asker waits ten seconds for the device to connect again, and asks it again
+  there.*
 - **A12. A room opened while the peers start is not said to devices let in already.** `host.peerRooms` is set after
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
@@ -356,7 +361,7 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   nothing older syncs and any raise cuts off every device not yet updated, against the stated rule of syncing with the
   release before. It bears on A1: an old device says "cut" where a new one would wait, and two versions that judge one
   history apart must not sync, which is a raise. A6's number and A11's id are added fields and need none, where the
-  wire passes over a field it does not know (not looked at). *Settled (owner, 2026-12-21): kept as it is, for now; the
+  wire passes over a field it does not know (it does: every kind a loose object, `peers/messages.ts`). *Settled (owner, 2026-12-21): kept as it is, for now; the
   written rule and the code that nothing reaches (S7) brought to say so, and what raises the protocol gathered into
   one release.*
 - Whether a server takes contributions: a point for its web routes (a fixed table, `server/src/web.ts:627`) and one

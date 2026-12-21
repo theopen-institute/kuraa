@@ -303,6 +303,8 @@ export class Peers {
       this.syncFrom(link);
       this.syncData(link);
       this.node.sealedHeard(link);
+      // What was asked of it while its link was replaced (1000 A11): asked again on this one, the doer joining it.
+      this.elsewhere.work.back(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
       this.statusChanged();
@@ -315,7 +317,8 @@ export class Peers {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
       this.rooms?.disconnected(link);
       this.yours.closed(link);
-      if (!this.node.links.get(link.key)?.accepted) this.elsewhere.work.gone(link.key);
+      // What was asked of it waits a moment for it to connect again (1000 A11: a link is replaced by closing it first).
+      if (!this.node.links.get(link.key)?.accepted) this.elsewhere.work.lost(link.key);
       // Whether it went with this device's latest work (0551), kept at once; a member's device behind starts afresh
       // when it comes back (a server's is kept: one that keeps not taking work in is not relied on, syncsThroughServer).
       if (link.accepted && this.sameWorkspace(link)) {

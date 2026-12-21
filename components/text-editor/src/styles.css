@@ -337,7 +337,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-drawing-needs { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; text-align: left; cursor: default; color: var(--muted); }
 .editor-drawing-needs > p { margin: 0; }
 .editor-code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
-/* A block's code as plain text until CodeMirror has come (0996): CodeMirror's face, spacing, tabs and line numbers, as its
+/* A block's code as plain text until CodeMirror has come (0997): CodeMirror's face, spacing, tabs and line numbers, as its
    own look (above) and its base theme give them, so the block keeps its height as CodeMirror takes its place. */
 .editor-code-plain { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; font-family: monospace; line-height: 1.5; tab-size: 4; cursor: text; outline: none; }
 .editor-code-plain-number { box-sizing: border-box; min-width: 21px; padding: 0 3px 0 5px; border-right: 1px solid var(--border); align-self: stretch; text-align: right; white-space: nowrap; color: #6c6c6c; cursor: default; user-select: none; }

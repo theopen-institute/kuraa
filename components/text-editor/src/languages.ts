@@ -7,7 +7,7 @@
 // loaded as it is first wanted, 0336), and those the formats give (their page halves' `languages`, 0428 §1:
 // BibTeX, format-text's). One not loaded yet is null from languageSupport, and loaded by
 // loadLanguage: what highlights with it asks for it, and highlights again once it comes. Loaded itself with CodeMirror,
-// when first wanted (codemirror.ts, 0996); the formats' languages are set where it is not (codemirrorLater.ts).
+// when first wanted (codemirror.ts, 0997); the formats' languages are set where it is not (codemirrorLater.ts).
 import { LanguageDescription, LanguageSupport, StreamLanguage, type Language, type StreamParser } from '@codemirror/language';
 import { languages as KNOWN } from '@codemirror/language-data';
 import { tags as t, tagHighlighter } from '@lezer/highlight';

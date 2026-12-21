@@ -59,7 +59,7 @@ interface PandocPage {
     headerForm(type: DocumentType, element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
     /**
      * The Source view's look of Pandoc's Markdown (a CodeMirror `Extension`, the page's, or a promise of one, as it comes
-     * since 0996): a format's `source`.
+     * since 0997): a format's `source`.
      */
     source(): unknown;
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Text in a read-only CodeMirror editor: plain, or as its format's Source view shows it (`look`: FormatEditor.source,
-// which may come as it is first asked for, 0996: the text is drawn once it has).
+// which may come as it is first asked for, 0997: the text is drawn once it has).
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, lineNumbers } from '@codemirror/view';

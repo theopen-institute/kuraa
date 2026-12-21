@@ -796,7 +796,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (cancelled) return;
     view.value = markRaw(pmView);
     performance.mark('kuraa:start:editor');
-    // CodeMirror, not read before the first screen (0996), there by the time a code block is typed.
+    // CodeMirror, not read before the first screen (0997), there by the time a code block is typed.
     if (!readOnly.value) loadCodemirrorSoon();
     // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
     if (!showSource.value) drawOvers(pmView);
@@ -1481,7 +1481,7 @@ function mayChanged(ro: boolean) {
 
 // The editable Source view, while it is shown. It starts from the file as it is
 // on disk, so blocks nobody has touched show exactly as written. Its code (CodeMirror's) and its format's look, which
-// may come as it is first asked for (0996), are loaded as it is first shown, with the file's text.
+// may come as it is first asked for (0997), are loaded as it is first shown, with the file's text.
 watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   if (!showSource || !v) return;
   const { type } = frame;

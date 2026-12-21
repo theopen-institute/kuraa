@@ -1,4 +1,4 @@
-// CodeMirror, loaded when first wanted (0996): by a code block first shown, a lines document (a source file) highlighted,
+// CodeMirror, loaded when first wanted (0997): by a code block first shown, a lines document (a source file) highlighted,
 // a Source view or a past version's source; not before the files and a document with none of these show. Until it has
 // come, a code block is drawn as its plain text (nodeviews.ts), and a source file unhighlighted (lines.ts). This module
 // imports none of it, so what imports this is read without it; `codemirror.ts` is what is loaded.

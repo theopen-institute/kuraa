@@ -15,7 +15,7 @@ import { pastFeatures } from './pastFeatures.js';
 import { S } from './strings.js';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 
-/** Its source, in CodeMirror: loaded as it is first shown (0996). */
+/** Its source, in CodeMirror: loaded as it is first shown (0997). */
 const ReadOnlyCode = defineAsyncComponent(() => import('./ReadOnlyCode.vue'));
 
 const props = defineProps<{

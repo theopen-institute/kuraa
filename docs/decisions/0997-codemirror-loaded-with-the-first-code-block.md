@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0910]
 ---
-# 0996 · CodeMirror loaded with the first code block, not before the files show
+# 0997 · CodeMirror loaded with the first code block, not before the files show
 
 > Carries on [0910](0910-the-first-screen-loads-less.md), whose Later said that the shared modules were all read before
 > the files showed, CodeMirror's among them. The shared modules ([0196](0196-components-from-elsewhere.md), step 6) stay

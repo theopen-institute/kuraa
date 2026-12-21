@@ -2,7 +2,7 @@
 // editor module: the header's form (Vue) and the Source view's look (CodeMirror). Apart from the editor module, which
 // imports neither, so that its contract (`/editor-contract`) is ProseMirror's alone. A type built on Pandoc's (R Markdown)
 // has both through the service format-pandoc's page half offers (`format-pandoc.page`, 0426 step 6), drawn by this code.
-// The Source view's look is CodeMirror's, loaded as a Source view is first shown (0996): given as it comes.
+// The Source view's look is CodeMirror's, loaded as a Source view is first shown (0997): given as it comes.
 import type { DocumentType, FormatPage } from '@kuraa-writer/format-kit';
 import type { PandocPage } from '../editor-contract.js';
 import { mountHeaderForm } from '@kuraa-writer/feature-ui/header-form';

@@ -693,7 +693,7 @@ interface FormatPage {
      * and look, as CodeMirror 6 extensions (an `Extension`), made with the page's CodeMirror, which the page shares with
      * components as it shares ProseMirror (`@codemirror/state`, `view`, `language`; `@lezer/common`, `lr`, `highlight`).
      * Tokens are coloured by the client's highlighter, as everywhere. Without it, the source is plain text. Given the
-     * page's context (`ctx.service`). Or a promise of them (0996): the page loads CodeMirror only as a code view is first
+     * page's context (`ctx.service`). Or a promise of them (0997): the page loads CodeMirror only as a code view is first
      * shown, so a page half that imports it at the start has it read before the files show; one that imports it here, as
      * it is asked, does not.
      */

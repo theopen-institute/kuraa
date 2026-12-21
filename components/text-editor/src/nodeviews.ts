@@ -85,7 +85,7 @@ export function editableChanged(view: PMView): void {
 }
 
 /**
- * A block's code as plain text, until CodeMirror has come (0996): its lines numbered, in CodeMirror's face, spacing and
+ * A block's code as plain text, until CodeMirror has come (0997): its lines numbered, in CodeMirror's face, spacing and
  * gutter (styles.css), so that the block keeps its height as CodeMirror takes its place. Each line says where it starts
  * in the code (`data-from`), for a press on it.
  */
@@ -135,7 +135,7 @@ function beside($pos: ResolvedPos, dir: 1 | -1): GapCursor | null {
  * A text block edited in CodeMirror, kept in sync with ProseMirror (and so with
  * the room). A runnable block (a knitr chunk) also has room for run controls in
  * its header and its latest output below, which a component draws (0322); outputs
- * are not part of the document. Until CodeMirror has come (0996: loaded as the first
+ * are not part of the document. Until CodeMirror has come (0997: loaded as the first
  * block is shown), its code is shown as plain text, which CodeMirror then takes the
  * place of, with the selection put in it or the press made on it meanwhile.
  */

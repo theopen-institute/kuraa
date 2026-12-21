@@ -2,7 +2,7 @@
 // one node per line (see components/format-text). Highlighting runs CodeMirror's
 // parsers over the document text, outside any CodeMirror editor, and shows the
 // result as decorations, so remote cursors and presence work as in prose. CodeMirror's parsers come with CodeMirror, when a
-// lines document is first highlighted (codemirrorLater.ts, 0996): until then, the file is shown unhighlighted.
+// lines document is first highlighted (codemirrorLater.ts, 0997): until then, the file is shown unhighlighted.
 import type { DocumentLines } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, NodeType, Schema, Slice } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state';
@@ -152,7 +152,7 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
       apply: (tr, value, _old, state) => (tr.getMeta(highlightKey) === 'loaded' ? compute(state.doc, null) : tr.docChanged ? compute(state.doc, value) : value),
     },
     props: { decorations: (state) => highlightKey.getState(state)?.decorations },
-    // A language not loaded yet (they load as first wanted, 0336), or CodeMirror not yet (0996): asked for, and the file
+    // A language not loaded yet (they load as first wanted, 0336), or CodeMirror not yet (0997): asked for, and the file
     // highlighted once it comes. Asked again as the language changes (a #! line written).
     view: (view) => {
       let asked: string | undefined;

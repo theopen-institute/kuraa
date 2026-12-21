@@ -24,7 +24,7 @@ function shown(state: EditorState): string[] {
 const SOURCE = ['import os', '', 'def tide(height, when="noon"):', '    """How high the water is.', '', '    At a time of day."""', '    # metres', '    return height * 2 + len(when)', '', 'class Shore:', '    low = 0.4', "    name = 'north'", ''].join('\n');
 
 describe('highlighting a source file', () => {
-  // Loaded as a page loads it, the first time it is wanted (0336), with CodeMirror (0996); a file opened before they come
+  // Loaded as a page loads it, the first time it is wanted (0336), with CodeMirror (0997); a file opened before they come
   // is highlighted once they do.
   beforeAll(async () => {
     expect(await (await loadCodemirror()).loadLanguage('python')).not.toBeNull();

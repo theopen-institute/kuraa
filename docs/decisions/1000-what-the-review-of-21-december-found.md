@@ -315,10 +315,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   this device's exceptions kept by the hub so that it can.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
-  start; the `holder` scope has no carry.
+  start; the `holder` scope has no carry. *Done (r1221-carries-turns).*
 - **R9. A device's work one at a time, written once.** "One at a time for each device, again if asked meanwhile" is
   written six times and differs just where A16's two are. With it, between the two ways history moves: sealed refs
-  take their turn for room on the disk and count their uploads, as plain packs do.
+  take their turn for room on the disk and count their uploads, as plain packs do. *Done (r1221-carries-turns).*
 
 ## 4. Core or component
 

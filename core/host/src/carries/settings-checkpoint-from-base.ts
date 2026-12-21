@@ -12,6 +12,7 @@ export default carry({
   version: '0.34.1',
   until: '0.36',
   scope: 'settings',
+  after: ['settings-genesis-from-start'],
   what: 'the order of changes to who keeps your settings carried from their base into the first checkpoint, and the base taken away',
   ...baseToCheckpoint,
 });

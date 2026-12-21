@@ -201,7 +201,7 @@ export class NodeHistory {
         const person = access.personOfDevice(device);
         return !!person && !!access.policy?.mayRead(person, space);
       },
-      roomBytes: () => this.transfer.roomNow(),
+      inRoomTurn: (fetch) => this.transfer.inRoomTurn(fetch),
       moved: () => {
         void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e));
         // A chain held here grew, as a carried log does (0832): a server keeping plain history asks again whether the

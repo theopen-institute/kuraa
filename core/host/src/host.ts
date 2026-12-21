@@ -62,6 +62,7 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
+import type { Carried } from './carries/index.js';
 import type { Rooms, RoomsHost } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
@@ -475,6 +476,8 @@ export class Host implements HostPorts, HostServed {
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
+  /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
+  carried: Promise<Carried[]> = Promise.resolve([]);
   /** Live editing across those devices (peers/rooms.ts, 0077): made by this host for its peers, there while they are (0601). */
   peerRooms: Rooms | null = null;
   private closed = false;
@@ -1639,6 +1642,11 @@ export class Host implements HostPorts, HostServed {
         throw e;
       }
       this.peers = peers;
+      // What carries the place to how this version has it (0754), where its peer layer starts, as the notes app's host
+      // does: what they carry is what that layer reads (1000 R8). Each time it starts; not waited for. A server's (0099)
+      // is the one whose peers have no person.
+      const { carryWhereSyncing } = await import('./carries/index.js');
+      this.carried = carryWhereSyncing(this.options.carries ?? 'workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: options.person === null });
       // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
       // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
       const { node: _given, ...again } = options;

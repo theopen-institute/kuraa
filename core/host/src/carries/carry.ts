@@ -15,15 +15,16 @@ import type { Person } from '../peers/person.js';
  * Where a carry applies:
  * - `device`: on the device as it starts, for each person whose Kuraa starts there (their hub), before their
  *   workspaces open;
- * - `workspace`: in each workspace as it opens, its host started, those added or opened later too (a server's as well,
- *   and the notes app's as its peer layer starts);
- * - `settings`: in your settings' store, as it opens where this process keeps it, and again as it changes (another
- *   computer of yours may have written it as an older version does);
+ * - `workspace`: in each workspace where its peer layer starts (1000 R8: what these carry is what that layer reads),
+ *   whichever host starts it (Kuraa's, a server's, the notes app's), and as often as it starts;
+ * - `settings`: in your settings' store, where its peer layer starts, and again as it changes (another computer of
+ *   yours may have written it as an older version does);
  * - `holder`: in the next act on the device holding your identity, while its key is held for the act (identityKey), so
  *   what only your identity signs is signed without asking you anything more. What it signs must be what any act's
  *   words permit (signerActs.ts), as this device's own vouch is. It signs while the act waits, and says what it signed
  *   in the workspaces after, not waited for: the act may hold a workspace's turn (its serial), which saying a record
- *   waits for (as hub-person.ts's nameXwings does, 0755).
+ *   waits for (as hub-person.ts's nameXwings does, 0755). No carry has this scope now (1000 R8): it is kept, run in
+ *   each act and finding nothing, for the next change to the device's state that only your identity can sign.
  * - `server`: in a server's own folder (its data), as it starts, before its own components' parts are made (1001), and
  *   as its command line reads that folder (`kuraa server reports`): what a server's own process keeps, no person's.
  */
@@ -88,6 +89,11 @@ export interface Carry<S extends Scope = Scope> {
   /** The version from which it may go (major.minor), where one is said; its file is marked TRANSITION with it. */
   until?: string;
   scope: S;
+  /**
+   * The carries of its scope, earlier in the list, it builds on (1000 R8): where one of them was needed here and could
+   * not carry, this one is not run on what that one failed to make, and is said so; it runs the next time, after it.
+   */
+  after?: readonly string[];
   /** What it does, in a few plain words for the person reading Health ("your settings started in place, as they waited"). */
   what: string;
   /** Whether it is needed here, from the state alone. Read again after `carry`: still needed, it could not carry. */

@@ -662,8 +662,11 @@ const navCorner = computed(() => navDrawer.value && navHidden.value && !pageAlon
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
-  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first.
+  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first;
+  // opened only in the workspace it was asked in, still open once the list is there (1000 C1).
+  const here = scope.value;
   if (!fileByPath.value.has(p)) await refreshTree();
+  if (!here.isOpen()) return;
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
   // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers

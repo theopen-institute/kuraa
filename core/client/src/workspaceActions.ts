@@ -63,11 +63,13 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   }
 
   async function invite() {
+    // Opened on the workspace it was asked for, or not at all (1000 C1): never on one opened while its host answered.
+    const here = state.scope.value;
     let syncing = false;
     try {
       syncing = (await api.value.peers()).enabled;
     } catch { /* shown in the dialog, if it matters */ }
-    ctx.inviting.value = { syncing };
+    if (here.isOpen()) ctx.inviting.value = { syncing };
   }
 
   /**
@@ -363,13 +365,17 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
 
   /** Rename the workspace, for everyone in it (0061): the host commits its new name, which syncs to every device. */
   async function renameWorkspace() {
+    // The name typed is for the workspace open as it was asked (1000 C1): another opened meanwhile (from another window,
+    // the one asked of taken off the hub) is renamed by nobody.
+    const here = state.scope.value;
     const was = state.workspace.value?.name ?? '';
     const name = (await askText(S.workspaceName.prompt, was, S.workspaceName.rename))?.replace(/\s+/g, ' ').trim();
-    if (!name || name === was) return;
+    if (!name || name === was || !here.isOpen()) return;
     try {
       const settings = state.settings.value;
       const now = await api.value.renameWorkspace(name, { name: settings.name, email: settings.email });
       notice.value = { kind: 'info', text: S.workspaceName.renamed(now) };
+      if (!here.isOpen()) return;
       await state.refreshTree();
       ctx.historyKey.value++;
     } catch (e) {

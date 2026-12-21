@@ -1,9 +1,10 @@
 // What is done to the host's workspaces from the page (workspaceActions.ts), as another is chosen (1000 A14, C1): the one
-// open is left only once the next is chosen.
+// open is left only once the next is chosen, and an answer that comes after another was chosen does nothing to it.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef, watch } from 'vue';
-import type { HubWorkspace, TreeFile, WorkspaceInfo } from '../src/api.js';
+import { HostApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from '../src/api.js';
 import type { Settings } from '../src/settings.js';
+import { useRenames } from '../src/renames.js';
 import { testShellState, withShellState } from '../src/shellState.js';
 import { S } from '../src/strings.js';
 import { useWorkspaceActions } from '../src/workspaceActions.js';
@@ -109,5 +110,65 @@ describe('another workspace opened (1000 A14)', () => {
     expect(win.w.chosen.value).toBe('new');
     expect(scope.left).toBe(true);
     expect(win.files.value).toEqual([]);
+  });
+});
+
+describe('an answer that comes once another workspace is open (1000 C1)', () => {
+  beforeEach(() => vi.spyOn(console, 'warn').mockImplementation(() => undefined));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('a name typed for Rename workspace… renames nothing', async () => {
+    const win = await aWindow();
+    win.answer([OLD, NEW]);
+    await win.w.load();
+    const renamed = vi.spyOn(HostApi.prototype, 'renameWorkspace').mockResolvedValue('Renamed');
+    const renaming = win.actions.renameWorkspace();
+    // The prompt open on the old one; meanwhile, the new one opened (from another window, a key, the list read again).
+    await win.actions.switchWorkspace('new');
+    asked.text!('Renamed');
+    await renaming;
+    expect(renamed).not.toHaveBeenCalled();
+  });
+
+  it('Invite people… opens on no other workspace', async () => {
+    const win = await aWindow();
+    win.answer([OLD, NEW]);
+    await win.w.load();
+    let answered!: (v: { enabled: boolean }) => void;
+    vi.spyOn(HostApi.prototype, 'peers').mockReturnValue(new Promise((resolve) => (answered = resolve)) as never);
+    const inviting = win.actions.invite();
+    await win.actions.switchWorkspace('new');
+    answered({ enabled: true });
+    await inviting;
+    expect(win.inviting.value).toBeNull();
+  });
+});
+
+describe('a rename answered once another workspace is open (1000 C1)', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('moves no tab of the other\'s, nor keeps its panes with it', async () => {
+    const api = shallowRef(new HostApi('http://hub.example/w/old', ''));
+    const chosen = ref<string | null>('old');
+    const followed: string[] = [];
+    const kept: string[] = [];
+    const state = testShellState({ api, chosen, followRename: (from, to) => void followed.push(`${from}→${to}`), keepLayout: () => void kept.push(String(chosen.value)) });
+    const { filesApi } = withShellState(state, () => useRenames());
+    let answered!: () => void;
+    vi.spyOn(HostApi.prototype, 'renameFile').mockReturnValue(new Promise((resolve) => (answered = () => resolve({} as never))) as never);
+    const renaming = filesApi.value.renameFile('a.md', 'b.md');
+    expect([...state.renaming()].map((m) => m.to)).toEqual(['b.md']);
+    // Another workspace opened while its host answers: its panes, kept, know nothing of it.
+    chosen.value = 'new';
+    api.value = new HostApi('http://hub.example/w/new', '');
+    await nextTick();
+    expect([...state.renaming()]).toEqual([]);
+    answered();
+    await renaming;
+    expect(followed).toEqual([]);
+    expect(kept).toEqual(['old']);
   });
 });

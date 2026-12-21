@@ -70,13 +70,17 @@ export function useRenames() {
         if (key === 'renameFile') {
           return async (from: string, to: string, ...rest: unknown[]) => {
             const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
-            const renaming = state.scope.value.of(RENAMING);
+            // Followed in the panes of the workspace it was asked in, while they are the ones shown (1000 C1); kept as
+            // made in that workspace's panes meanwhile (keepLayout).
+            const here = state.scope.value;
+            const renaming = here.of(RENAMING);
             renaming.add(move);
             keepLayout();
             try {
               const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
-              const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
               renaming.delete(move);
+              if (!here.isOpen()) return r;
+              const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
               followRename(move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
               return r;
             } catch (e) {
@@ -85,7 +89,7 @@ export function useRenames() {
               // the next file list says (settleCutOff).
               if (e instanceof ApiError && e.status) {
                 renaming.delete(move);
-                keepLayout();
+                if (here.isOpen()) keepLayout();
               } else move.cut = true;
               throw e;
             }

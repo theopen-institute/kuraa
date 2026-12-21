@@ -261,6 +261,37 @@ describe('the host’s features', () => {
     expect(payload.paths).toEqual(['b.md', 'a.md']);
   });
 
+  it('tell each feature without waiting for the one before, each its own handlers in turn (1000 K10)', async () => {
+    const heard: string[] = [];
+    let letGo: () => void = () => undefined;
+    const hanging = defineHost({
+      id: 'hanging',
+      workspace: (ctx) => {
+        ctx.on('commit', () => new Promise<void>((r) => (letGo = r)).then(() => void heard.push('hanging')));
+        ctx.on('commit', () => void heard.push('hanging, second'));
+        return {};
+      },
+    });
+    const after = defineHost({ id: 'after', workspace: (ctx) => (ctx.on('commit', () => void heard.push('after')), {}) });
+    const { host, say } = setUp([hanging, after]);
+    await say({});
+    const told = host.emit('commit', { commit: 'c', paths: [] });
+    // The one listed after hears it while the first is still at it.
+    await vi.waitFor(() => expect(heard).toEqual(['after']));
+    letGo();
+    await told;
+    expect(heard).toEqual(['after', 'hanging', 'hanging, second']);
+  });
+
+  it('close the features the last opened first, so one is closed before what it uses (1000 K10)', async () => {
+    const closed: string[] = [];
+    const closing = (id: string) => defineHost({ id, workspace: () => ({ close: () => void closed.push(id) }) });
+    const { host, say } = setUp([closing('provider'), closing('user'), closing('last')]);
+    await say({});
+    await host.close();
+    expect(closed).toEqual(['last', 'user', 'provider']);
+  });
+
   it('never wait on a feature that does not finish closing, and never open one again while it is still closing', async () => {
     partLimits.closeMs = 50;
     let live = 0;

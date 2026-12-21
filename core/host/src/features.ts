@@ -1318,9 +1318,12 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // Events and routes
 
-  /** Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened. */
+  /**
+   * Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened, nor
+   * what another hears (1000 K10): each is told without waiting for the one before, its own handlers in turn.
+   */
   async emit<E extends FeatureEvent>(event: E, payload: FeatureEvents[E]): Promise<void> {
-    for (const id of [...this.open.keys()]) await this.emitTo(id, event, payload as HostEvents[E]);
+    await Promise.all([...this.open.keys()].map((id) => this.emitTo(id, event, payload as HostEvents[E])));
   }
 
   /** Tell one feature: of what happened, or of its settings (`onSettings`). */
@@ -1345,9 +1348,10 @@ export class HostFeatures {
     return this.open.get(id)?.session.routes;
   }
 
+  /** Every feature closed, the last opened first (1000 K10): one closes before what it uses, whose service it may still ask. */
   async close(): Promise<void> {
     this.closed = true;
-    for (const id of [...this.open.keys()]) await this.closeFeature(id);
+    for (const id of [...this.open.keys()].reverse()) await this.closeFeature(id);
     await Promise.all([...this.closing.values()]);
   }
 }

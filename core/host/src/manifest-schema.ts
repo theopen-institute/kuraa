@@ -41,7 +41,8 @@ export const BRINGS = {
   // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
-  // A run component's devices: the bridge until 0427's Devices merge. What runs code is a feature's (0427 §6).
+  // A format's block renderers (`kuraa.block`), its page half's. What runs code is a feature's (0427 §6), and a kind of
+  // device a provider's of Devices (0427 §4): neither is a kind here.
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;

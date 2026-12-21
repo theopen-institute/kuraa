@@ -271,9 +271,9 @@ functions over data, so a test runs them as they are, with no fake:
 | Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |
 | Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
 
-A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
+A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.x,
 [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), its editor module in a kit of its
-own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.1, [decision
+own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.x, [decision
 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md)):
 
 | Entry | Holds | Imported by |
@@ -507,8 +507,8 @@ A broker and its providers are features, and what they share is the person's, so
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a server device, in its folder), never in the workspace, null where the
   host keeps nobody's.
-- **A document type the host has on** is the core's service `kuraa.formats` (`ctx.service(FORMATS_SERVICE)`,
-  `type(id)`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
+- **A document type the host has on** is the core's service `kuraa.document-types` (`ctx.service(DOCUMENT_TYPES_SERVICE)`,
+  `type(id)`; the page's is `kuraa.formats`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
   its format (Zotero's notes as Pandoc Markdown, [0426](../decisions/0426-every-component-sealed.md) H6).
 - **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
   latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
@@ -526,11 +526,11 @@ points from `@kuraa-writer/run-kit`:
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES } from '@kuraa-writer/run-kit';
 
-export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, julia)] });
+export default defineHost({ id: 'acme.julia', contributes: [contribute(ENGINES, julia)] });
 ```
 
 Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
-device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
+device), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
 code runs at all, and which languages, stays the host's operator's (on Running code's page in Settings › Components,

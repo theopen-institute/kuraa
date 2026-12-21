@@ -23,8 +23,37 @@ describe('components named by package', () => {
     expect(loaded.features.map((f) => f.id)).toEqual(['acme.both', 'acme.cloud']);
     // acme.both gives an engine (0427 §6): its feature's, no run component.
     expect(loaded.features[0]!.contributes?.map((c) => (c.contribution as { id: string }).id)).toEqual(['acme.echo']);
-    // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6).
-    expect(loaded.clients.map((c) => [c.id, c.version, c.module, clientUrl(c)])).toEqual([['acme.both', '1.0.0', 'client.mjs', '/components/acme.both/1.0.0/client.mjs']]);
+    // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6), the
+    // version stamped with what its folder serves (1000 K8).
+    expect(loaded.clients.map((c) => [c.id, c.module])).toEqual([['acme.both', 'client.mjs']]);
+    expect(loaded.clients[0]!.version).toMatch(/^1\.0\.0-[0-9a-f]{12}$/);
+    expect(clientUrl(loaded.clients[0]!)).toBe(`/components/acme.both/${loaded.clients[0]!.version}/client.mjs`);
+  });
+
+  it('give a page half an address made from what was loaded: changed at the same version, another (1000 K8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-page-stamp-'));
+    const write = (module: string, chunk: string) => {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/paged', version: '1.2.0', type: 'module', kuraa: { id: 'acme.paged', page: './page/client.mjs', brings: { features: ['acme.paged'] }, requires: { 'kuraa.page': POINTS['kuraa.page'] } } }));
+      mkdirSync(join(dir, 'page', 'chunks'), { recursive: true });
+      writeFileSync(join(dir, 'page', 'client.mjs'), module);
+      writeFileSync(join(dir, 'page', 'chunks', 'a.js'), chunk);
+    };
+    const address = async () => (await loadComponents([dir])).clients[0]!.version;
+    try {
+      write("export { a } from './chunks/a.js';\n", 'export const a = 1;\n');
+      const first = await address();
+      // The same as loaded again, nothing changed.
+      expect(await address()).toBe(first);
+      // An update at the same version: its module changed, then a chunk it imports alone.
+      write("export { a } from './chunks/a.js'; // fixed\n", 'export const a = 1;\n');
+      const second = await address();
+      write("export { a } from './chunks/a.js'; // fixed\n", 'export const a = 22;\n');
+      const third = await address();
+      expect(new Set([first, second, third]).size).toBe(3);
+      for (const v of [first, second, third]) expect(v.startsWith('1.2.0-')).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('refuse a package bringing an id loaded already, of any kind; tolerant, list it and take nothing of it (0196)', async () => {

@@ -131,7 +131,9 @@ with `contributionPoint<T>(id, major)`, a service point with `servicePoint<T>(id
 `services` (`services: [offer(THINGS, things)]`) and asked for by its token (`ctx.service(THINGS)`, typed by it; its
 major checked against the manifest's). A format, which names no kit but format-kit, makes its tokens with format-kit's
 `serviceToken`. Asking by name (`ctx.service('acme.things')`) and offering a map of names still work, until each kit's
-next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)).
+next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)). A service asked for in a major
+this Kuraa does not serve (one newer than it has, a core service's or another component's) is `null`, as one not
+there; a newer minor of a major it serves is given, its newer members looked for (`@since`).
 Settings › Components says under each contribution point what adds to it.
 
 ### Kuraa's components' contracts
@@ -575,7 +577,12 @@ const { hello } = await ctx.route(HELLO);
 ```
 
 The host checks what comes and what it answers. A failure comes back as one error shape (`RouteError`, with its code), whatever went
-wrong; bytes go as `BYTES`, and every call takes a `signal`.
+wrong, sent as the core's own routes send theirs: its words, its code, and the kind of what failed where the host knows
+one (a full disk, a permission), which the app says in plain words; a 500 says the first line of what was thrown, with
+no path of the host's, and the host's log has the rest. Bytes go as `BYTES`, and every call takes a `signal`.
+
+A page half is served at an address made from what was loaded, not from its version alone: an update at the same version
+(a repository's newer commit, a zip or folder given again) reaches the page all the same.
 
 A reply that is made bit by bit (an answer written as it is thought, a long task's progress) can stream
 (`kuraa.host` 6.5, `kuraa.page` 6.1): its reply is `streamOf(schema)`, its handler gives the chunks as an

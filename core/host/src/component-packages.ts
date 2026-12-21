@@ -20,6 +20,7 @@
 // A module named without a manifest is no component (0403): one way of being one, not two.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
 import type { ComponentSource, ComponentUpdate } from '@kuraa-writer/core-routes';
+import { hashing } from './base/crypto.js';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
@@ -124,6 +125,10 @@ export interface HostTheme extends NamedTheme {
  */
 export interface ComponentClient {
   id: string;
+  /**
+   * Its address's version: its package's, and a stamp of what its folder serves as loaded (pageStamp, 1000 K8), so that
+   * what changes at the same version is another address.
+   */
   version: string;
   /** The folder served. */
   dir: string;
@@ -135,6 +140,34 @@ export interface ComponentClient {
   uses?: { [point: string]: string };
   /** The features its manifest brings (1000 K3): the page runs a page part of its module only under one of these ids. */
   features?: string[];
+}
+
+/** The most files of a page half's folder a stamp reads; past it, the rest are not read (its module still is). */
+const STAMP_MOST_FILES = 2000;
+
+/**
+ * What a page half's address is made from beside its version (1000 K8): a hash of its module's bytes, and of each file
+ * its folder serves as it is now (its path, size and time of change; dotfiles and `node_modules` left out, at most
+ * STAMP_MOST_FILES, in the order of their names): another wherever what is served changed, its version or not.
+ */
+export async function pageStamp(dir: string, module: string): Promise<string> {
+  const hash = hashing('sha256').update(await readFile(join(dir, module)));
+  let files = 0;
+  const walk = async (rel: string): Promise<void> => {
+    const entries = (await readdir(join(dir, rel), { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of entries) {
+      if (e.name.startsWith('.') || e.name === 'node_modules' || files >= STAMP_MOST_FILES) continue;
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) await walk(path);
+      else if (e.isFile()) {
+        files++;
+        const st = await stat(join(dir, path));
+        hash.update(`\n${path}\0${st.size}\0${st.mtimeMs}`);
+      }
+    }
+  };
+  await walk('');
+  return hash.digest('hex').slice(0, 12);
 }
 
 /** Where the page asks for a component's client module. */
@@ -484,8 +517,10 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     // eslint-disable-next-line kuraa/read-not-absent -- refused
     if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "page" is not a file in its package (${m.page}).`);
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
-    const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
-    // Fresh, at an address of its own, so the page does not keep the one before.
+    const said = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
+    // At an address made from what was loaded (1000 K8): kept for good by the browser, so an update at the same version
+    // (a repository's newer commit, a zip or folder given again) is another. Fresh, too, so the page does not keep the one before.
+    const version = `${said}-${await pageStamp(dirname(file), basename(file))}`;
     into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires }, ...(m.uses && Object.keys(m.uses).length ? { uses: { ...m.uses } } : {}), features: [...(m.brings?.features ?? [])] });
   }
   // Itself by its id: Settings and Remove know a component by it.

@@ -5,7 +5,7 @@ area: interface
 # 0315 · A formatting bar on touch screens
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0396](0396-a-formatting-bar-over-the-text.md) and [0549](0549-no-indent-buttons.md).
+> Changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md) and [0988](0988-the-drawers-button-at-the-pages-top.md).
 <!-- /made -->
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0314](0314-the-keyboard-and-the-notch.md), and what

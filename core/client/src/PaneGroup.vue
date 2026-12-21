@@ -134,6 +134,8 @@ const props = defineProps<{
   steady?: boolean;
   /** At the panes' top left, under the window's row there (0564): its top band clear of it (`--row-over`). */
   corner?: boolean;
+  /** At a phone's width, the drawer put away (0988): its top band clear of the button at the top left that opens it. */
+  navCorner?: boolean;
   /** At the window's top with no row over it (0564): dragged by what in its top band is not a control. */
   windowTop?: boolean;
   /** Whose window this is, where several people are signed in (0479), at its top right in ⋯'s place (0565, 0568: the top right pane). */
@@ -183,7 +185,7 @@ onBeforeUnmount(() => gripDown?.());
 
 <template>
   <section
-    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'window-top': windowTop }]"
+    :class="['pane-group', { active: v.active, alone: count === 1, 'tabs-shown': v.tabsShown && !inRow, 'under-row': corner, 'nav-corner': navCorner, 'window-top': windowTop }]"
     :style="app.paneStyle(v.id)"
     data-testid="pane"
     :data-group="v.id"

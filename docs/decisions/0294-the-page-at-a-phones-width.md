@@ -5,6 +5,10 @@ changes: [0168, 0190]
 ---
 # 0294 · The page at a phone's width
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0988](0988-the-drawers-button-at-the-pages-top.md).
+<!-- /made -->
+
 A first pass at step 6 of [0221](0221-a-host-on-phones.md) (*a page for touch and small screens*), its layout
 part. Revises [0168](0168-the-sidebar-put-away.md) and [0190](0190-the-sidebar-without-its-strip.md) (the
 sidebar put away) at a phone's width, and the narrow window's rule that hid the panes beside the page.

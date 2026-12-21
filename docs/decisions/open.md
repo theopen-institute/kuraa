@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-319 not decided and 470 left for later, in 374 records.
+319 not decided and 471 left for later, in 375 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 65
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 55
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 56
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
@@ -2739,6 +2739,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Tried on an iPhone: the first screen's requests and the other workspaces' readiness, by 0981's lines and the new step.
 - What each workspace's opening reads and checks again at every start (saying whose this device is, the policy's records): 0981's Later.
 - The look outside the app made cheaper: a whole workspace's status and its spaces' files hashed at every start, where the index's times would say most are as they were.
+
+### [0988](0988-the-drawers-button-at-the-pages-top.md) The drawer's button at the page's top, and a grip at the edge
+
+*Later* ([Later](0988-the-drawers-button-at-the-pages-top.md#later)):
+
+- Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
 
 ## How Kuraa is made
 

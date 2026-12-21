@@ -691,6 +691,16 @@ describe('what a device is served of its refs (0970)', () => {
   });
 });
 
+/** A workspace's transfer (transfer.ts) fetching into `to` by the git program, from the link `linkTo` gives; what it logs in `said`. */
+function transferInto(to: string, linkTo: () => PeerLink | undefined, said: string[]): GitTransfer {
+  const repository = open(kinds[0]![1], to);
+  return new GitTransfer({
+    git: () => repository, dir: () => to, log: (m) => void said.push(m), closing: () => false, linkTo: async () => linkTo(),
+    spacesSealedOnly: () => false, branchesWithheld: () => false, readsNoSpace: () => true, letGoOfSpaces: () => undefined,
+    can: () => false, myKey: () => 'm'.repeat(64), links: () => new Map(), isOut: () => false, hintsFrom: () => false, hiddenRefs: () => [], webOrigin: () => null,
+  });
+}
+
 // 1000 A5: a sync's fetch was stopped ten minutes in, however much was still coming, and the pack asked whole again: on a
 // slow link, for ever. Every fetch is stopped only once nothing has come for five minutes, as a join's was.
 describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
@@ -706,12 +716,7 @@ describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
     asking.once('close', () => serving.destroy());
     const link = { key: 'k'.repeat(64), accepted: true, openGit: () => asking } as unknown as PeerLink;
     const said: string[] = [];
-    const repository = open(kinds[0]![1], to);
-    const transfer = new GitTransfer({
-      git: () => repository, dir: () => to, log: (m) => void said.push(m), closing: () => false, linkTo: async () => link,
-      spacesSealedOnly: () => false, branchesWithheld: () => false, readsNoSpace: () => true, letGoOfSpaces: () => undefined,
-      can: () => false, myKey: () => 'm'.repeat(64), links: () => new Map(), isOut: () => false, hintsFrom: () => false, hiddenRefs: () => [], webOrigin: () => null,
-    });
+    const transfer = transferInto(to, () => link, said);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     let result: boolean | null = null;
     const fetched = transfer.fetch('laptop').then((ok) => (result = ok));
@@ -741,6 +746,67 @@ describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
     const { result, said, to } = await slowly({ pieces: 2, stops: true });
     expect(result).toBe(false);
     expect(said.join('\n')).toContain('nothing came for 300 s');
+    expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
+  });
+});
+
+// 1000 A16: a thin pack refused (0756) was asked again on the link the fetch began with, though it may have been replaced
+// meanwhile, or closed: a stream asked of a closed link threw. Asked again on the link the device has now, or not at all.
+describe('a thin pack refused, asked again (transfer.ts, 1000 A16)', () => {
+  /** A device that answers with a pack thin against a version `to` has not, then (asked for none) with a whole one. */
+  function thinThenWhole() {
+    const from = repo();
+    const base = commitFile(from, 'notes.md', `${Array.from({ length: 400 }, (_, i) => `line ${i} of the notes`).join('\n')}\n`);
+    const tip = commitFile(from, 'notes.md', `${Array.from({ length: 401 }, (_, i) => `line ${i} of the notes`).join('\n')}\n`);
+    const thin = execFileSync('git', ['pack-objects', '--stdout', '--thin', '--revs'], { cwd: from, input: `${tip}\n^${base}\n` });
+    const whole = execFileSync('git', ['pack-objects', '--stdout'], { cwd: from, input: `${objectsOf(from, tip).join('\n')}\n` });
+    const asked: unknown[] = [];
+    const answering = () => {
+      const [asking, serving] = duplexPair();
+      asking.once('close', () => serving.destroy());
+      void (async () => {
+        const ask = (await new Reader(serving).frame()) as { thin?: false };
+        asked.push(ask.thin);
+        const pack = ask.thin === false ? whole : thin;
+        serving.write(frame({ refs: { 'refs/heads/main': tip }, size: pack.length }));
+        serving.end(pack);
+      })().catch(() => undefined);
+      return asking;
+    };
+    // This device has work of its own (so it says what it has, and a thin pack may be sent it).
+    const to = repo();
+    commitFile(to, 'mine.md', 'mine\n');
+    return { to, tip, asked, answering };
+  }
+
+  it('asks again on the link its device has now, the first having closed meanwhile', async () => {
+    const { to, tip, asked, answering } = thinThenWhole();
+    let now: PeerLink;
+    const first = {
+      key: 'k'.repeat(64), accepted: true, closed: false,
+      openGit: () => {
+        // Asked once, then replaced by another link to the device: a stream asked of it now would throw, as one did.
+        if (first.closed) throw new TypeError('Cannot read properties of null (reading \'addMessage\')');
+        first.closed = true;
+        now = { key: first.key, accepted: true, closed: false, openGit: answering } as unknown as PeerLink;
+        return answering();
+      },
+    };
+    now = first as unknown as PeerLink;
+    const said: string[] = [];
+    expect(await transferInto(to, () => now, said).fetch('laptop')).toBe(true);
+    expect(asked).toEqual([undefined, false]);
+    expect(git(to, 'rev-parse', 'refs/remotes/laptop/main')).toBe(tip);
+  });
+
+  it('asks nothing again where the device has no link now', async () => {
+    const { to, asked, answering } = thinThenWhole();
+    let now: PeerLink | undefined;
+    const first = { key: 'k'.repeat(64), accepted: true, closed: false, openGit: () => ((first.closed = true), (now = undefined), answering()) };
+    now = first as unknown as PeerLink;
+    const said: string[] = [];
+    expect(await transferInto(to, () => now, said).fetch('laptop')).toBe(false);
+    expect(asked).toEqual([undefined]);
     expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
   });
 });

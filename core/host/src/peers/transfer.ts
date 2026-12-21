@@ -475,8 +475,12 @@ export class GitTransfer {
       const again = await this.ctx.linkTo(remote);
       if (again?.accepted && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), again.openGit(PACK_SERVICE, PACK_VERSION), packs);
     }
-    // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
-    if (r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
+    // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none; on the link
+    // the device has now (1000 A16), the first perhaps replaced or closed meanwhile; none, not asked, as for a link closed.
+    if (r.thinRefused && !this.ctx.closing()) {
+      const now = await this.ctx.linkTo(remote);
+      r = now?.accepted && !now.closed ? await fetchPack(this.ctx.git(), now.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false }) : { ok: false, said: 'not connected' };
+    }
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     // Not kept: not counted as come either (the next fetch counts its own pack).
     if (!r.ok) counted?.drop(id);

@@ -5,7 +5,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './base/errors.js';
-import { exists, spelledOnDisk } from './base/files.js';
+import { isThereAsync, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { AWAITING_HISTORY, pausedBecause } from './git-state.js';
 import type { Turn } from './base/serial.js';
@@ -45,7 +45,8 @@ export class RoomOpening {
     if (o.draft && (await this.host.readGitState()).awaiting) throw new HttpError(409, AWAITING_HISTORY);
     const asked = this.host.relPath(path);
     let rec = await this.warmRecord(asked);
-    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room.
+    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room. One
+    // open already is found by any spelling the disk takes for it (the table's fold, 1000 R4); a new one is the disk's.
     const rel = rec ? asked : spelledOnDisk(this.host.dir, asked);
     if (!rec && rel !== asked) rec = await this.warmRecord(rel);
     if (!rec) {
@@ -90,7 +91,7 @@ export class RoomOpening {
       const existing = this.port.rooms().get(prep.key);
       if (existing) return existing;
       // Taken only if the branch and the file are as they were read: else made in the queue, read again.
-      const text = prep.draft ? ((await exists(this.host.resolvePath(path))) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
+      const text = prep.draft ? ((await isThereAsync(this.host.resolvePath(path))) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
       if (text !== null && text === prep.text && !this.port.rooms().has(prep.key)) {
         const rec = this.installRecord(prep);
         this.noteCommitted(rec, prep.text);
@@ -134,7 +135,7 @@ export class RoomOpening {
     const type = this.host.typeFor(path);
     if (!type) throw new HttpError(415, `No document type for ${path}`);
     const abs = this.host.resolvePath(path);
-    if (!(await exists(abs))) {
+    if (!(await isThereAsync(abs))) {
       if (!draft) throw new HttpError(404, `No such file: ${path}`);
       // A new document with no file yet (0097): empty, its file made when there is first something in it
       // (flushNow writes only what differs from what it started with). Edits kept from before a restart, if any.

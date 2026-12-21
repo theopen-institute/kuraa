@@ -285,9 +285,15 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **R3. One confinement of a workspace path.** run-kit's `readWorkspaceFile`/`writeWorkspaceFile` are a second one (no
   `.git` refusal, written in place), in a contract the core imports and uses for `.kuraa/workspace.json`; an engine
   writes beside the host's queue. And `exists()` takes any error for absent (`base/files.ts:397`), against 0832's
-  `isThere`, on the saving path.
+  `isThere`, on the saving path. *Done (r1221-one-path): one confinement, the kernel's Node half (`@kuraa-writer/kernel/
+  workspace-paths`, `/write-whole`: the host's and run-kit's, built into the kit), run-kit's helpers thin uses of it; an
+  engine's manifest written and committed in the host's turn (`PackageContext.write`, `kuraa.run.engines` 1.2), a tool's
+  record too; the saving path asks `isThereAsync`. Code an engine runs in its session still writes the workspace as any
+  program does, heard as an outside change.*
 - **R4. A room named by the disk's spelling everywhere**, not in `room()` alone (`room-opening.ts:49`): where git and
-  the disk spell a name apart, a rename or delete misses the room. *Plausible.*
+  the disk spell a name apart, a rename or delete misses the room. *Plausible.* *Done (r1221-one-path): the room table finds a room by any
+  spelling the workspace's disk takes for its path (`namesFoldedBy`: case asked of the disk, accents' form by the
+  system), for every look by path and by folder.*
 - **R5. A refusal read by its code.** Your role on a server is decided by matching "not this server’s owner" in the
   words (`yourServers.ts:730`, against `server/src/paired.ts:133`), and server and app update apart. And a server's
   entry in your settings is one value of many fields, read outside any turn and written whole (`yourServers.ts:374…612`):
@@ -312,10 +318,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   this device's exceptions kept by the hub so that it can.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
-  start; the `holder` scope has no carry.
+  start; the `holder` scope has no carry. *Done (r1221-carries-turns).*
 - **R9. A device's work one at a time, written once.** "One at a time for each device, again if asked meanwhile" is
   written six times and differs just where A16's two are. With it, between the two ways history moves: sealed refs
-  take their turn for room on the disk and count their uploads, as plain packs do.
+  take their turn for room on the disk and count their uploads, as plain packs do. *Done (r1221-carries-turns).*
 
 ## 4. Core or component
 

@@ -627,10 +627,19 @@ export function newId(): string {
 /**
  * The rooms open (or kept warm) here: by key (recordKey: one for a file on a branch), and by their names in the
  * relay, which change with each session a room is in (renamed). Gone through in the order they were opened.
+ *
+ * Looked up by a path, as the disk takes it (1000 R4): `fold` is the one function from a path to the room it names, two
+ * spellings the disk takes for one file folding the same (namesFoldedBy: case, the form of accents). A room is opened
+ * under the disk's spelling (RoomOpening.room); git, the file list, a page or the watcher may give another, and find it.
  */
 export class RoomTable {
   private readonly byKey = new Map<string, RoomRecord>();
   private readonly byName = new Map<string, RoomRecord>();
+  /** By branch and folded path. */
+  private readonly byPath = new Map<string, RoomRecord>();
+
+  /** `fold`: the workspace's disk's (namesFoldedBy); by default, a path is one spelling. */
+  constructor(private readonly fold: (path: string) => string = (path) => path) {}
 
   get size(): number {
     return this.byKey.size;
@@ -649,9 +658,9 @@ export class RoomTable {
     return this.byKey.has(key);
   }
 
-  /** The room for a file on a branch, if it has one here. */
+  /** The room for a file on a branch, if it has one here: by any spelling the disk takes for it. */
   at(branch: string, path: string): RoomRecord | undefined {
-    return this.byKey.get(recordKey(branch, path));
+    return this.byKey.get(recordKey(branch, path)) ?? this.byPath.get(recordKey(branch, this.fold(path)));
   }
 
   /** The room of this name in the relay. */
@@ -659,21 +668,31 @@ export class RoomTable {
     return this.byName.get(name);
   }
 
-  /** Whether a file has a room here, on any branch. */
+  /** Whether a file has a room here, on any branch: by any spelling the disk takes for it. */
   hasPath(path: string): boolean {
-    for (const rec of this.byKey.values()) if (rec.path === path) return true;
+    const folded = this.fold(path);
+    for (const rec of this.byKey.values()) if (rec.path === path || this.fold(rec.path) === folded) return true;
     return false;
   }
 
-  /** The rooms of a file here, on every branch. */
+  /** The rooms of a file here, on every branch: by any spelling the disk takes for it. */
   ofPath(path: string): RoomRecord[] {
-    return [...this.byKey.values()].filter((rec) => rec.path === path);
+    const folded = this.fold(path);
+    return [...this.byKey.values()].filter((rec) => rec.path === path || this.fold(rec.path) === folded);
   }
 
-  /** A room taken as its file's (on its branch), by its key and its name. */
+  /** The rooms of the files in a folder (at any depth), on every branch: the folder by any spelling the disk takes for it. */
+  under(folder: string): RoomRecord[] {
+    const prefix = `${folder.replace(/\/+$/, '')}/`;
+    const folded = this.fold(prefix);
+    return [...this.byKey.values()].filter((rec) => rec.path.startsWith(prefix) || this.fold(rec.path).startsWith(folded));
+  }
+
+  /** A room taken as its file's (on its branch), by its key, its name and its path as the disk takes it. */
   add(rec: RoomRecord): void {
     this.byKey.set(rec.key, rec);
     this.byName.set(rec.room, rec);
+    this.byPath.set(recordKey(rec.branch, this.fold(rec.path)), rec);
   }
 
   /** A room's next session given a name of its own (0077: a new generation), as a session is left or moved to another: its name until now. */
@@ -693,5 +712,7 @@ export class RoomTable {
   forget(rec: RoomRecord): void {
     if (this.byKey.get(rec.key) === rec) this.byKey.delete(rec.key);
     if (this.byName.get(rec.room) === rec) this.byName.delete(rec.room);
+    const folded = recordKey(rec.branch, this.fold(rec.path));
+    if (this.byPath.get(folded) === rec) this.byPath.delete(folded);
   }
 }

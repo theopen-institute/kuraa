@@ -273,11 +273,19 @@ export default tseslint.config(
   },
   {
     files: ['core/kernel/src/**'],
+    ignores: ['core/kernel/src/node/**'],
     rules: merge(
-      restrict(['@kuraa-writer/*', '../*'], 'kernel imports nothing else from this repository.'),
-      restrict(['prosemirror-state', 'prosemirror-view', 'node:*', 'fs', 'path'], 'kernel has no DOM or Node APIs.'),
+      restrict(['@kuraa-writer/*', '../*', './node/*'], 'kernel imports nothing else from this repository, nor its own Node half (src/node).'),
+      restrict(['prosemirror-state', 'prosemirror-view', 'node:*', 'fs', 'path'], 'kernel has no DOM or Node APIs, but in its Node half (src/node).'),
       noYjs,
     ),
+  },
+  {
+    // The kernel's Node half (1000 R3): what the host and the kits that run on Node share of the disk, the one
+    // confinement of a workspace path and the one way to write a file whole. Node's APIs, and nothing else of the
+    // repository nor of the kernel's other half (a page takes the kernel, and never this).
+    files: ['core/kernel/src/node/**'],
+    rules: merge(restrict(['@kuraa-writer/*', '../*', 'prosemirror-state', 'prosemirror-view'], 'the kernel’s Node half imports nothing else from this repository.'), noYjs),
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
@@ -645,7 +653,7 @@ export default tseslint.config(
   },
   {
     // Files written whole (0818): the host's, the server's and the program's, all but their tests.
-    files: ['core/host/src/**/*.ts', 'core/server/src/**/*.ts', 'apps/kuraa/src/**/*.ts'],
+    files: ['core/host/src/**/*.ts', 'core/server/src/**/*.ts', 'apps/kuraa/src/**/*.ts', 'core/kernel/src/node/**/*.ts'],
     ignores: ['**/*.test.ts'],
     plugins: { kuraa: kuraaRules },
     rules: { 'kuraa/write-whole': 'error', 'kuraa/read-not-absent': 'error' },

@@ -24,6 +24,7 @@ export default carry({
   version: '0.35.0',
   until: '0.37',
   scope: 'workspace',
+  after: ['checkpoint-from-base'],
   what: 'the checkpoints of the order of changes to who is in it signed again by the key this device signs with',
   ...checkpointsSigned,
 });

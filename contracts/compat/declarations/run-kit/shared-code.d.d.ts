@@ -843,8 +843,18 @@ interface DocumentRenderer {
 }
 
 interface PackageContext extends ComponentContext {
-    /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */
+    /**
+     * Commit files the manager changed in the workspace (its manifest), crediting whoever asked. Written beside the
+     * host's queue (writeWorkspaceFile), then committed: where the host gives `write`, write with it instead.
+     */
     commit(paths: string[], message: string): Promise<void>;
+    /**
+     * Write a workspace file (its manifest) whole and commit it, crediting whoever asked: in the host's turn, as every
+     * other write of the workspace is (1000 R3), confined as the host confines a path (never in .git, never through a
+     * link), and nothing where the file holds `text` already. Refused while no branch is checked out (an earlier version,
+     * a rebase). Absent from older hosts: there, writeWorkspaceFile and `commit`. @since kuraa.run.engines 1.2
+     */
+    write?(path: string, text: string, message: string): Promise<void>;
 }
 /**
  * Packages for a workspace. Refs and names come from people the host does not

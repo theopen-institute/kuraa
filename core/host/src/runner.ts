@@ -34,8 +34,13 @@ export class Runner {
     broadcast: (path: string, message: RoomMessage) => void;
     /** To everyone with any document of the workspace open. */
     broadcastAll: (message: RoomMessage) => void;
-    /** Commit workspace files an engine changed (its package manifest), crediting `by`. */
+    /** Commit workspace files an engine changed (its package manifest), crediting `by`: an engine's before kuraa.run.engines 1.2. */
     commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
+    /**
+     * Write a workspace file and commit it, crediting `by`, in the host's turn (1000 R3): an engine's package manifest,
+     * a tool's record of its parts. Nothing where it holds `text` already.
+     */
+    write: (path: string, text: string, message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
     /** The device's tool stores (Device.tools, 0831 R7): its host's device's. Default: the process's device's. */
     tools?: ToolStores;

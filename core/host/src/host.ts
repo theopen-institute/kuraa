@@ -52,7 +52,6 @@ import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import type { WorkspaceFiles } from './workspace-files.js';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders, type RunProviders } from './run-providers.js';
 import { createRequestHandler, type HostServed } from './http.js';
 import { sameToken, send } from './http-core.js';
@@ -63,6 +62,7 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
+import type { Carried } from './carries/index.js';
 import type { Rooms, RoomsHost } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
@@ -476,6 +476,8 @@ export class Host implements HostPorts, HostServed {
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
+  /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
+  carried: Promise<Carried[]> = Promise.resolve([]);
   /** Live editing across those devices (peers/rooms.ts, 0077): made by this host for its peers, there while they are (0601). */
   peerRooms: Rooms | null = null;
   private closed = false;
@@ -779,6 +781,15 @@ export class Host implements HostPorts, HostServed {
       broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
         await this.serial((turn) => this.commitPaths(turn, paths, message, creditFor(by)));
+      },
+      // In the host's turn, as every write of the workspace (1000 R3), where it can be committed.
+      write: async (path, text, message, by) => {
+        await this.serial(async (turn) => {
+          await this.requireWritable();
+          if ((await this.paths.readPlainBytes(path))?.toString('utf8') === text) return;
+          await this.paths.write(path, text);
+          await this.commitPaths(turn, [path], message, creditFor(by));
+        });
       },
       log: (m) => this.log(m),
       tools: this.device.tools,
@@ -1631,6 +1642,11 @@ export class Host implements HostPorts, HostServed {
         throw e;
       }
       this.peers = peers;
+      // What carries the place to how this version has it (0754), where its peer layer starts, as the notes app's host
+      // does: what they carry is what that layer reads (1000 R8). Each time it starts; not waited for. A server's (0099)
+      // is the one whose peers have no person.
+      const { carryWhereSyncing } = await import('./carries/index.js');
+      this.carried = carryWhereSyncing(this.options.carries ?? 'workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: options.person === null });
       // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
       // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
       const { node: _given, ...again } = options;
@@ -2024,8 +2040,7 @@ export class Host implements HostPorts, HostServed {
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async (turn) => {
-      for (const rec of this.desk.records.values()) {
-        if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+      for (const rec of path ? [...this.desk.records.ofPath(path), ...this.desk.records.under(path)] : [...this.desk.records.values()]) {
         await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });
@@ -2210,7 +2225,7 @@ export class Host implements HostPorts, HostServed {
     get changes() {
       return h.filesChangedCount;
     },
-    read: (path) => readWorkspaceFile(h.dir, path),
+    read: (path) => h.paths.readBytes(path),
     stat: async (path) => {
       try {
         return await stat(h.paths.resolve(path));

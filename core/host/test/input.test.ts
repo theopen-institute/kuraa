@@ -53,7 +53,9 @@ describe('what a host refuses, and in what words', () => {
     writeFileSync(join(dir, 'notes.md'), '---\ntitle: Notes\n---\n\nText.\n');
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    running = await startHost({ dir, timings: { flushMs: 150, idleCommitMs: 600, gitPollMs: 100 } });
+    // Invitations on (1000 R2: their routes' gate lets them through to read what is sent), syncing not yet started: only
+    // a body that passes would start it, and none here does.
+    running = await startHost({ dir, timings: { flushMs: 150, idleCommitMs: 600, gitPollMs: 100 }, invites: {} });
   });
   afterAll(async () => {
     await running?.close();
@@ -99,8 +101,10 @@ describe('what a host refuses, and in what words', () => {
     expect((await ask('POST', '/api/files', { path: 'empty.md', content: 5 })).status).toBe(201);
     // A message of spaces: none; a path that is no text: every open document's version.
     expect((await ask('POST', '/api/versions', { message: '   ', path: 7 })).status).toBe(200);
-    // Hours as a numeral, a role that is none (a member's): past the checks, to what this host says of invitations.
-    const link = await ask('POST', '/api/peers/links', { hours: '24', role: 'king' });
+    // Hours as a numeral, a role that is none (a member's): past their checks, to the next field's (a place that is no
+    // identity's), which stops it before syncing would start.
+    const link = await ask('POST', '/api/peers/links', { hours: '24', role: 'king', place: 'not a key' });
+    expect(link.status).toBe(400);
     expect(link.body?.error ?? '').not.toMatch(/link lasts/);
   });
 });

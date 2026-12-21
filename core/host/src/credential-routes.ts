@@ -19,6 +19,7 @@
 import { z } from 'zod';
 import type { Route } from './http-core.js';
 import { servedBy } from './http-core.js';
+import type { PersonGate } from './person-acts.js';
 import { CREDENTIALS, type CredentialView } from '@kuraa-writer/core-routes';
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
@@ -31,8 +32,8 @@ import { checkedFetch, enteredAddress } from './network.js';
 type CredentialsHost = Pick<HostPorts, 'device' | 'features' | 'keys' | 'log' | 'options'>;
 
 const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your device on a server for what a server device keeps.';
-/** A core route served from its definition (0831 R10e), answering through the host's ports. */
-const served = servedBy<HostPorts>();
+/** A core route served from its definition (0831 R10e), answering through the host's ports, behind its gate. */
+const served = servedBy<HostPorts, PersonGate>();
 
 /** Only where it is kept (keepsHere): a server device keeps its backups' tokens and its devices' pairings (0382, 0385). */
 function personal(host: CredentialsHost, n: Named): void {
@@ -95,7 +96,7 @@ function notInServerDevice(host: CredentialsHost, shared: readonly string[]) {
   return out;
 }
 
-export const credentialRoutes: Route[] = [
+export const credentialRoutes: Route<HostPorts, PersonGate>[] = [
   served(CREDENTIALS.list, async ({ host, q }) => {
     const list = await everyNamed(host);
     // An address's site, for each component that keeps one by site: kept or not, to add one.
@@ -163,8 +164,8 @@ export const credentialRoutes: Route[] = [
     return viewOf(host, n);
   }),
 
-  served(CREDENTIALS.share, async ({ host, body: read }) => {
-    if (!host.options.managePerson) throw new HttpError(404, NOT_HERE);
+  // Shared among your computers only from one that keeps your settings, where the host manages its person (`person`).
+  served(CREDENTIALS.share, { gate: 'person' }, async ({ host, body: read }) => {
     const b = await read(body({ name: given('name'), on: z.boolean({ error: '“on” is true or false' }).optional(), allow: z.boolean({ error: '“allow” is true or false' }).optional() }));
     const n = credentialNamed(host, b.name);
     if (b.allow !== undefined) await setAllowed(host, n, b.allow);

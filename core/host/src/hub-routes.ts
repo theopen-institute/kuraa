@@ -19,8 +19,8 @@ import { errorBody } from './error-kinds.js';
 import { personRequest } from './person-routes.js';
 import type { StaticFiles } from './static-files.js';
 import { HUB_DEVICE, HUB_PEOPLE, HUB_SERVERS, HUB_SETTINGS, HUB_WORKSPACES, HUB_YOURS, type CoreRoute, type YouSettings } from '@kuraa-writer/core-routes';
-import { dispatch, MAX_BODY, PART_BODY, readBody, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
-import { body, checked, opaque, personOf } from './input.js';
+import { dispatch, MAX_BODY, PART_BODY, requestUrl, sameToken, send, sendError, SENT, serve, tokenOf, withStatus, type Asked, type CoreAnswer, type RouteIn, type ServedIn } from './http-core.js';
+import { anyObject, body, checked, opaque, personOf } from './input.js';
 import { corsHeaders, hostAllowed, refuseHost, type RequestGate } from './origins.js';
 import { serveRenderTool } from './render-page.js';
 import { tradeOnce, type OnceCodes } from './once-codes.js';
@@ -448,10 +448,11 @@ const REPORT_ASKED = z.object({ what: z.string().max(WHAT_MOST).optional(), cons
 
 /** The owner's: this computer's folders, Preferences, and components from elsewhere (0047, 0196). */
 const ownerRoutes: HubRoute[] = [
-  served(HUB_WORKSPACES.openFolder, ['owner', 'add'], async ({ parts, req, res }) => {
-    const b = await readBody(req);
+  served(HUB_WORKSPACES.openFolder, ['owner', 'add'], async ({ parts, res, body: read }) => {
+    // Its folder and how it is opened checked by openFolder, in its own words; a body that is no object refused here.
+    const b = await read(body({ path: opaque, init: z.boolean().catch(false), as: opaque, sealed: z.boolean().catch(false) }));
     try {
-      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init === true, b.as, b.sealed === true) });
+      return withStatus(201, { workspace: await parts.places.openFolder(b.path, b.init, b.as, b.sealed) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) {
@@ -476,12 +477,12 @@ const ownerRoutes: HubRoute[] = [
   served(HUB_WORKSPACES.folders, 'owner', async ({ parts, q }) => parts.places.folders(q.get('path'), q.get('hidden') === '1')),
   served(HUB_SETTINGS.get, 'owner', async ({ parts }) => parts.preferences.settingsView()),
   served(HUB_SETTINGS.acknowledgments, 'token', async ({ parts }) => ({ acknowledgments: await parts.components.acknowledgments() })),
-  served(HUB_SETTINGS.save, 'owner', { body: { max: PART_BODY } }, async ({ parts, req }) => parts.preferences.saveSettings(await readBody(req))),
+  served(HUB_SETTINGS.save, 'owner', { body: { max: PART_BODY } }, async ({ parts, body: read }) => parts.preferences.saveSettings(await read(anyObject))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
   // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
   // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
-  served(HUB_WORKSPACES.inviteAbout, 'owner', async ({ req }) => {
-    const text = ((await readBody(req)) as { invitation?: unknown } | null)?.invitation;
+  served(HUB_WORKSPACES.inviteAbout, 'owner', async ({ body: sent }) => {
+    const text = (await sent(body({ invitation: opaque }))).invitation;
     const read = (): InviteLink | null => {
       try {
         return typeof text === 'string' ? decodeLink(text) : null;
@@ -495,27 +496,11 @@ const ownerRoutes: HubRoute[] = [
   served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
   // From a git repository or a zip file too (0925): a zip file's bytes in the body, as base64.
-  served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, req }) => parts.components.addComponent(await readBody(req))),
-  served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, req }) => parts.components.checkUpdates(((await readBody(req)) as { force?: unknown }).force === true)),
-  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => {
-    let id: string;
-    try {
-      id = decodeURIComponent(params.id);
-    } catch {
-      throw new HttpError(400, 'Not a component’s id');
-    }
-    return parts.components.updateComponent(id);
-  }),
-  served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => {
-    let id: string;
-    try {
-      id = decodeURIComponent(params.id);
-    } catch {
-      // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
-      throw new HttpError(400, 'That is not a component’s id');
-    }
-    return parts.components.removeComponent(id);
-  }),
+  served(HUB_SETTINGS.addComponent, 'owner', { body: { max: MAX_BODY } }, async ({ parts, body: read }) => parts.components.addComponent(await read(anyObject))),
+  served(HUB_SETTINGS.checkComponents, 'owner', async ({ parts, body: read }) => parts.components.checkUpdates((await read(body({ force: z.boolean().catch(false) }))).force)),
+  // Its id as the page encoded it, decoded by serve (1000 R2); escapes that are not UTF-8 (%E0) refused there (400).
+  served(HUB_SETTINGS.updateComponent, 'owner', async ({ parts, params }) => parts.components.updateComponent(params.id)),
+  served(HUB_SETTINGS.removeComponent, 'owner', async ({ parts, params }) => parts.components.removeComponent(params.id)),
 ];
 
 /**

@@ -16,8 +16,8 @@ import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { contributedTo, folderTextFrom, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Provider, type Slot } from './pointsInUse.js';
+import { activeFeatures, chosenOn, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import type { Refusal } from './surfaces.js';
@@ -299,7 +299,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What is chosen for a slot: the device's for its own (navigation, pop-up menus), else the workspace's. */
   const chosenFor = (slot: WorkspaceSlot | DeviceSlot): string | undefined => (isDeviceSlot(slot) ? o.device?.slots()[slot] : workspaceSlots.value[slot]);
   /** The one provider of a page's slot used now (0417 §7). */
-  const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
+  /** A folder's text (1000 K10): one choice for both halves, as the host makes it. */
+  const folderTextChoice = () => folderTextFrom(statusNow.value, (s) => s.on && chosenOn(s, choices.value), providersFor(features.value, 'folderText').map((p) => p.active.feature.id), chosenFor('folderText'));
+  /** A slot's provider: the chosen, else the first; a folder's text this page's half of the one used for both, if it fills it. */
+  const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K): Provider<K> | null => {
+    if (slot !== 'folderText') return providerFor(features.value, slot, chosenFor(slot));
+    const { used } = folderTextChoice();
+    return (providersFor(features.value, 'folderText').find((p) => p.active.feature.id === used) ?? null) as Provider<K> | null;
+  };
   /** A slot's provider failed as a part asked it: said once for each provider and slot. */
   const slotFailures = new Set<string>();
   const slotFailed = (id: string, slot: string, e: unknown) => {
@@ -588,7 +595,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       offer('search', byFeature(page('search'))),
       offer('citing', byFeature(page('citing'))),
       offer('openLink', byFeature(page('openLink'))),
-      offer('folderText', byFeature([...page('folderText'), ...onNaming(HOST_SLOT_POINTS.folderText!)])),
+      offer('folderText', byFeature(folderTextChoice().candidates)),
       ...(['compileFolder', 'draftText', 'renderLinks', 'sendBack'] as const).map((slot) => offer(slot, byFeature(onNaming(HOST_SLOT_POINTS[slot]!)))),
     ];
   });

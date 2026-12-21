@@ -539,7 +539,9 @@ one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`
 workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
 (navigation, popup menus) in Settings › Host. Kuraa's own fills it where nothing is chosen, or what is chosen is
 not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's
-own answer, not the next feature's turn.
+own answer, not the next feature's turn. A folder's text is one choice for both halves: page and host ask the same
+feature, chosen among those in use whose manifests name `shell.folder-text` or `kuraa.folder-text`, so a component
+filling it fills both; a half the one used does not fill has no folder text.
 
 ## Settings
 

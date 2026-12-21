@@ -169,6 +169,9 @@ export type Mine = Map<string, Set<string>>;
 type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
 /** A promise, or anything that answers later as one does. */
+/** A folder's text's two points (1000 K10): the host's half and the page's, one slot. */
+const FOLDER_TEXT_POINTS = ['kuraa.folder-text', 'shell.folder-text'] as const;
+
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
@@ -589,6 +592,12 @@ export class HostFeatures {
    */
   private slotted<T>(slot: WorkspaceSlot, from: { from: string; value: T }[]): { from: string; value: T } | undefined {
     return chosenOf(from, this.slots[slot], (c) => c.from);
+  }
+
+  /** The feature a folder's text is asked of, on either half (1000 K10): the chosen, where it is on and names a half's point; else the first such. */
+  private folderTextFrom(): string | undefined {
+    const ids = [...this.loaded.keys()].filter((id) => this.isOn(id) && FOLDER_TEXT_POINTS.some((point) => this.names(id, point)));
+    return chosenOf(ids, this.slots.folderText, (id) => id);
   }
 
   /**
@@ -1302,9 +1311,15 @@ export class HostFeatures {
     download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
-  /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
+  /**
+   * The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417
+   * §7); null for none. One that throws says nothing. The slot is one choice for both halves (1000 K10): the feature
+   * used is chosen among those on whose manifests name either half's point, in their order, as the page chooses it
+   * (pointsInUse.ts' folderTextFrom), so the file tree and the compile ask the same one; a half it does not fill, none.
+   */
   folderText(folder: string, names: readonly string[]): string | null {
-    const one = this.slotted('folderText', this.toCore(FOLDER_TEXT));
+    const used = this.folderTextFrom();
+    const one = used === undefined ? undefined : this.toCore(FOLDER_TEXT).find((c) => c.from === used);
     if (!one) return null;
     try {
       const name = one.value.of(folder, names);

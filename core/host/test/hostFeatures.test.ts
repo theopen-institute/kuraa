@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineRoute, SPEND, type Budget } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
-import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
+import { callRoute, COMPILE_FOLDER, contribute, defineHost, FOLDER_TEXT, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
 
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';
@@ -126,6 +126,24 @@ describe('the workspace’s slots (0417 §7)', () => {
     expect(commits.at(-1)).toBe('Choose Kuraa’s own for compiling folders');
     await expect(host.setSlot('navigation', 'acme', ADA)).rejects.toThrow(/not one of a workspace's slots/);
     await expect(host.setSlot('search', '../x', ADA)).rejects.toThrow(/not a feature's id/);
+  });
+
+  it('a folder’s text: one choice for both halves, so the host asks the one the page does (1000 K10)', async () => {
+    // "page" fills the page's half only (its manifest names shell.folder-text), listed first; "both" fills the host's
+    // too. The page uses the first of those naming either half: so does the host, and "page" says no host half.
+    const page = defineHost({ id: 'page', workspace: () => ({}) });
+    const both = defineHost({ id: 'both', workspace: () => ({ contributes: [contribute(FOLDER_TEXT, { of: (_f, names) => (names.includes('index.md') ? 'index.md' : null) })] }) });
+    const { host, say } = setUp([page, both], [
+      manifestOf('page', { requires: { 'shell.folder-text': '1.0' }, onByDefault: true }),
+      manifestOf('both', { requires: { 'shell.folder-text': '1.0' }, uses: { 'kuraa.folder-text': '1.0' }, onByDefault: true }),
+    ]);
+    await say({});
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBeNull();
+    await say({ $slots: { folderText: 'both' } });
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
+    // The page's own off: the first naming either half, "both".
+    await say({ page: { on: false } });
+    expect(host.folderText('ch', ['a.md', 'index.md'])).toBe('index.md');
   });
 });
 

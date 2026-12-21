@@ -54,7 +54,13 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
   writeFileSync(join(E2E.dir, path), tinyPdf('Tidal flats in winter'));
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ada', email: 'ada@example.org' } }) })).status).toBe(200);
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  // While the page is loaded anew, a fetch it cuts short is not an error of the page's: WebKit logs it to the console as
+  // one ("Fetch API cannot load … due to access control checks."), which Playwright reports as a page error, though the
+  // page caught it (Sections' and Templates' asking again once the comment was written).
+  let reloading = false;
+  page.on('pageerror', (e) => {
+    if (!(reloading && /due to access control checks\.$/.test(e.message))) errors.push(e.message);
+  });
   try {
     await page.goto(`/?token=${E2E.token}&name=Ada&email=ada%40example.org`);
     await page.getByTestId(`file:${path}`).click();
@@ -87,7 +93,9 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();
 
     // Loaded anew: both drawn again, from the file.
+    reloading = true;
     await page.reload();
+    reloading = false;
     await page.getByTestId(`file:${path}`).click();
     await expect(shown.getByTestId(`pdf-mark:annotations:${h!.id}`).first()).toBeVisible();
     await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();

@@ -33,6 +33,10 @@ Settings › You.
   for invited people too, while accounts are on; and, where the server has no recovery key, one line: *No recovery key:
   someone who loses every computer can't get their account back by email*, the rest behind its (?). Kept as before:
   `accounts` and `accountsByInvitation`, said as one in what waits for a restart and in the changes.
+  *Amended 2026-12-21 (owner):* a fourth choice, **Anyone**, apart from **Anyone at an allowed address**, and
+  **Allowed addresses** shown only under the latter. Choosing **People the owner invites** or **Anyone** lets the
+  addresses go (hidden, they would still limit who signs in); choosing **Anyone at an allowed address** saves nothing
+  until some are given, and emptying them waits for others, so it never opens to anyone unasked. Built.
 - **New accounts**, below People with accounts and above Workspaces given: what each account starts with. **Keep their
   workspaces on this server** (moved from Accounts; a setting of the server's, in effect once it restarts), the
   components (with *Components also apply to anyone using it from a browser.*, 0950), the two limits, and **Send their

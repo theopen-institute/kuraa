@@ -174,8 +174,8 @@ to its owner and its admins, each in a card of its own:
   **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
   browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
   accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
-  their mail: **who can make an account** (**No one**, **People the owner invites** or **Anyone at an allowed address**;
-  [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
+  their mail: **who can make an account** (**No one**, **People the owner invites**, **Anyone at an allowed address**, with the
+  **allowed addresses** beneath it, or **Anyone**; [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk; a newer release where one is out (also said on the

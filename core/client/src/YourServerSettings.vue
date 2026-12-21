@@ -265,15 +265,43 @@ const changeIn = (part: SettingsPart) =>
   Object.fromEntries(Object.entries(change.value).filter(([k]) => PART_OF[k as keyof YourServerSettingsChange] === part)) as YourServerSettingsChange;
 /** Accounts cannot be turned on until Mail is set up, as the server would refuse them. */
 const accountsNeedMail = computed(() => !!settings.value && !settings.value.accounts && !(settings.value.smtp && settings.value.mailFrom));
-/** Who can make an account (0952): no one (accounts off), those its owner invites, or anyone at an allowed address. */
-type AccountsWho = 'none' | 'invited' | 'addresses';
+/**
+ * Who can make an account (0952): no one (accounts off), those its owner invites, anyone at an allowed address, or
+ * anyone (no addresses). Only the third has addresses: choosing another lets them go, as hidden they would still limit.
+ */
+type AccountsWho = 'none' | 'invited' | 'addresses' | 'anyone';
+/** At an allowed address chosen, its addresses not given yet: nothing saved until they are, lest it open to anyone. */
+const addressesToCome = ref(false);
 const accountsWho = computed<AccountsWho>({
-  get: () => (!form.value.accounts ? 'none' : form.value.accountsByInvitation ? 'invited' : 'addresses'),
+  get: () => {
+    const f = form.value;
+    if (addressesToCome.value) return 'addresses';
+    if (!f.accounts) return 'none';
+    if (f.accountsByInvitation) return 'invited';
+    return domains(f.accountDomains).length ? 'addresses' : 'anyone';
+  },
   set: (v) => {
-    form.value.accounts = v !== 'none';
-    if (v !== 'none') form.value.accountsByInvitation = v === 'invited';
+    const f = form.value;
+    addressesToCome.value = v === 'addresses' && !domains(f.accountDomains).length;
+    if (addressesToCome.value) return;
+    f.accounts = v !== 'none';
+    if (v === 'none') return;
+    f.accountsByInvitation = v === 'invited';
+    if (v !== 'addresses') f.accountDomains = '';
   },
 });
+/** The allowed addresses changed: saved once there are some; emptied, they wait for others rather than open it to anyone. */
+function addressesChanged() {
+  const f = form.value;
+  if (!domains(f.accountDomains).length) {
+    addressesToCome.value = true;
+    return;
+  }
+  addressesToCome.value = false;
+  f.accounts = true;
+  f.accountsByInvitation = false;
+  void commit('accounts');
+}
 
 /** Saves one after another, each asking what is left to save as its turn comes. */
 let queued: Promise<void> = Promise.resolve();
@@ -641,12 +669,13 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                   <option value="none">{{ T.accountsWhoChoices.none }}</option>
                   <option value="invited" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.invited }}</option>
                   <option value="addresses" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.addresses }}</option>
+                  <option value="anyone" :disabled="accountsNeedMail">{{ T.accountsWhoChoices.anyone }}</option>
                 </select>
               </label>
               <p v-if="owner && accountsNeedMail && !fixed('accounts')" class="muted components-note" data-testid="your-server-accounts-need-mail">{{ T.accountsNeedMail }}</p>
-              <label v-if="form.accounts" class="field">
+              <label v-if="accountsWho === 'addresses'" class="field">
                 <span>{{ T.accountDomains }}</span>
-                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="commit('accounts')">
+                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains" @change="addressesChanged">
               </label>
               <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}<HelpTip :text="T.noRecoveryKeyAbout" :about="T.noRecoveryKey" /></p>
             </template>

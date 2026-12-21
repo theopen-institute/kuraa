@@ -593,7 +593,7 @@ export const identityStrings = {
     accounts: 'Accounts',
     /** Who can make an account (0952), as User Login's who can use it from a browser. */
     accountsWho: 'Who can make an account',
-    accountsWhoChoices: { none: 'No one', invited: 'People the owner invites', addresses: 'Anyone at an allowed address' },
+    accountsWhoChoices: { none: 'No one', invited: 'People the owner invites', addresses: 'Anyone at an allowed address', anyone: 'Anyone' },
     accountsNeedMail: 'Set up Mail below first.',
     accountsFixed: 'Accounts are set on the server’s command line (--accounts).',
     keepWorkspaces: 'Keep their workspaces on this server',
@@ -603,7 +603,7 @@ export const identityStrings = {
     accountDomains: 'Allowed addresses',
     /** The mail its accounts are sent by, a card of its own beneath Accounts (0722). */
     mail: 'Mail',
-    accountDomainsPlaceholder: 'Any (or example.org, example.com)',
+    accountDomainsPlaceholder: 'example.org, example.com',
     mailFrom: 'Send mail from',
     mailFromPlaceholder: 'Kuraa <kuraa@example.org>',
     smtpHost: 'Mail server',

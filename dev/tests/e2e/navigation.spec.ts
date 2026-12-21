@@ -164,7 +164,8 @@ test('the sidebar put away (0168, 0565): by its keys or the button at its foot\'
   await show.click();
   await expect.poll(width).toBeGreaterThan(200);
   await expect(tree).toBeVisible();
-  await expect(show).toHaveCount(0);
+  // Hidden, not taken out, while the sidebar is drawn (0994).
+  await expect(show).toBeHidden();
 
   // ⌘\ (Ctrl+\) from the page: put away, the cursor still in the page.
   await page.getByTestId('editor').locator('p', { hasText: 'The light' }).click();
@@ -410,7 +411,7 @@ test('the sidebar\'s edge (0186): dragged wider or narrower, within bounds, by t
   expect(await page.evaluate(() => localStorage.getItem('kuraa:navigation-width'))).toBeNull();
 });
 
-test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the lower left, closed by a file opened from it, the page dimmed behind it, Escape, its own button; a dialog (Export) over it, left as it was; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
+test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at first; opened by the button at the page\'s top left (0994), closed by a file opened from it, the page dimmed behind it, Escape, its own button; a dialog (Export) over it, left as it was; the choice on a computer left as it was; History a sheet, not hidden', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `drawer-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: Pocket ${id}\n---\n\nSmall screens too.\n` }) })).status).toBe(201);
@@ -425,13 +426,14 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   const scrim = page.getByTestId('nav-scrim');
   const centreWidth = () => page.locator('.pane-centre').evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
-  // Closed at first, the page the window's whole width; the button at the lower left, large enough for a finger.
+  // Closed at first, the page the window's whole width; the button at the page's top left (0994), large enough for a finger.
   await expect(show).toBeVisible();
   await expect(tree).toBeHidden();
   expect(await centreWidth()).toBe(390);
   const button = (await show.boundingBox())!;
   expect(button.width).toBeGreaterThanOrEqual(44);
-  expect(button.y + button.height).toBeGreaterThan(780);
+  expect(button.x).toBeLessThan(40);
+  expect(button.y).toBeLessThan(80);
 
   // Opened: over the page (which keeps its width), the page dimmed; a file opened from it closes it.
   await show.click();
@@ -496,5 +498,5 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(tree).toBeVisible();
   await expect(page.getByTestId('nav-divider')).toBeVisible();
-  await expect(show).toHaveCount(0);
+  await expect(show).toBeHidden();
 });

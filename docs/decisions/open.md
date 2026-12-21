@@ -9,11 +9,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 317 not decided and 468 left for later, in 374 records.
+316 not decided and 469 left for later, in 373 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
 - [The window](#the-window): 145
+- [Reading and research](#reading-and-research): 112
+- [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 115
@@ -547,12 +550,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether the field the date came from should be taken away once copied (it is left; it is the import's).
 - Whether other kinds want a date of their own (a reading response's when read).
-
-### [0603](0603-khaani-shown-at-once.md) Khaani shown at once
-
-*Not decided* ([Not decided](0603-khaani-shown-at-once.md#not-decided)):
-
-- What each commit changed is not kept between runs of the host: the first reading, in the background, is redone each time the app starts (2.6 s above).
 
 ### [0604](0604-observations-by-day-and-a-field-memo-copied.md) Observations by day, and a field memo begun as a copy
 

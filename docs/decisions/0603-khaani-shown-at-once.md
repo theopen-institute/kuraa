@@ -61,3 +61,4 @@ save says something changed, and those said while a reply is on its way are aske
 
 - What each commit changed is not kept between runs of the host: the first reading, in the background, is redone each
   time the app starts (2.6 s above). Kept on the device, as Khaani's word counts are (`wordlog.ts`), it need not be.
+  *Done in [0991](0991-what-each-commit-changed-kept-between-starts.md).*

@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-317 not decided and 469 left for later, in 374 records.
+317 not decided and 468 left for later, in 374 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 146
+- [The window](#the-window): 145
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 115
@@ -789,7 +789,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0178-panes-and-tabs.md#not-yet)):
 
-- Keys to close a tab and to move between panes and tabs: a browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs.
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.

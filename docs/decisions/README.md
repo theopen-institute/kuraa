@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 66 records
-- [The window](#the-window): 192 records, 4 replaced
+- [The window](#the-window): 193 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 149 records, 3 replaced
@@ -304,7 +304,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0169](0169-settings-say-whose-and-where.md) | Settings say whose they are and where they are kept, plainly | done; changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0230](0230-workspace-settings-tidied.md), [0772](0772-your-identity-says-where-it-is-kept.md) |
 | [0175](0175-sort-in-a-sets-toolbar.md) | Sort in a set's toolbar | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
 | [0176](0176-the-sidebars-strip-of-views.md) | The sidebar's strip of views | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
-| [0178](0178-panes-and-tabs.md) | Panes and tabs | done; changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) |
+| [0178](0178-panes-and-tabs.md) | Panes and tabs | done; changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md), [0992](0992-keys-for-the-tabs-and-the-panes.md) |
 | [0180](0180-the-sidebar-put-away-to-its-strip.md) | The sidebar put away to its strip | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0183](0183-settings-opened-at-a-place.md) | Settings opened at a place | done |
 | [0184](0184-tabs-only-when-there-are-several.md) | Tabs only when there are several | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
@@ -459,6 +459,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) | The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed | done; changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) |
 | [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
+| [0992](0992-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 
 ## Rendering, export and publishing
 

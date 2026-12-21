@@ -4,7 +4,7 @@
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
 import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, NavigationView, ShellMenus, ShellSearch, Surface } from '@kuraa-writer/page-kit';
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
-import { APP_KEYS, RESERVED_KEYS, WORKSPACE_NUMBERS } from './keys.js';
+import { APP_KEYS, RESERVED_KEYS, tabNumberSpec, WORKSPACE_NUMBERS } from './keys.js';
 import { surfaceCommand } from './surfaces.js';
 
 /** A command as the core holds it: whose it is, and how it is done. */
@@ -85,6 +85,8 @@ export function takenKeys(editors: Record<string, FormatEditor>, editorKeys: (ke
     ...browser.map((keys) => ({ keys, by: 'the browser' })),
     // The workspaces' keys (0394), in an app and in a browser on a Mac: kept for them, whether there are that many workspaces or not (0532).
     ...WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((keys) => ({ keys, by: `the app (workspace ${n})` }))),
+    // A tab's by its place (0992): ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; both kept, as a component's keys are the same on each.
+    ...WORKSPACE_NUMBERS.flatMap((n) => [tabNumberSpec(n, true), tabNumberSpec(n, false)].map((keys) => ({ keys, by: `the app (tab ${n})` }))),
     ...Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map(editorKeys).filter(Boolean).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` })))),
   ];
 }

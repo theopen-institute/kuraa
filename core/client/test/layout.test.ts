@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, swap, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, paneAfter, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, stepTab, swap, tabAt, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -731,5 +731,54 @@ describe('peeks over the panes (0490)', () => {
     const back = showPlace(l, { group: from, tab: shown(l, from).id, target: file('a.md') });
     expect(back.peek).toBeUndefined();
     expect(back.active).toBe(from);
+  });
+});
+
+describe('the tabs and the panes by their keys (0992)', () => {
+  const tabs = () => ['b.md', 'c.md', 'd.md'].reduce((l, p) => open(l, file(p), { tab: true }), single(file('a.md')));
+
+  it('the next or the previous tab of a pane, round from the last to the first, its way back kept', () => {
+    let l = tabs();
+    expect(paths(l)).toEqual(['a.md', 'b.md', 'c.md', 'd.md']);
+    l = activate(l, l.active, l.groups[l.active]!.tabs[0]!.id);
+    l = stepTab(l, l.active, 1);
+    expect(shownPath(l)).toBe('b.md');
+    l = stepTab(l, l.active, -1);
+    l = stepTab(l, l.active, -1);
+    expect(shownPath(l)).toBe('d.md');
+    l = stepTab(l, l.active, 1);
+    expect(shownPath(l)).toBe('a.md');
+    // One tab: nothing to step to.
+    const one = single(file('a.md'));
+    expect(stepTab(one, one.active, 1)).toBe(one);
+  });
+
+  it('a tab by its place, 9 its last; none past its last', () => {
+    let l = tabs();
+    l = tabAt(l, l.active, 1);
+    expect(shownPath(l)).toBe('a.md');
+    l = tabAt(l, l.active, 3);
+    expect(shownPath(l)).toBe('c.md');
+    l = tabAt(l, l.active, 9);
+    expect(shownPath(l)).toBe('d.md');
+    expect(tabAt(l, l.active, 5)).toBe(l);
+  });
+
+  it('the next or the previous pane in reading order, round; from a peek, the one under it; none with one pane', () => {
+    let l = single(file('a.md'));
+    expect(paneAfter(l, 1)).toBeNull();
+    const a = l.active;
+    l = beside(l, file('b.md'));
+    const b = l.active;
+    l = split(l, b, 'down', file('c.md'));
+    const [, , c] = groupOrder(l);
+    expect(groupOrder(l)).toEqual([a, b, c]);
+    l = activate(l, b);
+    expect(paneAfter(l, 1)).toBe(c);
+    expect(paneAfter(l, -1)).toBe(a);
+    l = activate(l, c!);
+    expect(paneAfter(l, 1)).toBe(a);
+    l = peek(activate(l, a), file('d.md'), 'side');
+    expect(paneAfter(l, 1)).toBe(b);
   });
 });

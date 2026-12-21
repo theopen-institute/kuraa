@@ -5,7 +5,7 @@
 // its slot (0526), and the sheet changes them.
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { normalKeys, type KeySlot, type SheetItem } from './commands.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, type AppKeyName } from './keys.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, TAB_KEYS, tabNumberSpec, WORKSPACE_NUMBERS, type AppKeyName } from './keys.js';
 import { APP_SLOTS, changeable, CORE_KEYLESS, editorSlot } from './shortcuts.js';
 import { S } from './strings.js';
 
@@ -29,6 +29,8 @@ export interface SheetOptions {
   editorKeys?: (keys: string) => string;
   /** One of the app's commands without keys at first (0526), as you gave it keys ('' for none). */
   coreKeys?: (id: string) => string;
+  /** Whether the tabs and the panes have keys (0992): in the app, not in a browser, which keeps them for its own tabs. */
+  tabKeys?: boolean;
 }
 
 /** A line for one of the app's keys you may change (0526): its keys now, and its slot. */
@@ -44,7 +46,7 @@ function keylessLine(id: (typeof CORE_KEYLESS)[number], does: string, coreKeys: 
 }
 
 /** The client's own keys, by group, with the app's commands you may give keys to (0526). */
-export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: string) => string = () => ''): HelpGroup[] {
+export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: string) => string = () => '', tabKeys = false): HelpGroup[] {
   const h = S.help;
   const c = S.commands;
   const group = (title: string, items: Omit<SheetItem, 'group'>[]): HelpGroup => ({
@@ -64,6 +66,16 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
       keylessLine('core:split-window-down', c.splitWindowDown, coreKeys),
       keylessLine('core:close-pane', c.closePane, coreKeys),
       keylessLine('core:close-tab', c.closeTab, coreKeys),
+      // Among the tabs and the panes (0992), in the app alone: a browser keeps these keys for its own tabs.
+      ...(tabKeys
+        ? [
+            { does: c.nextTab, keys: [TAB_KEYS.nextTab] },
+            { does: c.previousTab, keys: [TAB_KEYS.previousTab] },
+            { does: h.tabAt, keys: WORKSPACE_NUMBERS.map((n) => tabNumberSpec(n)), note: h.tabAtNote },
+            { does: c.nextPane, keys: [TAB_KEYS.nextPane] },
+            { does: c.previousPane, keys: [TAB_KEYS.previousPane] },
+          ]
+        : []),
       keylessLine('core:add-workspace', c.addWorkspace, coreKeys),
       // The first nine workspaces, each by its key (0532): its place in the order arranged in Settings › You.
       ...workspaces.map((w) => ({ does: h.openWorkspace(w.name), keys: [w.keys], note: h.workspaceNote })),
@@ -103,7 +115,7 @@ function editorLine(item: HelpItem, editorKeys: (keys: string) => string): Sheet
  */
 export function helpSheet(modules: Record<string, FormatEditor>, o: SheetOptions = {}): HelpGroup[] {
   const groups = new Map<string, HelpGroup>();
-  const app = clientHelp(o.workspaces, o.coreKeys);
+  const app = clientHelp(o.workspaces, o.coreKeys, o.tabKeys);
   const appTitles = new Set(app.map((g) => g.title));
   // A line once, by what it is and its keys at first.
   const key = (i: SheetItem) => `${i.group}|${i.type ?? ''}|${(i.slots?.map((s) => s.initial) ?? i.keys ?? []).join(' ')}|${i.does}`;

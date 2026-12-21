@@ -6,7 +6,7 @@ import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
 import { ApiError } from '../src/api.js';
 import { explain } from '../src/errors.js';
 import { count, plural, S } from '../src/strings.js';
-import { backspaceGoesBack, keyLabel, keyMatches } from '../src/keys.js';
+import { backspaceGoesBack, keyLabel, keyMatches, tabKeyOf } from '../src/keys.js';
 import { helpMatches, helpSheet } from '../src/help.js';
 
 describe('errors in plain words', () => {
@@ -116,6 +116,42 @@ describe('keys', () => {
     // Off Windows the physical key decides, as ⌥ changes the character on a Mac.
     expect(keyMatches(e('ø', 'KeyO', false, { metaKey: true, altKey: true }), 'Mod-Alt-o', false)).toBe(true);
     expect(keyMatches(e('ø', 'KeyO', false, both), 'Mod-Alt-o', false)).toBe(true);
+  });
+});
+
+describe('the tabs’ and the panes’ keys (0992)', () => {
+  const e = (key: string, code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) =>
+    ({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
+
+  it('⌃Tab and ⌃⇧Tab the next and the previous tab, ⌃` and ⌃⇧` the next and the previous pane, on every system', () => {
+    for (const mac of [true, false]) {
+      expect(tabKeyOf(e('Tab', 'Tab', { ctrlKey: true }), mac)).toEqual({ tab: 1 });
+      expect(tabKeyOf(e('Tab', 'Tab', { ctrlKey: true, shiftKey: true }), mac)).toEqual({ tab: -1 });
+      expect(tabKeyOf(e('`', 'Backquote', { ctrlKey: true }), mac)).toEqual({ pane: 1 });
+      // ⇧` types ~: the key, by its place.
+      expect(tabKeyOf(e('~', 'Backquote', { ctrlKey: true, shiftKey: true }), mac)).toEqual({ pane: -1 });
+      // Tab alone is typing's, and ⌘ never one of these.
+      expect(tabKeyOf(e('Tab', 'Tab'), mac)).toBeNull();
+      expect(tabKeyOf(e('Tab', 'Tab', { ctrlKey: true, metaKey: true }), mac)).toBeNull();
+    }
+    expect(keyLabel('Ctrl-Shift-Tab', true)).toBe('⌃⇧⇥');
+    expect(keyLabel('Ctrl-`', false)).toBe('Ctrl+`');
+  });
+
+  it('a tab by its place: ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; ⌘1–⌘9 (Ctrl+1–9) the workspaces’', () => {
+    expect(tabKeyOf(e('3', 'Digit3', { ctrlKey: true }), true)).toEqual({ at: 3 });
+    expect(tabKeyOf(e('9', 'Digit9', { ctrlKey: true }), true)).toEqual({ at: 9 });
+    expect(tabKeyOf(e('3', 'Digit3', { metaKey: true }), true)).toBeNull();
+    expect(tabKeyOf(e('3', 'Digit3', { altKey: true }), false)).toEqual({ at: 3 });
+    expect(tabKeyOf(e('3', 'Digit3', { ctrlKey: true }), false)).toBeNull();
+    // ⌃⌥ is AltGr on Windows, ⌥⌘1–3 the headings'.
+    expect(tabKeyOf(e('3', 'Digit3', { ctrlKey: true, altKey: true }), false)).toBeNull();
+  });
+
+  it('on the sheet in the app alone, where a browser keeps them for its own tabs', () => {
+    const keys = (tabKeys: boolean) => helpSheet({}, { tabKeys }).flatMap((g) => g.items.flatMap((i) => i.keys ?? []));
+    expect(keys(true)).toEqual(expect.arrayContaining(['Ctrl-Tab', 'Ctrl-Shift-Tab', 'Ctrl-`', 'Ctrl-Shift-`']));
+    expect(keys(false)).not.toContain('Ctrl-Tab');
   });
 });
 

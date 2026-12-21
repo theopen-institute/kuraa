@@ -122,6 +122,13 @@ describe('credentials on all your computers (0206)', () => {
     expect(readSealed(changeSealed(text, { sealed: { 'features.test-voices/refs': null } }, 2000))).toMatchObject({ sealed: {}, out: ['features.test-voices/refs'] });
   });
 
+  it('keeps a credential of a component from elsewhere (acme.words), as its feature’s id is its publisher’s, a dot, and its own (b03, 1000 K2)', () => {
+    const text = changeSealed('', { sealed: { 'features.acme.words/key': 'v1.x.y.z' }, travel: { 'features.acme.words/key': false } }, 1000);
+    expect(readSealed(text)).toEqual({ sealed: { 'features.acme.words/key': 'v1.x.y.z' }, travel: { 'features.acme.words/key': false }, out: [] });
+    // Never more than one dot in the feature's id, as a feature's id has (FEATURE_ID).
+    expect(readSealed(changeSealed('', { sealed: { 'features.acme.words.more/key': 'v1.x.y.z', 'features..words/key': 'v1.x.y.z' } }, 1000)).sealed).toEqual({});
+  });
+
   it('is shared from one computer as it is given, taken by another of yours once it has the key, and follows it', async () => {
     // Computer A: a key given, as the routes keep it: on all your computers unless you say otherwise (0440).
     on(a);

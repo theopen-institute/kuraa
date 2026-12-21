@@ -13,15 +13,21 @@
     "category": "system",
     "onByDefault": true,
     "host": "./src/index.ts",
-    "runtimes": ["node"],
+    "runtimes": [
+      "node"
+    ],
     "brings": {
-      "features": ["server-reports"]
+      "features": [
+        "server-reports"
+      ]
     },
     "requires": {
       "kuraa.server": "1.0",
       "server.web": "1.1"
     },
-    "may": ["server.web"],
+    "may": [
+      "server.web"
+    ],
     "options": {
       "type": "object",
       "properties": {
@@ -43,5 +49,8 @@
     "@kuraa-writer/host-kit": "workspace:*",
     "@noble/post-quantum": "0.8.0",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

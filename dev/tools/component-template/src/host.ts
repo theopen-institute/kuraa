@@ -11,3 +11,22 @@ export default defineHost({
     routes: [route(HELLO, () => ({ hello: 'from the host' }))],
   }),
 });
+
+// A server's feature ("scope": "server" in the manifest, 1001) has no part for a workspace: its part is made once as
+// the server starts, from what the server gives it (its folder, its options as whoever runs it set them, its clocks, the
+// network), with routes anyone may ask (under /c/<id>/ on the server) and requests asked over the paired channel, each
+// point in its manifest's "requires" and "may" ("server.web", "server.requests"). As:
+//
+// import { defineHost, serverRequest, serverRoute } from '@kuraa-writer/host-kit';
+//
+// export default defineHost({
+//   id: 'example.hello',
+//   server: (ctx) => ({
+//     routes: [
+//       serverRoute(HELLO, { why: 'Says hello to whoever asks; no cookie read', pace: 'page' }, () => ({
+//         hello: `from ${String(ctx.options().name ?? 'the server')}`,
+//       })),
+//     ],
+//     requests: [serverRequest({ kind: 'count', who: 'owner', answer: () => ({ count: 1 }) })],
+//   }),
+// });

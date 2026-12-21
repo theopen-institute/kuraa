@@ -6,7 +6,7 @@ changes: [0238, 0836]
 # 0921 · A network sim: devices on networks of their own, joining
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0995](0995-a-joins-wait-and-its-report.md).
+> Changed by [0996](0996-a-joins-wait-and-its-report.md).
 <!-- /made -->
 
 > Changes [0238](0238-tests-for-real-questions.md): a kind of test of its own, heavier than the integration project,
@@ -89,7 +89,7 @@ public DHT, a router of another kind, a phone's app sent to the background, a wo
   happens. *Mended, below.*
 - **Joining through the server alone takes 6.4 s every time**, on a network without UDP and with the owner's computer
   off: steady to a tenth of a second, so a wait in the join before it turns to the server, not the network. *Not
-  in the join: the node that joined, let go of as the workspace opened, waited for the DHT to give up (0995). Mended.*
+  in the join: the node that joined, let go of as the workspace opened, waited for the DHT to give up (0996). Mended.*
 - **A large workspace comes from the owner's computer, not the server**, when the server holds it sealed: 30 MB through
   the relay on a 2 Mbit/s line took 280 s, against 120 s on the wire. The first copy is as fast as the owner's upload
   and the relay, however good the server's line.
@@ -129,7 +129,7 @@ holds the message to it: two hotspots, and the owner's computer off with no serv
 ## Later
 
 - Why a join through the server alone waits 6.4 s before it turns to it, and whether it need. *Done in
-  [0995](0995-a-joins-wait-and-its-report.md).*
+  [0996](0996-a-joins-wait-and-its-report.md).*
 - Scenarios for what the sim does not have yet: a router that maps endpoint-dependently but keeps the port (some
   carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.

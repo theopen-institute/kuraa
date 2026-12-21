@@ -125,7 +125,7 @@ export class NodeTransport {
       if (!swarm) return;
       // Quitting, the notices on the DHT are left to expire (0774); `force` leaves the shared DHT node alone (dht.ts).
       if (this.ctx.quitting()) return void (await swarm.destroy({ force: true }));
-      // Its server closed beside its topics let go of, not after them (0995): a topic it announces waits for the server
+      // Its server closed beside its topics let go of, not after them (0996): a topic it announces waits for the server
       // to listen, which waits for the DHT to answer, and where the DHT cannot be reached (a network letting no UDP out)
       // that is some 6 s on, a join through a server alone waiting as long to open. Closing the server ends that wait.
       await Promise.all([swarm.server.close(), swarm.clear()]);

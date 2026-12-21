@@ -3,7 +3,7 @@ status: in progress
 area: sync
 changes: [0921]
 ---
-# 0995 · A join through a server alone opens at once, and a join says what it tried
+# 0996 · A join through a server alone opens at once, and a join says what it tried
 
 Settles two of [0921](0921-a-network-sim.md)'s Later items: why a join through the server alone took 6.4 s, and a
 *join report*.

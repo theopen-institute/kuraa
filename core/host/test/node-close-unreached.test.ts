@@ -1,4 +1,4 @@
-// A device closed on a network where the DHT cannot be reached (0995): closed at once, not once the DHT gives up on its
+// A device closed on a network where the DHT cannot be reached (0996): closed at once, not once the DHT gives up on its
 // first answers, some 6 s on. Found by the network sim: a join through a server alone, on a network letting no UDP out,
 // opened 6.4 s after it began, every time, the node that joined being let go of before its folder took its name.
 import { afterEach, describe, expect, it } from 'vitest';

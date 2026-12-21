@@ -373,8 +373,11 @@ describe('host', () => {
     expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(saved);
     expect(git(dir, 'rev-parse', 'HEAD^{tree}').trim()).toBe(git(dir, 'rev-parse', `${saved}^{tree}`).trim());
     // And in the document's history, by its name, above the save it names, though it changed nothing there.
-    const named = ((await (await api('/api/history?path=notes.md')).json()) as { commits: { hash: string; kind: string; subject: string }[] }).commits;
+    const named = ((await (await api('/api/history?path=notes.md')).json()) as { commits: { hash: string; kind: string; subject: string; parts?: string[] }[] }).commits;
     expect(named.slice(0, 2).map((c) => [c.subject, c.kind])).toEqual([['After the save', 'commit'], [expect.stringContaining('Edit'), 'autosave']]);
+    // The parts a save changed, a field the core gives (1000 K10); none for a version named.
+    expect(named[1]!.parts).toEqual(expect.any(Array));
+    expect(named[0]).not.toHaveProperty('parts');
     expect(named[0]!.hash).toBe(again.commit);
     expect(named.filter((c) => c.subject === 'Draft for review')).toHaveLength(1);
   });

@@ -2713,6 +2713,13 @@ interface DocumentVersion {
      * Notes: Methods, Results (Ada)").
      */
     subject: string;
+    /**
+     * The parts of the document a save the host made on its own changed (`kind` `autosave`), by their headings, in order:
+     * as its message says them, read by the core, which wrote it (1000 K10); none said beyond the first few. Absent for
+     * any other kind.
+     * @since kuraa.documents 1.1
+     */
+    parts?: string[];
 }
 
 /** `kuraa.publications` 1.x, a service point of the core's, always given: a document's pages published (0268, 0328). @since kuraa.publications 1.0 */
@@ -2994,7 +3001,7 @@ declare const POINTS: Readonly<{
     readonly 'shell.open-link': "1.0";
     readonly 'shell.folder-text': "1.0";
     readonly 'shell.theme-editor': "1.3";
-    readonly 'kuraa.documents': "1.0";
+    readonly 'kuraa.documents': "1.1";
     readonly 'kuraa.renders': "1.1";
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.2";

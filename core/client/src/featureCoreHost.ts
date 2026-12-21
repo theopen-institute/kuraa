@@ -87,6 +87,7 @@ export function useCoreHost(o: CoreHostShell) {
       },
       history: async (p) => (await api.value.history(p)).map((c) => ({
         id: c.hash, date: c.date, author: { name: c.author, email: c.email }, coAuthors: c.coAuthors, path: c.path, kind: c.kind, subject: c.subject,
+        ...(c.parts ? { parts: c.parts } : {}),
       })),
       saveVersion: async (p, name) => {
         // No commit made (git busy, the device leading the document not answering): said, never "Saved" (0922).

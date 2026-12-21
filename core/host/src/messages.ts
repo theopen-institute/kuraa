@@ -69,6 +69,16 @@ export function changedParts(type: DocumentType, before: string, after: string):
   return parts;
 }
 
+/**
+ * The parts an edit's subject names (`describeEdit`'s: "Edit Notes: Methods, Results (Ada)"), in order: what a page is
+ * given as a field (1000 K10), so that no component reads the host's words by pattern. Those beyond MAX_PARTS are not
+ * named ("and 2 more"); what only features keep beside it ("; Comments") is not a part.
+ */
+export function partsSaid(subject: string): string[] {
+  const m = /^(?:Edit|Create) .*?: (.*?)(?: and \d+ more)?(?:; [^(]*)?(?: \([^)]*\))?$/.exec(subject);
+  return (m?.[1]?.split(', ') ?? []).filter(Boolean);
+}
+
 /** A commit message for an edit to one file. */
 export function describeEdit(type: DocumentType | undefined, path: string, before: string | null, after: string, people: string[], beside: string[] = []): string {
   const file = path.slice(path.lastIndexOf('/') + 1);

@@ -13,8 +13,10 @@ describe('groupHistory', () => {
     expect(groupHistory(commits).map((e) => (e.kind === 'session' ? e.versions.map((x) => x.id).join('') : e.version.id))).toEqual(['ab', 'v', 'd', 'e', 'm']);
   });
 
-  it('reads the parts a session changed from its messages, oldest first', () => {
-    expect(partsOf([c('a', 2, 'autosave', 'Edit Notes: Results, Methods (Ada, Bo)'), c('b', 1, 'autosave', 'Edit Notes: Methods and 2 more')])).toEqual(['Methods', 'Results']);
+  it('reads the parts a session changed as the core gives them, oldest first, never its messages (1000 K10)', () => {
+    const saved = (id: string, hour: number, parts: string[]) => ({ ...c(id, hour, 'autosave', 'Saved: words no pattern reads'), parts });
+    expect(partsOf([saved('a', 2, ['Results', 'Methods']), saved('b', 1, ['Methods'])])).toEqual(['Methods', 'Results']);
+    expect(partsOf([c('a', 2, 'autosave', 'Edit Notes: Results, Methods (Ada, Bo)')])).toEqual([]);
   });
 });
 

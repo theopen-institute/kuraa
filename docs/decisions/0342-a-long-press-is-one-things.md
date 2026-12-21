@@ -55,6 +55,16 @@ that moves up or down first is a scroll, and left to the page. Touch events, not
 apart from a scroll, the page is kept from scrolling under it, which a pointer's events cannot do (they are cancelled
 as the page begins to scroll).
 
+Mended (2026-12-21, from a review of where swipes work on a phone): a swipe given up leaves the drawer as it was
+before it. A second finger put down partway used to leave it stopped where it was drawn, and drawn there still once
+closed, until the next swipe; and a touch the system took (its own gesture from the edge, a call) was settled as a
+finger let go there, so the drawer could open on its own. Nor is the drawer drawn out from a component's window at the
+page's foot (a sheet, [0679](0679-a-phones-frictions.md)), which is over it, as since 0992 from a dialog.
+Once a finger's move is the drawer's swipe, its moves and its lift go no further than the drawer: an EPUB's book
+([0460](0460-epubs-a-format-shown-as-it-is.md)) follows a finger's moves of its own, and would turn back a page under
+the drawer being drawn. Over a book the drawer is drawn out from the window's first 12 px only: the chapter's frame
+begins there, and a touch in a frame is the frame's document's, which the page does not hear.
+
 ## The formatting bar in a folder's text
 
 0315's bar was not shown in a document embedded in another view ([0148](0148-a-folder-as-one-text.md): a folder's

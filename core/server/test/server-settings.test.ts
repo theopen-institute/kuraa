@@ -106,13 +106,17 @@ describe('server settings (0638)', () => {
     expect(readFileSync(join(data, 'settings.json'), 'utf8')).toContain('seven');
   });
 
-  it('who may use it as a device (0950): anyone in its workspaces till set, kept only where narrower, refused if not one of the three', async () => {
+  it('who may use it as a device (0950): anyone in its workspaces till set, kept only where not the default, refused if not one of the four', async () => {
     const data = tmp('devices-for');
     const s = new ServerSettingsFile({ data, fixed: [], applied: {}, web: true, released: true });
     expect(s.shown().devicesFor).toBe('members');
     expect((await s.change({ devicesFor: 'admins' }, ada)).devicesFor).toBe('admins');
     expect(readServerSettings(data).settings.devicesFor).toBe('admins');
     await expect(s.change({ devicesFor: 'everyone' }, ada)).rejects.toThrow(/Not a change/);
+    // Anyone using Kuraa (0952 amended): kept as it is, and said to be understood, so an app offers it.
+    expect(s.shown().devicesForAnyone).toBe(true);
+    expect((await s.change({ devicesFor: 'anyone' }, ada)).devicesFor).toBe('anyone');
+    expect(readServerSettings(data).settings.devicesFor).toBe('anyone');
     expect((await s.change({ devicesFor: 'members' }, ada)).devicesFor).toBe('members');
     expect(readServerSettings(data).settings).toEqual({});
   });

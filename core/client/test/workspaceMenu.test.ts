@@ -22,7 +22,7 @@ function menu(pressed: string[] = [], o: { canAdd?: boolean } = {}) {
     canAdd: o.canAdd ?? true,
     trouble: {
       a: ['Personal backup: the last sync did not go through (no network). It is tried again by itself.'],
-      b: ['Ada’s phone runs an older Kuraa. Update Kuraa there to sync with it.'],
+      b: ['Ada’s phone runs a newer Kuraa. Update Kuraa here to sync with it.'],
       d: ['never said: it cannot open'],
     },
     level: { b: 'delayed' },
@@ -134,7 +134,7 @@ describe('the workspaces menu', () => {
   it('says what keeps it when pointed at, and what pressing does', () => {
     const items = menu();
     expect(items[0]!.icons![0]!.label).toBe('Personal backup: the last sync did not go through (no network). It is tried again by itself.\nClick to try again and see more.');
-    expect(items[1]!.icons![0]!.label).toBe('Ada’s phone runs an older Kuraa. Update Kuraa there to sync with it.\nClick to open it.');
+    expect(items[1]!.icons![0]!.label).toBe('Ada’s phone runs a newer Kuraa. Update Kuraa here to sync with it.\nClick to open it.');
   });
 
   it('gives the pressed warning its workspace, open or not', () => {

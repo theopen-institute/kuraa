@@ -586,14 +586,17 @@ export const identityStrings = {
     serverDevices: 'User Login',
     /** Who may use it as one of their devices (0950), from a browser; people with accounts are Accounts'. */
     devicesFor: 'Who can use it from a browser',
-    devicesForChoices: { members: 'Anyone in its workspaces', admins: 'Its owner and admins', none: 'No one' },
+    devicesForChoices: { anyone: 'Anyone using Kuraa', members: 'Anyone in its workspaces', admins: 'Its owner and admins', none: 'No one' },
+    /** Where accounts are on, people with them always can (0950): No one is then only they, and the others say so. */
+    devicesForAccountsOnly: 'Only people with accounts',
+    devicesForAccountsToo: 'People with accounts always can.',
     deviceMemory: 'Memory for each person (MB)',
     deviceMemoryAbout: 'The most memory each signed-in person’s work can take',
     noWeb: 'This server has no web side (--web-domain), so no one signs in from a browser.',
     accounts: 'Accounts',
     /** Who can make an account (0952), as User Login's who can use it from a browser. */
     accountsWho: 'Who can make an account',
-    accountsWhoChoices: { none: 'No one', invited: 'People the owner invites', addresses: 'Anyone at an allowed address' },
+    accountsWhoChoices: { none: 'No one', invited: 'People the owner invites', addresses: 'Anyone at an allowed address', anyone: 'Anyone' },
     accountsNeedMail: 'Set up Mail below first.',
     accountsFixed: 'Accounts are set on the server’s command line (--accounts).',
     keepWorkspaces: 'Keep their workspaces on this server',
@@ -603,7 +606,7 @@ export const identityStrings = {
     accountDomains: 'Allowed addresses',
     /** The mail its accounts are sent by, a card of its own beneath Accounts (0722). */
     mail: 'Mail',
-    accountDomainsPlaceholder: 'Any (or example.org, example.com)',
+    accountDomainsPlaceholder: 'example.org, example.com',
     mailFrom: 'Send mail from',
     mailFromPlaceholder: 'Kuraa <kuraa@example.org>',
     smtpHost: 'Mail server',
@@ -624,15 +627,21 @@ export const identityStrings = {
     changes: 'Changes',
     changed: (who: string, when: string, which: string[]) => `${when}: ${who} changed ${which.join(', ')}`,
     standing: 'How it stands',
-    running: (release: string | null, since: string, service: boolean) =>
-      `${release ? `Kuraa ${release}` : 'From the repository'}, started ${since}${service ? '' : ' by hand'}`,
+    /** How it stands, as facts with names (2026-12-21: one run-on line was hard to read). */
+    version: 'Version',
+    release: (release: string | null) => (release ? `Kuraa ${release}` : 'From the repository'),
+    started: 'Started',
+    startedWhen: (since: string, service: boolean) => `${since}${service ? '' : ', by hand'}`,
+    diskLabel: 'Disk',
     disk: (free: string, total: string) => `${free} free of ${total}`,
     noWorkspaces: 'It has no workspaces.',
+    /** Its workspaces, under their own heading: how many, and the room they take in all. */
+    heldWorkspaces: (n: number, size: string | null) => `${n} workspace${n === 1 ? '' : 's'}${size ? ` · ${size} in all` : ''}`,
     /** What its size counts (0858): more than the files, by design (0073). */
     sizeAbout: 'All the server keeps of it: every version, and encrypted copies for its members’ devices. Often several times the files’ size.',
     /** Its size said as what it is (0900): the server cannot read the files (sealed), so all it keeps, history and all. */
-    workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
-      [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size ? `${size} with its history` : null].filter(Boolean).join(' · '),
+    workspaceLine: (online: number, devices: number, last: string | null) =>
+      [devices ? `${online} of ${devices} device${devices === 1 ? '' : 's'} connected` : 'No devices yet', last ? `last work ${last}` : null].filter(Boolean).join(' · '),
     /** A workspace it holds and is not in (0783): taken out, opening, not opening (why), or waiting to be let in. */
     notIn: (w: { out?: string; opening?: boolean; error?: string }) =>
       w.out ? 'Taken out: its copy goes within the minute' : w.opening ? 'Opening…' : w.error ? `Could not open: ${w.error}` : 'Waiting for a member’s device to let it in',

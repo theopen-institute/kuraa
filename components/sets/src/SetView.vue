@@ -982,7 +982,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(choiceLabel(openChoiceOf(openRoom, set.list.open))) }}</button>
         <!-- Where a new one is made (1002): the field at the top of the list, from where the eye looks for it. -->
-        <button type="button" class="sets-new-button" data-testid="set-new-button" @click="toNewField"><span aria-hidden="true">＋ </span>{{ S.newItemButton }}</button>
+        <button type="button" class="sets-new-button" :aria-label="S.newItemButtonLabel" data-testid="set-new-button" @click="toNewField"><span aria-hidden="true">＋ </span>{{ S.newItemButton }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />

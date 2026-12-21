@@ -58,6 +58,12 @@ export const filesStrings = {
     moveTo: 'Move to…',
     /** On a row chosen with others (0150): all of them moved. */
     moveSeveralTo: (n: number) => `Move ${count(n, 'item', 'items')} to…`,
+    /** On a row chosen with others (0988): all of them deleted. */
+    deleteSeveral: (n: number) => `Delete ${count(n, 'item', 'items')}`,
+    deleteSeveralEllipsis: (n: number) => `Delete ${count(n, 'item', 'items')}…`,
+    /** Asked once, where a folder is among them or they are many (0988). */
+    deleteSeveralAsk: (n: number, files: number) =>
+      `Delete ${count(n, 'item', 'items')}${files > n ? `, ${count(files, 'file', 'files')} in all` : ''}? They are deleted for everyone. You can undo it${undoKeys()}.`,
     inFolder: (name: string) => ` in ${name}`,
     /** A folder arranged by hand (0093): its order forgotten. */
     sortByName: 'Sort by name',
@@ -84,6 +90,9 @@ export const filesStrings = {
     move: (name: string) => `move ${quote(name)}`,
     /** Several chosen together moved at once (0150). */
     moveSeveral: (n: number) => `move ${count(n, 'item', 'items')}`,
+    /** Several chosen together deleted at once (0988): the note, and the step. */
+    deletedSeveral: (n: number) => `Deleted ${count(n, 'item', 'items')}.`,
+    deleteSeveral: (n: number) => `delete ${count(n, 'item', 'items')}`,
     arrange: (folder: string) => (folder ? `arrange ${quote(folder)}` : 'arrange the top level'),
     newFolder: (name: string) => `new folder ${quote(name)}`,
     newFile: (name: string) => `new file ${quote(name)}`,

@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-319 not decided and 470 left for later, in 374 records.
+318 not decided and 469 left for later, in 373 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 148
+- [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 115
@@ -737,7 +737,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0150-files-chosen-together.md#not-yet)):
 
-- Dragging or deleting the rows chosen together (each is done one at a time).
 - The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.
 
@@ -1067,12 +1066,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A row changed from elsewhere (its document's line under the title, the inspector, another person) moves as its values say: only what is changed in the list is held there.
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but not what moved the rows.
-
-### [0542](0542-several-moved-together.md) Several moved together
-
-*Not decided* ([Not decided here](0542-several-moved-together.md#not-decided-here)):
-
-- Dragging several chosen together; deleting them together (0150's Not yet).
 
 ### [0545](0545-a-workspace-deleted.md) A workspace deleted, and a folder put in the Trash
 

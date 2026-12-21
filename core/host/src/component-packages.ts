@@ -7,7 +7,7 @@
 //
 // A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4) or
 // `languages` (language packs, JSON files of messages: 0269), read as data and checked, never run. It is safe to add;
-// one with a `host` or `client` has the host's rights.
+// one with a `host` or `page` has the host's rights.
 //
 // Its `host` module's default export is a feature's host half (defineHost), a format (defineFormat), or a list of
 // them: each what its manifest's `brings` says, and together all it says, or it is not loaded. What runs code is a

@@ -177,7 +177,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+        "pattern": "^([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)\\.([a-z][a-zA-Z0-9-]{0,40})$"
       },
       "additionalProperties": {
         "type": "string",
@@ -194,7 +194,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+        "pattern": "^([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)\\.([a-z][a-zA-Z0-9-]{0,40})$"
       },
       "additionalProperties": {
         "type": "string",
@@ -206,7 +206,7 @@
       "type": "object",
       "propertyNames": {
         "type": "string",
-        "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-zA-Z][a-zA-Z0-9-]*)+$"
+        "pattern": "^([a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?)\\.([a-z][a-zA-Z0-9-]{0,40})$"
       },
       "additionalProperties": {
         "type": "string",

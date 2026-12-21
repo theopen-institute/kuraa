@@ -259,11 +259,14 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   it lacks, not "Needs : off". A carried component run from the catalogue kept at its place in the order.
   `folderText`'s two halves chosen as one. `pnpm compat` on a method's parameters, the manifest's schema and `may`'s
   names. The wiki's and the template's words against the code (`kuraa.backups` for `kuraa.backup-kinds`,
-  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment). *Done in
-  part (r1221-git-sites): the runtime half (a download's id, `log` bounded, the commit's parts a field, `ctx.service` a
-  proxy, the device's services from the catalogue, events and closing, the catalogue's choice over the set, the carried
-  component's place, `folderText`); the checking half (`@since` against its table, one id pattern, `pnpm compat` on
-  parameters, schema and `may`, the wiki's and the template's words) is b25's.*
+  `FORMATS_SERVICE`, `acme-julia`, `brings.devices`, "nothing of it runs", feature-kit's opening comment). *Done
+  (r1221-git-sites, r1221-kit-checks): the runtime half (a download's id, `log` bounded, the commit's parts a field,
+  `ctx.service` a proxy, the device's services from the catalogue, events and closing, the catalogue's choice over the
+  set, the carried component's place, `folderText`) in r1221-git-sites; the checking half in r1221-kit-checks: `pnpm
+  compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
+  contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
+  declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
 
 ## 3. One rule where there are two
 
@@ -430,7 +433,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   major turns every component naming the old one off. A new point each time, said in the wiki, or `provides` naming
   the majors still read. *Settled (owner, 2026-12-21): a component's point never takes a new major; what breaks it is a
   new point, the old one served while its owner cares to. Said in the wiki, and refused by `kuraa-component check` and
-  `pnpm compat` (with K10).*
+  `pnpm compat` (with K10).* *Done (r1221-kit-checks): `pnpm compat` refuses it of Kuraa's own, published or not;
+  `kuraa-component check` against the version published (`--published`, or `pnpm compat`'s record of Kuraa's own).*
 - Where who else is in the document is drawn at a phone's width (C2). Neither place it has is free there: the lower
   right is the formatting bar's (its band at the page's foot) and the keyboard's, and the page's top band holds the
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,

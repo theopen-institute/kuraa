@@ -1584,15 +1584,18 @@ export class Host implements HostPorts, HostServed {
       });
       // Its devices and people as they change, said on the change feed (0622).
       peers.onStatus = () => this.changes?.told('peers');
+      // Its live editing the host's before the node starts (1000 A12): a device let in as it starts is told the rooms
+      // open then (Rooms.connected), and one opened meanwhile was told to none, its session apart from theirs.
+      this.peerRooms = rooms;
       try {
         await peers.start();
       } catch (e) {
+        if (this.peerRooms === rooms) this.peerRooms = null;
         // What its constructor made (its live editing, its node) closed, not left running for a peer layer never kept.
         await peers.close().catch(() => undefined);
         throw e;
       }
       this.peers = peers;
-      this.peerRooms = rooms;
       // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
       // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
       const { node: _given, ...again } = options;
@@ -1622,13 +1625,17 @@ export class Host implements HostPorts, HostServed {
   async fork(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<void> {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
+    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there):
+    // it leaves, which is asked first (1000 A7: the owner may not), before anything is said or done.
+    const { policy, me } = await peers.node.policy();
+    const leaves = !!me && !!policy.role(me) && !(await peers.status()).removed;
+    const why = leaves ? await peers.whyNotLeave() : null;
+    if (why) throw new HttpError(409, why);
     const f = await peers.founding(o);
     const before = await peers.recordsNow();
     // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
     const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
-    const { policy, me } = await peers.node.policy();
-    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there).
-    if (me && policy.role(me) && !(await peers.status()).removed) {
+    if (leaves) {
       await peers.leave();
       // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
       // network is slow: Peers.reachedSince); anyone who has them passes them on after.

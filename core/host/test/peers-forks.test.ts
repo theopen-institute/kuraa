@@ -139,6 +139,22 @@ describe('a workspace founded again (0688, 0689)', () => {
     expect(git(b.host.dir, 'config', 'kuraa.genesis')).toBe(git(dirN, 'config', 'kuraa.genesis'));
   }, 120_000);
 
+  // 1000 A7: the owner's claim said its notice and had the node leaving before the policy refused the owner's leaving,
+  // leaving a notice of a workspace never made on every device, and the node leaving until the host stopped.
+  it('the owner’s own claim, in it, is refused before anything is said or done', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    const genesis = git(a.host.dir, 'config', 'kuraa.genesis');
+    await expect(a.host.fork()).rejects.toThrow('The owner must first give the owner’s role to someone else');
+    expect((await node.identity.records()).some((r) => r.kind === 'founded')).toBe(false);
+    expect((node as unknown as { left: boolean }).left).toBe(false);
+    expect(a.host.peers?.node).toBe(node);
+    expect(git(a.host.dir, 'config', 'kuraa.genesis')).toBe(genesis);
+    // Nor leaving by itself, by the same words.
+    await expect(a.host.peers!.leave()).rejects.toThrow('The owner must first give the owner’s role to someone else');
+    expect((node as unknown as { left: boolean }).left).toBe(false);
+  });
+
   it('an admin invites someone who lost their identity back in their place: whoever joins by the link takes it, the old one out (0738)', async () => {
     const { a, b } = await pair();
     const ada = (await a.host.peers!.node.me())!.id;

@@ -6,8 +6,11 @@ import type { Capability } from './policy.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { checkLink, decodeLink, holderProven, linkProven, type InviteLink } from './invite.js';
-import { SERVER_ONE_PERSON } from './inviting.js';
+import { LET_IN_AGAIN, SERVER_ONE_PERSON } from './inviting.js';
 import type { SigningKey } from '../signer.js';
+
+/** Why a device removed is not let in by a link. */
+const REMOVED = 'this device was removed from the workspace';
 
 /** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
 const LET_IN_MS = 10 * 60_000;
@@ -103,17 +106,18 @@ export class Admission {
   /**
    * Let in, here, a device that is not in and shows an invite link in its hello (0071, 0121, 0654): the link checked
    * (made by a device in, signed, not expired, revoked or used, its grant an admin's in the policy), its holder shown
-   * to be the device on this connection, then the device let in; a link for one person used up, and who was let in
-   * said in the policy. One at a time here (0071): two at once by a link for one person would both pass the check
+   * to be the device on this connection; who was let in said in the policy, a link for one person used up, then the
+   * device let in (1000 A7: not let in where the policy could not say so, told to ask again). One at a time here (0071): two at once by a link for one person would both pass the check
    * before either used it up. Why not, or the link and the name the device is let in as.
    */
   byLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; name: string }> {
     return this.oneAtATime(async () => {
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
+      if ((await this.ctx.identity.removed()).includes(link.key)) return { why: REMOVED };
+      if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       const name = await this.admit(link.key, h.name ?? 'device');
-      if (!name) return { why: 'this device was removed from the workspace' };
-      await this.letInBy(checked.l, h);
+      if (!name) return { why: REMOVED };
       return { l: checked.l, name };
     });
   }
@@ -137,17 +141,30 @@ export class Admission {
       if (h.signer !== undefined && (await this.ctx.identity.letInBy(l.id, h.signer))) return { l, before: true };
       const checked = await this.checkByLink(link, h);
       if ('why' in checked) return checked;
-      await this.letInBy(checked.l, h);
+      if (!(await this.letInBy(checked.l, h))) return { why: LET_IN_AGAIN };
       return { l: checked.l, before: false };
     });
   }
 
-  /** A link for one person used up, and who was let in by it said in the policy (admit): the link checked here, by this device's clock. */
-  private async letInBy(l: InviteLink, h: Hello): Promise<void> {
-    // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
-    if (l.once) await this.ctx.identity.useLink(l.id);
+  /**
+   * Who was let in by a link said in the policy (admit), and then a link for one person used up: the link checked here,
+   * by this device's clock. In that order (1000 A7): a link used up for someone whose admission was never kept let no
+   * one in, for good. Whether it was said; where it could not be, nothing is used up, and the device may ask again.
+   */
+  private async letInBy(l: InviteLink, h: Hello): Promise<boolean> {
     // Let in by it, in the policy (admit): its holder's join counts.
-    if (h.signer !== undefined) await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not say in the policy who was let in: ${e.message}`));
+    if (h.signer !== undefined) {
+      try {
+        await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow());
+      } catch (e) {
+        this.ctx.log(`peers: could not say in the policy who was let in, so not let in: ${(e as Error).message}`);
+        return false;
+      }
+    }
+    // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it. Not
+    // kept, the admission stands all the same: the policy counts one join by a link for one person.
+    if (l.once) await this.ctx.identity.useLink(l.id).catch((e: Error) => this.ctx.log(`peers: could not keep invite link ${l.id} as used: ${e.message}`));
+    return true;
   }
 
   /** The link a device shows checked (byLink), and that the device holds it: why not, or the link. */

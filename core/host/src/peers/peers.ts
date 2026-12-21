@@ -1123,6 +1123,11 @@ export class Peers {
     return this.members.founding(o);
   }
 
+  /** Why this person may not leave the workspace, or null (Members.whyNotLeave): asked before a claim says anything (1000 A7). */
+  whyNotLeave(): Promise<string | null> {
+    return this.members.whyNotLeave();
+  }
+
   /** The claim's notice, said before leaving (0689, 0753). */
   announceFounding(f: Founding): Promise<void> {
     return this.members.announceFounding(f);

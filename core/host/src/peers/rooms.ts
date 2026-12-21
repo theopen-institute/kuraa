@@ -556,7 +556,9 @@ export class Rooms {
    * whether it may lead changes; and whether to meet another session.
    */
   private review(key: string): void {
-    if (this.closed) return;
+    // Nor before the node knows its own key (1000 A12: the host has its rooms as the node starts): no device is
+    // connected until it does, and each that connects is told the rooms open then (connected).
+    if (this.closed || !this.node.key) return;
     // Not open here any more: kept until it is left (left), which says who is next.
     const room = this.host.liveRoom(key);
     if (!room?.session) return;

@@ -12,7 +12,7 @@
 //   somewhere safe and then removed from this computer (recoverySaved): while it
 //   is here, whoever takes the computer takes both, and losing it loses both.
 // - Their signing key on each computer (below): what signs their commits there.
-import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
@@ -151,6 +151,38 @@ function madeMarkFile(person: string): string {
   return join(dirname(person), 'recovery-made.json');
 }
 
+/**
+ * A recovery's last steps, kept before the identity is replaced (1000 A7): whose identity, the recovery key it used (its
+ * public half), and this device's old signing key's revocation by the identity's key now, made beforehand (none where
+ * this device had no signing key of the identity's). Stopped after the replace, the recovery goes on from it when run
+ * again with the same recovery key (recoveryLeft), rather than refused as used; taken away once done.
+ */
+function recoveryLeftFile(person: string): string {
+  return join(dirname(person), 'recovery-left.json');
+}
+
+interface RecoveryLeft {
+  id: string;
+  used: string;
+  revocation: Revoked | null;
+}
+
+/** What a recovery stopped after replacing `p` left to do (recoveryLeftFile): only where `p` is the identity it rotated. */
+async function recoveryLeft(file: string, p: Person | null): Promise<RecoveryLeft | null> {
+  const text = await readIfThere(recoveryLeftFile(file));
+  if (text === null || !p) return null;
+  let v: Partial<RecoveryLeft>;
+  try {
+    v = JSON.parse(text) as Partial<RecoveryLeft>;
+  } catch {
+    // Damaged (written as the computer stopped): nothing to go on from, as before it was kept.
+    return null;
+  }
+  // Stopped before the replace: the identity is as it was, and nothing is left to go on from.
+  if (v.id !== p.id || !isHexKey(v.used) || !p.events.some((e) => e.t === 'rot' && e.key === v.used)) return null;
+  return { id: v.id, used: v.used, revocation: v.revocation && isHexKey(v.revocation.key) ? v.revocation : null };
+}
+
 // eslint-disable-next-line kuraa/read-not-absent -- only a status shown
 const markOf = (f: string) => readFile(f, 'utf8').then((t) => (JSON.parse(t) as { next?: unknown }).next, () => null);
 const lastNext = (p: Person) => p.events[p.events.length - 1]!.next;
@@ -267,6 +299,8 @@ export async function unlocked(p: Person): Promise<Person & { key: SigningKey }>
 async function vouchOwn(p: Person, file: string): Promise<void> {
   if (!identityInHand(p) || identityHome(file) !== 'store') return;
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
+  // Not the signing key a recovery stopped part-way is to revoke (1000 A7): vouched for once it is made anew.
+  if ((await recoveryLeft(file, p))?.revocation?.key === signing) return;
   // As a device, naming its box key (0702: made again where its box key was, damaged), numbered past the one kept (0713).
   const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
@@ -282,6 +316,7 @@ async function nameOwnXwing(p: Person, file: string): Promise<void> {
   if (!identityInHand(p) || identityHome(file) !== 'store') return;
   const signing = await signingKey(signingFile(file));
   const k = signing.publicKey.toString('hex');
+  if ((await recoveryLeft(file, p))?.revocation?.key === k) return;
   const xwing = (await xwingKeys(file)).publicKey.toString('hex');
   const now = await xwingNamedHere(k, xwing, file);
   if (now && now.person === p.id && now.personKey === p.publicKey.toString('hex')) return;
@@ -758,7 +793,9 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
   const now = await readPerson(file);
   const all = [...events, ...heard, ...(now?.id === id ? now.events : [])];
   const pub = key.publicKey.toString('hex');
-  if (all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was already used. Use the one you saved after that.');
+  // Used here by a recovery that stopped part-way (1000 A7): not refused, as it goes on from where it stopped (recoverPerson).
+  const goesOn = (await recoveryLeft(file, now?.id === id ? now : null))?.used === pub;
+  if (!goesOn && all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was already used. Use the one you saved after that.');
   const state = resolve(all, id);
   if (!state) throw new Error(RECOVERY_UNKNOWN);
   const made = keysWhenMade(state.events, pub);
@@ -776,6 +813,12 @@ export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = 
  */
 export async function recoverPerson(line: string, keep: string[], file = personFile(), undo: readonly string[] = [], heard: readonly KeyEvent[] = []): Promise<Person> {
   const { name, key, state, now } = await recoveryJudged(line, heard, file);
+  // Stopped after the identity was replaced (1000 A7), and run again with the same recovery key: gone on with from there.
+  const left = await recoveryLeft(file, now);
+  if (now && left?.used === key.publicKey.toString('hex')) {
+    await recoveryRest(file, now, left, null);
+    return now;
+  }
   // This computer's signing key, where it is this identity's: made anew below (0453, H1), as whoever had the key
   // replaced may have revoked it, and a revocation by that key stands for the keys it vouched for. Not kept as theirs.
   const signing = signingFile(file);
@@ -800,20 +843,38 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   await mkdir(dirname(file), { recursive: true });
   await writePair(nextRecoveryFile(file), nextRecovery, RECOVERY);
   await writePrivate(madeMarkFile(file), JSON.stringify({ next: lastNext(p) }));
+  // What is left once the identity is replaced, kept before it (1000 A7): the old key's revocation, by the identity's key
+  // now, made while it is in hand, so a recovery stopped after the replace goes on from here.
+  const revocation = oldKey ? { key: oldKey, proof: signHex('identity', here, revokeKeyMessage(oldKey)), by: here.publicKey.toString('hex') } : null;
+  const rest: RecoveryLeft = { id: p.id, used: key.publicKey.toString('hex'), revocation };
+  await writePrivate(recoveryLeftFile(file), JSON.stringify(rest));
   await replace(file, p);
+  await recoveryRest(file, p, rest, nextRecovery);
+  return p;
+}
+
+/**
+ * A recovery's steps after the identity is replaced (recoverPerson), or those left of them where it stopped (`next` null:
+ * run again, 1000 A7): the next recovery key in its place, its backup key's X-Wing half named, and this computer's old
+ * signing key revoked and made anew, the new one vouched for. Each step as it finds things, so one done is not done twice.
+ */
+async function recoveryRest(file: string, p: Person, left: RecoveryLeft, next: SecretPair | null): Promise<void> {
   // A recovery key left here by another identity: kept aside (replace). This identity's was the key just used: let go of.
-  await takeNextRecovery(file);
-  // The next recovery key's backup key's X-Wing half named while it is in hand (0806, step 4).
-  await keepBackupXwing(nameBackupXwing(p.id, nextRecovery), file);
-  if (oldKey) {
+  if ((await readIfThere(nextRecoveryFile(file))) !== null) await takeNextRecovery(file);
+  // The next recovery key's backup key's X-Wing half named while it is in hand (0806, step 4); gone on with, by the one
+  // now here, where it is (else Settings › You asks for it, as for an identity made before it was named: backupXwingAsked).
+  if (next) await keepBackupXwing(nameBackupXwing(p.id, next), file);
+  else await nameBackupXwingHere(file).catch(() => false);
+  if (left.revocation) {
     // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
-    await keepRevoked({ key: oldKey, proof: signHex('identity', here, revokeKeyMessage(oldKey)), by: here.publicKey.toString('hex') }, revokedFile(file));
-    await forget(signing);
+    await keepRevoked(left.revocation, revokedFile(file));
+    const signing = signingFile(file);
+    if ((await readIfThere(signing)) !== null && (await signingKey(signing)).publicKey.toString('hex') === left.revocation.key) await forget(signing);
     await signingKey(signing);
     // The new signing key vouched for, as the old one was (write).
     await vouchOwn(p, file);
   }
-  return p;
+  await rm(recoveryLeftFile(file), { force: true });
 }
 
 // A computer approved from another (0170) ---------------------------------------
@@ -1051,7 +1112,7 @@ export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: it
 // (from another device, or with the recovery key) finds them and uses them again, with a new signing key.
 
 /** The files of a person's keys, in their folder; each with any copy of it kept aside (`.replaced-<time>`). */
-const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json'];
+const KEY_FILES = ['person.json', 'recovery.json', 'recovery.next.json', 'recovery-saved.json', 'recovery-made.json', 'recovery-left.json', 'signing.json', 'revoked.json', 'you-seal.key', 'settings-key.json', 'settings-key-anew.json', 'settings-signed.json', 'box.json', 'xwing.json', 'xwing-named.json', 'vouched.json'];
 
 /**
  * This device's signing key revoked by the identity kept at `file` (revokeKey refuses it: it is in use), for each

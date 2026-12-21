@@ -36,6 +36,13 @@ let fetchTurn: Promise<void> = Promise.resolve();
  * any more are refused, not each given a process.
  */
 const MAX_UPLOADS = 4;
+/**
+ * A fetch from a device is stopped once nothing has come on it for this long (1000 A5): never for how long it takes. The
+ * wait counts from the asking too, while the other device makes its pack: a sync's fetch ten minutes, as its whole
+ * limit was (so nothing that came within it is cut now); a join's, which says how far it has come, five as ever (0099).
+ */
+const FETCH_IDLE_MS = 10 * 60_000;
+const JOIN_IDLE_MS = 5 * 60_000;
 /** A fetch closed unanswered is asked again after this (0901): a link replaced has its successor by then. */
 const AGAIN_MS = 3_000;
 
@@ -411,10 +418,8 @@ export class GitTransfer {
   }
 
   /**
-   * One fetch. With `progress` (a whole workspace copied on joining, 0099): git's
-   * progress said as it goes (the last line of it), and stopped only once it has
-   * said nothing for 5 minutes, however long the copy takes; else stopped after
-   * 10 minutes, as a sync's fetch of what is new has always been.
+   * One fetch, stopped only once nothing has come for FETCH_IDLE_MS, however long it takes (1000 A5). With `progress`
+   * (a whole workspace copied on joining, 0099): how far it has come said as it goes.
    */
   private async fetchNow(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {
     if (this.ctx.closing()) return false;
@@ -444,7 +449,10 @@ export class GitTransfer {
       return false;
     }
     this.lowOnSpace = false;
-    const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
+    // Stopped only once nothing has come for a while, however long the pack takes (1000 A5): one stopped is asked whole
+    // again, so a whole limit cut a large pack on a slow link at the same place every time. None is needed: what it may
+    // bring is bounded (maxBytes), and a device that stops sending is stopped by the idle limit.
+    const timing = progress ? { idleMs: JOIN_IDLE_MS, onProgress: progress } : { idleMs: FETCH_IDLE_MS };
     // By Kuraa's packs (packs.ts), from a device let in: every object checked as git checks what it is handed where
     // asked (0136), by Kuraa as it takes the pack (objectCheck.ts).
     const link = await this.ctx.linkTo(remote);
@@ -472,8 +480,12 @@ export class GitTransfer {
       const again = await this.ctx.linkTo(remote);
       if (again?.accepted && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), again.openGit(PACK_SERVICE, PACK_VERSION), packs);
     }
-    // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none.
-    if (r.thinRefused && !this.ctx.closing()) r = await fetchPack(this.ctx.git(), link.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false });
+    // A thin pack naming a version this device let go of (0756): asked again, once, for one that names none; on the link
+    // the device has now (1000 A16), the first perhaps replaced or closed meanwhile; none, not asked, as for a link closed.
+    if (r.thinRefused && !this.ctx.closing()) {
+      const now = await this.ctx.linkTo(remote);
+      r = now?.accepted && !now.closed ? await fetchPack(this.ctx.git(), now.openGit(PACK_SERVICE, PACK_VERSION), { ...packs, thin: false }) : { ok: false, said: 'not connected' };
+    }
     if (!r.ok && !this.ctx.closing()) this.ctx.log(`peers: fetching from ${remote} failed: ${r.said}`);
     // Not kept: not counted as come either (the next fetch counts its own pack).
     if (!r.ok) counted?.drop(id);

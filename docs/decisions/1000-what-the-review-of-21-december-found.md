@@ -69,7 +69,8 @@ copy.
   shares none asked before it (as feature-ui's `useForHost` does: once more after it).
 - **A5. An ordinary sync fetch is stopped at ten minutes and begins again from nothing.** `peers/transfer.ts:446`: the
   idle limit only where `progress` is passed, which a join alone does (`bringing.ts:468` does not); the pack is dropped
-  (`packs.ts:477`) and asked whole within a minute, for ever. The idle limit for every fetch.
+  (`packs.ts:477`) and asked whole within a minute, for ever. The idle limit for every fetch. *Done (r1221-peers-lows): five
+  minutes with nothing come, no whole limit (what a fetch brings is bounded by maxBytes).*
 - **A6. A hello made before a move and sent after it puts a device's heads back.** `hello` and `refs` each carry the
   whole state and no number, the last heard kept (`hearing.ts:207`, `inbox.ts:77`); `gossip.ts:411` reads heads once
   and then awaits for each link. *Plausible*: how often the loop is still sending 200 ms on. A number on what a device
@@ -79,7 +80,9 @@ copy.
   the same shape, the step that cannot be undone coming before the record: **the owner's fork** (`host.ts:1622-1644`
   announces the founding and sets `node.left` before the policy refuses; the route and `kuraa fork` do not refuse an
   owner), and **a recovery stopped after `replace`** (`peers/person.ts:803-815`: the old signing key never revoked, a
-  rerun refused as used, `vouchOwn` vouching for the old key again; *plausible*).
+  rerun refused as used, `vouchOwn` vouching for the old key again; *plausible*). *Done (r1221-irreversible-last):
+  `kuraa fork` left as it is, the old fork of a copy, which says nothing and leaves nothing; a recovery stopped part-way
+  goes on when run again, not by itself at the start.*
 - **A8. A person part's or a format service's `close()` that does not come back holds the host's closing, before its
   rooms are saved.** `person-parts.ts:270-286`, `format-services.ts:111-122`, awaited at `host.ts:1007-1009`; a
   workspace part has ten seconds (`features.ts:1185`). The same turn is held by an `onSettings` that never ends.
@@ -93,7 +96,7 @@ copy.
   guard at `peers/peers.ts:317` cannot hold, as `node.ts:948-950` closes and removes the old link before the new is
   made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
 - **A12. A room opened while the peers start is not said to devices let in already.** `host.peerRooms` is set after
-  `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before.
+  `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
   `listedFiles.ts:39,100-113`: set, never let go of (titles and icons are), and by path alone, so across workspaces. A
   later merge's conflicts are not shown until the file is opened again. Goes with M3.
@@ -107,7 +110,10 @@ copy.
   mode from the caller's side, not the kept one. `peers/transfer.ts:476` retries a thin pack on a link that may be
   closed (`link.ts:1104`'s `!`). `bringing.ts:492-512` and `sealedRefs.ts:747-792` keep the link they began with.
   `downloads.ts:116,245-248`: `fetch()` resolves during a removal. A non-UTF-8 name in a tree is rewritten as U+FFFD
-  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer. *Done in part (r1221-host-rooms): the contributors, `ensureRecord` and a merge's mode; the rest left.*
+  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer.
+  *Done in part (r1221-host-rooms): the contributors, `ensureRecord` and a merge's mode. Done in part (r1221-peers-lows):
+  transfer's thin-pack retry (and a stream asked of a closed link), bringing's and sealedRefs' newest link, downloads'
+  fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.*
 
 ### 1b. Servers, hubs and the shells
 

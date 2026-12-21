@@ -1,7 +1,7 @@
 // Devices fetching from each other by packs of Kuraa's own (0227: peers/packs.ts), and what such a pack brings
 // checked as git checks a fetch (peers/objectCheck.ts). Both ends over a pair of streams, through the git program
 // and, where it is built here, libgit2, each with the other.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
@@ -21,6 +21,8 @@ import { challengesFor, letGoFile, letGoListFor, proofOf, type WholeCopies } fro
 import { Access } from '../src/peers/access.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { Identity } from '../src/peers/identity.js';
+import type { PeerLink } from '../src/peers/link.js';
+import { GitTransfer } from '../src/peers/transfer.js';
 
 const lg = libgit();
 const dirs: string[] = [];
@@ -686,6 +688,60 @@ describe('what a device is served of its refs (0970)', () => {
     expect(git(b, 'for-each-ref', '--format=%(refname)', 'refs/kuraa/fetched/')).toBe(`refs/kuraa/fetched/laptop/code/${'d'.repeat(64)}`);
     expect((await exchange(open(kinds[0]![1], dir), open(kinds[0]![1], b), { hidden, refspecs: [`+refs/spaces/${reads}/heads/*:refs/whole/*`] })).ok).toBe(true);
     expect(git(b, 'rev-parse', 'refs/whole/main')).toBe(main);
+  });
+});
+
+// 1000 A5: a sync's fetch was stopped ten minutes in, however much was still coming, and the pack asked whole again: on a
+// slow link, for ever. Every fetch is stopped only once nothing has come for five minutes, as a join's was.
+describe('a sync\'s fetch from a device (transfer.ts, 1000 A5)', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** A device whose pack comes a piece at a time, a minute between pieces, `pieces` of them; then nothing (`stops`), or its end. */
+  async function slowly(o: { pieces: number; stops?: boolean }) {
+    const from = repo();
+    const tip = commitFile(from, 'notes.md', `${randomBytes(4096).toString('hex')}\n`);
+    const pack = execFileSync('git', ['pack-objects', '--stdout'], { cwd: from, input: `${objectsOf(from, tip).join('\n')}\n` });
+    const to = repo();
+    const [asking, serving] = duplexPair();
+    asking.once('close', () => serving.destroy());
+    const link = { key: 'k'.repeat(64), accepted: true, openGit: () => asking } as unknown as PeerLink;
+    const said: string[] = [];
+    const repository = open(kinds[0]![1], to);
+    const transfer = new GitTransfer({
+      git: () => repository, dir: () => to, log: (m) => void said.push(m), closing: () => false, linkTo: async () => link,
+      spacesSealedOnly: () => false, branchesWithheld: () => false, readsNoSpace: () => true, letGoOfSpaces: () => undefined,
+      can: () => false, myKey: () => 'm'.repeat(64), links: () => new Map(), isOut: () => false, hintsFrom: () => false, hiddenRefs: () => [], webOrigin: () => null,
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    let result: boolean | null = null;
+    const fetched = transfer.fetch('laptop').then((ok) => (result = ok));
+    await new Reader(serving).frame();
+    serving.write(frame({ refs: { 'refs/heads/main': tip }, size: pack.length }));
+    const piece = Math.ceil(pack.length / (o.pieces + 1));
+    for (let i = 0; i < o.pieces; i++) {
+      serving.write(pack.subarray(i * piece, (i + 1) * piece));
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    if (o.stops) await vi.advanceTimersByTimeAsync(5 * 60_000);
+    else serving.end(pack.subarray(o.pieces * piece));
+    // What is left is libgit2's and git's own (real time): waited for with the timers as they are.
+    await vi.waitFor(() => expect(result).not.toBeNull(), { timeout: 20_000 });
+    await fetched;
+    return { result, said, to, tip };
+  }
+
+  it('is not stopped while the pack keeps coming, however long it takes', async () => {
+    const { result, said, to, tip } = await slowly({ pieces: 15 });
+    expect(said).toEqual([]);
+    expect(result).toBe(true);
+    expect(git(to, 'rev-parse', 'refs/remotes/laptop/main')).toBe(tip);
+  });
+
+  it('is stopped once nothing has come for five minutes', async () => {
+    const { result, said, to } = await slowly({ pieces: 2, stops: true });
+    expect(result).toBe(false);
+    expect(said.join('\n')).toContain('nothing came for 300 s');
+    expect(git(to, 'for-each-ref', 'refs/remotes/')).toBe('');
   });
 });
 

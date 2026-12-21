@@ -36,6 +36,8 @@ let fetchTurn: Promise<void> = Promise.resolve();
  * any more are refused, not each given a process.
  */
 const MAX_UPLOADS = 4;
+/** A fetch from a device is stopped once nothing has come on it for this long (1000 A5): never for how long it takes. */
+const FETCH_IDLE_MS = 5 * 60_000;
 /** A fetch closed unanswered is asked again after this (0901): a link replaced has its successor by then. */
 const AGAIN_MS = 3_000;
 
@@ -411,10 +413,8 @@ export class GitTransfer {
   }
 
   /**
-   * One fetch. With `progress` (a whole workspace copied on joining, 0099): git's
-   * progress said as it goes (the last line of it), and stopped only once it has
-   * said nothing for 5 minutes, however long the copy takes; else stopped after
-   * 10 minutes, as a sync's fetch of what is new has always been.
+   * One fetch, stopped only once nothing has come for FETCH_IDLE_MS, however long it takes (1000 A5). With `progress`
+   * (a whole workspace copied on joining, 0099): how far it has come said as it goes.
    */
   private async fetchNow(remote: string, refspecs: string[], progress?: (said: string) => void): Promise<boolean> {
     if (this.ctx.closing()) return false;
@@ -444,7 +444,10 @@ export class GitTransfer {
       return false;
     }
     this.lowOnSpace = false;
-    const timing = progress ? { idleMs: 5 * 60_000, onProgress: progress } : { timeoutMs: 10 * 60_000 };
+    // Stopped only once nothing has come for a while, however long the pack takes (1000 A5): one stopped is asked whole
+    // again, so a whole limit cut a large pack on a slow link at the same place every time. None is needed: what it may
+    // bring is bounded (maxBytes), and a device that stops sending is stopped by the idle limit.
+    const timing = { idleMs: FETCH_IDLE_MS, ...(progress ? { onProgress: progress } : {}) };
     // By Kuraa's packs (packs.ts), from a device let in: every object checked as git checks what it is handed where
     // asked (0136), by Kuraa as it takes the pack (objectCheck.ts).
     const link = await this.ctx.linkTo(remote);

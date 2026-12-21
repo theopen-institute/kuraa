@@ -8,7 +8,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { SHELL_MENUS_2, SHELL_VIEWS, type DocumentMenuContext, type EditorCommand, type FeatureMenuEntry, type FeatureMenuItem, type OpenDocument, type PaletteCommand } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuNote, menuItem, normalKeys, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import { contributedTo, ownTo, type SlotContribution } from './pointsInUse.js';
-import type { ActiveFeature } from './features.js';
+import { prosemirrorHold, READS_VIEW, type ActiveFeature } from './features.js';
 import { SURFACE, type usePanels } from './panels.js';
 import { keyMatches, specOnlyTypes } from './keys.js';
 import type { ContextItem } from './ContextMenu.vue';
@@ -176,7 +176,9 @@ export function useFeatureCommands(o: CommandsShell, from: CommandsFrom) {
       let entries: FeatureMenuEntry[];
       try {
         // Its entries from `shell.menus` (0417 §1), each given the document.
-        const document: DocumentMenuContext = { path, type, source, view: () => doc?.view() ?? null, header: () => doc?.header() ?? null, opened: () => doc };
+        // The editor's view, ProseMirror's, only where its manifest names kuraa.prosemirror (1000 K4).
+        const pm = prosemirrorHold(f.feature.id, () => f.status.points);
+        const document: DocumentMenuContext = { path, type, source, view: pm.held(READS_VIEW, () => doc?.view() ?? null), header: () => doc?.header() ?? null, opened: () => pm.opened(doc) };
         entries = ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
       } catch (e) {
         console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);

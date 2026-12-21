@@ -95,5 +95,8 @@ a switch that gives code more (*Code could then rewrite or delete anything…*):
   list's switch, like the rest). *Answered in the item itself.*
 - The host's other uses of your default (which backups a new workspace is offered, which a backup is copied from)
   read the default alone: they are not of one open workspace. This device's exceptions do not reach the host.
+  *Settled by [1000](1000-what-the-review-of-21-december-found.md) (R7): the host reads your choices as the page does
+  (feature-kit's `onForYou`), with the workspace's exceptions where there is one; this device's are kept by its hub
+  (`personHere`), and reach the host.*
 - Formatting as you type keeps 0486's menu for the whole list; per-format exceptions on a format's page would follow
   the same pattern. *Done in [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md).*

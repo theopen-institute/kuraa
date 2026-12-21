@@ -79,6 +79,10 @@ export const HUB_DEVICE = {
   deviceFeatures: coreRoute({ method: 'GET', path: '/hub/api/device-features', reply: FEATURES }),
   /** One of this device's features switched on or off (0417 §10): kept at once; the choices as they are then. */
   setDeviceFeature: coreRoute({ method: 'PUT', path: '/hub/api/device-features', body: wire<{ id: string; on: boolean }>(), reply: FEATURES }),
+  /** A person's features set otherwise on this device (0657), kept by its hub (1000 R7); 404 where it keeps no settings of its own. */
+  personHere: coreRoute({ method: 'GET', path: '/hub/api/person-here', reply: FEATURES }),
+  /** A person's feature set otherwise on this device, on or off, or (null) as elsewhere: kept at once; the choices as they are then. */
+  setPersonHere: coreRoute({ method: 'PUT', path: '/hub/api/person-here', body: wire<{ id: string; on: boolean | null }>(), reply: FEATURES }),
   /** What this device chose for its slots (0417 §7); 404 where the hub keeps no settings of its own. */
   deviceSlots: coreRoute({ method: 'GET', path: '/hub/api/device-slots', reply: SLOTS }),
   /** What one of this device's slots takes chosen (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */

@@ -489,6 +489,44 @@ declare function slotChoicesOf(v: unknown, slot: (name: string) => boolean): Slo
  */
 declare function chosenOf<T>(candidates: readonly T[], chosen: string | undefined, id: (c: T) => string): T | undefined;
 
+/** What is switched for you, as the page and the host read it: each a feature's id (as `switchedAs` says it) and on or off. */
+interface PersonChoices {
+    /** Your default, everywhere (0657): the switch in Settings › Components' list. */
+    person: Readonly<Record<string, boolean>>;
+    /** Set otherwise for the open workspace (0657), over your default; none where no workspace is open. */
+    workspace?: Readonly<Record<string, boolean>>;
+    /** Set otherwise on this device (0657), over the workspace's and your default. */
+    here?: Readonly<Record<string, boolean>>;
+    /**
+     * What the server keeping your identity sets for you (0699): a component on or off at first, under your own switch;
+     * or always (`fixed`), over every switch of yours.
+     */
+    server?: Readonly<Record<string, Readonly<{
+        on: boolean;
+        fixed: boolean;
+    }>>>;
+}
+/** A feature as its choice is read: its id, the feature it is listed with, and its manifest's `onByDefault`. */
+interface SwitchedFeature {
+    id: string;
+    listedWith?: string;
+    onByDefault?: boolean;
+}
+/**
+ * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one
+ * (`listedWith`: Library sources, the Library's), so that it is switched with it; its own otherwise.
+ */
+declare const switchedAs: (f: Pick<SwitchedFeature, "id" | "listedWith">) => string;
+/** A person's feature the server keeping your identity set always on or off (0699): how; null where it did not. */
+declare function fixedForYou(f: Pick<SwitchedFeature, 'id' | 'listedWith'>, choices: PersonChoices): boolean | null;
+/**
+ * A person's feature as your default has it (0657), before any exception: as that server fixed it; else as you
+ * switched it; else as that server sets it at first; else as its manifest says.
+ */
+declare function defaultForYou(f: SwitchedFeature, choices: PersonChoices): boolean;
+/** Whether a person's feature is on for you (1000 R7): as fixed for you; else this device's, the workspace's, your default. */
+declare function onForYou(f: SwitchedFeature, choices: PersonChoices): boolean;
+
 /** A point's version, as people and manifests write it: '4.15'. */
 type PointVersion = `${number}.${number}`;
 /** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
@@ -905,5 +943,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

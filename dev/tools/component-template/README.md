@@ -187,6 +187,10 @@ What a component should do, so that people can trust it and it keeps working as 
 - **Keep what you make in your own files** (your companions, the names you declare), never in someone's document.
 - **Answer at once.** A host part's `workspace()` returns its part for the workspace, not a promise; a page part's
   function returns its contributions, and its `close` undoes what it started.
-- **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told.
+- **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told. A
+  person's feature (`"scope": "person"`) turned off for someone is closed for them wherever a host serves them alone
+  (their computer, their phone, their server device): its part for the workspace and its part for them are not started,
+  its routes are refused, its rounds do not run and its contributions are left out. A server's own host serves many
+  people at once, so there a person's feature that is loaded runs for everyone, whoever turned it off.
 - **Version honestly.** A change a component built for your last version could break on is a new major version of
   your package, as Kuraa's contracts are versioned.

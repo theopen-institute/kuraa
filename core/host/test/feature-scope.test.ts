@@ -3,13 +3,16 @@
 // refuses them, though a person's keeps settings there, 0592), their host parts held to what the scope allows (a
 // device's none, a person's nothing a workspace shares), said as a component is loaded; a manifest saying none read as a
 // person's (0592); how they stand with no workspace open, for the page to run them there too; and a
-// device's switched on this device, kept by its hub, which its notices follow.
+// device's switched on this device, kept by its hub, which its notices follow; and a person's off for you kept off by a
+// host serving you alone (1000 R7).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { contribute, defineHost, NOTICES, type NoticeEvent } from '@kuraa-writer/host-kit';
+import { z } from 'zod';
+import { defineRoute, type PersonChoices } from '@kuraa-writer/feature-kit';
+import { BACKUPS, contribute, defineHost, NOTICES, route, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
@@ -200,5 +203,95 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     const s: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces2'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [quiet], manifests } });
     closing.push(() => s.close());
     expect(s.hub.device.deviceFeatureOn('quiet')).toBe(false);
+  });
+});
+
+describe('a person’s feature off for you, where the host serves you alone (1000 R7)', () => {
+  const WHICH = defineRoute({ method: 'GET', path: 'which', reply: z.object({ part: z.string() }) });
+  const MINE = defineRoute({ method: 'GET', path: 'mine', reply: z.object({ part: z.string() }) });
+
+  it('runs nothing: its workspace part and its part for you not started, its routes refused, its contributions not listed; on again, started', async () => {
+    const dir = temp('kuraa-scope-off-for-you-');
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const started: string[] = [];
+    const closed: string[] = [];
+    const mine = defineHost({
+      id: 'mine',
+      contributes: [contribute(BACKUPS, { id: 'git', label: 'Mine' })],
+      workspace: () => (started.push('workspace'), { routes: [route(WHICH, () => ({ part: 'workspace' }))], close: () => void closed.push('workspace') }),
+      person: () => (started.push('person'), { routes: [route(MINE, () => ({ part: 'person' }))], close: () => void closed.push('person') }),
+    });
+    // Off for you, though on by its manifest: in this workspace, over your default (0657).
+    let choices: PersonChoices = { person: {}, workspace: { mine: false } };
+    const running = await startHost({
+      dir, timings: FAST, managePerson: true, features: [mine], run: { engines: [], components: [] },
+      manifests: [manifestOf('mine', { scope: 'person', onByDefault: true, requires: { 'kuraa.host.person': '1.0' }, uses: { 'kuraa.backup-kinds': '1.1' } })],
+      personChoices: async () => choices,
+    });
+    closing.push(() => running.close());
+    const ask = async (path: string) => {
+      const r = await fetch(`${running.url}/api/features/mine/${path}`, { headers: { authorization: `Bearer ${running.token}` } });
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    // Its part for you runs by your default (no workspace's exception is its): on.
+    await expect.poll(() => started).toEqual(['person']);
+    expect(await ask('which')).toEqual({ status: 409, body: { error: 'mine is off for you' } });
+    expect(running.host.features.backupKinds()).toEqual([]);
+    // The page is told it is on for the workspace, and lays your choices over it itself (chosenOn).
+    const status = (await running.host.features.status()).find((f) => f.id === 'mine')!;
+    expect(status.on).toBe(true);
+    // Off by your default too: its part for you closed, and its route refused.
+    choices = { person: { mine: false } };
+    await running.host.personChoicesChanged();
+    expect(closed).toEqual(['person']);
+    expect((await ask('mine')).status).toBe(409);
+    // On again: started, as on a workspace's switch.
+    choices = { person: {} };
+    await running.host.personChoicesChanged();
+    await expect.poll(() => started).toEqual(['person', 'workspace', 'person']);
+    expect(await ask('which')).toEqual({ status: 200, body: { part: 'workspace' } });
+    expect(await ask('mine')).toEqual({ status: 200, body: { part: 'person' } });
+    expect(running.host.features.backupKinds().map((k) => k.key)).toEqual(['mine.git']);
+  });
+
+  it('keeps to this device’s exceptions, kept by the hub with its settings, and to your default where you have none here', async () => {
+    const base = temp('kuraa-scope-here-');
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const mine = defineHost({ id: 'mine', workspace: () => ({ routes: [route(WHICH, () => ({ part: 'workspace' }))] }) });
+    const h: RunningHub = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      you: { dir: join(base, 'you') },
+      hosts: { timings: FAST, features: [mine], manifests: [manifestOf('mine', { scope: 'person', onByDefault: false })] },
+    });
+    closing.push(() => h.close());
+    const call = async (path: string, init: RequestInit = {}) => {
+      const r = await fetch(`${h.url}${path}`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    const ws = (await h.hub.create('Notes')).id;
+    // Off by its manifest, and never switched: off for you, its route refused.
+    expect(await call(`/w/${ws}/api/features/mine/which`)).toEqual({ status: 409, body: { error: 'mine is off for you' } });
+    // On on this device: kept by the hub, and running here.
+    expect((await call('/hub/api/person-here', { method: 'PUT', body: JSON.stringify({ id: 'mine', on: true }) })).body).toEqual({ features: { mine: true } });
+    expect((JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as { personHere: unknown }).personHere).toEqual({ mine: true });
+    expect(await call(`/w/${ws}/api/features/mine/which`)).toEqual({ status: 200, body: { part: 'workspace' } });
+    // The rest of the settings, saved from the page, never undo it.
+    const view = (await call('/hub/api/settings')).body as { settings: Record<string, unknown> };
+    await call('/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, personHere: {} }) });
+    expect((await call('/hub/api/person-here')).body).toEqual({ features: { mine: true } });
+    // As elsewhere again: off.
+    expect((await call('/hub/api/person-here', { method: 'PUT', body: JSON.stringify({ id: 'mine', on: null }) })).body).toEqual({ features: {} });
+    expect((await call(`/w/${ws}/api/features/mine/which`)).status).toBe(409);
+  });
+
+  it('is every one on where the host serves no one person (a server’s own)', async () => {
+    const dir = temp('kuraa-scope-no-one-');
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const mine = defineHost({ id: 'mine', workspace: () => ({ routes: [route(WHICH, () => ({ part: 'workspace' }))] }) });
+    const running = await startHost({ dir, timings: FAST, features: [mine], manifests: [manifestOf('mine', { scope: 'person', onByDefault: false })] });
+    closing.push(() => running.close());
+    const r = await fetch(`${running.url}/api/features/mine/which`, { headers: { authorization: `Bearer ${running.token}` } });
+    expect(await r.json()).toEqual({ part: 'workspace' });
   });
 });

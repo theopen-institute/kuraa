@@ -278,6 +278,11 @@ export class WorkspaceTable {
     else this.clouds.delete(id);
   }
 
+  /** Its own id where it syncs (0394), as noted; undefined where none is. */
+  ownIdOf(id: string): string | undefined {
+    return this.ownIds.get(id);
+  }
+
   /** Its own id where it syncs (0394), or none. */
   noteOwnId(id: string, own: string | null): void {
     if (own) this.ownIds.set(id, own);

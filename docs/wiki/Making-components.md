@@ -680,6 +680,9 @@ your copy of the workspace wrong or incomplete?*
   part for the open workspace (`workspace`: what it reads, its routes) and one for the person (`person`), but no
   `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
   where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.
+  Off for someone, nothing of it runs for them where a host serves them alone, their computer's, their phone's or their
+  server device's ([1000](../decisions/1000-what-the-review-of-21-december-found.md) R7): neither part, no route, no round,
+  no contribution. A server's own host serves many people, and runs it for all.
 - `"device"`, where it works with the device's hardware or system (a menu bar, haptics, a language code runs in): on
   for this device. Its host part, if any, only contributes to the core's points (`contributes`: for running code, or a
   listener to the hub's notices, `kuraa.notices`, as System notifications' is) and says what it rests on

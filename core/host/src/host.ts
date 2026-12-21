@@ -2032,8 +2032,7 @@ export class Host implements HostPorts, HostServed {
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async (turn) => {
-      for (const rec of this.desk.records.values()) {
-        if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+      for (const rec of path ? [...this.desk.records.ofPath(path), ...this.desk.records.under(path)] : [...this.desk.records.values()]) {
         await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });

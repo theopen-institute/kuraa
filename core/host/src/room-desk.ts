@@ -4,6 +4,7 @@
 // (room-closing.ts): one object the host owns, made and wired together here. The host's other parts are given what
 // they ask of rooms from it; the host itself says the rest (the relay, the folder outside the app, git, spaces).
 import type { Relay } from '@kuraa-writer/session/server';
+import { namesFoldedBy } from './base/files.js';
 import { RoomCache } from './room-cache.js';
 import { RoomTable } from './room-records.js';
 import { RoomClosing, type RoomClosingPort } from './room-closing.js';
@@ -31,8 +32,8 @@ export type RoomDeskPort = Pick<SavingPort, 'closed' | 'broadcast' | 'widened' |
 
 /** The host's live rooms, and the parts that open, save, share and close them. */
 export class RoomDesk {
-  /** The rooms open, or kept warm, here (room-records.ts). */
-  readonly records = new RoomTable();
+  /** The rooms open, or kept warm, here (room-records.ts): looked up by a path as the workspace's disk takes it (1000 R4). */
+  readonly records: RoomTable;
   /** What the host keeps of its rooms in the room cache for its next start (room-cache.ts). */
   readonly roomCache: RoomCache;
   /** Rooms as other devices see them (room-sessions.ts). */
@@ -47,6 +48,9 @@ export class RoomDesk {
   readonly closing: RoomClosing;
 
   constructor(host: DeskHost, port: RoomDeskPort) {
+    // Asked of the disk once a room is first looked up: the host's folder is not known yet as the host is made.
+    let fold: ((path: string) => string) | undefined;
+    this.records = new RoomTable((path) => (fold ??= namesFoldedBy(host.dir))(path));
     this.roomCache = new RoomCache(() => port.cacheDir(), (m) => host.log(m));
     this.sessions = new RoomSessions(host, {
       rooms: () => this.records,

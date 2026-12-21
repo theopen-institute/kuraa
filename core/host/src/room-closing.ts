@@ -41,8 +41,10 @@ export class RoomClosing {
    * first, and whoever has it open is told where it went (`to`, null if deleted).
    */
   async dropRoom(turn: Turn, path: string, to: string | null = null): Promise<void> {
-    const key = recordKey((await this.host.branchName()) ?? 'HEAD', path);
-    const rec = this.port.rooms().get(key);
+    const branch = (await this.host.branchName()) ?? 'HEAD';
+    // By any spelling the disk takes for its file (1000 R4); what is kept of it, by the room's own.
+    const rec = this.port.rooms().at(branch, path);
+    const key = rec?.key ?? recordKey(branch, path);
     if (rec) {
       // Written and committed until the file holds all the room does (0136): a commit is several git commands
       // long, and what was typed during the one before the room closed was in neither the file nor any room after.
@@ -88,9 +90,10 @@ export class RoomClosing {
 
   /** Close the rooms of every open file under a folder (before the folder moves to `to`, or is deleted). */
   async dropRoomsUnder(turn: Turn, folder: string, to: string | null = null): Promise<void> {
-    const prefix = `${folder.replace(/\/+$/, '')}/`;
-    const paths = [...new Set([...this.port.rooms().values()].map((r) => r.path).filter((p) => p.startsWith(prefix)))];
-    for (const p of paths) await this.host.dropRoom(turn, p, to === null ? null : `${to.replace(/\/+$/, '')}/${p.slice(prefix.length)}`);
+    // Its rooms by any spelling the disk takes for the folder (1000 R4): what is below it counted by names, not letters.
+    const depth = folder.replace(/\/+$/, '').split('/').length;
+    const paths = [...new Set(this.port.rooms().under(folder).map((r) => r.path))];
+    for (const p of paths) await this.host.dropRoom(turn, p, to === null ? null : `${to.replace(/\/+$/, '')}/${p.split('/').slice(depth).join('/')}`);
   }
 
   /**

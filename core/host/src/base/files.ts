@@ -81,6 +81,41 @@ export function spelledOnDisk(dir: string, rel: string): string {
 export { keepMode, renameOver, writeAtomic } from '@kuraa-writer/kernel/write-whole';
 import { writeAtomic } from '@kuraa-writer/kernel/write-whole';
 
+/**
+ * How the workspace's disk tells two names apart (1000 R4): a path folded so that two spellings the disk takes for one
+ * file (`Notes.md` and `notes.md` where it ignores case; `café` composed and decomposed on a Mac, whose disks find a name
+ * by either form of its accents) fold the same, and two it keeps apart do not. Case: asked of the disk once, at the
+ * workspace's folder or the nearest folder above it with a letter in its name, whether that name in the other case is
+ * the same folder; the system's way where none is (a Mac and Windows ignore it). Accents: by the system (Apple's disks
+ * find either form; Linux's and Windows' keep them apart).
+ */
+export function namesFoldedBy(dir: string): (path: string) => string {
+  const forms = process.platform === 'darwin' || (process.platform as string) === 'ios';
+  const cases = caseIgnoredAt(dir) ?? (process.platform === 'darwin' || process.platform === 'win32');
+  return (path) => {
+    const p = forms ? path.normalize('NFC') : path;
+    return cases ? p.toLowerCase() : p;
+  };
+}
+
+/** Whether the disk ignores case at `dir`, told by the nearest folder (it, or one above) with a cased letter in its name; null where none has one, or it cannot be looked at. */
+function caseIgnoredAt(dir: string): boolean | null {
+  for (let at = dir; dirname(at) !== at; at = dirname(at)) {
+    const name = basename(at);
+    const other = name === name.toLowerCase() ? name.toUpperCase() : name.toLowerCase();
+    if (other === name) continue;
+    try {
+      const a = lstatSync(at, { bigint: true });
+      const b = lstatSync(join(dirname(at), other), { bigint: true, throwIfNoEntry: false });
+      return !!b && a.dev === b.dev && a.ino === b.ino;
+      // eslint-disable-next-line kuraa/read-not-absent -- not known: the system's way, then
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps Latin-1 or another older encoding): the app cannot edit it without changing its characters. Save it as UTF-8 elsewhere to edit it here.`;
 
 /** A workspace file's text; refused if it is not UTF-8 (it would come back with its characters changed). */

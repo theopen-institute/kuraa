@@ -120,7 +120,7 @@ export class OutsideChanges {
     }
     // A folder renamed or deleted (the watcher, on macOS, says the folder alone): each room in it looks at its file.
     if (!present(join(this.host.dir, path))) {
-      const inFolder = [...this.port.rooms().values()].filter((r) => r.path.startsWith(`${path}/`));
+      const inFolder = this.port.rooms().under(path);
       const branch = inFolder.length ? await this.host.git.branch() : null;
       for (const r of inFolder) if (r.branch === branch) await this.host.serial((turn) => this.checkOutside(turn, r));
     }

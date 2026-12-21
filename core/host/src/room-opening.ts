@@ -45,7 +45,8 @@ export class RoomOpening {
     if (o.draft && (await this.host.readGitState()).awaiting) throw new HttpError(409, AWAITING_HISTORY);
     const asked = this.host.relPath(path);
     let rec = await this.warmRecord(asked);
-    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room.
+    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room. One
+    // open already is found by any spelling the disk takes for it (the table's fold, 1000 R4); a new one is the disk's.
     const rel = rec ? asked : spelledOnDisk(this.host.dir, asked);
     if (!rec && rel !== asked) rec = await this.warmRecord(rel);
     if (!rec) {

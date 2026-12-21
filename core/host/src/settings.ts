@@ -359,6 +359,11 @@ export class SettingsStore {
     ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(file));
   }
 
+  /** The file read again, as a carry changed it while the hub started (0754): what applies is then what it holds. */
+  reread(): void {
+    ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(this.file));
+  }
+
   /** What is saved, without the flags. */
   get saved(): Settings {
     return this.stored;

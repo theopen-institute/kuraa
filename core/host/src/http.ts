@@ -1088,7 +1088,7 @@ const featureRoutes: Route[] = [
     // A person part's first (0298): the person's, whether or not the workspace has the feature on.
     const found = personRoute(host, params[0]!, method, params[1]!) ?? (await host.features.findRoute(params[0]!, method, params[1]!));
     // Served as its definition says (0417 §8), failing in the one shape.
-    return serveTyped({ route: found.route, params: found.params, req, res, query: q, sendFile: sendFeatureFile, log: (m) => host.log(`${params[0]}: ${m}`), maxBody: bodyLimit(req) });
+    return serveTyped({ route: found.route, params: found.params, req, res, query: q, sendFile: sendFeatureFile, log: (m) => host.log(`${params[0]}: ${m}`), maxBody: bodyLimit(req), failures: 'one' });
   })),
 ];
 

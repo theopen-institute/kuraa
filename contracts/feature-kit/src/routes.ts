@@ -2,7 +2,8 @@
 // object on both sides. A query, a body and a reply are each a schema in any validator that speaks Standard Schema
 // (zod, valibot, arktype: https://standardschema.dev), or bytes; a reply may stream too, chunk by chunk, each as its
 // schema says (`streamOf`, 0907); a path may have `:params`; every handler has a `signal`; and a route fails one way,
-// `{ error: { code, message } }`, thrown as `routeError(code, message)` and caught on the page as a RouteError.
+// thrown as `routeError(code, message)`, sent as the core's routes send theirs, `{ error, code, kind? }` (1000 K7), and
+// caught on the page as a RouteError.
 
 // -------------------------------------------------------------------------------------------------------------------
 // Standard Schema, v1: its interface as the spec gives it, copied (as the spec asks of libraries that accept schemas)
@@ -68,9 +69,15 @@ export const ROUTE_ERRORS = {
 } as const;
 export type RouteErrorCode = keyof typeof ROUTE_ERRORS;
 
-/** How a route's failure is sent. */
+/**
+ * How a route's failure is sent (1000 K7): as the core's routes send theirs, its words (`error`), its code, and the kind
+ * of what failed where the host knows one (`disk-full`, `permission`: the page has plain words for it). What else the host
+ * says of it (`needIdentity`, an act needing your identity's key) beside them.
+ */
 export interface RouteFailure {
-  error: { code: RouteErrorCode; message: string };
+  error: string;
+  code: RouteErrorCode;
+  kind?: string;
 }
 
 /** A route's failure: thrown by a handler (`routeError`), and what the page catches. */
@@ -88,7 +95,7 @@ export class RouteError extends Error {
   }
 }
 
-/** A failure to throw from a route's handler: sent as `{ error: { code, message } }`. */
+/** A failure to throw from a route's handler: sent as `{ error: message, code }`. */
 export function routeError(code: RouteErrorCode, message: string): RouteError {
   return new RouteError(code, message);
 }
@@ -99,15 +106,23 @@ export function codeOfStatus(status: number): RouteErrorCode {
   return status >= 500 ? 'failed' : 'bad-request';
 }
 
-/** A failure as the page has it, from a status and what came with it: the one shape, or a host's own (`{ error }`). */
+/** A code as sent, where it is one; else the status's. */
+const codeOr = (code: unknown, status: number): RouteErrorCode => (typeof code === 'string' && code in ROUTE_ERRORS ? (code as RouteErrorCode) : codeOfStatus(status));
+
+/**
+ * A failure as the page has it, from a status and what came with it: the one shape (`{ error, code, kind? }`, 1000 K7),
+ * a core route's (`{ error, kind? }`, its code the status's), or the body's `message`, else `fallback`.
+ */
 export function failureOf(status: number, body: unknown, fallback: string): RouteError {
-  const e = (body as { error?: unknown; message?: unknown } | null)?.error;
+  const b = body as { error?: unknown; code?: unknown; message?: unknown } | null;
+  const e = b?.error;
+  // TRANSITION(1000, until 0.39): a component's route's failure as hosts before 1000 K7 sent it, `{ error: { code,
+  // message } }`, and as the server's web side still does (core/server's serverWeb.ts, to be moved to the one shape first).
   if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') {
-    const code = (e as { code?: unknown }).code;
-    return new RouteError(typeof code === 'string' && code in ROUTE_ERRORS ? (code as RouteErrorCode) : codeOfStatus(status), (e as { message: string }).message, status);
+    return new RouteError(codeOr((e as { code?: unknown }).code, status), (e as { message: string }).message, status);
   }
-  const said = typeof e === 'string' ? e : typeof (body as { message?: unknown } | null)?.message === 'string' ? (body as { message: string }).message : fallback;
-  return new RouteError(codeOfStatus(status), said, status);
+  const said = typeof e === 'string' ? e : typeof b?.message === 'string' ? b.message : fallback;
+  return new RouteError(typeof e === 'string' ? codeOr(b?.code, status) : codeOfStatus(status), said, status);
 }
 
 // -------------------------------------------------------------------------------------------------------------------
@@ -165,7 +180,7 @@ export const isStream = (s: Shape | undefined): s is Stream => !!s && isStandard
 
 /**
  * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
- * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * the way, its failure in the one shape (`RouteFailure`). A stream that stops with neither was cut short.
  * @since kuraa.host 6.5
  */
 export type StreamLine = { chunk: unknown } | { end: true } | RouteFailure;

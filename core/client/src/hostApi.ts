@@ -11,7 +11,7 @@ import type { SentComment } from '@kuraa-writer/page-kit';
 /**
  * What the client's calls throw (0831 L8): one class, whether a core route was asked (a workspace's host's, a hub's) or a
  * feature's own. A feature-kit RouteError, its code and status as the host answered: the one shape
- * (`{ error: { code, message } }`) or a host's own (`{ error }`) read alike (failureOf); status 0 and `unavailable` where
+ * (`{ error, code, kind? }`, 1000 K7) or a core route's (`{ error, kind? }`) read alike (failureOf); status 0 and `unavailable` where
  * the host could not be reached. `body`: the whole answer, where it says more than its message (its `kind`, `onlyHere`,
  * `notRepository`, …).
  */
@@ -74,7 +74,11 @@ async function* streamed(res: Response, baseUrl: string): AsyncGenerator<unknown
         }
         if ('error' in line) {
           over = true;
-          throw ApiError.of(ROUTE_ERRORS[line.error.code] ?? 500, line, '');
+          // TRANSITION(1000, until 0.39): `{ error: { code, message } }`, as hosts before 1000 K7 sent it, and the server's
+          // web side still does (failureOf reads it).
+          const old = line.error as unknown as { code?: string } | string;
+          const code = typeof old === 'string' ? line.code : old.code;
+          throw ApiError.of(ROUTE_ERRORS[code as keyof typeof ROUTE_ERRORS] ?? 500, line, '');
         }
         yield line.chunk;
       }

@@ -3,7 +3,9 @@
 // or a host's own words read alike, and the whole answer kept where it says more.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineRoute, RouteError } from '@kuraa-writer/feature-kit';
+import { explain } from '../src/errors.js';
 import { ApiError } from '../src/hostApi.js';
+import { S } from '../src/strings.js';
 import { HubApi } from '../src/hubApi.js';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -32,7 +34,19 @@ describe('the client’s calls', () => {
     expect((e.body as { onlyHere: unknown[] }).onlyHere).toHaveLength(1);
   });
 
+  it('read a feature’s route’s failure in the core’s shape, its code and its kind (1000 K7)', async () => {
+    answering(500, { error: 'ENOSPC: no space left on device', code: 'failed', kind: 'disk-full' });
+    const def = defineRoute({ method: 'POST', path: 'x' });
+    const e = await failure(hub.workspaceApi('w').featureRoute('f', def, {}, { name: 'A', email: '', color: '' }));
+    expect([e.status, e.code, e.message]).toEqual([500, 'failed', 'ENOSPC: no space left on device']);
+    // Said in the kind's plain words, as a core route's.
+    expect(explain(e).text).toBe(S.errors.diskFull);
+    answering(409, { error: 'Not now', code: 'conflict' });
+    expect((await failure(hub.workspaceApi('w').featureRoute('f', def, {}, { name: 'A', email: '', color: '' }))).code).toBe('conflict');
+  });
+
   it('read the one shape as a feature’s route does, and say a status alone where nothing came', async () => {
+    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent a feature's route's failure, and the server's web side still does.
     answering(422, { error: { code: 'unprocessable', message: 'Not a theme' } });
     const core = await failure(hub.yourSettings.yourThemes());
     const def = defineRoute({ method: 'GET', path: 'x' });

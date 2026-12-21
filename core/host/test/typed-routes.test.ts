@@ -15,6 +15,7 @@ const UPLOAD = defineRoute({ method: 'POST', path: 'upload', body: BYTES, reply:
 const REFUSE = defineRoute({ method: 'DELETE', path: 'things/:id', reply: z.object({ gone: z.boolean() }) });
 const WRONG = defineRoute({ method: 'GET', path: 'wrong', reply: z.object({ n: z.number() }) });
 const SLOW = defineRoute({ method: 'GET', path: 'slow' });
+const FULL = defineRoute({ method: 'POST', path: 'full' });
 
 let aborted = false;
 const routes: PartRoute[] = [
@@ -27,8 +28,13 @@ const routes: PartRoute[] = [
   }),
   route(WRONG, () => ({ n: 'not a number' }) as never),
   route(SLOW, ({ signal }) => new Promise<void>((resolve) => signal.addEventListener('abort', () => ((aborted = true), resolve())))),
+  // What Node throws where the disk is full, naming a path of the host's computer.
+  route(FULL, () => {
+    throw Object.assign(new Error("ENOSPC: no space left on device, write '/Users/ada/Kuraa Workspaces/Notes/.kuraa/cache.json'"), { code: 'ENOSPC' });
+  }),
 ];
 
+const logged: string[] = [];
 let server: Server;
 let base = '';
 beforeAll(async () => {
@@ -36,7 +42,7 @@ beforeAll(async () => {
     const url = new URL(req.url!, 'http://x');
     const found = findRoute(routes, req.method as 'GET', url.pathname.slice(1));
     if (!found || !('def' in found.route)) return void res.writeHead(404).end(JSON.stringify({ error: 'no such route' }));
-    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined, maxBody: MAX_BODY });
+    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: (m) => void logged.push(m), maxBody: MAX_BODY, failures: 'one' });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -53,14 +59,14 @@ describe('typed routes', () => {
     expect(await ok.json()).toEqual({ name: 'a star/b', size: 3 });
     const bad = await fetch(base + pathWith(SHAPE.path, { name: 'x' }) + queryString({ size: -1 }));
     expect(bad.status).toBe(400);
-    expect(((await bad.json()) as { error: { code: string } }).error.code).toBe('bad-request');
+    expect(((await bad.json()) as { code: string }).code).toBe('bad-request');
   });
 
   it('check their body, and are told who asked', async () => {
     expect(await (await json('save', { text: 'hello' })).json()).toEqual({ by: 'Ada', length: 5 });
     const bad = await json('save', { text: 5 });
     expect(bad.status).toBe(400);
-    expect(((await bad.json()) as { error: { message: string } }).error.message).toMatch(/text/);
+    expect(((await bad.json()) as { error: string }).error).toMatch(/text/);
     // A body that does not say it is JSON (as a form anywhere could send one) is refused.
     const form = await fetch(base + 'save', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: '{"text":"x"}' });
     expect(form.status).toBe(400);
@@ -75,17 +81,30 @@ describe('typed routes', () => {
     const r = await fetch(base + 'things/yours', { method: 'DELETE' });
     expect(r.status).toBe(403);
     const said = await r.json();
-    expect(said).toEqual({ error: { code: 'forbidden', message: 'Only your own.' } });
+    // The core's routes' shape, with its code (1000 K7).
+    expect(said).toEqual({ error: 'Only your own.', code: 'forbidden' });
     const e = failureOf(r.status, said, '');
     expect([e.code, e.message, e.status]).toEqual(['forbidden', 'Only your own.', 403]);
     // A host's own refusal, in its own shape, read as one too.
     expect(failureOf(409, { error: 'Marks is off for this workspace' }, '').code).toBe('conflict');
+    // As hosts before 1000 K7 sent it, and the server's web side still does: read alike.
+    expect(failureOf(403, { error: { code: 'forbidden', message: 'Only your own.' } }, '').message).toBe('Only your own.');
+  });
+
+  it('say the kind of what failed, as a core route does, and no path of the host’s in a 500: that is logged (1000 K7)', async () => {
+    const r = await fetch(base + 'full', { method: 'POST' });
+    expect(r.status).toBe(500);
+    const said = (await r.json()) as { error: string; code: string; kind?: string };
+    expect(said).toEqual({ error: "ENOSPC: no space left on device, write '…/cache.json'", code: 'failed', kind: 'disk-full' });
+    expect(logged.some((m) => m.includes('/Users/ada/Kuraa Workspaces/Notes/.kuraa/cache.json'))).toBe(true);
+    // As the server's web side still sends it (core/server's serverWeb.ts): its code and words, a 500's plain too.
+    expect(failureOf(500, { error: { code: 'failed', message: 'x' } }, '').code).toBe('failed');
   });
 
   it('check their reply as it is sent: one not as the route says is the feature’s failure', async () => {
     const r = await fetch(base + 'wrong');
     expect(r.status).toBe(500);
-    expect(((await r.json()) as { error: { code: string } }).error.code).toBe('failed');
+    expect(((await r.json()) as { code: string }).code).toBe('failed');
   });
 
   it('tell the handler when the page stops asking', async () => {

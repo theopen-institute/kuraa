@@ -293,12 +293,15 @@ declare const ROUTE_ERRORS: {
     readonly unavailable: 503;
 };
 type RouteErrorCode = keyof typeof ROUTE_ERRORS;
-/** How a route's failure is sent. */
+/**
+ * How a route's failure is sent (1000 K7): as the core's routes send theirs, its words (`error`), its code, and the kind
+ * of what failed where the host knows one (`disk-full`, `permission`: the page has plain words for it). What else the host
+ * says of it (`needIdentity`, an act needing your identity's key) beside them.
+ */
 interface RouteFailure {
-    error: {
-        code: RouteErrorCode;
-        message: string;
-    };
+    error: string;
+    code: RouteErrorCode;
+    kind?: string;
 }
 /** A route's failure: thrown by a handler (`routeError`), and what the page catches. */
 declare class RouteError extends Error {
@@ -308,11 +311,14 @@ declare class RouteError extends Error {
     readonly status: number;
     constructor(code: RouteErrorCode, message: string, status?: number);
 }
-/** A failure to throw from a route's handler: sent as `{ error: { code, message } }`. */
+/** A failure to throw from a route's handler: sent as `{ error: message, code }`. */
 declare function routeError(code: RouteErrorCode, message: string): RouteError;
 /** The code of a status, for a failure that came without one (a host's own refusal). */
 declare function codeOfStatus(status: number): RouteErrorCode;
-/** A failure as the page has it, from a status and what came with it: the one shape, or a host's own (`{ error }`). */
+/**
+ * A failure as the page has it, from a status and what came with it: the one shape (`{ error, code, kind? }`, 1000 K7),
+ * a core route's (`{ error, kind? }`, its code the status's), or the body's `message`, else `fallback`.
+ */
 declare function failureOf(status: number, body: unknown, fallback: string): RouteError;
 /** Bytes, as a body or a reply: sent as they are, not as JSON. */
 declare const BYTES: {
@@ -342,7 +348,7 @@ declare function streamOf<S extends StandardSchemaV1>(chunk: S): Stream<S>;
 declare const isStream: (s: Shape | undefined) => s is Stream;
 /**
  * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
- * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * the way, its failure in the one shape (`RouteFailure`). A stream that stops with neither was cut short.
  * @since kuraa.host 6.5
  */
 type StreamLine = {

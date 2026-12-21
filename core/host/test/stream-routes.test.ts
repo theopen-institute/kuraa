@@ -69,7 +69,7 @@ beforeAll(async () => {
   server = createServer((req, res) => {
     const url = new URL(req.url!, 'http://x');
     const found = findRoute(routes, req.method as 'GET', url.pathname.slice(1))!;
-    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined, maxBody: MAX_BODY });
+    void serveTyped({ route: found.route as never, params: found.params, req, res, query: url.searchParams, sendFile: sendFeatureFile, log: () => undefined, maxBody: MAX_BODY, failures: 'one' });
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -116,17 +116,17 @@ describe('a streamed reply', () => {
   it('fails at once as any route does, with its status', async () => {
     const r = await fetch(base + 'refused');
     expect(r.status).toBe(403);
-    expect(await r.json()).toEqual({ error: { code: 'forbidden', message: 'Not yours.' } });
+    expect(await r.json()).toEqual({ error: 'Not yours.', code: 'forbidden' });
   });
 
   it('says a failure on the way on a line of its own, in the one shape', async () => {
-    expect(await all(await fetch(base + 'broken'))).toEqual([{ chunk: { word: 'one' } }, { error: { code: 'unavailable', message: 'The model went away.' } }]);
+    expect(await all(await fetch(base + 'broken'))).toEqual([{ chunk: { word: 'one' } }, { error: 'The model went away.', code: 'unavailable' }]);
   });
 
   it('fails a chunk not as its route says, and ends the handler', async () => {
     const got = await all(await fetch(base + 'wrong'));
     expect(got[0]).toEqual({ chunk: { word: 'one' } });
-    expect(got[1]).toMatchObject({ error: { code: 'failed' } });
+    expect(got[1]).toMatchObject({ code: 'failed' });
     expect(got).toHaveLength(2);
     await expect.poll(() => seen.wrongEnded).toBe(true);
   });

@@ -407,8 +407,12 @@ describe('equal members, and forks', () => {
     expect((await b.host.peers!.access('notes.md')).canWrite).toBe(true);
     await expect(b.host.peers!.setRule('', [bo.id])).rejects.toThrow('Only an admin');
 
-    // Bo adds a chapter anyway, and a note where anyone may.
-    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/two.md', content: '# Two\n\nBo’s.\n' }) })).status).toBe(201);
+    // Bo adds a chapter: the app refuses it as he asks (1000 R1). His host commits it anyway (as an older one would have),
+    // signed as his; and a note where anyone may.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/two.md', content: '# Two\n\nBo’s.\n' }) })).status).toBe(403);
+    expect(existsSync(join(dirB, 'chapters', 'two.md'))).toBe(false);
+    writeFileSync(join(dirB, 'chapters', 'two.md'), '# Two\n\nBo’s.\n');
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['chapters/two.md'], 'Create chapters/two.md'));
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'bo.md', content: '# Bo’s note\n' }) })).status).toBe(201);
     // His note comes in; his chapter does not: Ada's copy keeps chapters/ as it was, and the merge says why. Each of
     // his commits may come on its own (a sealed workspace's, as every new one is: 0778), each merged: the merge that

@@ -456,6 +456,8 @@ const fileRoutes: Route[] = [
     checkPortable(path);
     const abs = host.resolvePath(path);
     if (await exists(abs)) throw new HttpError(409, 'File exists');
+    // Not this person's to make (1000 R1): refused as they ask, as the gate would refuse its commit.
+    if (host.peers && !(await host.peers.mayChangeHere(path))) throw new NotAllowed(`You may not make ${path}`);
     const content = b.content;
     // Credited to whoever made it (0902), as every change made in the app is.
     const by = creditFor(personOf(b.by));
@@ -484,6 +486,8 @@ const fileRoutes: Route[] = [
     checkPortable(path);
     const abs = host.resolvePath(path);
     if (await exists(abs)) throw new HttpError(409, 'A file or folder with that name exists');
+    // Not this person's to make (1000 R1): what is committed, its .gitkeep, judged as the gate will.
+    if (host.peers && !(await host.peers.mayChangeHere(`${path}/.gitkeep`))) throw new NotAllowed(`You may not make ${path}`);
     const space = host.peers ? await host.peers.spaceForNew(`${path}/.gitkeep`) : null;
     const commit = await host.serial(async (turn) => {
       await host.requireWritable();

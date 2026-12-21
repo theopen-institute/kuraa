@@ -280,6 +280,27 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-squatter')])).rejects.toThrow(/its id "search" is one of Kuraa's own, with no publisher/);
   });
 
+  it('refuse a download from elsewhere that is not under its publisher, as one of Kuraa’s own or another’s (1000 K10)', async () => {
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-dl-'));
+    const write = (download: string) => {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/dl', version: '1.0.0', type: 'module', kuraa: { id: 'acme.dl', host: './host.mjs', brings: { features: ['acme.dl'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.downloads': '1.0' } } }));
+      writeFileSync(join(pkg, 'host.mjs'), `const none = async () => null;
+export default { id: 'acme.dl', label: 'Downloads', downloads: [{ id: ${JSON.stringify(download)}, label: 'Model', description: '', version: '1', downloadBytes: 1, present: none, fetch: none, remove: none }] };
+`);
+    };
+    try {
+      for (const taken of ['pandoc', 'other.model']) {
+        write(taken);
+        await expect(loadComponents([pkg], { fresh: taken.length })).rejects.toThrow(`(acme.dl) brings ids that are not its publisher's: "${taken}"`);
+      }
+      write('acme.model');
+      const loaded = await loadComponents([pkg], { fresh: 99 });
+      expect(loaded.features.find((f) => f.id === 'acme.dl')?.downloads?.map((d) => d.id)).toEqual(['acme.model']);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
+  });
+
   it('check a manifest before anything of it runs', () => {
     const ok = { id: 'acme.cloud', host: './host.js', brings: { features: ['acme.cloud'] }, requires: FEATURE };
     expect(manifestProblem(ok, false)).toBeNull();

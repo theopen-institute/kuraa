@@ -51,7 +51,8 @@ export interface HostFeature<Settings = FeatureSettings> {
    * What it fetches when it is first needed and keeps once per computer (0427 §5: a voice's model), as a renderer
    * declares one (0135): listed with the tools in Settings › Components while the feature is loaded, on or off; fetched
    * by the core when the person or one of its parts asks (`download(id)`), one download of each id at a time for the
-   * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID).
+   * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID),
+   * a component from elsewhere's under its publisher (`acme.model`, 1000 K10).
    * @since kuraa.host.downloads 1.0
    */
   downloads?: Download[];

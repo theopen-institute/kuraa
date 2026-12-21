@@ -238,14 +238,21 @@ function codeOf(item: Record<string, unknown>): [what: string, id: string][] {
   });
 }
 
-/** Every id a component brings: its features' (and what they give to run code), and its formats'. */
+/** The ids of what a list declares to download (`Download.id`), where it declares any. */
+const downloadIds = (list: unknown): string[] => listOf(list).flatMap((d) => (isObject(d) && typeof d.id === 'string' ? [d.id] : []));
+
+/**
+ * Every id a component brings: its features' (and what they give to run code), its formats', and what each downloads
+ * (1000 K10: a feature's, a renderer's, a shown type's service's), one namespace for the computer.
+ */
 function idsOf(item: Record<string, unknown>): string[] {
-  if (isFormat(item)) return [item.type.id];
+  if (isFormat(item)) return [item.type.id, ...(isObject(item.service) ? downloadIds(item.service.downloads) : [])];
   if (typeof item.id !== 'string') return [];
   // The formats its renderers describe (0196, step 9) are its publisher's too.
   const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
   const described = renderers.flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
-  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
+  const fetched = [...downloadIds(item.downloads), ...renderers.flatMap((x) => (isObject(x) ? downloadIds(x.downloads) : []))];
+  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : '')), ...fetched];
 }
 
 /**

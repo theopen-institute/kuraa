@@ -56,4 +56,18 @@ describe('a download’s files served to pages', () => {
     expect(await ask(download(), '/downloads/lib/lib.js')).toMatchObject({ status: 404 }); // a download serving none
     expect(await ask(download(async () => null), '/downloads/lib/lib.js')).toMatchObject({ status: 404 });
   });
+
+  it('serves no code from a download that says it is data alone, fetched where code may not be (1000 K10)', async () => {
+    writeFileSync(join(dir, 'voices.json'), '{}');
+    const data = { ...download(async (f) => join(dir, f)), data: true };
+    expect(await ask(data, '/downloads/lib/lib.js')).toMatchObject({ answered: true, status: 404 });
+    expect(await ask(data, '/downloads/lib/lib.mjs')).toMatchObject({ answered: true, status: 404 });
+    expect(await ask(data, '/downloads/lib/lib.wasm')).toMatchObject({ answered: true, status: 404 });
+    expect(await ask(data, '/downloads/lib/voices.json')).toMatchObject({ answered: true, status: 200, body: '{}' });
+  });
+
+  it('serves a download from elsewhere under its publisher’s name (1000 K10)', async () => {
+    const theirs = { ...download(async (f) => (f === 'lib.js' ? lib : null)), id: 'acme.lib' };
+    expect(await ask(theirs, '/downloads/acme.lib/lib.js')).toMatchObject({ answered: true, status: 200 });
+  });
 });

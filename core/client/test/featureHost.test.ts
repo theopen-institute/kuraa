@@ -256,7 +256,7 @@ describe("a menu of the page's drawn another way (0369, step 4)", () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => [status('a'), status('b'), status('c')] } as unknown as HostApi);
     const chosen = ref<Record<string, string>>({});
-    const device = { choices: () => ({}), keptByHub: () => false, set: async () => undefined, slots: () => chosen.value, setSlot: async () => undefined, stop: () => undefined };
+    const device = { choices: () => ({}), keptByHub: () => false, set: async () => undefined, slots: () => chosen.value, setSlot: async () => undefined, here: () => null, setHere: async () => undefined, stop: () => undefined };
     const drawers = { a: () => null as Promise<string | null> | null, b: (): Promise<string | null> | null => { throw new Error('no'); }, c: (): Promise<string | null> | null => Promise.resolve('1') };
     const clients = {
       a: definePage('a', () => ({ contributes: [contribute(SHELL_POPUP_MENUS, { draw: () => drawers.a() })] })),

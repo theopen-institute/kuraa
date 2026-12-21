@@ -1333,7 +1333,8 @@ export class Hub implements HubServed, HubParts {
   readonly giving: HubServers;
 
   /**
-   * What you switched for yourself (0657) and what the server keeping your identity sets for you (0699), as feature-kit's
+   * What you switched for yourself (0657: your default, a workspace's exceptions and this device's) and what the server
+   * keeping your identity sets for you (0699), as feature-kit's
    * `onForYou` reads them (1000 R7): with a workspace's exceptions, by the key your settings name it by (its own id where
    * it syncs, else its id on this hub's list); none for `null`. The defaults alone where your settings are not open.
    */
@@ -1342,7 +1343,9 @@ export class Hub implements HubServed, HubParts {
     const server = (await this.servers?.setForYou().catch(() => null))?.sets.components;
     const key = workspace === null ? null : (this.table.ownIdOf(workspace) ?? workspace);
     const exceptions = key === null ? undefined : yours?.personFeaturesIn?.[key];
-    return { person: yours?.personFeatures ?? {}, ...(exceptions ? { workspace: exceptions } : {}), ...(server ? { server } : {}) };
+    // This device's own (0657), kept with its settings.
+    const here = this.device.personHere();
+    return { person: yours?.personFeatures ?? {}, ...(exceptions ? { workspace: exceptions } : {}), ...(here && Object.keys(here).length ? { here } : {}), ...(server ? { server } : {}) };
   }
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */

@@ -254,6 +254,37 @@ describe('a person’s feature off for you, where the host serves you alone (100
     expect(running.host.features.backupKinds().map((k) => k.key)).toEqual(['mine.git']);
   });
 
+  it('keeps to this device’s exceptions, kept by the hub with its settings, and to your default where you have none here', async () => {
+    const base = temp('kuraa-scope-here-');
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const mine = defineHost({ id: 'mine', workspace: () => ({ routes: [route(WHICH, () => ({ part: 'workspace' }))] }) });
+    const h: RunningHub = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      you: { dir: join(base, 'you') },
+      hosts: { timings: FAST, features: [mine], manifests: [manifestOf('mine', { scope: 'person', onByDefault: false })] },
+    });
+    closing.push(() => h.close());
+    const call = async (path: string, init: RequestInit = {}) => {
+      const r = await fetch(`${h.url}${path}`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    const ws = (await h.hub.create('Notes')).id;
+    // Off by its manifest, and never switched: off for you, its route refused.
+    expect(await call(`/w/${ws}/api/features/mine/which`)).toEqual({ status: 409, body: { error: 'mine is off for you' } });
+    // On on this device: kept by the hub, and running here.
+    expect((await call('/hub/api/person-here', { method: 'PUT', body: JSON.stringify({ id: 'mine', on: true }) })).body).toEqual({ features: { mine: true } });
+    expect((JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as { personHere: unknown }).personHere).toEqual({ mine: true });
+    expect(await call(`/w/${ws}/api/features/mine/which`)).toEqual({ status: 200, body: { part: 'workspace' } });
+    // The rest of the settings, saved from the page, never undo it.
+    const view = (await call('/hub/api/settings')).body as { settings: Record<string, unknown> };
+    await call('/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, personHere: {} }) });
+    expect((await call('/hub/api/person-here')).body).toEqual({ features: { mine: true } });
+    // As elsewhere again: off.
+    expect((await call('/hub/api/person-here', { method: 'PUT', body: JSON.stringify({ id: 'mine', on: null }) })).body).toEqual({ features: {} });
+    expect((await call(`/w/${ws}/api/features/mine/which`)).status).toBe(409);
+  });
+
   it('is every one on where the host serves no one person (a server’s own)', async () => {
     const dir = temp('kuraa-scope-no-one-');
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });

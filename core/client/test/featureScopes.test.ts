@@ -117,6 +117,7 @@ describe('a device’s features, kept on the device', () => {
       deviceFeatures: vi.fn(async () => kept),
       setDeviceFeature: vi.fn(async (id: string, on: boolean) => (kept = { ...kept, [id]: on })),
       deviceSlots: vi.fn(async () => slots),
+      personHere: vi.fn(async () => null),
       setDeviceSlot: vi.fn(async (slot: string, chosen: string | null) => {
         const { [slot]: _, ...rest } = slots;
         return (slots = chosen === null ? rest : { ...rest, [slot]: chosen });
@@ -144,6 +145,7 @@ describe('a device’s features, kept on the device', () => {
     const hub = {
       deviceFeatures: vi.fn(async () => kept),
       deviceSlots: vi.fn(async () => ({})),
+      personHere: vi.fn(async () => null),
       // The hub answers once every workspace has taken it: here, when the test says.
       setDeviceFeature: vi.fn((id: string, on: boolean) => {
         kept = { ...kept, [id]: on };
@@ -174,13 +176,39 @@ describe('a device’s features, kept on the device', () => {
   });
 
   it('are the browser’s where the hub keeps none (a host set up with flags)', async () => {
-    const hub = { deviceFeatures: vi.fn(async () => null), deviceSlots: vi.fn(async () => null) } as unknown as HubApi['thisDevice'];
+    const hub = { deviceFeatures: vi.fn(async () => null), deviceSlots: vi.fn(async () => null), personHere: vi.fn(async () => null) } as unknown as HubApi['thisDevice'];
     inBrowser = browsers.one;
     const device = deviceFeatures(hubOf(hub), { owner: () => true });
     await vi.waitFor(() => expect(hub.deviceFeatures).toHaveBeenCalled());
     await device.set('taps', false);
     expect(device.keptByHub()).toBe(false);
     expect(device.choices()).toEqual({ taps: false });
+    expect(device.here()).toBeNull();
     device.stop();
+  });
+
+  it('keeps a person’s features set otherwise here with the hub (1000 R7), the browser’s given to it once and let go of', async () => {
+    let here: Record<string, boolean> = {};
+    const hub = {
+      deviceFeatures: vi.fn(async () => ({})),
+      deviceSlots: vi.fn(async () => ({})),
+      personHere: vi.fn(async () => here),
+      setPersonHere: vi.fn(async (id: string, on: boolean | null) => {
+        const { [id]: _, ...rest } = here;
+        return (here = on === null ? rest : { ...rest, [id]: on });
+      }),
+    } as unknown as HubApi['thisDevice'];
+    inBrowser = browsers.two;
+    browsers.two.set('kuraa:features-person-here', JSON.stringify({ search: false }));
+    const device = deviceFeatures(hubOf(hub), { owner: () => true });
+    await vi.waitFor(() => expect(device.here()).toEqual({ search: false }));
+    expect(hub.setPersonHere).toHaveBeenCalledWith('search', false);
+    expect(JSON.parse(browsers.two.get('kuraa:features-person-here')!)).toEqual({});
+    await device.setHere('corkboard', true);
+    expect(device.here()).toEqual({ search: false, corkboard: true });
+    await device.setHere('search', null);
+    expect(device.here()).toEqual({ corkboard: true });
+    device.stop();
+    await nextTick();
   });
 });

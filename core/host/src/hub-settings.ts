@@ -84,10 +84,11 @@ export class HubSettings {
       const store = this.p.o.settings;
       if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
       // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), its
-      // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7), and whether it looks for
-      // updates PUT /hub/api/update-looks' (0964): a page's settings, loaded before a change of one, never undo it.
-      const { deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions, lookForUpdates } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, deviceSlots, pastVersions, lookForUpdates })) {
+      // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7), a person's features set
+      // otherwise here PUT /hub/api/person-here's (1000 R7), and whether it looks for updates PUT /hub/api/update-looks'
+      // (0964): a page's settings, loaded before a change of one, never undo it.
+      const { deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates })) {
         // The workspaces opened again: each one's repository made anew, with the program or without (hostOptions).
         await this.p.reconfigure();
       }

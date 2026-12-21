@@ -132,6 +132,24 @@ export class HubDevice {
     return (await this.hub.call(HUB_DEVICE.setDeviceFeature, { body: { id, on } })).features;
   }
 
+  /**
+   * A person's features set otherwise on this device (0657), as its hub keeps them (1000 R7), by id; null where the hub
+   * keeps no settings or the page is not its owner's.
+   */
+  async personHere(): Promise<Record<string, boolean> | null> {
+    try {
+      return (await this.hub.call(HUB_DEVICE.personHere)).features;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A person's feature set otherwise on this device, or (null) as elsewhere (0657): kept at once; the choices as they are then. */
+  async setPersonHere(id: string, on: boolean | null): Promise<Record<string, boolean>> {
+    return (await this.hub.call(HUB_DEVICE.setPersonHere, { body: { id, on } })).features;
+  }
+
   /** What this device chose for its slots (0417 §7), by slot; null where the hub keeps no settings or the page is not its owner's. */
   async deviceSlots(): Promise<Record<string, string> | null> {
     try {

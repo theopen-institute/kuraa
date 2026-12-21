@@ -296,7 +296,7 @@ export interface Environment {
   namesKeptMs?: number;
   /** Whether it can run processes now, and what to tell people (why not, or what it is). */
   check(options: unknown): Promise<EnvironmentStatus>;
-  /** Start a process. `options` are the operator's, for this environment. */
+  /** Start a process. `options` are its component's (1000 M1), as the device's owner set them. */
   start(req: StartRequest, options: unknown): Promise<SandboxProcess>;
 }
 
@@ -307,7 +307,7 @@ export interface Environment {
 export interface ComponentContext {
   /** Where its processes run: start every one through this. */
   environment: Environment;
-  /** The operator's options for the environment, to pass to its start(). */
+  /** The environment's options (its component's, 1000 M1: as its manifest declares them and the device's owner set them), to pass to its start(). */
   environmentOptions: unknown;
   /** The workspace, on the host. */
   workspace: string;
@@ -325,7 +325,7 @@ export interface ComponentContext {
    * it reaches a command, a Containerfile or a path.
    */
   requirements: unknown;
-  /** The operator's options for this engine. */
+  /** This engine's options: its component's (1000 M1), as its manifest declares them and the device's owner set them, its defaults filled in. */
   options: unknown;
   /**
    * Whether people here may install packages (the host's --allow-installs).

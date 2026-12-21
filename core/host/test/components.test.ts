@@ -111,7 +111,7 @@ describe('what runs code', () => {
       .toEqual(['running code is off: several environments are loaded (fake, bare, down); choose one in Settings or with --env']);
     // No environment loaded at all (Podman switched off): the workspace opens, without running code.
     expect(await offBecause(dir, { engines: ['echo'], components: [ECHO] }))
-      .toEqual(['running code is off: engines are on, but no environment to run code in is loaded (Podman, say, switched off)']);
+      .toEqual(['running code is off: engines are on, but no environment to run code in is loaded (each switched off, or none added)']);
   });
 
   it('uses an environment that is not sandboxed only if the operator allows it', async () => {

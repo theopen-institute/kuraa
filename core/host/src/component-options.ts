@@ -144,3 +144,36 @@ export function givenOptions(assignments: readonly string[], schemaOf: (componen
   }
   return out;
 }
+
+/**
+ * What each engine and environment is given (RunOptions.options, by its id: ComponentContext's `options` and
+ * `environmentOptions`) of its component's options (1000 M1): those its owner set (`kept`, a program's left out), those
+ * given where Kuraa starts (`given`) winning, its defaults where neither says; over what the host was given for it by
+ * id (`base`: a test's). `owners` names the component each engine's and environment's id is from.
+ */
+export function runOptionsOf(o: {
+  owners: ReadonlyMap<string, string>;
+  schemaOf: (component: string) => OptionsSchema | undefined;
+  kept?: Record<string, FeatureSettings>;
+  given?: Record<string, FeatureSettings>;
+  base?: Record<string, unknown>;
+}): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...o.base };
+  for (const [id, component] of o.owners) {
+    const schema = o.schemaOf(component);
+    if (!schema) continue;
+    const made = optionsFor(schema, keptOptions(schema, o.kept?.[component]).kept, o.given?.[component]).options;
+    const was = out[id];
+    out[id] = { ...(was && typeof was === 'object' ? was : {}), ...made };
+  }
+  return out;
+}
+
+/**
+ * The `--option`s given where Kuraa starts (1000 M1), with the older flags that say the same: --r-image <image> (once
+ * for each) and --podman <program>.
+ */
+export function optionFlags(f: { option?: readonly string[]; rImage?: readonly string[]; podman?: string }): string[] {
+  // TRANSITION(1000, until 0.39): --r-image and --podman read as --option engine-r.images=… and env-podman.podman=…
+  return [...(f.option ?? []), ...(f.rImage ?? []).map((i) => `engine-r.images=${i}`), ...(f.podman ? [`env-podman.podman=${f.podman}`] : [])];
+}

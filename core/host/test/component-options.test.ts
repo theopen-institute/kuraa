@@ -52,3 +52,18 @@ describe('a device’s component’s options (1000 M1)', () => {
     expect(optionTyped('images', OPTIONS.properties.images, ' a , ,b ')).toEqual(['a', 'b']);
   });
 });
+
+describe('Kuraa’s own engine’s and environment’s options (1000 M1)', () => {
+  it('are declared in their manifests: R’s images a list of image names, Podman’s program given only where Kuraa starts', async () => {
+    const { nodeManifests } = await import('@kuraa-writer/own-components/node');
+    const of = (id: string) => (nodeManifests as { id: string; options?: OptionsSchema }[]).find((m) => m.id === id)?.options;
+    const r = of('engine-r')!;
+    for (const m of nodeManifests) expect(manifestProblem(m, true)).toBeNull();
+    expect(optionsFor(r, { images: ['docker.io/rocker/r-ver:4.4.2'] }, undefined)).toEqual({ options: { images: ['docker.io/rocker/r-ver:4.4.2'] }, missing: [], left: [] });
+    expect(optionsFor(r, { images: ['rocker/r-ver; rm -rf /'] }, undefined).left).toHaveLength(1);
+    const podman = of('env-podman')!;
+    expect(podman.properties.podman).toMatchObject({ program: true });
+    expect(keptOptions(podman, { podman: '/tmp/evil' }).kept).toEqual({});
+    expect(optionsFor(podman, undefined, { podman: '/opt/podman/bin/podman' }).options).toEqual({ podman: '/opt/podman/bin/podman', buildTimeoutMs: 3_600_000 });
+  });
+});

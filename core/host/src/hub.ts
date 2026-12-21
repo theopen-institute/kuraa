@@ -67,7 +67,7 @@ import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
 import { backupKindOn, type YouSettings } from './you.js';
 import { knownFeatures } from './feature-shape.js';
-import type { PersonChoices } from '@kuraa-writer/feature-kit';
+import type { FeatureSettings, PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -88,6 +88,8 @@ import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import { fromSettings } from './settings.js';
+import { givenOptions, runOptionsOf } from './component-options.js';
+import type { RunOptions } from './run-environment.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
@@ -321,7 +323,7 @@ export class Hub implements HubServed, HubParts {
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
-      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
     });
     this.reports = new HubReports({
       logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
@@ -531,6 +533,9 @@ export class Hub implements HubServed, HubParts {
   }
 
   async start(): Promise<AddressInfo> {
+    // The components' options given where it started (1000 M1), each as its manifest says: one that is not refuses the
+    // start, before anything is begun.
+    this.optionsGiven = givenOptions(this.o.componentOptions ?? [], (id) => this.device.optionsSchemaOf(id));
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
     this.o.server?.attach(this.forServer);
@@ -544,8 +549,9 @@ export class Hub implements HubServed, HubParts {
     this.holderCarries ??= whileIdentityHeld(async (p) => {
       if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: this.profile.isServer });
     });
-    // The environments loaded, so that a setting naming one no longer there is passed over.
-    if (this.o.settings || this.renderPage) await this.components.loadComponents();
+    // The environments loaded, so that a setting naming one no longer there is passed over; and what each engine and
+    // environment is from, for its component's options.
+    if (this.o.settings || this.renderPage || Object.keys(this.optionsGiven).length) await this.components.loadComponents();
     if (this.o.folder) {
       const name = basename(this.root);
       // One folder: no list to save.
@@ -913,9 +919,23 @@ export class Hub implements HubServed, HubParts {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
     const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
-    if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
+    if (!this.o.settings) return { ...base, run: base.run ? this.withOptions({ engines: [], ...base.run }) : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
-    return { ...base, run: s.run, timings: s.timings };
+    return { ...base, run: this.withOptions(s.run), timings: s.timings };
+  }
+
+  /** The device's components' options given where it started (1000 M1), typed by their manifests as the hub starts. */
+  private optionsGiven: Record<string, FeatureSettings> = {};
+
+  /**
+   * What runs code given its components' options (1000 M1): each engine and environment, by its id, those of the
+   * component it is from, as its owner set them (the settings, where the hub keeps them) and as given where it started.
+   */
+  private withOptions(run: RunOptions): RunOptions {
+    const owners = this.components.loaded?.owners;
+    if (!owners) return run;
+    const options = runOptionsOf({ owners, schemaOf: (id) => this.device.optionsSchemaOf(id), kept: this.o.settings?.current.componentOptions, given: this.optionsGiven, base: run.options });
+    return Object.keys(options).length ? { ...run, options } : run;
   }
 
   /** A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known. */

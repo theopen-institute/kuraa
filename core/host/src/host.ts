@@ -1503,7 +1503,7 @@ export class Host implements HostPorts, HostServed {
       return { record: this.askedHere(run.path, record) };
     }
     // None ever said it would: who could (one that runs it for others only), or that none does.
-    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer with Podman can.` };
+    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer that runs code can.` };
   }
 
   /**

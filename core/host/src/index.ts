@@ -16,7 +16,7 @@ export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withCom
 /** What this host serves of the core's points: the kits' newest versions, older majors and translations (0434 §2, §4). */
 export { CORE_POINTS, manifestSchema, ofOptionType, scopeOf, scopeProblem, type OptionSchema, type OptionsSchema } from './manifest-schema.js';
 /** A component's options (1001 §4, 1000 M1): checked, typed from a command line, given. */
-export { givenOptions, optionAssignment, optionProblem, optionsFor, optionTyped, type OptionsMade, type OptionValue } from './component-options.js';
+export { givenOptions, optionAssignment, optionFlags, optionProblem, optionsFor, optionTyped, type OptionsMade, type OptionValue } from './component-options.js';
 // What a server's parts are opened, kept and reached by (1001), as every part is: core/server's serverParts.ts.
 export { featureProblem } from './feature-shape.js';
 export { carryServer, type Carried } from './carries/index.js';

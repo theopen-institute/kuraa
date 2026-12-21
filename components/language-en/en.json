@@ -1179,8 +1179,6 @@
       "preferences.gitProgram": "Use the git program too",
       "preferences.gitProgramHint": "If git is installed here, Kuraa also uses it for cloning, tidying old data, backups with your own sign-in, and signed versions.",
       "preferences.host": "This computer’s host",
-      "preferences.images": "Other base images for R (one per line)",
-      "preferences.imagesHelp": "Images a workspace can name for running R, besides the default.",
       "preferences.installs": "Let documents install packages and download tools",
       "preferences.installsHint": "Installs use the network. The code in your documents doesn’t get it this way.",
       "preferences.limits": "Limits for each document’s code",

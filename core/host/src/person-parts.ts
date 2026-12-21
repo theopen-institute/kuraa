@@ -28,6 +28,7 @@ import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential } from './credentialed.js';
 import { stable } from './featureFiles.js';
 import { mayOf } from './workspaces-here.js';
+import { closePart, openPart, waitedFor } from './part-lifetime.js';
 
 /** What a person's parts are given by each of their hosts (0792 R1: its port). */
 type PartsHost = Pick<HostPorts, 'budget' | 'changes' | 'coreServices' | 'device' | 'downloads' | 'features' | 'keys' | 'log' | 'notice' | 'onBudget' | 'onMemoryLow' | 'options' | 'registry' | 'shown'>;
@@ -42,6 +43,14 @@ function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: 
 interface PartSettings {
   now: FeatureSettings;
   told: Set<(s: FeatureSettings) => void | Promise<void>>;
+}
+
+/** A part running for the person, with its clocks and queues, what is stopped as it closes, and its settings. */
+interface RunningPart {
+  part: PersonPart;
+  sched: PartScheduler;
+  stops: (() => void)[];
+  settings: PartSettings;
 }
 
 /** What a core service for a person part is made for: its feature, and what is stopped as the part closes. */
@@ -128,7 +137,7 @@ class PersonParts {
   /** The host the parts were started through, while they run. */
   private through: PartsHost | null = null;
   /** The parts running, by feature id, with their clocks and queues, and their settings for the person. */
-  private readonly running = new Map<string, { part: PersonPart; sched: PartScheduler; stops: (() => void)[]; settings: PartSettings }>();
+  private readonly running = new Map<string, RunningPart>();
   /** Starting and closing, one at a time. */
   private turn: Promise<void> = Promise.resolve();
   /** The parts told as what is contributed to their points may have changed (0427 §5). */
@@ -215,13 +224,8 @@ class PersonParts {
         const next = settingsIn(yours, id);
         if (stable(next) === stable(settings.now)) continue;
         settings.now = next;
-        for (const fn of [...settings.told]) {
-          try {
-            await fn(next);
-          } catch (e) {
-            through.log(`${id}: told of its settings for you: ${(e as Error).message}`);
-          }
-        }
+        // Each waited for no longer than the limit (1000 A8): one that never ends holds no one's turn.
+        for (const fn of [...settings.told]) await waitedFor(() => fn(next), (why) => through.log(`${id}: told of its settings for you: ${why}`));
       }
     });
   }
@@ -242,43 +246,64 @@ class PersonParts {
       const sched = partScheduler(() => host.budget.budget(), (m) => host.log(`${f.id}: ${m}`));
       const stops: (() => void)[] = [];
       const settings: PartSettings = { now: settingsIn(yours, f.id), told: new Set() };
-      try {
+      // Running from now, with no routes, services or contributions until its part is given: closed with the others
+      // though it has not come yet, and then closed as it comes.
+      const entry: RunningPart = { part: {}, sched, stops, settings };
+      this.running.set(f.id, entry);
+      let now = true;
+      // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, said so, where before it
+      // was a part with nothing in it; a throw, its opening failed.
+      void openPart<PersonPart>(
         // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-        const made = f.person(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, sched, stops, settings))) ?? {};
-        // Its services only those named under its feature's id (0196 §5), as a workspace part's; any other logged and left out.
-        // Given as offers (0468) or by name; an offer of another major than its manifest provides, logged and left out.
-        const byName = made.services ? host.features.offered(f.id, made.services) : undefined;
-        const stray = strayServices(f.id, byName);
-        if (stray.length) host.log(`${f.id}: the services its part for you provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
-        const part: PersonPart = byName ? { ...made, services: Object.fromEntries(Object.entries(byName).filter(([n]) => !stray.some(([s]) => s === n))) } : made;
-        this.running.set(f.id, { part, sched, stops, settings });
-        // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
-        for (const h of this.hosts) {
-          const twice = overlapping(part.routes, h.features.routesOf(f.id));
-          if (twice.length) h.log(`${f.id}: its workspace part has routes its person part has too; the person part's are served`);
-        }
-      } catch (e) {
-        sched.end();
-        for (const stop of stops.splice(0)) stop();
-        host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
-      }
+        () => f.person!(givenAs(host.features.served, 'kuraa.host', host.features.pointsOf(f.id).requires['kuraa.host'], contextFor(host, this.folder, f, this, sched, stops, settings))),
+        {
+          maker: `${f.id}: person()`,
+          log: (m) => host.log(m),
+          wanted: () => this.running.get(f.id) === entry,
+          take: (made) => {
+            entry.part = this.taken(host, f, made ?? {});
+            // Come later: what it contributes and provides is there to be read now.
+            if (!now) this.changed((m) => host.log(m));
+          },
+          failed: (e) => {
+            if (this.running.get(f.id) === entry) this.running.delete(f.id);
+            sched.end();
+            for (const stop of stops.splice(0)) stop();
+            host.log(`${f.id}: its part for you could not start: ${(e as Error).message}`);
+          },
+        },
+      );
+      now = false;
     }
     // Every part started: what each contributes and provides is there to be read (0427 §5).
     this.changed((m) => host.log(m));
+  }
+
+  /** A part as made: its services only those named under its feature's id (0196 §5), as a workspace part's. */
+  private taken(host: PartsHost, f: HostFeature, made: PersonPart): PersonPart {
+    // Given as offers (0468) or by name; an offer of another major than its manifest provides, logged and left out;
+    // any other logged and left out.
+    const byName = made.services ? host.features.offered(f.id, made.services) : undefined;
+    const stray = strayServices(f.id, byName);
+    if (stray.length) host.log(`${f.id}: the services its part for you provides are objects, each by a name under its own id (${f.id}.…); not ${stray.map(([n]) => n).join(', ')}`);
+    const part: PersonPart = byName ? { ...made, services: Object.fromEntries(Object.entries(byName).filter(([n]) => !stray.some(([s]) => s === n))) } : made;
+    // A workspace part already open with a route of the same place (0417 §8): the person's is served, said so.
+    for (const h of this.hosts) {
+      const twice = overlapping(part.routes, h.features.routesOf(f.id));
+      if (twice.length) h.log(`${f.id}: its workspace part has routes its person part has too; the person part's are served`);
+    }
+    return part;
   }
 
   private async closeAll(): Promise<void> {
     const log = (m: string) => this.through?.log(m);
     for (const [id, { part, sched, stops }] of this.running) {
       sched.stopRounds();
-      try {
-        await part.close?.();
-      } catch (e) {
-        log(`${id}: its part for you did not close cleanly: ${(e as Error).message}`);
-      } finally {
-        sched.end();
-        for (const stop of stops.splice(0)) stop();
-      }
+      // Waited for no longer than the limit (part-lifetime.ts, 1000 A8): a part that never closes holds neither the
+      // host's closing, before its rooms are saved, nor the turn every later join, leave and change of settings waits on.
+      await closePart(part, (why) => log(`${id}: its part for you did not close cleanly: ${why}`));
+      sched.end();
+      for (const stop of stops.splice(0)) stop();
     }
     this.running.clear();
     this.through = null;

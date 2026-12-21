@@ -39,6 +39,7 @@ import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-sc
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
+import { closePart, openPart } from './part-lifetime.js';
 import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
 import { checkFeatures, isCorePoint, knownFeatures, type KnownFeature } from './feature-shape.js';
@@ -1132,20 +1133,17 @@ export class HostFeatures {
   }
 
   private makePart(f: KnownFeature, entry: OpenFeature, ctx: WorkspaceContext): void {
-    try {
-      const made = f.workspace?.(ctx) as unknown;
-      if (isThenable(made)) {
-        // Written `async` (0189): its part taken once it comes, said so, where before it had no routes and was never closed.
-        this.port.log(`${f.id}: workspace() answered later (a promise); a feature's workspace() gives its part at once, and starts what takes longer from there. Taken once it comes`);
-        made.then((session) => {
-          if (this.open.get(f.id) === entry) entry.session = this.partOf(f, session);
-          // Closed before it came: closed now.
-          else void Promise.resolve((session as WorkspacePart | undefined)?.close?.()).catch(() => undefined);
-        }, (e: unknown) => this.failedToOpen(f.id, entry, e));
-      } else entry.session = this.partOf(f, made);
-    } catch (e) {
-      this.failedToOpen(f.id, entry, e);
-    }
+    // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, or closed then where it was
+    // closed meanwhile (0189); a throw, its opening failed.
+    void openPart<WorkspacePart>(() => f.workspace?.(ctx), {
+      maker: `${f.id}: workspace()`,
+      log: (m) => this.port.log(m),
+      wanted: () => this.open.get(f.id) === entry,
+      take: (made) => {
+        entry.session = this.partOf(f, made);
+      },
+      failed: (e) => this.failedToOpen(f.id, entry, e),
+    });
   }
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
@@ -1190,36 +1188,19 @@ export class HostFeatures {
     this.contributionListeners.delete(id);
   }
 
-  /** How long a feature is waited for as it closes (0189): the host's closing never hangs on one. */
-  static closeMs = 10_000;
-
   private closeFeature(id: string): Promise<void> {
     const o = this.open.get(id);
     if (!o) return this.closing.get(id) ?? Promise.resolve();
     this.open.delete(id);
     this.contributionListeners.delete(id);
-    const closed = (async () => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          Promise.resolve().then(() => {
-            // No round begins while it closes; what its close gives its queues is still done.
-            o.sched.stopRounds();
-            return o.session.close?.();
-          }),
-          new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`still closing after ${HostFeatures.closeMs / 1000}s: no longer waited for`)), HostFeatures.closeMs);
-          }),
-        ]);
-      } catch (e) {
-        this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
-      } finally {
-        clearTimeout(timer);
-        for (const stop of o.stops.splice(0)) stop();
-        o.sched.end();
-        this.closing.delete(id);
-      }
-    })();
+    // No round begins while it closes; what its close gives its queues is still done. Waited for no longer than the
+    // limit (part-lifetime.ts): the host's closing never hangs on one (0189).
+    o.sched.stopRounds();
+    const closed = closePart(o.session, (why) => this.port.log(`${id}: did not close cleanly (${why})`)).finally(() => {
+      for (const stop of o.stops.splice(0)) stop();
+      o.sched.end();
+      this.closing.delete(id);
+    });
     this.closing.set(id, closed);
     return closed;
   }

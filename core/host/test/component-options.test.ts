@@ -1,7 +1,7 @@
 // A device's component's options (1000 M1), declared as a server's are (1001 §4): its manifest's `options`, a list of
 // words among them (an engine's images), a program run with the owner's rights given only where Kuraa starts.
 import { describe, expect, it } from 'vitest';
-import { givenOptions, keptOptions, optionAssignment, optionsFor, optionTyped } from '../src/component-options.js';
+import { givenOptions, keptOptions, optionAssignment, optionFlags, optionsFor, optionTyped } from '../src/component-options.js';
 import { manifestProblem } from '../src/component-packages.js';
 import type { OptionsSchema } from '../src/manifest-schema.js';
 
@@ -50,6 +50,10 @@ describe('a device’s component’s options (1000 M1)', () => {
     expect(() => givenOptions(['acme.other.x=1'], schemaOf)).toThrow('--option acme.other.x: acme.other is no component with options here');
     expect(() => givenOptions(['acme.engine.nothing=1'], schemaOf)).toThrow('--option acme.engine.nothing: nothing is not one of its options');
     expect(optionTyped('images', OPTIONS.properties.images, ' a , ,b ')).toEqual(['a', 'b']);
+    // The older flags, read as the options they set (until 0.39).
+    expect(optionFlags({ option: ['acme.engine.buildMs=5000'], rImage: ['docker.io/a:1', 'docker.io/b:2'], podman: '/opt/podman' })).toEqual([
+      'acme.engine.buildMs=5000', 'engine-r.images=docker.io/a:1', 'engine-r.images=docker.io/b:2', 'env-podman.podman=/opt/podman',
+    ]);
   });
 });
 

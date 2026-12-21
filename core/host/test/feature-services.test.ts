@@ -3,7 +3,7 @@
 // 0417 §4); changing any
 // file the person may (`ctx.edit`, declared), through its room where it is open; and a route answering with a file,
 // sent so that it runs nothing.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,7 +11,11 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { BYTES, defineRoute, ASKED_BY } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { Transform } from 'prosemirror-transform';
+import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { startHost, type RunningHost } from './kuraa-host.js';
+import { partLimits } from '../src/part-lifetime.js';
 import { manifestOf } from './manifest-of.js';
 
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };
@@ -114,6 +118,22 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(await (await feature('greet?name=Ada')).json()).toBeNull();
   });
 
+  it('of the core’s, as a part is given them, are its own: what it listens to stopped as it closes, and none asked for after (1000 K5)', async () => {
+    const told = new Set<() => void>();
+    running.host.coreServices.set('core.thing', () => ({
+      on: (fn: () => void) => {
+        told.add(fn);
+        return () => void told.delete(fn);
+      },
+    }));
+    const caller = ctxOf.caller!;
+    caller.service<{ on(fn: () => void): () => void }>('core.thing')!.on(() => undefined);
+    expect(told.size).toBe(1);
+    await api('/api/features/caller', { method: 'PATCH', body: JSON.stringify({ on: false, by: ADA }) });
+    await vi.waitFor(() => expect(told.size).toBe(0));
+    expect(() => caller.service('core.thing')).toThrow(/closed: no more work is taken/);
+  });
+
   it('change any file the person may, declared, committed and credited; made where it is not there', async () => {
     expect(await (await feature('cite', { path: 'refs.json', line: 'one' })).json()).toEqual({ changed: true });
     expect(readFileSync(join(dir, 'refs.json'), 'utf8')).toBe('[]\none\n');
@@ -199,6 +219,10 @@ describe('a feature’s definition', () => {
 });
 
 describe('a feature’s part for the person (0298, step 1)', () => {
+  afterEach(() => {
+    partLimits.closeMs = 10_000;
+  });
+
   it('starts once for the hosts that manage their person, answers on each whether or not the workspace has it on, and moves to another as its host closes', async () => {
     const dirs = [0, 1, 2].map((i) => mkdtempSync(join(tmpdir(), `kuraa-person-part-${i}-`)));
     const started: string[] = [];
@@ -303,6 +327,76 @@ describe('a feature’s part for the person (0298, step 1)', () => {
       await host.close();
       expect(refused).toMatch(/uses the service references without its manifest saying so/);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('written async is taken once it comes, said so, and closed with the others, as a workspace part is (1000 A8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-later-'));
+    let closed = 0;
+    const later = defineHost({
+      id: 'later',
+      person: (async () => ({ routes: [route(WHICH, () => ({ part: 'later' }))], close: () => void closed++ })) as unknown as NonNullable<Parameters<typeof defineHost>[0]['person']>,
+    });
+    const logs: string[] = [];
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      const running = await startHost({ dir, managePerson: true, features: [later], manifests: [manifestOf('later', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] }, log: (m) => void logs.push(m) });
+      const r = await fetch(`${running.url}/api/features/later/which`, { headers: { authorization: `Bearer ${running.token}` } });
+      expect(await r.json()).toEqual({ part: 'later' });
+      expect(logs.join('\n')).toMatch(/later: person\(\) answered later \(a promise\)/);
+      await running.close();
+      expect(closed).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('that never finishes closing, or hearing of its settings, holds neither the host’s closing nor its turn: the rooms are saved (1000 A8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-person-part-stuck-'));
+    partLimits.closeMs = 200;
+    let yours: { features: Record<string, unknown> } = { features: { stuck: { n: 1 } } };
+    const stuck = defineHost({
+      id: 'stuck',
+      person: (ctx) => {
+        ctx.onSettings(() => new Promise<void>(() => undefined));
+        return { close: () => new Promise<void>(() => undefined) };
+      },
+    });
+    const logs: string[] = [];
+    let client: HeadlessClient | null = null;
+    try {
+      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+      execFileSync('git', ['config', 'user.name', 'T'], { cwd: dir });
+      execFileSync('git', ['config', 'user.email', 't@example.org'], { cwd: dir });
+      writeFileSync(join(dir, 'notes.md'), '# Notes\n\nLight rain.\n');
+      execFileSync('git', ['add', '-A'], { cwd: dir });
+      execFileSync('git', ['commit', '-q', '-m', 'Initial'], { cwd: dir });
+      // Written only as the host closes: nothing saves it before.
+      const timings = { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 120_000 };
+      const running = await startHost({ dir, managePerson: true, timings, features: [stuck], manifests: [manifestOf('stuck', { requires: { 'kuraa.host.person': '1.0' } })], run: { engines: [], components: [] }, yourSettings: async () => yours, log: (m) => void logs.push(m) });
+      const api = (path: string) => fetch(running.url + path, { headers: { authorization: `Bearer ${running.token}` } });
+      const { room } = (await (await api(`/api/rooms?path=notes.md`)).json()) as { room: string };
+      client = connectHeadless({ url: `${running.url.replace(/^http/, 'ws')}/collab`, room, token: running.token, user: ADA, schema: pandocMarkdown.schema });
+      await client.ready;
+      const c = client;
+      let at = -1;
+      c.read().descendants((node, pos) => {
+        if (at < 0 && node.isTextblock && node.textContent.includes('Light rain')) at = pos + 1;
+        return at < 0;
+      });
+      c.write(new Transform(c.read()).insert(at, pandocMarkdown.schema.text('No more than ')).doc);
+      await vi.waitFor(async () => expect(await running.host.liveTextOf('notes.md')).toContain('No more than Light rain'), { timeout: 5000 });
+      expect(readFileSync(join(dir, 'notes.md'), 'utf8')).not.toContain('No more than');
+      // Told of its settings, it never finishes: the turn goes on all the same.
+      yours = { features: { stuck: { n: 2 } } };
+      running.host.yourSettingsChanged?.();
+      await vi.waitFor(() => expect(logs.join('\n')).toMatch(/stuck: told of its settings for you: still going after 0\.2s/), { timeout: 5000 });
+      await running.close();
+      expect(logs.join('\n')).toMatch(/stuck: its part for you did not close cleanly: still closing after 0\.2s/);
+      expect(readFileSync(join(dir, 'notes.md'), 'utf8')).toContain('No more than Light rain');
+    } finally {
+      client?.destroy();
       rmSync(dir, { recursive: true, force: true });
     }
   });

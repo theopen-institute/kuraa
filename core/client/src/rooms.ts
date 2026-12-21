@@ -104,6 +104,30 @@ interface CoreRoom extends Room {
   retoken(): void;
 }
 
+/**
+ * A room as a page part is given it (1000 K5): its members as `kuraa.rooms` says them, a view of the core's own and not
+ * that object, so that what is the shell's (`status`, `runner`, `retoken`, `reconnect`) is out of its reach. A view of
+ * its own for each `open`, so that the part's context may close it with the part.
+ */
+export function roomView(room: Room): Room {
+  return {
+    path: room.path,
+    ready: room.ready,
+    standing: () => room.standing(),
+    onStanding: (fn) => room.onStanding(fn),
+    state: (feature) => room.state(feature),
+    onSeeded: (fn) => room.onSeeded(fn),
+    mayChange: () => room.mayChange(),
+    onMayChange: (fn) => room.onMayChange(fn),
+    fileText: () => room.fileText(),
+    companions: (suffix) => room.companions(suffix),
+    onReplaced: (fn) => room.onReplaced(fn),
+    onGone: (fn) => room.onGone(fn),
+    prosemirror: (options) => room.prosemirror(options),
+    close: () => room.close(),
+  };
+}
+
 export function useRooms(ctx: RoomsContext) {
   const state = useShellState();
   const open = new Set<CoreRoom>();
@@ -443,13 +467,21 @@ export function useRooms(ctx: RoomsContext) {
     for (const r of open) r.reconnect({ stale });
   }));
 
+  /** The core's room each view a page part was given is of (roomView): its runner found by it. */
+  const coreOf = new WeakMap<Room, CoreRoom>();
+  const viewOf = (room: CoreRoom): Room => {
+    const view = roomView(room);
+    coreOf.set(view, room);
+    return view;
+  };
+
   const services = new Map<string | null, RoomsService>();
   return {
     /** The service as an editor is given it (a page part's context would give it so), its rooms held by `holder`: a pane's group, or none. */
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
       if (!s) {
-        s = { open: (path, options) => openRoom(path, !!options?.draft, holder), opens: (path) => !!ctx.typeOf(path) };
+        s = { open: (path, options) => viewOf(openRoom(path, !!options?.draft, holder)), opens: (path) => !!ctx.typeOf(path) };
         services.set(holder, s);
       }
       return s;
@@ -467,7 +499,8 @@ export function useRooms(ctx: RoomsContext) {
     },
     /** A room's runner (0423 step 2: `kuraa.code` 1.1's `runner`), made with the room through the core; none for another's. */
     runnerOf: (room: Room): DocumentRunner | null => {
-      const r = open.has(room as CoreRoom) ? (room as CoreRoom).runner : null;
+      const core = coreOf.get(room);
+      const r = core && open.has(core) ? core.runner : null;
       return r ? documentRunner(r) : null;
     },
     /** What was carried for files other than `path` let go of: a file opened elsewhere, the renamed one's tab not followed (0136). */

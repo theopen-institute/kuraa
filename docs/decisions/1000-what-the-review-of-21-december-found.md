@@ -88,6 +88,8 @@ copy.
 - **A8. A person part's or a format service's `close()` that does not come back holds the host's closing, before its
   rooms are saved.** `person-parts.ts:270-286`, `format-services.ts:111-122`, awaited at `host.ts:1007-1009`; a
   workspace part has ten seconds (`features.ts:1185`). The same turn is held by an `onSettings` that never ends.
+  *Done (r1221-part-lifecycle): one pair, `openPart`/`closePart` in `part-lifetime.ts`, for the three; an `onSettings`
+  in the person parts' turn waited for as long; a person part written `async` taken as it comes.*
 - **A9. On a phone, a personal backup of a workspace with spaces is said to fail at every sync.** `backups.ts:546-549`
   pushes `refs/spaces/*` too; under Bare `repositoryLibgit.ts:1869-1876` answers for `refs/heads/` alone, the rest
   written `[rejected]`, read as "the backup moved": three rounds, then failure, after every save. Untried on a device.
@@ -209,7 +211,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `onMemoryLow` and the runs service's listeners outlive the part, a room a page part opened is not closed with it and
   is the core's own object (`runner`, `status()`, `retoken` within reach). One `closed` for each part; every `on…` the
   part's; one pair to open and close a part, used by a workspace's, a person's and a format's service (the ten
-  seconds of A8, a thenable, a throw, each handled once).
+  seconds of A8, a thenable, a throw, each handled once). *Done (r1221-part-lifecycle): a call into the host's own
+  queue (`create`, `edit`, `rename`, `remove`, `replaceFolder`, `convert`) is refused when made, not again in that
+  queue's turn; another component's service a part holds from before, and a file it keeps (`kept`), are left as they
+  are.*
 - **K6. `uses` of a newer major of a core service answers `null`**, not the older object typed as the newer
   (`component-base.ts:81-82`, `translate.ts:140-148`). The hosts shipped now are the older hosts of the first core
   service to take a major. With it, "is this version served here" as one function for the five that ask.

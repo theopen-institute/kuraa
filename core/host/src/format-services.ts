@@ -6,7 +6,7 @@
 // its component's manifest's `may`, as a workspace part's is (1000 K4): `workspace.edit` to write, `network` for its
 // downloads; a service no manifest brings may do neither.
 import { lstat, readFile } from 'node:fs/promises';
-import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceSession } from '@kuraa-writer/format-kit/host';
+import type { FormatDownload, FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
 import { creditFor } from './committer.js';
@@ -14,6 +14,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { manifestSchema } from './manifest-schema.js';
 import { writeAtomic } from './base/files.js';
 import { workspaceFile } from './writing.js';
+import { openPart, PartClosed, waitedFor } from './part-lifetime.js';
 
 /** What the formats' services need of the host (0792 R1: its port). */
 type FormatServicesHost = Pick<HostPorts, 'commitIntoSpace' | 'commitPaths' | 'dir' | 'log' | 'peers' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'shown' | 'spaceOf' | 'typeFor'>;
@@ -36,7 +37,8 @@ export function formatServicesMay(manifests: readonly unknown[] = []): (type: st
 }
 
 export class FormatServices {
-  private readonly sessions = new Map<string, FormatServiceSession>();
+  /** Each type's session, once asked for: as it opens, and how its context is closed once it has (1000 K5). */
+  private readonly sessions = new Map<string, { ready: Promise<FormatServiceSession>; end(): void }>();
   private closed = false;
   /** The services whose downloads were left out, said once. */
   private readonly unsaid = new Set<string>();
@@ -76,12 +78,16 @@ export class FormatServices {
     return !this.host.typeFor(path) && shownTypeFor(this.host.shown, path)?.id === type;
   }
 
-  private session(type: string): FormatServiceSession {
+  /** A type's session: opened as every part is (part-lifetime.ts), the first time it is asked for, once. */
+  private session(type: string): Promise<FormatServiceSession> {
     if (this.closed) throw new HttpError(503, 'The host is stopping.');
-    let s = this.sessions.get(type);
-    if (s) return s;
+    const there = this.sessions.get(type);
+    if (there) return there.ready;
     const service = this.serviceFor(type);
-    s = service.open({
+    // Once it has closed (or was no longer waited for), what it writes is refused (1000 K5): a save that comes after the
+    // host stopped waiting commits nothing into a host that is closing.
+    let ended = false;
+    const ctx: FormatServiceContext = {
       workspace: this.host.dir,
       isOfType: (path) => this.isOfType(type, this.host.relPath(path)),
       read: async (path) => {
@@ -91,11 +97,32 @@ export class FormatServices {
         return new Uint8Array(await readFile(abs));
       },
       canWrite: async (path) => this.mayEdit(type) && (!this.host.peers || (await this.host.peers.access(this.host.relPath(path))).canWrite),
-      write: (path, bytes, o) => this.write(type, path, bytes, o),
+      write: async (path, bytes, o) => {
+        if (ended) throw new PartClosed();
+        return this.write(type, path, bytes, o);
+      },
       log: (m) => this.host.log(`${service.label}: ${m}`),
+    };
+    let made: FormatServiceSession | undefined;
+    let failure: unknown;
+    const opened = openPart<FormatServiceSession>(() => service.open(ctx), {
+      maker: `${service.label}: its service's open()`,
+      log: (m) => this.host.log(m),
+      wanted: () => !this.closed,
+      take: (s) => {
+        made = s;
+      },
+      failed: (e) => {
+        failure = e;
+      },
+    }).then(() => {
+      if (made) return made;
+      // Not opened: asked again next time.
+      this.sessions.delete(type);
+      throw failure ?? (this.closed ? new HttpError(503, 'The host is stopping.') : new Error(`${service.label}: its service gave no session`));
     });
-    this.sessions.set(type, s);
-    return s;
+    this.sessions.set(type, { ready: opened, end: () => void (ended = true) });
+    return opened;
   }
 
   /** A file of the type written whole and committed, in its space, credited to `by`. */
@@ -123,7 +150,7 @@ export class FormatServices {
 
   /** A request to one of a type's routes. */
   async route(type: string, method: FormatRoute['method'], path: string, query: URLSearchParams, body: unknown, person: { name: string; email: string } | null, signal: AbortSignal): Promise<FormatResponse> {
-    const s = this.session(type);
+    const s = await this.session(type);
     const r = s.routes.find((x) => x.method === method && x.path === path);
     if (!r) throw new HttpError(404, 'No such route');
     try {
@@ -145,17 +172,18 @@ export class FormatServices {
     return !!type && SHOWN.has(type);
   }
 
-  /** Close every session (each saves what it holds first, as it sees fit). */
+  /**
+   * Close every session (each saves what it holds first, as it sees fit), each waited for no longer than the limit
+   * (part-lifetime.ts, 1000 A8): one that never answers (LibreOffice, saving) holds the host's closing no longer.
+   */
   async close(): Promise<void> {
     this.closed = true;
     const all = [...this.sessions.values()];
     this.sessions.clear();
-    await Promise.all(all.map(async (s) => {
-      try {
-        await s.close?.();
-      } catch (e) {
-        this.host.log(`a format service did not close: ${(e as Error).message}`);
-      }
+    // One still opening, closed once it has (or as it comes, by openPart: no longer wanted), in the same time.
+    await Promise.all(all.map(async ({ ready, end }) => {
+      await waitedFor(async () => (await ready.catch(() => undefined))?.close?.(), (why) => this.host.log(`a format service did not close: ${why}`), 'still closing');
+      end();
     }));
   }
 }

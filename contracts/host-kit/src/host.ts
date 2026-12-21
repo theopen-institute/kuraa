@@ -509,6 +509,12 @@ export interface NewFile {
  * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
  * cache and what it keeps, what the device may spend, the person's notices, its page halves, the services its
  * manifest names, its credentials and the network.
+ *
+ * Its part's own, until the part has closed (its `close()` has returned, or is no longer waited for; or it could not
+ * open): then what would change something or reach beyond the part refuses (throws, or rejects, "closed: no more work is
+ * taken", as `serial` does), so that a round still under way as a feature goes off changes nothing; what only reads
+ * answers as before; and what it listens to (every `on…`, a core service's listeners among them) is stopped, a
+ * listener asked for then never told (1000 K5).
  */
 export interface BaseContext {
   /** Its feature's id. */
@@ -535,12 +541,12 @@ export interface BaseContext {
    * (`roundDue`), none offline.
    */
   budget(): Budget;
-  /** Told when the budget changes, until the host closes. Returns how to stop. */
+  /** Told when the budget changes, until the part closes. Returns how to stop. */
   onBudget(fn: (budget: Budget) => void): () => void;
   /**
    * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
    * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
-   * host closes; returns how to stop. Not told on a device that does not say.
+   * part closes; returns how to stop. Not told on a device that does not say.
    */
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
   /**
@@ -579,7 +585,7 @@ export interface BaseContext {
    * Paced by the device's budget (0389, `roundDue`): none offline, and at their resting pace while it saves its
    * battery, unless `paced` is false (a round that only looks, as whether to watch for changes). Never two at once: one
    * asked for while another runs, runs after it. A round that throws or rejects is logged. Stopped as the part closes,
-   * or by its `stop()`.
+   * or by its `stop()`; refused (it throws) once the part has closed.
    */
   every(o: RoundOptions): Round;
   /**

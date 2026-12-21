@@ -9,8 +9,8 @@ export type OtherWorkspacesHere = Omit<OtherWorkspaces, 'ownFiles'> & { ownFiles
 
 /** The person's workspaces on this device (workspaces-here.ts, WorkspacesHere), as the core's `kuraa.workspaces` service gives them to a part. */
 export interface WorkspacesServed {
-  /** The service for one part: `may` refuses what its manifest does not say it may; `stops` gathers what ends its listeners. */
-  serviceFor(may: (entry: string, doing: string) => void, stops: (() => void)[]): WorkspacesService;
+  /** The service for one part: `may` refuses what its manifest does not say it may; `kept` keeps what ends its listeners, to end them as it closes. */
+  serviceFor(may: (entry: string, doing: string) => void, kept: (stop: () => void) => () => void): WorkspacesService;
 }
 
 /** What your settings' store holds of credentials. */

@@ -31,7 +31,7 @@ const props = defineProps<{
   coreKeys?: (id: string) => string;
   /** Opened to change shortcuts (Go to file's Change shortcuts…). */
   changing?: boolean;
-  /** Whether the tabs and the panes have keys (0992): in the app, not in a browser. */
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser. */
   tabKeys?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();

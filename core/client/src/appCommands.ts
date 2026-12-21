@@ -22,9 +22,9 @@ export interface AppCommandsContext {
   canAddWorkspace: () => boolean;
   addWorkspace: () => void;
   goTab: (dir: -1 | 1) => void;
-  /** Whether the tabs and the panes have keys (0992): in the app, not in a browser, which keeps them for its own tabs. */
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser, which keeps them for its own tabs. */
   tabKeys: () => boolean;
-  /** The next or the previous tab of the pane worked in; the next or the previous pane (0992). */
+  /** The next or the previous tab of the pane worked in; the next or the previous pane (0993). */
   stepTab: (step: -1 | 1) => void;
   stepPane: (step: -1 | 1) => void;
   /**
@@ -125,7 +125,7 @@ export function useAppCommands(ctx: AppCommandsContext) {
       );
     }
     if (t) out.push({ id: 'core:close-tab', label: c.closeTab, ...given('core:close-tab'), group, run: () => ctx.closeTab(layout.value.active, t.id) });
-    // Among the tabs and the panes (0992): their keys in the app alone, where a browser keeps them for its own tabs.
+    // Among the tabs and the panes (0993): their keys in the app alone, where a browser keeps them for its own tabs.
     const tabKey = (keys: string) => (ctx.tabKeys() ? { keys } : {});
     if ((layout.value.groups[layout.value.active]?.tabs.length ?? 0) > 1) {
       out.push(

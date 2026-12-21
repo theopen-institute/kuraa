@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0178]
 ---
-# 0992 · Keys for the tabs and the panes
+# 0993 · Keys for the tabs and the panes
 
 > Builds what [0178](0178-panes-and-tabs.md) left open: *"Keys to close a tab and to move between panes and tabs: a
 > browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs. The desktop app could take them."* ⌘W came with

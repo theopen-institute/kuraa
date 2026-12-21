@@ -119,7 +119,7 @@ describe('keys', () => {
   });
 });
 
-describe('the tabs’ and the panes’ keys (0992)', () => {
+describe('the tabs’ and the panes’ keys (0993)', () => {
   const e = (key: string, code: string, mods: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey', boolean>> = {}) =>
     ({ key, code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 

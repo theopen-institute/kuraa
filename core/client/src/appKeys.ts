@@ -46,9 +46,9 @@ export interface AppKeysContext {
   /** The active pane split right or down (0489). */
   splitPane: (side: 'right' | 'down') => void;
   goTab: (dir: -1 | 1, group?: string) => void;
-  /** Whether the tabs and the panes have keys (0992): in the app, not in a browser, which keeps them for its own tabs. */
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser, which keeps them for its own tabs. */
   tabKeys: boolean;
-  /** The next or the previous tab of the pane worked in, one by its place (9 its last), the next or the previous pane (0992). */
+  /** The next or the previous tab of the pane worked in, one by its place (9 its last), the next or the previous pane (0993). */
   stepTab: (step: -1 | 1) => void;
   showTabAt: (n: number) => void;
   stepPane: (step: -1 | 1) => void;
@@ -135,7 +135,7 @@ export function useAppKeys(ctx: AppKeysContext) {
     ctx.goTab(back ? -1 : 1);
   };
 
-  // Among the tabs and the panes (0992): ⌃Tab and ⌃⇧Tab, a tab by its place (⌃1–⌃9; Alt+1–9 elsewhere), ⌃` and ⌃⇧`.
+  // Among the tabs and the panes (0993): ⌃Tab and ⌃⇧Tab, a tab by its place (⌃1–⌃9; Alt+1–9 elsewhere), ⌃` and ⌃⇧`.
   // In the app alone, before anything in the page has them (an editor's Tab is never one of them); they wait while a
   // dialog is open, and a pane is not gone to while the page is shown alone.
   const onTabKey = (e: KeyboardEvent) => {

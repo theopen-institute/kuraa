@@ -85,7 +85,7 @@ export function takenKeys(editors: Record<string, FormatEditor>, editorKeys: (ke
     ...browser.map((keys) => ({ keys, by: 'the browser' })),
     // The workspaces' keys (0394), in an app and in a browser on a Mac: kept for them, whether there are that many workspaces or not (0532).
     ...WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((keys) => ({ keys, by: `the app (workspace ${n})` }))),
-    // A tab's by its place (0992): ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; both kept, as a component's keys are the same on each.
+    // A tab's by its place (0993): ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; both kept, as a component's keys are the same on each.
     ...WORKSPACE_NUMBERS.flatMap((n) => [tabNumberSpec(n, true), tabNumberSpec(n, false)].map((keys) => ({ keys, by: `the app (tab ${n})` }))),
     ...Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map(editorKeys).filter(Boolean).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` })))),
   ];

@@ -29,7 +29,7 @@ export interface SheetOptions {
   editorKeys?: (keys: string) => string;
   /** One of the app's commands without keys at first (0526), as you gave it keys ('' for none). */
   coreKeys?: (id: string) => string;
-  /** Whether the tabs and the panes have keys (0992): in the app, not in a browser, which keeps them for its own tabs. */
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser, which keeps them for its own tabs. */
   tabKeys?: boolean;
 }
 
@@ -66,7 +66,7 @@ export function clientHelp(workspaces: WorkspaceKeyLine[] = [], coreKeys: (id: s
       keylessLine('core:split-window-down', c.splitWindowDown, coreKeys),
       keylessLine('core:close-pane', c.closePane, coreKeys),
       keylessLine('core:close-tab', c.closeTab, coreKeys),
-      // Among the tabs and the panes (0992), in the app alone: a browser keeps these keys for its own tabs.
+      // Among the tabs and the panes (0993), in the app alone: a browser keeps these keys for its own tabs.
       ...(tabKeys
         ? [
             { does: c.nextTab, keys: [TAB_KEYS.nextTab] },

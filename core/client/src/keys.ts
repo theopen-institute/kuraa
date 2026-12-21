@@ -104,22 +104,22 @@ export function workspaceKeySpec(n: number, inBrowser: boolean, mac = isMac()): 
 export const WORKSPACE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 /**
- * The keys that move among the tabs and the panes (0178, 0992), in the Kuraa app alone: a browser keeps ⌃Tab and its
+ * The keys that move among the tabs and the panes (0178, 0993), in the Kuraa app alone: a browser keeps ⌃Tab and its
  * tabs' numbers for its own tabs. ⌃Tab and ⌃⇧Tab the next and the previous tab of the pane worked in, as browsers and
  * editors have them; ⌃` and ⌃⇧` the next and the previous pane, as ⌘` is the next window on a Mac.
  */
 export const TAB_KEYS = { nextTab: 'Ctrl-Tab', previousTab: 'Ctrl-Shift-Tab', nextPane: 'Ctrl-`', previousPane: 'Ctrl-Shift-`' } as const;
 
 /**
- * A tab's key by its place (0992), 9 the last: ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere, as editors have them; ⌘1–⌘9 (Ctrl+1–9)
+ * A tab's key by its place (0993), 9 the last: ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere, as editors have them; ⌘1–⌘9 (Ctrl+1–9)
  * are the workspaces' (0394, 0532).
  */
 export const tabNumberSpec = (n: number, mac = isMac()): string => (mac ? `Ctrl-${n}` : `Alt-${n}`);
 
-/** What a key among the tabs and panes does (0992): a tab or a pane after (1) or before (-1), a tab by its place. */
+/** What a key among the tabs and panes does (0993): a tab or a pane after (1) or before (-1), a tab by its place. */
 export type TabKey = { tab: -1 | 1 } | { pane: -1 | 1 } | { at: number };
 
-/** What a key press does among the tabs and panes (0992), if it is one of their keys: never with ⌘ (or Windows' key). */
+/** What a key press does among the tabs and panes (0993), if it is one of their keys: never with ⌘ (or Windows' key). */
 export function tabKeyOf(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>, mac = isMac()): TabKey | null {
   if (e.metaKey) return null;
   const k = (spec: string) => keyMatches(e, spec, false);
@@ -154,7 +154,7 @@ export const RESERVED_KEYS = {
   copy: 'Mod-c',
   cut: 'Mod-x',
   paste: 'Mod-v',
-  // Among the tabs and the panes (0992): the app's, and a browser's for its own tabs.
+  // Among the tabs and the panes (0993): the app's, and a browser's for its own tabs.
   ...TAB_KEYS,
 } as const;
 

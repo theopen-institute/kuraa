@@ -980,7 +980,7 @@ const appKeys = useAppKeys({
   newDocument: () => newDocument(),
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
-  // Among the tabs and the panes by their keys (0992), in the app alone: a browser keeps them for its own tabs.
+  // Among the tabs and the panes by their keys (0993), in the app alone: a browser keeps them for its own tabs.
   tabKeys: !props.shell.unsent,
   stepTab: (step) => stepTab(step),
   showTabAt: (n) => showTabAt(n),
@@ -1373,7 +1373,7 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, show
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
-  // A pane gone to by its key (0992): the focus in its document; where it shows none, out of the pane left, so that
+  // A pane gone to by its key (0993): the focus in its document; where it shows none, out of the pane left, so that
   // what is typed next goes into no other.
   focusPane: (group) => void nextTick(() => {
     const doc = docs.of(group);

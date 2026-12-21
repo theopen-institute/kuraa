@@ -23,7 +23,7 @@ describe('features’ commands (0091)', () => {
       { id: 'all', label: 'All', keys: 'Mod-a' },
       { id: 'fresh', label: 'Fresh', keys: 'Mod-n' },
       { id: 'fine', label: 'Fine', keys: 'Mod-Alt-y' },
-      // The tabs' and the panes' (0992), the app's and a browser's.
+      // The tabs' and the panes' (0993), the app's and a browser's.
       { id: 'tab', label: 'Tab', keys: 'Ctrl-Tab' },
       { id: 'pane', label: 'Pane', keys: 'Ctrl-`' },
       { id: 'third', label: 'Third', keys: 'Alt-3' },

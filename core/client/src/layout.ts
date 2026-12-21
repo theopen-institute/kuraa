@@ -267,7 +267,7 @@ export function activate(l: Layout, group: string, tab?: string): Layout {
   return { ...withGroup(l, { ...g, shown }), active: group };
 }
 
-/** The tab after (1) or before (-1) the one a group shows, shown, round from the last to the first (0992: ⌃Tab). */
+/** The tab after (1) or before (-1) the one a group shows, shown, round from the last to the first (0993: ⌃Tab). */
 export function stepTab(l: Layout, group: string, step: -1 | 1): Layout {
   const g = l.groups[group];
   if (!g || g.tabs.length < 2) return l;
@@ -275,7 +275,7 @@ export function stepTab(l: Layout, group: string, step: -1 | 1): Layout {
   return activate(l, group, g.tabs[(at + step + g.tabs.length) % g.tabs.length]!.id);
 }
 
-/** A group's tab by its place, from 1, shown; 9 its last, as browsers have it (0992: ⌃1–⌃9). None past its last. */
+/** A group's tab by its place, from 1, shown; 9 its last, as browsers have it (0993: ⌃1–⌃9). None past its last. */
 export function tabAt(l: Layout, group: string, n: number): Layout {
   const g = l.groups[group];
   const t = g && (n === 9 ? g.tabs[g.tabs.length - 1] : g.tabs[n - 1]);
@@ -284,7 +284,7 @@ export function tabAt(l: Layout, group: string, n: number): Layout {
 
 /**
  * The pane after (1) or before (-1) the one worked in (a peek's, the pane under it), in reading order, round from the
- * last to the first (0992: ⌃`); null where there is one.
+ * last to the first (0993: ⌃`); null where there is one.
  */
 export function paneAfter(l: Layout, step: -1 | 1): string | null {
   const order = groupOrder(l);

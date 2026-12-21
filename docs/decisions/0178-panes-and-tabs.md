@@ -5,7 +5,7 @@ area: interface
 # 0178 · Panes and tabs
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) and [0992](0992-keys-for-the-tabs-and-the-panes.md).
+> Changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md), [0786](0786-a-folder-view-kept-as-the-workspaces-list-is-read.md) and [0993](0993-keys-for-the-tabs-and-the-panes.md).
 <!-- /made -->
 
 **Status: built** (its tabs drawn only while there are several: [0184](0184-tabs-only-when-there-are-several.md); revised by [0192](0192-one-page-tabs-and-beside.md): no preview tabs, a click in place of what a tab shows with Back to go back, ⌘-click a tab, ⌥-click beside, two panes side by side in the UI, the tree kept). The main area is **panes**, split as people like, side by side and one over the other, each with
@@ -106,7 +106,7 @@ shown, all of the main area, its tabs still there. The page alone (0120) is the 
 ## Not yet
 
 - Keys to close a tab and to move between panes and tabs: a browser keeps ⌘W, ⌘1… and ⌃Tab for its own tabs. The
-  desktop app could take them. *Done in [0444](0444-cmd-w-closes-the-tab.md) (⌘W) and [0992](0992-keys-for-the-tabs-and-the-panes.md).*
+  desktop app could take them. *Done in [0444](0444-cmd-w-closes-the-tab.md) (⌘W) and [0993](0993-keys-for-the-tabs-and-the-panes.md).*
 - A tab kept open when the file is opened in another pane too (as editors pin tabs); tabs moved by the keyboard.
 - Floating windows; a pane locked so the file tree's clicks never go to it.
 - Research files of the workspace's own (PDFs, web pages, images) as tabs: a component's page (0179) can be one now.

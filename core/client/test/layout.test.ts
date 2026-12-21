@@ -734,7 +734,7 @@ describe('peeks over the panes (0490)', () => {
   });
 });
 
-describe('the tabs and the panes by their keys (0992)', () => {
+describe('the tabs and the panes by their keys (0993)', () => {
   const tabs = () => ['b.md', 'c.md', 'd.md'].reduce((l, p) => open(l, file(p), { tab: true }), single(file('a.md')));
 
   it('the next or the previous tab of a pane, round from the last to the first, its way back kept', () => {

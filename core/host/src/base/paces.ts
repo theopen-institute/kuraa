@@ -16,6 +16,13 @@ export const SAVING_BATTERY = {
   onlineSyncMs: 30 * 60_000,
 } as const;
 
+/**
+ * How long letting go of the devices is waited for as the app goes away, once everything is saved (0984): Kuraa's hub
+ * (Hub.suspend) and the notes app's host (NotesHost.suspend) alike, as a phone's system stops an app that has not said
+ * it is done.
+ */
+export const LET_GO_MS = 4000;
+
 /** Something done on a clock, paced by the budget: `again()` starts its wait anew (the budget changed); `stop()`. */
 export interface Paced {
   again(): void;

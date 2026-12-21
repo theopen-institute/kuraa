@@ -58,7 +58,7 @@ copy.
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
   are dropped.** With it: `carries/checkpoint-from-base.ts:47-53` removes the base and its order where `fromBase`
   answered false because the node was closed (the carry is not awaited): removed only on "written" or "surely nothing
-  to write".
+  to write". *Done (r1221-notes-host).*
 - **A3. A document deleted in the file browser while open, or kept warm, has no owner.** `outside.ts:163-175` returns
   as no commit took it; `outside-files.ts:235` passes it over as held; the pages are not told; typing writes the file
   again (`saving.ts:87-94`), else the deletion waits uncommitted for the host's next start. The room told gone and
@@ -126,7 +126,7 @@ copy.
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
-  The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1.
+  The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
 - **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
   every listing and commit: on Linux, a server.
 - **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then

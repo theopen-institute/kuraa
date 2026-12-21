@@ -126,6 +126,34 @@ describe.skipIf(!lib)('changes to DAGitty’s model', () => {
     expect(analyse(L, u).adjustment).toBe('impossible');
   });
 
+  it('says what to adjust for to estimate the direct effect, past what lies between', () => {
+    // A mediator: the total effect needs nothing, the direct effect the mediator.
+    const m = L.GraphParser.parseDot('dag { x [exposure] y [outcome] x -> m -> y x -> y }');
+    expect(analyse(L, m)).toMatchObject({ adjustment: [[]], direct: [['m']] });
+    // A common cause of the mediator and the outcome, which adjusting for the mediator opens: it too.
+    const c = L.GraphParser.parseDot('dag { x [exposure] y [outcome] x -> m -> y x -> y c -> m c -> y }');
+    expect(analyse(L, c).direct).toEqual([['m', 'c']]);
+    // Not measured: no set will do.
+    const u = L.GraphParser.parseDot('dag { x [exposure] y [outcome] c [latent] x -> m -> y x -> y c -> m c -> y }');
+    expect(analyse(L, u).direct).toBe('impossible');
+    // Nothing between: the direct effect is the total effect.
+    expect(analyse(L, L.GraphParser.parseDot('dag { x [exposure] y [outcome] c -> x -> y c -> y }')).direct).toBe('same');
+    expect(analyse(L, model()).direct).toEqual([['Tar', 'Age']]);
+    expect(analyse(L, L.GraphParser.parseDot('dag { x y x -> m -> y }')).direct).toBe('unset');
+  });
+
+  it('names the instruments, and what each is conditional on', () => {
+    // The classic instrument: z moves x alone, while u, not measured, confounds x and y.
+    const iv = L.GraphParser.parseDot('dag { x [exposure] y [outcome] u [latent] z -> x -> y u -> x u -> y }');
+    expect(analyse(L, iv)).toMatchObject({ adjustment: 'impossible', instruments: [{ instrument: 'z', given: [] }] });
+    // w opens a path from z to y: z is an instrument given w.
+    const cond = L.GraphParser.parseDot('dag { x [exposure] y [outcome] u [latent] z -> x -> y u -> x u -> y w -> z w -> y }');
+    expect(analyse(L, cond).instruments).toEqual([{ instrument: 'z', given: ['w'] }]);
+    expect(analyse(L, model()).instruments).toEqual([]);
+    // Only for one exposure and one outcome.
+    expect(analyse(L, L.GraphParser.parseDot('dag { a [exposure] b [exposure] y [outcome] a -> y b -> y }')).instruments).toBe('unset');
+  });
+
   it('names a new variable with a name no other has, and refuses names DAGitty cannot write', () => {
     const g = model();
     expect(freeName(g, 'Age')).toBe('Age 2');

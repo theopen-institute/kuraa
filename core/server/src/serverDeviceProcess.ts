@@ -43,6 +43,13 @@ export const PROCESS_LOCK = 'process.lock';
 /** How long a server device's process may take to stop (its copy sealed, which a large one takes a while for) before it is killed: within the server's own stop (stopping.ts). */
 const STOP_MS = SERVER_DEVICE_STOP_MS;
 
+/**
+ * How long each call to a server device's process may go unanswered before it is refused (1000 B5), said in the server's
+ * log and the process taken as unwell: one whose event loop is held (a long synchronous step) holds up no one waiting on
+ * the others. A copy from the server's own, on this computer, may be large; a stop has its own bound (STOP_MS).
+ */
+const CALL_MS: Record<Exclude<Call['op'], 'stop'>, number> = { workUnderWay: 30_000, publishedPage: 60_000, copyFrom: 30 * 60_000 };
+
 /** What a server device's process is given to start with: nothing secret but `vault`, given over its IPC channel alone. */
 export interface ServerDeviceStart {
   id: string;
@@ -125,6 +132,8 @@ export interface ServerDeviceProcessOptions {
   /** Its hub's log, and what the server's own log says of it. */
   log: (m: string) => void;
   said: (m: string) => void;
+  /** Tests: how long every call may go unanswered (CALL_MS). */
+  callMs?: number;
 }
 
 /** A server device's process, as the server reaches it: where its hub listens, and the calls it takes (above). */
@@ -134,6 +143,7 @@ export class ServerDeviceProcess {
   private nextId = 1;
   private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private exitedWhy: string | null = null;
+  private unwellWhy: string | null = null;
   private readonly onExit: ((why: string) => void)[] = [];
   private stopped: ServerDeviceStopped | null = null;
   private stopping: Promise<ServerDeviceStopped | null> | null = null;
@@ -241,9 +251,32 @@ export class ServerDeviceProcess {
     if (this.exitedWhy) return Promise.reject(new Error(`Its process ${this.exitedWhy}`));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      this.calls.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      // Not answered within its limit: refused, said, and the process taken as unwell (a stop is bounded by STOP_MS).
+      const limit = op === 'stop' ? null : this.o.callMs ?? CALL_MS[op];
+      const timer = limit === null ? null : setTimeout(() => {
+        if (!this.calls.delete(id)) return;
+        const why = `did not answer (${op}) within ${limit / 1000} s`;
+        this.unwellWhy ??= why;
+        this.o.said(`a server device's process ${why}: taken as unwell, stopped and started again at its next request`);
+        reject(new Error(`Its process ${why}`));
+      }, limit);
+      timer?.unref();
+      const settled = () => {
+        if (timer) clearTimeout(timer);
+      };
+      this.calls.set(id, {
+        resolve: (v) => {
+          settled();
+          resolve(v as T);
+        },
+        reject: (e) => {
+          settled();
+          reject(e);
+        },
+      });
       if (!this.send({ t: 'call', id, op, args } as ToDevice)) {
         this.calls.delete(id);
+        settled();
         reject(new Error('Its process is not there'));
       }
     });
@@ -260,6 +293,11 @@ export class ServerDeviceProcess {
   /** Whether it runs still. */
   get running(): boolean {
     return this.exitedWhy === null;
+  }
+
+  /** Why it is taken as unwell (a call it did not answer within its limit), or null: stopped and started again, as one that died is. */
+  get unwell(): string | null {
+    return this.unwellWhy;
   }
 
   /** Call `fn` once it has ended, however it did (at once, where it has). */

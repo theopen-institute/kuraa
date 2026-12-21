@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys } from '../../host/src/index.js';
 import { processAlive } from '../../host/src/processLock.js';
-import { ServerDevices } from '../src/serverDevices.js';
+import { ServerDevices, type ServerDevicesOptions } from '../src/serverDevices.js';
 import { deviceEnvironment, SERVER_DEVICE_COMMAND } from '../src/serverDeviceProcess.js';
 import { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS, SERVICE_STOP_SECONDS } from '../src/stopping.js';
 
@@ -61,9 +61,9 @@ async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'conditi
 }
 
 /** A server's server devices, its own hub a stand-in that holds no workspaces (none is copied in). */
-async function serverDevices(data = tmp('data')): Promise<ServerDevices & { data: string }> {
+async function serverDevices(data = tmp('data'), o: Pick<ServerDevicesOptions, 'idleMs' | 'callMs' | 'log'> = {}): Promise<ServerDevices & { data: string }> {
   const server = { workspacesOf: async () => [], source: async () => null, keysEnded: async (asked: unknown[]) => asked.map(() => null), keyRevoked: async () => false };
-  const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: { bootstrap: testnet.bootstrap as never }, deviceMemory: 700, idleMs: 60_000, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, here: () => ({ name: 'Test server', key: 'ab'.repeat(32), role: null }) });
+  const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: { bootstrap: testnet.bootstrap as never }, deviceMemory: 700, idleMs: 60_000, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, here: () => ({ name: 'Test server', key: 'ab'.repeat(32), role: null }), ...o });
   await s.start();
   open.push(s);
   return Object.assign(s, { data });
@@ -179,6 +179,30 @@ describe('server devices in processes of their own (0795)', () => {
     await expect(s.open(eve.id, async () => eve.vault)).rejects.toThrow('Make this server one of your devices again');
     expect(existsSync(join(dir, 'copy.sealed'))).toBe(true);
     expect(existsSync(join(dir, 'workspaces'))).toBe(false);
+  }, 120_000);
+});
+
+describe('a call its process does not answer (1000 B5)', () => {
+  it('is refused within its limit and said, the process taken as unwell, and the others looked over meanwhile', async () => {
+    const logged: string[] = [];
+    const s = await serverDevices(tmp('data'), { idleMs: 1, callMs: 1000, log: (m) => logged.push(m) });
+    const eve = await made(s, 'Eve');
+    const fay = await made(s, 'Fay');
+    const e = await s.open(eve.id, async () => eve.vault);
+    const f = await s.open(fay.id, async () => fay.vault);
+    // Eve's held, as a long synchronous step holds its event loop: stopped by a signal, it answers nothing.
+    e.child.kill('SIGSTOP');
+    try {
+      await new Promise((r) => setTimeout(r, 20));
+      // Both unused: the sweep stops Fay's, not held up behind Eve's, which it cannot ask.
+      void s.sweepNow();
+      await until(() => !processAlive(f.pid), 30_000, 'Fay’s server device stopped');
+      await until(() => logged.some((m) => m.includes('did not answer (workUnderWay) within 1 s')), 10_000, 'Eve’s said not answering');
+      expect(e.unwell).toContain('did not answer (workUnderWay)');
+    } finally {
+      e.child.kill('SIGKILL');
+    }
+    await until(() => !processAlive(e.pid), 10_000, 'Eve’s process gone');
   }, 120_000);
 });
 

@@ -50,7 +50,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 149 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
-- [Components and the core](#components-and-the-core): 73 records, 4 replaced
+- [Components and the core](#components-and-the-core): 74 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63 records
 - [How Kuraa is made](#how-kuraa-is-made): 59 records
 - [Open](#open): 63 records proposed, decided or in progress
@@ -974,7 +974,7 @@ and [0586](0586-shapes.md).
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
 | [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done; changed by [0943](0943-the-page-reconnects-as-it-comes-back.md) |
 | [0211](0211-templates.md) | Templates | in progress |
-| [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done |
+| [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done; changed by [0988](0988-search-by-links-and-citations.md) |
 | [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md), [0852](0852-a-releases-files-named-one-way.md) |
 | [0242](0242-what-leaves-the-core-for-components.md) | What leaves the core for components | done |
 | [0245](0245-new-majors-of-the-contracts.md) | New majors of the contracts: run 2.0, feature 3.0, format 2.0 | done |
@@ -1029,6 +1029,7 @@ and [0586](0586-shapes.md).
 | [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
 | [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
+| [0988](0988-search-by-links-and-citations.md) | Search by links and citations | done |
 
 ## The desktop and phone apps
 

@@ -1347,6 +1347,9 @@ importers:
       '@kuraa-writer/references':
         specifier: workspace:*
         version: link:../references
+      '@kuraa-writer/search':
+        specifier: workspace:*
+        version: link:../search
       any-ascii:
         specifier: 0.3.3
         version: 0.3.3
@@ -1377,6 +1380,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../../contracts/page-kit
+      '@kuraa-writer/search':
+        specifier: workspace:*
+        version: link:../search
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

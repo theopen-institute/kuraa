@@ -17,6 +17,8 @@ import { searchFeature, type PropertyList, type SearchResult } from '@kuraa-writ
 import { annotationsFeature, writePage, type Item } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
 import { codingFeature, writeCodebook } from '@kuraa-writer/coding';
+import { linksFeature } from '@kuraa-writer/links';
+import { libraryFeature } from '@kuraa-writer/library';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { manifestOf } from './manifest-of.js';
 
@@ -306,6 +308,25 @@ describe('search', () => {
     expect(off.conditions).toBeUndefined();
     expect(paths(off)).toEqual([]);
     expect(((await (await api('/api/features/search/properties')).json()) as PropertyList).added).toBeUndefined();
+  });
+
+  it('narrows by links and citations (0218, 0988): links-to and linked-from from Links, cites from the Library', async () => {
+    writeFileSync(join(dir, 'storm.md'), '---\ntitle: Storm\nkuraa-document-id: k7f3q2ab\n---\n\nThe tide rose, as @hall2017 says [see also @smith2020, p. 3].\n');
+    writeFileSync(join(dir, 'index.md'), '---\ntitle: Index\n---\n\nThe tide: <doc:k7f3q2ab>, and [the notes](notes.md). Mail ada@example.org.\n');
+    await running.close();
+    running = await startHost({ manifests: standardManifests, dir, port: 0, timings: { flushMs: 60_000, idleCommitMs: 60_000, maxCommitMs: 60_000, dropMs: 60_000 }, features: [searchFeature, linksFeature, libraryFeature] });
+    // The workspace's index reads the documents as the host starts: looked at until it has.
+    await expect.poll(async () => paths(await search('tide linked-from:index.md')).sort(), { timeout: 10_000 }).toEqual(['notes.md', 'storm.md']);
+    expect(paths(await search('links-to:storm.md'))).toEqual(['index.md']);
+    expect(paths(await search('tide -has:linked-from')).sort()).toEqual(['code.R', 'draft.txt', 'index.md']);
+    expect(paths(await search('cites:hall2017'))).toEqual(['storm.md']);
+    expect(paths(await search('tide has:cites'))).toEqual(['storm.md']);
+    const r = await search('tide cites:smith2020');
+    expect(r.conditions).toEqual([{ key: 'cites', op: ':', value: 'smith2020', not: false, from: 'library' }]);
+    expect(r.files[0]!.values).toEqual([{ key: 'cites', value: 'hall2017, smith2020' }]);
+    const list = (await (await api('/api/features/search/properties')).json()) as PropertyList;
+    expect(list.added?.find((a) => a.key === 'cites')).toMatchObject({ from: 'library', kind: 'tags', count: 1 });
+    expect(list.added?.find((a) => a.key === 'linked-from')).toMatchObject({ from: 'links', kind: 'tags', count: 2, values: [{ value: 'index.md', count: 2 }] });
   });
 
   it('passes over another component’s properties that are not keys, or are taken, and does not wait for one that is slow (0218)', async () => {

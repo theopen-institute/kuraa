@@ -5,11 +5,15 @@
 // reached with your own key); this, its host half, says what it is and that it
 // is on by default, and keeps which reference each PDF of the workspace is (0215: Quote,
 // in `.kuraa/sources.json`), following the PDFs as they are renamed or moved.
-import { contribute, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/host-kit';
+import { contribute, contributeOpened, defineHost, OUTSIDE_LINKS, route, routeError, WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/host-kit';
 import { libraryAccess, referenceRoutes, yourSources } from './references.js';
 import { noteLinks } from './links.js';
 import { libraryPart } from './person-part.js';
 import { ENTRIES, LINK_PDF, PDF_SOURCE, YOUR_SOURCES } from './routes.js';
+import { PROPERTIES } from '@kuraa-writer/search/contract';
+import { citeProperties } from './cites.js';
+
+export { citedKeys } from './cites.js';
 
 /** Which reference each PDF of the workspace is (0215), by path: the workspace's, kept with it, read by anyone. */
 export const SOURCES = '.kuraa/sources.json';
@@ -86,6 +90,8 @@ export const libraryFeature = defineHost({
   // Its drafts of notes, the person's (0427: its libraries are References'), and its pages told as the libraries change.
   person: libraryPart,
   files: () => [SOURCES],
+  // What a search can be narrowed by (0218, 0988): `cites:`, the keys a document cites.
+  contributes: [contributeOpened(PROPERTIES, citeProperties)],
   workspace(ctx) {
     // Changes to the links, one at a time: each reads what the last wrote.
     const inTurn = ctx.serial();

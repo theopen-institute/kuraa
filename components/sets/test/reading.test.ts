@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
+// format-pandoc by its path, not as a dependency: it depends on sets itself (through library and search), and a
+// dependency back, even for a test, is a cycle the kits' build refuses (v0.36.1's kits job).
+import { pandocMarkdown } from '../../format-pandoc/src/index.js';
 import { readerStart, shorten } from '../src/reading.js';
 
 const read = (text: string, chars = 400) => readerStart(pandocMarkdown, text, chars);

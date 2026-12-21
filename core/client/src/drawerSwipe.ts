@@ -68,6 +68,8 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     const drawer = ctx.drawer();
     // Closed: a finger landing at the left edge. Open: one landing on the drawer or the page dimmed behind it.
     if (!open && t.clientX > EDGE) return;
+    // Not in a dialog over the page (Settings): the drawer is behind it, and a swipe there is the dialog's (0992).
+    if (target instanceof Element && target.closest('dialog')) return;
     // Not from what takes its own touches (touch-action: none, as an image's resize handle near the edge does): the
     // finger is theirs.
     if (!open && target instanceof Element && getComputedStyle(target).touchAction === 'none') return;

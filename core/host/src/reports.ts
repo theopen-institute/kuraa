@@ -22,6 +22,8 @@ export const OLD_LOG_TAIL = 1024 * 1024;
 /** The most lines of the page's console a report takes, and of its person's own words. */
 export const CONSOLE_MOST = 500;
 export const WHAT_MOST = 2000;
+/** The most of a failed join's report kept in a report (0996). */
+export const JOIN_MOST = 20_000;
 /** The most a sealed report may be, as an inbox takes it. */
 export const REPORT_MOST = 16 * 1024 * 1024;
 /**
@@ -49,6 +51,8 @@ export interface Report {
   logs: { name: string; text: string }[];
   /** What the page said on its console (warnings and errors), last lines first kept. */
   console: string[];
+  /** The reports of the last joins that failed on it (0996, joinReport.ts), oldest first: none, where none did. */
+  joins?: string[];
 }
 
 /** What a report is made of, but its logs. */
@@ -91,6 +95,7 @@ export async function makeReport(logs: readonly string[], given: ReportGiven, ho
     ...(given.what?.trim() ? { what: given.what.trim().slice(0, WHAT_MOST) } : {}),
     device: given.device, workspaces: given.workspaces, logs: kept,
     console: given.console.slice(-CONSOLE_MOST).map((l) => homeAsTilde(l.slice(0, 4000), home)),
+    ...(given.joins?.length ? { joins: given.joins.map((j) => homeAsTilde(j.slice(0, JOIN_MOST), home)) } : {}),
   };
 }
 
@@ -133,6 +138,7 @@ function reportOf(v: unknown): Report | null {
     workspaces: items(o.workspaces).filter((w) => typeof w.id === 'string' && typeof w.name === 'string').map((w) => ({ id: printable(w.id as string), name: printable(w.name as string) })),
     logs: items(o.logs).filter((l) => typeof l.name === 'string' && typeof l.text === 'string').map((l) => ({ name: printable(l.name as string), text: printable(l.text as string) })),
     console: (Array.isArray(o.console) ? o.console : []).filter((l): l is string => typeof l === 'string').map(printable),
+    ...(Array.isArray(o.joins) && o.joins.length ? { joins: o.joins.filter((j): j is string => typeof j === 'string').map(printable) } : {}),
   };
 }
 

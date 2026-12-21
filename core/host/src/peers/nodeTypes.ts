@@ -9,6 +9,7 @@ import type { WakeAddress } from './wake.js';
 import type { MemberRecord } from './records.js';
 import type { ControlMessage, DataFrame, PeerLink } from './link.js';
 import type { PastVersionsFacts, PastVersionsSetting } from './letGo.js';
+import type { JoinReport } from './joinReport.js';
 
 export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
@@ -33,6 +34,8 @@ export interface NodeOptions extends DeviceFor {
   ticket?: string;
   /** Joining: any device the link's maker vouches for lets this one in. */
   joining?: boolean;
+  /** Joining: each way tried to reach a device, and how it ended, kept for the join's report (joinReport.ts, 0996). */
+  report?: JoinReport;
   /**
    * Copying a workspace of yours from another device (copyFromDevice, 0376): no base opened or made (0504) until it
    * goes on as its host's (becomeMember), by when it holds the workspace's records, the `base` record among them. An

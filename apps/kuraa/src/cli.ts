@@ -90,6 +90,7 @@ export function reportText(r: Report): string {
     `Workspaces: ${r.workspaces.map((w) => `${w.name} (${w.id})`).join(', ') || 'none'}`,
     ...(r.what ? ['', 'What happened:', r.what] : []),
     '', `The page's console (${r.console.length} lines):`, ...r.console,
+    ...(r.joins?.length ? ['', `Joins that failed (${r.joins.length}):`, ...r.joins] : []),
   ];
   for (const l of r.logs) lines.push('', `==== ${l.name} ====`, l.text);
   return `${lines.join('\n')}\n`;

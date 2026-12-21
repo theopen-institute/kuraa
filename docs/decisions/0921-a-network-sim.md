@@ -134,7 +134,7 @@ holds the message to it: two hotspots, and the owner's computer off with no serv
   carriers), a workspace's server offline, the joiner's address changing mid-join, a router with hairpin NAT.
 - The desktop app's own host under Bare (0265), and the phone's, in the sim beside Node's: Bare runs on Linux.
 - What each join tries and why it gives up, said by the device as one trace (a *join report*), so a failure in the
-  field says which scenario to add.
+  field says which scenario to add. *Done in [0996](0996-a-joins-wait-and-its-report.md).*
 
 ## Not decided
 

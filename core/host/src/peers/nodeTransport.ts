@@ -199,6 +199,7 @@ export class NodeTransport {
       direct: (key) => this.o.direct?.(key),
       mayDialThisComputer: (key, address) => !!this.o.dialThisComputer || !!this.o.ownHints?.includes(`${key}@${address}`),
       connected: (conn) => this.connected(conn),
+      report: () => this.o.report,
       log: (m) => ctx.log(m),
     });
     // Tunnels through and to the devices here, and what they reach.
@@ -347,7 +348,7 @@ export class NodeTransport {
     const swarm = new Hyperswarm({
       keyPair,
       // Joining: each try to reach a device kept with why it failed, which Hyperswarm keeps to itself (pair-diagnosis.ts).
-      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries).dht : dht,
+      dht: this.o.joining ? watchedConnects(dht as HyperDHT, this.tries, this.o.report).dht : dht,
       firewall: (remote) => {
         const key = this.weekly.of.get(remote.toString('hex')) ?? remote.toString('hex');
         return key === this.ctx.myKey() || this.ctx.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
@@ -363,8 +364,13 @@ export class NodeTransport {
 
   /** What a join saw of the network, as lines for Details: each try to reach a device and why it failed, and how this computer stands. */
   seenLines(): string[] {
+    return [...triesLines(this.tries, 'The device'), ...this.hereLines()];
+  }
+
+  /** How this computer stands on the network, as its DHT node sees it (pair-diagnosis.ts, hereLines). */
+  hereLines(): string[] {
     const dht = this.swarm?.dht as HyperDHT | undefined;
-    return [...triesLines(this.tries, 'The device'), ...(dht ? hereLines(dht) : [])];
+    return dht ? hereLines(dht) : [];
   }
 
   /** What the DHT node says of the network, followed: as the swarm starts, and for each made again (rekey). */

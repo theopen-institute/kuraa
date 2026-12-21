@@ -28,6 +28,7 @@ import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
+import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
 /** What was typed in a room the host never had (0136): the room as the host last had it, and as it was here, of a type. */
 export interface CarriedEdits {
@@ -35,6 +36,12 @@ export interface CarriedEdits {
   base: PMNode;
   ours: PMNode;
 }
+/**
+ * What was typed in rooms the host never had, by the path of the file whose room takes it in as it next opens: a room
+ * replaced (the same path), a file renamed or moved (where it went). Each taken once; the workspace's whose room it was
+ * (1000 R6): a file of the same path in another is another document.
+ */
+const CARRIED = scopeKind('edits carried to the next room', () => new Map<string, CarriedEdits[]>());
 
 /**
  * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, what the workspace's
@@ -104,12 +111,12 @@ export function useRooms(ctx: RoomsContext) {
   const held = new Map<string, CoreRoom>();
   /** Each pane's room's standing, by its group, as the shell reads it. */
   const standings = shallowReactive(new Map<string, RoomStatus>());
-  /**
-   * What was typed in rooms the host never had, by the path of the file whose room takes it in as it next opens: a
-   * room replaced (the same path), a file renamed or moved (where it went). Each taken once.
-   */
-  const carried = new Map<string, CarriedEdits[]>();
-  const carry = (path: string, edits: CarriedEdits) => carried.set(path, [...(carried.get(path) ?? []), markRaw(edits)]);
+  /** What is carried in the workspace of a room (CARRIED), by its scope. */
+  const carriedIn = (scope: WorkspaceScope) => scope.of(CARRIED);
+  const carry = (scope: WorkspaceScope, path: string, edits: CarriedEdits) => {
+    const carried = carriedIn(scope);
+    carried.set(path, [...(carried.get(path) ?? []), markRaw(edits)]);
+  };
 
   const user = () => {
     const s = state.settings.value;
@@ -127,9 +134,12 @@ export function useRooms(ctx: RoomsContext) {
   function openRoom(path: string, draft: boolean, holder: string | null): CoreRoom {
     const type = ctx.typeOf(path);
     const api = state.api.value;
+    /** The workspace it is opened in: what it carries goes to a room of that workspace's, never another's (1000 R6). */
+    const scope = state.scope.value;
     // What was typed in rooms this one replaces (or under the file's name before a rename) and the host never had,
     // taken as it opens: of the same kind of file only (a document renamed into another kind, notes.md to notes.txt, is
     // read differently).
+    const carried = carriedIn(scope);
     const given = (carried.get(path) ?? []).filter((x) => x.type === type?.id);
     carried.delete(path);
     let closed = false;
@@ -192,7 +202,7 @@ export function useRooms(ctx: RoomsContext) {
       // a page loaded again before then (as a reconnect lands just before the reload) lost what was typed offline: the
       // carried edits held only in memory, the cache that held them gone (polish.spec's offline reload, in WebKit).
       if (!why) c.destroy();
-      if (unsent) carry(path, { type: type.id, ...unsent });
+      if (unsent) carry(scope, path, { type: type.id, ...unsent });
       if (!closed) tell(told.replaced);
     };
 
@@ -383,7 +393,7 @@ export function useRooms(ctx: RoomsContext) {
         if (c && wentTo && type) {
           const unsent = prosemirrorBinding(c, type.schema).unsent();
           c.forget();
-          if (unsent) carry(wentTo, { type: type.id, ...unsent });
+          if (unsent) carry(scope, wentTo, { type: type.id, ...unsent });
         } else c?.destroy();
         closed = true;
         stopMay();
@@ -462,6 +472,7 @@ export function useRooms(ctx: RoomsContext) {
     },
     /** What was carried for files other than `path` let go of: a file opened elsewhere, the renamed one's tab not followed (0136). */
     letGoOfCarried(path: string) {
+      const carried = carriedIn(state.scope.value);
       for (const p of [...carried.keys()]) if (p !== path) carried.delete(p);
     },
   };

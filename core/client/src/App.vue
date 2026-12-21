@@ -160,7 +160,7 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -298,6 +298,7 @@ const docs = useDocumentTabs({
   setLiveIcon: (p, i) => setLiveIcon(p, i),
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
+  scope: () => scope.value,
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -394,6 +395,7 @@ const shellState = provideShellState(makeShellState({
   ready,
   chosen,
   editingSettings,
+  scope,
   workspace,
   files,
   fileByPath,

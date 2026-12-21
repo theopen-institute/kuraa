@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { ApiError } from './api.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
+import { scopeKind } from './workspaceScope.js';
 
 /**
  * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
@@ -15,6 +16,8 @@ import { useShellState } from './shellState.js';
  */
 /** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
 export interface Renaming { from: string; to: string; cut?: boolean }
+/** The renames on their way, the open workspace's (1000 R6): another's panes are kept, and its file list settles, without them. */
+const RENAMING = scopeKind('the renames on their way', () => new Set<Renaming>());
 
 /**
  * Takes the window's shared state (0635): the host, its files by path, the panes; the file list asked again, and the
@@ -24,9 +27,11 @@ export function useRenames() {
   const state = useShellState();
   const { api, fileByPath, layout, refreshTree, followRename, keepLayout } = state;
 
-  const renaming = new Set<Renaming>();
+  /** The open workspace's renames on their way (RENAMING). */
+  const renaming = () => state.scope.value.of(RENAMING);
   /** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
   function settleCutOff(now: Set<string>, shown: Set<string>) {
+    const renaming = state.scope.value.of(RENAMING);
     for (const m of [...renaming]) {
       if (!m.cut) continue;
       renaming.delete(m);
@@ -65,6 +70,7 @@ export function useRenames() {
         if (key === 'renameFile') {
           return async (from: string, to: string, ...rest: unknown[]) => {
             const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
+            const renaming = state.scope.value.of(RENAMING);
             renaming.add(move);
             keepLayout();
             try {
@@ -90,6 +96,6 @@ export function useRenames() {
       },
     }) as typeof a;
   });
-  state.give({ renaming: () => renaming, settleCutOff });
+  state.give({ renaming, settleCutOff });
   return { renaming, settleCutOff, followGone, filesApi };
 }

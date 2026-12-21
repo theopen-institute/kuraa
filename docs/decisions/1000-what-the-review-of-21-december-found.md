@@ -88,6 +88,8 @@ copy.
 - **A8. A person part's or a format service's `close()` that does not come back holds the host's closing, before its
   rooms are saved.** `person-parts.ts:270-286`, `format-services.ts:111-122`, awaited at `host.ts:1007-1009`; a
   workspace part has ten seconds (`features.ts:1185`). The same turn is held by an `onSettings` that never ends.
+  *Done (r1221-part-lifecycle): one pair, `openPart`/`closePart` in `part-lifetime.ts`, for the three; an `onSettings`
+  in the person parts' turn waited for as long; a person part written `async` taken as it comes.*
 - **A9. On a phone, a personal backup of a workspace with spaces is said to fail at every sync.** `backups.ts:546-549`
   pushes `refs/spaces/*` too; under Bare `repositoryLibgit.ts:1869-1876` answers for `refs/heads/` alone, the rest
   written `[rejected]`, read as "the backup moved": three rounds, then failure, after every save. Untried on a device.
@@ -107,6 +109,7 @@ copy.
   later merge's conflicts are not shown until the file is opened again. Goes with M3.
 - **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
+  *Done (r1221-workspace-owned).*
 - **A15. Undoing several files deleted or moved together loses the rest where one fails** (`fileOps.ts:883-894`,
   `fileUndo.ts:52-65`: the step is let go of already).
 - **A16. Low.** `saving.ts:309` clears a room's contributors after the commit's awaits (one who edited meanwhile is in
@@ -161,7 +164,8 @@ copy.
 
 - **C1. Rename workspace… acts on whichever workspace is open when the prompt is answered**
   (`workspaceActions.ts:366-372`; `invite()` the same). Other late answers put into the layout with no look at the
-  workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6.
+  workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6. *Done (r1221-workspace-owned): the
+  scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
   information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.)
 - **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
@@ -212,7 +216,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `onMemoryLow` and the runs service's listeners outlive the part, a room a page part opened is not closed with it and
   is the core's own object (`runner`, `status()`, `retoken` within reach). One `closed` for each part; every `on…` the
   part's; one pair to open and close a part, used by a workspace's, a person's and a format's service (the ten
-  seconds of A8, a thenable, a throw, each handled once).
+  seconds of A8, a thenable, a throw, each handled once). *Done (r1221-part-lifecycle): a call into the host's own
+  queue (`create`, `edit`, `rename`, `remove`, `replaceFolder`, `convert`) is refused when made, not again in that
+  queue's turn; another component's service a part holds from before, and a file it keeps (`kept`), are left as they
+  are.*
 - **K6. `uses` of a newer major of a core service answers `null`**, not the older object typed as the newer
   (`component-base.ts:81-82`, `translate.ts:140-148`). The hosts shipped now are the older hosts of the first core
   service to take a major. With it, "is this version served here" as one function for the five that ask.
@@ -267,7 +274,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
   `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
   without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
-  members that come late (rooms, panes, the tree, select) made its own first.
+  members that come late (rooms, panes, the tree, select) made its own first. *Done in part (r1221-workspace-owned): the
+  first step, `WorkspaceScope` (workspaceScope.ts) in ShellState, made anew as the workspace chosen or its address
+  changes, holding the pane last closed, held reveals, carried edits, the live maps and the renames on their way, the
+  leaving done by it; the late members made its own, and the rest per workspace (`joined`, the tree's timers, the drafts
+  and documents made here, `shownDrawn`), are the next steps.*
 - **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
   decided` 1.

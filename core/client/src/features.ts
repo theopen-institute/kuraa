@@ -663,8 +663,8 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         const rooms = app.rooms?.();
         return rooms ? ({ open: (path, options) => {
           may('workspace.live', 'opens a document live');
-          // Its binding to ProseMirror held to kuraa.prosemirror (1000 K4); the room itself as the core made it, for this
-          // part alone (its runner is found by it).
+          // Its binding to ProseMirror held to kuraa.prosemirror (1000 K4); the room a view of the core's, this part's
+          // alone (1000 K5: its runner found by it, the shell's members out of its reach), closed with it (trackedContext).
           const room = rooms.open(path, options);
           room.prosemirror = pm.held('binds a room to ProseMirror', room.prosemirror);
           return room;
@@ -883,8 +883,9 @@ export function servicesFor(feature: { id: string }, points: () => FeaturePoints
  * A page part's context as it is started (0189), whose subscriptions (to messages, its settings, moments, the files,
  * contributions, the page alone, the budget, and the core's and other features' services' `on…`), its file drags'
  * handles and targets (0424), its drags (0426 H4: items, targets, lists scrolled, `onDrag`), and the popovers and
- * dialogs it opens are all undone by `undo`, after the part's own `close`: one it forgot is not carried into the next
- * workspace, nor made twice by a part started again. Everything else is the context's own, the same functions.
+ * dialogs it opens, and the documents' rooms it opens (`kuraa.rooms`, 1000 K5) are all undone by `undo`, after the
+ * part's own `close`: one it forgot is not carried into the next workspace, nor made twice by a part started again, nor
+ * left connected. Everything else is the context's own, the same functions.
  */
 export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): void } {
   const stops = new Set<() => void>();
@@ -899,6 +900,19 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
   };
   // A service's own `on…`, tracked: the core's, and other features' (0298).
   const tracking = (service: object) => Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v]));
+  // The rooms it opens (`kuraa.rooms`): each closed with it, where it did not close it itself. Each room is a view of the
+  // core's of its own (rooms.ts), so its `close` is made the tracked one in place: the room stays the object the part was
+  // given (a room's runner is found by it).
+  const roomsTracked = (rooms: RoomsService): RoomsService => ({
+    // Its other members (`opens`, and any a later minor adds) as the service gives them, its own `on…` tracked.
+    ...(tracking(rooms) as RoomsService),
+    open: (path, options) => {
+      const room = rooms.open(path, options);
+      const close = room.close;
+      room.close = track((): (() => void) => () => close())();
+      return room;
+    },
+  });
   const services = new Map<string, { of: object; tracked: object }>();
   return {
     ctx: overlay(ctx, {
@@ -908,7 +922,7 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
         if (!s || typeof s !== 'object') return s;
         const name = serviceName(asked);
         let m = services.get(name);
-        if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
+        if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: name === KURAA_ROOMS.id ? roomsTracked(s as RoomsService) : tracking(s) }));
         return m.tracked;
       }) as PageContext['service'],
       you: overlay(ctx.you, { onChanged: track(ctx.you.onChanged) }),

@@ -30,7 +30,8 @@ cycle, the file list (`workspaceTree.ts`), new files (`newFiles.ts`), renames (`
 
 - **Shared members**, made by App.vue and held from the start: `hubApi`, `hub`, `api`, `ready`, `chosen`,
   `editingSettings`, `workspace`, `files`, `fileByPath`, `layout`, `path` (the open document), `settings`, `error`,
-  `notice`, `fail`, `notify`, `person`, `savingBattery`.
+  `notice`, `fail`, `notify`, `person`, `savingBattery`; and `scope`, the open workspace's ([1000](1000-what-the-review-of-21-december-found.md)
+  R6: made anew as another is chosen, holding what is that workspace's alone; a late answer asks it `isOpen()`).
 - **Late-bound members**, given by the composable that makes them as it is made (`state.give({ … })`): `refreshTree`
   and `layoutRestored` (the file list), `drafts()` (new files), `renaming()` and `settleCutOff` (renames),
   `followRename` and `keepLayout` (the tabs' places), `select` (the pane commands), `fileOps()` (what is

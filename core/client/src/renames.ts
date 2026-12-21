@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { ApiError } from './api.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
+import { scopeKind } from './workspaceScope.js';
 
 /**
  * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
@@ -15,6 +16,8 @@ import { useShellState } from './shellState.js';
  */
 /** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
 export interface Renaming { from: string; to: string; cut?: boolean }
+/** The renames on their way, the open workspace's (1000 R6): another's panes are kept, and its file list settles, without them. */
+const RENAMING = scopeKind('the renames on their way', () => new Set<Renaming>());
 
 /**
  * Takes the window's shared state (0635): the host, its files by path, the panes; the file list asked again, and the
@@ -24,9 +27,11 @@ export function useRenames() {
   const state = useShellState();
   const { api, fileByPath, layout, refreshTree, followRename, keepLayout } = state;
 
-  const renaming = new Set<Renaming>();
+  /** The open workspace's renames on their way (RENAMING). */
+  const renaming = () => state.scope.value.of(RENAMING);
   /** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
   function settleCutOff(now: Set<string>, shown: Set<string>) {
+    const renaming = state.scope.value.of(RENAMING);
     for (const m of [...renaming]) {
       if (!m.cut) continue;
       renaming.delete(m);
@@ -65,12 +70,17 @@ export function useRenames() {
         if (key === 'renameFile') {
           return async (from: string, to: string, ...rest: unknown[]) => {
             const move: Renaming = { from: from.replace(/\/+$/, ''), to: to.replace(/\/+$/, '') };
+            // Followed in the panes of the workspace it was asked in, while they are the ones shown (1000 C1); kept as
+            // made in that workspace's panes meanwhile (keepLayout).
+            const here = state.scope.value;
+            const renaming = here.of(RENAMING);
             renaming.add(move);
             keepLayout();
             try {
               const r = await (target.renameFile as (...args: unknown[]) => Promise<unknown>).call(target, from, to, ...rest);
-              const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
               renaming.delete(move);
+              if (!here.isOpen()) return r;
+              const shown = new Set(Object.keys(layout.value.groups).map((g) => layout.value.groups[g]!.shown));
               followRename(move.from, move.to, (t) => t.kind === 'file' && shown.has(t.id));
               return r;
             } catch (e) {
@@ -79,7 +89,7 @@ export function useRenames() {
               // the next file list says (settleCutOff).
               if (e instanceof ApiError && e.status) {
                 renaming.delete(move);
-                keepLayout();
+                if (here.isOpen()) keepLayout();
               } else move.cut = true;
               throw e;
             }
@@ -90,6 +100,6 @@ export function useRenames() {
       },
     }) as typeof a;
   });
-  state.give({ renaming: () => renaming, settleCutOff });
+  state.give({ renaming, settleCutOff });
   return { renaming, settleCutOff, followGone, filesApi };
 }

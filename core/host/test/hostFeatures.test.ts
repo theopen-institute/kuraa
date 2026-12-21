@@ -5,13 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineRoute } from '@kuraa-writer/feature-kit';
+import { defineRoute, SPEND, type Budget } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { callRoute, COMPILE_FOLDER, contribute, defineHost, NEW_DOCUMENT, route, type WorkspaceContext, type HostFeature } from '@kuraa-writer/host-kit';
 
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: { '~standard': { version: 1, vendor: 'test', validate: (value: unknown) => ({ value: value as string }) } } });
 import { manifestOf } from './manifest-of.js';
 import { HostFeatures, type FeaturePort } from '../src/features.js';
+import { partLimits } from '../src/part-lifetime.js';
 import { readPlainBytes } from '../src/feature-disk.js';
 import type { Turn } from '../src/base/serial.js';
 
@@ -19,7 +20,7 @@ const ME = 'a'.repeat(64);
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
-  HostFeatures.closeMs = 10_000;
+  partLimits.closeMs = 10_000;
 });
 
 function setUp(features: HostFeature[], given: readonly unknown[] = []) {
@@ -31,6 +32,10 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
   mkdirSync(join(dir, '.kuraa'));
   const logs: string[] = [];
   const commits: string[] = [];
+  /** What parts added (ctx.create), by path. */
+  const created: string[] = [];
+  /** Who listens to the budget (ctx.onBudget). */
+  const budgetTold = new Set<(b: Budget) => void>();
   const port = {
     log: (m: string) => void logs.push(m),
     serial: <T>(fn: (turn: Turn) => Promise<T>) => fn({} as Turn),
@@ -57,8 +62,15 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
     roomOpen: () => false,
     person: async () => ME,
     convert: async () => ({ ok: false as const, message: 'no' }),
-    create: async () => ({ created: [], skipped: [] }),
+    create: async (files: { path: string }[]) => {
+      created.push(...files.map((x) => x.path));
+      return { created: files.map((x) => x.path), skipped: [] };
+    },
     setHeader: async () => undefined,
+    onBudget: (fn: (b: Budget) => void) => {
+      budgetTold.add(fn);
+      return () => void budgetTold.delete(fn);
+    },
   } as unknown as FeaturePort;
   const host = new HostFeatures(port, features, manifests);
   /** What .kuraa/features.json says, then read again. */
@@ -68,7 +80,7 @@ function setUp(features: HostFeature[], given: readonly unknown[] = []) {
   };
   /** What .kuraa/features.json says now. */
   const kept = () => JSON.parse(readFileSync(join(dir, '.kuraa/features.json'), 'utf8')) as Record<string, unknown>;
-  return { dir, host, logs, say, commits, kept };
+  return { dir, host, logs, say, commits, kept, created, budgetTold };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -250,7 +262,7 @@ describe('the host’s features', () => {
   });
 
   it('never wait on a feature that does not finish closing, and never open one again while it is still closing', async () => {
-    HostFeatures.closeMs = 50;
+    partLimits.closeMs = 50;
     let live = 0;
     let most = 0;
     let opened = 0;
@@ -278,6 +290,66 @@ describe('the host’s features', () => {
     // Nothing opened again after.
     await host.refresh();
     expect(live).toBe(0);
+  });
+});
+
+describe('a closed part’s context (1000 K5)', () => {
+  it('refuses a clock asked for after its part has closed, and stops what it listened to then', async () => {
+    let ctx: WorkspaceContext | null = null;
+    const heard: Budget[] = [];
+    const rounds = defineHost({
+      id: 'rounds',
+      workspace: (c) => {
+        ctx = c;
+        c.onBudget((b) => void heard.push(b));
+        return {};
+      },
+    });
+    const { say, budgetTold } = setUp([rounds]);
+    await say({});
+    expect(budgetTold.size).toBe(1);
+    // Turned off: its listener to the budget is its own, stopped with it, not the host's to keep.
+    await say({ rounds: { on: false } });
+    await vi.waitFor(() => expect(budgetTold.size).toBe(0));
+    // A clock asked for now would never be stopped: refused, as its queues are.
+    expect(() => ctx!.every({ ms: 1000, due: () => undefined })).toThrow(/closed: no more work is taken/);
+    await expect(ctx!.serial()(() => 1)).rejects.toThrow(/closed/);
+    // A listener asked for now is let go of: told nothing.
+    ctx!.onBudget((b) => void heard.push(b));
+    expect(budgetTold.size).toBe(0);
+    for (const fn of budgetTold) fn(SPEND);
+    expect(heard).toEqual([]);
+  });
+
+  it('commits nothing a round under way as its feature goes off would add or write', async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => (release = r));
+    let round: Promise<unknown> | null = null;
+    const links = defineHost({
+      id: 'links',
+      names: ['links.json'],
+      workspace: (ctx) => {
+        // A round between asking elsewhere and writing what it brought, as the Library's link round is.
+        round = (async () => {
+          await gate;
+          const out = await Promise.allSettled([
+            (async () => ctx.create([{ path: 'notes/images.md', text: 'x' }], { message: 'Add images' }))(),
+            ctx.write('links.json', '{}'),
+          ]);
+          return out.map((o) => (o.status === 'rejected' ? (o.reason as Error).message : 'done'));
+        })();
+        // Its close stops its clocks and returns at once: the round in flight goes on.
+        return { close: () => undefined };
+      },
+    });
+    const { say, created, commits } = setUp([links], [manifestOf('links', { onByDefault: true, may: ['workspace.create', 'workspace.edit'] })]);
+    await say({});
+    await say({ links: { on: false } });
+    await tick();
+    release();
+    expect(await round).toEqual(['closed: no more work is taken', 'closed: no more work is taken']);
+    expect(created).toEqual([]);
+    expect(commits).toEqual([]);
   });
 });
 

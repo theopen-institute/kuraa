@@ -9,7 +9,7 @@ import type { BaseContext, Contribution, Download, Extending, GivenCredential, G
 import { NotAllowed } from './base/errors.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch, hostOfKept } from './network.js';
-import type { PartScheduler } from './scheduler.js';
+import type { PartLife } from './part-lifetime.js';
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
 export const KURAA_HOST_PERSON = 'kuraa.host.person';
@@ -49,20 +49,23 @@ export interface ComponentPort {
   download(f: { id: string; downloads?: Download[] }, id: string): GivenDownload;
 }
 
-/** What a part has of its own: its clocks and queues, and what is stopped as it closes. */
-export interface PartOwn {
-  sched: PartScheduler;
-  stops: (() => void)[];
-}
-
-/** The members a workspace part's context and a person part's share, for feature `f` (as loaded). */
-export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn): ComponentBase {
+/**
+ * The members a workspace part's context and a person part's share, for feature `f` (as loaded), in its part's `life`
+ * (part-lifetime.ts): once the part has closed (1000 K5), what would change something or reach beyond it refuses, as
+ * its queues do, and what it listens to is its own, stopped as it closes (the budget, the memory, a core service's).
+ */
+export function componentBase(f: HostFeature, port: ComponentPort, life: PartLife): ComponentBase {
   const { features } = port;
-  const { sched, stops } = own;
-  const kept = (stop: () => void) => {
-    stops.push(stop);
-    return stop;
-  };
+  const { sched, kept } = life;
+  const checked = checkedFetch(features.networkRule(f.id, async () => {
+    const out: string[] = [];
+    for (const c of f.credentials ?? []) {
+      if (!c.user?.address) continue;
+      const host = hostOfKept((await port.credential(f.id, c.name).catch(() => null))?.account.address);
+      if (host) out.push(host);
+    }
+    return out;
+  }));
   return {
     id: f.id,
     log: (m) => port.log(`${f.id}: ${m}`),
@@ -70,6 +73,7 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
     // feature's whose part provides it, its manifest at a version serving the one named (`library.references`). By its
     // point's token (0468) or, as before it, by name (the core's by its short name: `rendered`).
     service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
+      life.live();
       const name = serviceName(token);
       const point = name.includes('.') ? name : `kuraa.${name}`;
       const p = features.pointsOf(f.id);
@@ -77,9 +81,10 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
       if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
       const wrongMajor = serviceMajorProblem(token, asked);
       if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
-      // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older.
+      // The core's in the major its manifest names (0434 §4): the newest's, translated where that is older; as this part
+      // is given it, what it listens to its own (1000 K5).
       const core = port.coreService(point);
-      if (core !== undefined) return core === null ? null : givenAs<T>(features.served, point, asked, core);
+      if (core !== undefined) return core === null ? null : life.view(givenAs<T>(features.served, point, asked, core));
       return (port.partService(point, features.providersOf(point, asked)) as T | undefined) ?? null;
     }) as BaseContext['service'],
     // Its own points' contributions, from the features in use (0146), each guarded: their host halves' and their other
@@ -99,11 +104,13 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
     onContributions: (fn) => kept(port.onContributions(f.id, fn)),
     // Its downloads and credentials, where its manifest names their points (0434 §5).
     download: (id) => {
+      life.live();
       features.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
       return port.download(f, id);
     },
     // Its credentials (0417's credentials step), the person's, kept where this host keeps them; told as they change.
     credential: async (name) => {
+      life.live();
       features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
       if (!(f.credentials ?? []).some((c) => c.name === name)) throw new Error(`The feature ${f.id} asks for a credential "${name}" it does not declare (credentials: [{ name: "${name}", … }]).`);
       return (await port.credential(f.id, name)) ?? null;
@@ -114,23 +121,20 @@ export function componentBase(f: HostFeature, port: ComponentPort, own: PartOwn)
     },
     // The network, to the hosts its manifest and credentials declare, where it says it may (0417 §9); and to the host of
     // each address kept with one of its credentials that takes one (0873: a site of the person's own).
-    fetch: checkedFetch(features.networkRule(f.id, async () => {
-      const out: string[] = [];
-      for (const c of f.credentials ?? []) {
-        if (!c.user?.address) continue;
-        const host = hostOfKept((await port.credential(f.id, c.name).catch(() => null))?.account.address);
-        if (host) out.push(host);
-      }
-      return out;
-    })),
+    fetch: async (input, init) => {
+      life.live();
+      return checked(input, init);
+    },
     // Only where its manifest says it may (0417 §9), refused as every other "may" is.
     notice: (n) => {
+      life.live();
       if (!features.pointsOf(f.id).may.includes('notify')) throw new NotAllowed(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
       port.notice(n);
     },
     budget: () => port.budget(),
-    onBudget: (fn) => port.onBudget(fn),
-    onMemoryLow: (fn) => port.onMemoryLow(fn),
+    // Its own (1000 K5), stopped as it closes: a component turned off in a workspace that stays open is told no more.
+    onBudget: (fn) => kept(port.onBudget(fn)),
+    onMemoryLow: (fn) => kept(port.onMemoryLow(fn)),
     every: (o) => sched.every(o),
     serial: () => sched.serial(),
   };

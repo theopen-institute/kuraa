@@ -160,7 +160,7 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -298,6 +298,7 @@ const docs = useDocumentTabs({
   setLiveIcon: (p, i) => setLiveIcon(p, i),
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
+  scope: () => scope.value,
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -394,6 +395,7 @@ const shellState = provideShellState(makeShellState({
   ready,
   chosen,
   editingSettings,
+  scope,
   workspace,
   files,
   fileByPath,
@@ -660,8 +662,11 @@ const navCorner = computed(() => navDrawer.value && navHidden.value && !pageAlon
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
-  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first.
+  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first;
+  // opened only in the workspace it was asked in, still open once the list is there (1000 C1).
+  const here = scope.value;
   if (!fileByPath.value.has(p)) await refreshTree();
+  if (!here.isOpen()) return;
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
   // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers
@@ -748,14 +753,13 @@ function fromYours(t: L.Tab): boolean {
   return views.value.some((v) => v.view.scope === 'person' && v.active.feature.id === feature);
 }
 
-/** Close the open workspace's file and forget its files, before another is opened; `carry`, as switchWorkspace's (0605). */
-function leaveWorkspace(o: { carry?: boolean } = {}) {
-  // The panes as they were stay kept for this workspace; nothing is open until the next one's are read, but what you
-  // were reading from one of yours, taken along where asked.
-  leaveLayout(o.carry ? fromYours : undefined);
+// The open workspace left as another is chosen, by whatever chose it (its scope let go of, 1000 R6, A14): what its host
+// said of it and its files forgotten until the next one's are read; its panes kept for it (tabPlaces.ts). Never before
+// the next is chosen: one not chosen after all leaves the one open as it was.
+watch(scope, () => {
   workspace.value = null;
   files.value = [];
-}
+});
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
@@ -770,7 +774,8 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   loadHub,
   whileUnderWay,
   shell: () => props.shell,
-  leaveWorkspace,
+  // What you were reading from one of yours, taken into the next workspace's panes where asked (0605).
+  carryYours: () => carryInto(fromYours),
   addingWorkspace,
   inviting,
   claiming,
@@ -1190,7 +1195,7 @@ const roomsService: RoomsService = {
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, leaveLayout, holdLayout, panesOf } = useTabPlaces({
+const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryInto, holdLayout, panesOf } = useTabPlaces({
   tabOf,
   placeKey,
   placeKeyOf,

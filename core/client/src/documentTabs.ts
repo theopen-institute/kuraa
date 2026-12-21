@@ -9,6 +9,7 @@ import { reactive, shallowReactive, watch, type ShallowRef } from 'vue';
 import type { DocumentSurface, DocumentTabFrame, DocumentVersionFrame, Json, OpenDocument, Reveal } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type * as L from './layout.js';
+import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
 export interface DocumentTabsContext {
   layout: Readonly<ShallowRef<L.Layout>>;
@@ -29,6 +30,8 @@ export interface DocumentTabsContext {
   setLiveConflicts: (path: string, n: number) => void;
   /** The surfaces that open documents, Kuraa's own editor first (a component's contribution, 0423 step 4: none while it is off). */
   surfaces: () => readonly DocumentSurface[];
+  /** The open workspace's scope (1000 R6), which holds what is asked for a document not yet open: never given in another. */
+  scope: () => WorkspaceScope;
 }
 
 /** A request held for a document until it is open in the pane worked in: and, for the start of its text, where the focus was when asked. */
@@ -37,6 +40,8 @@ interface Held {
   at: Reveal;
   from: Element | null;
 }
+/** The requests held, the open workspace's: a file of the same path in another is another document. */
+const HELD = scopeKind('what is held for a document not yet open', () => ({ list: [] as Held[] }));
 
 export function useDocumentTabs(ctx: DocumentTabsContext) {
   /** Each pane's open document, by group, once its surface has said it is open. */
@@ -46,7 +51,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
   const bump = (group: string) => ticks.set(group, (ticks.get(group) ?? 0) + 1);
   /** The frames drawn now, by group, with what each surface was given (its element) and how to keep its place now. */
   const frames = new Map<string, { element: HTMLElement; frame: DocumentTabFrame; keepNow(): void }>();
-  let held: Held[] = [];
+  const held = () => ctx.scope().of(HELD);
   /** The pane each frame is drawn in: a pane's rooms are held by it (rooms.ts), so its editor's context is the pane's. */
   const groups = new WeakMap<DocumentTabFrame, string>();
 
@@ -60,12 +65,13 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
   function give(fresh = false) {
     const group = ctx.layout.value.active;
     const doc = documents.get(group);
-    if (!doc || !held.length) return;
-    const now = held;
-    held = [];
+    const kept = held();
+    if (!doc || !kept.list.length) return;
+    const now = kept.list;
+    kept.list = [];
     for (const h of now) {
       if (h.path !== doc.path) {
-        if (!fresh || h.at.kind === 'conflict' || h.at.kind === 'start') held.push(h);
+        if (!fresh || h.at.kind === 'conflict' || h.at.kind === 'start') kept.list.push(h);
         continue;
       }
       if (h.at.kind === 'start') {
@@ -81,7 +87,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
 
   /** Show something in a document in the pane worked in: at once where it is open there, else once it is. */
   function reveal(path: string, at: Reveal) {
-    held.push({ path, at, from: at.kind === 'start' ? document.activeElement : null });
+    held().list.push({ path, at, from: at.kind === 'start' ? document.activeElement : null });
     give();
   }
 

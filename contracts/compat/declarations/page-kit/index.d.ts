@@ -2242,7 +2242,8 @@ interface RoomsService {
      * from a room that was replaced, from the file's room under the name it had before a rename, from a page closed
      * offline). `draft`: a new document with no file yet (0097), its room empty, its file made when there is first
      * something in it. `tab`: the document tab it is drawn in (0423 step 4), whose pane holds it (its standing, its
-     * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes.
+     * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes: one
+     * the part leaves open is closed as the part stops (1000 K5).
      * @may workspace.live
      * @since kuraa.rooms 2.0
      */

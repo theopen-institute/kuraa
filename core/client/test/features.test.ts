@@ -224,6 +224,31 @@ describe('features in the client', () => {
     }
   });
 
+  it('close the rooms a part opened with the part, once each, where it did not close them itself (1000 K5)', () => {
+    const closed: string[] = [];
+    const roomsApp: FeatureApp = {
+      ...app,
+      // Each open a room of its own, as the core gives a page part a view of its room (rooms.ts).
+      rooms: () => ({ open: (path) => ({ path, close: () => void closed.push(path) }) as never, opens: () => true }),
+    };
+    const all = [named('reader', true, { requires: { 'kuraa.page': '6.0' }, uses: { 'kuraa.rooms': '2.0' }, may: ['workspace.live'] })];
+    let given: RoomsService | null = null;
+    const reader = page('reader', (ctx) => ((given = ctx.service<RoomsService>('kuraa.rooms')), {}));
+    const [f] = activeFeatures({ reader }, all, new FeatureContexts(roomsApp, new FeatureMessages(), () => all));
+    const stop = f!.feature.start(f!.ctx);
+    const kept = given!.open('kept.md');
+    given!.open('left.md');
+    const shut = given!.open('shut.md');
+    shut.close();
+    shut.close();
+    expect(closed).toEqual(['shut.md']);
+    // Stopped (turned off, the workspace let go of): what it left open closed with it, nothing twice.
+    stop();
+    expect(closed.sort()).toEqual(['kept.md', 'left.md', 'shut.md']);
+    kept.close();
+    expect(closed).toHaveLength(3);
+  });
+
   it('hold an open document’s view to kuraa.prosemirror, the rest as its surface gives it, the same object each time (1000 K4)', () => {
     let manifest: FeaturePoints | undefined = points({ requires: { 'kuraa.page': '6.0' } });
     const pm = prosemirrorHold('plain', () => manifest);

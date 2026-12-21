@@ -2,10 +2,13 @@
 // for the editor, the file list's marks, a file's or folder's permissions and who reads it (its space), the groups and
 // rules as the policy says them, and publishing. Peers' (peers.ts), which answers for it; an admin's operations made
 // as Peers makes them (PathRulesPort).
+import { join } from 'node:path';
 import { randomBytes } from '../base/crypto.js';
 import type { SyncHost } from './sync-host.js';
 import { commitSigner } from '../signing.js';
-import { mayChange } from './gate.js';
+import { besideOne, mayChangeHere } from './gate.js';
+import { ownerOf } from '@kuraa-writer/kernel/references';
+import { isThereAsync } from '../base/files.js';
 import { clashWords, type ClashInfo } from './clashes.js';
 import { changersOf } from './changers.js';
 import { isoTime } from '../repository.js';
@@ -163,8 +166,8 @@ export class PathRules {
     const rule = policy.founded ? policy.ruleFor(path) : null;
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
     const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
-    // As other devices judge it (the gate's mayChange): `.kuraa/format.json` its admins' alone (0975).
-    const canWrite = !policy.founded || mayChange(policy, me, path);
+    // As other devices judge it (the gate's mayChange, 1000 R1): `.kuraa/format.json` its admins' alone (0975).
+    const canWrite = await this.mayChangeHere(path, { space });
     // Read only by the whole workspace's permission, where it names the people chosen (0508): whom to ask.
     const onlyReading = !canWrite && rule?.path === '' && changersOf(policy).state === 'chosen'
       ? policy.people().filter((p) => policy.isAdmin(p.id) && p.id !== me).sort((a, b) => Number(policy.isOwner(b.id)) - Number(policy.isOwner(a.id))).map((p) => names.get(p.id) || `${p.id.slice(0, 8)}…`)
@@ -200,8 +203,21 @@ export class PathRules {
    * which a file made there would have (0508: ＋, dropping and adding files offered only where they would be kept).
    */
   async mayMake(folder: string): Promise<boolean> {
+    return this.mayChangeHere(folder ? `${folder}/` : '');
+  }
+
+  /**
+   * Whether this person (or another, `person`) may change a path here, as the gate will judge the commit (1000 R1:
+   * gate.ts, mayChangeHere): the space it is in (`space`, else the one it is in now), and, for a person's own file,
+   * whether a document is beside it, at the branch's tip or on the disk. Every way of the host's own to a commit asks it
+   * (the file routes, a room's edits, FileAccess.canWrite, mayMake), and refuses what it says no to.
+   */
+  async mayChangeHere(path: string, o: { person?: string | null; space?: string | null } = {}): Promise<boolean> {
     const { policy, me } = await this.node.policy();
-    return !policy.founded || policy.mayWrite(me, folder ? `${folder}/` : '');
+    if (!policy.founded) return true;
+    const space = o.space !== undefined ? o.space : this.host.spaceOf(path);
+    const beside = ownerOf(path) ? await besideOne(path, async (doc) => (await this.host.git.has(`HEAD:${doc}`)) || (await isThereAsync(join(this.host.dir, doc)))) : undefined;
+    return mayChangeHere(policy, o.person !== undefined ? o.person : me, path, space, beside);
   }
 
   /** A person's changes to a file that were not kept (Host.notKept), the latest few: whose each is, by its signature. */

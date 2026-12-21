@@ -357,7 +357,7 @@ export class YourServers {
         // where accounts are off, said as the server's state for a minute).
         if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), ...(request.t === 'people' ? { why: e.message } : {}) });
         else this.heard.delete(s.at);
-        throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+        throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message, e);
       }
       throw e;
     } finally {

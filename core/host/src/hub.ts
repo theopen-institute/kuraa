@@ -733,7 +733,7 @@ export class Hub implements HubServed, HubParts {
     this.server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
       const status = errorStatus(err);
       if (status === 500) this.log(`error: ${err.stack ?? err}`);
-      if (!res.headersSent) send(res, status, errorBody(err));
+      if (!res.headersSent) send(res, status, errorBody(err, status));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
@@ -1365,7 +1365,7 @@ export class Hub implements HubServed, HubParts {
       try {
         label = cleanName(name);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       const id = this.freeId(label);
       const dir = join(this.root, id);

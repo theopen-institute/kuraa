@@ -47,7 +47,7 @@ export async function makeServerDevice(line: ServerLine, person: Person, you: un
     try {
       return await askServer(line.at, request, { bootstrap, name: line.name, as: person });
     } catch (e) {
-      if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+      if (e instanceof ServerAskError) throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message, e);
       throw e;
     }
   }, line.name, person, you);

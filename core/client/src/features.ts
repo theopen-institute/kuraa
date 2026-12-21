@@ -10,7 +10,7 @@ import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
@@ -605,8 +605,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     service: ((asked: string | ServicePoint) => {
       // By its point's token (0468) or, as before it, by name; a token of another major than its manifest names, refused.
       const name = serviceName(asked);
-      const wrongMajor = serviceMajorProblem(asked, namedVersion(status().points, name));
+      const version = namedVersion(status().points, name);
+      const wrongMajor = serviceMajorProblem(asked, version);
       if (wrongMajor) throw new Error(`The feature ${id}: ${wrongMajor}.`);
+      // One of the core's in a major this page does not serve, a newer one: none, not the older typed as the newer (1000 K6).
+      if (version !== undefined && !servedHere(PAGE_SERVED, name, version, { newerMinor: true })) return null;
       const kuraa = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
       if (kuraa && kuraa in host) return host[kuraa as CoreService];
       // A file shown by its format's view (`shown.view`). The editor inside a contribution (`editor.embed`) is the editor

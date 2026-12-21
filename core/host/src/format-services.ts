@@ -158,12 +158,12 @@ export class FormatServices {
     } catch (e) {
       if (e instanceof HttpError) throw e;
       // What its manifest does not say it may (1000 K4).
-      if (e instanceof NotAllowed) throw new HttpError(403, e.message);
+      if (e instanceof NotAllowed) throw new HttpError(403, e.message, e);
       // A status of its own (410: that document is no longer open here), with its words.
       const status = (e as { status?: unknown }).status;
-      if (typeof status === 'number' && status >= 400 && status < 600) throw new HttpError(status, (e as Error).message);
+      if (typeof status === 'number' && status >= 400 && status < 600) throw new HttpError(status, (e as Error).message, e);
       // In words for people, as a service says why.
-      throw new HttpError(500, (e as Error).message || 'The format service failed.');
+      throw new HttpError(500, (e as Error).message || 'The format service failed.', e);
     }
   }
 

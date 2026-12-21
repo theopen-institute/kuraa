@@ -208,7 +208,7 @@ describe('what a server’s components answer on its web side with no one signed
     expect((await echo({ text: 'x'.repeat(100) })).status).toBe(413);
     const failed = await echo({ text: 'fail' });
     expect(failed.status).toBe(409);
-    expect(await failed.json()).toEqual({ error: { code: 'conflict', message: 'Not now' } });
+    expect(await failed.json()).toEqual({ error: 'Not now', code: 'conflict' });
 
     // Taken as it comes, as bytes alone, no more than it takes.
     const upload = (body: Uint8Array<ArrayBuffer>, type = 'application/octet-stream') => fetch(`${url}/c/acme.fixture/upload`, { method: 'POST', headers: { 'content-type': type }, body });
@@ -252,7 +252,7 @@ describe('what a server’s components answer on its web side with no one signed
     expect((await fetch(`${url}/c/acme.unsaid/mine`)).status).toBe(404);
     expect((await fetch(`${url}/hi`)).status).toBe(401);
     // A path another component answers (the reports inbox's key, one of Kuraa's own, on by default) stays that one's.
-    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: { code: 'not-found', message: 'This server takes no reports' } });
+    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: 'This server takes no reports', code: 'not-found' });
     expect(log).toContain('components: fixture: a route not answered: GET reports/key could be the same path as server-reports\'s GET /reports/key');
   });
 });

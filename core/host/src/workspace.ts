@@ -4,7 +4,8 @@
 // system that touches the working tree.
 import { readdir, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import { confinedTo } from '@kuraa-writer/kernel/workspace-paths';
+import { absent } from './base/files.js';
 import { DEFAULT_PARAMETERS, type ParametersSet, type WorkspaceParameters } from '@kuraa-writer/core-routes';
 import { repositoryAt } from './repositoryAt.js';
 import { coreWritten, FORMAT_FILE, formatText } from './workspaceFormat.js';
@@ -89,7 +90,7 @@ export function parseWorkspaceFile(text: string): { name: string | null; paramet
 /** A workspace's name, from its working tree; null where none is set (a workspace made before 0061, or a folder opened), or it is a link (0037). */
 export async function readWorkspaceName(dir: string): Promise<string | null> {
   try {
-    return parseName((await readWorkspaceFile(dir, NAME_FILE)).toString('utf8'));
+    return parseName((await confinedTo(dir).readBytes(NAME_FILE)).toString('utf8'));
   } catch {
     return null;
   }
@@ -98,18 +99,19 @@ export async function readWorkspaceName(dir: string): Promise<string | null> {
 /** The name and the parameters a workspace's file holds (0878), from its working tree; none where it has no file, or it is a link (0037). */
 export async function readWorkspaceInfo(dir: string): Promise<{ name: string | null; parameters: ParametersSet }> {
   try {
-    return parseWorkspaceFile((await readWorkspaceFile(dir, NAME_FILE)).toString('utf8'));
+    return parseWorkspaceFile((await confinedTo(dir).readBytes(NAME_FILE)).toString('utf8'));
   } catch {
     return { name: null, parameters: {} };
   }
 }
 
 /**
- * Write a workspace's name file (not committed); refused if it, or .kuraa, is a link (0037). The parameters it sets
- * (0878) are kept as they are, unless given.
+ * Write a workspace's name file (not committed), whole (a stop mid-write leaves the old one); refused if it, or .kuraa,
+ * is a link (0037), confined as every workspace path (1000 R3). The parameters it sets (0878) are kept as they are,
+ * unless given.
  */
 export async function writeWorkspaceName(dir: string, name: string, parameters?: ParametersSet): Promise<void> {
-  await writeWorkspaceFile(dir, NAME_FILE, nameText(name, parameters ?? (await readWorkspaceInfo(dir)).parameters));
+  await confinedTo(dir).write(NAME_FILE, nameText(name, parameters ?? (await readWorkspaceInfo(dir)).parameters));
 }
 
 export interface FolderInfo {
@@ -149,7 +151,9 @@ export async function initWorkspace(dir: string, workspaceName?: string, o: { ki
   dir = resolve(dir);
   if (workspaceName) await writeWorkspaceName(dir, cleanName(workspaceName), o.parameters);
   // What a Kuraa must know to change it (0208), in its first commit, where the folder says nothing of it already.
-  if ((await readWorkspaceFile(dir, FORMAT_FILE).catch(() => null)) === null) await writeWorkspaceFile(dir, FORMAT_FILE, formatText(coreWritten(o.kind ?? null)));
+  // Not there, that is: one that could not be read is not written over (0832).
+  const paths = confinedTo(dir);
+  if ((await paths.readBytes(FORMAT_FILE).catch((e) => absent(e, null))) === null) await paths.write(FORMAT_FILE, formatText(coreWritten(o.kind ?? null)));
   const who = await gitIdentity(dir);
   const name = who.name || 'Kuraa host';
   const email = who.email || 'host@kuraa.invalid';

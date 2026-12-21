@@ -40,7 +40,7 @@ describe('a workspace’s name', () => {
     mkdirSync(join(ws, '.kuraa'), { recursive: true });
     symlinkSync('../../victim.txt', join(ws, '.kuraa', 'workspace.json'));
     expect(await readWorkspaceName(ws)).toBeNull();
-    await expect(writeWorkspaceName(ws, 'pwned name')).rejects.toThrow('symbolic link');
+    await expect(writeWorkspaceName(ws, 'pwned name')).rejects.toThrow('does not follow links');
     // Its folder a link.
     const other = join(base, 'other');
     mkdirSync(other);
@@ -48,7 +48,7 @@ describe('a workspace’s name', () => {
     writeFileSync(join(base, 'elsewhere', 'workspace.json'), '{"name":"Secret"}\n');
     symlinkSync(join(base, 'elsewhere'), join(other, '.kuraa'));
     expect(await readWorkspaceName(other)).toBeNull();
-    await expect(writeWorkspaceName(other, 'pwned name')).rejects.toThrow('symbolic link');
+    await expect(writeWorkspaceName(other, 'pwned name')).rejects.toThrow('does not follow links');
     expect(readFileSync(victim, 'utf8')).toBe('{"name":"Secret"}\n');
     expect(readFileSync(join(base, 'elsewhere', 'workspace.json'), 'utf8')).toBe('{"name":"Secret"}\n');
     // A workspace of its own is written and read as ever, its folder made.

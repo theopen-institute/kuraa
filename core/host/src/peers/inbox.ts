@@ -7,7 +7,7 @@ import type { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Gossip } from './gossip.js';
 import type { Tunnels } from './tunnels.js';
-import type { Hearing } from './hearing.js';
+import { byeHeardHere, type Hearing } from './hearing.js';
 import type { Welcomes } from './welcomes.js';
 import type { ServerWord } from './serverWord.js';
 import type { Saying } from './saying.js';
@@ -63,7 +63,8 @@ export class Inbox {
     // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
     if (m.type === 'bye') {
       // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
-      const reason = saidByPeer(m.reason);
+      // Its "this device" and "the other" turned to this side (byeHeardHere).
+      const reason = byeHeardHere(saidByPeer(m.reason));
       if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} left: ${reason}`);
       this.ctx.events().refused?.(link, reason);
       link.close();

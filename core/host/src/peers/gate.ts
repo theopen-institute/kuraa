@@ -120,6 +120,12 @@ export interface GateContext {
    * here) is that device's: else a server would change anything by not signing.
    */
   from?: string | null;
+  /**
+   * The signing key, out, of the device the commits came from, where it is no one's now (0970 mended: a first history
+   * its person's recovery left behind). What no one known signed is judged as that key's: its person's, only among the
+   * commits its cut keeps, as what it signed is.
+   */
+  fromKey?: string;
   /** The tree of the merge of two commits, as this device makes it; and what its merges' trailer says (merging.ts, mergeTrailerValue). */
   remake?: (a: string, b: string) => Promise<string>;
   mergeTrailer?: string;
@@ -255,6 +261,8 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   const signed = await commitSigner(git, c);
   // Made in another workspace (0975): as no one known signed it.
   const signer = signed && madeHere(message ?? (await git.commit(c))?.message ?? '', ctx) ? signed : null;
+  // Signed by no one known, from a device whose key is out (fromKey): as that key signed it, under its cut.
+  const as = signer ?? (ctx.fromKey && ctx.cutKeys?.has(ctx.fromKey) ? ctx.fromKey : null);
   let by = signer ? ctx.personOf(signer) : null;
   // Someone the records say the key is, but not in the workspace, at least not yet (0121).
   const raw = signer && !by ? ctx.rawPersonOf?.(signer) ?? null : null;
@@ -263,10 +271,10 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   let waits: string | null = null;
   // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps; in a
   // space its removal left open, waiting for its readers' cutoff, it waits (0959), and is cut where it waits no longer.
-  const gone = signer ? ctx.cutKeys?.get(signer) : undefined;
-  const out = cutOf(ctx.cutKeys, ctx.policy.out.people, signer, by);
+  const gone = as ? ctx.cutKeys?.get(as) : undefined;
+  const out = cutOf(ctx.cutKeys, ctx.policy.out.people, as, by);
   const under = out ? await commitUnder(git, c, out, ctx.space ?? null) : 'counts';
-  if (under === 'waits' && ctx.waitForCutoff?.(`${gone ? signer : by}/${ctx.space}`)) waits = `${gone ? signer : by}/${ctx.space}`;
+  if (under === 'waits' && ctx.waitForCutoff?.(`${gone ? as : by}/${ctx.space}`)) waits = `${gone ? as : by}/${ctx.space}`;
   if (under !== 'counts') cut = true;
   else if (gone) by = gone.person;
   // A server's (0099): no change of its counts, whatever the rules.
@@ -365,7 +373,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   // Spaces' cutoffs waited for (0959), as `<person or key>/<space>`.
   const waitCutoffs = new Set<string>();
   for (const [c, ...parents] of list as [string, ...string[]][]) {
-    const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}${ctx.whole ? '\0whole' : ''}` : null;
+    const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}${ctx.fromKey ? `\0${ctx.fromKey}` : ''}${ctx.whole ? '\0whole' : ''}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
     const { state, carried } = await inherited(c, parents);
     tainted = state;

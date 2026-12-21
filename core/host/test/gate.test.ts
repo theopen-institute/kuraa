@@ -201,6 +201,25 @@ describe('the gate, step 4', () => {
     expect([...g.keeps.keys()]).toEqual(['notes.md']);
   });
 
+  it('judges what no one signed, from a device whose key is out, as that key’s: its person’s up to its cut, and no further (0970 mended)', async () => {
+    const r = repo();
+    const lost = crypto.keyPair();
+    const unsigned = (text: string) => {
+      writeFileSync(join(r.dir, 'notes.md'), text);
+      run(r.dir, 'add', 'notes.md');
+      run(r.dir, 'commit', '-q', '-m', 'Initialise workspace');
+      return run(r.dir, 'rev-parse', 'HEAD');
+    };
+    const before = unsigned('# Notes\n\nBo’s, from the laptop he later lost, signed by no one.\n');
+    const after = unsigned('# Notes\n\nWhoever found the laptop, signed by no one.\n');
+    // A first history from the lost laptop (a carrier's copy of its packs, 0830): the device is no one's now.
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [bo.id] }), cutKeys: new Map([[hex(lost), { person: bo.id, commits: [before], ops: null, why: 'revoked' as const }]]), from: null, fromKey: hex(lost) };
+    expect((await gate(r.git, r.base, before, ctx)).keeps.size).toBe(0);
+    expect([...(await gate(r.git, r.base, after, ctx)).keeps.keys()]).toEqual(['notes.md']);
+    // Without its key, no one's: refused, as from any device that is no one in the workspace.
+    expect([...(await gate(r.git, r.base, before, { ...ctx, fromKey: undefined })).keeps.keys()]).toEqual(['notes.md']);
+  });
+
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {
     const r = repo();
     const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };

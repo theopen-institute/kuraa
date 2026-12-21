@@ -224,14 +224,15 @@ describe('joining, and staying connected', () => {
     (node as unknown as { lookAgain(): void }).lookAgain();
     await new Promise((r) => setTimeout(r, 600));
     expect(lookups()).toBe(0);
-    // Bee goes: looked up three times, as the schedule says; then at the last interval, for as long as it is missing (0071).
+    // Bee goes: looked up in a moment (0985), then three times more, as the schedule says from its start; then at the last
+    // interval, for as long as it is missing (0071).
     await b.close();
     hosts.splice(hosts.indexOf(b), 1);
-    await until(() => lookups() === 3, 5000, 'three lookups');
+    await until(() => lookups() === 4, 5000, 'four lookups');
     await new Promise((r) => setTimeout(r, 600));
-    expect(lookups()).toBe(3);
-    await until(() => lookups() === 4, 5000, 'a fourth lookup');
-    await until(() => lookups() === 5, 5000, 'and a fifth, as long after');
+    expect(lookups()).toBe(4);
+    await until(() => lookups() === 5, 5000, 'a fifth lookup');
+    await until(() => lookups() === 6, 5000, 'and a sixth, as long after');
   });
 
   it('let go of each other while one is in the background (a phone), and sync again once it is back (0291)', async () => {

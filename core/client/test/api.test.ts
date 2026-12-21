@@ -65,6 +65,28 @@ describe('a reading asked again while on its way', () => {
     expect(asked.filter((x) => x === 'GET http://host.example/api/workspace')).toHaveLength(4);
   });
 
+  it('is shared no further once the change feed has said something changed: the one asked for it is its own (1000 A4)', async () => {
+    const asked: string[] = [];
+    let n = 0;
+    vi.stubGlobal('fetch', (url: string) => {
+      asked.push(url);
+      const body = JSON.stringify({ files: [{ path: `listed-${++n}.md` }] });
+      return new Promise<Response>((r) => setTimeout(() => r(new Response(body, { status: 200, headers: { 'content-type': 'application/json' } })), 5));
+    });
+    const api = new HostApi('http://host.example/', 'code');
+    // The list asked; the host lists its files before the change lands; the feed says the files changed.
+    const before = api.tree();
+    api.changeHeard();
+    const after = api.tree();
+    const [a, b] = await Promise.all([before, after]);
+    expect(asked).toEqual(['http://host.example/api/tree', 'http://host.example/api/tree']);
+    expect(a).not.toEqual(b);
+    // Asked again while the one asked after the change is on its way: that one shared.
+    const again = [api.tree(), api.tree()];
+    await Promise.all(again);
+    expect(asked).toHaveLength(3);
+  });
+
   it('is shared no further once it has been on its way for long: one never answered holds nothing up (0985)', async () => {
     vi.useFakeTimers();
     try {

@@ -66,7 +66,8 @@ copy.
 - **A4. A file list asked on the change feed's word can be one from before the change.** `hostApi.ts:177-193` shares a
   GET still on its way; `workspaceTree.ts:65-70` asks so, and the host lists the files before its slow part
   (`http.ts:343-374`). The same for peers and backups read on a feed topic. A reading asked because something changed
-  shares none asked before it (as feature-ui's `useForHost` does: once more after it).
+  shares none asked before it (as feature-ui's `useForHost` does: once more after it). *Done (r1221-page-lows): the feed's
+  change heard forgets the readings on their way (`HostApi.changeHeard`), as a write does.*
 - **A5. An ordinary sync fetch is stopped at ten minutes and begins again from nothing.** `peers/transfer.ts:446`: the
   idle limit only where `progress` is passed, which a join alone does (`bringing.ts:468` does not); the pack is dropped
   (`packs.ts:477`) and asked whole within a minute, for ever. The idle limit for every fetch. *Done (r1221-peers-lows): five
@@ -114,7 +115,7 @@ copy.
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
   *Done (r1221-workspace-owned).*
 - **A15. Undoing several files deleted or moved together loses the rest where one fails** (`fileOps.ts:883-894`,
-  `fileUndo.ts:52-65`: the step is let go of already).
+  `fileUndo.ts:52-65`: the step is let go of already). *Done (r1221-page-lows).*
 - **A16. Low.** `saving.ts:309` clears a room's contributors after the commit's awaits (one who edited meanwhile is in
   no commit's credits). `room-opening.ts:104-118` installs without looking again after its await (two rooms for one
   file where a branch is switched outside as a page opens it; *plausible*). `merging.ts:530-533` takes a kept path's
@@ -171,13 +172,15 @@ copy.
   workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6. *Done (r1221-workspace-owned): the
   scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
-  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.)
+  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Not built
+  (r1221-page-lows): where it is drawn at that width is the owner's choice (`## Not decided`).*
 - **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
   Sync on opening passed over while another workspace's runs (`workspaceSync.ts:176-193`). A PDF in two panes loses
   search's reveal after one closes (`shownFiles.ts`, *plausible*). `kuraa.sync-state`'s `policyWaits` is marked for
   1.2 while its point is 1.1 (`page-kit/src/sync.ts:68`, `points.ts:113`). A popup menu item's `muted` never reaches
   the app (`platform-kit/src/calls.ts:171`). `--component-dev` reads the manifest's old `client` field and adds a
-  format's service again at each reload (`hub-components.ts:526-557`).
+  format's service again at each reload (`hub-components.ts:526-557`). *Done (r1221-page-lows); a `changeYou` that
+  fails is still forgotten until the next load (the finding's second half, not in the brief).*
 
 ## 2. The kits, before their first publish
 
@@ -401,6 +404,11 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   the majors still read. *Settled (owner, 2026-12-21): a component's point never takes a new major; what breaks it is a
   new point, the old one served while its owner cares to. Said in the wiki, and refused by `kuraa-component check` and
   `pnpm compat` (with K10).*
+- Where who else is in the document is drawn at a phone's width (C2). Neither place it has is free there: the lower
+  right is the formatting bar's (its band at the page's foot) and the keyboard's, and the page's top band holds the
+  drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
+  the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
+  lifted above the formatting bar and hidden while the keyboard is up.
 
 ## Later
 

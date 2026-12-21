@@ -530,10 +530,11 @@ export class HubComponents {
       // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
       let watched = [dir];
       try {
-        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
+        // Its page module is `page` (0403; `client` before it, 1000 C3: a page half's build was not watched).
+        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; page?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
         // An export style's folder watched itself (0471), as a file's folder is.
         const styles = Array.isArray(m.exportStyles) ? m.exportStyles.filter((f): f is string => typeof f === 'string' && !!f).map((f) => resolve(dir, f)) : [];
-        watched = [...new Set([...[m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
+        watched = [...new Set([...[m.host, m.page, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
         // eslint-disable-next-line kuraa/read-not-absent -- only what is watched
       } catch { /* listed already, with why */ }
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -561,6 +562,8 @@ export class HubComponents {
       const without = {
         ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), exportStyles: less(hosts.exportStyles, before?.exportStyles), clients: less(hosts.clients, before?.clients),
         components: less(hosts.components, before?.components), manifests: less(hosts.manifests, before?.manifests), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
+        // A shown type's service replaced, not added again at each load (1000 C3).
+        ...(hosts.formatServices ? { formatServices: less(hosts.formatServices, before?.formatServices) } : {}),
       };
       // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
       const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without), manifests: without.manifests });

@@ -194,6 +194,15 @@ export class HostApi {
 
   private readonly reading = new Map<string, { asked: Promise<unknown>; since: number }>();
 
+  /**
+   * The change feed said something changed (1000 A4): the readings on their way are shared no further, as a change
+   * made here forgets them (call). One asked because of it (the file list, its devices and people, your backups) is
+   * then asked afresh, not given an answer the host began before the change and may have read before it.
+   */
+  changeHeard(): void {
+    this.reading.clear();
+  }
+
   private async sent<D extends CoreRoute>(def: D, input: CallInput<D>[0]): Promise<CoreReply<D>> {
     const i = (input ?? {}) as { params?: Record<string, string>; query?: unknown; body?: unknown; signal?: AbortSignal };
     const bytes = isBytes(def.body) ? (i.body as Blob | Uint8Array<ArrayBuffer>) : undefined;

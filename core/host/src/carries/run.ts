@@ -95,6 +95,11 @@ function inTurn(place: string, run: () => Promise<Carried[]>): Promise<Carried[]
   return entry.done;
 }
 
+/** A server's carries, in its own folder (its data the place), as it starts and as its command line reads it (1001). */
+export function carryServer(ctx: Contexts['server'], list: readonly AnyCarry[] = CARRIES): Promise<Carried[]> {
+  return inTurn(`server:${ctx.data}`, () => runScope('server', ctx.data, ctx, list));
+}
+
 /** The device's carries, as a person's Kuraa starts on it (their folder the place). */
 export function carryDevice(ctx: Contexts['device'], list: readonly AnyCarry[] = CARRIES): Promise<Carried[]> {
   return inTurn(`device:${ctx.person}`, () => runScope('device', ctx.person, ctx, list));

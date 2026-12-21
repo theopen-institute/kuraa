@@ -21,12 +21,11 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { HttpError, PUBLISHED_CSP, REPORT_MOST, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
+import { HttpError, PUBLISHED_CSP, StaticFiles, dispatch, forServerDevice, readJson as readJsonOf, send, serverInfoMessage, type Asked as Request, type HubQueries, type RouteIn } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, ServerDevices, ServerDeviceEntry, Session } from './serverDevices.js';
 import type { PushRelay } from './push.js';
-import { ReportRefused, type ReportInbox } from './reports.js';
 import { AccountRefused, MAIL_ALL_AN_HOUR, passkeyWaits, type Account, type Accounts } from './accounts.js';
 import { HeldByNetwork, Paced, networksOf } from './networks.js';
 import type { GivenWorkspaces } from './given.js';
@@ -34,7 +33,7 @@ import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
 import { NO_PRF, prfAsked, prfOf } from './vault.js';
 import { ServerDeviceLocked, ServerDeviceNotOffered } from './serverDeviceVault.js';
-import { answerRoute, isRoute, sampleOf, type ContributedRoute } from './serverWeb.js';
+import { answerRoute, isRoute, ROUTE_BODY_MAX, sampleOf, type ContributedRoute } from './serverWeb.js';
 import type { ServerPace } from '@kuraa-writer/host-kit';
 
 export interface WebOptions {
@@ -72,8 +71,6 @@ export interface WebOptions {
   push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
-  /** Its reports inbox (0936): `/reports`, while whoever runs it takes them (`kuraa server reports on`). */
-  reports?: ReportInbox | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
   given?: GivenWorkspaces | null;
   /** What it sets for its accounts' people (0699), told them with the workspaces given them. */
@@ -118,19 +115,13 @@ const MAIL_ASKED = { per: HOUR_MS, each: 10, site: 30 };
  * this hour, so that a flood from a few dozen networks, using up the hour's, leaves the last fifth for everyone else.
  */
 const MAIL_SHARED_AN_HOUR = MAIL_ALL_AN_HOUR * 0.8;
-/** Reports (0936) taken in an hour: from one address, and three addresses' worth from one IPv6 /48 (0969, S-3). */
-const REPORTS_SENT = { per: HOUR_MS, each: 20, site: 60 };
+/** An upload's tries (1001 §3), an hour: from one address, and three addresses' worth from one IPv6 /48 (0969, S-3), as reports were. */
+const UPLOADS = { per: HOUR_MS, each: 20, site: 60 };
 /**
  * A component's route's tries (1001 §3), by the pace it names, counted for each component apart, never with the core's
  * own: a page's as pages published are, a device's as the wake relay is, an upload's as reports are.
  */
-const PACES: Record<ServerPace, { per: number; each: number; site: number }> = { page: PAGE_TRIES, device: TRIES, upload: REPORTS_SENT };
-/**
- * Reports being received at once (0969, S-2): from one network (an IPv4 address, an IPv6 /48), and from all; past either,
- * refused at once. A device sends its reports one at a time; each is written to the disk as it comes, so these bound open
- * files and connections, not memory.
- */
-const REPORTS_COMING = { each: 2, all: 8 };
+const PACES: Record<ServerPace, { per: number; each: number; site: number }> = { page: PAGE_TRIES, device: TRIES, upload: UPLOADS };
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
 function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
@@ -236,14 +227,12 @@ export class Web {
   /** Passcodes asked for, this last hour: from each network (MAIL_ASKED), and when from all. */
   private readonly mailAsked = new Paced(MAIL_ASKED);
   private mailAskedAll: number[] = [];
-  /** Reports sent (0936), this last hour, from each network (REPORTS_SENT). */
-  private readonly reportsSent = new Paced(REPORTS_SENT);
-  /** Reports being received now (REPORTS_COMING), by network. */
-  private readonly reportsComing = new Map<string, number>();
   /** Its components' routes' tries (1001 §3), by component and pace (`<id> <pace>`). */
   private readonly partTries = new Map<string, Paced>();
   /** Each component's route as the table has it: its open path, or null where the core answers its path itself. */
   private readonly partOpens = new WeakMap<ContributedRoute, WebOpen | null>();
+  /** Each component's route's requests being answered now, by network, where it says how many at once (`atOnce`). */
+  private readonly partAnswering = new WeakMap<ContributedRoute, Map<string, number>>();
   /** The rooms' WebSockets passed on to server devices: each one's server device, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { serverDevice: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -568,7 +557,7 @@ export class Web {
   private forget(): void {
     const now = Date.now();
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
-    for (const paced of [this.tries, this.pageTries, this.mailAsked, this.reportsSent, ...this.partTries.values()]) paced.forget(now);
+    for (const paced of [this.tries, this.pageTries, this.mailAsked, ...this.partTries.values()]) paced.forget(now);
     this.o.accounts?.forget();
   }
 
@@ -598,11 +587,6 @@ export class Web {
    */
   private tooOften(req: IncomingMessage, tries = this.tries): boolean {
     return tries.tooOften(this.clientOf(req));
-  }
-
-  /** Whether an address has sent too many reports this hour (REPORTS_SENT); counted if not. */
-  private reportsTooOften(req: IncomingMessage): boolean {
-    return this.reportsSent.tooOften(this.clientOf(req));
   }
 
   /**
@@ -668,14 +652,36 @@ export class Web {
       why: `${c.feature}: ${c.route.why}`,
       ...(c.route.anyOrigin ? { anyOrigin: true as const } : {}),
       is: (path, method) => isRoute(c, path, method),
-      answer: (req, res, url) => {
+      answer: async (req, res, url) => {
+        // How many at once (atOnce, server.web 1.1), from this network and from all: past either, refused before anything
+        // is read or counted; then a body said to be larger than it takes; then its tries.
+        const site = networksOf(this.clientOf(req)).site;
+        const atOnce = c.route.atOnce;
+        let answering = this.partAnswering.get(c);
+        if (atOnce) {
+          if (!answering) this.partAnswering.set(c, (answering = new Map()));
+          const all = [...answering.values()].reduce((n, k) => n + k, 0);
+          if (all >= atOnce.all || (answering.get(site) ?? 0) >= atOnce.each) {
+            res.setHeader('retry-after', '60');
+            return send(res, 503, { error: 'Too many coming at once: try again later' });
+          }
+        }
+        if (Number(req.headers['content-length'] ?? 0) > (c.route.maxBytes ?? ROUTE_BODY_MAX)) return send(res, 413, { error: 'Too large' });
         let paced = this.partTries.get(key);
         if (!paced) this.partTries.set(key, (paced = new Paced(PACES[c.route.pace])));
         if (this.tooOften(req, paced)) {
           res.setHeader('retry-after', c.route.pace === 'upload' ? '3600' : '60');
           return send(res, 429, { error: c.route.pace === 'upload' ? 'Too many from here: try again later' : 'Too many tries: wait a minute' });
         }
-        return answerRoute(c, req, res, url, (m) => this.log(m));
+        if (!atOnce || !answering) return answerRoute(c, req, res, url, (m) => this.log(m));
+        answering.set(site, (answering.get(site) ?? 0) + 1);
+        try {
+          return await answerRoute(c, req, res, url, (m) => this.log(m));
+        } finally {
+          const left = (answering.get(site) ?? 1) - 1;
+          if (left > 0) answering.set(site, left);
+          else answering.delete(site);
+        }
       },
     };
   }
@@ -712,41 +718,6 @@ export class Web {
           return notice(res, 429, 'Too many pages asked for', 'Too many requests from here. Wait a minute, and try again.', req.method ?? 'GET');
         }
         return this.published(res, PUBLISHED.exec(url.pathname)![1]!, req.method ?? 'GET');
-      },
-    },
-    {
-      why: 'Reports of what went wrong (0936), sent by people’s devices sealed to the inbox’s key, while whoever runs the server takes them: its key, and a report kept; no cookie read, paced by a count of its own',
-      anyOrigin: true,
-      is: (path, method) => (path === '/reports/key' && method === 'GET') || (path === '/reports' && method === 'POST'),
-      answer: async (req, res, url) => {
-        const key = await this.o.reports?.key();
-        if (!key) return send(res, 404, { error: 'This server takes no reports' });
-        if (url.pathname === '/reports/key') return send(res, 200, { key });
-        // Refused before anything is counted or read where too many come at once (0969, S-2), or it says it is too large.
-        const site = networksOf(this.clientOf(req)).site;
-        const coming = [...this.reportsComing.values()].reduce((n, c) => n + c, 0);
-        if (coming >= REPORTS_COMING.all || (this.reportsComing.get(site) ?? 0) >= REPORTS_COMING.each) {
-          res.setHeader('retry-after', '60');
-          return send(res, 503, { error: 'Too many reports coming at once: try again later' });
-        }
-        if (Number(req.headers['content-length'] ?? 0) > REPORT_MOST) return send(res, 413, { error: 'Too large' });
-        if (this.reportsTooOften(req)) return send(res, 429, { error: 'Too many reports from here: try again later' });
-        this.reportsComing.set(site, (this.reportsComing.get(site) ?? 0) + 1);
-        try {
-          // Written to the inbox's folder as it comes, never held whole here.
-          const id = await this.o.reports!.keepFrom(req, REPORT_MOST);
-          this.o.log?.(`reports: one kept (${id})`);
-          return send(res, 201, { id });
-        } catch (e) {
-          if (e instanceof ReportRefused) return send(res, e.status, { error: e.message });
-          // The body ended before it was whole (its sender gone): nothing to answer.
-          if (req.destroyed || !req.complete) return void res.destroy();
-          throw e;
-        } finally {
-          const left = (this.reportsComing.get(site) ?? 1) - 1;
-          if (left > 0) this.reportsComing.set(site, left);
-          else this.reportsComing.delete(site);
-        }
       },
     },
     {

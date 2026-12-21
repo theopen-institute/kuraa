@@ -1070,6 +1070,16 @@ interface ServerRouteSaid {
     /** The most its body may be, in bytes: 256 KiB where unsaid. More is refused (413) as it comes. @since server.web 1.0 */
     maxBytes?: number;
     /**
+     * How many of its requests are answered at once: from one network (an IPv4 address, an IPv6 /48), and from all.
+     * Past either, refused (503, try again in a minute) before anything is read or counted: an upload taken as it comes
+     * holds a file and a connection open while it does. Where unsaid, as many as come.
+     * @since server.web 1.1
+     */
+    atOnce?: {
+        each: number;
+        all: number;
+    };
+    /**
      * Its body taken as it comes (`ServerRouteCall.stream`, as `application/octet-stream`), never held whole by the core:
      * an upload kept as it arrives. Its definition then names no body.
      * @since server.web 1.0
@@ -2796,7 +2806,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.6";
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.server': "1.0";
-    readonly 'server.web': "1.0";
+    readonly 'server.web': "1.1";
     readonly 'server.requests': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";

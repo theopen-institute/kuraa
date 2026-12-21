@@ -68,11 +68,12 @@ import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
+import { carryServer, openReport, unpackReport, EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
-import { componentsKept, keepComponent, optionTyped, serverComponentsOf, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
-import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
+import { componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
+import { ReportInbox, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
+import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
@@ -84,6 +85,9 @@ export interface ServerCliOptions {
 }
 
 const say = (m: string) => console.log(`[kuraa-server] ${m}`);
+
+/** The reports inbox, a component of the server's (0936, 1001 §5). */
+const REPORTS = 'server-reports';
 
 /** A report as text to read (0936): what it is, what was said, the page's console, then each log. */
 export function reportText(r: Report): string {
@@ -213,27 +217,37 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     // Reports of what went wrong (0936): taken while on, kept 30 days, read here.
     if (command === 'reports') {
-      const inbox = new ReportInbox(join(resolve(data), 'reports'));
+      // The inbox is a component of the server's (1001 §5): its store in its folder, whether it takes them its option. Its
+      // folder carried there first, where this server has not started since (0754).
+      const folder = resolve(data);
+      await carryServer({ data: folder, server: true, log: say });
+      const inbox = new ReportInbox(serverPartFolder(folder, REPORTS));
+      const open = async (id: string) => {
+        const [seed, sealed] = await Promise.all([inbox.seed(), inbox.sealed(id)]);
+        const packed = seed && sealed ? openReport(seed, sealed) : null;
+        return packed ? unpackReport(packed) : null;
+      };
       const [what, id] = rest;
       if (what === 'on') {
-        await inbox.on();
+        await keepComponent(folder, REPORTS, { options: { takes: true } });
         say(`reports are taken now, at its web side's /reports (a server running without --web-domain takes none); in the app, Settings › You › Error logging › Send to: this server's address`);
+        if (componentsKept(folder).on[REPORTS] === false) say(`its reports inbox is turned off, though: ${name} components ${REPORTS} on, then start the server again`);
       } else if (what === 'off') {
-        await inbox.off();
+        await keepComponent(folder, REPORTS, { options: { takes: false } });
         say('no reports are taken from now on; those kept are still read here');
       } else if (what === 'remove') {
         if (!id) usage(`${name} reports remove <id>`);
         if (!(await inbox.remove(id!))) fail(`no report ${id}`);
       } else if (what) {
-        const r = await inbox.open(what);
+        const r = await open(what);
         if (!r) fail(`no report ${what} that opens here (${name} reports lists them)`);
         process.stdout.write(reportText(r!));
       } else {
         await inbox.sweep();
         const all = await inbox.list();
-        say(`${(await inbox.key()) ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
+        say(`${componentsKept(folder).options[REPORTS]?.takes === true ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
         for (const k of all) {
-          const r = await inbox.open(k.id);
+          const r = await open(k.id);
           console.log(`${k.id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : '(does not open)'}`);
         }
       }

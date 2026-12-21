@@ -29,6 +29,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@kuraa-writer/server-reports": "workspace:*",
     "@types/nodemailer": "^8.0.2",
     "@types/proxy-addr": "^2.0.3",
     "@types/tar-fs": "^2.0.4",

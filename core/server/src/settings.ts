@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import * as z from 'zod';
 import { readIfThereSync, writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
 import { isMailFrom, smtpMailer } from './mail.js';
-import { ReportInbox } from './reports.js';
 
 /** What may be set from the app, as kept. */
 export interface ServerSettings {
@@ -43,7 +42,10 @@ export interface ServerSettings {
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
   autoUpdate?: boolean;
-  /** Reports taken (0936): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
+  /**
+   * Reports taken (0936): never kept here, but as the reports inbox's option (1001 §5: server-reports' `takes`, in
+   * `componentOptions`), in effect at once; a key of the app's changes alone.
+   */
   reports?: boolean;
   /**
    * The server's own components (1001 §2), on or off by their ids, as whoever runs it set them: in effect as it next
@@ -60,6 +62,11 @@ export interface ServerSettings {
 }
 
 export type SettingKey = ServerSettingKey;
+
+/** The reports inbox (0936), a component of the server's (1001 §5): whether it takes reports is its option `takes`. */
+const REPORTS = 'server-reports';
+/** Whether its reports inbox takes reports, as its settings keep it (1001 §5). */
+export const reportsTaken = (s: ServerSettings): boolean => s.componentOptions?.[REPORTS]?.takes === true;
 /** Who may use it as one of their devices (0950), besides people with accounts: `members` the default, never kept. */
 export type DevicesFor = 'anyone' | 'members' | 'admins' | 'none';
 export type { ServerSettingsChange, ServerSettingsShown };
@@ -282,12 +289,9 @@ export interface SettingsOptions {
 export class ServerSettingsFile {
   /** As kept when it started: what is saved since is pending. */
   private readonly atStart: ServerSettings;
-  /** Its reports inbox (0936): on or off at once, kept in its own folder, not with these settings. */
-  private readonly reports: ReportInbox;
 
   constructor(private readonly o: SettingsOptions) {
     this.atStart = readServerSettings(o.data).settings;
-    this.reports = new ReportInbox(join(o.data, 'reports'), o.log);
   }
 
   get canRestart(): boolean {
@@ -332,7 +336,7 @@ export class ServerSettingsFile {
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
-      reports: this.reports.takesSync(),
+      reports: reportsTaken(kept.settings),
       fixed: [...this.o.fixed].filter((k) => k !== 'reports'),
       web: this.o.web,
       released: this.o.released,
@@ -383,12 +387,12 @@ export class ServerSettingsFile {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
       if (!next.smtp || !next.mailFrom) throw new Error('Set a mail server and a sender address first');
     }
-    // Reports (0936): taken or not at once, by its inbox; only the change kept here.
-    const reportsNow = c.reports !== undefined && c.reports !== this.reports.takesSync();
+    // Reports (0936): taken or not at once, as the reports inbox's option (1001 §5), read by it as it works.
+    const reportsNow = c.reports !== undefined && c.reports !== reportsTaken(kept.settings);
     if (reportsNow && c.reports && !this.o.web) throw new Error('Reports need a web side: start the server with --web-domain');
     const what = SETTING_KEYS.filter((k) => k !== 'reports' && JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
     if (reportsNow) {
-      await (c.reports ? this.reports.on() : this.reports.off());
+      next.componentOptions = { ...next.componentOptions, [REPORTS]: { ...next.componentOptions?.[REPORTS], takes: !!c.reports } };
       what.push('reports');
       this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) turned reports ${c.reports ? 'on' : 'off'}`);
     }

@@ -224,8 +224,9 @@ describe('what a server’s components answer on its web side with no one signed
     // Outside it, as before: a session asked for.
     expect((await fetch(`${url}/hub/api/workspaces`)).status).toBe(401);
 
-    // Paced by the pace it names, for this component apart: an upload's, twenty an hour from one address (three tried above).
-    for (let i = 0; i < 17; i++) expect((await upload(new Uint8Array(1))).status).toBe(200);
+    // Paced by the pace it names, for this component apart: an upload's, twenty an hour from one address (two tried above;
+    // one said to be larger than it takes refused before it is counted, 1001 §5).
+    for (let i = 0; i < 18; i++) expect((await upload(new Uint8Array(1))).status).toBe(200);
     const late = await upload(new Uint8Array(1));
     expect(late.status).toBe(429);
     expect(late.headers.get('retry-after')).toBe('3600');
@@ -250,9 +251,9 @@ describe('what a server’s components answer on its web side with no one signed
     expect(await (await fetch(`${url}/c/acme.fixture/mine`)).json()).toEqual({ at: 'mine' });
     expect((await fetch(`${url}/c/acme.unsaid/mine`)).status).toBe(404);
     expect((await fetch(`${url}/hi`)).status).toBe(401);
-    // A path the core answers itself (its reports' key) stays the core's, said once.
-    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: 'This server takes no reports' });
-    expect(log).toContain('web: fixture: a route not answered: GET /reports/key is a path the server answers itself');
+    // A path another component answers (the reports inbox's key, one of Kuraa's own, on by default) stays that one's.
+    expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: { code: 'not-found', message: 'This server takes no reports' } });
+    expect(log).toContain('components: fixture: a route not answered: GET reports/key could be the same path as server-reports\'s GET /reports/key');
   });
 });
 

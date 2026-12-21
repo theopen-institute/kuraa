@@ -17,6 +17,7 @@ export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withCom
 export { CORE_POINTS, manifestSchema, ofOptionType, scopeOf, scopeProblem, type OptionSchema, type OptionsSchema } from './manifest-schema.js';
 // What a server's parts are opened, kept and reached by (1001), as every part is: core/server's serverParts.ts.
 export { featureProblem } from './feature-shape.js';
+export { carryServer, type Carried } from './carries/index.js';
 export { closePart, openPart, partLife, PartClosed, type PartLife } from './part-lifetime.js';
 export { checkedFetch } from './network.js';
 export { serveTyped } from './feature-routes.js';

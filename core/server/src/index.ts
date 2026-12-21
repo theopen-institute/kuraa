@@ -26,7 +26,7 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { carryServer, isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -40,10 +40,8 @@ export type { PeopleShown } from './people.js';
 export type { ServerReleases } from './paired.js';
 export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
 export { Web } from './web.js';
-export { ReportInbox, REPORTS_KEPT_DAYS, type ReportKept } from './reports.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
-import { ReportInbox } from './reports.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
@@ -59,7 +57,7 @@ export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_ME
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
-export { ServerParts, type ServerComponents, type ServerFeature } from './serverParts.js';
+export { ServerParts, serverPartFolder, type ServerComponents, type ServerFeature } from './serverParts.js';
 export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
 export { optionProblem, optionsFor, optionTyped, type OptionValue } from './serverOptions.js';
 
@@ -396,6 +394,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
   // The switches its server devices had before 0950, carried into what it sets for the people using it, once.
+  // Its own folder carried to how this version keeps it (0754, 1001: what its own components keep, into their folders),
+  // before its settings and its components' parts read it.
+  await carryServer({ data, server: true, log: (m) => o.log?.(`carries: ${m}`) });
   await carryDeviceSwitches(data, o.web?.switchedOff, o.log).catch((e: Error) => o.log?.(`settings: its server devices' switches not carried (tried again at the next start): ${e.message}`));
   // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
   const settings = new ServerSettingsFile({
@@ -409,10 +410,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
-  // Its reports inbox (0936), off until turned on (`server reports on`, or its settings in the app); where it takes them,
-  // its web side's origin, once that runs: said to its owner and admins, and to its accounts' people where its owner says.
-  const reportInbox = new ReportInbox(join(data, 'reports'), o.log);
-  const reportsAt = async (): Promise<string | null> => (webAt && (await reportInbox.key()) ? webAt : null);
+  // Where it takes reports (0936), from its component (1001 §5: server-reports, its option `takes`, off until turned on by
+  // `server reports on` or its settings in the app): its web side's origin, while it runs and takes them; said to its
+  // owner and admins, and to its accounts' people where its owner says.
+  const reportsAt = async (): Promise<string | null> => (webAt && parts.options('server-reports')?.takes === true ? webAt : null);
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
@@ -576,9 +577,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      // Its reports inbox (0936): those kept let go of after their days, looked for each hour.
-      setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
-      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };

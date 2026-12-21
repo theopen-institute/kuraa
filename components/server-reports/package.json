@@ -1,0 +1,47 @@
+{
+  "name": "@kuraa-writer/server-reports",
+  "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
+  "description": "A server's reports inbox (0936, 1001): reports of what went wrong, sent by people's devices sealed to its key, kept 30 days.",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "server-reports",
+    "label": "Reports inbox",
+    "description": "Reports of what went wrong, sent by people’s devices sealed to this server’s key, kept 30 days for whoever runs it to read (kuraa server reports).",
+    "scope": "server",
+    "category": "system",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "runtimes": ["node"],
+    "brings": {
+      "features": ["server-reports"]
+    },
+    "requires": {
+      "kuraa.server": "1.0",
+      "server.web": "1.1"
+    },
+    "may": ["server.web"],
+    "options": {
+      "type": "object",
+      "properties": {
+        "takes": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether reports are taken now (Collect error logs and crash reports from users, in the app): off keeps those kept, which still open"
+        }
+      }
+    }
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json",
+    "./inbox": "./src/inbox.ts"
+  },
+  "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@noble/post-quantum": "0.8.0",
+    "zod": "4.6.7"
+  }
+}

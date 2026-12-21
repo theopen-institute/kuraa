@@ -1,13 +1,14 @@
-// A server's reports inbox (0936): reports of what went wrong, sent by people's devices (the host's reports.ts) sealed to
-// the inbox's key, kept here as they came for 30 days, and opened by whoever runs the server (`kuraa server reports`).
-// Off until they turn it on, which makes its key: its web side then answers `/reports/key` and takes `/reports`.
+// A server's reports inbox, as kept (0936; a component since 1001 §5): reports of what went wrong, sent by people's
+// devices sealed to the inbox's key, each kept as it came for 30 days in the component's own folder (ServerContext.kept),
+// and read by whoever runs the server (`kuraa server reports`, the core's command over this store: it opens them with the
+// key's seed, `seed()`).
 //
-// The key is kept in the inbox's folder, so whoever can read the server's folder can read its reports: the sealing keeps
+// The key is kept in the same folder, so whoever can read the server's folder can read its reports: the sealing keeps
 // them from anyone who reaches the copies alone (a backup, a disk), not from the server's own account.
-import { mkdir, open as openFile, readdir, rename, rm, stat } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
-import { join } from 'node:path';
-import { absent, openReport, readBytesIfThere, readIfThere, readIfThereSync, writeAtomic, unpackReport, writePrivate, xwingMake, xwingPublicOf, type Report } from '@kuraa-writer/host';
+import { mkdir, open as openFile, readFile, readdir, rename, rm, stat } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { ml_kem768_x25519 as xwing } from '@noble/post-quantum/hybrid.js';
 
 /** How long a report is kept. */
 export const REPORTS_KEPT_DAYS = 30;
@@ -19,6 +20,8 @@ export const REPORTS_MOST = 2000;
  * small server's disk.
  */
 export const REPORTS_BYTES_MOST = 1024 ** 3;
+/** The most a sealed report may be, as a device sends it (the host's REPORT_MOST). */
+export const REPORT_MOST = 16 * 1024 * 1024;
 /** The least a sealed report is: what sealing it adds to anything (X-Wing's key and nonce, and the tag). */
 export const REPORT_LEAST = 1200;
 /** A report still coming is written as this, then named as kept: one left by a server stopped meanwhile is let go of after an hour. */
@@ -36,10 +39,8 @@ export interface ReportKept {
 }
 
 interface KeyFile {
-  /** The key's seed, hex: what opens the reports. */
+  /** The key's seed, hex: what opens the reports. (Before 1001, a `takes` beside it: the component's option now.) */
   secretKey: string;
-  /** Whether reports are taken now: off keeps the key, so those kept still open. */
-  takes: boolean;
 }
 
 /** Why a report was not taken as it came (0969, S-2): what to answer, and to say. */
@@ -49,6 +50,34 @@ export class ReportRefused extends Error {
   }
 }
 
+const absent = (e: unknown) => (e as NodeJS.ErrnoException).code === 'ENOENT';
+
+/** A file's text, or null where there is none: one that cannot be read thrown, never taken for none. */
+async function readIfThere(file: string): Promise<string | null> {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (e) {
+    if (absent(e)) return null;
+    throw e;
+  }
+}
+
+/** A file written whole, readable by whoever runs the server alone: beside it first, flushed, then put in its place. */
+async function writeWhole(file: string, text: string): Promise<void> {
+  const tmp = join(dirname(file), `.${randomBytes(6).toString('hex')}.tmp`);
+  const h = await openFile(tmp, 'wx', 0o600);
+  try {
+    await h.writeFile(text);
+    await h.sync();
+  } finally {
+    await h.close();
+  }
+  await rename(tmp, file);
+}
+
+/** An X-Wing key's public half, from its seed. */
+const publicOf = (seed: Buffer): Buffer => Buffer.from(xwing.keygen(seed).publicKey);
+
 export class ReportInbox {
   constructor(readonly dir: string, private readonly log?: (m: string) => void, private readonly o: { bytesMost?: number } = {}) {}
 
@@ -56,50 +85,23 @@ export class ReportInbox {
     return join(this.dir, 'key.json');
   }
 
-  private async kept(): Promise<KeyFile | null> {
+  /** The key's seed, as kept; null where there is none. What opens a report (the core's `kuraa server reports`). */
+  async seed(): Promise<Buffer | null> {
     const text = await readIfThere(this.keyFile);
     if (!text) return null;
-    const v = JSON.parse(text) as KeyFile;
-    return typeof v.secretKey === 'string' && /^[0-9a-f]{64}$/.test(v.secretKey) ? v : null;
+    const v = JSON.parse(text) as Partial<KeyFile>;
+    return typeof v.secretKey === 'string' && /^[0-9a-f]{64}$/.test(v.secretKey) ? Buffer.from(v.secretKey, 'hex') : null;
   }
 
-  /** Reports taken from now on: its key made where there is none. The key's public half, hex. */
-  async on(): Promise<string> {
+  /** The key reports are sealed to, hex: made where there is none yet. */
+  async key(): Promise<string> {
+    const had = await this.seed();
+    if (had) return publicOf(had).toString('hex');
     await mkdir(this.dir, { recursive: true, mode: 0o700 });
-    const had = await this.kept();
-    const secretKey = had?.secretKey ?? xwingMake().secretKey.toString('hex');
-    await writePrivate(this.keyFile, `${JSON.stringify({ secretKey, takes: true } satisfies KeyFile)}\n`);
-    return xwingPublicOf(Buffer.from(secretKey, 'hex')).toString('hex');
-  }
-
-  /** No reports taken from now on; those kept still opened. */
-  async off(): Promise<void> {
-    const had = await this.kept();
-    if (had) await writePrivate(this.keyFile, `${JSON.stringify({ ...had, takes: false } satisfies KeyFile)}\n`);
-  }
-
-  /** Whether reports are taken now, read at once (its settings shown to the app). */
-  takesSync(): boolean {
-    try {
-      const v = JSON.parse(readIfThereSync(this.keyFile) ?? '{}') as Partial<KeyFile>;
-      return v.takes === true;
-    } catch {
-      return false;
-    }
-  }
-
-  /** The key reports are sealed to, hex, while they are taken; else null. */
-  async key(): Promise<string | null> {
-    const k = await this.kept().catch(() => null);
-    return k?.takes ? xwingPublicOf(Buffer.from(k.secretKey, 'hex')).toString('hex') : null;
-  }
-
-  /** A sealed report kept: its id. Those past their days, or past the most kept, let go of first. */
-  async keep(sealed: Buffer): Promise<string> {
-    await this.sweep(Date.now(), sealed.length);
-    const id = newId();
-    await writeAtomic(join(this.dir, `${id}.sealed`), sealed, { mode: 0o600 });
-    return id;
+    const seed = randomBytes(32);
+    await writeWhole(this.keyFile, `${JSON.stringify({ secretKey: seed.toString('hex') } satisfies KeyFile)}\n`);
+    this.log?.('reports: a key made for them');
+    return publicOf(seed).toString('hex');
   }
 
   /**
@@ -132,27 +134,44 @@ export class ReportInbox {
     }
   }
 
+  /** A sealed report kept whole, as keepFrom keeps one as it comes: its id. */
+  keep(sealed: Uint8Array): Promise<string> {
+    return this.keepFrom((async function* () {
+      yield sealed;
+    })(), Infinity);
+  }
+
   /** The reports kept, oldest first. */
   async list(): Promise<ReportKept[]> {
-    const names = await readdir(this.dir).catch((e: unknown) => absent(e, [] as string[]));
+    let names: string[];
+    try {
+      names = await readdir(this.dir);
+    } catch (e) {
+      if (absent(e)) return [];
+      throw e;
+    }
     const out: ReportKept[] = [];
-    for (const n of names.filter((n) => n.endsWith('.sealed')).sort()) {
+    for (const n of names.filter((x) => x.endsWith('.sealed')).sort()) {
       const id = n.slice(0, -'.sealed'.length);
       if (!ID.test(id)) continue;
-      const s = await stat(join(this.dir, n)).catch((e: unknown) => absent(e, null));
+      const s = await stat(join(this.dir, n)).catch((e: unknown) => {
+        if (absent(e)) return null;
+        throw e;
+      });
       if (s) out.push({ id, at: s.mtime.toISOString(), bytes: s.size });
     }
     return out;
   }
 
-  /** A report opened, by its id: null where there is none, or it does not open with this inbox's key. */
-  async open(id: string): Promise<Report | null> {
+  /** A report as it was sealed, by its id: null where there is none. */
+  async sealed(id: string): Promise<Buffer | null> {
     if (!ID.test(id)) return null;
-    const k = await this.kept();
-    if (!k) return null;
-    const sealed = await readBytesIfThere(join(this.dir, `${id}.sealed`));
-    const packed = sealed && openReport(Buffer.from(k.secretKey, 'hex'), sealed);
-    return packed ? unpackReport(packed) : null;
+    try {
+      return await readFile(join(this.dir, `${id}.sealed`));
+    } catch (e) {
+      if (absent(e)) return null;
+      throw e;
+    }
   }
 
   /** A report let go of. */
@@ -179,9 +198,15 @@ export class ReportInbox {
     }
     for (const r of [...old, ...over]) await this.remove(r.id);
     if (old.length + over.length) this.log?.(`reports: ${old.length + over.length} let go of`);
-    const names = await readdir(this.dir).catch((e: unknown) => absent(e, [] as string[]));
+    const names = await readdir(this.dir).catch((e: unknown) => {
+      if (absent(e)) return [] as string[];
+      throw e;
+    });
     for (const n of names.filter((x) => COMING.test(x))) {
-      const s = await stat(join(this.dir, n)).catch((e: unknown) => absent(e, null));
+      const s = await stat(join(this.dir, n)).catch((e: unknown) => {
+        if (absent(e)) return null;
+        throw e;
+      });
       if (s && now - s.mtimeMs > COMING_LEFT_MS) await rm(join(this.dir, n), { force: true });
     }
   }

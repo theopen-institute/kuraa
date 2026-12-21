@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0433, 0138]
 ---
-# 1002 · A device listed once, and told it was removed
+# 1004 · A device listed once, and told it was removed
 
 > Changes [0433](0433-your-devices-and-a-device-removed-comes-back.md) (Settings › You says a device was removed as its
 > workspaces do) and [0138](0138-a-blocked-computer-starts-afresh.md) (a device's earlier copies listed with it).

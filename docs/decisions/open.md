@@ -2168,9 +2168,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
-### [1002](1002-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
+### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
 
-*Later* ([Later](1002-a-device-listed-once-and-told-it-was-removed.md#later)):
+*Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
 
 - Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
 - Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.

@@ -223,7 +223,7 @@ in the workspace already, the same section gives it the place there and then (*A
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
 claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,
 and everyone else stays where they are unless they choose to join. **Claim ownership…**, in Workspace settings, is for
-anyone with a copy, and takes them through it in steps: what a claim is (with who owns the workspace and when their
+anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
 **contests** the owner's, and is shown so); what comes along (everyone's places, offered back as each joins; sealed

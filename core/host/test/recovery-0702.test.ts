@@ -1,14 +1,15 @@
 // Recovery as one procedure (docs/decisions/0702-one-holder-and-devices.md, step 1): the log gathered and judged as
 // one, a recovery key already used refused (H2), the identity moved on to a key made here (M3), logs never compared by
 // length (M4).
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { move, resolve } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
-import { createPerson, identityKeyOf, readRecoveryLine, RECOVERY_UNKNOWN, recoverPerson, recoveryJudged, recoveryLine } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, readPerson, readRecoveryLine, RECOVERY_UNKNOWN, recoverPerson, recoveryJudged, recoveryLine, signingFile, signingKey } from '../src/peers/person.js';
+import { revokedFile, revokedKeys } from '../src/peers/revoked.js';
 import { readRecoveryKeyLine, recoveryKeyLine } from '@kuraa-writer/kernel/recovery-key';
 import { vouchedDevice } from './vouchedDevice.js';
 import { adoptLog, newerLog } from '../src/peers/holder.js';
@@ -125,6 +126,34 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(newerLog(recovered.events, made.events, made.id)).toBeNull();
     const taken = await adoptLog([...recovered.events], b);
     expect(taken?.publicKey.toString('hex')).toBe(recovered.publicKey.toString('hex'));
+  });
+
+  // 1000 A7: a recovery stopped after the identity was replaced kept the old signing key as this device's, never revoked,
+  // and refused the same recovery key again as used. Run again, it goes on from where it stopped.
+  it('goes on, run again with the same recovery key, from where it stopped after the identity was replaced', async () => {
+    const made = await createPerson('Ada', a);
+    const line = (await recoveryLine(a))!;
+    const old = (await signingKey(signingFile(a))).publicKey.toString('hex');
+    // The step after the replace refused once: the backup key's X-Wing half cannot be kept (a folder in its place).
+    const blocked = join(dirname(a), 'backup-xwing.json');
+    rmSync(blocked, { force: true });
+    mkdirSync(join(blocked, 'in-the-way'), { recursive: true });
+    await expect(recoverPerson(line, [], a, [], made.events)).rejects.toThrow();
+    const stopped = (await readPerson(a))!;
+    expect(stopped.events.some((e) => e.t === 'rot')).toBe(true);
+    expect((await signingKey(signingFile(a))).publicKey.toString('hex')).toBe(old);
+    expect((await revokedKeys(revokedFile(a))).map((r) => r.key)).not.toContain(old);
+    rmSync(blocked, { recursive: true });
+    // The same recovery key again: not refused as used, and what was left done.
+    const recovered = await recoverPerson(line, [], a, [], made.events);
+    expect(recovered.events.map((e) => e.sig)).toEqual(stopped.events.map((e) => e.sig));
+    const now = (await signingKey(signingFile(a))).publicKey.toString('hex');
+    expect(now).not.toBe(old);
+    expect(await revokedKeys(revokedFile(a))).toEqual([expect.objectContaining({ key: old, by: recovered.publicKey.toString('hex') })]);
+    expect(await backupXwingHere(recovered.id, backupNamed(recovered.events), a)).not.toBeNull();
+    // Done: a third time, refused as used, as any recovery key used.
+    await expect(recoverPerson(line, [], a, [], made.events)).rejects.toThrow('already used');
+    expect((await signingKey(signingFile(a))).publicKey.toString('hex')).toBe(now);
   });
 
   it('never puts a second rotation at one place on record: a used recovery key that rotated where its use was not heard (H2)', async () => {

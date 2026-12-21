@@ -5,7 +5,7 @@ area: interface
 # 0910 · The first screen loads less: what it does not draw comes when first used
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0946](0946-file-names-in-the-titles-own-script.md) and [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md).
+> Changed by [0946](0946-file-names-in-the-titles-own-script.md), [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) and [0996](0996-codemirror-loaded-with-the-first-code-block.md).
 <!-- /made -->
 
 > Follows [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) (the PDF viewer loaded when a PDF is shown) for
@@ -73,7 +73,9 @@ show at 0.38 s (from 0.54 s). The app's first script is 1.3 MB (from 3.3 MB).
 
 - The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's
   code blocks, built as the document is, and format-pandoc's and annotations' contracts. Loading CodeMirror with the
-  first code block or Source view would need the editor's code blocks drawn once it has come.
+  first code block or Source view would need the editor's code blocks drawn once it has come. *Done in
+  [0996](0996-codemirror-loaded-with-the-first-code-block.md)*: CodeMirror with the first code block; the contracts stay,
+  as the first document needs them.
 - YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half
   carries its own copy of the modules its contract has; and zod (94 kB) is read for the components' routes.
 - any-ascii's tables (0.55 MB) are read at the start for a `slugify` few first screens call. *Done in [0946](0946-file-names-in-the-titles-own-script.md)*: no tables, file names in the title's own script.

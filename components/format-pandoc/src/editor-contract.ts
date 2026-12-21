@@ -25,6 +25,9 @@ export interface PandocPage {
    * type's own after them), drawn into `element` against the open document's header: a format's `headerForm`.
    */
   headerForm(type: DocumentType, element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
-  /** The Source view's look of Pandoc's Markdown (a CodeMirror `Extension`, the page's): a format's `source`. */
+  /**
+   * The Source view's look of Pandoc's Markdown (a CodeMirror `Extension`, the page's, or a promise of one, as it comes
+   * since 0996): a format's `source`.
+   */
   source(): unknown;
 }

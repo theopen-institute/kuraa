@@ -32,7 +32,7 @@ import { replacedWords } from './replacedWords.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
-import { SourceEditor } from './SourceEditor.js';
+import type { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
 import { holdTyping, typeHeld, type HeldKey } from './heldKeys.js';
@@ -47,7 +47,7 @@ import type { FormatMenuItem, WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorContext, FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
 import { makeDocument, placeCursor, typedInto, type PreviewTyped } from './previewTyped.js';
 import { placeholderPlugin } from './placeholder.js';
-import { setFormatLanguages } from './languages.js';
+import { loadCodemirrorSoon, setFormatLanguages } from './codemirrorLater.js';
 import { S } from './strings.js';
 import ErrorBanner from '@kuraa-writer/feature-ui/ErrorBanner.vue';
 import UnderTitle from './UnderTitle.vue';
@@ -796,6 +796,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (cancelled) return;
     view.value = markRaw(pmView);
     performance.mark('kuraa:start:editor');
+    // CodeMirror, not read before the first screen (0996), there by the time a code block is typed.
+    if (!readOnly.value) loadCodemirrorSoon();
     // Features' parts over this editor (0313), each in an element of its own, stopped with the features.
     if (!showSource.value) drawOvers(pmView);
     const withoutOvers = disposeFeatures;
@@ -1469,6 +1471,7 @@ function mayChanged(ro: boolean) {
   readOnly.value = ro;
   const v = view.value;
   if (!v) return;
+  if (!ro) loadCodemirrorSoon();
   if (featureEditors.length) return reopen();
   v.setProps({});
   // Its code blocks are editors of their own, asked nothing by that (0136).
@@ -1477,18 +1480,23 @@ function mayChanged(ro: boolean) {
 }
 
 // The editable Source view, while it is shown. It starts from the file as it is
-// on disk, so blocks nobody has touched show exactly as written.
+// on disk, so blocks nobody has touched show exactly as written. Its code (CodeMirror's) and its format's look, which
+// may come as it is first asked for (0996), are loaded as it is first shown, with the file's text.
 watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   if (!showSource || !v) return;
   const { type } = frame;
   const from = room;
   let cancelled = false;
-  (from ? from.fileText().catch(() => '') : Promise.resolve('')).then((onDisk) => {
+  const look = Promise.resolve(formats.source(type.id)).catch((e: unknown) => {
+    console.error('[kuraa] the Source view’s look could not be loaded', e);
+    return null;
+  });
+  Promise.all([from ? from.fileText().catch(() => '') : Promise.resolve(''), import('./SourceEditor.js'), look]).then(([onDisk, { SourceEditor }, look]) => {
     if (cancelled || !sourceMount.value || v.isDestroyed) return;
     const initial = type.serialize(v.state.doc, onDisk ? type.parse(onDisk) : undefined);
-    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, formats.source(type.id));
+    source = new SourceEditor(sourceMount.value, v, type, initial, !!readOnly.value, shownLanguage, look);
     source.focus();
-  });
+  }, (e: unknown) => console.error('[kuraa] the Source view could not be loaded', e));
   onCleanup(() => {
     cancelled = true;
     source?.destroy();

@@ -1,7 +1,8 @@
 // The client side of the `lines` layout hint: source files edited in ProseMirror,
 // one node per line (see components/format-text). Highlighting runs CodeMirror's
 // parsers over the document text, outside any CodeMirror editor, and shows the
-// result as decorations, so remote cursors and presence work as in prose.
+// result as decorations, so remote cursors and presence work as in prose. CodeMirror's parsers come with CodeMirror, when a
+// lines document is first highlighted (codemirrorLater.ts, 0996): until then, the file is shown unhighlighted.
 import type { DocumentLines } from '@kuraa-writer/format-kit';
 import type { Node as PMNode, NodeType, Schema, Slice } from 'prosemirror-model';
 import { Plugin, PluginKey, type Command, type EditorState, type Transaction } from 'prosemirror-state';
@@ -9,9 +10,8 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import { Mapping, StepMap } from 'prosemirror-transform';
 import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
-import { TreeFragment, type Tree } from '@lezer/common';
-import { highlightTree } from '@lezer/highlight';
-import { highlighter, language as languageNamed, languagePending, loadLanguage } from './languages.js';
+import type { TreeFragment, Tree } from '@lezer/common';
+import { codemirror, loadCodemirror } from './codemirrorLater.js';
 import { historyKeys } from './editing.js';
 
 /** What a type's documents are as lines (0428 §1: `DocumentType.lines`). */
@@ -87,12 +87,13 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
     const { text, textStarts, docStarts } = textOf(doc);
     const size = doc.content.size;
     const language = languageFor(hint, path, doc);
-    const lang = languageNamed(language);
-    if (!lang || text.length > MAX_HIGHLIGHT) return { text, language, fragments: [], decorations: DecorationSet.empty, lines: [], docStarts, size };
+    const cm = codemirror();
+    const lang = cm?.language(language);
+    if (!cm || !lang || text.length > MAX_HIGHLIGHT) return { text, language, fragments: [], decorations: DecorationSet.empty, lines: [], docStarts, size };
     // Earlier parse trees are reusable only for the same language (a #! line may have changed it).
     const same = previous && previous.language === language ? previous : null;
     let fragments = same ? same.fragments : [];
-    if (same && fragments.length) fragments = TreeFragment.applyChanges(fragments, [changedRange(same.text, text)]);
+    if (same && fragments.length) fragments = cm.TreeFragment.applyChanges(fragments, [changedRange(same.text, text)]);
     const tree: Tree = lang.parser.parse(text, fragments);
     // Each line's marks, by where they are in the line; highlightTree reports ranges in order. A mark over
     // several lines (a string, a comment) is each line's part of it.
@@ -100,7 +101,7 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
     const endOf = (l: number) => (l + 1 < count ? textStarts[l + 1]! - 1 : text.length);
     const marks: ([number, number, string][] | undefined)[] = new Array<[number, number, string][] | undefined>(count);
     let line = 0;
-    highlightTree(tree, highlighter, (from, to, classes) => {
+    cm.highlightTree(tree, cm.highlighter, (from, to, classes) => {
       while (line + 1 < count && textStarts[line + 1]! <= from) line++;
       while (line > 0 && textStarts[line]! > from) line--;
       let a = from;
@@ -124,7 +125,7 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
       }
       return out;
     };
-    const made = (decorations: DecorationSet): Highlight => ({ text, language, fragments: TreeFragment.addTree(tree, fragments), decorations, lines, docStarts, size });
+    const made = (decorations: DecorationSet): Highlight => ({ text, language, fragments: cm.TreeFragment.addTree(tree, fragments), decorations, lines, docStarts, size });
     if (!same || same.lines.length === 0) return made(DecorationSet.create(doc, decorate(0, count)));
 
     // The lines that read as they did, from the start and from the end: theirs are kept.
@@ -147,22 +148,23 @@ export function highlightPlugin(hint: Lines, path: string): Plugin<Highlight> {
     key: highlightKey,
     state: {
       init: (_, state) => compute(state.doc, null),
-      // Its language come (below): made again from the start, with it.
+      // Its language come, or CodeMirror's parsers (below): made again from the start, with it.
       apply: (tr, value, _old, state) => (tr.getMeta(highlightKey) === 'loaded' ? compute(state.doc, null) : tr.docChanged ? compute(state.doc, value) : value),
     },
     props: { decorations: (state) => highlightKey.getState(state)?.decorations },
-    // A language not loaded yet (they load as first wanted, 0336): asked for, and the file highlighted once it comes.
-    // Asked again as the language changes (a #! line written).
+    // A language not loaded yet (they load as first wanted, 0336), or CodeMirror not yet (0996): asked for, and the file
+    // highlighted once it comes. Asked again as the language changes (a #! line written).
     view: (view) => {
       let asked: string | undefined;
       let gone = false;
       const ask = () => {
         const name = highlightKey.getState(view.state)?.language;
-        if (name === asked || !languagePending(name)) return;
+        const cm = codemirror();
+        if (!name || name === asked || (cm && !cm.languagePending(name))) return;
         asked = name;
-        void loadLanguage(name).then((l) => {
+        loadCodemirror().then((c) => c.loadLanguage(name)).then((l) => {
           if (l && !gone && highlightKey.getState(view.state)?.language === name) view.dispatch(view.state.tr.setMeta(highlightKey, 'loaded'));
-        });
+        }, () => undefined);
       };
       ask();
       return { update: ask, destroy: () => void (gone = true) };

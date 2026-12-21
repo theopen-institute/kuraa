@@ -5,7 +5,7 @@ import { Schema, type Node as PMNode } from 'prosemirror-model';
 import { EditorState, type Transaction } from 'prosemirror-state';
 import type { DecorationSet } from 'prosemirror-view';
 import { highlightPlugin } from '../src/lines.js';
-import { loadLanguage } from '../src/languages.js';
+import { loadCodemirror } from '../src/codemirrorLater.js';
 
 const schema = new Schema({ nodes: { doc: { content: 'line+' }, line: { content: 'text*', toDOM: () => ['div', 0] }, text: {} } });
 const docOf = (text: string) => schema.node('doc', null, text.split('\n').map((t) => schema.node('line', null, t ? [schema.text(t)] : [])));
@@ -24,9 +24,10 @@ function shown(state: EditorState): string[] {
 const SOURCE = ['import os', '', 'def tide(height, when="noon"):', '    """How high the water is.', '', '    At a time of day."""', '    # metres', '    return height * 2 + len(when)', '', 'class Shore:', '    low = 0.4', "    name = 'north'", ''].join('\n');
 
 describe('highlighting a source file', () => {
-  // Loaded as a page loads it, the first time it is wanted (0336); a file opened before it comes is highlighted once it does.
+  // Loaded as a page loads it, the first time it is wanted (0336), with CodeMirror (0996); a file opened before they come
+  // is highlighted once they do.
   beforeAll(async () => {
-    expect(await loadLanguage('python')).not.toBeNull();
+    expect(await (await loadCodemirror()).loadLanguage('python')).not.toBeNull();
   });
 
   it('marks what it did when made afresh: keywords, strings over several lines, comments', () => {

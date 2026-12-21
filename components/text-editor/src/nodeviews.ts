@@ -5,12 +5,10 @@ import type { NodeLook } from '@kuraa-writer/prosemirror-kit';
 import type { Attrs, Node as PMNode, NodeType, ResolvedPos, Schema } from 'prosemirror-model';
 import { NodeSelection, Selection, TextSelection } from 'prosemirror-state';
 import { GapCursor } from 'prosemirror-gapcursor';
-import { Compartment } from '@codemirror/state';
+import type { Compartment } from '@codemirror/state';
 import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosemirror-view';
-import { EditorView as CMView, keymap as cmKeymap, drawSelection, lineNumbers, type ViewUpdate, type KeyBinding } from '@codemirror/view';
-import { defaultKeymap, indentWithTab } from '@codemirror/commands';
-import { syntaxHighlighting } from '@codemirror/language';
-import { highlightedNames, highlighter, languagePending, languageSupport, loadLanguage } from './languages.js';
+import type { EditorView as CMView, ViewUpdate, KeyBinding } from '@codemirror/view';
+import { codemirror, loadCodemirror, type CodeMirrorKit } from './codemirrorLater.js';
 import { fenceWord, meantKind, withWord } from './fenceCues.js';
 import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkOf, type CodeReader } from './chunks.js';
@@ -87,11 +85,41 @@ export function editableChanged(view: PMView): void {
 }
 
 /**
- * A text block edited in CodeMirror, kept in sync with ProseMirror (and so with
- * the room). A runnable block (a knitr chunk) also has room for run controls in
- * its header and its latest output below, which a component draws (0322); outputs
- * are not part of the document.
+ * A block's code as plain text, until CodeMirror has come (0996): its lines numbered, in CodeMirror's face, spacing and
+ * gutter (styles.css), so that the block keeps its height as CodeMirror takes its place. Each line says where it starts
+ * in the code (`data-from`), for a press on it.
  */
+function plainCode(text: string, wrap: boolean): HTMLElement {
+  const box = document.createElement('div');
+  box.className = wrap ? 'editor-code-plain' : 'editor-code-plain editor-code-plain-nowrap';
+  showPlain(box, text);
+  return box;
+}
+
+function showPlain(box: HTMLElement, text: string): void {
+  const cells: HTMLElement[] = [];
+  let from = 0;
+  text.split('\n').forEach((line, i) => {
+    cells.push(Object.assign(document.createElement('span'), { className: 'editor-code-plain-number', textContent: String(i + 1) }));
+    const cell = Object.assign(document.createElement('span'), { className: 'editor-code-plain-line', textContent: line });
+    cell.dataset.from = String(from);
+    cells.push(cell);
+    from += line.length + 1;
+  });
+  box.replaceChildren(...cells);
+}
+
+/** Where in a block's plain code a press was: the offset in its code, or null off its lines. */
+function plainOffset(box: HTMLElement, e: MouseEvent): number | null {
+  // caretPositionFromPoint where there is one (Firefox, Chromium), else caretRangeFromPoint (Safari before 18.4).
+  const d = document as { caretPositionFromPoint?(x: number, y: number): { offsetNode: Node; offset: number } | null; caretRangeFromPoint?(x: number, y: number): Range | null };
+  const range = d.caretPositionFromPoint ? null : d.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const at = d.caretPositionFromPoint?.(e.clientX, e.clientY) ?? (range ? { offsetNode: range.startContainer, offset: range.startOffset } : null);
+  const line = (at?.offsetNode.nodeType === Node.TEXT_NODE ? at.offsetNode.parentElement : (at?.offsetNode as Element | undefined))?.closest?.('.editor-code-plain-line');
+  if (!at || !line || !box.contains(line)) return null;
+  return Number((line as HTMLElement).dataset.from) + (at.offsetNode.nodeType === Node.TEXT_NODE ? at.offset : 0);
+}
+
 /**
  * The cursor between a code block and the block beyond it (`dir` from it), where that is not somewhere to type at its
  * edge (another code block, a table, a rule): a gap cursor there, where typing or Enter starts a paragraph. Null where
@@ -103,14 +131,27 @@ function beside($pos: ResolvedPos, dir: 1 | -1): GapCursor | null {
   return $pos.parent.contentMatchAt($pos.index()).defaultType?.isTextblock ? new GapCursor($pos) : null;
 }
 
+/**
+ * A text block edited in CodeMirror, kept in sync with ProseMirror (and so with
+ * the room). A runnable block (a knitr chunk) also has room for run controls in
+ * its header and its latest output below, which a component draws (0322); outputs
+ * are not part of the document. Until CodeMirror has come (0996: loaded as the first
+ * block is shown), its code is shown as plain text, which CodeMirror then takes the
+ * place of, with the selection put in it or the press made on it meanwhile.
+ */
 class CodeView implements NodeView {
   dom: HTMLElement;
-  private cm: CMView;
+  /** Its editor, once CodeMirror has come; its plain code until then. */
+  private cm: CMView | null = null;
+  private plain: HTMLElement | null = null;
+  /** Until CodeMirror has come: the selection ProseMirror put in it, or where its code was pressed (or its drawing clicked: 0). */
+  private wanted: { anchor: number; head: number } | null = null;
+  private pressedAt: number | null = null;
   private updating = false;
   /** Whether the code can be typed in: as the document can (0136: it was as the document could when the block was first shown). */
-  private editable = new Compartment();
+  private editable: Compartment | null = null;
   /** Its language, put in once it has loaded (languages load as first wanted: 0336). */
-  private languageSlot = new Compartment();
+  private languageSlot: Compartment | null = null;
   private gone = false;
   private isEditable: boolean;
   private label: HTMLElement | null = null;
@@ -203,26 +244,18 @@ class CodeView implements NodeView {
     header.append(tools);
     this.dom.append(header);
 
-    const languageName = hint.language ?? (hint.languageAttr ? String(node.attrs[hint.languageAttr] ?? '') : undefined);
-    const language = languageSupport(languageName);
-    this.cm = new CMView({
-      doc: node.textContent,
-      extensions: [
-        cmKeymap.of([...this.cmKeymap(), indentWithTab, ...defaultKeymap]),
-        drawSelection(),
-        lineNumbers(),
-        syntaxHighlighting(highlighter),
-        this.languageSlot.of(language ?? []),
-        hint.wrap === false ? [] : CMView.lineWrapping,
-        this.editable.of(CMView.editable.of(this.isEditable)),
-        CMView.updateListener.of((u) => this.forward(u)),
-      ],
-    });
-    this.dom.append(this.cm.dom);
-    if (!language && languagePending(languageName)) {
-      void loadLanguage(languageName).then((l) => {
-        if (l && !this.gone) this.cm.dispatch({ effects: this.languageSlot.reconfigure(l) });
+    const kit = codemirror();
+    if (kit) this.makeEditor(kit);
+    else {
+      const plain = (this.plain = plainCode(node.textContent, hint.wrap !== false));
+      plain.addEventListener('mousedown', (e) => {
+        if (e.button === 0) this.pressedAt = plainOffset(plain, e) ?? this.node.textContent.length;
       });
+      plain.addEventListener('keydown', (e) => this.typedMeanwhile(e));
+      this.dom.append(plain);
+      loadCodemirror().then((k) => {
+        if (!this.gone) this.makeEditor(k);
+      }, (e: unknown) => console.error('[kuraa] CodeMirror could not be loaded', e));
     }
     if (this.cue) {
       // Told again as what runs here, or what is drawn, changes.
@@ -244,6 +277,83 @@ class CodeView implements NodeView {
       this.stopDrawers = this.runner.onDrawer(() => this.drawRun());
       this.drawRun();
     }
+  }
+
+  /** Its editor, made as it is shown where CodeMirror has come, else once it has, in place of its plain code. */
+  private makeEditor(kit: CodeMirrorKit): void {
+    const { EditorView, Compartment } = kit;
+    const languageName = this.hint.language ?? (this.hint.languageAttr ? String(this.node.attrs[this.hint.languageAttr] ?? '') : undefined);
+    const language = kit.languageSupport(languageName);
+    const editable = (this.editable = new Compartment());
+    const languageSlot = (this.languageSlot = new Compartment());
+    const cm = (this.cm = new EditorView({
+      doc: this.node.textContent,
+      extensions: [
+        kit.keymap.of([...this.cmKeymap(), kit.indentWithTab, ...kit.defaultKeymap]),
+        kit.drawSelection(),
+        kit.lineNumbers(),
+        kit.syntaxHighlighting(kit.highlighter),
+        languageSlot.of(language ?? []),
+        this.hint.wrap === false ? [] : EditorView.lineWrapping,
+        editable.of(EditorView.editable.of(this.isEditable)),
+        EditorView.updateListener.of((u) => this.forward(u)),
+      ],
+    }));
+    if (this.plain) this.plain.replaceWith(cm.dom);
+    else this.dom.querySelector(':scope > .editor-code-node-header')!.after(cm.dom);
+    this.plain = null;
+    if (!language && kit.languagePending(languageName)) {
+      void kit.loadLanguage(languageName).then((l) => {
+        if (l && !this.gone) cm.dispatch({ effects: languageSlot.reconfigure(l) });
+      });
+    }
+    // What was asked of it meanwhile: the selection ProseMirror put in it, if it is still there; else a press on it.
+    const wanted = this.wanted;
+    const pressed = this.pressedAt;
+    this.wanted = this.pressedAt = null;
+    const pos = wanted ? this.getPos() : undefined;
+    const { anchor, head, from, to } = this.view.state.selection;
+    if (pos !== undefined && from > pos && to < pos + this.node.nodeSize) this.setSelection(anchor - pos - 1, head - pos - 1);
+    else if (pressed !== null) {
+      cm.focus();
+      cm.dispatch({ selection: { anchor: Math.min(pressed, cm.state.doc.length) } });
+    }
+    // The cue's names are CodeMirror's languages' (0510).
+    this.showCue();
+  }
+
+  /**
+   * A key pressed in its plain code, the selection put in it (a block just made by typing ```): what it types put into
+   * the document as CodeMirror would, the selection after it, so that nothing typed before CodeMirror comes is lost.
+   * Printable keys, Enter and Backspace; any other key waits for CodeMirror.
+   */
+  private typedMeanwhile(e: KeyboardEvent): void {
+    const wanted = this.wanted;
+    const pos = this.getPos();
+    if (!wanted || pos === undefined || !this.view.editable || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
+    const text = e.key === 'Enter' ? '\n' : e.key.length === 1 ? e.key : e.key === 'Backspace' ? '' : null;
+    if (text === null) return;
+    e.preventDefault();
+    let from = pos + 1 + Math.min(wanted.anchor, wanted.head);
+    const to = pos + 1 + Math.max(wanted.anchor, wanted.head);
+    if (e.key === 'Backspace' && from === to) {
+      // An empty block: taken away, as in CodeMirror; at its start, nothing.
+      if (this.node.textContent.length === 0) return void this.remove();
+      if (from === pos + 1) return;
+      from--;
+    }
+    const tr = text ? this.view.state.tr.insertText(text, from, to) : this.view.state.tr.delete(from, to);
+    tr.setSelection(TextSelection.create(tr.doc, from + text.length));
+    this.view.dispatch(tr);
+    // ProseMirror, not focused, does not give the selection back to the block: kept here.
+    const at = from + text.length - pos - 1;
+    this.wanted = { anchor: at, head: at };
+  }
+
+  /** Its code focused, for it to be changed: once CodeMirror has come, if it has not. */
+  private focusCode(): void {
+    if (this.cm) this.cm.focus();
+    else this.pressedAt ??= 0;
   }
 
   // --- Drawn (0196, step 12) ------------------------------------------------
@@ -274,7 +384,7 @@ class CodeView implements NodeView {
         return;
       }
       this.dom.classList.add('editor-editing');
-      this.cm.focus();
+      this.focusCode();
     });
     this.drawing.addEventListener('click', (e) => {
       if (this.visual || this.visualOpening || !opensEditor() || (e.target as Element | null)?.closest?.('button')) return;
@@ -286,7 +396,7 @@ class CodeView implements NodeView {
       if (this.visual) {
         this.closeVisual();
         this.dom.classList.add('editor-editing');
-        this.cm.focus();
+        this.focusCode();
       } else void this.openVisual();
     }, 'editor-code-switch');
     this.switchBtn.dataset.testid = 'code-switch';
@@ -692,7 +802,8 @@ class CodeView implements NodeView {
   private runLine(): boolean {
     const c = this.chunk();
     if (!c || !this.drawnBy || !this.runner?.canRun(c.engine) || this.runner.unavailable()) return false;
-    const { state } = this.cm;
+    const cm = this.cm!;
+    const { state } = cm;
     const { main } = state.selection;
     if (!main.empty) {
       this.attempt(this.runner.run(c, state.sliceDoc(main.from, main.to)));
@@ -700,7 +811,7 @@ class CodeView implements NodeView {
     }
     const line = state.doc.lineAt(main.head);
     if (line.text.trim()) this.attempt(this.runner.run(c, line.text));
-    if (line.number < state.doc.lines) this.cm.dispatch({ selection: { anchor: state.doc.line(line.number + 1).from }, scrollIntoView: true });
+    if (line.number < state.doc.lines) cm.dispatch({ selection: { anchor: state.doc.line(line.number + 1).from }, scrollIntoView: true });
     return true;
   }
 
@@ -724,7 +835,7 @@ class CodeView implements NodeView {
   private copyButton(): HTMLButtonElement {
     let reset: ReturnType<typeof setTimeout> | null = null;
     const b = this.button(S.common.copy, S.code.copyTitle, () => {
-      const text = this.cm.state.doc.toString();
+      const text = this.node.textContent;
       navigator.clipboard.writeText(text).then(
         () => {
           b.textContent = S.common.copied;
@@ -732,8 +843,8 @@ class CodeView implements NodeView {
           reset = setTimeout(() => (b.textContent = S.common.copy), 1500);
         },
         () => {
-          this.cm.focus();
-          this.cm.dispatch({ selection: { anchor: 0, head: text.length } });
+          this.cm?.focus();
+          this.cm?.dispatch({ selection: { anchor: 0, head: text.length } });
         },
       );
     }, 'copy');
@@ -774,7 +885,8 @@ class CodeView implements NodeView {
     this.showSwitch();
     if (this.input) this.input.readOnly = !now;
     this.showCue();
-    this.cm.dispatch({ effects: this.editable.reconfigure(CMView.editable.of(now)) });
+    const kit = codemirror();
+    if (this.cm && this.editable && kit) this.cm.dispatch({ effects: this.editable.reconfigure(kit.EditorView.editable.of(now)) });
   }
 
   // --- Its kind (0510) ------------------------------------------------------
@@ -806,7 +918,10 @@ class CodeView implements NodeView {
       return { note: S.code.shownNotRun, title: S.code.shownNotRunTitle(word.toUpperCase(), fence), action: S.code.makeChunk, actionTitle: S.code.makeChunkTitle(fence), run: () => this.makeChunk(chunk) };
     }
     if (this.ctx.blocks?.claims(info)) return null;
-    const meant = meantKind(word, this.ctx.blocks?.languages?.() ?? [], highlightedNames());
+    // Until CodeMirror has come, no languages' names to look among: none shown (made again once it has).
+    const names = codemirror()?.highlightedNames();
+    if (!names) return null;
+    const meant = meantKind(word, this.ctx.blocks?.languages?.() ?? [], names);
     if (!meant) return null;
     return { note: null, title: '', action: S.code.meant(meant), actionTitle: S.code.meantTitle(word, meant), run: () => this.setAttr(this.hint.languageAttr!, withWord(info, meant)) };
   }
@@ -830,7 +945,7 @@ class CodeView implements NodeView {
   }
 
   private forward(update: ViewUpdate) {
-    if (this.updating || !this.cm.hasFocus) return;
+    if (this.updating || !this.cm?.hasFocus) return;
     const pos = this.getPos();
     if (pos === undefined) return;
     let offset = pos + 1;
@@ -860,12 +975,12 @@ class CodeView implements NodeView {
       { key: CODE_RUN_KEYS.line, run: () => (this.drawnBy && this.runnable() ? this.runLine() : this.exitBelow()) },
       { key: CODE_RUN_KEYS.chunk, run: () => this.runChunk() },
       // Backspace in a block with nothing in it takes the block away, as in a word processor's empty list item.
-      { key: 'Backspace', run: () => this.cm.state.doc.length === 0 && this.remove() },
+      { key: 'Backspace', run: () => this.cm!.state.doc.length === 0 && this.remove() },
       {
         // The markdown cue: a closing fence on the last line, then Enter, ends the block.
         key: 'Enter',
         run: () => {
-          const { state } = this.cm;
+          const { state } = this.cm!;
           const { main } = state.selection;
           const line = state.doc.lineAt(main.head);
           if (!main.empty || line.number !== state.doc.lines || !/^\s*(`{3,}|~{3,})\s*$/.test(line.text)) return false;
@@ -893,7 +1008,7 @@ class CodeView implements NodeView {
   }
 
   private escape(unit: 'line' | 'char', dir: 1 | -1): boolean {
-    const { state } = this.cm;
+    const { state } = this.cm!;
     const { main } = state.selection;
     if (!main.empty) return false;
     if (unit === 'line') {
@@ -938,6 +1053,15 @@ class CodeView implements NodeView {
   }
 
   setSelection(anchor: number, head: number) {
+    if (!this.cm) {
+      // Its plain code focused meanwhile, so that what is typed comes to it (typedMeanwhile), not to the page.
+      this.wanted = { anchor, head };
+      if (this.plain && this.view.editable && document.activeElement !== this.plain) {
+        this.plain.tabIndex = -1;
+        this.plain.focus({ preventScroll: true });
+      }
+      return;
+    }
     this.cm.focus();
     this.updating = true;
     this.cm.dispatch({ selection: { anchor, head } });
@@ -964,6 +1088,10 @@ class CodeView implements NodeView {
     }
     if (this.updating) return true;
     const next = node.textContent;
+    if (!this.cm) {
+      if (this.plain && prev.textContent !== next) showPlain(this.plain, next);
+      return true;
+    }
     const cur = this.cm.state.doc.toString();
     if (next !== cur) {
       let start = 0;
@@ -1002,7 +1130,7 @@ class CodeView implements NodeView {
     }
     this.drawing = null;
     codeViews.get(this.view)?.delete(this);
-    this.cm.destroy();
+    this.cm?.destroy();
   }
 }
 

@@ -6,11 +6,13 @@
 // The languages are CodeMirror's own list (@codemirror/language-data: some 140, each
 // loaded as it is first wanted, 0336), and those the formats give (their page halves' `languages`, 0428 §1:
 // BibTeX, format-text's). One not loaded yet is null from languageSupport, and loaded by
-// loadLanguage: what highlights with it asks for it, and highlights again once it comes.
+// loadLanguage: what highlights with it asks for it, and highlights again once it comes. Loaded itself with CodeMirror,
+// when first wanted (codemirror.ts, 0996); the formats' languages are set where it is not (codemirrorLater.ts).
 import { LanguageDescription, LanguageSupport, StreamLanguage, type Language, type StreamParser } from '@codemirror/language';
 import { languages as KNOWN } from '@codemirror/language-data';
 import { tags as t, tagHighlighter } from '@lezer/highlight';
 import type { HighlightLanguage } from '@kuraa-writer/format-kit';
+import { formatLanguages } from './codemirrorLater.js';
 
 export const highlighter = tagHighlighter([
   { tag: [t.comment, t.lineComment, t.blockComment, t.docComment], class: 'editor-tok-comment' },
@@ -52,14 +54,12 @@ const given = new Map<string, () => LanguageSupport>();
 /** Their other names, each to its name. */
 const givenAliases = new Map<string, string>();
 
-/** The languages last set, as given: set again only when they are others. */
+/** The languages last read, as given: read again only when they are others. */
 let lastGiven: { readonly [name: string]: HighlightLanguage } | null = null;
 
-/**
- * The formats' languages, as the page has them now (`kuraa.formats`' `languages`: their page halves', whether or not
- * their editing is on), set by the editor as it opens a document and as they change.
- */
-export function setFormatLanguages(languages: { readonly [name: string]: HighlightLanguage }): void {
+/** The formats' languages (`kuraa.formats`' `languages`), as the editor last set them (codemirrorLater.ts), taken in. */
+function readFormatLanguages(): void {
+  const languages = formatLanguages();
   if (languages === lastGiven) return;
   lastGiven = languages;
   for (const n of given.keys()) loaded.delete(n);
@@ -76,6 +76,7 @@ export function setFormatLanguages(languages: { readonly [name: string]: Highlig
 
 /** A name as written (a type's language, a code block's info string: `r`, `{r setup}`, `.python`) as it is looked up. */
 function nameOf(name: string | undefined): string {
+  readFormatLanguages();
   const n = (name ?? '').toLowerCase().replace(/^[{.\s]+/, '').split(/[\s,}]/)[0] ?? '';
   return ALIASES[n] ?? givenAliases.get(n) ?? n;
 }
@@ -121,6 +122,7 @@ export function languagePending(name: string | undefined): boolean {
  * module's, and the formats' languages and theirs, in lower case.
  */
 export function highlightedNames(): string[] {
+  readFormatLanguages();
   const out = new Set<string>();
   for (const d of KNOWN) for (const n of [d.name, ...d.alias]) out.add(n.toLowerCase());
   for (const n of [...Object.keys(ALIASES), ...given.keys(), ...givenAliases.keys()]) out.add(n);

@@ -6,15 +6,17 @@
 // outside edit the host kept beside the file (decision 0037) is shown the same
 // way, to read, compare with now, or take. Drawn by the editor's document tab in the document's place (`version`,
 // 0423 §5, step 4), given what the shell fetched and does with it.
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue';
 import { KURAA_BLOCKS, KURAA_FORMATS, type DocumentVersionFrame, type PageContext } from '@kuraa-writer/page-kit';
 import type { EditorContext } from '@kuraa-writer/prosemirror-kit';
 import { blocksFrom, compareTexts, type Comparison } from './compare.js';
 import { questionsOf } from './editing.js';
 import { pastFeatures } from './pastFeatures.js';
 import { S } from './strings.js';
-import ReadOnlyCode from './ReadOnlyCode.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
+
+/** Its source, in CodeMirror: loaded as it is first shown (0996). */
+const ReadOnlyCode = defineAsyncComponent(() => import('./ReadOnlyCode.vue'));
 
 const props = defineProps<{
   /** Its part's context (0423 step 4): its format's editor module and page half, the blocks, what components show on it. */

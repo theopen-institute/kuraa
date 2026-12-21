@@ -32,6 +32,7 @@ import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
 import { unreached } from './pair-diagnosis.js';
+import { JoinReport, keepFailedJoin } from './joinReport.js';
 
 /** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
 export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
@@ -175,7 +176,13 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key], tcp: l.hints?.tcp ?? [] };
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  // Each way it tries and how each ends (0996), said in the log as the join ends, where it failed or fell back.
+  const report = new JoinReport();
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, report, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.dialThisComputer ? { dialThisComputer: true } : {}), ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}), ...(o.pastVersions ? { pastVersions: o.pastVersions } : {}) });
+  // Joined by a way it fell back on (a try failed first, or in over a server's TCP address): its report in the log.
+  const reportFellBack = () => {
+    if (report.fellBack()) log(report.lines(`joined, let in by ${welcomes.first?.from ?? 'a device'}`, node.joinSeen().here).join('\n'));
+  };
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -222,7 +229,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       clearTimeout(refusal);
       reject(e);
     });
-    node.events.refused = (_link, reason) => {
+    node.events.refused = (link, reason) => {
+      report.saw(`${link.remote ?? `${link.key.slice(0, 8)}…`} turned it away: ${reason}`);
       if (done || refusal) return;
       // Not a refusal of the link (0711): a device of someone who may invite people may still come, so wait on.
       if (reason.includes(NOT_MINE_TO_LET_IN)) {
@@ -244,6 +252,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     };
     // Out even with its join (0099): said at once, as why.
     node.events.out = (why) => {
+      report.saw(`out: ${why}`);
       if (done) return;
       done = true;
       clearTimeout(timer);
@@ -253,6 +262,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     node.events.welcome = (from, m, fromServer) => {
       if (welcomedBy.has(from.key) || !from.remote) return;
       welcomedBy.add(from.key);
+      report.letIn(m.name, from.way);
       const first = !done;
       if (first) {
         done = true;
@@ -283,6 +293,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     // Going on in a copy already here (0688): let in; what it lacks comes as its host syncs.
     if (o.inPlace) {
       await node.identity.setJoinedLink(link);
+      reportFellBack();
       log(`joined: ${dir} goes on in the workspace founded again, let in by ${welcomes.first!.from}`);
       return { dir, branch: welcomes.first!.branch, inviter: welcomes.first!.remote };
     }
@@ -378,10 +389,19 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       log(`joined: ${dir} on ${branch}, let in by ${from}`);
     }
     await node.identity.setJoinedLink(link);
+    reportFellBack();
     kept = !!o.keep;
     // Its first copy made: each fetch after, the usual most (0121), not a first copy's (a server's: 64 GiB).
     if (kept) node.setMaxFetchBytes(2 * 1024 ** 3);
     return { dir, branch, inviter: remote, ...(kept ? { node } : {}) };
+  } catch (e) {
+    // Failed (not stopped by Kuraa closing): its report in the log, and kept for a report of what went wrong (0936).
+    if ((e as Error).message !== STOPPED) {
+      const said = report.lines(`failed: ${(e as Error).message.split('\n')[0]}`, node.joinSeen().here).join('\n');
+      log(said);
+      keepFailedJoin(said);
+    }
+    throw e;
   } finally {
     clearInterval(watch);
     letGo();

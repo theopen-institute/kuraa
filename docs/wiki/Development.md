@@ -174,6 +174,10 @@ few minutes), as the machine they are kept in goes with it, unless it was kept (
 from the field as a scenario of its own (`dev/netsim/scenarios.ts`), as tests are run. On GitHub, the *CI: Network sim* workflow
 runs every scenario on each release candidate, nightly on `main` where it has moved, and by hand (**Run workflow**, with
 the scenarios and how many times); its report is the run's summary, its logs the run's artifact. No release waits for it.
+A join that failed in the field, or got in only by a way it fell back on, says in its device's log what it tried, as a
+block beginning `join report:`, each way with when it began and how it ended
+([0996](../decisions/0996-a-joins-wait-and-its-report.md)); a report sent from that device carries the failed ones. Read
+it for the scenario to run, or to add.
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).

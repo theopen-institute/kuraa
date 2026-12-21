@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 changes: [0921]
 ---
@@ -30,6 +30,27 @@ offline waited as long. *Built*, with a test of a device closed on a network whe
 ## Steps
 
 1. The swarm's server closed beside its topics. *Built.*
-2. A join report: each way a join tried to reach a device of the workspace, when, and how each ended, said in the log
-   as one block when a join fails or gets in only by a way it fell back on, and kept for a report of what went wrong
-   (0936).
+2. A join report, below. *Built.*
+
+## A join report
+
+A joining device keeps, for the one join, each way it tried to reach a device of the workspace: through the DHT (with
+the relay Hyperswarm gave it to fall back on, where it had one), on the local network, and to a server's TCP address
+(the link's, or one it was told; one it would not dial is said with why). Each with when it began, from the join's
+start, and how it ended: connected (through the DHT, at what address), or failed and why (HyperDHT's reason in plain
+words, as Details says it, or TCP's: refused, timed out), or still trying as the join ended. Between them, what the
+devices reached did: connected, and by what way; turned it away, and why; let it in.
+
+It is written in the log as one block, `join report: …`, its first line how the join ended and after how long, its
+last how this computer stands on the network (as Details says it), when the join:
+
+- **failed**, but for Kuraa closing: kept too, the last five in the process, and put in a report of what went wrong
+  (0936) as its `joins`, which `kuraa server reports <id>` writes out under *Joins that failed*. A server on an older
+  release drops the field; the log, which the report carries, still has each;
+- **got in by a way it fell back on**: a try failed before it got in, or it got in over TCP, a server's address being
+  where a network that does not reach the DHT goes.
+
+A join in by the first way it tried says nothing more than it did. Nothing is shown in the app: the sentence a failed
+join gives the person, and its Details, are as 0921 made them. The aim is a failure in the field saying which of the
+sim's scenarios it is, or which to add. *Built*: joinReport.ts, with a test of the trace (join-report.test.ts) and one
+of a join that fails (peers-invites.test.ts).

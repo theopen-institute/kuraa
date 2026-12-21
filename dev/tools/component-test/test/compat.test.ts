@@ -247,6 +247,26 @@ describe('the manifest a component’s author writes (1000 K10)', () => {
   });
 });
 
+describe('a component’s own point (1000, Not decided 4)', () => {
+  const old = () => snapshot('old');
+  /** The small kit, and a component's contract with its points, unpublished. */
+  const withOwn = (points: KitsRecord[string]['points']) => ({ kits: { ...record().kits, annotations: { points, served: {} } }, packages: { ...record().packages, annotations: { version: '0.5.0', private: true } } });
+
+  it('refuses a new major, published or not: what breaks it is a new point', () => {
+    const was = snapshot('own-old', undefined, withOwn({ 'annotations.kinds': '1.1' }));
+    expect(compare(was, snapshot('own-major', undefined, withOwn({ 'annotations.kinds': '2.0' })))).toEqual({
+      refused: [expect.objectContaining({ kit: 'annotations', what: 'annotations: annotations.kinds 1.1 to 2.0', why: expect.stringContaining("a component's point never takes a new major") })],
+      told: [],
+    });
+    // A minor, or a new point beside the old: no break.
+    expect(compare(was, snapshot('own-minor', undefined, withOwn({ 'annotations.kinds': '1.2', 'annotations.kinds2': '1.0' })))).toEqual({ refused: [], told: [] });
+    // The old one dropped is its owner's choice: told as any point no longer served, while unpublished.
+    expect(compare(was, snapshot('own-dropped', undefined, withOwn({ 'annotations.kinds2': '1.0' }))).refused).toEqual([]);
+    // A kit's point takes a major, its old one served through its translation.
+    expect(compare(old(), snapshot('kit-major', undefined, record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }))).refused).toEqual([]);
+  });
+});
+
 describe('the committed declarations', () => {
   it('say each kit’s points as its table has them', () => {
     const kits = JSON.parse(readFileSync(join(ROOT, DECLARATIONS, 'kits.json'), 'utf8')) as KitsRecord;

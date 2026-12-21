@@ -136,6 +136,14 @@ this Kuraa does not serve (one newer than it has, a core service's or another co
 there; a newer minor of a major it serves is given, its newer members looked for (`@since`).
 Settings › Components says under each contribution point what adds to it.
 
+**A component's own point never takes a new major.** A kit's point does, its old major served on through a translation
+(below); a component's has one version served and no translation, so a new major would turn off every component naming
+the one before. A minor adds (each member it adds marked `@since`); what would break it is a new point (`acme.things2`,
+offered beside `acme.things`), the old one served while you care to, and dropped when you choose
+([1000](../decisions/1000-what-the-review-of-21-december-found.md)). `kuraa-component check` refuses a point of your
+`provides` at a major above the version published (`--published <folder>`, that version's package; one of Kuraa's own
+as `pnpm compat` knows it), and `pnpm compat` refuses it of Kuraa's own.
+
 ### Kuraa's components' contracts
 
 Of Kuraa's own components, these publish their `/contract`, which a component may import as it imports a kit: its
@@ -888,5 +896,6 @@ kit's table (`POINTS`) says, which `check` would ask a component to name where n
 minor with the member.
 
 A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
-its translation. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+its translation. A component's own point taking a new major is refused whether its package is published or not: a new
+point instead. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

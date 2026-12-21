@@ -40,6 +40,10 @@
 // editor's, its contract's `POINTS`). The kernel is not among them: it is published in none of them but built into each
 // (its types into each one's declarations, compared there), and a component built carries its own copy.
 //
+// A component's own point (a component's `/contract`, the editor's), unlike a kit's, never takes a new major, published or
+// not (1000): it has one version served and no translation; what breaks it is a new point, the old one served while its
+// owner cares to.
+//
 // And the manifest a component's author writes (1000 K10): its JSON Schema, the authors' (`pnpm schemas`), kept beside
 // the declarations, still takes every manifest the last release's took (manifestNarrowed): no name `may` took gone, no
 // field gone, required or narrowed; a break told or refused as feature-kit's, what every component is written against.
@@ -489,6 +493,13 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
   // Every point offered, newest or older, still served: a component naming it still runs.
   for (const [kit, record] of Object.entries(oldKits)) {
     for (const [point, version] of [...Object.entries(record.points), ...Object.entries(record.served).flatMap(([p, vs]) => vs.map((v): [string, string] => [p, v]))]) {
+      // A component's own point (not a kit's) never takes a new major, published or not (1000, Not decided 4): it has
+      // one version served and no translation, so a major turns off every component naming the one before.
+      const now = newKits[kit]?.points[point];
+      if (!(POINT_KITS as readonly string[]).includes(kit) && now && versionParts(now).major > versionParts(version as PointVersion).major) {
+        out.refused.push({ kit, what: `${kit}: ${point} ${version} to ${now}`, why: `a component's point never takes a new major, as every component naming ${point} ${versionParts(version as PointVersion).major}.x would be turned off: what breaks it is a new point, the old one served while its owner cares to (1000)` });
+        continue;
+      }
       if (!servedIn(newKits, point, version)) add({ kit, what: `${kit}: ${point} ${version}`, why: `a component naming ${point} ${version} would be refused: no kit offers or serves it now (a point's major is served on, through its translation: SERVED)` });
     }
   }

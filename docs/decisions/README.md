@@ -354,7 +354,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0375](0375-a-sets-fields-under-the-title.md) | A set's fields under each document's title | done; changed by [0553](0553-fields-under-the-title-in-the-documents-face.md) |
 | [0378](0378-a-new-document-where-you-are.md) | A new document where you are | done |
 | [0379](0379-folds-follow-you.md) | The folders you closed follow you | done; changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
-| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
+| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0909](0909-the-workspaces-in-the-go-menu.md) |
 | [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
@@ -451,7 +451,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
-| [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
+| [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done; changed by [1002](1002-a-testers-reports-of-21-december.md) |
 | [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
 | [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done; changed by [0946](0946-file-names-in-the-titles-own-script.md), [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md), [0997](0997-codemirror-loaded-with-the-first-code-block.md) |
 | [0930](0930-fewer-words-everywhere.md) | Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error | done |
@@ -463,7 +463,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
-| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, a new identity called Someone New | done |
+| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done |
 
 ## Rendering, export and publishing
 
@@ -829,7 +829,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
-| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md) |
+| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done; changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md), [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 | [0869](0869-a-claim-leaves-once-it-is-held.md) | A claim leaves once its notice is held | done |
@@ -931,7 +931,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0698](0698-workspaces-a-server-gives.md) | Workspaces a server gives the people whose identities it keeps | done |
 | [0699](0699-what-a-server-sets-for-its-people.md) | What a server sets for the people whose identities it keeps | done; changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md), [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0710](0710-work-on-your-server-runs-to-its-end.md) | Work on your server runs to its end | done |
-| [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done |
+| [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done; changed by [1002](1002-a-testers-reports-of-21-december.md) |
 | [0726](0726-workspaces-opened-in-turn.md) | Workspaces opened in turn, the one asked for first | withdrawn |
 | [0742](0742-disk-use-in-settings-host.md) | Disk use in Settings › Host | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
 | [0762](0762-the-command-is-kuraa.md) | The command is kuraa | done |

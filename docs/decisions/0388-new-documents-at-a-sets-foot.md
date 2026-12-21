@@ -6,7 +6,7 @@ changes: [0142, 0278]
 # 0388 · New documents stay at a set's foot
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0681](0681-a-sets-new-document-box-at-the-top.md) and [0902](0902-a-testers-fifth-round-third-quick-batch.md).
+> Changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) and [1002](1002-a-testers-reports-of-21-december.md).
 <!-- /made -->
 
 > Changes [0142](0142-document-sets.md) (a new document added at the foot, then shown in the list's order) and

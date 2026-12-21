@@ -5,6 +5,10 @@ changes: [0026, 0274, 0388, 0532, 0558, 0813]
 ---
 # 0902 · A tester's fifth round: the third quick batch
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1002](1002-a-testers-reports-of-21-december.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-18), from the round's reports left after 0890 to 0900; built.** Eight
 reports with a clear cause or a small remedy. One more, *"Why is that off-centered"* (a caret beside a line's first
 letter), is not settled: the picture alone does not say what was off-centre, and the tester is asked.

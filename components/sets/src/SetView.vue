@@ -499,6 +499,9 @@ async function openMenu() {
     // One standing for the set's choice here leaves it as it is (the workspace's, for wider windows too).
     run: () => c.as !== shownAs && change({ list: { open: c.as } }),
   }));
+  // And whether one added by Return opens there at once (1002), else stays for the next with Return again to open it.
+  const openAdded = s.list.openAdded === true;
+  items.push({ label: S.openAdded, checked: openAdded, divided: true, testid: 'set-open-added', run: () => change({ list: { openAdded: !openAdded } }) });
   choosingOpen.value = true;
   await ctx.window.menu(button, items);
   choosingOpen.value = false;
@@ -720,13 +723,19 @@ function openJustAdded(e: KeyboardEvent) {
   justAdded = null;
   openAs(path, openIn(e));
 }
+/** The toolbar's New document (1002): to the field at the top of the list, seen. */
+function toNewField() {
+  newField.value?.focus();
+  newField.value?.scrollIntoView({ block: 'nearest' });
+}
 function addItem(byReturn = false) {
   const title = newTitle.value.trim().replace(/\s+/g, ' ');
   if (!title) return;
   const a = { key: ++addingKey, title };
   adding.value = [...adding.value, a];
   newTitle.value = '';
-  justAdded = byReturn ? { key: a.key } : null;
+  // Opened once made, where the set says so (1002); else Return again opens it (0902).
+  justAdded = byReturn ? { key: a.key, ...(set.value?.list.openAdded ? { how: 'here' as const } : {}) } : null;
   // The field where it is seen still, the row being added under it.
   void nextTick(() => {
     if (document.activeElement === newField.value) newField.value?.scrollIntoView({ block: 'nearest' });
@@ -972,6 +981,8 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(choiceLabel(openChoiceOf(openRoom, set.list.open))) }}</button>
+        <!-- Where a new one is made (1002): the field at the top of the list, from where the eye looks for it. -->
+        <button type="button" class="sets-new-button" data-testid="set-new-button" @click="toNewField"><span aria-hidden="true">＋ </span>{{ S.newItemButton }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />

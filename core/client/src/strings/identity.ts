@@ -427,7 +427,8 @@ export const identityStrings = {
     workspacesAbout: (name: string) => `Tick the workspaces to add ${name} to. It can read everything in them.`,
     workspacesLoading: 'Loading…',
     workspacesNone: 'No workspaces on this device.',
-    workspaceHolds: 'Has it',
+    /** Those it holds already, in a line above the boxes (1002): not boxes ticked and greyed, each saying Has it. */
+    workspacesHeld: (names: string[]) => `On it already: ${list(names)}.`,
     workspaceAdded: 'Added. It joins once reached',
     workspaceClosed: 'Not open on this device',
     workspaceNotOwner: (owner?: string) => (owner ? `Only its owner, ${owner}, can add a server` : 'Only its owner can add a server'),

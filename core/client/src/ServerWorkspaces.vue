@@ -2,7 +2,8 @@
 // A server's workspaces (decision 0718), in its own view in Settings › You › Your servers: each of this device's
 // workspaces with a box, to add the server to several at once.
 //
-// - Ticked and greyed: it holds it already (taken out under Workspace settings › People, as before).
+// - Those it holds already: named in a line above the boxes (1002), not boxes (taken out under Workspace settings ›
+//   People, as before).
 // - Greyed, saying why: you may not add a server to it (only its owner does, 0099), or it is not open here.
 // - Add to N workspaces hands it each ticked in turn, as Add a server… does one; one refused stops none, and says why.
 //   One handed it stays ticked, saying so, until it has joined (it joins once it has the link).
@@ -26,10 +27,12 @@ const added = ref<Set<string>>(new Set());
 const error = ref<unknown>(null);
 
 const open = (w: ServerWorkspace) => w.may && !added.value.has(w.id);
+/** Those it holds already, named in a line; the rest with their boxes. */
+const held = computed(() => (list.value ?? []).filter((w) => w.holds));
+const rows = computed(() => (list.value ?? []).filter((w) => !w.holds));
 const toAdd = computed(() => (list.value ?? []).filter((w) => open(w) && ticked.value.has(w.id)));
 
 function why(w: ServerWorkspace): string {
-  if (w.holds) return T.workspaceHolds;
   if (added.value.has(w.id)) return T.workspaceAdded;
   if (w.why === 'closed') return T.workspaceClosed;
   if (w.why === 'owner') return T.workspaceNotOwner(w.owner);
@@ -81,15 +84,16 @@ onMounted(load);
 
 <template>
   <section class="server-workspaces" :data-testid="`server-workspaces:${server.key}`">
-    <p class="muted">{{ T.workspacesAbout(server.name) }}</p>
+    <p v-if="held.length" class="server-workspaces-held" data-testid="server-workspaces-held"><span class="server-workspaces-held-mark" aria-hidden="true">✓</span> {{ T.workspacesHeld(held.map((w) => w.name)) }}</p>
+    <p v-if="!list || rows.length" class="muted">{{ T.workspacesAbout(server.name) }}</p>
     <p v-if="!list && !error" class="muted">{{ T.workspacesLoading }}</p>
     <p v-else-if="list && !list.length" class="muted">{{ T.workspacesNone }}</p>
-    <ul v-if="list?.length">
-      <li v-for="w in list" :key="w.id" :class="{ off: !open(w) }">
+    <ul v-if="rows.length">
+      <li v-for="w in rows" :key="w.id" :class="{ off: !open(w) }">
         <label class="check">
           <input
             type="checkbox"
-            :checked="w.holds || added.has(w.id) || ticked.has(w.id)"
+            :checked="added.has(w.id) || ticked.has(w.id)"
             :disabled="!open(w) || busy"
             :data-testid="`server-workspace:${w.name}`"
             @change="tick(w, ($event.target as HTMLInputElement).checked)"
@@ -104,7 +108,7 @@ onMounted(load);
     </div>
     <p v-if="said" class="muted" role="status" data-testid="server-workspaces-said">{{ said }}</p>
     <p v-for="f in failed" :key="f" class="menu-facts warn" data-testid="server-workspaces-failed">{{ f }}</p>
-    <p v-if="list?.some((w) => w.holds)" class="muted">{{ T.workspacesTakeOut }}</p>
+    <p v-if="held.length" class="muted">{{ T.workspacesTakeOut }}</p>
     <ErrorBanner v-if="error" :error="error" inline />
   </section>
 </template>

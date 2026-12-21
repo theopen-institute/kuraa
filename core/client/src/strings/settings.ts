@@ -66,8 +66,9 @@ export const settingsStrings = {
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
      * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0828).
      */
-    haveRecoveryKey: 'I have my recovery key',
-    haveRecoveryKeyAbout: 'No other device at hand, but you saved your recovery key.',
+    /** Not one of the ways in (1002): a line of its own below them, for when every device is lost. */
+    lostEveryDevice: 'Lost every device?',
+    haveRecoveryKey: 'Use your recovery key…',
     recoverQuestion: 'Recover with your recovery key',
     recoverHow: 'Kuraa finds your servers with it and copies your workspaces back.',
     recoverAddressLabel: 'Where to look (optional)',

@@ -5,6 +5,7 @@
 // feature is turned off here (0201): every one the host has is on.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { HubApi, HubSettings, SettingsView } from './api.js';
+import type { ComponentOptionsView, ComponentOptionValue } from './hubDevice.js';
 import { S } from './strings.js';
 
 /** The flag that sets each setting, said where a flag overrides it. */
@@ -48,6 +49,22 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     loadError.value = e;
   });
 
+  /**
+   * The device's components' options (1000 M1: an engine's images), drawn on each one's page in Settings › Components:
+   * its owner's, as the rest here, but kept at once as each is changed (0947), not as the window closes.
+   */
+  const options = shallowRef<ComponentOptionsView | null>(null);
+  if (canChange) hub.thisDevice.componentOptions().then((v) => (options.value = v), () => undefined);
+  /** An option set, or (null) unset: why it was refused, or null. */
+  async function setOption(id: string, name: string, value: ComponentOptionValue | null): Promise<string | null> {
+    try {
+      options.value = await hub.thisDevice.setComponentOptions(id, { [name]: value });
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
+
   const changed = computed(() => !!view.value && JSON.stringify(f) !== loaded);
   /** Loaded, and its owner's to change here. */
   const editable = computed(() => canChange && !!view.value);
@@ -89,7 +106,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     }
   }
 
-  return { view, loadError, error, busy, f, changed, editable, flagged, save };
+  return { view, loadError, error, busy, f, changed, editable, flagged, save, options, setOption };
 }
 
 export type HostSettingsForm = ReturnType<typeof useHostSettings>;

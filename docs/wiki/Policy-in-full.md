@@ -94,7 +94,9 @@ person used, the operations allowed (`judged`), that counted (`counted`) and tha
 passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits,
-[0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)).
+[0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
+commits held on a device has in its past waits there, up to an hour, while some of them have not come,
+[1000](../decisions/1000-what-the-review-of-21-december-found.md), A1).
 
 There is no step for keeping an admin: the owner cannot be made a member, taken out or leave, so the
 workspace always has one ([0070](../decisions/0070-an-owner.md)).

@@ -52,7 +52,7 @@ copy.
   refusal is written into the merge, which the other devices take as that device's own allowed change: a removed
   person's earlier, rightful edits undone at the tip for everyone. *Plausible*: not settled whether a sync can merge
   before it holds every cutoff head. First the test that tries to make that state; if it can be made, an absent head is
-  `'waits'`, as a space with no reader's cutoff is. See `## Not decided` 2 (the protocol).
+  `'waits'`, as a space with no reader's cutoff is. See `## Not decided` 2 (the protocol). *Done (r1221-cutoff-held).*
 - **A2. The Notes app's host runs no carries.** They are called from `hub.ts:533`, `:1081` and `youStore.ts:190` alone;
   `notes-host.ts` starts `Peers` without them, though the three workspace carries change what the peer layer reads, and
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries

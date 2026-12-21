@@ -3,7 +3,7 @@
 // with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings; strings.ts puts
 // them together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
-import type { FeatureCategory } from '@kuraa-writer/feature-kit';
+import { pointOwner, type FeatureCategory } from '@kuraa-writer/feature-kit';
 import { either, list, lowered, quote } from './wording.js';
 
 export const settingsStrings = {
@@ -509,7 +509,7 @@ export const settingsStrings = {
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
     passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
       owner
-        ? `Made for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
+        ? `Made for version ${version} of ${owner}’s ${point.slice(pointOwner(point).length + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
         : `Adds to ${point}, which no component here has. Not used.`,
     featureSettingsFor: (workspace: string) => `For everyone in ${quote(workspace)}`,
     featureSettingsYou: 'For you, on this device',

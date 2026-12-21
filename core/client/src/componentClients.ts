@@ -47,7 +47,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
   const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients(), ...loadedOwn.value }).map(([id, page]) => [id, asFeature(page)]));
   async function loadClients(at: HostApi): Promise<void> {
     clearTimeout(clientsRetry);
-    let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
+    let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string }; features?: string[] }[];
     /** A part not loaded this time that may load another: asked again a little later each time, as `load` is. */
     let failed = false;
     try {
@@ -59,7 +59,7 @@ export function useComponentClients(o: ComponentClientsOptions) {
     const add: Record<string, Page> = {};
     const addOwn: Record<string, Page> = {};
     const formats: Format[] = [];
-    for (const { id, url, requires, uses } of list) {
+    for (const { id, url, requires, uses, features } of list) {
       const href = new URL(url, at.baseUrl).href;
       if (tried.has(href)) continue;
       tried.add(href);
@@ -79,10 +79,16 @@ export function useComponentClients(o: ComponentClientsOptions) {
         const given = mod.default ?? mod;
         // Kuraa's own id (no dot; one from elsewhere has its publisher's): a newer version, from the catalogue, of one built in.
         const own = !id.includes('.');
+        // The features its manifest brings (1000 K3), as the host holds a host module to them: a host that does not say,
+        // its manifest's id alone.
+        const brought = features ?? [id];
         for (const f of Array.isArray(given) ? given : [given]) {
           if (isPage(f) && requires && !requires['kuraa.page']) {
             // Its manifest says its page part brings block renderers alone (0475): a page part it gives is not used.
             console.warn(`[kuraa] the component ${id}'s page module gives a page part (definePage), but its manifest does not require "kuraa.page": not used`);
+          } else if (isPage(f) && !brought.includes(f.id)) {
+            // A page part under another id than its manifest brings: not run as that feature, with its `may` and settings.
+            console.error(`[kuraa] the component ${id}'s page module gives a page part for ${f.id}, which its manifest does not bring (${brought.join(', ') || 'no features'}): not used`);
           } else if (isPage(f)) {
             // A feature's page part (0417 §3: definePage).
             // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.

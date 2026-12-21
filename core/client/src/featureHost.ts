@@ -10,7 +10,7 @@ import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
@@ -506,7 +506,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
   /** The contributions of the page parts in use to a format's own point (0906): none for a point no format here provides. */
   const formatContributions = <T>(point: ContributionPoint<T>): Contributed<T>[] => {
-    const owner = point.id.slice(0, point.id.lastIndexOf('.'));
+    const owner = pointOwner(point.id);
     const points = formatPoints.value.get(owner);
     if (!points || !providesPoint(points, point)) return [];
     return contributionsFor({ id: owner }, points, point, features.value, (from, e) => {

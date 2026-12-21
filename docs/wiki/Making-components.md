@@ -17,7 +17,8 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
-  `@kuraa-writer/page-kit`. It is started when the feature is on, and closed when it is turned off or the
+  `@kuraa-writer/page-kit`, its `id` one its manifest's `brings` › `features` names (a page part under another is not
+  used, and the console says so). It is started when the feature is on, and closed when it is turned off or the
   workspace closes.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
@@ -711,7 +712,7 @@ shared, its class names, the versions its sources use), starts a real host with 
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
 with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
-`fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+`fakeBlocks` and `fakeCode`, and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in

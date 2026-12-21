@@ -4,7 +4,7 @@
 // for the next round; what keeps a workspace from syncing as it should, warned of on the light and in the menu, and
 // pressed, synced again and seen to in Settings. The others' are asked as the menu opens, for their warnings.
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
+import { pointOwner, type SettingsPlace, type WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
 import type { HostApi, HubWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
@@ -201,7 +201,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const failed = link.value?.online?.failed;
     fetched = { api: api.value, at: Date.now() };
     void syncNow();
-    ctx.openSettings(failed ? { section: 'components', kind: 'features', id: failed.slice(0, failed.indexOf('.')) } : { section: 'workspace' });
+    ctx.openSettings(failed ? { section: 'components', kind: 'features', id: pointOwner(failed) } : { section: 'workspace' });
   }
 
   // The workspaces' menu, if open, follows how the open one syncs.

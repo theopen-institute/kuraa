@@ -20,6 +20,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
+import { pointOwner } from '@kuraa-writer/feature-kit';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 import { standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
@@ -69,7 +70,7 @@ const CONTRACTS = new Set(
  * component from elsewhere, whose package its id does not say.
  */
 function declaredIn(point: string): string[] | null {
-  const owner = `@kuraa-writer/${point.slice(0, point.indexOf('.'))}`;
+  const owner = `@kuraa-writer/${pointOwner(point)}`;
   if (point.includes('.') && CONTRACTS.has(owner)) return [owner];
   return KIT_OF[point] ?? null;
 }

@@ -62,7 +62,7 @@ copy.
 - **A3. A document deleted in the file browser while open, or kept warm, has no owner.** `outside.ts:163-175` returns
   as no commit took it; `outside-files.ts:235` passes it over as held; the pages are not told; typing writes the file
   again (`saving.ts:87-94`), else the deletion waits uncommitted for the host's next start. The room told gone and
-  closed, the path handed to the outside look.
+  closed, the path handed to the outside look. *Done (r1221-host-rooms).*
 - **A4. A file list asked on the change feed's word can be one from before the change.** `hostApi.ts:177-193` shares a
   GET still on its way; `workspaceTree.ts:65-70` asks so, and the host lists the files before its slow part
   (`http.ts:343-374`). The same for peers and backups read on a feed topic. A reading asked because something changed
@@ -107,7 +107,7 @@ copy.
   mode from the caller's side, not the kept one. `peers/transfer.ts:476` retries a thin pack on a link that may be
   closed (`link.ts:1104`'s `!`). `bringing.ts:492-512` and `sealedRefs.ts:747-792` keep the link they began with.
   `downloads.ts:116,245-248`: `fetch()` resolves during a removal. A non-UTF-8 name in a tree is rewritten as U+FFFD
-  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer.
+  by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer. *Done in part (r1221-host-rooms): the contributors, `ensureRecord` and a merge's mode; the rest left.*
 
 ### 1b. Servers, hubs and the shells
 
@@ -118,7 +118,7 @@ copy.
 - **B2. `kuraa update` by hand twice, auto-update off and no restart, removes the version that is running.** `prune`
   (`apps/kuraa/src/selfupdate.ts:160-176`) keeps the command's own version, not the running server's.
 - **B3. A raw file is streamed with no error listener** (`writing.ts:482`, the two other streams have one): a file that
-  cannot be opened is an uncaught exception, which stops a server.
+  cannot be opened is an uncaught exception, which stops a server. *Done (r1221-host-rooms).*
 - **B4. The server's stop limits disagree**: it exits 60 s after a stop begins (`cli.ts:325-328`), each server device
   has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
   start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
@@ -164,7 +164,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `workspaceSync.ts:204`, `surfaces.ts:91`, and `hub.ts:650` on the host. So a component with a publisher's id
   (`acme.words`) can neither offer nor be asked for a page service, and its backup kind turned off is still copied
   from. An author's tests pass, as the fakes do not look. `pointOwner` everywhere; a fixture with a dotted id and a
-  page service; the page fake reading what a part offers.
+  page service; the page fake reading what a part offers. *Done (r1221-page-ids).*
 - **K2. What a part gives checked once, at its start.** On the page `features.ts:954` takes `contributes` as given, and
   every reader does `c.point.id` inside computeds over all features (`pointsInUse.ts:57`, `surfaces.ts:50`): one
   `false` entry stops navigation, menus, tabs and slots for every component; a command with no `id` the same
@@ -175,7 +175,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   trial see the same.
 - **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
   says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
-  host holds a host module to `brings`.
+  host holds a host module to `brings`. *Done (r1221-page-ids): held to the features its manifest brings, which the
+  host's list now says (a component may bring several: `marks` and `mark-lengths`).*
 - **K4. What a manifest names, checked on every way in.** `ctx.create` has no look at the core's own files where
   `edit`, `write`, `rename`, `remove` and `replaceFolder` refuse them (`workspace-context.ts:267-270`):
   `.kuraa/run.json` or `features.json` added by a part that may only add. `kuraa.prosemirror`'s members given with no

@@ -80,16 +80,18 @@ function surfaceProblem(feature: string, s: Surface | undefined, active: ActiveF
   // The points it offers (0418 §5), each its feature's manifest's to provide (where the host has said the manifest).
   const unprovided = (s.offers ?? []).filter((p) => active.status.points && !providesPoint(active.status.points, p));
   if (unprovided.length) return `its surface "${s.id}" offers ${unprovided.map(pointKey).join(', ')}, which its manifest does not provide: not used`;
-  const command = s.opens ? surfaceCommand(s) : null;
+  const command = s.opens ? surfaceCommand(s, feature) : null;
   if (command !== null && ownTo(active, SHELL_MENUS_2).some((m) => (m.commands ?? []).some((c) => c.id === command))) return `its surface "${s.id}" opens by the command "${command}", which is one of its own commands already: not used`;
   return null;
 }
 
-/** The id of the command the shell makes for a surface that has `opens`, among its feature's: `open` for `quickopen.open`. */
-export function surfaceCommand(s: Surface): string {
+/**
+ * The id of the command the shell makes for a surface that has `opens`, among its feature's: `open` for `quickopen.open`,
+ * `panel` for `acme.words.panel` (the feature's id whole, its publisher's with it); its feature's id, for one named by it alone.
+ */
+export function surfaceCommand(s: Surface, feature: string): string {
   if (s.opens?.command) return s.opens.command;
-  const dot = s.id.indexOf('.');
-  return dot < 0 ? s.id : s.id.slice(dot + 1);
+  return s.id === feature ? s.id : s.id.slice(feature.length + 1);
 }
 
 /**

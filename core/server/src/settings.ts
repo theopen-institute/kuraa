@@ -31,8 +31,9 @@ export interface ServerSettings {
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */
   smtp?: string;
   /**
-   * Who may make it one of their devices and use it from a browser (0950): its owner and admins alone, or no one; absent,
-   * anyone in a workspace it holds as well. People with accounts here are the Accounts setting's.
+   * Who may make it one of their devices and use it from a browser (0950): anyone using Kuraa (0952 amended, 0.37), its
+   * owner and admins alone, or no one; absent, anyone in a workspace it holds as well. People with accounts here are the
+   * Accounts setting's, and always may.
    */
   devicesFor?: DevicesFor;
   /** The memory each server device's process may take for its JavaScript, in MiB (0795): one person's never all the server's. */
@@ -47,7 +48,7 @@ export interface ServerSettings {
 
 export type SettingKey = ServerSettingKey;
 /** Who may use it as one of their devices (0950), besides people with accounts: `members` the default, never kept. */
-export type DevicesFor = 'members' | 'admins' | 'none';
+export type DevicesFor = 'anyone' | 'members' | 'admins' | 'none';
 export type { ServerSettingsChange, ServerSettingsShown };
 export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
@@ -96,7 +97,7 @@ export const settingsChange = z.object({
     password: z.string().max(1000).optional(),
     secure: z.boolean().optional(),
   }).nullable().optional(),
-  devicesFor: z.enum(['members', 'admins', 'none']).optional(),
+  devicesFor: z.enum(['anyone', 'members', 'admins', 'none']).optional(),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).nullable().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
   autoUpdate: z.boolean().optional(),
@@ -136,7 +137,7 @@ const keptShape = z.object({
   accountsKeepWorkspaces: z.boolean().optional().catch(undefined),
   mailFrom: z.string().optional().catch(undefined),
   smtp: z.string().optional().catch(undefined),
-  devicesFor: z.enum(['admins', 'none']).optional().catch(undefined),
+  devicesFor: z.enum(['anyone', 'admins', 'none']).optional().catch(undefined),
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
@@ -246,6 +247,8 @@ export class ServerSettingsFile {
       mailFrom: s.mailFrom ?? null,
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
       devicesFor: s.devicesFor ?? 'members',
+      // Anyone using Kuraa understood here (0.37): an app offers it only to a server that says so, as one before refuses it.
+      devicesForAnyone: true,
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,

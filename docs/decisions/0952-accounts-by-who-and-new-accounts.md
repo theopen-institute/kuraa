@@ -37,6 +37,11 @@ Settings › You.
   **Allowed addresses** shown only under the latter. Choosing **People the owner invites** or **Anyone** lets the
   addresses go (hidden, they would still limit who signs in); choosing **Anyone at an allowed address** saves nothing
   until some are given, and emptying them waits for others, so it never opens to anyone unasked. Built.
+  In the same spirit, User Login (0950): **Anyone using Kuraa**, even someone in none of its workspaces, besides its
+  three; offered only by a server that says it understands it (`devicesForAnyone`, from 0.37), as one before refuses
+  it, and an older app shows the choice blank and sends it back unchanged; moved back to an older release, the server
+  reads it as the default. No protocol bump. And where accounts are on, as people with them always can, **No one**
+  reads **Only people with accounts**, and the other choices carry *People with accounts always can.* Built.
 - **New accounts**, below People with accounts and above Workspaces given: what each account starts with. **Keep their
   workspaces on this server** (moved from Accounts; a setting of the server's, in effect once it restarts), the
   components (with *Components also apply to anyone using it from a browser.*, 0950), the two limits, and **Send their

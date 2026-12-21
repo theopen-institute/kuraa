@@ -709,11 +709,15 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               <label v-if="settings.devicesFor !== undefined" class="field" :title="whyFixed('devicesFor') ?? undefined">
                 <span>{{ T.devicesFor }}</span>
                 <select v-model="form.devicesFor" :disabled="locked('devicesFor')" data-testid="your-server-setting-devices-for" @change="commit('devices')">
+                  <!-- Anyone using Kuraa only where the server understands it (0.37); one before refuses it. -->
+                  <option v-if="settings.devicesForAnyone || settings.devicesFor === 'anyone'" value="anyone">{{ T.devicesForChoices.anyone }}</option>
                   <option value="members">{{ T.devicesForChoices.members }}</option>
                   <option value="admins">{{ T.devicesForChoices.admins }}</option>
-                  <option value="none">{{ T.devicesForChoices.none }}</option>
+                  <option value="none">{{ settings.accounts ? T.devicesForAccountsOnly : T.devicesForChoices.none }}</option>
                 </select>
               </label>
+              <!-- People with accounts always can (0950): said where accounts are on, unless the choice already says it. -->
+              <p v-if="settings.devicesFor !== undefined && settings.accounts && form.devicesFor !== 'none'" class="muted components-note" data-testid="your-server-devices-accounts-too">{{ T.devicesForAccountsToo }}</p>
               <label class="field" :title="whyFixed('deviceMemory') ?? T.deviceMemoryAbout">
                 <span>{{ T.deviceMemory }}</span>
                 <input v-model.number="form.deviceMemory" type="number" min="256" max="65536" step="256" :disabled="locked('deviceMemory')" data-testid="your-server-setting-device-memory" @change="commit('devices')">

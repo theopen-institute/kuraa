@@ -140,10 +140,12 @@ export interface ServerSettingsShown {
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
   /**
-   * Who may use it as one of their devices, from a browser (0950), besides people with accounts: anyone in a workspace it
-   * holds, its owner and admins alone, or no one. None from a server before 0950.
+   * Who may use it as one of their devices, from a browser (0950), besides people with accounts: anyone using Kuraa, anyone
+   * in a workspace it holds, its owner and admins alone, or no one. None from a server before 0950.
    */
-  devicesFor?: 'members' | 'admins' | 'none';
+  devicesFor?: 'anyone' | 'members' | 'admins' | 'none';
+  /** Anyone using Kuraa understood (0.37): a server before refuses it, so it is offered only where this says so. */
+  devicesForAnyone?: boolean;
   /** The memory each server device's process may take for its JavaScript, in MiB (0795). */
   deviceMemory: number;
   keepRemovedDays: number;
@@ -172,7 +174,7 @@ export interface ServerSettingsChange {
   accountsKeepWorkspaces?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
-  devicesFor?: 'members' | 'admins' | 'none';
+  devicesFor?: 'anyone' | 'members' | 'admins' | 'none';
   deviceMemory?: number | null;
   keepRemovedDays?: number;
   autoUpdate?: boolean;

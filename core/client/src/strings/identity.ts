@@ -586,7 +586,10 @@ export const identityStrings = {
     serverDevices: 'User Login',
     /** Who may use it as one of their devices (0950), from a browser; people with accounts are Accounts'. */
     devicesFor: 'Who can use it from a browser',
-    devicesForChoices: { members: 'Anyone in its workspaces', admins: 'Its owner and admins', none: 'No one' },
+    devicesForChoices: { anyone: 'Anyone using Kuraa', members: 'Anyone in its workspaces', admins: 'Its owner and admins', none: 'No one' },
+    /** Where accounts are on, people with them always can (0950): No one is then only they, and the others say so. */
+    devicesForAccountsOnly: 'Only people with accounts',
+    devicesForAccountsToo: 'People with accounts always can.',
     deviceMemory: 'Memory for each person (MB)',
     deviceMemoryAbout: 'The most memory each signed-in person’s work can take',
     noWeb: 'This server has no web side (--web-domain), so no one signs in from a browser.',

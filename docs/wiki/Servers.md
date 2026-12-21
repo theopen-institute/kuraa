@@ -172,8 +172,9 @@ to its owner and its admins, each in a card of its own:
   ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
-  browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
-  accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
+  browser** as one of their devices (**Anyone using Kuraa**, from a server on 0.37 or later, **Anyone in its workspaces**,
+  **Its owner and admins** or **No one**; people with accounts always can, so where accounts are on **No one** reads
+  **Only people with accounts**, and the others say so; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
   their mail: **who can make an account** (**No one**, **People the owner invites**, **Anyone at an allowed address**, with the
   **allowed addresses** beneath it, or **Anyone**; [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will

@@ -802,6 +802,57 @@ test('several chosen together moved by Move to…: within the workspace, still c
   }
 });
 
+test('several chosen together deleted: files at once, said once and undone together; with a folder among them, asked once (0989)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-delete-all-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  try {
+    const one = await hub.hub.create('One');
+    const add = async (path: string, content: string) => {
+      const r = await fetch(`${hub.url}/w/${one.id}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path, content }) });
+      expect(r.status).toBe(201);
+    };
+    await add('a.md', '---\ntitle: Alpha\n---\n\nFirst.\n');
+    await add('b.md', '---\ntitle: Beta\n---\n\nSecond.\n');
+    await add('kept.md', '---\ntitle: Kept\n---\n\nStays.\n');
+    await add('Drafts/c.md', '---\ntitle: Gamma\n---\n\nThird.\n');
+
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('One');
+
+    // Two files chosen, deleted together from the menu: not asked, said once, one Undo bringing both back.
+    await page.getByTestId('file:a.md').click();
+    await page.getByTestId('file:b.md').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await page.getByTestId('file:b.md').click({ button: 'right' });
+    await expect(page.getByTestId('context:delete')).toHaveText('Delete 2 items');
+    await page.getByTestId('context:delete').click();
+    await expect(page.getByTestId('notice')).toContainText('Deleted 2 items.');
+    await expect(page.getByTestId('file:a.md')).toHaveCount(0);
+    await expect(page.getByTestId('file:b.md')).toHaveCount(0);
+    expect(existsSync(join(one.path!, 'a.md'))).toBe(false);
+    await page.getByTestId('notice-undo').click();
+    await expect(page.getByTestId('file:a.md')).toBeVisible();
+    await expect(page.getByTestId('file:b.md')).toBeVisible();
+    await expect.poll(() => existsSync(join(one.path!, 'b.md'))).toBe(true);
+
+    // A folder and a file chosen: asked once, then both gone, the file not chosen kept.
+    await page.getByTestId('file:a.md').click();
+    await page.getByTestId('folder:Drafts').click({ modifiers: ['ControlOrMeta', 'Shift'] });
+    await page.getByTestId('folder:Drafts').click({ button: 'right' });
+    await expect(page.getByTestId('context:delete-folder')).toHaveText('Delete 2 items…');
+    await page.getByTestId('context:delete-folder').click();
+    await expect(page.getByTestId('ask')).toContainText('Delete 2 items? They are deleted for everyone.');
+    await page.getByTestId('ask').getByRole('button', { name: 'Delete' }).click();
+    await expect(page.getByTestId('folder:Drafts')).toHaveCount(0);
+    await expect(page.getByTestId('file:a.md')).toHaveCount(0);
+    await expect(page.getByTestId('file:kept.md')).toBeVisible();
+    expect(existsSync(join(one.path!, 'Drafts', 'c.md'))).toBe(false);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('the welcome on a hub with no workspace shows its words for another device of yours, nothing to paste (0386, 0702)', async ({ page }) => {
   test.setTimeout(120_000);
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-welcome-'));

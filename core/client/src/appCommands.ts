@@ -3,7 +3,7 @@
 import type { Ref } from 'vue';
 import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { APP_KEYS, type AppKeyName } from './keys.js';
+import { APP_KEYS, TAB_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import type { SettingsSection } from './settingsSections.js';
@@ -22,6 +22,11 @@ export interface AppCommandsContext {
   canAddWorkspace: () => boolean;
   addWorkspace: () => void;
   goTab: (dir: -1 | 1) => void;
+  /** Whether the tabs and the panes have keys (0993): in the app, not in a browser, which keeps them for its own tabs. */
+  tabKeys: () => boolean;
+  /** The next or the previous tab of the pane worked in; the next or the previous pane (0993). */
+  stepTab: (step: -1 | 1) => void;
+  stepPane: (step: -1 | 1) => void;
   /**
    * The workspaces Go lists (0909): those the workspaces' menu shows, in its order (0463, 0880), each with its key there
    * (0532), if any; the open one marked.
@@ -120,6 +125,20 @@ export function useAppCommands(ctx: AppCommandsContext) {
       );
     }
     if (t) out.push({ id: 'core:close-tab', label: c.closeTab, ...given('core:close-tab'), group, run: () => ctx.closeTab(layout.value.active, t.id) });
+    // Among the tabs and the panes (0993): their keys in the app alone, where a browser keeps them for its own tabs.
+    const tabKey = (keys: string) => (ctx.tabKeys() ? { keys } : {});
+    if ((layout.value.groups[layout.value.active]?.tabs.length ?? 0) > 1) {
+      out.push(
+        { id: 'core:next-tab', label: c.nextTab, ...tabKey(TAB_KEYS.nextTab), group, run: () => ctx.stepTab(1) },
+        { id: 'core:previous-tab', label: c.previousTab, ...tabKey(TAB_KEYS.previousTab), group, run: () => ctx.stepTab(-1) },
+      );
+    }
+    if (several) {
+      out.push(
+        { id: 'core:next-pane', label: c.nextPane, ...tabKey(TAB_KEYS.nextPane), group, run: () => ctx.stepPane(1) },
+        { id: 'core:previous-pane', label: c.previousPane, ...tabKey(TAB_KEYS.previousPane), group, run: () => ctx.stepPane(-1) },
+      );
+    }
     if (ctx.navigationDrawn()) out.push({ id: 'core:navigation', label: ctx.navHidden.value ? c.showNavigation : c.hideNavigation, ...app('navigation'), group, run: () => ctx.setNavHidden(!ctx.navHidden.value) });
     const type = ctx.type();
     const doc = !!path.value && !!type && !ctx.viewing();

@@ -45,6 +45,10 @@ export interface DagittyLibrary {
   GraphLayouter: { Spring: new (g: Graph) => { layout(): void } };
   GraphAnalyzer: {
     listMsasTotalEffect(g: Graph): Vertex[][];
+    listMsasDirectEffect(g: Graph): Vertex[][];
+    directEffectEqualsTotalEffect(g: Graph): boolean;
+    /** Each instrument, with what it is conditional on (empty: nothing); false for more than one exposure or outcome. */
+    conditionalInstruments(g: Graph): [Vertex, Vertex[]][] | false;
     listBasisImplications(g: Graph): [string, string[], Vertex[][]][];
     containsCycle(g: Graph): string | false;
   };
@@ -184,6 +188,16 @@ export interface Analysis {
    * (`unset`), no set that would do (`impossible`), or the minimal sets (one of them empty: none is needed).
    */
   adjustment: 'unset' | 'impossible' | string[][];
+  /**
+   * What to adjust for to estimate the exposures' direct effect on the outcomes (not through what lies between): as
+   * `adjustment`, or `same` where nothing lies between, so that it is the total effect.
+   */
+  direct: 'unset' | 'same' | 'impossible' | string[][];
+  /**
+   * The instruments for the exposure's effect on the outcome, each with what it is conditional on (empty: nothing);
+   * `unset` unless one exposure and one outcome are marked.
+   */
+  instruments: 'unset' | { instrument: string; given: string[] }[];
   /** Links on a causal path from an exposure to an outcome, and on a biasing path left open (`linkKey`). */
   causal: Set<string>;
   biasing: Set<string>;
@@ -204,6 +218,8 @@ export function analyse(lib: DagittyLibrary, g: Graph): Analysis {
     outcomes: marked('outcome'),
     adjusted: marked('adjusted'),
     adjustment: 'unset',
+    direct: 'unset',
+    instruments: 'unset',
     causal: new Set(),
     biasing: new Set(),
     implications: [],
@@ -220,6 +236,10 @@ export function analyse(lib: DagittyLibrary, g: Graph): Analysis {
   if (a.exposures.length && a.outcomes.length) {
     const sets = quietly(() => lib.GraphAnalyzer.listMsasTotalEffect(g).map(ids), null);
     a.adjustment = sets === null ? 'unset' : sets.length ? sets : 'impossible';
+    const direct = quietly(() => (lib.GraphAnalyzer.directEffectEqualsTotalEffect(g) ? 'same' : lib.GraphAnalyzer.listMsasDirectEffect(g).map(ids)), null);
+    a.direct = direct === null ? 'unset' : direct === 'same' || direct.length ? direct : 'impossible';
+    const ivs = quietly(() => lib.GraphAnalyzer.conditionalInstruments(g), false);
+    if (ivs) a.instruments = ivs.map(([z, w]) => ({ instrument: z.id, given: ids(w) }));
     for (const e of quietly(() => lib.GraphTransformer.causalFlowGraph(g).getEdges(), [])) a.causal.add(linkKey(e));
     for (const e of quietly(() => lib.GraphTransformer.activeBiasGraph(g).getEdges(), [])) a.biasing.add(linkKey(e));
   }

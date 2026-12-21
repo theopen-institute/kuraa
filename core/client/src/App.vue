@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type ConnectionInfo, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -987,6 +987,11 @@ const appKeys = useAppKeys({
   newDocument: () => newDocument(),
   splitPane: (side) => splitPane(side),
   goTab: (dir, group) => goTab(dir, group),
+  // Among the tabs and the panes by their keys (0993), in the app alone: a browser keeps them for its own tabs.
+  tabKeys: !props.shell.unsent,
+  stepTab: (step) => stepTab(step),
+  showTabAt: (n) => showTabAt(n),
+  stepPane: (step) => stepPane(step),
   workspaceKey: (e) => workspaceKeys.onKey(e),
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
@@ -1367,7 +1372,7 @@ watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) =
 // drops, a split resized (paneCommands.ts).
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
-const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
+const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   tabOf,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
@@ -1375,6 +1380,15 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
+  // A pane gone to by its key (0993): the focus in its document; where it shows none, out of the pane left, so that
+  // what is typed next goes into no other.
+  focusPane: (group) => void nextTick(() => {
+    const doc = docs.of(group);
+    if (doc) return doc.focus();
+    const pane = document.querySelector(`[data-testid="pane"][data-group="${CSS.escape(group)}"]`);
+    const was = document.activeElement;
+    if (was instanceof HTMLElement && !pane?.contains(was)) was.blur();
+  }),
 });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
@@ -1395,6 +1409,9 @@ const { coreCommands, commandList } = useAppCommands({
     if (!dialogOpen()) addingWorkspace.value = true;
   },
   goTab: (dir) => goTab(dir),
+  tabKeys: () => !props.shell.unsent,
+  stepTab: (step) => stepTab(step),
+  stepPane: (step) => stepPane(step),
   // Go's workspaces (0909): those the workspaces' menu shows, with their keys; a host of one workspace's, on no list, not.
   workspaces: () =>
     workspaceKeys.state.shown.value
@@ -1904,6 +1921,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :workspace-keys="workspaceKeys.help.value"
       :shortcuts="shortcuts"
       :core-keys="coreKeys"
+      :tab-keys="!props.shell.unsent"
       :changing="helpChanging"
       @close="helpOpen = false; helpChanging = false"
     />

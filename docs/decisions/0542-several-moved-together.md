@@ -44,6 +44,7 @@ closed.
 ## Not decided here
 
 Dragging several chosen together; deleting them together (0150's *Not yet*).
+*Done in [0989](0989-several-deleted-together.md) for deleting.*
 
 ## Tested
 

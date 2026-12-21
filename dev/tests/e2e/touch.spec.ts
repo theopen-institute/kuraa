@@ -550,6 +550,46 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await expect(open).toHaveCount(1);
 });
 
+test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  const drawerOpen = page.locator('.panes.nav-drawer:not(.nav-hidden)');
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId('sidebar-settings').tap();
+  // The drawer behind as Settings left it: a swipe in Settings neither opens nor closes it.
+  const behind = await drawerOpen.count();
+  const { width, height } = page.viewportSize()!;
+  const list = page.getByTestId('settings-tab-you');
+
+  // The list of sections: no ‹ to go back by, so a swipe from the edge does nothing (nor opens the drawer behind).
+  await expect(list).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(drawerOpen).toHaveCount(behind);
+
+  // A section: a short draw puts it back, a scroll from the edge is a scroll; drawn far in, the list again.
+  await list.tap();
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await swipe(page, [6, height / 2], [40, height / 2], 16);
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await swipe(page, [6, height / 2], [10, height / 2 - 200]);
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(page.getByTestId('settings-title')).toBeHidden();
+  await expect(drawerOpen).toHaveCount(behind);
+
+  // A component's page, a level further in: back to Components, then to the list.
+  await page.getByTestId('settings-tab-components').tap();
+  await page.locator('[data-testid^="open-component-"]').filter({ visible: true }).first().tap();
+  await expect(page.getByTestId('subpanel-back')).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(page.getByTestId('subpanel-back')).toHaveCount(0);
+  await expect(page.getByTestId('settings-back')).toBeVisible();
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
+  await expect(list).toBeVisible();
+  await expect(drawerOpen).toHaveCount(behind);
+});
+
 test('the formatting bar in a folder\'s documents as one text (0342): at the pane\'s foot, not the document\'s, and for the one edited', async ({ page }) => {
   const folder = `bar-onetext-${Date.now().toString(36)}`;
   for (const [f, title, body] of [['a', 'Arrival', 'We came by sea.'], ['b', 'Boats', 'Little ones in the harbour.']] as const) {

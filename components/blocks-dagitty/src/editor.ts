@@ -564,6 +564,17 @@ class DiagramEditor implements BlockEditing {
       if (cls) x.className = cls;
       return x;
     };
+    const chips = (ids: string[]) => {
+      const row = document.createElement('div');
+      row.className = 'kd-set';
+      for (const id of ids) {
+        const c = document.createElement('span');
+        c.className = 'kd-chip';
+        c.textContent = id;
+        row.append(c);
+      }
+      return row;
+    };
     if (a.tooLarge) {
       p.append(para(W.tooLarge(60), 'kd-muted'));
       return;
@@ -571,26 +582,30 @@ class DiagramEditor implements BlockEditing {
     if (a.adjustment === 'unset') section(W.effect, para(W.unset, 'kd-muted'));
     else {
       section(W.effect, para(`${a.exposures.join(', ')} → ${a.outcomes.join(', ')}`, 'kd-effect'), para(W.total, 'kd-muted'));
-      const sets = a.adjustment;
-      if (sets === 'impossible') section(W.adjustFor, para(W.adjustImpossible));
-      else if (sets.length === 1 && sets[0]!.length === 0) section(W.adjustFor, para(W.adjustNone));
-      else {
+      const adjustSets = (title: string, sets: 'impossible' | string[][], impossible: string) => {
+        if (sets === 'impossible') return section(title, para(impossible));
+        if (sets.length === 1 && sets[0]!.length === 0) return section(title, para(W.adjustNone));
         const rows = sets.slice(0, 4).map((set) => {
-          const row = document.createElement('div');
-          row.className = 'kd-set';
-          for (const id of set) {
-            const c = document.createElement('span');
-            c.className = 'kd-chip';
-            c.textContent = id;
-            row.append(c);
-          }
+          const row = chips(set);
           const same = set.length === a.adjusted.length && set.every((id) => a.adjusted.includes(id));
           if (!same) row.append(this.button(W.adjustThese, W.adjustTheseTitle, () => this.adjustFor(set)));
           return row;
         });
-        section(W.adjustFor, ...rows, ...(sets.length > 4 ? [para(W.more(sets.length - 4), 'kd-muted')] : []));
-      }
+        section(title, ...rows, ...(sets.length > 4 ? [para(W.more(sets.length - 4), 'kd-muted')] : []));
+      };
+      adjustSets(W.adjustFor, a.adjustment, W.adjustImpossible);
       section(W.adjustedNow, para(a.adjusted.length ? a.adjusted.join(', ') : '—'), para(a.biasing.size ? W.open : W.closed, a.biasing.size ? '' : 'kd-muted'));
+      if (a.direct === 'same') section(W.adjustDirect, para(W.directSame, 'kd-muted'));
+      else if (a.direct !== 'unset') adjustSets(W.adjustDirect, a.direct, W.directImpossible);
+      const ivs = a.instruments;
+      if (ivs !== 'unset') {
+        const rows = ivs.slice(0, 4).map(({ instrument, given }) => {
+          const row = chips([instrument]);
+          if (given.length) row.append(para(W.given(given), 'kd-muted'));
+          return row;
+        });
+        section(W.instruments, ...(rows.length ? rows : [para(W.noInstruments, 'kd-muted')]), ...(ivs.length > 4 ? [para(W.more(ivs.length - 4), 'kd-muted')] : []));
+      }
     }
     const imp = a.implications;
     section(W.implications, ...(imp.length ? imp.slice(0, 6).map((s) => para(s)) : [para(W.noImplications, 'kd-muted')]), ...(imp.length > 6 ? [para(W.more(imp.length - 6), 'kd-muted')] : []));

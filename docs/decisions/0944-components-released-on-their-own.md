@@ -6,7 +6,7 @@ changes: [0196, 0221, 0291, 0925]
 # 0944 · Components released on their own, from a signed catalogue
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md).
+> Changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) and [0988](0988-the-catalogue-waits-for-the-budget.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-19), *"Yes, start building this"*; steps 1 and 2 built, 3 and 4 on the desktop.** Asked by the owner: *"My goal would be to allow release cycles that
@@ -336,7 +336,7 @@ open tasks to continue"*):
 - The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under
   way, or the window in the background; at most once a day; said once, quietly (*Updated Khaani to 1.4*).
 - Downloads paced by the device's budget ([0389](0389-saving-battery-and-data.md)): none on a metered connection or low
-  battery.
+  battery. *Done in [0988](0988-the-catalogue-waits-for-the-budget.md).*
 - A feature a newer version no longer gives: its page part built into the page still drawn; taken out with the rest of
   the component's.
 - Servers (§5): a Components folder of their own, the catalogue's versions fetched and chosen as the desktop's are, and

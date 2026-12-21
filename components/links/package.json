@@ -35,7 +35,8 @@
       "kuraa.documents": "1.0",
       "platform.save": "1.0",
       "inspector.sections": "1.0",
-      "kuraa.workspace-index": "1.0"
+      "kuraa.workspace-index": "1.0",
+      "search.properties": "1.0"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.delete", "notify"],
     "header": {
@@ -71,6 +72,7 @@
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/inspector": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/search": "workspace:*",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-view": "^1.42.9",

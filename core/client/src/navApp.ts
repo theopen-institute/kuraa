@@ -120,7 +120,7 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     // A new document's row before it has a file (0378) is only to show where it will be: nothing is done to it there.
     rename: (p) => (draft(p) ? undefined : files().rename(p)),
     renameInPlace: async (p, name) => (draft(p) ? null : files().renameInPlace(p, name)),
-    remove: (p) => void (draft(p) ? undefined : files().remove(p)),
+    remove: (p) => void (draft(p) ? undefined : files().removeChosen(p)),
     move: (p, folder) => void (draft(p) ? undefined : parts.movedAtOnce(p, folder, null, () => files().move(p, folder))),
     order: (folder) => parts.orders()[folder.replace(/\/+$/, '')] ?? null,
     place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : parts.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),

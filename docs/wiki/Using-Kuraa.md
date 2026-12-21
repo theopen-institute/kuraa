@@ -5,7 +5,8 @@
 **Settings…** in the menu's **You** section, or ⌘, (Ctrl+,) or ⌥⌘, (Ctrl+Alt+,), opens
 one window in a browser and in the desktop app (where it is also in the app menu on a Mac, and
 in File elsewhere), in two parts ([0060](../decisions/0060-one-settings-window.md)); a page opened in it (a person in
-the workspace, a theme, a component) goes back with its **‹** link or a mouse's back button. **You**:
+the workspace, a theme, a component) goes back with its **‹** link, a mouse's back button, or on a touch screen a
+finger drawn in from the window's left edge ([0992](../decisions/0992-back-in-settings-by-a-swipe.md)). **You**:
 your name, email and cursor colour, kept on this device (not synced) and saved as each is changed; your key
 on this computer and your devices ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md):
 your devices by name with **Remove…**, **Add a device…**
@@ -540,6 +541,10 @@ another as one text, each written in where it stands (its own file, its own room
 next, ↑ from a title back into the one before, and ↗ opens one on its own ([0148](../decisions/0148-a-folder-as-one-text.md)).
 Choose files in the file tree (Shift-click or Shift+↑/↓ for a range, ⇧⌘-click, Shift+Ctrl-click elsewhere, for one more
 or one less) and two or more show together as one text, a folder chosen with all in it ([0150](../decisions/0150-files-chosen-together.md)).
+The menu of a row chosen with others acts on all of them: **Move N items to…**
+([0542](../decisions/0542-several-moved-together.md)) and **Delete N items**, as the Delete key does; asked first where a
+folder is among them or they are more than ten, and undone together
+([0989](../decisions/0989-several-deleted-together.md)).
 
 ## Panes and tabs
 
@@ -558,7 +563,11 @@ along all of that side. With several panes, pointing at one shows its **×** and
 move the pane to a side of another, to an edge of the window, or onto another to swap the two; click it for its menu
 (split it, move it to a side of the window, close it). Panes are split and moved only where each keeps room to be used
 ([0489](../decisions/0489-panes-of-any-shape.md)). In the desktop app ⌘W (Ctrl+W) closes the tab you are in, as **File › Close this tab** does, and the
-window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window. Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
+window only once no tab is left; ⇧⌘W closes the window meanwhile. In another of its windows (Updates) ⌘W closes that window.
+In the app (not in a browser, which keeps these keys for its own tabs), **⌃Tab** and **⌃⇧Tab** go to the next and the
+previous tab of the pane you are in, **⌃1** to **⌃8** (Alt+1 to 8 on Windows and Linux) to that tab, **⌃9** (Alt+9) to its
+last, and **⌃`** and **⌃⇧`** to the next and the previous pane; ⌘1 to ⌘9 stay your workspaces'
+([0993](../decisions/0993-keys-for-the-tabs-and-the-panes.md)). Drag tabs, or documents from the file tree, into a pane, to any side of one for a new pane
 there, or to an edge of the window for a pane along all of it; drag the dividers between them. The pane you are in is the open document's: its ⋯ menu (how it is seen, its
 panels under Show, what to do with it), the panels, the word count and composition mode follow it. Your panes, tabs and
 where you were in each are kept in this browser, for each workspace ([0178](../decisions/0178-panes-and-tabs.md),
@@ -1000,7 +1009,9 @@ properties: `words:>2000`, `tag:harbour`, `status:draft`, `due:<2026-12`, `modif
 ([0217](../decisions/0217-search-suggests-properties.md)), a set's property shown by its name and found by any of its
 words, though its key is what is typed (*Importance to Mateo* for `importance-to-mateo:`,
 [0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
-(`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
+(`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md)),
+the files a document links to and those linking to it (`links-to:storm.md`, `linked-from:index.md`), and the keys it
+cites (`cites:hall2017`) ([0990](../decisions/0990-search-by-links-and-citations.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
 condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
 words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
@@ -1038,7 +1049,7 @@ file open it at the document, a component's link at its own settings
 ([0483](../decisions/0483-settings-open-at-you.md)). On a phone, the list of sections is a screen of its own, as the
 phone's own settings have it ([0879](../decisions/0879-settings-on-a-phone-a-list-then-a-section.md)): the gear and the
 menu's **Settings…** open it at the list, each section a row with what it is about beneath; a row opens its section,
-whose **‹ Settings** goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
+whose **‹ Settings**, or a swipe in from the left edge, goes back to the list; what asks for a section opens at that section, the list behind **‹ Settings**. To change several workspaces' settings in turn, open another
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name

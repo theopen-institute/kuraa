@@ -727,6 +727,8 @@ export class SealedRefs {
 
   /** The devices fetched from now, each with whether it said its refs again meanwhile. */
   private fetching = new Map<string, boolean>();
+  /** The link a device was last heard on while a fetch from it was going (heard): the next round's. */
+  private readonly newer = new Map<string, PeerLink>();
   /** The devices whose last fetch here was closed unanswered (NO_ANSWER, 0901): asked again, once (heard). */
   private readonly unanswered = new Set<string>();
   /** The links not fetched from until the other end lets this device in (heard, 0961). */
@@ -747,6 +749,7 @@ export class SealedRefs {
   async heard(link: PeerLink): Promise<void> {
     if (this.fetching.has(link.key)) {
       this.fetching.set(link.key, true);
+      this.newer.set(link.key, link);
       return;
     }
     // Not let in there (0961): a device says its sealed refs to any member's device, let in or not, and drops a stream
@@ -766,29 +769,38 @@ export class SealedRefs {
     }
     if (this.fetching.has(link.key)) {
       this.fetching.set(link.key, true);
+      this.newer.set(link.key, link);
       return;
     }
-    this.fetching.set(link.key, false);
+    const device = link.key;
+    this.fetching.set(device, false);
     let askedAgain = false;
+    // Heard meanwhile on a link that replaced this one (1000 A16): heard on that one once this ends (let in there or
+    // waited for as any is), not left until the device says its refs again.
+    let next: PeerLink | undefined;
     try {
-      for (let again = true; again && !link.closed; again = this.fetching.get(link.key) === true) {
-        this.fetching.set(link.key, false);
+      for (let again = true; again && !link.closed; again = this.fetching.get(device) === true) {
+        if ((next = this.newer.get(device)) && next !== link) break;
+        this.fetching.set(device, false);
         const theirs = link.sealed;
-        if (!theirs) return;
+        if (!theirs) break;
         const mine = await this.said();
         if (!Object.entries(theirs).some(([name, oid]) => mine[name] !== oid && this.refusedTip.get(name) !== oid)) continue;
         await this.fetchFrom(link);
         // Closed unanswered (0901): asked again, once, a moment later, where the link is still open (one replaced has
         // its successor heard as it is let in).
-        if (this.unanswered.delete(link.key) && !askedAgain && !link.closed) {
+        if (this.unanswered.delete(device) && !askedAgain && !link.closed) {
           askedAgain = true;
           await new Promise((done) => setTimeout(done, AGAIN_MS));
-          this.fetching.set(link.key, true);
+          this.fetching.set(device, true);
         }
       }
     } finally {
-      this.fetching.delete(link.key);
+      next = this.newer.get(device);
+      this.fetching.delete(device);
+      this.newer.delete(device);
     }
+    if (next && next !== link && !next.closed && !this.closed) await this.heard(next);
   }
 
   /**

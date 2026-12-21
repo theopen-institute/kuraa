@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 75 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 65 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 66 records
 - [How Kuraa is made](#how-kuraa-is-made): 59 records
 - [Open](#open): 65 records proposed, decided or in progress
 
@@ -1101,7 +1101,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0887](0887-kuraa-notes-appcast-in-kuraas-release.md) | Kuraa Notes' appcast in Kuraa's release, as latest.json is | done |
 | [0893](0893-started-again-in-its-own-dock-tile.md) | Started again in its own Dock tile | done |
 | [0909](0909-the-workspaces-in-the-go-menu.md) | The workspaces in the Go menu | done |
-| [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done; changed by [0953](0953-a-testers-reports-of-20-december.md), [0969](0969-the-servers-limits-against-strangers.md) |
+| [0936](0936-reports-of-what-went-wrong.md) | Reports of what went wrong: a device's logs sent, sealed, to a server that takes them | done; changed by [0953](0953-a-testers-reports-of-20-december.md), [0969](0969-the-servers-limits-against-strangers.md), [0998](0998-a-report-holds-its-persons-lines-alone.md) |
 | [0943](0943-the-page-reconnects-as-it-comes-back.md) | The page reconnects as it comes back to the front | done; changed by [0984](0984-back-from-the-background-without-a-wait.md) |
 | [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) | Looking for updates can be turned off, and Kuraa's source is linked | done |
 | [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) | A browser opened by a code good once, and phones' photos kept without where they were taken | done |
@@ -1110,6 +1110,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0986](0986-the-starts-other-work-after-the-first-screen.md) | The start's other work after the first screen is answered | done |
 | [0992](0992-back-in-settings-by-a-swipe.md) | Back in Settings by a swipe | done |
 | [0994](0994-the-drawers-button-at-the-pages-top.md) | The drawer's button at the page's top, and a grip at the edge | done |
+| [0998](0998-a-report-holds-its-persons-lines-alone.md) | A report holds its person's lines alone, on a device several people use | done |
 
 ## How Kuraa is made
 

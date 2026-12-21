@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { homeAsTilde, LOG_TAIL, makeReport, packReport, reportsOrigin, sealReport, sendReport, unpackReport, type Report } from '../src/reports.js';
+import { homeAsTilde, LOG_TAIL, makeReport, packReport, reportsOrigin, sealReport, sendReport, unpackReport, withoutOthers, type Report } from '../src/reports.js';
 import { openReport, xwingMake } from '../src/signerCore.js';
 import { HubReports } from '../src/hub-reports.js';
 
@@ -50,6 +50,45 @@ describe('a report', () => {
     expect(text.endsWith('opened ~/Kuraa Workspaces/notes\n')).toBe(true);
     expect(r.what).toBe('It froze.');
     expect(homeAsTilde('/Users/ada/x and /Users/ada', '/Users/ada')).toBe('~/x and ~');
+  });
+
+  it('holds none of the lines of the device’s other people, where several use it (0998)', async () => {
+    // Ada and Grace on one device, its one log: each one's workspaces and settings, and the device's own lines.
+    const log = [
+      '2026-12-21T09:00:00.000Z [desktop] hub started\n',
+      '2026-12-21T09:00:01.000Z [hub] [field-notes] open: Field notes\n',
+      '2026-12-21T09:00:02.000Z [hub] [garden] open: Garden\n',
+      '2026-12-21T09:00:03.000Z [hub] [your settings, 8340745a] peers: iPhone runs a newer kuraa\n',
+      '2026-12-21T09:00:04.000Z [hub] [your settings, 1639a0b6] peers: Laptop answered\n',
+      '2026-12-21T09:00:05.000Z [hub] [field-notes] could not save: Error: disk full\n',
+      '    at save (file:///x.mjs:1:1)\n',
+      '    at go (file:///x.mjs:2:2)\n',
+      '2026-12-21T09:00:06.000Z [hub] [your settings] an old line, from before Ada had a folder of her own\n',
+      '2026-12-21T09:00:07.000Z [desktop] removed /Users/ada/Kuraa Workspaces/Field notes from this device\n',
+      '2026-12-21T09:00:08.000Z [hub] [notes] open: Notes, which both have\n',
+      '2026-12-21T09:00:09.000Z [hub] this device saves nothing now\n',
+    ].join('');
+    const theirs = [{ id: 'field-notes', dir: '/Users/ada/Kuraa Workspaces/Field notes' }, { id: 'notes', dir: '/Users/ada/Kuraa Workspaces/Notes' }];
+    // Grace's report: hers and the device's; none of Ada's lines, nor her stack, nor a line naming her workspace's folder.
+    const grace = withoutOthers(log, { mine: { workspaces: ['garden', 'notes'], settings: ['your settings, 1639a0b6'] }, theirs });
+    expect(grace.split('\n').filter(Boolean).map((l) => l.slice(25))).toEqual([
+      '[desktop] hub started',
+      '[hub] [garden] open: Garden',
+      '[hub] [your settings, 1639a0b6] peers: Laptop answered',
+      '[hub] [notes] open: Notes, which both have',
+      '[hub] this device saves nothing now',
+    ]);
+    // Ada's, as the device's first person (0705): her old settings lines too, none of Grace's.
+    const ada = withoutOthers(log, { mine: { workspaces: ['field-notes', 'notes'], settings: ['your settings, 8340745a', 'your settings'] }, theirs: [{ id: 'garden', dir: '/Users/grace/Garden' }] });
+    expect(ada).not.toContain('[garden]');
+    expect(ada).not.toContain('1639a0b6');
+    expect(ada).toContain('at go (file:///x.mjs:2:2)');
+    expect(ada).toContain('an old line');
+    // Made into a report so, only where others are said.
+    const d = temp();
+    writeFileSync(join(d, 'kuraa.log'), log);
+    expect((await makeReport([join(d, 'kuraa.log')], given, '/nowhere')).logs[0]!.text).toBe(log);
+    expect((await makeReport([join(d, 'kuraa.log')], given, '/nowhere', { mine: { workspaces: ['garden'], settings: ['your settings, 1639a0b6'] }, theirs })).logs[0]!.text).not.toContain('field-notes');
   });
 
   it('is packed, sealed to an inbox’s key, and opened with it alone', async () => {

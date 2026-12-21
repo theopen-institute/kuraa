@@ -5,7 +5,7 @@ area: apps
 # 0936 · Reports of what went wrong: a device's logs sent, sealed, to a server that takes them
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0953](0953-a-testers-reports-of-20-december.md) and [0969](0969-the-servers-limits-against-strangers.md).
+> Changed by [0953](0953-a-testers-reports-of-20-december.md), [0969](0969-the-servers-limits-against-strangers.md) and [0998](0998-a-report-holds-its-persons-lines-alone.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-19): a way for people to share their logs with the developer, for quality. *"Privacy is
@@ -74,5 +74,5 @@ All steps built.
 ## Later
 
 - The workspaces' Health (0744) in a report: their facts, not only their names.
-- On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
+- On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too. *Done in [0998](0998-a-report-holds-its-persons-lines-alone.md).*
 - The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.

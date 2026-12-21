@@ -6,7 +6,7 @@ import { release, type as osType } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readIfThere } from './base/files.js';
 import { writePrivate } from './base/keys.js';
-import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type Report, type ReportWhy } from './reports.js';
+import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type LogApart, type Report, type ReportWhy } from './reports.js';
 import type { YouSettings } from './you.js';
 import type { HubWorkspace } from './hub-types.js';
 
@@ -30,6 +30,11 @@ export interface HubReportsPort {
   places(): Promise<ReportPlace[]>;
   deviceName(): Promise<string>;
   list(): HubWorkspace[];
+  /**
+   * On a device others use too (0402, 0479): what tells their lines in the device's one log apart from this person's,
+   * for a report to hold none of theirs (0998); null, or none, where the device keeps this person alone.
+   */
+  apart?(): Promise<LogApart | null>;
   version(): string | null;
   log(m: string): void;
   /** Tests': how reports are sent, and the time now. */
@@ -142,7 +147,7 @@ export class HubReports {
       why, ...(asked.what ? { what: asked.what } : {}), console: asked.console ?? [],
       device: { name: await this.p.deviceName(), release: this.p.version(), platform: `${process.platform} ${process.arch}`, system: `${safe(osType)} ${safe(release)}` },
       workspaces: this.p.list().map((w) => ({ id: w.id, name: w.name })),
-    });
+    }, undefined, (await this.p.apart?.()) ?? null);
   }
 
   /** A report sent where your settings say (Send a report…): where, and the id it was kept by. */

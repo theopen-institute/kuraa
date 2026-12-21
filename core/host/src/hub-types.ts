@@ -505,6 +505,11 @@ export interface PeopleOnHub {
   first?: boolean;
   /** Everyone kept on the device. */
   list(): Promise<PersonHere[]>;
+  /**
+   * The workspaces the device's other people list, each by id and where it is (0998: kept out of this person's
+   * reports); null where the device keeps no one else. A list that cannot be read is left out.
+   */
+  othersWorkspaces?(): { id: string; dir: string }[] | null;
   /** Whether a signed-out person's workspaces are kept out of sight (a phone's, out of the Files app's); else anyone using the device may open them. */
   outOfSight?: boolean;
   /** Someone whose keys were deleted, where this hub is theirs: only their identity signs in here (step 3). */

@@ -32,7 +32,8 @@ server keeping your identity's where it sends its people's there; and **Send a r
 menu: *What happened?* (optional), then **Send**, which gives a code to name in an issue, or **Save as file…**, the report
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
 the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never
-what a document says, and your home folder is said as `~`. It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
+what a document says, and your home folder is said as `~`. On a device several people use, it holds none of the
+others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.md)). It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each

@@ -79,12 +79,54 @@ export function homeAsTilde(text: string, home = homedir()): string {
   return home && home.length > 1 ? text.split(home).join('~') : text;
 }
 
-/** A report made now: the ends of `logs` (the first the log now, the others put aside), with what is given. */
-export async function makeReport(logs: readonly string[], given: ReportGiven, home = homedir()): Promise<Report> {
+/**
+ * On a device several people use (0402, 0479), what tells the others' lines in its one log apart from those of the
+ * person making a report (0998): theirs, by the tags their hub's lines carry, and the others' workspaces.
+ */
+export interface LogApart {
+  /** The reporting person's: their workspaces' ids, and how the log names their settings (youStore's settingsLogTag). */
+  mine: { workspaces: readonly string[]; settings: readonly string[] };
+  /** The workspaces the device's other people list, by id and folder. */
+  theirs: readonly { id: string; dir: string }[];
+}
+
+/** A line's start, as the log writes it (deviceEntry.ts's keepConsole): its time. A line without one goes on the one before (a stack's). */
+const LINE_START = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d/;
+
+/**
+ * A log without the lines of the device's other people (0998): those that carry, in brackets, a workspace's id that
+ * another lists and the reporting person does not, or settings named as not theirs (`your settings, <folder>`), and
+ * those that name another's workspace's folder; with each the lines that go on it (a stack). The rest is kept: the
+ * reporting person's, and the device's own (its app's, and a hub's lines that name no workspace).
+ */
+export function withoutOthers(text: string, apart: LogApart): string {
+  const mine = new Set(apart.mine.workspaces);
+  const ids = new Set(apart.theirs.map((w) => w.id).filter((id) => !mine.has(id)));
+  const dirs = apart.theirs.filter((w) => ids.has(w.id) && w.dir).map((w) => w.dir);
+  const settings = new Set(apart.mine.settings);
+  const theirs = (line: string): boolean => {
+    for (const [, tag] of line.matchAll(/\[([^\]\n]*)\]/g)) {
+      if (ids.has(tag!)) return true;
+      if (tag!.startsWith('your settings') && !settings.has(tag!)) return true;
+    }
+    return dirs.some((d) => line.includes(d));
+  };
+  let dropping = false;
+  return text.split(/(?<=\n)/).filter((line) => {
+    if (LINE_START.test(line) || !dropping) dropping = theirs(line);
+    return !dropping;
+  }).join('');
+}
+
+/**
+ * A report made now: the ends of `logs` (the first the log now, the others put aside), with what is given; on a device
+ * others use too, without their lines (`apart`, 0998).
+ */
+export async function makeReport(logs: readonly string[], given: ReportGiven, home = homedir(), apart: LogApart | null = null): Promise<Report> {
   const kept: Report['logs'] = [];
   for (const [i, file] of logs.entries()) {
     const text = await tail(file, i === 0 ? LOG_TAIL : OLD_LOG_TAIL).catch(() => null);
-    if (text !== null) kept.push({ name: basename(file), text: homeAsTilde(text, home) });
+    if (text !== null) kept.push({ name: basename(file), text: homeAsTilde(apart ? withoutOthers(text, apart) : text, home) });
   }
   return {
     format: 1, made: new Date().toISOString(), why: given.why,

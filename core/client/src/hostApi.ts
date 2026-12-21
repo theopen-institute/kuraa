@@ -155,22 +155,33 @@ export class HostApi {
       try {
         body = await res.json();
       } catch { /* not JSON */ }
-      const failed = ApiError.of(res.status, body, res.statusText);
-      const msg = failed.message;
-      // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
-      // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to sign the act (0702).
-      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[ACCOUNT_GRANT_HEADER]) {
-        const account = await this.serverAccount().catch(() => null);
-        // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
-        const act = (body as { act?: unknown }).act;
-        const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act: act as Record<string, unknown> } : {}) }).catch((e: Error) => e.message));
-        if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given) } });
-      }
-      if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
-      throw failed;
+      const again = await this.recovered(res, body, headers, (h) => this.req(path, { ...init, headers: h }));
+      if (again) return again;
+      throw ApiError.of(res.status, body, res.statusText);
     }
     return res;
+  }
+
+  /**
+   * What every request here does with an answer that is not ok, however it was asked (req; a feature's route; a shown
+   * type's service's, 1000 K7): an act needing your identity's key asked for its line, then asked again with it, once
+   * (`ask`, given the headers to ask with); a workspace the hub no longer has told to its list (`onGone`). The answer asked
+   * again, or null where it is not. `body`: what came with the answer (read already).
+   */
+  private async recovered(res: Response, body: unknown, headers: Record<string, string>, ask: (headers: Record<string, string>) => Promise<Response>): Promise<Response | null> {
+    // An act needing your identity's key, kept nowhere here (0454). Where a server keeps your identity (0611), your
+    // passkey on its page instead (0643), for the server to sign the act (0702).
+    if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[ACCOUNT_GRANT_HEADER]) {
+      const msg = ApiError.of(res.status, body, res.statusText).message;
+      const account = await this.serverAccount().catch(() => null);
+      // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
+      const act = (body as { act?: unknown }).act;
+      const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act: act as Record<string, unknown> } : {}) }).catch((e: Error) => e.message));
+      if (given) return ask({ ...headers, ...identityHeaders(given) });
+    }
+    if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
+    return null;
   }
 
   /**
@@ -262,21 +273,30 @@ export class HostApi {
   async rawFile(path: string, signal?: AbortSignal) { return (await this.call(WRITING.raw, { query: { path }, ...(signal ? { signal } : {}) })).blob(); }
   /**
    * A shown type's service's route (0219): /api/formats/<type>/<path>, the body JSON with who asks. The host's answer
-   * whatever its status (the view says what went wrong); throws only where the host cannot be reached.
+   * whatever its status (the view says what went wrong), once what every request here does with one not ok is done
+   * (recovered: asked again with your identity's line, a workspace gone told); throws only where the host cannot be reached.
    */
   async formatRequest(type: string, method: 'GET' | 'POST', path: string, o: { query?: Record<string, string | number>; body?: unknown; by?: { name: string; email: string; color?: string }; signal?: AbortSignal } = {}): Promise<Response> {
     const q = o.query ? `?${new URLSearchParams(Object.entries(o.query).map(([k, v]) => [k, String(v)]))}` : '';
-    try {
-      return await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/formats/${encodeURIComponent(type)}/${path}${q}`, {
-        method,
-        signal: o.signal,
-        headers: { authorization: `Bearer ${this.token}`, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) },
-        ...(method === 'POST' ? { body: JSON.stringify({ body: o.body ?? null, by: o.by ?? null }) } : {}),
-      });
-    } catch (err) {
-      if ((err as Error).name === 'AbortError') throw err;
-      throw unreached(this.baseUrl, err);
-    }
+    const ask = async (headers: Record<string, string>): Promise<Response> => {
+      let res: Response;
+      try {
+        res = await fetch(`${this.baseUrl.replace(/\/$/, '')}/api/formats/${encodeURIComponent(type)}/${path}${q}`, {
+          method,
+          signal: o.signal,
+          headers: { authorization: `Bearer ${this.token}`, ...(method === 'POST' ? { 'content-type': 'application/json' } : {}), ...headers },
+          ...(method === 'POST' ? { body: JSON.stringify({ body: o.body ?? null, by: o.by ?? null }) } : {}),
+        });
+      } catch (err) {
+        if ((err as Error).name === 'AbortError') throw err;
+        throw unreached(this.baseUrl, err);
+      }
+      // What came with one not ok read from a copy: the answer itself is the view's to read.
+      if (res.ok || (res.status !== 428 && res.status !== 404)) return res;
+      const body = await res.clone().json().catch(() => undefined);
+      return (await this.recovered(res, body, headers, ask)) ?? res;
+    };
+    return ask({});
   }
   /** Keep an image beside a document (in images/ next to it); its path, and its address relative to the document. */
   uploadImage(doc: string, name: string, image: Blob, by: { name: string; email: string }) {
@@ -600,15 +620,23 @@ export class HostApi {
       headers['content-type'] = 'application/json';
       body = JSON.stringify(input.body ?? null);
     }
-    let res: Response;
-    try {
-      const asked = fetch(url, { method: def.method, headers, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) });
-      res = await asked;
-    } catch (e) {
-      if ((e as Error).name === 'AbortError') throw e;
-      throw unreached(this.baseUrl, e);
-    }
-    if (!res.ok) throw ApiError.of(res.status, await res.json().catch(() => undefined), res.statusText);
+    // Asked as every request here is (recovered, 1000 K7): again with your identity's line where an act needs its key, a
+    // workspace gone told to the hub's list.
+    const ask = async (h: Record<string, string>): Promise<Response> => {
+      let res: Response;
+      try {
+        res = await fetch(url, { method: def.method, headers: h, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) });
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') throw e;
+        throw unreached(this.baseUrl, e);
+      }
+      if (res.ok) return res;
+      const said = await res.json().catch(() => undefined);
+      const again = await this.recovered(res, said, h, ask);
+      if (again) return again;
+      throw ApiError.of(res.status, said, res.statusText);
+    };
+    const res = await ask(headers);
     if (isBytes(def.reply)) return res;
     if (isStream(def.reply)) return streamed(res, this.baseUrl);
     if (!def.reply) return undefined;

@@ -480,25 +480,40 @@ test('a long press that is a menu\'s is the menu\'s alone (0342): WebKit\'s own 
 });
 
 /** A finger drawn on the page from (x0, y0) to (x1, y1), a move a frame, as touch events (Playwright's touchscreen only taps). */
-async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8) {
-  await page.evaluate(async ({ from, to, steps }) => {
+/**
+ * A finger drawn from `from` to `to`. `second`: another finger put down beside it halfway, and both lifted at the end;
+ * `cancel`: the touch taken by the system at the end (its own gesture), not lifted.
+ */
+async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8, how: { second?: boolean; cancel?: boolean } = {}) {
+  await page.evaluate(async ({ from, to, steps, how }) => {
     const target = document.elementFromPoint(from[0], from[1]) ?? document.body;
-    const send = (type: string, x: number, y: number, ended = false) => {
-      const t = { identifier: 3, clientX: x, clientY: y, target };
+    const finger = (x: number, y: number, identifier = 3) => ({ identifier, clientX: x, clientY: y, target });
+    type Finger = ReturnType<typeof finger>;
+    const send = (type: string, touches: Finger[], changed: Finger) => {
       const e = new Event(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(e, 'touches', { value: ended ? [] : [t] });
-      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      Object.defineProperty(e, 'touches', { value: touches });
+      Object.defineProperty(e, 'changedTouches', { value: [changed] });
       target.dispatchEvent(e);
     };
     const frame = () => new Promise((r) => setTimeout(r, 20));
-    send('touchstart', from[0], from[1]);
+    let second: Finger | null = null;
+    const first = finger(from[0], from[1]);
+    send('touchstart', [first], first);
     for (let i = 1; i <= steps; i++) {
       await frame();
-      send('touchmove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      const at = finger(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
+      if (how.second && i === Math.ceil(steps / 2)) {
+        second = finger(from[0] + 40, from[1] + 120, 4);
+        send('touchstart', [at, second], second);
+      }
+      send('touchmove', second ? [at, second] : [at], at);
     }
     await frame();
-    send('touchend', to[0], to[1], true);
-  }, { from, to, steps });
+    const last = finger(to[0], to[1]);
+    if (how.cancel) send('touchcancel', [], last);
+    else send('touchend', second ? [second] : [], last);
+    if (second) send('touchend', [], second);
+  }, { from, to, steps, how });
 }
 
 test('the drawer swiped (0342): drawn out from the left edge, back over it to close; a scroll from the edge, or a short draw, opens nothing', async ({ page }) => {
@@ -526,6 +541,21 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2]);
   await expect(open).toHaveCount(0);
   await expect(page.getByTestId('show-navigation')).toBeVisible();
+
+  // A swipe given up leaves the drawer as it was, nothing of it left drawn: a second finger put down partway, or the
+  // touch taken by the system (its own swipe from the edge) however far it was drawn; open, the same.
+  const drawn = () => drawer.evaluate((el) => el.style.transform + el.style.visibility);
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2], 8, { second: true });
+  await expect(open).toHaveCount(0);
+  expect(await drawn()).toBe('');
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2], 8, { cancel: true });
+  await expect(open).toHaveCount(0);
+  expect(await drawn()).toBe('');
+  await swipe(page, [6, height / 2], [width * 0.7, height / 2]);
+  await expect(open).toHaveCount(1);
+  await swipe(page, [box.x + box.width - 30, height / 2], [10, height / 2], 8, { cancel: true });
+  await expect(open).toHaveCount(1);
+  expect(await drawn()).toBe('');
 });
 
 test('back in Settings by a swipe (0992): drawn in from the left edge, a section back to the list and a component\'s page back to its section; a short draw or a scroll does nothing, and the drawer behind is left as it was', async ({ page }) => {
@@ -551,6 +581,10 @@ test('back in Settings by a swipe (0992): drawn in from the left edge, a section
   await expect(page.getByTestId('settings-title')).toHaveText('You');
   await swipe(page, [6, height / 2], [10, height / 2 - 200]);
   await expect(page.getByTestId('settings-title')).toHaveText('You');
+  // A second finger put down partway: given up, the page slid back where it was.
+  await swipe(page, [6, height / 2], [width * 0.6, height / 2], 8, { second: true });
+  await expect(page.getByTestId('settings-title')).toHaveText('You');
+  await expect.poll(() => page.locator('dialog.modal-backdrop[open] > *').first().evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
   await swipe(page, [6, height / 2], [width * 0.6, height / 2]);
   await expect(list).toBeVisible();
   await expect(page.getByTestId('settings-title')).toBeHidden();

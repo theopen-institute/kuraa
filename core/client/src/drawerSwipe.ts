@@ -5,7 +5,8 @@
 //
 // Touch events, not pointer events: once a sideways swipe is told apart from a scroll (its first move more across than
 // up or down), the page is kept from scrolling under it, which only a touch's moves can do (a pointer's are cancelled
-// as the page begins to scroll). A finger that moves up or down first is a scroll, and left alone.
+// as the page begins to scroll). A finger that moves up or down first is a scroll, and left alone. A swipe given up (a
+// second finger put down, or the finger taken by the system's own gesture) leaves the drawer as it was before it.
 
 /** How near the left edge a finger must land to draw the drawer out (px). */
 const EDGE = 24;
@@ -59,8 +60,18 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
 
   const touchOf = (e: TouchEvent) => finger && [...e.changedTouches].find((t) => t.identifier === finger!.id);
 
-  const start = (e: TouchEvent) => {
+  /** The finger no longer followed, and the drawer, if it was being drawn, back where it was before it. */
+  function abandon() {
+    const f = finger;
     finger = null;
+    if (!f?.swipe) return;
+    release();
+    if (ctx.open() !== !f.opening) ctx.setOpen(!f.opening);
+  }
+
+  const start = (e: TouchEvent) => {
+    // A second finger put down: a pinch or a slip, not this swipe.
+    abandon();
     if (!ctx.enabled() || e.touches.length !== 1) return;
     const t = e.changedTouches[0]!;
     const open = ctx.open();
@@ -68,8 +79,9 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     const drawer = ctx.drawer();
     // Closed: a finger landing at the left edge. Open: one landing on the drawer or the page dimmed behind it.
     if (!open && t.clientX > EDGE) return;
-    // Not in a dialog over the page (Settings): the drawer is behind it, and a swipe there is the dialog's (0992).
-    if (target instanceof Element && target.closest('dialog')) return;
+    // Not in a dialog over the page (Settings), nor in a component's window at its foot (a sheet, 0679): the drawer is
+    // behind them, and a swipe there is theirs (0992).
+    if (target instanceof Element && target.closest('dialog, .window-popover')) return;
     // Not from what takes its own touches (touch-action: none, as an image's resize handle near the edge does): the
     // finger is theirs.
     if (!open && target instanceof Element && getComputedStyle(target).touchAction === 'none') return;
@@ -93,7 +105,10 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
       }
     }
     if (!finger.swipe) return;
+    // The finger's moves the drawer's alone, not also what it landed on: a book's page turned under it (an EPUB's,
+    // which follows a finger's moves of its own).
     e.preventDefault();
+    e.stopPropagation();
     // Its speed over a frame's time at least: two moves a moment apart are no flick.
     const dt = e.timeStamp - finger.last.t;
     if (dt >= FRAME_MS) {
@@ -109,6 +124,8 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
   const end = (e: TouchEvent) => {
     const t = touchOf(e);
     if (!t || !finger) return;
+    // Taken by the system (its own swipe from the edge, a call): not let go of, so nothing is settled by it.
+    if (e.type === 'touchcancel') return abandon();
     const f = finger;
     finger = null;
     if (!f.swipe) return;
@@ -120,7 +137,8 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     if (ctx.open() !== open) ctx.setOpen(open);
     if (open !== was) ctx.settled?.(open);
     // A swipe is no tap: the click a platform might make of it on what it ended over goes nowhere.
-    if (e.type === 'touchend') e.preventDefault();
+    e.preventDefault();
+    e.stopPropagation();
   };
 
   const options = { capture: true, passive: false } as const;

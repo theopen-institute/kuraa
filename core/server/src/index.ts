@@ -426,8 +426,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     keyRevoked: (key) => hub.hub.nodes.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
-      // Who may (0950): its owner and admins, and anyone in a workspace it holds, as its owner lets them.
-      may: async (person, role) => (o.web?.devicesFor === 'none' ? false : role ? true : o.web?.devicesFor === 'admins' ? false : (await hub.hub.nodes.workspacesOf(person)).length > 0),
+      // Who may (0950): its owner and admins, anyone in a workspace it holds, or anyone using Kuraa, as its owner lets them.
+      may: async (person, role) => (o.web?.devicesFor === 'none' ? false : role || o.web?.devicesFor === 'anyone' ? true : o.web?.devicesFor === 'admins' ? false : (await hub.hub.nodes.workspacesOf(person)).length > 0),
       keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
       make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),

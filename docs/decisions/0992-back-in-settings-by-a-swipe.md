@@ -22,6 +22,9 @@ thumb's reach, while the same swipe opened the drawer behind the window, unseen.
    happens. Built (`dialogSwipe.ts`, in `ModalDialog.vue`).
 2. **The drawer's swipe not taken in a dialog**: a touch beginning in one is the dialog's. Built.
 
+Mended (2026-12-21): a second finger put down partway gives the swipe up, the page sliding back where it was, not
+left where it was drawn.
+
 Wherever a touch screen is, not only at a phone's width: a tablet's Settings goes back the same way.
 
 ## Later

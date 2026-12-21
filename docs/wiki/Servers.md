@@ -172,18 +172,20 @@ to its owner and its admins, each in a card of its own:
   ticked, a field as you leave it, and the Mail card's as a whole as you leave the card: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it, and under People in each workspace it holds, as its device there is called; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates automatically**, whether it **collects error logs and crash reports from users**, **who can use it from a
-  browser** as one of their devices (**Anyone in its workspaces**, **Its owner and admins** or **No one**; people with
-  accounts are the Accounts card's; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
-  their mail: **who can make an account** (**No one**, **People the owner invites** or **Anyone at an allowed address**;
-  [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the **allowed addresses**, the address mail is sent from, and the mail server (host, port, user,
+  browser** as one of their devices (**Anyone using Kuraa**, from a server on 0.37 or later, **Anyone in its workspaces**,
+  **Its owner and admins** or **No one**; people with accounts always can, so where accounts are on **No one** reads
+  **Only people with accounts**, and the others say so; [0950](../decisions/0950-who-uses-a-server-from-a-browser.md)) and how much memory each person may take (`--device-memory`, below), and **accounts** with
+  their mail: **who can make an account** (**No one**, **People the owner invites**, **Anyone at an allowed address**, with the
+  **allowed addresses** beneath it, or **Anyone**; [0952](../decisions/0952-accounts-by-who-and-new-accounts.md)), the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). Accounts can be turned on once Mail is set up. **Send a test mail** saves Mail and tries it. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk; a newer release where one is out (also said on the
   server's row in Your servers as *update available*), with **Update…** for its owner, which downloads it, checks it is
   signed with the release key, and restarts the server to it where a service runs it (started by hand, it is ready for
   its next start, and the panel says so); **Restart…** for its owner, where a service runs it, at any time
-  ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and each workspace it holds (devices connected,
-  when work last came in, its size; or, one it is not in, why: opening, could not open and why, waiting for a member's
+  ([0951](../decisions/0951-a-newer-server-said-and-taken-from-the-app.md)); and, beneath how many workspaces it holds and
+  the room they take in all, each one, the latest work first, by the name your device knows it by (a server cannot read
+  a sealed workspace's name), with its size, and beneath it the devices connected and when work last came in; or, one it is not in, why: opening, could not open and why, waiting for a member's
   device to let it in, or taken out), with **Let go…** for its owner, as `server remove` there, its copy deleted: the
   server is still one of the workspace's members until the workspace's owner takes it out. A server holds a workspace
   once: a second copy of one it is in, not in itself, it lets go of within the minute

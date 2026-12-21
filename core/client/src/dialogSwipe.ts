@@ -40,6 +40,8 @@ export function dialogSwipe(dialog: HTMLDialogElement): () => void {
   }
 
   const start = (e: TouchEvent) => {
+    // A second finger put down: a pinch or a slip, not this swipe, and the page slides back where it was.
+    if (finger?.swipe) release(finger.page, false);
     finger = null;
     if (e.touches.length !== 1) return;
     const t = e.changedTouches[0]!;

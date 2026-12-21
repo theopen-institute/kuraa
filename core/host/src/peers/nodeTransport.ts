@@ -121,8 +121,15 @@ export class NodeTransport {
       void this.announcing.retopic();
     },
     close: async () => {
+      const swarm = this.swarm;
+      if (!swarm) return;
       // Quitting, the notices on the DHT are left to expire (0774); `force` leaves the shared DHT node alone (dht.ts).
-      await this.swarm?.destroy(this.ctx.quitting() ? { force: true } : undefined);
+      if (this.ctx.quitting()) return void (await swarm.destroy({ force: true }));
+      // Its server closed beside its topics let go of, not after them (0996): a topic it announces waits for the server
+      // to listen, which waits for the DHT to answer, and where the DHT cannot be reached (a network letting no UDP out)
+      // that is some 6 s on, a join through a server alone waiting as long to open. Closing the server ends that wait.
+      await Promise.all([swarm.server.close(), swarm.clear()]);
+      await swarm.destroy();
     },
   };
 

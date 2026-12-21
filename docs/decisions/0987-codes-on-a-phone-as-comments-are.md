@@ -3,7 +3,7 @@ status: done
 area: editor
 changes: [0082, 0343, 0791]
 ---
-# 0986 · Codes on a phone as comments are, and a selection that leaves the margin alone
+# 0987 · Codes on a phone as comments are, and a selection that leaves the margin alone
 
 Changes [0791](0791-the-texts-right-click-menu.md)'s ＋ in the margin (none on a touch screen),
 [0343](0343-small-screens-and-touch.md)'s marks in a narrow pane, and [0082](0082-annotations.md)'s codes as tags in

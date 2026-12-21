@@ -756,7 +756,7 @@ test('a document on a phone never scrolls sideways (0343): a wide table scrolls 
   }
 });
 
-test('on a phone, a selection leaves the margin as it is, and codes work as comments do (0986): no ＋ beside it, no line wrapped again; a coded passage tinted, a # at it opening a card that names its code and removes it', async ({ page }) => {
+test('on a phone, a selection leaves the margin as it is, and codes work as comments do (0987): no ＋ beside it, no line wrapped again; a coded passage tinted, a # at it opening a card that names its code and removes it', async ({ page }) => {
   const by = { name: 'Toucher', email: 't@example.org', color: '#3366aa' };
   const turn = async (on: boolean) => {
     for (const f of ['annotations', 'coding']) expect((await api(`/api/features/${f}`, { method: 'PATCH', body: JSON.stringify({ on, by }) })).status).toBe(200);

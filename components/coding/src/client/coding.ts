@@ -49,11 +49,11 @@ interface Doc {
   /** A tag in the text being made a code, while its code box is open (0584): where it is, and the paragraph above, while chosen. */
   tag: { from: number; to: number; passage: { from: number; to: number } | null } | null;
   /**
-   * The pane narrow (0986), as the margin was last drawn (editor.plugins 1.3): a mark at each coded passage in place of
+   * The pane narrow (0987), as the margin was last drawn (editor.plugins 1.3): a mark at each coded passage in place of
    * its tags, the passages tinted in their codes' colours.
    */
   narrow: boolean;
-  /** The card a passage's mark opened (0986), and which passage's (`passageKey`), while it is open: drawn again as what it shows changes. */
+  /** The card a passage's mark opened (0987), and which passage's (`passageKey`), while it is open: drawn again as what it shows changes. */
   card: { pop: WindowTransient; refresh(): void } | null;
   cardFor: string | null;
 }
@@ -757,7 +757,7 @@ function tagMenu(store: Doc, g: Group, at: HTMLElement) {
   });
 }
 
-/** A coded passage (0986): its ends, every code at it under one mark in a narrow pane. */
+/** A coded passage (0987): its ends, every code at it under one mark in a narrow pane. */
 const passageKey = (g: Group) => `${g.from}-${g.to}`;
 
 /** The groups at each passage, in the order of the text. */
@@ -768,7 +768,7 @@ function byPassage(groups: Group[]): [string, Group[]][] {
 }
 
 /**
- * The codes at a passage (0986), in a card below it, as a comment's thread is (a sheet at the window's foot on a phone),
+ * The codes at a passage (0987), in a card below it, as a comment's thread is (a sheet at the window's foot on a phone),
  * opened by its mark in a narrow pane: each code by its name, in its colour, who coded it, and what can be done (remove
  * yours, everything coded with it, a code not in the codebook brought or named); a code added; the codebook. Its mark
  * again closes it. It follows its passage as the text changes, and closes once nothing there is coded.
@@ -968,7 +968,7 @@ function editor(base: Store): KindEditor {
     } satisfies MarginItem;
   });
   /**
-   * A mark at each coded passage (0986), in a narrow pane: # in its first code's colour, #2 and so on where several
+   * A mark at each coded passage (0987), in a narrow pane: # in its first code's colour, #2 and so on where several
    * codes are on it; its title names them. Opened, its card (`openCodesCard`), and drawn as active meanwhile.
    */
   const passageMarks = (view: EditorView): MarginItem[] => byPassage(codedGroups(store, codes, view.state.doc)).map(([k, gs]) => ({
@@ -986,7 +986,7 @@ function editor(base: Store): KindEditor {
       const size = doc.content.size;
       const decos: Decoration[] = [];
       // Coded passages: shown while pointed at (their tag in the margin, or the passage), in their code's colour. In a
-      // narrow pane (0986), where nothing is pointed at, always, faintly; the one whose card is open, as pointed at.
+      // narrow pane (0987), where nothing is pointed at, always, faintly; the one whose card is open, as pointed at.
       const pointed = new Set([...store.hoverText, ...(store.hoverTag ? [store.hoverTag] : [])]);
       if (pointed.size || store.narrow) {
         for (const g of codedGroups(store, codes, doc)) {
@@ -1030,7 +1030,7 @@ function editor(base: Store): KindEditor {
       }
       return decos;
     },
-    // A tag for each code at each passage, in its colour, at the passage's first line. In a narrow pane (0986), with no
+    // A tag for each code at each passage, in its colour, at the passage's first line. In a narrow pane (0987), with no
     // room for a code's name, a mark at each passage, as a comment's bubble is: # in its code's colour, with how many
     // codes where there are several, opening a card below the passage that names them.
     margin: (view, room) => {
@@ -1114,7 +1114,7 @@ function editor(base: Store): KindEditor {
       store.closeMenu = null;
       store.card?.pop.close('done');
     },
-    // A passage's card (0986) drawn again where what it shows changed (anyone's coding, a code renamed), else kept below it.
+    // A passage's card (0987) drawn again where what it shows changed (anyone's coding, a code renamed), else kept below it.
     redrawn: () => store.card?.refresh(),
     update: () => store.card?.refresh(),
     mounted: (view) => {

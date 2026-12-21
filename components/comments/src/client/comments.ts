@@ -847,7 +847,7 @@ function editor(base: Store): KindEditor {
  * A comment begun from the margin (0791): a bubble with ＋ at the line where the text selected begins, while text is
  * selected in the document and the editor has the focus, where yours can be kept (the base's room); as Comment in the
  * text's right-click menu and ⌥⌘M, which it says. None while a new comment's box is open. None on a touch screen
- * (0986), where Comment is in the bar at the foot (0343): there, as the margin of a narrow pane is made room for while
+ * (0987), where Comment is in the bar at the foot (0343): there, as the margin of a narrow pane is made room for while
  * anything is in it, the bubble coming and going with the selection had every line wrapped again.
  */
 function newCommentMark(store: Doc, view: EditorView): MarginItem[] {

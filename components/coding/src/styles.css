@@ -1,6 +1,6 @@
 /* Coding's look (0299; 0426 §3): its own, returned as its page part's `styles`, every class starting "coding-". What it
    draws with of the annotations' kit (`annotations-…`) is the base's, styled there. */
-/* In a narrow pane (0986): every coded passage tinted faintly in its code's colour, as a comment's is, and a card at
+/* In a narrow pane (0987): every coded passage tinted faintly in its code's colour, as a comment's is, and a card at
    a passage's mark naming its codes (a sheet at the window's foot on a phone). */
 .coding-coded { background: color-mix(in srgb, var(--kuraa-code, #888) 12%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--kuraa-code, #888) 50%, transparent); }
 .coding-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }

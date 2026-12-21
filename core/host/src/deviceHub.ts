@@ -390,6 +390,25 @@ export class DeviceHub {
     return out;
   }
 
+  /**
+   * The workspaces the device's people but `folder` list (PeopleOnHub.othersWorkspaces, 0998), by id and where each is;
+   * null where no one else is kept. One whose list cannot be read is left out.
+   */
+  private othersWorkspaces(folder: string): { id: string; dir: string }[] | null {
+    const people = this.o.people;
+    const others = people?.read().people.filter((p) => p.folder !== folder) ?? [];
+    if (!others.length) return null;
+    const registryOf = this.o.registryOf;
+    if (!registryOf) return [];
+    return others.flatMap((p) => {
+      try {
+        return listed(registryOf(DevicePeople.dataOf(this.o.data, p.folder))).map((e) => ({ id: e.id, dir: e.dir }));
+      } catch {
+        return [];
+      }
+    });
+  }
+
   /** The app told that who is signed in, or whose hub runs, changed (DeviceHubOptions.changed). */
   private tellChanged(): void {
     try {
@@ -436,6 +455,7 @@ export class DeviceHub {
       folder,
       ...(first ? { first: true } : {}),
       list: () => people.list(),
+      othersWorkspaces: () => this.othersWorkspaces(folder),
       ...(this.o.outOfSight ? { outOfSight: true } : {}),
       get away() {
         return people.awayOf(folder);

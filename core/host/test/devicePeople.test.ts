@@ -1,15 +1,16 @@
 // The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0705); signed out as on a
 // first run; one hub at a time, the signed-in person's, switched in place on the same address.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
 import { pointerOf } from '../src/repositoryHome.js';
 import { PeopleUnreadable } from '../src/devicePeople.js';
 import { createPerson, homePersonFile, kuraaHome, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { vouchedDevice } from './vouchedDevice.js';
+import type { Report } from '../src/reports.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const dirs: string[] = [];
@@ -695,6 +696,67 @@ describe('several people signed in at once (0479, step 2)', () => {
       await vi.waitFor(() => expect(people.alsoSignedIn()).toEqual([]), { timeout: 10_000 });
       expect(device.alongside.size).toBe(0);
       expect([people.signedIn(), device.current]).toEqual([grace, window]);
+    } finally {
+      await device.stop();
+    }
+  }, 60_000);
+});
+
+describe('a report on a device several people use (0998)', () => {
+  it('holds none of the other person’s workspaces’ lines, from the device’s one log', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const grace = await people.signOut();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signIn(FIRST);
+    // The device's one log, every hub's lines in it as the desktop app writes them.
+    const log = join(base, 'logs', 'kuraa.log');
+    mkdirSync(dirname(log), { recursive: true });
+    const said = (m: string) => appendFileSync(log, `${new Date().toISOString()} [hub] ${m}\n`);
+    let port = 0;
+    const device = new DeviceHub({
+      people,
+      data,
+      registryOf: (d) => join(d, 'workspaces.json'),
+      start: async (p) => {
+        const h = await startHub({
+          root: join(base, `workspaces ${p.folder || 'first'}`), registry: join(p.data, 'workspaces.json'), port: p.alongside ? 0 : port, token: p.alongside ? `tok-${p.folder}` : 'tok',
+          hosts: { timings: FAST }, personFile: p.file, log: said, logs: [log], ...(p.people ? { people: p.people } : {}),
+        });
+        if (!p.alongside) port = Number(new URL(h.url).port);
+        return h;
+      },
+      log: (m) => appendFileSync(log, `${new Date().toISOString()} [desktop] ${m}\n`),
+    });
+    const api = (url: string, token: string, path: string, body: unknown) => fetch(`${url}${path}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    try {
+      const ada = await device.ensure();
+      const adaF = people.signedIn();
+      const g = await device.signInAlso(grace);
+      const made = async (url: string, token: string, name: string) => ((await (await api(url, token, '/hub/api/workspaces', { kind: 'new', name })).json()) as { workspace: { id: string; path: string } }).workspace;
+      const fieldNotes = await made(ada.url, 'tok', 'Field notes');
+      const garden = await made(g.url, g.token, 'Garden');
+      said(`[your settings, ${adaF.slice(0, 8)}] a line of Ada's settings`);
+      said(`[your settings, ${grace.slice(0, 8)}] a line of Grace's settings`);
+      await vi.waitFor(() => expect(readFileSync(log, 'utf8')).toContain(`[${garden.id}] open`));
+      expect(readFileSync(log, 'utf8')).toContain(`[${fieldNotes.id}] open`);
+
+      // Grace's report: her workspace's lines and the device's, none of Ada's.
+      const report = (await (await api(g.url, g.token, '/hub/api/report/file', {})).json()) as Report;
+      const text = report.logs[0]!.text;
+      expect(text).toContain(`[${garden.id}] open: Garden`);
+      expect(text).toContain('a line of Grace');
+      expect(text).toContain('[desktop] signed in beside the others');
+      expect(text).not.toContain(`[${fieldNotes.id}]`);
+      expect(text).not.toContain('a line of Ada');
+      expect(report.workspaces.map((w) => w.id)).toEqual([garden.id]);
+      // Ada's, the other way about.
+      const hers = ((await (await api(ada.url, 'tok', '/hub/api/report/file', {})).json()) as Report).logs[0]!.text;
+      expect(hers).toContain(`[${fieldNotes.id}] open: Field notes`);
+      expect(hers).not.toContain(`[${garden.id}]`);
     } finally {
       await device.stop();
     }

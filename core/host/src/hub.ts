@@ -90,7 +90,7 @@ import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
-import { forServerDevice, YouKeeper } from './youStore.js';
+import { forServerDevice, settingsLogTag, YouKeeper, youDir } from './youStore.js';
 import { YourWorkspaces } from './yourWorkspaces.js';
 import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
@@ -331,6 +331,13 @@ export class Hub implements HubServed, HubParts {
         return said.filter((p): p is { name: string; to: string } => !!p);
       },
       deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
+      // On a device others use too (0998): their lines kept out of this person's reports, told apart by whose tags they carry.
+      apart: async () => {
+        const theirs = o.people?.othersWorkspaces?.();
+        if (!theirs) return null;
+        const settings = settingsLogTag(o.you?.dir ?? youDir(this.personFile));
+        return { mine: { workspaces: this.list().map((w) => w.id), settings: o.people?.first ? [settings, 'your settings'] : [settings] }, theirs };
+      },
     });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = this.profile.usesDeviceServices ? this.platform.get('keyStore') : null;

@@ -147,6 +147,34 @@ describe('surfaces in the shell', () => {
     h.dispose();
   });
 
+  it('give the editor’s view in their frames only where their manifests name kuraa.prosemirror, or shell.surfaces 1, which gave it (1000 K4)', async () => {
+    const frames: Record<string, SurfaceFrame> = {};
+    const of = (id: string) => surface({ id, mount: (_el, f) => void (frames[id] = f) });
+    const clients = { pm: surfacesPage('pm', of('pm')), old: surfacesPage('old', of('old')), plain: surfacesPage('plain', of('plain')) };
+    const { h } = host(clients, [
+      status('pm', points({ requires: { 'shell.surfaces': '2.0', 'kuraa.prosemirror': '1.2' } })),
+      status('old', points({ requires: { 'shell.surfaces': '1.0' } })),
+      status('plain'),
+    ]);
+    await h.load();
+    await nextTick();
+    const view = { pm: true };
+    const doc = { path: 'a.md', view: () => view, source: () => false };
+    const panelCtx = { onAsk: () => () => undefined, close: () => undefined, view: () => view, open: () => doc } as never;
+    for (const id of ['pm', 'old', 'plain']) {
+      h.openSurface(id);
+      h.dialogPanels.value[0]!.panel.mount({} as HTMLElement, panelCtx);
+    }
+    expect(() => frames.plain!.document!.view()).toThrow(/^The feature plain reads the editor’s view without its manifest saying so \("requires": \{ "kuraa\.prosemirror": "1\.\d+" \}\)\.$/);
+    expect(() => frames.plain!.document!.opened()!.view()).toThrow(/plain reads the editor’s view without/);
+    expect(frames.plain!.document!.opened()!.path).toBe('a.md');
+    for (const id of ['pm', 'old']) {
+      expect(frames[id]!.document!.view(), id).toBe(view);
+      expect(frames[id]!.document!.opened()!.view(), id).toBe(view);
+    }
+    h.dispose();
+  });
+
   it('refuse keys something else has, said for Settings › Components', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const quick = surfacesPage('quick', surface({ id: 'quick', label: 'Quick', opens: { keys: 'Mod-Alt-y' } }));

@@ -3,7 +3,7 @@
 // workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName, type SpeechHostAsk, type SpeechReading, type SpeechService } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
@@ -16,8 +16,9 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
+import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
 import { POINTS as EDITOR_POINTS, SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
-import { shallowRef, watch } from 'vue';
+import { markRaw, shallowRef, watch } from 'vue';
 import { S } from './strings.js';
 
 /**
@@ -535,6 +536,7 @@ const OWN_ROUTE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
 export function pageContext(feature: { id: string }, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages, services: (name: string) => object | null = () => null): PageContext {
   const id = feature.id;
   const named = (point: string) => namesPoint(status().points, point);
+  const pm = prosemirrorHold(id, () => status().points);
   const platform = (name: string): object | null => {
     if (!named(`platform.${name}`)) throw new Error(`The feature ${id} uses the device's ${name} without its manifest saying so ("uses": { "platform.${name}": "1.0" }).`);
     // Only where the device offers it at a version serving the one its manifest names (0403): a member since then the
@@ -647,7 +649,10 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       // them; ones that say nothing where the app gives none.
       if (name === KURAA_FORMATS.id || name === KURAA_BLOCKS.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
-        return name === KURAA_FORMATS.id ? app.formats?.() ?? NO_FORMATS : app.blocks?.() ?? NO_BLOCKS;
+        if (name === KURAA_BLOCKS.id) return app.blocks?.() ?? NO_BLOCKS;
+        // A format's editor module is ProseMirror's (1000 K4): held to kuraa.prosemirror.
+        const formats = app.formats?.() ?? NO_FORMATS;
+        return { ...formats, editor: pm.held('reads a format’s editor module', (type: string) => formats.editor(type)) } satisfies FormatsService;
       }
       // Documents' rooms (0423 §4), only where its manifest names them, each opened only where it says it may
       // (`workspace.live`: the document live, every component's state in it); none where the app gives none.
@@ -656,7 +661,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         const rooms = app.rooms?.();
         return rooms ? ({ open: (path, options) => {
           may('workspace.live', 'opens a document live');
-          return rooms.open(path, options);
+          // Its binding to ProseMirror held to kuraa.prosemirror (1000 K4); the room itself as the core made it, for this
+          // part alone (its runner is found by it).
+          const room = rooms.open(path, options);
+          room.prosemirror = pm.held('binds a room to ProseMirror', room.prosemirror);
+          return room;
         }, opens: (path) => rooms.opens(path) } satisfies RoomsService) : null;
       }
       // The device's, by the same name (0369): 'platform.speech'.
@@ -719,7 +728,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onPageAlone: (fn) => app.onPageAlone(fn),
       commandList: () => app.commandList(),
       onCommandListChange: (fn) => app.onCommandListChange(fn),
-      overEditor: (element, view) => app.overEditor?.(element, view) ?? (() => undefined),
+      overEditor: pm.held('draws over the editor', (element: HTMLElement, view: EditorView) => app.overEditor?.(element, view) ?? (() => undefined)),
       openLink: (href, from) => app.openLink?.(href, from),
       editorCommands: () => app.editorCommands?.() ?? [],
       onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
@@ -747,6 +756,37 @@ function ofPoint<T extends object>(id: string, point: string, doing: string, poi
   }
   return out;
 }
+
+/**
+ * What of the page is ProseMirror's (0434 §6: prosemirror-kit's `kuraa.prosemirror`), held to a part's manifest naming
+ * that point (1000 K4) as ofPoint holds `ctx.files`, `ctx.window` and `ctx.drag` to theirs: the editor's view (a
+ * surface's frame's, the open document's, the ⋯ menu's), the window over an editor, a room's binding, a format's editor
+ * module. Each refused, saying so, as it is asked; given where the host has not said the manifest yet.
+ */
+export function prosemirrorHold(id: string, points: () => FeaturePoints | undefined) {
+  const held = <A extends unknown[], R>(doing: string, fn: (...a: A) => R) => (...a: A): R => {
+    const p = points();
+    if (p && !namesPoint(p, KURAA_PROSEMIRROR)) throw new Error(`The feature ${id} ${doing} without its manifest saying so ("requires": { "${KURAA_PROSEMIRROR}": "${PROSEMIRROR_POINTS[KURAA_PROSEMIRROR]}" }).`);
+    return fn(...a);
+  };
+  const opened = new WeakMap<OpenDocument, OpenDocument>();
+  return {
+    held,
+    /** The open document as the part is given it (`opened()`): its view held, the rest as its surface gives it; the same each time. */
+    opened: (doc: OpenDocument | null): OpenDocument | null => {
+      if (!doc) return null;
+      let out = opened.get(doc);
+      if (!out) {
+        out = markRaw({ ...doc, view: held(READS_VIEW, () => doc.view()) });
+        opened.set(doc, out);
+      }
+      return out;
+    },
+  };
+}
+const KURAA_PROSEMIRROR = 'kuraa.prosemirror';
+/** What a part reading the editor's view is said to do, refused. */
+export const READS_VIEW = 'reads the editor’s view';
 
 /** The points a page part's context is split into (0434 §5): its drags, the workspace's files, the window. */
 const KURAA_DRAG = 'kuraa.drag';

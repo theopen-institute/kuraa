@@ -168,7 +168,7 @@ const FROM_CALLS: {
   }),
   popupMenus: (call) => ({
     show: async (menu) => {
-      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}), ...(i.edit === 'cut' || i.edit === 'copy' || i.edit === 'paste' ? { edit: i.edit } : {}) } : null));
+      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(i.muted ? { muted: true } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}), ...(i.edit === 'cut' || i.edit === 'copy' || i.edit === 'paste' ? { edit: i.edit } : {}) } : null));
       const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
       return typeof chosen === 'string' ? chosen : null;
     },

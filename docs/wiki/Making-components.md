@@ -684,6 +684,13 @@ your copy of the workspace wrong or incomplete?*
   for this device. Its host part, if any, only contributes to the core's points (`contributes`: for running code, or a
   listener to the hub's notices, `kuraa.notices`, as System notifications' is) and says what it rests on
   (`acknowledges`).
+- `"server"`, where it runs in a server's own process, beside its hub, and nowhere else
+  ([1001](../decisions/1001-a-server-takes-components.md)): on where whoever runs the server turns it on (the server's
+  `settings.json`, `"components": { "<id>": true }`; else its `onByDefault`). Its host part has a part for the server
+  alone (`server(ctx)`, requiring `kuraa.server`), given the server's folder for it, its log, the network as its
+  manifest says and where the server's web side is, never a workspace or a person: what its web side answers with no
+  one signed in (`routes`, `server.web`) and what it answers its people's computers (`requests`, `server.requests`), each
+  named in `requires` and in `may`.
 
 A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
 workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default

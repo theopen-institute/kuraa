@@ -2,7 +2,7 @@
 // runs it has the feature on, and closed as it stops; the context it is given, which holds nothing of a workspace or a
 // person. The host gives it only to a feature whose manifest names the point and says `"scope": "server"`; a person's
 // server device, and every other host, makes none.
-import type { FeatureSettings, RouteAnswer, RouteArgs, RouteDef } from '@kuraa-writer/feature-kit';
+import type { FeatureSettings, RouteAnswer, RouteArgs, RouteDef, StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { Round, RoundOptions } from './host.js';
 
 /**
@@ -68,6 +68,13 @@ export interface ServerPart {
    * @since server.web 1.0
    */
   routes?: ServerRoute[];
+  /**
+   * What it answers a person's computer over the server's own channel (1001 §3: `server.requests`), each by its kind,
+   * asked as `{ t: 'component', feature, kind, body }`; the core refuses whoever may not ask before the part hears of
+   * it. Answered only with `server.requests` in its manifest's `requires` (or `uses`) and its `may`.
+   * @since server.requests 1.0
+   */
+  requests?: ServerRequest[];
   /**
    * Called as the server stops, or the part is let go of: waited for no longer than the host waits for any part's.
    * @since kuraa.server 1.0
@@ -150,4 +157,72 @@ export interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteS
  */
 export function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D> {
   return { ...said, def, handle };
+}
+
+/**
+ * Who may ask a server component's request (1001 §3), each taking in those above it: the server's owner; an admin (or
+ * its owner); anyone with an account here (or an admin, or its owner); anyone at all, as the identity they ask as.
+ * @since server.requests 1.0
+ */
+export type ServerWho = 'owner' | 'admin' | 'account' | 'anyone';
+
+/** Who may ask, in the order each takes in those before it. */
+export const SERVER_WHO: readonly ServerWho[] = ['owner', 'admin', 'account', 'anyone'];
+
+/** A request's kind (`ServerRequest.kind`): lowercase words, digits and dashes. */
+export const SERVER_REQUEST_KIND = /^[a-z][a-z0-9-]{0,62}$/;
+
+/**
+ * Who asks a request (1001 §3), as the core checked them over the connection (their identity's log, as the server keeps
+ * it; a device of theirs removed refused): their identity ID, the name they go by, their role here, and whether they have
+ * an account here.
+ * @since server.requests 1.0
+ */
+export interface ServerAsker {
+  /** @since server.requests 1.0 */
+  id: string;
+  /** @since server.requests 1.0 */
+  name: string;
+  /** @since server.requests 1.0 */
+  role: 'owner' | 'admin' | null;
+  /** @since server.requests 1.0 */
+  account: boolean;
+}
+
+/**
+ * What a request's answer is given: its body, checked by its schema where it declares one, and who asks.
+ * @since server.requests 1.0
+ */
+export interface ServerRequestCall<B = unknown> {
+  /** @since server.requests 1.0 */
+  body: B;
+  /** @since server.requests 1.0 */
+  from: ServerAsker;
+}
+
+/**
+ * A request a server's component answers a person's computer (1001 §3: `server.requests`): its kind, who may ask, its
+ * body's and its answer's schemas (any validator that speaks Standard Schema), and its answer: JSON, sent back as
+ * `{ t: 'component', body }`. A throw is a refusal, its message said to the asker. Made by `serverRequest`.
+ * @since server.requests 1.0
+ */
+export interface ServerRequest<B = unknown, R = unknown> {
+  /** @since server.requests 1.0 */
+  kind: string;
+  /** @since server.requests 1.0 */
+  who: ServerWho;
+  /** @since server.requests 1.0 */
+  body?: StandardSchemaV1<unknown, B>;
+  /** @since server.requests 1.0 */
+  reply?: StandardSchemaV1<R>;
+  /** @since server.requests 1.0 */
+  answer(call: ServerRequestCall<B>): R | Promise<R>;
+}
+
+/**
+ * A request a server's component answers (1001 §3), its types from its schemas.
+ * @since server.requests 1.0
+ */
+export function serverRequest<B = unknown, R = unknown>(request: ServerRequest<B, R>): ServerRequest {
+  return request as unknown as ServerRequest;
 }

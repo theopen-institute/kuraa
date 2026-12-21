@@ -80,7 +80,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, RefusalCode, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
 /** The meeting point (0806, step 2): a server waiting there for its people, a device finding them (loaded only when called). */
 export function meetingPoint() {

@@ -757,6 +757,7 @@ export const settingsStrings = {
       notify: 'tell you things',
       network: 'reach the internet',
       'server.web': 'answer at the server’s web address, with no one signed in',
+      'server.requests': 'answer what the server’s people ask of it from their computers',
     } as Record<string, string>,
     mayList: (things: string[]) => `Can ${things.join(', ')}.`,
     runtimes: { node: 'computers', bare: 'phones' } as Record<string, string>,

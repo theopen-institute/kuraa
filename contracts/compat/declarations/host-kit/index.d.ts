@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, StandardSchemaV1, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
+import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -1008,6 +1008,13 @@ interface ServerPart {
      */
     routes?: ServerRoute[];
     /**
+     * What it answers a person's computer over the server's own channel (1001 §3: `server.requests`), each by its kind,
+     * asked as `{ t: 'component', feature, kind, body }`; the core refuses whoever may not ask before the part hears of
+     * it. Answered only with `server.requests` in its manifest's `requires` (or `uses`) and its `may`.
+     * @since server.requests 1.0
+     */
+    requests?: ServerRequest[];
+    /**
      * Called as the server stops, or the part is let go of: waited for no longer than the host waits for any part's.
      * @since kuraa.server 1.0
      */
@@ -1082,6 +1089,65 @@ interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteSaid {
  * @since server.web 1.0
  */
 declare function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D>;
+/**
+ * Who may ask a server component's request (1001 §3), each taking in those above it: the server's owner; an admin (or
+ * its owner); anyone with an account here (or an admin, or its owner); anyone at all, as the identity they ask as.
+ * @since server.requests 1.0
+ */
+type ServerWho = 'owner' | 'admin' | 'account' | 'anyone';
+/** Who may ask, in the order each takes in those before it. */
+declare const SERVER_WHO: readonly ServerWho[];
+/** A request's kind (`ServerRequest.kind`): lowercase words, digits and dashes. */
+declare const SERVER_REQUEST_KIND: RegExp;
+/**
+ * Who asks a request (1001 §3), as the core checked them over the connection (their identity's log, as the server keeps
+ * it; a device of theirs removed refused): their identity ID, the name they go by, their role here, and whether they have
+ * an account here.
+ * @since server.requests 1.0
+ */
+interface ServerAsker {
+    /** @since server.requests 1.0 */
+    id: string;
+    /** @since server.requests 1.0 */
+    name: string;
+    /** @since server.requests 1.0 */
+    role: 'owner' | 'admin' | null;
+    /** @since server.requests 1.0 */
+    account: boolean;
+}
+/**
+ * What a request's answer is given: its body, checked by its schema where it declares one, and who asks.
+ * @since server.requests 1.0
+ */
+interface ServerRequestCall<B = unknown> {
+    /** @since server.requests 1.0 */
+    body: B;
+    /** @since server.requests 1.0 */
+    from: ServerAsker;
+}
+/**
+ * A request a server's component answers a person's computer (1001 §3: `server.requests`): its kind, who may ask, its
+ * body's and its answer's schemas (any validator that speaks Standard Schema), and its answer: JSON, sent back as
+ * `{ t: 'component', body }`. A throw is a refusal, its message said to the asker. Made by `serverRequest`.
+ * @since server.requests 1.0
+ */
+interface ServerRequest<B = unknown, R = unknown> {
+    /** @since server.requests 1.0 */
+    kind: string;
+    /** @since server.requests 1.0 */
+    who: ServerWho;
+    /** @since server.requests 1.0 */
+    body?: StandardSchemaV1<unknown, B>;
+    /** @since server.requests 1.0 */
+    reply?: StandardSchemaV1<R>;
+    /** @since server.requests 1.0 */
+    answer(call: ServerRequestCall<B>): R | Promise<R>;
+}
+/**
+ * A request a server's component answers (1001 §3), its types from its schemas.
+ * @since server.requests 1.0
+ */
+declare function serverRequest<B = unknown, R = unknown>(request: ServerRequest<B, R>): ServerRequest;
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 type MemoryLevel = 'low' | 'critical';
@@ -2727,6 +2793,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.host.person': "1.0";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.0";
+    readonly 'server.requests': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";
     readonly 'kuraa.linked-documents': "1.0";
@@ -2762,5 +2829,5 @@ declare const SERVED: Readonly<{
 /** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRoute };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerContext, ServerPace, ServerPart, ServerRoute, ServerRouteCall, ServerRouteSaid, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

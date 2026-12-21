@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { z } from 'zod';
 import { BYTES, defineRoute, routeError } from '@kuraa-writer/feature-kit';
-import { serverRoute, type ServerRoute } from '@kuraa-writer/host-kit';
-import { SettingsStore, startHub, type RunningHub } from '../../host/test/kuraa-host.js';
-import { startServer, type RunningServer } from '../src/index.js';
+import { serverRequest, serverRoute, type ServerRoute } from '@kuraa-writer/host-kit';
+import { SettingsStore, pairingWords, personKeys, serverAdds, startHub, type AddRequest, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
+import { pairServer, startServer, type RunningServer } from '../src/index.js';
 import { serverComponent } from './fixtures/server-component.js';
 
 const dirs: string[] = [];
@@ -252,5 +252,87 @@ describe('what a server’s components answer on its web side with no one signed
     // A path the core answers itself (its reports' key) stays the core's, said once.
     expect(await (await fetch(`${url}/reports/key`)).json()).toEqual({ error: 'This server takes no reports' });
     expect(log).toContain('web: fixture: a route not answered: GET /reports/key is a path the server answers itself');
+  });
+});
+
+describe('what a server’s components answer its people’s computers (1001, step 3: server.requests)', () => {
+  /** Pairing words taken and claimed, as the app does: `who` given `role` (the owner's words, or `code`, an admin's). */
+  async function claimed(s: RunningServer, who: Person, role: 'owner' | 'admin', code?: string) {
+    const { readServerLine, askServer } = await serverAdds();
+    const { redeemPairing } = await pairingWords();
+    const offer = code ? null : await pairServer(s.data);
+    const got = await redeemPairing(code ?? offer!.code, { bootstrap: testnet!.bootstrap as never, ms: 20_000 });
+    const line = readServerLine(got.line)!;
+    expect(await askServer(line.at, { t: 'claim', claim: line.claim! }, { bootstrap: testnet!.bootstrap as never, as: who })).toMatchObject({ t: 'claimed', role });
+    if (offer) expect(await offer.until).toBe('paired');
+    return line;
+  }
+
+  it('answers a request for whom it says (an admin: its owner and admins), refusing anyone else by its code before the component hears of it; its body and answer as it says', async () => {
+    const heard: { kind: string; from: unknown; body: unknown }[] = [];
+    const c = serverComponent('acme.fixture', {
+      manifest: { requires: { 'kuraa.server': '1.0', 'server.requests': '1.0' }, may: ['server.requests'] },
+      part: () => ({
+        requests: [
+          serverRequest({ kind: 'hello', who: 'admin', body: z.object({ name: z.string() }), reply: z.object({ said: z.string() }), answer: ({ body, from }) => {
+            heard.push({ kind: 'hello', from, body });
+            return { said: `Hello, ${body.name}, from ${from.name}` };
+          } }),
+          serverRequest({ kind: 'open-to-all', who: 'anyone', answer: ({ from }) => ({ you: from.role }) }),
+          serverRequest({ kind: 'owners', who: 'owner', answer: () => 'yes' }),
+          serverRequest({ kind: 'throws', who: 'anyone', answer: () => { throw new Error('not today'); } }),
+        ],
+      }),
+    });
+    const { s, log } = await server([c], { 'acme.fixture': true });
+    expect(log).toContain('components: acme.fixture is on, answering hello (asked by its admin), open-to-all (asked by anyone), owners (asked by its owner), throws (asked by anyone)');
+    const keys = await personKeys();
+    const [ada, bob, carl] = await Promise.all(['Ada', 'Bob', 'Carl'].map((n) => keys.createPerson(n, join(tmp(n), 'person.json'))));
+    const { askServer, ServerAskError } = await serverAdds();
+    const line = await claimed(s, ada!, 'owner');
+    const ask = (r: AddRequest, as: Person) => askServer(line.at, r, { bootstrap: testnet!.bootstrap as never, as });
+    const words = (await ask({ t: 'admin-words' }, ada!)) as { code: string };
+    await claimed(s, bob!, 'admin', words.code);
+    const hello = (as: Person, body: unknown = { name: 'there' }) => ask({ t: 'component', feature: 'acme.fixture', kind: 'hello', body }, as);
+    const refusal = async (p: Promise<unknown>) => {
+      const e = await p.then(() => null, (x: unknown) => x);
+      expect(e).toBeInstanceOf(ServerAskError);
+      return { code: (e as InstanceType<typeof ServerAskError>).code, message: (e as Error).message };
+    };
+
+    // Its owner and an admin: answered, as who they are.
+    expect(await hello(ada!)).toEqual({ t: 'component', body: { said: 'Hello, there, from Ada' }, name: line.name });
+    expect(await hello(bob!)).toEqual({ t: 'component', body: { said: 'Hello, there, from Bob' }, name: line.name });
+    expect(heard.map((h) => h.from)).toEqual([{ id: ada!.id, name: 'Ada', role: 'owner', account: false }, { id: bob!.id, name: 'Bob', role: 'admin', account: false }]);
+    // Anyone else: refused by its code, the component never told.
+    expect(await refusal(hello(carl!))).toEqual({ code: 'no-role', message: expect.stringMatching(/not this server’s owner or an admin/) });
+    expect(heard).toHaveLength(2);
+    // The owner's alone: an admin refused.
+    expect(await refusal(ask({ t: 'component', feature: 'acme.fixture', kind: 'owners' }, bob!))).toMatchObject({ code: 'not-owner' });
+    expect(await ask({ t: 'component', feature: 'acme.fixture', kind: 'owners' }, ada!)).toMatchObject({ t: 'component', body: 'yes' });
+    // Anyone's: anyone, as the identity they ask as.
+    expect(await ask({ t: 'component', feature: 'acme.fixture', kind: 'open-to-all' }, carl!)).toMatchObject({ t: 'component', body: { you: null } });
+    // Its body as it says, else refused before it hears; no such request; one that throws, said.
+    expect(await refusal(hello(ada!, { name: 7 }))).toMatchObject({ code: 'bad-request' });
+    expect(heard).toHaveLength(2);
+    expect(await refusal(ask({ t: 'component', feature: 'acme.fixture', kind: 'nothing' }, ada!))).toMatchObject({ code: 'no-such-request' });
+    expect(await refusal(ask({ t: 'component', feature: 'acme.other', kind: 'hello' }, ada!))).toMatchObject({ code: 'no-such-request' });
+    expect(await refusal(ask({ t: 'component', feature: 'acme.fixture', kind: 'throws' }, carl!))).toMatchObject({ code: 'failed', message: expect.stringMatching(/not today/) });
+  });
+
+  it('answers none of a component whose manifest does not say it may, nor one turned off', async () => {
+    const asked = { n: 0 };
+    const part = () => ({ requests: [serverRequest({ kind: 'hello', who: 'anyone', answer: () => ++asked.n })] });
+    const unsaid = serverComponent('acme.unsaid', { manifest: { requires: { 'kuraa.server': '1.0', 'server.requests': '1.0' } }, part });
+    const off = serverComponent('acme.off', { manifest: { requires: { 'kuraa.server': '1.0', 'server.requests': '1.0' }, may: ['server.requests'] }, part });
+    const { s, log } = await server([unsaid, off], { 'acme.unsaid': true });
+    expect(log).toContain('components: acme.unsaid: its requests are not answered: its manifest names "server.requests" in "requires" and in "may"');
+    const ada = await (await personKeys()).createPerson('Ada', join(tmp('ada'), 'person.json'));
+    const line = await claimed(s, ada, 'owner');
+    const { askServer } = await serverAdds();
+    for (const feature of ['acme.unsaid', 'acme.off']) {
+      await expect(askServer(line.at, { t: 'component', feature, kind: 'hello' }, { bootstrap: testnet!.bootstrap as never, as: ada })).rejects.toMatchObject({ code: 'no-such-request' });
+    }
+    expect(asked.n).toBe(0);
   });
 });

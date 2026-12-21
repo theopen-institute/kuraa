@@ -402,6 +402,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
+  // Its own components (1001): their parts made below, once its people's requests are listened for.
+  const parts = new ServerParts({ data, address: webAt ?? null, on: readServerSettings(data).settings.components ?? {}, ...(o.log ? { log: o.log } : {}) });
   const paired = new Paired({
     keepSettings: async (person, workspace) => {
       await settingsKept.keep(person, workspace);
@@ -413,6 +415,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     given: () => given,
     forPeople: () => forPeople,
     reportsAt,
+    // Its own components' requests (1001 §3), while their parts run.
+    parts: () => parts,
     // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
     heldOf: async (ids) => {
       const want = new Set(ids);
@@ -461,7 +465,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); tried again at the next server pair, and server join still works`));
   // Its own components' parts (1001), made once as it starts, where its settings turn them on (read as it starts: a
   // change takes effect at the next), before its web side answers for them.
-  const parts = new ServerParts({ data, address: webAt ?? null, on: readServerSettings(data).settings.components ?? {}, ...(o.log ? { log: o.log } : {}) });
   await parts.open(forServer);
   // The web side (0170): server devices, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];

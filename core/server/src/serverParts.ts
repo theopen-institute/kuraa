@@ -9,7 +9,7 @@
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SPEND, type FeatureSettings } from '@kuraa-writer/feature-kit';
-import { publisherOf, type HostFeature, type ServerContext, type ServerPart } from '@kuraa-writer/host-kit';
+import { publisherOf, SERVER_REQUEST_KIND, SERVER_WHO, type HostFeature, type ServerContext, type ServerPart, type ServerRequest } from '@kuraa-writer/host-kit';
 import { checkedFetch, closePart, featureProblem, manifestProblem, manifestSchema, openPart, partLife, scopeProblem, type PartLife } from '@kuraa-writer/host';
 import { placeOf, routeProblem, type ContributedRoute } from './serverWeb.js';
 
@@ -31,6 +31,8 @@ interface Running {
   part: ServerPart;
   life: PartLife;
   routes: ContributedRoute[];
+  /** The requests it answers (1001 §3: `server.requests`), by kind. */
+  requests: Map<string, ServerRequest>;
 }
 
 export interface ServerPartsOptions {
@@ -105,7 +107,7 @@ export class ServerParts {
         continue;
       }
       const life = partLife(() => SPEND, (line) => this.o.log?.(`${f.id}: ${line}`));
-      const entry: Running = { feature: f, part: {}, life, routes: [] };
+      const entry: Running = { feature: f, part: {}, life, routes: [], requests: new Map() };
       this.running.set(f.id, entry);
       const kept = serverPartFolder(this.o.data, f.id);
       await mkdir(kept, { recursive: true, mode: 0o700 });
@@ -117,7 +119,9 @@ export class ServerParts {
         take: (made) => {
           entry.part = made ?? {};
           entry.routes = this.routesOf(f.id, m, entry.part);
-          this.log(`${f.id} is on${entry.routes.length ? `, answering ${entry.routes.map((r) => `${r.route.def.method} /${r.place}`).join(', ')}` : ''}`);
+          entry.requests = this.requestsOf(f.id, m, entry.part);
+          const answers = [...entry.routes.map((r) => `${r.route.def.method} /${r.place}`), ...[...entry.requests.values()].map((r) => `${r.kind} (asked by ${r.who === 'anyone' ? 'anyone' : r.who === 'account' ? 'anyone with an account' : `its ${r.who}`})`)];
+          this.log(`${f.id} is on${answers.length ? `, answering ${answers.join(', ')}` : ''}`);
         },
         failed: (e) => {
           if (this.running.get(f.id) === entry) this.running.delete(f.id);
@@ -150,6 +154,38 @@ export class ServerParts {
       else out.push({ feature: id, route, place: placeOf(id, route) });
     }
     return out;
+  }
+
+  /**
+   * The requests a part answers (1001 §3: `server.requests`), by kind: only where its manifest names the point
+   * (`requires` or `uses`) and may (`may`); one with no kind, a kind given twice, no one who may ask or no answer, said in
+   * the log and left out.
+   */
+  private requestsOf(id: string, m: ServerFeature['manifest'], part: ServerPart): Map<string, ServerRequest> {
+    const out = new Map<string, ServerRequest>();
+    const given = part.requests ?? [];
+    if (!given.length) return out;
+    const named = m.requires?.['server.requests'] ?? m.uses?.['server.requests'];
+    if (named === undefined || !(m.may ?? []).includes('server.requests')) {
+      this.log(`${id}: its requests are not answered: its manifest names "server.requests" in "requires" and in "may"`);
+      return out;
+    }
+    for (const r of given) {
+      const kind = (r as Partial<ServerRequest> | null)?.kind;
+      const why = typeof kind !== 'string' || !SERVER_REQUEST_KIND.test(kind) ? `its kind is lowercase words, digits and dashes, not ${JSON.stringify(kind)}`
+        : out.has(kind) ? `${kind} is given twice: the first answered`
+        : !SERVER_WHO.includes(r.who) ? `${kind} does not say who may ask it ("who": ${SERVER_WHO.map((w) => `"${w}"`).join(', ')})`
+        : typeof r.answer !== 'function' ? `${kind} has no answer` : null;
+      if (why) this.log(`${id}: a request not answered: ${why}`);
+      else out.set(kind!, r);
+    }
+    return out;
+  }
+
+  /** The request of that kind a part running answers (1001 §3); undefined where none does. */
+  request(feature: string, kind: string): ServerRequest | undefined {
+    if (this.closed) return undefined;
+    return this.running.get(feature)?.requests.get(kind);
   }
 
   /** The routes of every part running, in the order they opened (1001 §3), for the web side's table. */

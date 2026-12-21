@@ -232,7 +232,8 @@
           "you.styles",
           "notify",
           "network",
-          "server.web"
+          "server.web",
+          "server.requests"
         ]
       }
     },

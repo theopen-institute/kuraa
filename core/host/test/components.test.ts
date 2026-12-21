@@ -96,6 +96,29 @@ describe('what runs code', () => {
     expect(await echo()).toEqual({ status: 202, text: 'echo hello [in fake, cwd /work, workspace read-only, network false] (asked {"image":"x"})' });
   });
 
+  // A run asked with no chunk header (a caller of its own: the page always sends one) is the engine's named, never R's
+  // (1000 M1: the core names no engine).
+  it('runs a chunk asked with no header as the engine named says, its header only that engine', async () => {
+    const said: Engine = {
+      id: 'said', label: 'Said', handles: ['said'],
+      open: () => ({ ready: Promise.resolve('said'), ended: new Promise<string>(() => undefined), run: async (req) => ({ outputs: [{ type: 'text', text: req.header }], interrupted: false }), interrupt() {}, stop: async () => undefined }),
+    };
+    await host({ engines: ['said'], environment: 'fake', components: [ENVS] }, undefined, withCode([codeFeature('said', { engines: [said] })]));
+    const asked = async (header?: string) => {
+      const res = await api('/api/runs', { method: 'POST', body: JSON.stringify({ path: 'doc.Rmd', engine: 'said', code: 'x', ...(header === undefined ? {} : { header }), chunk: { label: null, index: 0, codeHash: header ?? 'none' } }) });
+      expect(res.status).toBe(202);
+      const { id } = (await res.json()) as RunRecord;
+      await vi.waitFor(async () => {
+        const { runs } = (await (await api('/api/runs?path=doc.Rmd')).json()) as { runs: RunRecord[] };
+        expect(runs.find((r) => r.id === id)).toBeDefined();
+      });
+      const { runs } = (await (await api('/api/runs?path=doc.Rmd')).json()) as { runs: RunRecord[] };
+      return runs.find((r) => r.id === id)!.outputs.map((o) => ('text' in o ? o.text : '')).join('');
+    };
+    expect(await asked()).toBe('said');
+    expect(await asked('said label, x = 1')).toBe('said label, x = 1');
+  });
+
   it('says to everyone what the host allows code (0201)', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], allowNetwork: true, allowInstalls: true });
     const p = (await (await api('/api/components')).json()) as { allows: unknown };

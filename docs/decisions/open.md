@@ -9,17 +9,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 318 not decided and 472 left for later, in 375 records.
+318 not decided and 468 left for later, in 373 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 113
-- [The window](#the-window): 148
+- [The window](#the-window): 146
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 115
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 66
+- [Components and the core](#components-and-the-core): 64
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 55
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
@@ -737,7 +739,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not yet](0150-files-chosen-together.md#not-yet)):
 
-- Dragging or deleting the rows chosen together (each is done one at a time).
 - The corkboard and outline offering selections.
 - Choosing in other navigation views, or from a search's results.
 
@@ -1067,12 +1068,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A row changed from elsewhere (its document's line under the title, the inspector, another person) moves as its values say: only what is changed in the list is held there.
 - The set read again for each change, its Modified read from the whole history each time: slow on a long history, but not what moved the rows.
-
-### [0542](0542-several-moved-together.md) Several moved together
-
-*Not decided* ([Not decided here](0542-several-moved-together.md#not-decided-here)):
-
-- Dragging several chosen together; deleting them together (0150's Not yet).
 
 ### [0545](0545-a-workspace-deleted.md) A workspace deleted, and a folder put in the Trash
 
@@ -2519,7 +2514,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The first real release: Khaani's version raised and merged, `main` pushed and passed, `pnpm component-release khaani`; then a desktop seen to fetch it, say so in Settings › Components, and run it after Restart.
 - The host started again by itself at a quiet moment (§5): no key pressed for 30 seconds, nothing running, no sync under way, or the window in the background; at most once a day; said once, quietly (Updated Khaani to 1.4).
-- Downloads paced by the device's budget (0389): none on a metered connection or low battery.
 - A feature a newer version no longer gives: its page part built into the page still drawn; taken out with the rest of the component's.
 - Servers (§5): a Components folder of their own, the catalogue's versions fetched and chosen as the desktop's are, and the host started again at the hour the operator sets (04:00 by default), or now from the server's…
 - Step 5: a component not carried, fetched when it is first turned on, what it does and may do shown first.

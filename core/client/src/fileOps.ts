@@ -133,6 +133,8 @@ export interface FileDialogs {
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
+/** More files than this deleted together are asked first (0989), as 0821 counts deletions made outside the app many. */
+const MANY_AT_ONCE = 10;
 
 /**
  * Every folder of the workspace the files are in (git keeps no empty one: a new folder holds a placeholder file), but
@@ -174,6 +176,8 @@ export interface FileOperations {
   rename(path: string): void;
   renameInPlace(path: string, typed: string): Promise<string | null>;
   remove(path: string): Promise<void>;
+  /** Delete a row as the file view does (its Delete key): with the others chosen with it, where it is one (0989). */
+  removeChosen(path: string): Promise<void>;
   move(from: string, folder: string): Promise<boolean>;
   place(from: string, folder: string, names: string[]): Promise<boolean>;
   sortByName(folder: string): Promise<void>;
@@ -699,6 +703,57 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true)) await deleted(folder, nameOf(folder), true);
   }
 
+  /**
+   * Several chosen together deleted (0989): those inside a folder chosen go with it, not on their own. Asked once where a
+   * folder is among them or they are many (as 0821 counts many); else at once, as one file is. Each deleted as one is,
+   * in turn; one that fails stops the rest, those deleted staying so. Said once, and undone together.
+   */
+  async function removeAll(paths: string[]) {
+    const all = paths.map((p) => p.replace(/\/+$/, ''));
+    const outer = all.filter((p) => !all.some((f) => f !== p && p.startsWith(`${f}/`)));
+    if (outer.length === 1) return remove(paths.find((p) => p.replace(/\/+$/, '') === outer[0])!);
+    const folders = new Set(outer.filter((p) => paths.includes(`${p}/`) || o.files().some((f) => f.path.startsWith(`${p}/`))));
+    const files = outer.reduce((n, p) => n + (folders.has(p) ? o.files().filter((f) => f.path.startsWith(`${p}/`)).length : 1), 0);
+    if ((folders.size || files > MANY_AT_ONCE) && !(await askConfirm(S.tree.deleteSeveralAsk(outer.length, files), S.common.delete, true))) return;
+    const was = selected();
+    const gone = outer.some(isIn);
+    const steps: FileStep[] = [];
+    let done = 0;
+    let failed = false;
+    for (const path of outer) {
+      tell.removing(path);
+      try {
+        const held = (await o.api().deleteFile(path)).undo;
+        done++;
+        if (held) steps.push(deletedStep(S.fileUndo.delete(nameOf(path)), path, folders.has(path), held));
+      } catch (e) {
+        tell.error(e);
+        failed = true;
+        break;
+      }
+    }
+    changed(was, gone ? null : undefined);
+    if (failed) tell.changed();
+    if (!done) return;
+    const step = steps.length ? togetherStep(S.fileUndo.deleteSeveral(done), steps) : null;
+    if (step) undoing.push(step);
+    if (failed) return;
+    tell.say({
+      kind: 'info',
+      text: S.fileUndo.deletedSeveral(done),
+      ...(step ? {
+        fades: true,
+        actions: [{ label: S.fileUndo.undo, run: () => void (undoing.isLast(step) && undo()), testid: 'notice-undo' }],
+      } : {}),
+    });
+  }
+
+  /** The file view's Delete (its key): the rows chosen with it, where it is one of them (0989); else that row. */
+  async function removeChosen(path: string) {
+    const together = chosenWith(path);
+    return together ? removeAll(together) : remove(path);
+  }
+
   /** Delete a file or folder, and say so, with Undo where the host held what it took (0397). */
   async function deleted(path: string, name: string, folder: boolean): Promise<void> {
     const was = selected();
@@ -953,7 +1008,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
           together
             ? { label: S.tree.moveSeveralTo(together.length), run: () => moveAllTo(together), testid: 'context:move-to' }
             : { label: S.tree.moveTo, run: () => moveTo(path), testid: 'context:move-to' },
-          { label: S.common.delete, run: () => void remove(path), danger: true, testid: 'context:delete' },
+          together
+            ? { label: S.tree.deleteSeveral(together.length), run: () => void removeAll(together), danger: true, testid: 'context:delete' }
+            : { label: S.common.delete, run: () => void remove(path), danger: true, testid: 'context:delete' },
         ],
         [
           // Every file's settings (0766): its fields, wherever it keeps them (a header, an Office file's properties, beside
@@ -990,7 +1047,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         together
           ? { label: S.tree.moveSeveralTo(together.length), run: () => moveAllTo(together), testid: 'context:move-folder-to' }
           : { label: S.tree.moveTo, run: () => moveTo(folder), testid: 'context:move-folder-to' },
-        { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
+        together
+          ? { label: S.tree.deleteSeveralEllipsis(together.length), run: () => void removeAll(together), danger: true, testid: 'context:delete-folder' }
+          : { label: S.common.deleteEllipsis, run: () => void removeFolder(folder), danger: true, testid: 'context:delete-folder' },
         // What features add to a folder's menu (its path ending in /: 0088's Make a manuscript): what kind of folder it
         // is first (0608), then the rest.
         ...kinds(featured),
@@ -1087,6 +1146,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     rename,
     renameInPlace,
     remove,
+    removeChosen,
     move,
     place,
     sortByName,
@@ -1150,6 +1210,7 @@ export function useFileOps(o: FileOpsOptions): FileOps {
     rename: (path) => now.value?.rename(path),
     renameInPlace: (path, typed) => now.value?.renameInPlace(path, typed) ?? Promise.resolve(null),
     remove: (path) => now.value?.remove(path) ?? Promise.resolve(),
+    removeChosen: (path) => now.value?.removeChosen(path) ?? Promise.resolve(),
     move: (from, folder) => now.value?.move(from, folder) ?? Promise.resolve(false),
     place: (from, folder, names) => now.value?.place(from, folder, names) ?? Promise.resolve(false),
     sortByName: (folder) => now.value?.sortByName(folder) ?? Promise.resolve(),

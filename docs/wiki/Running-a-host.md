@@ -78,6 +78,8 @@ Settings says so. The last column says where. What stays on the command line, an
 
 A host with a Components folder asks GitHub once a day for Kuraa's catalogue of components. **Look for updates
 automatically**, in Settings, turns that off ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)).
+While the device saves data or battery, or is offline, the catalogue and the updates it offers wait until it no longer
+does; **Check for updates** asks at once ([0988](../decisions/0988-the-catalogue-waits-for-the-budget.md)).
 
 `--allow-invites`, `--manage-online` and `--manage-person` are gone: invites are always on, and the
 personal backup and your identity follow from where the host listens.

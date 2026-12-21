@@ -311,7 +311,7 @@ export class Hub implements HubServed, HubParts {
       join: (link) => this.joining.join(link), joinName: () => this.joinName(), deviceName: () => this.device.deviceName(), log: (m) => this.log(m),
     });
     this.components = new HubComponents({
-      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), looks: () => this.device.looksForUpdates(), reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), looks: () => this.device.looksForUpdates(), budget: this.budget, reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
       // A private repository's sign-in (0925 §4): the one Kuraa keeps for its site, as a personal backup's.
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
     });

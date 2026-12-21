@@ -13,7 +13,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 145
+- [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
@@ -1194,7 +1194,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0910-the-first-screen-loads-less.md#later)):
 
-- The shared modules are all read before the files show: CodeMirror's (0.3 MB with Lezer's), used by the text editor's code blocks, built as the document is, and format-pandoc's and annotations' contracts.
 - YAML's parser is in the page twice (the app's, 94 kB, and format-pandoc's contract's), as format-pandoc's page half carries its own copy of the modules its contract has; and zod (94 kB) is read for the components'…
 - The components' `styles`, 0.37 MB of the first script, are all put on the page as it starts, a component's with it whether its views are shown or not.
 

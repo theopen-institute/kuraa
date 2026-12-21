@@ -321,7 +321,8 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-node.editor-drawn { background: transparent; border-color: transparent; }
 .editor-code-node.editor-drawn.editor-editing, .editor-code-node.editor-drawn.editor-draw-failed { background: var(--code-bg); border-color: var(--border); }
 .editor-code-node.editor-drawn:not(.editor-editing):not(.editor-draw-failed) > .editor-code-node-header,
-.editor-code-node.editor-drawn:not(.editor-editing):not(.editor-draw-failed) > .cm-editor { display: none !important; }
+.editor-code-node.editor-drawn:not(.editor-editing):not(.editor-draw-failed) > .cm-editor,
+.editor-code-node.editor-drawn:not(.editor-editing):not(.editor-draw-failed) > .editor-code-plain { display: none !important; }
 .editor-code-drawing { contain: paint; overflow-x: auto; padding: var(--sp-8); cursor: pointer; text-align: center; }
 /* A drawn block outlined under the pointer, to say it is a block to click into (to change it, or delete it). */
 .editor-code-node.editor-drawn:not(.editor-editing):not(.editor-draw-failed):hover { border-color: var(--border); }
@@ -329,13 +330,22 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-code-drawing > svg { max-width: 100%; height: auto; }
 .editor-code-drawing > .editor-drawing-error { text-align: left; margin: 0; cursor: text; }
 /* A block changed from its drawing (0475): the renderer's editor in place of the drawing, its text hidden meanwhile. */
-.editor-code-node.editor-visual > .cm-editor { display: none !important; }
+.editor-code-node.editor-visual > .cm-editor, .editor-code-node.editor-visual > .editor-code-plain { display: none !important; }
 .editor-code-node.editor-visual .editor-code-drawing { cursor: default; padding: 0; border-top: 1px solid var(--border); }
 .editor-drawing-editor { text-align: left; outline: none; }
 /* What its renderer needs downloaded first (0475). */
 .editor-drawing-needs { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; text-align: left; cursor: default; color: var(--muted); }
 .editor-drawing-needs > p { margin: 0; }
 .editor-code-node .cm-gutters { background: transparent; border-right: 1px solid var(--border); }
+/* A block's code as plain text until CodeMirror has come (0997): CodeMirror's face, spacing, tabs and line numbers, as its
+   own look (above) and its base theme give them, so the block keeps its height as CodeMirror takes its place. */
+.editor-code-plain { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; font-family: monospace; line-height: 1.5; tab-size: 4; cursor: text; outline: none; }
+.editor-code-plain-number { box-sizing: border-box; min-width: 21px; padding: 0 3px 0 5px; border-right: 1px solid var(--border); align-self: stretch; text-align: right; white-space: nowrap; color: #6c6c6c; cursor: default; user-select: none; }
+.editor-code-plain-line { min-height: 1.5em; padding: 0 2px 0 6px; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.editor-code-plain-nowrap { overflow-x: auto; }
+.editor-code-plain-nowrap > .editor-code-plain-line { white-space: pre; overflow-wrap: normal; word-break: normal; }
+.editor-code-plain > :nth-child(-n + 2) { padding-top: 4px; }
+.editor-code-plain > :nth-last-child(-n + 2) { padding-bottom: 4px; }
 
 .editor-source { height: 100%; }
 .editor-source .cm-editor { height: 100%; }

@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 170 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 66 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 65 records proposed, decided or in progress
+- [Open](#open): 66 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -463,7 +463,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
-| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done |
+| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md) |
 
 ## Rendering, export and publishing
 
@@ -771,7 +771,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
-| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) |
+| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
@@ -794,7 +794,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 | [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0980](0980-transitions-due-at-0-36-dropped.md) |
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done; changed by [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md) |
-| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md) |
+| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done; changed by [0753](0753-recovery-made-simple.md) |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | replaced by [0915](0915-the-genesis-carries-its-state.md) |
@@ -802,7 +802,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done; changed by [0836](0836-pairing-failures-say-what-was-seen.md), [0837](0837-pairing-words-sooner-and-seen-coming.md), [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) |
 | [0749](0749-a-base-begun-again-chosen-by-its-key.md) | A base begun again chosen by its key, not a clock | done |
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
-| [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
+| [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0915](0915-the-genesis-carries-its-state.md) |
 | [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0817](0817-an-x-wing-key-made-taken-whole.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
@@ -869,7 +869,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
 | [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done |
 | [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md) |
-| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done |
+| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md) |
+| [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
 
 ## Hosts, hubs and servers
 
@@ -1254,3 +1255,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | decided; changed by [1001](1001-a-server-takes-components.md) |
 | [1001](1001-a-server-takes-components.md) | A server takes components | decided |
+| [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |

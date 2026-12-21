@@ -8,16 +8,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-320 not decided and 476 left for later, in 381 records.
+322 not decided and 475 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 145
+- [The window](#the-window): 144
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 97
+- [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 70
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -1234,12 +1234,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
 
-### [1002](1002-a-testers-reports-of-21-december.md) A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart
-
-*Later* ([Later](1002-a-testers-reports-of-21-december.md#later)):
-
-- A shortcut for step 7: Move to my other identity…, asking the admins of each workspace the other has a place in, rather than the person asking each of them.
-
 ## Rendering, export and publishing
 
 ### [0093](0093-order-and-compile-over-folders.md) Order and Compile over folders
@@ -2173,6 +2167,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0979-a-handover-the-identitys-own-act.md#not-decided)):
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
+
+### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
+
+*Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
+
+- Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
+- Retiring into an identity on no device of yours (someone else's): the four words would let it.
 
 ## Hosts, hubs and servers
 

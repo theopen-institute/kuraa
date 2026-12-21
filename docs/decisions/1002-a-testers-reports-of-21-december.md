@@ -5,6 +5,10 @@ changes: [0388, 0402, 0479, 0718, 0854, 0902]
 ---
 # 1002 · A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1003](1003-an-identity-retired-into-another.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-21)**, from App Testing's reports, triaged: the simple bugs fixed, the rest
 recommended to the owner, who answered *"do it all as you recommend"*. Built.
 
@@ -47,4 +51,5 @@ recommended to the owner, who answered *"do it all as you recommend"*. Built.
 ## Later
 
 - A shortcut for step 7: **Move to my other identity…**, asking the admins of each workspace the other has a place in,
-  rather than the person asking each of them.
+  rather than the person asking each of them. *Settled by [1003](1003-an-identity-retired-into-another.md): the
+  identity retired into the other, by its own act, not by the admins.*

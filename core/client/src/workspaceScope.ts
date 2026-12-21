@@ -1,5 +1,6 @@
 // The open workspace's scope (1000 R6): one object for each workspace chosen, made anew as the workspace chosen (or the
-// address it is reached at) changes, by whatever changes it, and let go of whole. What is that workspace's alone and not
+// address it is reached at) changes, by whatever changes it, and let go of whole; not as the access code does, which
+// changes only how the same workspace is reached. What is that workspace's alone and not
 // kept anywhere else is held by it (the pane last closed, what is held for a document not yet open, the edits carried to
 // a renamed file's room, the open documents' titles as they are typed, the renames on their way): made at its first
 // asking, so another workspace never finds the one before's, and none of it reset by hand. A late answer (a prompt
@@ -25,8 +26,8 @@ export class WorkspaceScope {
   constructor(
     /** The workspace chosen, by its id on the hub ('' for a host of one workspace); null where none is. */
     readonly id: string | null,
-    /** Its host, as the page reached it when it was chosen. */
-    readonly api: HostApi,
+    /** Where its host is (its API's address, without the access code). */
+    readonly at: string,
     /** The scope open now. */
     private readonly now: () => WorkspaceScope,
   ) {}
@@ -56,11 +57,16 @@ export class WorkspaceScope {
 }
 
 /**
- * The scope of the workspace open now, from its host's API and the workspace chosen: made anew as either changes (the
- * API is made again as the workspace chosen, the address or the access code does), the one before let go of.
+ * The scope of the workspace open now, from the workspace chosen and its host's address: made anew as either changes,
+ * the one before let go of.
  */
 export function workspaceScopes(api: Readonly<Ref<HostApi>>, chosen: Readonly<Ref<string | null>>): Readonly<Ref<WorkspaceScope>> {
-  const scope: Readonly<Ref<WorkspaceScope>> = computed((): WorkspaceScope => markRaw(new WorkspaceScope(chosen.value, api.value, (): WorkspaceScope => scope.value)));
+  // By what it is, not by the API made for it, which is made again for a new access code too.
+  const which = computed(() => JSON.stringify([chosen.value, api.value.baseUrl]));
+  const scope: Readonly<Ref<WorkspaceScope>> = computed((): WorkspaceScope => {
+    const [id, at] = JSON.parse(which.value) as [string | null, string];
+    return markRaw(new WorkspaceScope(id, at, (): WorkspaceScope => scope.value));
+  });
   watch(scope, (_now, was) => was?.leave());
   return scope;
 }

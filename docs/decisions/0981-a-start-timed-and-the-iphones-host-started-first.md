@@ -54,6 +54,7 @@ start.
 - The work that starts beside the first screen held back until it is answered: your settings' workspace, the other
   workspaces, the scan for files changed outside (2 s after opening), the first backup (5 s). On the Mac the first
   screen's readings of details, templates, word counts and sets take 1–3 s at every start.
+  *Done in [0986](0986-the-starts-other-work-after-the-first-screen.md) for the other workspaces and the look outside the app; your settings' workspace is in its Not decided.*
 - What each start reads and verifies again kept between starts: the workspace's index of its documents, the links and
   details, the policy's records and their signatures, whose device this is.
 - The desktop app: its host started before its window is made; the choice of downloaded code, and the removal of old

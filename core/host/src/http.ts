@@ -210,6 +210,7 @@ const workspaceRoutes: Route[] = [
   served(WORKSPACE.started, async ({ host, body: read }) => {
     const b = await read(body({ origin: z.number(), marks: z.record(z.string().max(24), z.number()) }));
     host.log(pageStartLine(b.marks, b.origin));
+    host.options.pageStarted?.();
     return { ok: true as const };
   }),
 

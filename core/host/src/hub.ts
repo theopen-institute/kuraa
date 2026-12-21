@@ -47,6 +47,7 @@ import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { startLine } from './startTimeline.js';
 import { openingTurns, type OpeningTurns } from './openingTurns.js';
+import { firstScreen } from './firstScreen.js';
 import { redeemed } from './pairing-routes.js';
 import { localUrl, sameToken, send } from './http-core.js';
 import { otherStylesOver } from './other-styles.js';
@@ -123,6 +124,12 @@ export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Work
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 /** How long the other workspaces wait, at most, for the one shown last to open first (openShownFirst). */
 const SHOWN_FIRST_MS = 3000;
+/**
+ * How long the start's other work waits for a page's first screen to be answered (0986), once the workspace shown has
+ * opened: where a page has asked for it, and where none has yet (none may come: an app woken by the system).
+ */
+const FIRST_SCREEN_MS = 6000;
+const NO_PAGE_MS = 1500;
 /**
  * A round in the background's last part, kept for a workspace's personal backup where its devices are not yet in step
  * (0861): a fetch and a push to a git host over https, each a second or two, with room for one refused and tried again.
@@ -931,6 +938,7 @@ export class Hub implements HubServed, HubParts {
    * and kept, to be opened first the next time (openShownFirst).
    */
   private noteShown(id: string): void {
+    this.screen.pageSeen();
     this.turns?.now(id);
     if (id === this.shownLast || this.profile.headless) return;
     this.shownLast = id;
@@ -939,18 +947,20 @@ export class Hub implements HubServed, HubParts {
 
   /** The turns of the workspaces opening as the hub started (openShownFirst), till each has had its own. */
   private turns: OpeningTurns | null = null;
+  /** A page's first screen, answered before the start's other work (0986). */
+  private readonly screen = firstScreen({ graceMs: NO_PAGE_MS, capMs: FIRST_SCREEN_MS });
 
   /**
    * Every workspace on the list opened as the hub starts: the one a page showed last first, the others once it has
-   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long), and one a page asks to show meanwhile at once
-   * (noteShown, 0917). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
+   * opened (or SHOWN_FIRST_MS have gone, a slow one keeping none long) and a page's first screen is answered (0986,
+   * FIRST_SCREEN_MS at most), and one a page asks to show meanwhile at once (noteShown, 0917). All at once they share the process's one thread (a phone's, slow), each slower than alone, and
    * the page waits for its own. Each is opening from now (openingWait).
    */
   private openShownFirst(shown: string | null): void {
     const entries = this.table.entries();
     const first = shown ? this.table.get(shown) : undefined;
     const order = first ? [first, ...entries.filter((e) => e !== first)] : [];
-    const turns = (this.turns = openingTurns(order.map((e) => e.id), (id) => this.table.waitFor(id) ?? Promise.resolve(), SHOWN_FIRST_MS));
+    const turns = (this.turns = openingTurns(order.map((e) => e.id), (id) => this.table.waitFor(id) ?? Promise.resolve(), SHOWN_FIRST_MS, () => this.screen.waited()));
     for (const e of first ? order : entries) void this.open(e, false, undefined, turns.turn(e.id));
   }
 
@@ -1012,6 +1022,9 @@ export class Hub implements HubServed, HubParts {
         // What is read from disk answered as it starts to sync (hub-pass's EARLY): a page draws it before then. Not a
         // server's, whose answers wait for the workspace's policy (who may read what).
         ...(!this.profile.answersEarly ? {} : { answersEarly: (host: Host) => void (this.closing ? undefined : this.table.answersEarly(e.id, host)) }),
+        // The start's look for what changed outside the app, once a page's first screen is answered, one workspace's at
+        // a time (0986). Not a server's: no page is its.
+        ...(this.profile.headless ? {} : { afterFirstScreen: (work: () => Promise<void>) => this.screen.after(work), pageStarted: () => this.screen.answered() }),
         // The list says what the workspace calls itself (0061), and keeps it for when it is not open.
         onName: (name) => this.named(e, name),
         // People may invite others to a hub's workspaces from the app (every member has the same say, 0038);
@@ -1662,6 +1675,7 @@ export class Hub implements HubServed, HubParts {
     // A workspace still opening is let finish, and closed with the others (one waiting for its turn given it, to stop
     // where it begins); your identity being named, too.
     this.turns?.all();
+    this.screen.release();
     await parts.time('workspaces still opening', this.opened());
     await parts.time('your identity being named', this.person.naming);
     const saves: Promise<void>[] = [];

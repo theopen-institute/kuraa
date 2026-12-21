@@ -9,6 +9,14 @@ const PREFIX = 'kuraa:start:';
 const LAST = 'editor';
 /** How long the last step is waited for (no document open, a slow line) before what there is is told. */
 const WAIT_MS = 20_000;
+/**
+ * The step after it (0986): all the page asked for answered, none on its way for a moment, which its host waits for
+ * before the start's other work. Waited for so long at most after the editor is ready.
+ */
+const ANSWERED = 'answered';
+const ANSWERED_MS = 5_000;
+/** How long nothing is on its way for the first screen to be taken as answered. */
+const QUIET_MS = 150;
 
 /** A step of the page's start, reached now: marked once. */
 export function startMark(step: string): void {
@@ -36,11 +44,11 @@ function marks(): Record<string, number> {
 }
 
 /**
- * Tell the host how the start went, once a page: when its first document's editor is ready, or after a while with
- * what there is. `api` is the workspace's host as it then is. Nothing is told twice, and a host that does not take it
- * (an older one) is left be.
+ * Tell the host how the start went, once a page: when its first document's editor is ready and nothing it asked for is
+ * on its way (`asking`: how many questions are, 0986), or after a while with what there is. `api` is the workspace's
+ * host as it then is. Nothing is told twice, and a host that does not take it (an older one) is left be.
  */
-export function tellStart(api: () => HostApi | null): void {
+export function tellStart(api: () => HostApi | null, asking: () => number = () => 0): void {
   let told = false;
   const tell = () => {
     if (told) return;
@@ -50,8 +58,20 @@ export function tellStart(api: () => HostApi | null): void {
     if (!to) return;
     void to.started(performance.timeOrigin, marks()).catch(() => undefined);
   };
+  let ready: number | null = null;
+  let quietSince: number | null = null;
   const looking = setInterval(() => {
-    if (performance.getEntriesByName(PREFIX + LAST, 'mark').length > 0) tell();
-  }, 250);
+    const now = Date.now();
+    if (ready === null) {
+      if (performance.getEntriesByName(PREFIX + LAST, 'mark').length === 0) return;
+      ready = now;
+    }
+    quietSince = asking() > 0 ? null : (quietSince ?? now);
+    // Marked once nothing has been on its way a moment; not where it was waited for no longer.
+    if (quietSince !== null && now - quietSince >= QUIET_MS) {
+      startMark(ANSWERED);
+      tell();
+    } else if (now - ready >= ANSWERED_MS) tell();
+  }, 50);
   setTimeout(tell, WAIT_MS);
 }

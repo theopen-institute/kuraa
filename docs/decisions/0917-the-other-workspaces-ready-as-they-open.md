@@ -5,6 +5,10 @@ changes: [0741, 0562]
 ---
 # 0917 · The other workspaces shown ready as they open
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0986](0986-the-starts-other-work-after-the-first-screen.md).
+<!-- /made -->
+
 > Changes [0741](0741-the-workspace-shown-opened-first.md), whose hub kept a workspace chosen before the one shown had
 > opened waiting for it, and [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), whose workspaces' menu
 > greyed one still opening.

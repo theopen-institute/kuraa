@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, markRunning, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 
 const temps: string[] = [];
@@ -96,6 +96,28 @@ describe('a released server', () => {
     // Once 0.3.0 runs and updates, 0.1.0 goes.
     expect(await update(root, published('0.4.0'), build({ version: '0.3.0' }))).toBe('0.4.0');
     expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.3.0', '0.4.0']);
+  });
+
+  it('never takes away the version a server runs, though kuraa update is run by hand twice beside it, as the next version each time', async () => {
+    const root = installed();
+    // A server runs 0.1.0, not updating itself (so never marked good); kuraa update, by hand, runs whatever current names.
+    const unmark = markRunning(root, '0.1.0');
+    try {
+      expect(await update(root, published('0.2.0'))).toBe('0.2.0');
+      expect(await update(root, published('0.3.0'), build({ version: '0.2.0' }))).toBe('0.3.0');
+      expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.1.0', '0.2.0', '0.3.0']);
+    } finally {
+      unmark();
+    }
+    // Once it has stopped, the next update lets it go.
+    expect(await update(root, published('0.4.0'), build({ version: '0.3.0' }))).toBe('0.4.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.3.0', '0.4.0']);
+    // A process stopped hard leaves its mark: one of a process gone keeps nothing, and is cleared.
+    const gone = Number(execFileSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).trim());
+    writeFileSync(join(root, 'running', String(gone)), '0.3.0\n');
+    expect(await update(root, published('0.5.0'), build({ version: '0.4.0' }))).toBe('0.5.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.4.0', '0.5.0']);
+    expect(readdirSync(join(root, 'running'))).toEqual([]);
   });
 
   it('starts the last good version where current is empty or names one not there, and says why where there is none', () => {

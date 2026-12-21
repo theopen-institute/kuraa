@@ -17,6 +17,7 @@
 //   <root>/good                  the last version that ran well (for two minutes)
 //   <root>/tries                 how often `current` has been started since it last ran well
 //   <root>/failed                a version that did not start: never taken again
+//   <root>/running/<pid>         the version each process started from it runs (markRunning), while it runs
 //   <root>/versions/<version>/   each version, as released (this one, and the good one)
 //
 // `kuraa update` puts the latest release beside the others and names it in
@@ -31,7 +32,7 @@ import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { chmodSync, closeSync, cpSync, existsSync, fchmodSync, fsyncSync, lstatSync, openSync, mkdirSync, readFileSync, readdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
-import { compareVersions, isVersion, PROTOCOL, readIfThereSync, runProgram, syncTree, isThereFollowing } from '@kuraa-writer/host';
+import { compareVersions, isVersion, processAlive, PROTOCOL, readIfThereSync, runProgram, syncTree, isThereFollowing } from '@kuraa-writer/host';
 import type { ServerReleases } from '@kuraa-writer/server';
 
 /** What a server build knows of itself (dev/scripts/build-server.mjs). */
@@ -159,8 +160,51 @@ function setCurrent(root: string, version: string): void {
 }
 
 /**
- * Keep the version to run, the one before it, the last good one and the one running (`running`: this process's,
- * which may be none of those, an update put in place twice before it restarted); remove the rest.
+ * This process runs `version`, installed in `root` (a server or a host started from it): said in `running/<pid>` until
+ * it exits, so that an update put in place by another (`kuraa update` by hand, which runs whatever `current` names)
+ * keeps it (prune). One stopped hard leaves its mark, which the next prune finds of a process gone and clears. Undone
+ * by what it returns.
+ */
+export function markRunning(root: string, version: string): () => void {
+  const dir = join(root, 'running');
+  const file = join(dir, String(process.pid));
+  mkdirSync(dir, { recursive: true });
+  writeWhole(file, `${version}\n`);
+  const unmark = () => {
+    process.off('exit', unmark);
+    rmSync(file, { force: true });
+  };
+  process.on('exit', unmark);
+  return unmark;
+}
+
+/** The versions the processes started from `root` run (markRunning), those of processes gone let go of. */
+function runningVersions(root: string): string[] {
+  const dir = join(root, 'running');
+  let pids: string[];
+  try {
+    pids = readdirSync(dir);
+    // eslint-disable-next-line kuraa/read-not-absent -- none marked: none running from it
+  } catch {
+    return [];
+  }
+  const versions: string[] = [];
+  for (const pid of pids) {
+    const n = Number(pid);
+    if (!Number.isInteger(n) || n <= 0 || !processAlive(n)) {
+      rmSync(join(dir, pid), { force: true });
+      continue;
+    }
+    const v = readMark(dir, pid);
+    if (v) versions.push(v);
+  }
+  return versions;
+}
+
+/**
+ * Keep the version to run, the one before it, the last good one and those running (`running`: this process's, which
+ * may be none of those, an update put in place twice before it restarted; and every process's marked as started from
+ * here, as a server is while `kuraa update` is run by hand beside it); remove the rest.
  */
 function prune(root: string, keep: string[], running?: string): void {
   // The last good one's mark not to be read now (a disk's error): nothing taken away, never the version the launcher
@@ -171,7 +215,7 @@ function prune(root: string, keep: string[], running?: string): void {
   } catch {
     return;
   }
-  const kept = [...keep, ...(good ? [good] : []), ...(running ? [running] : [])];
+  const kept = [...keep, ...(good ? [good] : []), ...(running ? [running] : []), ...runningVersions(root)];
   for (const v of readdirSync(join(root, 'versions'))) if (!kept.includes(v)) rmSync(join(root, 'versions', v), { recursive: true, force: true });
 }
 

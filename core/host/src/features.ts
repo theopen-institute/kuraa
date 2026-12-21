@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -535,13 +535,13 @@ export class HostFeatures {
   }
 
   /**
-   * The kinds of personal backup the features on here describe (0422, `kuraa.backup-kinds`), each by its key
+   * The git sites the features on here contribute (0422, `kuraa.git-sites`), each by its key, a backup's kind
    * (`<feature>.<id>`), with the feature's id and whether it is on by default: those on for this host's person alone, where
-   * it serves one (1000 R7, `isOn`). A kind whose id is not one, or given twice, is passed over.
+   * it serves one (1000 R7, `isOn`). One whose id is not one, or given twice, is passed over.
    */
-  backupKinds(): { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] {
-    const out: { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] = [];
-    for (const { from, value } of this.toCore(BACKUPS)) {
+  gitSites(): { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] {
+    const out: { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] = [];
+    for (const { from, value } of this.toCore(GIT_SITES)) {
       if (!value || typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(value.id) || typeof value.label !== 'string') continue;
       const key = `${from}.${value.id}`;
       if (out.some((k) => k.key === key)) continue;

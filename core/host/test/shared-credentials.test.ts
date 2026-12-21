@@ -69,7 +69,7 @@ describe('credentials on all your computers (0206)', () => {
   };
   const host = (o: { store?: CredentialStore | null } = {}) => ({
     options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store), youSealKey: () => sealKeyNow(o.store === undefined ? shared : o.store) },
-    features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
+    features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), gitSites: () => [], networkRule: () => ({ may: true, hosts: [] }) },
     syncs: new Map(),
     log: () => undefined,
     // Whose: the computer's KURAA_PERSON says, as it is asked (as a host on its own, 0719).

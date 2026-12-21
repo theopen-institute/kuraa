@@ -283,7 +283,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
     }
   };
   /**
-   * A member, and the types its declared type names (`BackupKind.credential?: CredentialDeclaration`): what is written
+   * A member, and the types its declared type names (`GitSite.credential?: CredentialDeclaration`): what is written
    * or read through it is of those types too, so a point a type is tagged with is used where the member is, though its
    * code writes no name of it (sync-git's `credential: { label, check }` is a `CredentialDeclaration`).
    */

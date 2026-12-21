@@ -114,7 +114,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 | Kit | What it holds | Its points |
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
-| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.notices`, `kuraa.runs`, …) |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.git-sites`, `kuraa.notices`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks; the point export styles are brought under | `kuraa.theme`, `kuraa.style`, `kuraa.export-style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
@@ -443,9 +443,10 @@ reload is drawn at once. With no surface in use for a document (the editor turne
 elsewhere* and the way to Settings › Components; the only one cannot be turned off
 ([decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)).
 
-A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
-example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
-the person's settings. Its page part draws them with the page's service of the same name (`now`, `onChange`, `add`,
+A git site, where a personal backup is kept, is a contribution to the core's `kuraa.git-sites` from a host part: what
+people call it, an example address, help, the credential it signs in with (one per site), and what makes a repository
+there for a new workspace (`make`). Every one is a git remote: the core does the copying, and the backups are the
+person's settings. Its page part draws them with the page's service `kuraa.backups` (`now`, `onChange`, `add`,
 `remove`), and `mountCredential(element, name)` puts the core's own credential row in its panel, so the token is never
 typed into the component's code. `@kuraa-writer/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
 

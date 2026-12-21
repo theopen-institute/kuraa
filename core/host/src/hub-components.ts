@@ -53,6 +53,8 @@ export interface HubComponentsPort {
   log(m: string): void;
   /** The sign-in Kuraa keeps for a repository's site (0925 §4), else none. */
   signIn?(url: string): Promise<Login | null>;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
 }
 
 /** What a component is added from (0925), as it was asked for, checked. */
@@ -165,7 +167,7 @@ export class HubComponents {
           await cp(from.path, at, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
           source = { kind: 'folder', path: from.path };
         } else if (from.kind === 'git') {
-          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn);
+          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
           at = await writeCommit(r.repo, r.commit, from.folder, join(staging, 'c'));
           source = { kind: 'git', url: r.url, branch: r.branch, ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
         } else {
@@ -423,7 +425,7 @@ export class HubComponents {
   /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
   private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
     try {
-      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
       if (r.commit === s.commit) return null;
       const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
       if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
@@ -456,7 +458,7 @@ export class HubComponents {
       let at: string;
       let commit: string;
       try {
-        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
         if (r.commit === s.commit) throw new HttpError(409, `${c.label} is up to date with ${s.branch}`);
         commit = r.commit;
         at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));

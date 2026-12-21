@@ -18,7 +18,7 @@ export * from './credentials.js';
 export * from './downloads.js';
 export * from './notices.js';
 export * from './core-points.js';
-export * from './backups.js';
+export * from './git-sites.js';
 export * from './services.js';
 /** The points this kit describes, each at its version (0403, 0434): `kuraa.host`, the host's services, the core's host points. */
 export { POINTS, SERVED } from './points.js';

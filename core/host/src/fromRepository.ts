@@ -7,7 +7,7 @@ import { resolve } from 'node:path';
 import { repositoryAt } from './repositoryAt.js';
 import type { Login } from './repository.js';
 import { addressOrigin, oddAddress } from './sites.js';
-import { syncGitOf } from './syncGit.js';
+import { syncGitOf, type TokensAt } from './syncGit.js';
 
 /** An address git can copy from, as a person pastes it: https, ssh (`ssh://` or `git@host:path`), or git's own. */
 const ADDRESS = /^(?:file:\/\/\/\S+|https?:\/\/[^\s/]+\/\S+|ssh:\/\/\S+|git:\/\/\S+|[\w.-]+@[\w.-]+:\S+)$/i;
@@ -39,6 +39,8 @@ export interface RepositoryCopyOptions {
   url: string;
   /** The sign-in for an address's site (the token kept for it: 0285, 0440), else git's own on this computer. */
   login?: (url: string) => Promise<Login | null>;
+  /** Where a token for a site is added, said where the site asks for one (syncGit.ts). */
+  tokensAt?: TokensAt;
   /** Environment for git talking to the site: never a prompt (git.ts, NON_INTERACTIVE). */
   env?: Record<string, string>;
   /** How long its fetch may take. Default 30 minutes: a first copy may be large. */
@@ -66,7 +68,7 @@ export async function copyRepository(o: RepositoryCopyOptions): Promise<{ dir: s
   }
   o.signal?.throwIfAborted();
   await git.addRemote('origin', o.url);
-  const f = await syncGitOf(git, o.login).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*'], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
+  const f = await syncGitOf(git, o.login, false, o.tokensAt).fetch('origin', ['+refs/heads/*:refs/remotes/origin/*'], { timeoutMs: o.timeoutMs ?? 30 * 60_000, ...(o.env ? { env: o.env } : {}) });
   o.signal?.throwIfAborted();
   if (!f.ok) throw new Error(`Could not copy ${o.url}: ${f.said.trim().split('\n').slice(-2).join(' ') || 'it did not answer'}`);
   const branches = (await git.refs('refs/remotes/origin/')).map((r) => r.name.slice('refs/remotes/origin/'.length)).filter((b) => b && b !== 'HEAD');

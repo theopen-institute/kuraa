@@ -1,8 +1,9 @@
-// What can be done now, by name (0192: Go to file's, after `>`, App.vue's): the core's own commands, then every
-// component's.
+// What can be done now, by name (0192: Go to file's, after `>`, App.vue's): the core's own commands, the open
+// document's format's (1000 M3), then every component's.
 import type { Ref } from 'vue';
 import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
+import type { FormatMenuCommand } from '@kuraa-writer/prosemirror-kit';
 import { APP_KEYS, TAB_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
@@ -57,6 +58,8 @@ export interface AppCommandsContext {
   readOnly: () => boolean;
   /** The open document's conflicts, as the file list has them. */
   conflicts: () => number;
+  /** The open document's format's commands, as its editor module lists them (1000 M3): none where that is off. */
+  formatMenu: () => readonly FormatMenuCommand[];
   openSettings: (section?: SettingsSection) => void;
   /** A link to the open document put on the clipboard, for other apps (0502); none where this app has no `kuraa:` links. */
   copyLink?: () => void;
@@ -148,9 +151,14 @@ export function useAppCommands(ctx: AppCommandsContext) {
       if (!layoutType) out.push({ id: 'core:source', label: showSource.value ? c.text : c.source, ...app('source'), group: d, run: () => (showSource.value = !showSource.value) });
       // The formatting bar over the text (0396): in the View menu, beside Source.
       if (!layoutType) out.push({ id: 'core:format-bar', label: ctx.formatBar.value ? c.hideFormatBar : c.showFormatBar, ...given('core:format-bar'), group: d, run: () => ctx.setFormatBar(!ctx.formatBar.value) });
+      // The format's own (1000 M3: Insert a table, Next conflict), as its editor module lists them, in the rich view:
+      // each where its `when` holds, done by name in the open document.
       if (!layoutType && !showSource.value) {
-        if (!ctx.readOnly()) out.push({ id: 'core:insert-table', label: c.insertTable, ...editor('Mod-Alt-t'), group: d, run: () => ctx.document()?.command('insertTable') });
-        if (ctx.conflicts() > 0) out.push({ id: 'core:next-conflict', label: c.nextConflict, ...editor('F8'), group: d, run: () => ctx.document()?.command('nextConflict') });
+        for (const f of ctx.formatMenu()) {
+          const when = f.when ?? 'editing';
+          if (when === 'editing' ? ctx.readOnly() : when === 'conflicts' && !(ctx.conflicts() > 0)) continue;
+          out.push({ id: `format:${f.id}`, label: f.label, ...(f.keys ? editor(f.keys) : {}), group: d, run: () => ctx.document()?.command(f.id) });
+        }
       }
       out.push({ id: 'core:document-settings', label: S.menu.documentSettings, ...given('core:document-settings'), group: d, run: () => ctx.openSettings('document') });
       const copyLink = ctx.copyLink;

@@ -7,7 +7,7 @@
 //
 // `createPandocEditor` is the extension point, as `createPandocType` is for the
 // format: R Markdown adds its chunks through it (format-pandoc's contract, `format-pandoc.extension`).
-import type { EditorContext, FormatEditor, HelpItem, NodeLook } from '@kuraa-writer/prosemirror-kit';
+import type { EditorContext, FormatEditor, FormatMenuCommand, HelpItem, NodeLook } from '@kuraa-writer/prosemirror-kit';
 import { smartPunctuation } from './smartPunctuation.js';
 import type { Attrs, Mark, MarkType, NodeType, Schema } from 'prosemirror-model';
 import { Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state';
@@ -332,6 +332,15 @@ export function pandocKeys(schema: Schema, ctx: EditorContext, ext: PandocEditor
   };
 }
 
+/**
+ * The commands the app's menus list (1000 M3), by their names in `commands`, with the keys `pandocKeys` binds for them:
+ * a table put in where the text may be changed; the next conflict while the document keeps some.
+ */
+export const PANDOC_MENU: FormatMenuCommand[] = [
+  { id: 'insertTable', label: 'Insert a table', keys: 'Mod-Alt-t' },
+  { id: 'nextConflict', label: 'Next conflict', keys: 'F8', when: 'conflicts' },
+];
+
 const TEXT = 'Text';
 const BLOCKS = 'Paragraphs';
 const INSERT = 'Notes, citations, math';
@@ -449,6 +458,8 @@ export function createPandocEditor(ext: PandocEditorExtension = {}): FormatEdito
       ...imageViews(ctx),
     }),
     commands: (ctx) => ({ insertTable, nextConflict, insertFile: insertFile(ctx.path), editLink: editLink(ctx.schema, ctx) }),
+    // Those the app's menus list (1000 M3: the menu bar's Document, Go to file's `>`), with the keys `pandocKeys` binds.
+    menu: PANDOC_MENU,
     // The formatting bar on a touch screen (0315): its buttons do what the keys do.
     bar: (ctx) => (ctx.readOnly ? [] : pandocBar(ctx.schema, pandocKeys(ctx.schema, ctx, ext), calloutsOf(ctx))),
     help: [...PANDOC_HELP, ...(ext.help ?? [])],

@@ -110,7 +110,9 @@ copy.
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
   `listedFiles.ts:39,100-113`: set, never let go of (titles and icons are), and by path alone, so across workspaces. A
-  later merge's conflicts are not shown until the file is opened again. Goes with M3.
+  later merge's conflicts are not shown until the file is opened again. Goes with M3. *Done (r1221-format-commands): let
+  go of as titles and icons are (across workspaces already mended by R6); the count stays a file's in the list, not a
+  mark (M3).*
 - **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
   *Done (r1221-workspace-owned).*
@@ -336,7 +338,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   feature, the run routes. Before `kuraa.code` is an interface to keep.
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
-  `shell.menus`, the count a mark the format gives. Ends A13.
+  `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
+  the format's editor module's `menu` (`kuraa.prosemirror` 1.9, not `shell.menus`: a format runs no page part), listed
+  only where the open editor has them; the conflicts bar stays the core's, its Next the format's command. Left for the
+  owner: the count as a mark (a format gives no page-side marks, and a mark has no count or action).*
 - **M4. Work between devices behind a point.** `peers/work.ts`, `workElsewhere.ts`, `waiting.ts`, `offers.ts` know
   chunk runs and renders by name; what is the core's is "ask a device that offers X, who may ask, how many at once".
   `yours`/`yours-answer` could ride it. A11 is in the general part.

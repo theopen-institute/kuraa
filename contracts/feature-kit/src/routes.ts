@@ -117,7 +117,7 @@ export function failureOf(status: number, body: unknown, fallback: string): Rout
   const b = body as { error?: unknown; code?: unknown; message?: unknown } | null;
   const e = b?.error;
   // TRANSITION(1000, until 0.39): a component's route's failure as hosts before 1000 K7 sent it, `{ error: { code,
-  // message } }`, and as the server's web side still does (core/server's serverWeb.ts, to be moved to the one shape first).
+  // message } }`.
   if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') {
     return new RouteError(codeOr((e as { code?: unknown }).code, status), (e as { message: string }).message, status);
   }

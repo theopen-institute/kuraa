@@ -50,7 +50,7 @@ describe('the client’s calls', () => {
   });
 
   it('read the one shape as a feature’s route does, and say a status alone where nothing came', async () => {
-    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent a feature's route's failure, and the server's web side still does.
+    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent a feature's route's failure.
     answering(422, { error: { code: 'unprocessable', message: 'Not a theme' } });
     const core = await failure(hub.yourSettings.yourThemes());
     const def = defineRoute({ method: 'GET', path: 'x' });

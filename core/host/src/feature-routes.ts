@@ -17,14 +17,13 @@ import {
   type BytesReply,
   type Method,
   type Person,
-  type RouteErrorCode,
   type RouteFailure,
   type Stream,
   type StreamLine,
   STREAM_TYPE,
 } from '@kuraa-writer/feature-kit';
 import type { HostRoute, PartRoute } from '@kuraa-writer/host-kit';
-import { errorBody, errorStatus, plainLine } from './error-kinds.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { personOf } from './input.js';
 
 /** A route found for a request: the route, and its path's params. */
@@ -102,25 +101,13 @@ function askedBy(req: IncomingMessage): Person | null {
 }
 
 /**
- * How a failure is sent: in the one shape, the core's routes' (1000 K7), unless `'coded'`, as before it,
- * `{ error: { code, message } }`: the server's web side's (core/server's serverWeb.ts) until it is moved.
- */
-export type Failures = 'one' | 'coded';
-
-/** A failure as it was sent before 1000 K7, its code and words together: what the server's web side still sends. */
-export interface CodedFailure {
-  error: { code: RouteErrorCode; message: string };
-}
-
-/**
  * A failure, with its status: a RouteError's own, else as a core route's (errorStatus: an HttpError's, a refusal 403, 500).
  * Sent as a core route's (errorBody: its kind, what else the host says of it, `needIdentity` for one needing your
  * identity's key), with its code; a 500's words a plain line, the rest logged by the caller.
  */
-export function failureOf(e: unknown, failures: Failures = 'one'): { status: number; body: RouteFailure | CodedFailure } {
+export function failureOf(e: unknown): { status: number; body: RouteFailure } {
   const status = e instanceof RouteError ? e.status : errorStatus(e);
   const code = e instanceof RouteError ? e.code : codeOfStatus(status);
-  if (failures === 'coded') return { status, body: { error: { code, message: status === 500 ? plainLine(e) : e instanceof Error ? e.message : String(e) } } };
   return { status, body: { ...errorBody(e, status), code } };
 }
 
@@ -150,7 +137,7 @@ function room(res: ServerResponse): Promise<void> {
  * fails at once fails as any route does, with its status; one that fails later says so on a line of its own. The page
  * gone (`signal`), the handler's iterator is ended (`return()`), so that its `finally` runs.
  */
-async function sendStream(res: ServerResponse, stream: Stream, answer: unknown, signal: AbortSignal, log: (m: string) => void, failures: Failures): Promise<void> {
+async function sendStream(res: ServerResponse, stream: Stream, answer: unknown, signal: AbortSignal, log: (m: string) => void): Promise<void> {
   if (!isAsyncIterable(answer)) throw new RouteError('failed', 'A stream\'s handler gives its chunks as an AsyncIterable');
   const chunks = answer[Symbol.asyncIterator]();
   /** The handler's chunks all given (or it failed giving one): nothing of it left to end. */
@@ -188,7 +175,7 @@ async function sendStream(res: ServerResponse, stream: Stream, answer: unknown, 
       res.end(`${JSON.stringify({ end: true } satisfies StreamLine)}\n`);
     } catch (e) {
       // Failed on the way, its status sent: said on a line of its own.
-      const f = failureOf(e, failures);
+      const f = failureOf(e);
       if (f.status >= 500) log(`a stream failed: ${(e as Error).stack ?? String(e)}`);
       if (!res.destroyed) res.end(`${JSON.stringify(f.body as StreamLine)}\n`);
     }
@@ -209,8 +196,6 @@ export async function serveTyped(o: {
   log: (m: string) => void;
   /** The most its body may be, in bytes. */
   maxBody: number;
-  /** How its failures are sent: the one shape, unless `'coded'` (Failures). */
-  failures?: Failures;
 }): Promise<void> {
   const { route, req, res } = o;
   const def = route.def;
@@ -226,12 +211,12 @@ export async function serveTyped(o: {
     const answer = await route.handle({ params: o.params as never, query: query as never, body: body as never, person: askedBy(req), signal: gone.signal });
     if (res.writableEnded || res.destroyed) return;
     if (isBytes(def.reply)) return await o.sendFile(res, 200, answer as BytesReply);
-    if (isStream(def.reply)) return await sendStream(res, def.reply, answer, gone.signal, o.log, o.failures ?? 'coded');
+    if (isStream(def.reply)) return await sendStream(res, def.reply, answer, gone.signal, o.log);
     const reply = def.reply ? await checked(def.reply, answer, 'reply') : null;
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(reply ?? null));
   } catch (e) {
-    const f = failureOf(e, o.failures ?? 'coded');
+    const f = failureOf(e);
     if (f.status >= 500) o.log(`${def.method} ${def.path} failed: ${(e as Error).stack ?? String(e)}`);
     if (res.headersSent) return void res.end();
     res.writeHead(f.status, { 'content-type': 'application/json', 'cache-control': 'no-store' });

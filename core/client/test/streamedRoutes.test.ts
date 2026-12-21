@@ -48,7 +48,7 @@ describe('a streamed reply, on the page', () => {
   });
 
   it('throws a failure on the way from the loop, as the one class', async () => {
-    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent it, and the server's web side still does.
+    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent it.
     streaming(['{"chunk":{"text":"a"}}\n{"error":{"code":"unavailable","message":"The model went away."}}\n']);
     const got: unknown[] = [];
     const e = await (async () => {

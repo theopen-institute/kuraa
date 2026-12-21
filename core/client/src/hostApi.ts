@@ -74,8 +74,8 @@ async function* streamed(res: Response, baseUrl: string): AsyncGenerator<unknown
         }
         if ('error' in line) {
           over = true;
-          // TRANSITION(1000, until 0.39): `{ error: { code, message } }`, as hosts before 1000 K7 sent it, and the server's
-          // web side still does (failureOf reads it).
+          // TRANSITION(1000, until 0.39): `{ error: { code, message } }`, as hosts before 1000 K7 sent it
+          // (failureOf reads it).
           const old = line.error as unknown as { code?: string } | string;
           const code = typeof old === 'string' ? line.code : old.code;
           throw ApiError.of(ROUTE_ERRORS[code as keyof typeof ROUTE_ERRORS] ?? 500, line, '');

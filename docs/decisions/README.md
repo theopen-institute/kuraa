@@ -50,7 +50,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Sync, history and backups](#sync-history-and-backups): 149 records, 3 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 169 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
-- [Components and the core](#components-and-the-core): 73 records, 4 replaced
+- [Components and the core](#components-and-the-core): 74 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 63 records
 - [How Kuraa is made](#how-kuraa-is-made): 59 records
 - [Open](#open): 63 records proposed, decided or in progress
@@ -1027,8 +1027,9 @@ and [0586](0586-shapes.md).
 | [0925](0925-your-components-from-a-git-repository-or-a-zip.md) | Your components, from a git repository or a zip file | done; changed by [0944](0944-components-released-on-their-own.md), [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
 | [0926](0926-the-kits-from-kuraas-source.md) | The kits from Kuraa's source, until they are on npm | done; changed by [0928](0928-the-kits-in-each-release.md) |
 | [0928](0928-the-kits-in-each-release.md) | The kits in each release | done |
-| [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md) |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
+| [0988](0988-the-catalogue-waits-for-the-budget.md) | The catalogue waits for the device's budget | done |
 
 ## The desktop and phone apps
 
@@ -1068,7 +1069,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md) |
 | [0370](0370-bare-made-quicker.md) | Bare made quicker where it was slower | done |
-| [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
+| [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0985](0985-a-lost-device-looked-for-in-a-moment.md), [0988](0988-the-catalogue-waits-for-the-budget.md) |
 | [0391](0391-the-platform-for-the-host.md) | The platform for the host: notifications, Shortcuts, search, a key store | done; changed by [0651](0651-sync-noticed-again-once-back-online.md), [0666](0666-the-light-says-how-it-syncs.md) |
 | [0398](0398-edit-undo-in-the-menu-bar.md) | Edit › Undo in the menu bar | done; changed by [0405](0405-a-theme-saved-as-it-changes.md) |
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress; changed by [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) |
@@ -1231,7 +1232,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0921](0921-a-network-sim.md) | A network sim: devices on networks of their own, joining | in progress |
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | in progress; changed by [0931](0931-three-holes-in-the-policys-reading-mended.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md) |
-| [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md) |
+| [0944](0944-components-released-on-their-own.md) | Components released on their own, from a signed catalogue | in progress; changed by [0964](0964-looking-for-updates-turned-off-and-the-source-linked.md), [0988](0988-the-catalogue-waits-for-the-budget.md) |
 | [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) | A start timed in the log, and the iPhone's host started as the app begins | in progress |
 | [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md) | A document's room asked for at once, and a first screen before the page's code has run | in progress |
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |

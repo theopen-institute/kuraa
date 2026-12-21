@@ -16,13 +16,14 @@ import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
 import type { CatalogueStanding, ComponentUpdate } from '@kuraa-writer/core-routes';
 import { offeredFor } from './catalogue.js';
-import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld } from './catalogue-store.js';
+import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld, type CatalogueOptions } from './catalogue-store.js';
 import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from './catalogue-fetched.js';
 import { carriedOf } from './catalogue-start.js';
 import compare from 'semver/functions/compare.js';
 import valid from 'semver/functions/valid.js';
 import { fetchRepository, forgetSource, notOlder, packageOf, putUpdate, readSource, repositoryFolder, stagingFolder, unpackZip, UPDATES, waitingUpdate, writeCommit, writeSource, type ComponentSource } from './component-sources.js';
 import type { Login } from './repository.js';
+import type { DeviceBudget } from './budget.js';
 
 /** How long a repository looked at is not looked at again unless asked (0925 §5). */
 const CHECKED_FOR_MS = 10 * 60_000;
@@ -41,6 +42,10 @@ export interface HubComponentsPort {
   runsHere(id: string): boolean;
   /** Whether this device looks for updates on its own (0964); where not said, it does. Off, only what is asked for (`force`) is fetched. */
   looks?(): boolean;
+  /** The device's budget (0389): the catalogue looked at and its versions fetched on their own only while it spends. */
+  readonly budget: Pick<DeviceBudget, 'budget' | 'onBudget'>;
+  /** Where the catalogue is read from and with which keys: Kuraa's own unless said (a test's). */
+  readonly catalogue?: CatalogueOptions;
   /** Every workspace opened again with the options as they now are. */
   reconfigure(): Promise<void>;
   /** What the Preferences dialog shows, as it is once a component is added or taken out. */
@@ -256,21 +261,74 @@ export class HubComponents {
     if (!dir || this.p.o.withoutComponents) return;
     if (!this.catalogueRead) {
       this.catalogueRead = true;
-      this.catalogue = { ...this.catalogue, read: await storedCatalogue(dir) };
+      this.catalogue = { ...this.catalogue, read: await storedCatalogue(dir, this.p.catalogue) };
       this.bad = await badVersions(dir);
     }
-    if (!force && this.catalogue.fetched !== null && Date.now() - this.catalogue.fetched < CATALOGUE_FOR_MS) return;
+    if (!force && this.catalogue.fetched !== null && Date.now() - this.catalogue.fetched < CATALOGUE_FOR_MS) {
+      // Looked at today, its versions' fetching put off by the budget (0389): fetched now, the budget allowing.
+      if (this.ownPutOff && this.p.looks?.() !== false && !this.putOff()) this.fetchOwnSoon(dir, false);
+      return;
+    }
     // Not on its own where the device does not look for updates (0964): the one kept here stands until it is asked for.
     if (!force && this.p.looks?.() === false) return;
-    const r = await fetchCatalogue(dir);
+    // Nor while the device saves data or battery, or is offline (0389): looked at once it may, or when asked for.
+    if (!force && this.putOff()) return;
+    const r = await fetchCatalogue(dir, this.p.catalogue);
     this.catalogue = { read: r.read, fetched: Date.now(), problem: r.problem };
     if (r.problem) this.p.log(`components: the catalogue: ${r.problem}`);
     // Its newer versions of Kuraa's own fetched in the background (step 4), not waited for by whoever asked for it.
-    if (!this.fetchingOwn) this.fetchingOwn = this.fetchOwn(dir).catch((e: unknown) => this.p.log(`components: fetching from the catalogue: ${(e as Error).message}`)).finally(() => (this.fetchingOwn = null));
+    this.fetchOwnSoon(dir, force);
+  }
+
+  /**
+   * Kuraa's own components' newer versions fetched in the background: one fetching at a time; one asked for (`asked`)
+   * after the one under way, which the budget may have stopped; one on its own not where one is under way.
+   */
+  private fetchOwnSoon(dir: string, asked: boolean): void {
+    if (this.fetchingOwn && !asked) return;
+    const next: Promise<void> = (this.fetchingOwn ?? Promise.resolve())
+      .then(() => this.fetchOwn(dir, asked))
+      .catch((e: unknown) => this.p.log(`components: fetching from the catalogue: ${(e as Error).message}`))
+      .finally(() => {
+        if (this.fetchingOwn === next) this.fetchingOwn = null;
+      });
+    this.fetchingOwn = next;
   }
 
   /** The fetching of Kuraa's own components' newer versions, while it goes on. */
   private fetchingOwn: Promise<void> | null = null;
+  /** Versions not fetched because the budget said to save (0389): fetched once it no longer does. */
+  private ownPutOff = false;
+  /** Listening for the budget to allow what was put off, while something is; said in the log once each time. */
+  private stopWaiting: (() => void) | null = null;
+
+  /** Why what Kuraa does on its own with the catalogue waits now (0389): the device offline, or saving data or battery. */
+  private saving(): string | null {
+    const b = this.p.budget.budget();
+    if (!b.online) return 'is offline';
+    if (b.data === 'save') return 'saves data';
+    if (b.battery === 'save') return 'saves battery';
+    return null;
+  }
+
+  /**
+   * Whether the catalogue's look or downloads wait for the budget (0389). The first time, said in the log, with why, and
+   * the budget listened to: once it allows, the catalogue read again on its own, which fetches what was put off.
+   */
+  private putOff(): boolean {
+    const why = this.saving();
+    if (!why) return false;
+    if (!this.stopWaiting) {
+      this.p.log(`components: the catalogue and its updates wait while this device ${why}; looked at once it no longer does`);
+      this.stopWaiting = this.p.budget.onBudget(() => {
+        if (this.saving()) return;
+        this.stopWaiting?.();
+        this.stopWaiting = null;
+        this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
+      });
+    }
+    return true;
+  }
   /** Why a version of a component could not be fetched, by its id, until it is. */
   private fetchProblems = new Map<string, string>();
   /** The versions fetched and waiting for the host to start again (0944 §5), by component. */
@@ -280,13 +338,19 @@ export class HubComponents {
    * Each of Kuraa's own components the catalogue offers a newer version of (§4), where this host may run it and it is
    * not fetched yet: fetched, checked, kept; then those no longer needed taken away. Nothing new by an expired catalogue.
    */
-  async fetchOwn(dir: string, f?: typeof fetch): Promise<void> {
+  private async fetchOwn(dir: string, asked: boolean): Promise<void> {
     const read = this.catalogue.read;
     if (!read || read.expired) return;
     const inUse = carriedOf(this.p.o.hosts ?? {});
+    this.ownPutOff = false;
     for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node')) {
+      // Each on its own only while the budget allows (0389): the rest once it does again; asked for, regardless.
+      if (!asked && this.putOff()) {
+        this.ownPutOff = true;
+        break;
+      }
       try {
-        await fetchVersion(dir, id, version, f);
+        await fetchVersion(dir, id, version, this.p.catalogue?.fetch);
         this.fetchProblems.delete(id);
         this.p.log(`components: fetched ${id} ${version.version} from the catalogue, in use once the host starts again`);
       } catch (e) {
@@ -504,5 +568,7 @@ export class HubComponents {
   /** The hub closing: the components an author is making no longer watched. */
   close(): void {
     for (const w of this.devWatchers.splice(0)) w.close();
+    this.stopWaiting?.();
+    this.stopWaiting = null;
   }
 }

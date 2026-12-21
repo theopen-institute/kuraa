@@ -1,6 +1,7 @@
 // A server's name follows the server (0645): each answer says its name as it is now, and the entry kept in your
 // settings takes it where it differs, sealed as before, its role kept beside it; an answer saying none, or no name this
-// app takes, leaves it as it was. The server itself is stood in for: its answers are given here.
+// app takes, leaves it as it was. And your role there read from its refusal by its code (1000 R5), not its words. The
+// server itself is stood in for: its answers are given here.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,15 +11,20 @@ import type { Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 
 const answers: AddAnswer[] = [];
-vi.mock('../src/peers/serverAdd.js', async (original) => ({
-  ...(await original<typeof import('../src/peers/serverAdd.js')>()),
-  holdDht: async () => async () => undefined,
-  askServer: async () => {
-    const a = answers.shift();
-    if (!a) throw new Error('No answer given');
-    return a;
-  },
-}));
+vi.mock('../src/peers/serverAdd.js', async (original) => {
+  const real = await original<typeof import('../src/peers/serverAdd.js')>();
+  return {
+    ...real,
+    holdDht: async () => async () => undefined,
+    // A refusal thrown as askServer throws it (its words, and its code where it says one).
+    askServer: async () => {
+      const a = answers.shift();
+      if (!a) throw new Error('No answer given');
+      if (a.t === 'refused') throw new real.ServerAskError(`The server refused: ${a.message}`, 'refused', a.code);
+      return a;
+    },
+  };
+});
 
 const { YourServers, openServer, sealServer } = await import('../src/yourServers.js');
 const { ensureSealKey } = await import('../src/sealing.js');
@@ -92,5 +98,35 @@ describe('a server’s name, as it says it (0645)', () => {
     expect(sealed()).toMatchObject({ name: 'Mateo’s server', role: 'admin' });
     expect(changes.length).toBe(written);
     expect(answers).toEqual([]);
+  });
+});
+
+describe('your role on a server, as its refusal says it (1000 R5)', () => {
+  const refused = (message: string, code?: 'no-role' | 'not-owner'): AddAnswer => ({ t: 'refused', message, ...(code ? { code } : {}) });
+
+  it('is none where the server refuses for want of one, by its code, whatever its words', async () => {
+    const { servers, sealed } = await setUp();
+    // Its words put otherwise (a newer server's, or another apostrophe): the code says it.
+    answers.push(refused('you have no role here any more', 'no-role'));
+    expect(await servers.status(KEY)).toEqual({ name: 'kuraa.mateo.lol', reached: true, role: null });
+    expect(sealed()!.role).toBeUndefined();
+    // Asked again at once, not taken as reached a moment ago: it said you had no role.
+    answers.push(people({ you: 'admin' }));
+    expect(await servers.status(KEY)).toMatchObject({ reached: true, role: 'admin' });
+    expect(sealed()!.role).toBe('admin');
+  });
+
+  it('is kept where it refuses for another reason, though its words name the owner', async () => {
+    const { servers, sealed } = await setUp();
+    answers.push(refused('only the server’s owner may do that; not this server’s owner', 'not-owner'));
+    await expect(servers.settings(KEY)).rejects.toMatchObject({ status: 400 });
+    expect(sealed()!.role).toBe('owner');
+  });
+
+  it('is none from a server before the code, by its words', async () => {
+    const { servers, sealed } = await setUp();
+    answers.push(refused('you are not this server’s owner or an admin: pair it again'));
+    await expect(servers.people(KEY, { fresh: true })).rejects.toMatchObject({ status: 400 });
+    expect(sealed()!.role).toBeUndefined();
   });
 });

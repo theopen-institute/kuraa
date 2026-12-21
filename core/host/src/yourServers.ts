@@ -21,7 +21,7 @@
 import type { ActSaid } from './signerActs.js';
 import { HttpError } from './base/errors.js';
 import type { Person, PersonKeys, Vouched } from './peers/person.js';
-import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
+import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, RefusalCode, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
@@ -133,6 +133,28 @@ const UPDATE_MS = 5 * 60_000 + 20_000;
 /** Why nothing of your servers is changed here now (0660): this computer waits for the key your other computers seal with. */
 export const KEY_WAITING = 'Your settings key has not reached this computer yet. Try again in a moment.';
 
+/** A server's refusal (400), with its code where it says one (1000 R5): the code read here, the words for people. */
+export class ServerRefused extends HttpError {
+  constructor(
+    message: string,
+    readonly refusal?: RefusalCode,
+  ) {
+    super(400, message);
+    this.name = 'ServerRefused';
+  }
+}
+
+/**
+ * Whether a server's refusal says you have no role there (1000 R5): by its code, `no-role`, never by its words, which
+ * may be put otherwise. One that says no code is from before the code.
+ */
+export function saysNoRole(e: unknown): boolean {
+  if (!(e instanceof HttpError) || e.status !== 400) return false;
+  if (e instanceof ServerRefused && e.refusal) return e.refusal === 'no-role';
+  // TRANSITION(1000, until 0.39): a server from before 1000 R5 says you have no role there in its words alone.
+  return /not this server’s owner/.test(e.message);
+}
+
 /** The key a change to your servers is sealed with: thrown (409) while this computer waits for it (0660). */
 const sealingKey = (o: { key: Buffer | null }): Buffer => {
   if (!o.key) throw new HttpError(409, KEY_WAITING);
@@ -236,8 +258,8 @@ const WARM_MS = 2 * 60_000;
 export class YourServers {
   constructor(private readonly o: YourServersOptions) {}
 
-  /** When each server (by its DHT key) last answered any request, and what it refused then (0520). */
-  private readonly heard = new Map<string, { at: number; why?: string }>();
+  /** When each server (by its DHT key) last answered any request, and what it refused then (0520): whether for want of a role. */
+  private readonly heard = new Map<string, { at: number; why?: string; noRole?: true }>();
   /** What each server (by its DHT key) last said of its owner and admins, and when (0528): shown again within the minute. */
   /** Servers that refused to carry your settings (0830), not asked again while this computer runs. */
   private readonly settingsRefused = new Set<string>();
@@ -355,9 +377,13 @@ export class YourServers {
         // Reached all the same (a refusal is its word, 0520); but what it refused is the status's to say only where it was
         // the status's own question, who its people are: not another ask's (0890: the given workspaces' top-up, refused
         // where accounts are off, said as the server's state for a minute).
-        if (e.reason === 'refused') this.heard.set(s.at, { at: Date.now(), ...(request.t === 'people' ? { why: e.message } : {}) });
-        else this.heard.delete(s.at);
-        throw new HttpError(e.reason === 'refused' ? 400 : 502, e.message);
+        if (e.reason !== 'refused') {
+          this.heard.delete(s.at);
+          throw new HttpError(502, e.message);
+        }
+        const refused = new ServerRefused(e.message, e.code);
+        this.heard.set(s.at, { at: Date.now(), ...(request.t === 'people' ? { why: e.message, ...(saysNoRole(refused) ? { noRole: true as const } : {}) } : {}) });
+        throw refused;
       }
       throw e;
     } finally {
@@ -727,7 +753,7 @@ export class YourServers {
 
   /** Where the server said you have no role there (or no longer): kept so, to show (Pair again). */
   private async noRole(o: { store: ServerStore; key: Buffer | null; s: YourServer }, e: unknown): Promise<void> {
-    if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
+    if (saysNoRole(e)) await this.keepRole(o, o.s, null);
   }
 
   /**
@@ -776,7 +802,7 @@ export class YourServers {
         // Refused for want of a role there: the log was taken all the same, as it checked who asked.
         if (e instanceof HttpError && e.status < 500) {
           out.told.push(s.name);
-          if (/not this server’s owner/.test(e.message)) role = null;
+          if (saysNoRole(e)) role = null;
         } else out.missed.push(s.name);
       }
       await this.keepRole(o, s, role === undefined ? s.role ?? null : role, at).catch((e: Error) => this.o.log(`your servers: ${s.name} not marked to look at: ${e.message}`));
@@ -798,7 +824,7 @@ export class YourServers {
       return { ...st, ...(release ? { release } : {}), ...(newer ? { newer } : {}), ...(reports ? { reports } : {}) };
     };
     const h = this.heard.get(o.s.at);
-    if (h && Date.now() - h.at < REACHED_MS && !(h.why && /not this server’s owner/.test(h.why))) {
+    if (h && Date.now() - h.at < REACHED_MS && !h.noRole) {
       return withRelease({ name: o.s.name, reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) });
     }
     let role: ServerPeopleRole | null = o.s.role ?? null;
@@ -810,7 +836,7 @@ export class YourServers {
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
       if (e.status >= 500) return withRelease({ name: o.s.name, reached: false, role, why: e.message });
-      if (/not this server’s owner/.test(e.message)) {
+      if (saysNoRole(e)) {
         role = null;
         out = { name: o.s.name, reached: true, role };
       } else out = { name: o.s.name, reached: true, role, why: e.message };

@@ -99,7 +99,7 @@ describe('a server keeping its accounts’ workspaces (0697)', () => {
     const his = await bobs.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
     expect(await paired.answer({ t: 'add', link: his, by: 'Laptop' }, asked(ada))).toEqual({ t: 'refused', message: expect.stringMatching(/made by someone else/) });
     // Bob, with no account here and no role: refused, as before.
-    expect(await paired.answer({ t: 'add', link: his, by: 'Desk' }, asked(bob))).toEqual({ t: 'refused', message: expect.stringMatching(/not this server’s owner/) });
+    expect(await paired.answer({ t: 'add', link: his, by: 'Desk' }, asked(bob))).toEqual({ t: 'refused', code: 'no-role', message: expect.stringMatching(/not this server’s owner/) });
     expect(joined).toHaveLength(1);
   }, 120_000);
 
@@ -111,7 +111,7 @@ describe('a server keeping its accounts’ workspaces (0697)', () => {
     expect(off.a.offered.keeps).toBeUndefined();
     const adas = await workspaceOf(ada, laptop);
     const link = await adas.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
-    expect(await off.paired.answer({ t: 'add', link, by: 'Laptop' }, asked(ada))).toEqual({ t: 'refused', message: expect.stringMatching(/not this server’s owner/) });
+    expect(await off.paired.answer({ t: 'add', link, by: 'Laptop' }, asked(ada))).toEqual({ t: 'refused', code: 'no-role', message: expect.stringMatching(/not this server’s owner/) });
     expect(off.joined).toEqual([]);
 
     // keyOf: the identity's key, and a device's the server vouched for (as a sign-in keeps it); no one else's.

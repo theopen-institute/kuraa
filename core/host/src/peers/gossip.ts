@@ -7,7 +7,7 @@ import { hashing } from '../base/crypto.js';
 import type { Ref, Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
 import type { Identity } from './identity.js';
-import type { ControlMessage, PeerLink } from './link.js';
+import { refsSeqNow, type ControlMessage, type PeerLink } from './link.js';
 import { recordKey, shortKey, type MemberRecord } from './records.js';
 import { isHexKey } from './shapes.js';
 
@@ -133,7 +133,7 @@ export interface GossipContext {
   refresh(): Promise<void>;
   retopic(): Promise<void>;
   heads(): Promise<Record<string, string>>;
-  helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string }): Promise<ControlMessage>;
+  helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
   /** A device said it holds the records this one holds (0670: nodeMembership.ts, confirmHeld). */
@@ -409,6 +409,8 @@ export class Gossip {
     const removed = new Set(await this.ctx.identity.removed());
     // What every device's hello says alike, read once.
     const same = {
+      // Its number taken before they are read (1000 A6): a `refs` sent while the hellos below go is newer.
+      refsSeq: refsSeqNow(),
       heads: await this.ctx.heads(),
       spaces: await this.ctx.git().refs(SPACES),
       data: await this.ctx.dataRefs(),

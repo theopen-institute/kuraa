@@ -14,7 +14,7 @@ import type { Access } from './access.js';
 import type { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Capability } from './policy.js';
-import type { PeerLink } from './link.js';
+import { refsSeqNow, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
 import { decodeLink } from './invite.js';
 import { GitTransfer } from './transfer.js';
@@ -462,8 +462,11 @@ export class NodeHistory {
     this.transfer.serveGit(link, service, protocol, stream);
   }
 
-  /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */
-  async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
+  /**
+   * Tell every connected device where this one's branches and device data are, and the spaces each may read (0066).
+   * `refsSeq`: the number taken before `heads` and `data` were read (refsSeqNow, 1000 A6).
+   */
+  async broadcastRefs(heads: Record<string, string>, data: Record<string, string>, refsSeq: number): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.ctx.options().git.refs(SPACES);
     const sealed = await this.sealedSaid();
@@ -478,7 +481,7 @@ export class NodeHistory {
       }
       // No branches nor shelves to a server of a sealed workspace, which carries them sealed (0757).
       const withheld = this.ctx.access.withholdsBranches(link.key);
-      if (link.accepted) link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed), ...(sealed ? { sealed } : {}) });
+      if (link.accepted) link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key, listed), ...(sealed ? { sealed } : {}), refsSeq });
       else if (!link.closed) this.refsUnsaid.add(link);
     }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
@@ -501,11 +504,12 @@ export class NodeHistory {
   async refsMissed(link: PeerLink): Promise<void> {
     if (!this.refsUnsaid.delete(link)) return;
     await link.said;
+    const refsSeq = refsSeqNow();
     const [heads, data] = await Promise.all([this.ctx.heads(), this.ctx.dataRefs()]);
     if (link.closed || this.ctx.isOut(link.key)) return;
     const withheld = this.ctx.access.withholdsBranches(link.key);
     const sealed = await this.sealedSaid();
-    link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
+    link.send({ type: 'refs', heads: withheld ? this.heldSealed.get(link) ?? {} : heads, data: withheld ? {} : data, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}), refsSeq });
   }
 
   /**
@@ -522,8 +526,9 @@ export class NodeHistory {
     if ((!was && !Object.keys(heads).length) || JSON.stringify(was) === JSON.stringify(heads)) return;
     this.heldSealed.set(link, heads);
     if (!link.accepted || link.closed || !this.ctx.access.withholdsBranches(link.key)) return;
+    const refsSeq = refsSeqNow();
     const sealed = await this.sealedSaid();
-    link.send({ type: 'refs', heads, data: {}, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}) });
+    link.send({ type: 'refs', heads, data: {}, spaces: await this.ctx.access.spaceHeads(link.key), ...(sealed ? { sealed } : {}), refsSeq });
   }
 
   /** This device's sealed refs, where the workspace chose them (0868): `<space>/<device key>` → commit; else null. */

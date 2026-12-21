@@ -31,6 +31,12 @@ export interface RelayHooks {
   load(room: string): RoomSeed | null | Promise<RoomSeed | null>;
   /** A client, or another device, changed the room (`local`: a client here). Not called for changes the host applies. */
   changed(room: string, user: PresenceUser | null, local: boolean): void;
+  /**
+   * Whether a client here may change a room's document (1000 R1), asked as each change of a client's comes: where not,
+   * a change to the document, or to anything but people's own maps (0082: theirs, whoever may change the document), is
+   * refused, not taken (the client is told it was not). Default: anyone may.
+   */
+  mayChange?(room: string, user: PresenceUser | null): boolean | Promise<boolean>;
   /** A client opened the room: it is loaded, and the relay holds it (read, state and the rest work). */
   loaded?(room: string): void;
   /** The last client left the room. */
@@ -57,6 +63,9 @@ export interface RelayOptions {
 }
 
 const HOST_ORIGIN = { kuraa: 'host' };
+/** y-protocols' sync messages that change a document: a sync's second step, and an update. */
+const SYNC_STEP_2 = 1;
+const SYNC_UPDATE = 2;
 
 /** Where a change to a room came from: one of this host's clients, the host, or another device. */
 export type UpdateSource = { from: 'client'; user: PresenceUser | null } | { from: 'host' } | { from: 'peer'; peer: string; user: PresenceUser | null; sync?: boolean };
@@ -141,6 +150,17 @@ export class Relay {
         // device's session) holds anyone's: told as a sync.
         Y.applyUpdate(document, seed.state, seed.own ? HOST_ORIGIN : { kuraa: 'peer', peer: '', user: null, sync: true } satisfies PeerOrigin);
         return document;
+      },
+      // A client's change to a room's document, from someone who may not make it (1000 R1): refused, as Hocuspocus refuses
+      // every change from a connection that only reads, for this message alone; their own maps taken. Asked only of a
+      // change (a sync's second step, an update), and what it changes looked at only where the answer is no.
+      beforeSync: async ({ documentName, document, connection, context, type, payload }) => {
+        if (!this.hooks.mayChange || (type !== SYNC_STEP_2 && type !== SYNC_UPDATE)) return;
+        const user = (context as { user?: PresenceUser } | undefined)?.user ?? null;
+        const may = await Promise.resolve(this.hooks.mayChange(documentName, user)).catch(() => true);
+        if (may) return void (connection.readOnly = false);
+        const w = whatChanged(document, payload);
+        connection.readOnly = w.doc || w.other;
       },
       onChange: async ({ documentName, context, transactionOrigin, update }) => {
         const source: UpdateSource = transactionOrigin === HOST_ORIGIN ? { from: 'host' }

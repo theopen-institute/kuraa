@@ -76,6 +76,22 @@ export function mayChange(policy: Policy, by: string | null, path: string, space
   return policy.mayWrite(by, path, space, beside);
 }
 
+/**
+ * Whether someone may change a path here, before the commit is made (1000 R1): as the gate will judge it (mayChange),
+ * where a policy counts; anyone, anything, where none does (a workspace not shared). The host asks it on every way of
+ * its own to a commit (PathRules.mayChangeHere: the space the path is in, and whether a document is beside it, as the
+ * gate looks), so that what is refused is refused as the person acts, not found after (FileAccess.notKept).
+ */
+export function mayChangeHere(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
+  return !policy.founded || mayChange(policy, by, path, space, beside);
+}
+
+/** Whether a document a person's own file would be beside is there (documentsBeside): as besideDocument asks of a commit, of what `has` holds. */
+export async function besideOne(path: string, has: (doc: string) => boolean | Promise<boolean>): Promise<boolean> {
+  for (const doc of documentsBeside(path)) if (await has(doc)) return true;
+  return false;
+}
+
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
 /** The trailer a signed commit names the workspace it was made in with: its ID (0975). */
@@ -498,12 +514,12 @@ async function changedFromAny(git: Repository, commit: string, parents: string[]
 
 /** Whether a file is beside a document that is there: in the commit, or (a document deleted with it) in its first parent. */
 async function besideDocument(git: Repository, commit: string, parent: string | null, path: string): Promise<boolean> {
-  for (const doc of documentsBeside(path)) {
+  return besideOne(path, async (doc) => {
     for (const at of [commit, parent]) {
       if (at && (await git.has(`${at}:${doc}`))) return true;
     }
-  }
-  return false;
+    return false;
+  });
 }
 
 /**

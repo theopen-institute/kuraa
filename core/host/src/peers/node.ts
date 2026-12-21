@@ -1019,7 +1019,7 @@ export class PeerNode {
    * A hello for a device (hellos.ts, helloFor): as the node sends it at connecting, after a change and once the
    * network is known, and as the tests ask for it.
    */
-  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number } | null, proving = false): Promise<ControlMessage> {
     return this.hellos.helloFor(link, same, proving);
   }
 
@@ -1128,8 +1128,8 @@ export class PeerNode {
   }
 
   /** Tell every connected device where this one's branches and device data are, and the spaces each may read (nodeHistory.ts, broadcastRefs). */
-  broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
-    return this.history.broadcastRefs(heads, data);
+  broadcastRefs(heads: Record<string, string>, data: Record<string, string>, refsSeq: number): Promise<void> {
+    return this.history.broadcastRefs(heads, data, refsSeq);
   }
 
   /** Tell every connected device something. */

@@ -157,13 +157,15 @@ copy.
   refuses it ("history not here", `hub-folders.ts:116`) though its list's entry says where the history is.
   *Plausible.*
 - **B9. Switching person**: `deviceHub.ts:217-240` sets `running = null` and awaits before signing in; `ensure()`
-  (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.*
+  (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.* *Done (r1221-hub-lows).*
 - **B10. Low.** `hub-joins.ts:216,225`: `hostOf(…)!` after its turn (a TypeError). `hub-workspaces.ts:205-209`: a
   close that rejects leaves a workspace listed with no host and no error until a restart. A workspace deleted
   everywhere comes back from a computer that wrote its entry later (*plausible*). `ServerDevices.remove` can race a
   request (*plausible*). A worker's own handles begin again at 2^30 when it starts again
   (`libgitWorker.ts:21`). A pack's stream that fails is told to the worker as its end (`repositoryThreaded.ts:228`).
-  A repository opened for each commit not on HEAD with no `collectSoon` (`repositoryLibgit.ts:1274`).
+  A repository opened for each commit not on HEAD with no `collectSoon` (`repositoryLibgit.ts:1274`). *Done in part
+  (r1221-hub-lows): all but the workspace deleted everywhere, which needs a design and the protocol raise (`## Not
+  decided`).*
 
 ### 1c. The page
 
@@ -409,6 +411,13 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
   the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
   lifted above the formatting bar and hidden while the keyboard is up.
+
+- How a workspace deleted everywhere stays deleted (B10). The deletion is a sealed value of `workspace:<id>` like any
+  other (`yourWorkspaces.ts` `deleting`), and the later entry wins whole (`you.ts` `mergeYouFile`), so a computer
+  offline that rewrites the entry later (a rename, its servers, the hourly `heldHere`) offers it again everywhere. A
+  key of its own (`deleted:<id>`, never overwritten by a writer of the entry), or a rule that a deletion wins the merge
+  (which the merge cannot see without the keys, the values being sealed). Either has two versions judge one store
+  apart: with the protocol raise.
 
 ## Later
 

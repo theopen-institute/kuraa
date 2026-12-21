@@ -276,7 +276,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   and documents made here, `shownDrawn`), are the next steps.*
 - **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
-  decided` 1.
+  decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
+  feature off for you wherever it serves you alone (its workspace part, part for you, routes, rounds and contributions),
+  this device's exceptions kept by the hub so that it can.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
   start; the `holder` scope has no carry.

@@ -1734,7 +1734,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
-    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}) });
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}), manifests: hosts?.manifests });
     dev.set(resolve(dir), loaded);
     hosts = withLoaded(hosts ?? {}, loaded);
   }

@@ -49,6 +49,13 @@ export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite peopl
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
 
+/**
+ * What a device says to one joining by a link when it could not say in the policy that it let it in (1000 A7: a policy
+ * operation held back, the signer gone, a disk refusing): nothing used up, nobody let in. Not a refusal of the link: the
+ * joining device waits, and is let in as it connects again (join.ts).
+ */
+export const LET_IN_AGAIN = 'it could not be let in just now: it may ask again';
+
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
   readonly git: Repository;

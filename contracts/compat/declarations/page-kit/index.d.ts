@@ -1536,6 +1536,20 @@ interface Page {
 declare function definePage(id: string, page: PageFunction, options?: PageOptions): Page;
 /** Whether a page module's export is a page part (`definePage`). */
 declare const isPage: (x: unknown) => x is Page;
+/**
+ * A part as its page function returned it (`page(ctx)`), held to what `PagePart` says (1000 K2): the part to run, with
+ * what was left out of it, each in words (an entry of `contributes` that is no contribution, or one its point's readers
+ * could not take); or why it could not start at all (`problem`): a promise (an `async` page function: a part is given
+ * at once, what takes time started from it), something that is no part, a `contributes` that is no list, `styles` not
+ * text, `close` no function. The page runs each part through it as it starts, `kuraa-component check` and the fakes
+ * too, so that an author meets what the page would refuse.
+ */
+declare function checkedPagePart(given: unknown): {
+    part: PagePart;
+    leftOut: string[];
+} | {
+    problem: string;
+};
 
 /**
  * One line of the Markdown and shortcuts sheet: one thing, with what to type for it and the keys for it side by side
@@ -3821,5 +3835,5 @@ declare function matchInText(text: string, target: MatchTarget): {
     offset: number;
 } | null;
 
-export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
+export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
 export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

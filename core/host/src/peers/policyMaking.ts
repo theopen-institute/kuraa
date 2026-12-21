@@ -47,6 +47,9 @@ export type HandoverGiver = (ask: HandoverAsk) => Promise<HandoverWord>;
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
 
+/** Said where the owner is to be made a member, taken out, or to leave (0070). */
+export const OWNER_STAYS = 'The owner must first give the owner’s role to someone else';
+
 /** What making the policy's operations reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface PolicyMakingContext {
   workspace(): Promise<WorkspaceIdentity | null>;
@@ -138,7 +141,7 @@ export class PolicyMaking {
     if (!policy.founded) throw new Error(NO_POLICY);
     // The owner's (0070): making, unmaking or taking out admins; the owner is never made a member or taken out.
     if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
-      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error('The owner must first give the owner’s role to someone else');
+      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error(OWNER_STAYS);
       const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
       if (((op.t === 'grant' && (op.role === 'admin' || admin)) || (op.t === 'revoke' && admin && op.who !== me)) && !policy.mayAssignAdmins(me)) {
         throw new Error('Only the workspace’s owner makes, unmakes or takes out admins');

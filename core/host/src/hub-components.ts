@@ -219,7 +219,7 @@ export class HubComponents {
     await mkdir(dir, { recursive: true });
     await rename(at, to);
     // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
-    const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}) });
+    const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}), manifests: this.p.o.hosts?.manifests });
     const info = loaded.components[0];
     if (!info || info.problem) {
       await rm(to, { recursive: true, force: true });
@@ -490,7 +490,8 @@ export class HubComponents {
 
   /**
    * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
-   * starts again (a module once loaded cannot be unloaded), and Settings says so.
+   * starts again (a module once loaded cannot be unloaded), and Settings says so. One that could not be loaded is gone
+   * at once.
    */
   removeComponent(id: string): Promise<SettingsView> {
     return this.p.serial(async () => {
@@ -505,6 +506,12 @@ export class HubComponents {
       await rm(join(this.p.o.componentsDir, UPDATES, encodeURIComponent(id)), { recursive: true, force: true });
       await rm(join(this.p.o.componentsDir, UPDATES, `${encodeURIComponent(id)}.json`), { force: true });
       this.checks.delete(id);
+      // One that could not be loaded brought nothing (1000 K2): gone at once, with nothing to wait for.
+      if (c.problem) {
+        if (this.p.o.hosts) this.p.o.hosts = { ...this.p.o.hosts, components: (this.p.o.hosts.components ?? []).filter((x) => x !== c) };
+        this.p.log(`removed the component ${c.label} (${id}), which was not in use`);
+        return this.p.settingsView();
+      }
       c.removed = true;
       this.p.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
       return this.p.settingsView();
@@ -556,7 +563,7 @@ export class HubComponents {
         components: less(hosts.components, before?.components), manifests: less(hosts.manifests, before?.manifests), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
       };
       // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without), manifests: without.manifests });
       this.p.o.hosts = withLoaded(without, loaded);
       this.dev.set(dir, loaded);
       const problem = loaded.components[0]?.problem;

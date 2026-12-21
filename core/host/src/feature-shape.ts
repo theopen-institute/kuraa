@@ -3,8 +3,8 @@
 // people by its component's manifest (0417 §4). Out of features.ts (0613 2F).
 import { z } from 'zod';
 import { COMPANION_SUFFIX, CREDENTIAL_NAME, DOWNLOAD_ID, FEATURE_ID, HOST_PATTERN, extendingProblem, type HostFeature } from '@kuraa-writer/host-kit';
-import { isStandardSchema, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
-import { manifestSchema, scopeOf, type Manifest } from './manifest-schema.js';
+import { isStandardSchema, requiresLoop, type FeatureCategory, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { CORE_POINTS, manifestSchema, scopeOf, serves, type Manifest } from './manifest-schema.js';
 
 /** A function, as the contract has one: what it is said in `error` if not. */
 const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
@@ -119,6 +119,46 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
   return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
 }
 
+/**
+ * What is wrong with one feature's host half, its own shape as the contract says it, in words (`the feature "x": …`);
+ * null if nothing. The host checks each as it is given (checkFeatures), and each from a package as it is loaded
+ * (component-packages.ts), so that a faulty one is refused alone (1000 K2).
+ */
+export function featureProblem(entry: unknown): string | null {
+  const f = entry as Partial<HostFeature> | null;
+  const from = typeof f?.id === 'string' ? `the feature "${f.id}"` : 'a feature';
+  const r = FeatureShape.safeParse(entry);
+  return r.success ? null : `${from}${r.error.issues[0]?.message ?? notFeature.error}`;
+}
+
+/**
+ * The core's points, its shell's (0417 §1: `shell.surfaces`), the ⋯ menu's foot and the views of shown files' (offered
+ * under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403): checked as
+ * a component loads, and on the page. The editor's own (`editor.plugins`, `editor.embed`, …) are its component's (0423
+ * step 4), a feature's points as any other's.
+ */
+export const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
+
+/**
+ * A loop among the features the components' manifests bring (`a`, `b`, `a`), by what each requires (0403): for each
+ * point of a component's it requires, the first feature in their order that provides it in a version serving the one
+ * named, as the host's features take it; or null. A loop can never be on, and the host refuses it as it is given: a
+ * component from elsewhere is checked as it is loaded, against those loaded before it (1000 K2).
+ */
+export function manifestsLoop(manifests: readonly unknown[], served: PointsServed = CORE_POINTS): string[] | null {
+  const features: { id: string; requires: { [point: string]: string }; provides: { [point: string]: string } }[] = [];
+  for (const m of manifests) {
+    const parsed = manifestSchema.safeParse(m);
+    if (!parsed.success) continue;
+    for (const id of parsed.data.brings?.features ?? []) features.push({ id, requires: { ...parsed.data.requires }, provides: { ...parsed.data.provides } });
+  }
+  const providers = (point: string, version: string) => features.filter((f) => f.provides[point] !== undefined && serves(f.provides[point] as PointVersion, version)).map((f) => f.id);
+  return requiresLoop(features.map((f) => ({
+    id: f.id,
+    requires: Object.entries(f.requires).filter(([point]) => !isCorePoint(point, served)).flatMap(([point, version]) => providers(point, version).filter((x) => x !== f.id).slice(0, 1)),
+  })));
+}
+
 /** Check features handed to the host against the contract: refused, saying why. */
 export function checkFeatures(list: unknown[]): HostFeature[] {
   const seen = new Set<string>();
@@ -126,9 +166,9 @@ export function checkFeatures(list: unknown[]): HostFeature[] {
   const checked = list.map((entry) => {
     const f = entry as Partial<HostFeature> | null;
     const from = typeof f?.id === 'string' ? `the feature "${f.id}"` : 'a feature';
-    const r = FeatureShape.safeParse(entry);
-    if (!r.success) throw new Error(`${from}${r.error.issues[0]?.message ?? notFeature.error}`);
-    const { id, companions = [] } = r.data;
+    const problem = featureProblem(entry);
+    if (problem) throw new Error(problem);
+    const { id, companions = [] } = entry as HostFeature;
     if (seen.has(id)) throw new Error(`Two features are called "${id}".`);
     seen.add(id);
     for (const s of companions as string[]) {

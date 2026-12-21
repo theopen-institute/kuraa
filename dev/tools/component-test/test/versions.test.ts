@@ -255,3 +255,29 @@ describe('Kuraa’s own components', () => {
     expect(wrong).toEqual([]);
   });
 });
+
+describe('what the host would refuse of its host half (1000 K2)', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('says a feature that is not what the contract says, and two of its own requiring each other, as the host refuses them', async () => {
+    // Each in a folder of its own: a host module, once loaded, is the one loaded from its path.
+    const write = (kuraa: object, host: string) => {
+      const dir = mkdtempSync(join(tmpdir(), 'kuraa-checked-host-'));
+      dirs.push(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/kuraa-pair', version: '0.1.0', type: 'module', kuraa: { id: 'acme.pair', label: 'Pair', host: './host.mjs', ...kuraa }, peerDependencies: { '@kuraa-writer/host-kit': '>=1.0.0' } }));
+      writeFileSync(join(dir, 'host.mjs'), `export default ${host};\n`);
+      return dir;
+    };
+    const shaped = write({ brings: { features: ['acme.pair'] }, requires: { 'kuraa.host': '6.0' } }, "{ id: 'acme.pair', format: 'one', workspace: () => ({}) }");
+    expect(await checkComponent(shaped, { sources: false })).toEqual([expect.stringMatching(/the feature "acme\.pair": the format of what it keeps \(format\) is a whole number from 1\./)]);
+    // Two features, each requiring the point the other provides too (one manifest says both): neither could be on.
+    const two = write({ brings: { features: ['acme.pair', 'acme.two'] }, requires: { 'kuraa.host': '6.0', 'acme.pair.things': '1.0' }, provides: { 'acme.pair.things': '1.0' } }, "[{ id: 'acme.pair', workspace: () => ({}) }, { id: 'acme.two', workspace: () => ({}) }]");
+    expect(await checkComponent(two, { sources: false })).toEqual([expect.stringMatching(/require each other, so none of them could ever be on: acme\.(pair|two) requires acme\.(pair|two) requires acme\.(pair|two)\./)]);
+    // One alone, requiring its own point: no loop.
+    const alone = write({ brings: { features: ['acme.pair'] }, requires: { 'kuraa.host': '6.0', 'acme.pair.things': '1.0' }, provides: { 'acme.pair.things': '1.0' } }, "{ id: 'acme.pair', workspace: () => ({}) }");
+    expect(await checkComponent(alone, { sources: false })).toEqual([]);
+  });
+});

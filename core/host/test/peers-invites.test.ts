@@ -14,6 +14,7 @@ import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { failedJoins } from '../src/peers/joinReport.js';
+import { LET_IN_AGAIN } from '../src/peers/inviting.js';
 import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, personFor, repo, start, testnet, until } from './peers-setup.js';
 
 describe('invite links', () => {
@@ -196,6 +197,54 @@ describe('invite links', () => {
     await own.message(hello);
     expect(own.said.map((m) => m.type)).toContain('welcome');
     expect(own.link.accepted).toBe(true);
+  });
+
+  // 1000 A7: the link for one person was used up before the policy said who was let in by it, and that saying failing
+  // (a policy operation held back, the signer gone) was only logged: the device was welcomed, its join counted for no
+  // one, and the link was spent. Now said in the policy first: failing, nothing is used up, the device is told to ask
+  // again, and its next try lets it in.
+  it('for one person: a device that could not be said let in is told to ask again, the link not used up, and let in at its next try', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    node.events = {};
+    const ticket = await inviteFrom(a);
+    const l = decodeLink(ticket);
+    const signing = crypto.keyPair();
+    const signer = signing.publicKey.toString('hex');
+    const key = crypto.keyPair().publicKey.toString('hex');
+    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
+    const connection = () => {
+      const said: ControlMessage[] = [];
+      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), close: () => void (link.closed = true) };
+      return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
+    };
+    const admit = vi.spyOn(node.identity, 'admit').mockRejectedValueOnce(new Error('held back'));
+    onTestFinished(() => admit.mockRestore());
+    const first = connection();
+    await first.message(hello);
+    expect(first.said.map((m) => m.type)).not.toContain('welcome');
+    expect(first.said.find((m) => m.type === 'bye')).toMatchObject({ reason: expect.stringContaining(LET_IN_AGAIN) });
+    expect(first.link.accepted).toBe(false);
+    expect((await a.host.peers!.links()).map((x) => x.state)).not.toContain('used');
+    expect((node as unknown as { membership: { admission: { letIn: Map<string, unknown> } } }).membership.admission.letIn.has(key)).toBe(false);
+    // Its next try: let in, said in the policy, and the link used up.
+    const second = connection();
+    await second.message(hello);
+    expect(second.said.map((m) => m.type)).toContain('welcome');
+    expect(second.link.accepted).toBe(true);
+    expect(await node.identity.letInBy(l.id, signer)).toBe(true);
+    expect((await a.host.peers!.links()).map((x) => x.state)).toEqual(['used']);
+  });
+
+  it('for one person: a join whose first try could not be said let in goes on, and is let in as it connects again', async () => {
+    const a = await start(repo());
+    const admit = vi.spyOn(a.host.peers!.node.identity, 'admit').mockRejectedValueOnce(new Error('held back'));
+    onTestFinished(() => admit.mockRestore());
+    const link = await inviteFrom(a);
+    const dir = await joinBy(link, 'bee', 40_000 * SLOW);
+    expect(file(dir)).toBe(NOTES);
+    expect(admit).toHaveBeenCalledTimes(2);
+    expect((await a.host.peers!.links()).map((x) => x.state)).toEqual(['used']);
   });
 
   it('a join that fails says in its log what it tried and how each ended, and keeps it for a report (0996)', async () => {

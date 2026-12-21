@@ -3,7 +3,7 @@
 // workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders, checkedPagePart } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName, type SpeechHostAsk, type SpeechReading, type SpeechService } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
@@ -199,6 +199,8 @@ export interface RunningFeature {
   readonly navigation: boolean;
   /** Its contributions while it runs; none while it does not. */
   readonly contributes: readonly Contribution[];
+  /** What was left out of what it gave as it started, each in words (1000 K2: no contribution, or one no reader could take). */
+  readonly leftOut: readonly string[];
   /** The services it offers while it runs (`PagePart.services`, only those under its own id); null while it does not. */
   services(): { readonly [name: string]: object } | null;
   /**
@@ -982,6 +984,7 @@ export function pageFeatures(): (page: Page) => RunningFeature {
 /** A page part as the core runs it: started with its context (tracked), its contributions and services those it gave while it runs. */
 function runningFeature(page: Page): RunningFeature {
   const running = shallowRef<readonly Contribution[]>([]);
+  const leftOut = shallowRef<readonly string[]>([]);
   let services: { readonly [name: string]: object } | null = null;
   return {
     id: page.id,
@@ -989,12 +992,26 @@ function runningFeature(page: Page): RunningFeature {
     get contributes() {
       return running.value;
     },
+    get leftOut() {
+      return leftOut.value;
+    },
     services: () => services,
     start(ctx) {
       const made = trackedContext(ctx);
       let part: PagePart;
+      // What it gives held to what the page kit says (1000 K2): one that is no part could not start (thrown, its
+      // subscriptions undone); an entry no reader could take left out, said, the rest of it used.
       try {
-        part = page.page(made.ctx) ?? {};
+        const given: unknown = page.page(made.ctx);
+        const checked = checkedPagePart(given);
+        if ('problem' in checked) {
+          // An async part's promise, rejecting later, is not left unhandled: it could not start already.
+          if (given && typeof (given as Promise<unknown>).then === 'function') (given as Promise<unknown>).then(undefined, () => undefined);
+          throw new Error(checked.problem);
+        }
+        part = checked.part;
+        for (const why of checked.leftOut) console.error(`[kuraa] the feature ${page.id}: ${why}`);
+        leftOut.value = checked.leftOut;
       } catch (e) {
         made.undo();
         throw e;
@@ -1006,6 +1023,7 @@ function runningFeature(page: Page): RunningFeature {
       // styles and what it subscribed to through its context.
       return () => {
         running.value = [];
+        leftOut.value = [];
         services = null;
         try {
           part.close?.();

@@ -27,7 +27,7 @@
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
 import type { EditorView } from '@kuraa-writer/prosemirror-kit';
-import type { Budget } from '@kuraa-writer/feature-kit';
+import { extendingProblem, type Budget } from '@kuraa-writer/feature-kit';
 import type { Contributed, Contribution, ContributionPoint, FeatureSettings, FeatureStatus, Json, Offer, Person, ServicePoint } from '@kuraa-writer/feature-kit';
 import type { PlatformServiceName, PlatformServices } from '@kuraa-writer/platform-kit';
 import type { InputOptional, RouteDef, RouteInput, RouteReply } from '@kuraa-writer/feature-kit';
@@ -629,3 +629,55 @@ export function definePage(id: string, page: PageFunction, options: PageOptions 
 /** Whether a page module's export is a page part (`definePage`). */
 export const isPage = (x: unknown): x is Page =>
   !!x && typeof x === 'object' && typeof (x as Page).id === 'string' && typeof (x as Page).page === 'function';
+
+/** How a value a part gave is said, briefly: `false`, `null`, a string, an object. */
+const said = (v: unknown): string => (v === null || typeof v === 'boolean' || typeof v === 'number' || v === undefined ? String(v) : typeof v === 'string' ? 'a string' : Array.isArray(v) ? 'a list' : `${typeof v === 'function' ? 'a function' : 'an object'}`);
+
+/**
+ * What is wrong with a contribution's value where the readers of its point take more than its type can hold them to,
+ * in words, or null: a `shell.menus` menu's commands each with an id and a label (the commands of every component are
+ * read in one list, where one with no id would stop them all).
+ */
+function contributionValueProblem(c: Contribution): string | null {
+  if (c.point.id !== 'shell.menus') return null;
+  const v = c.contribution as { commands?: unknown } | null | undefined;
+  if (v === undefined || v === null) return null;
+  if (typeof v !== 'object') return `its contribution to ${c.point.id} ${c.point.version} is ${said(v)}, not a menu ({ commands, … })`;
+  if (v.commands === undefined) return null;
+  if (!Array.isArray(v.commands)) return `its contribution to ${c.point.id} ${c.point.version} has commands that are not a list`;
+  for (const [i, cmd] of (v.commands as unknown[]).entries()) {
+    const x = cmd as { id?: unknown; label?: unknown } | null;
+    if (!x || typeof x !== 'object') return `its contribution to ${c.point.id} ${c.point.version} has a command (the ${i + 1}.) that is ${said(cmd)}`;
+    if (typeof x.id !== 'string' || !x.id) return `its contribution to ${c.point.id} ${c.point.version} has a command (the ${i + 1}.${typeof x.label === 'string' ? `, "${x.label}"` : ''}) with no id`;
+    if (typeof x.label !== 'string') return `its contribution to ${c.point.id} ${c.point.version} has a command ("${x.id}") with no label`;
+  }
+  return null;
+}
+
+/**
+ * A part as its page function returned it (`page(ctx)`), held to what `PagePart` says (1000 K2): the part to run, with
+ * what was left out of it, each in words (an entry of `contributes` that is no contribution, or one its point's readers
+ * could not take); or why it could not start at all (`problem`): a promise (an `async` page function: a part is given
+ * at once, what takes time started from it), something that is no part, a `contributes` that is no list, `styles` not
+ * text, `close` no function. The page runs each part through it as it starts, `kuraa-component check` and the fakes
+ * too, so that an author meets what the page would refuse.
+ */
+export function checkedPagePart(given: unknown): { part: PagePart; leftOut: string[] } | { problem: string } {
+  if (given === undefined || given === null) return { part: {}, leftOut: [] };
+  if (typeof (given as { then?: unknown }).then === 'function') return { problem: 'its page function returned a promise (is it async?): a part is given at once, and what takes time is started from it' };
+  if (typeof given !== 'object' || Array.isArray(given)) return { problem: `its page function returned ${said(given)}, not a part ({ contributes, services, styles, close })` };
+  const part = given as PagePart;
+  if (part.contributes !== undefined && !Array.isArray(part.contributes)) return { problem: `its contributes is ${said(part.contributes)}, not a list of contributions (contribute(point, …))` };
+  if (part.styles !== undefined && typeof part.styles !== 'string') return { problem: `its styles are ${said(part.styles)}, not CSS as text` };
+  if (part.close !== undefined && typeof part.close !== 'function') return { problem: `its close is ${said(part.close)}, not a function` };
+  if (!part.contributes) return { part, leftOut: [] };
+  const leftOut: string[] = [];
+  const contributes: Contribution[] = [];
+  for (const [i, c] of (part.contributes as readonly unknown[]).entries()) {
+    const shape = extendingProblem({ id: '', contributes: [c as Contribution] });
+    const problem = shape ? `its contributes' entry ${i + 1} is ${said(c)}, not a contribution (contribute(point, …))` : contributionValueProblem(c as Contribution);
+    if (problem) leftOut.push(`${problem}: left out`);
+    else contributes.push(c as Contribution);
+  }
+  return { part: leftOut.length ? { ...part, contributes } : part, leftOut };
+}

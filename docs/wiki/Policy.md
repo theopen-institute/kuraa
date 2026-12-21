@@ -266,6 +266,11 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   out, or by a key revoked, counts only if it is among the commits their removal named. A server's commits
   change nothing. Every device holding the same policy judges the same commits alike.
 - **Who is sent what.** A space's history goes only to the devices of the people who read it.
+- **Changes made here.** Before it commits, the host asks what the gate will ask of the commit
+  (`mayChangeHere`: the path, the space it is in, whether a document is beside someone's own file): making,
+  moving or deleting a file or folder that is not this person's to change is refused as they ask, and a
+  room takes no edit of theirs to its document (their own comments still go in), rather than a commit the
+  other devices then keep out (1000 R1).
 - **Live editing.** A document opens read only for whoever may not change it, and a person's own files
   (their comments, say) take changes only from them. Who leads a session is read from each device's view,
   taken only from that device or passed on by one that may change the document (0975).

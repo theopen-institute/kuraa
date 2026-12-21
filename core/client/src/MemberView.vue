@@ -21,6 +21,7 @@ import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
+import { serversYouRun } from './serversYouRun.js';
 import {
   deviceName, deviceState, deviceSync, label, offersOf, onServer, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
@@ -43,6 +44,8 @@ const devices = computed<Device[]>(() => (i.value && m.value ? memberDevices(i.v
 const you = computed(() => !!m.value && (m.value.kind === 'person' ? m.value.p.you : m.value.s.you));
 /** A server's: whether it holds this device's latest work (0112). */
 const holding = computed(() => (m.value?.kind === 'server' && !you.value ? serverHolds(devices.value) : null));
+/** Whether this person runs the server (owner or admin in Your servers, 0995): its trouble said with what to do there. */
+const runsIt = computed(() => devices.value.some((d) => serversYouRun.value.has(d.key)));
 /** And how it says it stands (0121). */
 const health = computed(() => (m.value?.kind === 'server' && !you.value ? serverHealth(devices.value) : null));
 
@@ -221,9 +224,9 @@ async function rename(current: string) {
       </div>
       <p class="menu-facts">{{ m.kind === 'server' ? (i.people?.sealed ? S.servers.aboutSealed : S.servers.about) : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
       <!-- Whether it holds your latest work (0112): taking it in for a moment (0459), behind after that. -->
-      <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString())) }}</p>
+      <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString()), runsIt) }}</p>
       <!-- And how it says it stands (0121): room on its disk, when it last took in work. -->
-      <p v-if="health && (health.freeBytes !== null || health.lastFetch !== null)" :class="['menu-facts', { warn: health.lowOnSpace }]" data-testid="server-health">{{ health.lowOnSpace ? S.servers.lowOnSpace : S.servers.health(health.freeBytes !== null ? S.images.bytes(health.freeBytes) : null, health.lastFetch ? time(new Date(health.lastFetch).toISOString()) : null) }}</p>
+      <p v-if="health && (health.freeBytes !== null || health.lastFetch !== null)" :class="['menu-facts', { warn: health.lowOnSpace }]" data-testid="server-health">{{ health.lowOnSpace ? S.servers.lowOnSpace(runsIt) : S.servers.health(health.freeBytes !== null ? S.images.bytes(health.freeBytes) : null, health.lastFetch ? time(new Date(health.lastFetch).toISOString()) : null) }}</p>
 
       <h4 class="menu-subhead">{{ m.kind === 'server' ? S.people.serverDevices : S.people.computersOf }}</h4>
       <ul class="menu-devices" data-testid="member-devices">

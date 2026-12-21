@@ -72,15 +72,20 @@ describe('what keeps a workspace from syncing', () => {
     expect(lines([one, device({ name: 'new.example.org', server: true, kuraa: 'newer' })], []).map((l) => l.level)).toEqual(['failing', 'failing']);
   });
 
-  it('says a server long behind, not one a moment behind, and one out of space', () => {
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 2 * MIN })]), [], NOW)).toEqual([]);
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]), [], NOW)).toEqual([expect.stringMatching(/^The server srv has been missing some of your work since /)]);
-    expect(syncTrouble(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]), [], NOW)).toEqual(['The server srv has stopped taking in work. Its disk is nearly full.']);
+  it('says a server long behind, not one a moment behind, and one out of space: what to do to whoever runs it, whose it is to others (0995)', () => {
+    const lines = (ds: ReturnType<typeof device>[], yours: string[] = []) => troubleLinesOf(syncStateOf(peers(ds), [], NOW), NOW, new Set(yours));
+    const behind = (since: number) => device({ name: 'srv', server: true, holdsMine: false, behindSince: since });
+    expect(lines([behind(NOW - 2 * MIN)])).toEqual([]);
+    expect(lines([behind(NOW - 20 * MIN)])).toEqual([{ level: 'delayed', text: expect.stringMatching(/^The server srv has been missing some of your work since .*\. Kuraa keeps sending it\. If this lasts, tell whoever runs it\.$/) }]);
+    expect(lines([behind(NOW - 20 * MIN)], ['srv'])).toEqual([{ level: 'delayed', text: expect.stringMatching(/^Your server srv has been missing some of your work since .*\. Check that it is running and up to date in Settings › You › Your servers\.$/) }]);
+    const full = device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } });
+    expect(lines([full])).toEqual([{ level: 'failing', text: 'The server srv has stopped taking in work: its disk is nearly full. Whoever runs it has to free space on it.' }]);
+    expect(lines([full], ['srv'])).toEqual([{ level: 'failing', text: 'Your server srv has stopped taking in work: its disk is nearly full. Free space on the computer it runs on. Settings › You › Your servers shows what it keeps.' }]);
   });
 
   it('says nothing of devices that are all off, unless a server is among them, or this computer is offline', () => {
     expect(syncTrouble(peers([device({ name: 'desk', online: false })]), [], NOW)).toEqual([]);
-    expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })]), [], NOW)).toEqual([expect.stringMatching(/^No server or other device has connected since /)]);
+    expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })]), [], NOW)).toEqual([expect.stringMatching(/^No server or other device has connected since .*\. Check that this computer can reach the server\. If it can, ask an admin whether this device is still in the workspace\.$/)]);
     // Not for a moment: a server restarting.
     expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })], { noContactSince: NOW - 5 * MIN }), [], NOW)).toEqual([]);
     // Offline is not trouble (0662): the light is grey, and neither the server away nor a backup's error is said then.
@@ -173,7 +178,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
     };
     expect(troubleOf(service.now(), NOW)).toEqual([
       'Your personal backup did not sync: denied. Kuraa will try again. If this lasts, check Settings › Components › Personal backup.',
-      'The server srv has stopped taking in work. Its disk is nearly full.',
+      S.syncTrouble.serverFull('srv'),
     ]);
     now = { removed: true, offline: false, noContactSince: null, standings: [] };
     expect(troubleOf(service.now(), NOW)).toEqual([S.syncTrouble.removed]);

@@ -91,7 +91,8 @@ describe('a workspace’s health', () => {
     expect(healthLines(past({ checked: { at: NOW, asked: 2, wrong: 0, unanswered: 0 } }), NOW)).toEqual([]);
     const wrong = healthLines(past({ checked: { at: NOW, asked: 2, wrong: 1, unanswered: 1 } }), NOW);
     expect(wrong).toHaveLength(1);
-    expect(wrong[0]!.level).toBe('failing');
+    // Fetched again from another by itself (0995 step 5): delayed; failing only where they could not be had.
+    expect(wrong[0]!.level).toBe('delayed');
     const unanswered = healthLines(past({ checked: { at: NOW, asked: 2, wrong: 0, unanswered: 2 } }), NOW);
     expect(unanswered).toHaveLength(1);
     expect(unanswered[0]!.level).toBe('delayed');
@@ -122,12 +123,15 @@ describe('a workspace’s health', () => {
   });
 
   it('says a device not in step, its copy having no history in common with the workspace’s, and to update one on an older Kuraa (0846, 0962)', () => {
-    const apart = (older: boolean) => facts({ counted: { ...counted(), apart: [{ name: 'desk', person: 'Bo', server: false, older }] } });
+    const apart = (older: boolean, yours = false) => facts({ counted: { ...counted(), apart: [{ name: 'desk', person: 'Bo', server: false, older, yours }] } });
     const desk = S.devices.on('Bo', 'desk');
     expect(healthLines(apart(false), NOW)).toEqual([{ level: 'delayed', text: S.health.apart(desk) }]);
-    expect(healthLines(apart(true), NOW)).toEqual([{ level: 'delayed', text: S.health.apartOlder(desk) }]);
+    // To update only where the device is this person's own (0995 step 7); another's updates it there.
+    expect(healthLines(apart(true, true), NOW)).toEqual([{ level: 'delayed', text: S.health.apartOlder(desk) }]);
+    expect(healthLines(apart(true), NOW)).toEqual([{ level: 'delayed', text: S.health.apartOlderOther(desk) }]);
     expect(S.health.apart(desk)).toContain(`Not in step with ${desk}: no history in common.`);
     expect(S.health.apartOlder(desk)).toContain('Update Kuraa there');
+    expect(S.health.apartOlderOther(desk)).not.toContain('Update Kuraa there');
     // All in step, or a host from before: nothing.
     expect(healthLines(facts({ counted: { ...counted(), apart: [] } }), NOW)).toEqual([]);
   });
@@ -164,17 +168,17 @@ describe('a workspace’s health', () => {
     expect(fromServersLines(facts())).toEqual([]);
   });
 
-  it('says a whole sealed copy missing a part as failing, another’s read no further, this device’s own not sent (0868, step 6)', () => {
+  it('says a whole sealed copy missing a part: another’s read no further, delayed; this device’s own not sent, failing (0868 step 6, 0995 step 6)', () => {
     const sealedRefused = [
       { name: 'Bo', here: false, why: 'the tree 1234 is not here', at: NOW },
       { name: 'This Mac', here: true, why: 'the file 5678 is not here', at: NOW },
     ];
     const lines = healthLines(facts({ counted: { ...counted(), sealedRefused } }), NOW);
-    expect(lines.filter((l) => l.level === 'failing').map((l) => l.text)).toEqual([
-      expect.stringContaining('Bo’s device sent its history with a part missing'),
-      expect.stringContaining('This device could not send its history'),
+    expect(lines.map((l) => [l.level, l.text])).toEqual([
+      ['failing', expect.stringContaining('This device could not send its history')],
+      ['delayed', expect.stringContaining('Bo’s device sent its history with a part missing')],
     ]);
-    expect(lines[0]!.text).toContain('the tree 1234 is not here');
+    expect(lines[1]!.text).toContain('the tree 1234 is not here');
   });
 
   it('says the same changes read differently since an update: who is in by name, else how many count otherwise (0.34.2)', () => {

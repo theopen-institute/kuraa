@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 316 not decided and 468 left for later, in 377 records.
+317 not decided and 467 left for later, in 377 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -2673,7 +2674,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0936-reports-of-what-went-wrong.md#later)):
 
 - The workspaces' Health (0744) in a report: their facts, not only their names.
-- On a device several people use (0402), a report holds the one log the device keeps, so the others' lines too.
 - The `kuraa` host run from a terminal keeps no log file: its reports hold the page's console alone.
 
 ### [0943](0943-the-page-reconnects-as-it-comes-back.md) The page reconnects as it comes back to the front
@@ -2751,6 +2751,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0994-the-drawers-button-at-the-pages-top.md#later)):
 
 - Untried on an iPhone: the button's place under the clock with the page reaching up there, and the grip beside iOS's own swipe back from the left edge.
+
+### [0998](0998-a-report-holds-its-persons-lines-alone.md) A report holds its person's lines alone, on a device several people use
+
+*Not decided* ([Not decided](0998-a-report-holds-its-persons-lines-alone.md#not-decided)):
+
+- A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are not told apart.
 
 ## How Kuraa is made
 

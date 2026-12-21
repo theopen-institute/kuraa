@@ -32,7 +32,8 @@ server keeping your identity's where it sends its people's there; and **Send a r
 menu: *What happened?* (optional), then **Send**, which gives a code to name in an issue, or **Save as file…**, the report
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
 the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never
-what a document says, and your home folder is said as `~`. It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
+what a document says, and your home folder is said as `~`. On a device several people use, it holds none of the
+others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.md)). It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
 documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each
@@ -1064,7 +1065,7 @@ the words what to do or who does it ([0995](../decisions/0995-warnings-the-colou
 this one on the older is said, saying to update Kuraa here, red where no device that carries your work (the servers, or
 with none, every other device) syncs with it, else yellow; another device on an older Kuraa is not said here, only on
 that one, unless the servers are and none syncs with this one: red, saying to update it in Settings › You › Your servers
-where you own or administer it, else that whoever runs it must. Yellow and red say why
+where you own or administer it, else that whoever runs it must. So with a server's other trouble (missing your work for long, its disk full): what to do there if you run it, else whose it is. The system's notifications say the same words as the light. Yellow and red say why
 when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
 two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
 ([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person

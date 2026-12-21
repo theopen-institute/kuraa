@@ -136,8 +136,7 @@ export class YouKeeper {
    * apart, by their folder (~/.kuraa/people/<folder>/you), as "your settings" alone could be anyone's.
    */
   private get logAs(): string {
-    const folder = basename(dirname(this.o.dir));
-    return /^[0-9a-f]{8,}$/.test(folder) ? `your settings, ${folder.slice(0, 8)}` : 'your settings';
+    return settingsLogTag(this.o.dir);
   }
   private readonly byItself = new WriteCounter(this.held, 'your settings');
   /** The file as last read, to tell a change; and what stops watching the store's refs. */
@@ -773,6 +772,15 @@ export class YouKeeper {
     this.stopReading();
     await this.unlock();
   }
+}
+
+/**
+ * How the log names a person's settings (0747), by their settings' folder (~/.kuraa/people/<folder>/you): `your
+ * settings, <the folder's first 8>`, or `your settings` alone where the folder is not a person's (one person alone).
+ */
+export function settingsLogTag(dir: string): string {
+  const folder = basename(dirname(dir));
+  return /^[0-9a-f]{8,}$/.test(folder) ? `your settings, ${folder.slice(0, 8)}` : 'your settings';
 }
 
 /** Where a computer keeps your settings' workspace: beside your identity. */

@@ -243,7 +243,8 @@ export interface PeersStatus {
 
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
 /** A device not in step with this one (Peers.apart): its name, whose it is, a server's, and whether it runs an older Kuraa than this one. */
-export interface ApartDevice { name: string; person: string | null; server: boolean; older: boolean }
+/** A device not in step (0846, 0962); `yours`: this device's person's own (0995 step 7: theirs to update, where older). */
+export interface ApartDevice { name: string; person: string | null; server: boolean; older: boolean; yours?: boolean }
 
 const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL ? null : p > PROTOCOL ? 'newer' : 'older');
 
@@ -1198,11 +1199,13 @@ export class Peers {
     const id = this.node.identity;
     const names = await id.deviceNames();
     const own = kuraaVersion();
+    const me = (await id.personOf((await this.node.signingKeyNow()).publicKey.toString('hex')))?.key ?? null;
     const out: ApartDevice[] = [];
     for (const m of await id.devicesToMeet()) {
       if (!keys.includes(m.key)) continue;
       const release = this.node.releases.get(m.key);
-      out.push({ name: names.get(m.key) ?? m.name, person: (await id.personOf(m.key))?.name ?? null, server: await id.isServerDevice(m.key), older: !!own && !!release && compareVersions(release, own) < 0 });
+      const person = await id.personOf(m.key);
+      out.push({ name: names.get(m.key) ?? m.name, person: person?.name ?? null, server: await id.isServerDevice(m.key), older: !!own && !!release && compareVersions(release, own) < 0, yours: !!me && person?.key === me });
     }
     return out;
   }

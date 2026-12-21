@@ -99,7 +99,7 @@ import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
 import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
-import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
+import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, tokensAtOf, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -538,7 +538,9 @@ export class Hub implements HubServed, HubParts {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
-    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
+    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens; and
+    // from which version on it does (1000 R8).
+    this.log(carriedFromSaid());
     if (!this.newerData) await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
@@ -1091,8 +1093,6 @@ export class Hub implements HubServed, HubParts {
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told. What was
       // said of it not opening forgotten.
       this.table.opened(e.id, h);
-      // What carries it to how this version has it (0754), in each workspace as it opens; said in its Health.
-      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: this.profile.isServer });
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       void this.places.notePlace(e);

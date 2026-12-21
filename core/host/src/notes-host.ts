@@ -203,11 +203,12 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
       throw e;
     }
     this.peers = peers;
-    // What carries the workspace to how this version has it (0754), where its peer layer starts, as Kuraa's hub carries
-    // each workspace as it opens: the workspace's carries change what the peer layer reads (its pin, the base's order,
-    // the checkpoints), here as there (1000 A2). Not waited for, as the hub does not.
-    const { carryWorkspace } = await import('./carries/index.js');
-    this.carried = carryWorkspace({ id: basename(this.dir), dir: this.dir, host: this, log: (m) => this.log(m), server: false });
+    // What carries the workspace to how this version has it (0754), where its peer layer starts, as Kuraa's host does:
+    // the workspace's carries change what the peer layer reads (its pin, the base's order, the checkpoints), here as
+    // there (1000 A2, R8). Not waited for.
+    const { carriedFromSaid, carryWhereSyncing } = await import('./carries/index.js');
+    this.log(carriedFromSaid());
+    this.carried = carryWhereSyncing('workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: false });
     this.watcher = watchTree(this.dir, (rel) => this.heard(rel), (e) => this.log(`watching the notes failed: ${e.message}`), {
       skip: (rel) => rel === '.git' || rel.startsWith('.git/'),
     });

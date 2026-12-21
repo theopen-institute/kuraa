@@ -1,4 +1,4 @@
-// What a search can be narrowed by of a document's citations (Search's point, 0218; 0988): `cites`, the citation keys
+// What a search can be narrowed by of a document's citations (Search's point, 0218; 0990): `cites`, the citation keys
 // it cites (`[see @hall2017, p. 3]`, `@hall2017`), as its type parses them. Read from the documents this device holds,
 // when asked; nothing indexed or kept.
 import type { DocumentType } from '@kuraa-writer/feature-kit';

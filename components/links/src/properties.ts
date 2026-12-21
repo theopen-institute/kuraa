@@ -1,4 +1,4 @@
-// What a search can be narrowed by of a document's links (Search's point, 0218; 0988): `links-to`, the files it links
+// What a search can be narrowed by of a document's links (Search's point, 0218; 0990): `links-to`, the files it links
 // to, and `linked-from`, the documents that link to it, each by its path. Read from the workspace's index (0196, step
 // 14), which reads each document once as it changes: nothing parsed here, nothing kept.
 import { WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';

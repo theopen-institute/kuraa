@@ -1004,7 +1004,7 @@ words, though its key is what is typed (*Importance to Mateo* for `importance-to
 [0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md)),
 the files a document links to and those linking to it (`links-to:storm.md`, `linked-from:index.md`), and the keys it
-cites (`cites:hall2017`) ([0988](../decisions/0988-search-by-links-and-citations.md));
+cites (`cites:hall2017`) ([0990](../decisions/0990-search-by-links-and-citations.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
 condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
 words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to

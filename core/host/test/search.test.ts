@@ -310,7 +310,7 @@ describe('search', () => {
     expect(((await (await api('/api/features/search/properties')).json()) as PropertyList).added).toBeUndefined();
   });
 
-  it('narrows by links and citations (0218, 0988): links-to and linked-from from Links, cites from the Library', async () => {
+  it('narrows by links and citations (0218, 0990): links-to and linked-from from Links, cites from the Library', async () => {
     writeFileSync(join(dir, 'storm.md'), '---\ntitle: Storm\nkuraa-document-id: k7f3q2ab\n---\n\nThe tide rose, as @hall2017 says [see also @smith2020, p. 3].\n');
     writeFileSync(join(dir, 'index.md'), '---\ntitle: Index\n---\n\nThe tide: <doc:k7f3q2ab>, and [the notes](notes.md). Mail ada@example.org.\n');
     await running.close();

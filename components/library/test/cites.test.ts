@@ -1,4 +1,4 @@
-// What a search can be narrowed by of a document's citations (0218, 0988): `cites`, the keys it cites, read from its
+// What a search can be narrowed by of a document's citations (0218, 0990): `cites`, the keys it cites, read from its
 // citations as Pandoc reads them. A document parsed whole is tried by the host's search test (core/host/test/search.test.ts).
 import { describe, expect, it } from 'vitest';
 import { citedKeys, keysOfCitation } from '../src/cites.js';

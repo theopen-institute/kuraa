@@ -90,7 +90,7 @@ export const libraryFeature = defineHost({
   // Its drafts of notes, the person's (0427: its libraries are References'), and its pages told as the libraries change.
   person: libraryPart,
   files: () => [SOURCES],
-  // What a search can be narrowed by (0218, 0988): `cites:`, the keys a document cites.
+  // What a search can be narrowed by (0218, 0990): `cites:`, the keys a document cites.
   contributes: [contributeOpened(PROPERTIES, citeProperties)],
   workspace(ctx) {
     // Changes to the links, one at a time: each reads what the last wrote.

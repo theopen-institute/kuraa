@@ -141,7 +141,7 @@ export const linksFeature = defineHost({
   // The workspace's index (0196, step 14): what links to a document, read once for every component.
   // The workspace's bookmarks (0210), the one file it writes.
   files: () => [PROJECT_BOOKMARKS],
-  // What a search can be narrowed by (0218, 0988): `links-to:`, `linked-from:`, from the workspace's index.
+  // What a search can be narrowed by (0218, 0990): `links-to:`, `linked-from:`, from the workspace's index.
   contributes: [contributeOpened(PROPERTIES, linkProperties)],
   workspace(ctx) {
     const ids = new DocumentIds();

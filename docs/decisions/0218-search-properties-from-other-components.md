@@ -5,7 +5,7 @@ area: components
 # 0218 · Search's properties from other components
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0988](0988-search-by-links-and-citations.md).
+> Changed by [0990](0990-search-by-links-and-citations.md).
 <!-- /made -->
 
 **Status: built.** Step 4 of [0203](0203-search-by-properties.md): Search offers an extension point,
@@ -95,7 +95,7 @@ from before this passes such contributions over, as it would any it cannot use.
 ## Not decided
 
 - **Other contributors.** Links (`links-to:`, `linked-from:`), references (`cites:`), a document's own files. Each is
-  its own component's to add, on this point. *Done in [0988](0988-search-by-links-and-citations.md): links and
+  its own component's to add, on this point. *Done in [0990](0990-search-by-links-and-citations.md): links and
   citations (the Library's); a document's own files are in its Later.*
 - **Caching.** Annotations reads its files at each search that asks. A workspace with many annotations may want an
   index kept as they change, which would be Annotations' to keep.

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 472 left for later, in 375 records.
-318 not decided and 468 left for later, in 373 records.
+317 not decided and 470 left for later, in 374 records.
 
 - [Writing in the editor](#writing-in-the-editor): 39
 - [Formats and files](#formats-and-files): 63
@@ -20,8 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 115
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 66
-- [Components and the core](#components-and-the-core): 64
+- [Components and the core](#components-and-the-core): 65
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 55
 - [How Kuraa is made](#how-kuraa-is-made): 29
 
@@ -2536,9 +2534,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
 
-### [0988](0988-search-by-links-and-citations.md) Search by links and citations
+### [0990](0990-search-by-links-and-citations.md) Search by links and citations
 
-*Later* ([Later](0988-search-by-links-and-citations.md#later)):
+*Later* ([Later](0990-search-by-links-and-citations.md#later)):
 
 - A document's own files: The pictures and files a document shows.
 - Citations in the index: `cites:` parses each document with an `@` at each search that asks.

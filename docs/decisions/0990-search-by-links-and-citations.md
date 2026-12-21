@@ -3,7 +3,7 @@ status: done
 area: components
 changes: [0218]
 ---
-# 0988 · Search by links and citations
+# 0990 · Search by links and citations
 
 **Status: built.** Settles 0218's *Other contributors*, for links and citations: `links-to:` and `linked-from:` from
 Links, `cites:` from the Library, on Search's point (`search.properties`). A document's own files are left for later.

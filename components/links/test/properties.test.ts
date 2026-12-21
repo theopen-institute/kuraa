@@ -1,4 +1,4 @@
-// What a search can be narrowed by of a document's links (0218, 0988): `links-to`, the files it links to, and
+// What a search can be narrowed by of a document's links (0218, 0990): `links-to`, the files it links to, and
 // `linked-from`, the documents that link to it, by their paths, from the workspace's index.
 import { describe, expect, it } from 'vitest';
 import type { IndexedDocument } from '@kuraa-writer/host-kit';

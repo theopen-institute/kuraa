@@ -26,7 +26,7 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
@@ -320,6 +320,16 @@ export class HostFeatures {
   }
 
   /**
+   * The version of a point a feature's manifest names (`names`): as it requires or uses it, or as an older major it names
+   * left it (0434 §5), else as it provides it; undefined where it names none. What is asked of the host is served or
+   * not by it (`servedHere`, 1000 K6).
+   */
+  askedOf(id: string, point: string): string | undefined {
+    const p = this.pointsOf(id);
+    return namedAs(this.served, { ...p.uses, ...p.requires })[point] ?? p.provides[point];
+  }
+
+  /**
    * Whether a feature is given a point's members (0434 §5: what left `kuraa.host` at 6.0): its manifest names it
    * (`names`); a host half the host has no manifest for (a test's, given none) is given them, as it is given the rest.
    */
@@ -541,13 +551,13 @@ export class HostFeatures {
    * listed (0189): the same on every device, however they were turned off and on. Where the core takes one answer, the
    * slot's (`slotted`: 0417 §7); where it asks all (a new document's fields, links outside), each in turn. Each feature's own
    * (`contributes`) and its session's for this workspace, only where its manifest names the point (0403); one written for
-   * an older major still served, wrapped into the newest's contract (0434 §4). Not guarded: each caller says what a
-   * failure is.
+   * an older major still served, wrapped into the newest's contract (0434 §4); one whose manifest names a version this
+   * host does not serve, passed over (1000 K6). Not guarded: each caller says what a failure is.
    */
   toCore<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
     for (const f of this.loaded.values()) {
-      if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
+      if (!this.isOn(f.id) || !this.names(f.id, point.id) || !servedHere(this.served, point.id, this.askedOf(f.id, point.id))) continue;
       const session = this.open.get(f.id)?.session;
       // One written for an older major still served, wrapped into the newest's contract (0434 §4).
       for (const c of contributionsAsNewest(this.served, [...(f.contributes ?? []), ...(session?.contributes ?? []), ...(this.port.personContributes?.(f.id) ?? [])])) {

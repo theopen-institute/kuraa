@@ -119,17 +119,23 @@ describe('a page part (definePage)', () => {
   });
 
   it('gives documents’ rooms (kuraa.rooms) only where its manifest names them, opened only where it may (0423 §4)', async () => {
-    let list = [status('acme.page', { uses: { 'kuraa.rooms': '1.0' } }), status('acme.other')];
+    let list = [status('acme.page', { uses: { 'kuraa.rooms': '1.0' } }), status('acme.other'), status('acme.newer', { uses: { 'kuraa.rooms': '3.0' } })];
     const api = shallowRef<HostApi>({ slots: async () => ({}), features: async () => list } as unknown as HostApi);
     const given = new Map<string, PageContext>();
     const opened: string[] = [];
-    const clients = { 'acme.page': definePage('acme.page', (ctx) => void given.set('acme.page', ctx)), 'acme.other': definePage('acme.other', (ctx) => void given.set('acme.other', ctx)) };
+    const clients = {
+      'acme.page': definePage('acme.page', (ctx) => void given.set('acme.page', ctx)),
+      'acme.other': definePage('acme.other', (ctx) => void given.set('acme.other', ctx)),
+      'acme.newer': definePage('acme.newer', (ctx) => void given.set('acme.newer', ctx)),
+    };
     const host = useFeatureHost({
       clients: () => clients, api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
       window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
       rooms: () => ({ open: (path) => (opened.push(path), { path } as never), opens: () => true }),
     });
-    await vi.waitFor(() => expect(given.size).toBe(2));
+    await vi.waitFor(() => expect(given.size).toBe(3));
+    // Named in a newer major than this page has: none, not the older typed as the newer (1000 K6).
+    expect(given.get('acme.newer')!.service('kuraa.rooms')).toBeNull();
     // Named, but not said it may: refused, saying the entry.
     expect(() => given.get('acme.page')!.service('kuraa.rooms').open('a.md')).toThrow('The feature acme.page opens a document live without its manifest saying it may ("may": ["workspace.live"]).');
     // Not named: not given.

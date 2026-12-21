@@ -2,7 +2,7 @@
 // asked for, the steps composed in each direction, a contribution wrapped into the newest's contract, and what is wrong
 // with a kit's tables. Over a test point, `test.example`, at three majors.
 import { describe, expect, it } from 'vitest';
-import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionPoint, givenAs, namedAs, pointsServed, retiredInto, retirement, servedBy, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
+import { contribute, contributeOpened, contributionAsNewest, contributionsAsNewest, contributionPoint, givenAs, namedAs, pointsServed, retiredInto, retirement, servedBy, servedHere, servedProblems, translation, type Contribution, type PointsServed } from '../src/index.js';
 
 // What the host gives at each major (a service), and what a provider gives (its contract).
 interface Given1 { greet(name: string): string }
@@ -32,6 +32,27 @@ describe('which version serves one asked for (0434 §2)', () => {
     expect(servedBy('3.1', undefined, '2.0')).toBeNull();
     expect(servedBy(undefined, ['1.0'], '1.0')).toBe('1.0');
     expect(servedBy('3.1', ['2.4'], 'two')).toBeNull();
+  });
+});
+
+describe('whether what a manifest names is served here (1000 K6)', () => {
+  it('is the version serving it, or none: a newer major, an older one no longer served, none named', () => {
+    expect(servedHere(served, 'test.example', '3.0')).toBe('3.1');
+    expect(servedHere(served, 'test.example', '2.1')).toBe('2.4');
+    expect(servedHere(served, 'test.example', '4.0')).toBeNull();
+    expect(servedHere(served, 'test.example', '0.9')).toBeNull();
+    expect(servedHere(served, 'test.example', undefined)).toBeNull();
+  });
+
+  it('takes a newer minor of a major served where its newer members are looked for, not a newer major', () => {
+    expect(servedHere(served, 'test.example', '3.4')).toBeNull();
+    expect(servedHere(served, 'test.example', '3.4', { newerMinor: true })).toBe('3.1');
+    expect(servedHere(served, 'test.example', '2.9', { newerMinor: true })).toBe('2.4');
+    expect(servedHere(served, 'test.example', '4.0', { newerMinor: true })).toBeNull();
+  });
+
+  it('does not judge a point its table does not hold: served as asked', () => {
+    expect(servedHere(served, 'acme.other', '7.0')).toBe('7.0');
   });
 });
 

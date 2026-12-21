@@ -1,0 +1,30 @@
+Kuraa-Release: v0.36.1
+
+## New
+
+- **Search by links and citations** (0990). In Search, `links-to:` and `linked-from:` find the documents that link to a file or that a file links to, and `cites:` finds those that cite a work from your Library.
+- **Several files deleted together** (0989). Choose several files and folders and delete them in one go: you are asked once where it is a lot, and one Undo brings them all back.
+- **A book's comments in Word** (0999). Exporting a book to Word with **With comments** ticked puts each document's comments on their words, in that document's part of the book.
+- **Keys for tabs and panes** (0993). In the app, ⌃Tab and ⌃⇧Tab go to the next and previous tab, ⌃1–⌃9 to a tab by its place (Alt+1–9 on Windows and Linux), and ⌃\` and ⌃⇧\` from pane to pane.
+- **A causal diagram shows its direct effect and instruments** in its panel (0784).
+
+## Changed
+
+- **On a phone, the sidebar's button is at the top left** (0994), level with ⋯, and never hidden by the keyboard, the formatting bar or a sheet. A grip at the left edge opens it too.
+- **On a phone, swipe in from the left edge to go back in Settings** (0992), as its ‹ does. A swipe given up leaves the page as it was.
+- **On a phone, codes work as comments do** (0987): no ＋ bubble appears when you select text, and a # opens a card.
+- **Warnings say what to do** (0995). Their colour says what the trouble does to your work (red: syncing stops; yellow: it is delayed), and their words say what to do about it. A server's trouble is told, with what to do, to whoever runs it, and to everyone else as whose it is. Lines in Health that mend themselves are yellow.
+- **Who can make an account on a server, said more clearly** (0952). **Anyone** is a choice of its own, apart from an allowed address; **How it stands** names workspaces as your device knows them.
+- **The iPhone app's first screen comes before the rest of its start** (0986), and code blocks no longer slow the first page down (0997): their editor loads with the first code block shown.
+- **Joining through a server alone is quicker** (0996): on a network that blocks direct connections, a device joins in under a second instead of nearly seven.
+- **New versions of components wait for your device's budget** (0988), as other downloads do, not while it saves data or battery.
+- **All licences are linked from Settings › Acknowledgments.**
+- **Khaani keeps what each commit changed between starts** (0991), instead of reading it all again.
+
+## Fixed
+
+- **An error report sent from a device several people use holds only your own lines** (0998), and says what a failed join tried (0996).
+
+## Kuraa Notes
+
+- Joins through a server alone are quicker, and warnings say what to do, as in Kuraa 0.36.1.

@@ -427,7 +427,7 @@ interface HeaderField {
  * `shown.places` and `shown.view` are the core's still (feature-kit's `POINTS`), declared here until they are the shell's.
  */
 declare const POINTS: Readonly<{
-    readonly 'editor.plugins': "1.2";
+    readonly 'editor.plugins': "1.3";
     readonly 'editor.overTitle': "1.1";
     readonly 'editor.underTitle': "1.0";
     readonly 'editor.embed': "1.0";
@@ -524,12 +524,23 @@ interface EditorDocument {
      */
     isRemote?(tr: Transaction): boolean;
 }
+/**
+ * The room beside the text, as the margin is drawn (`EditorParts.margin`).
+ * @since editor.plugins 1.3
+ */
+interface MarginRoom {
+    /**
+     * A narrow pane (480px or less: a phone's): the right margin is a mark's width, with no room for a tag's name; a
+     * component draws marks there, saying what they are about when opened, in place of tags.
+     */
+    narrow: boolean;
+}
 /** What a contribution does in one open document. @since editor.plugins 1.0 */
 interface EditorParts {
     /** ProseMirror plugins: decorations, keys. After the format's, before the editor's generic ones. */
     plugins?(): Plugin[];
-    /** Marks for the margin beside the text, each at a place in the document. */
-    margin?(view: EditorView): MarginItem[];
+    /** Marks for the margin beside the text, each at a place in the document; given the room there (1.3). */
+    margin?(view: EditorView, room?: MarginRoom): MarginItem[];
     /**
      * What can be done with the selected text, while there is a selection: in the text's right-click menu on a computer
      * (0791), in the bar at the editor's foot on a touch screen (0343).
@@ -811,4 +822,4 @@ type ShownPageLayer = PageLayer;
 declare const SHOWN_VIEW: _kuraa_writer_feature_kit.ServicePoint<ShownView>;
 
 export { EDITOR_EMBED, EDITOR_FOOTER, EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, POINTS, SHOWN_PLACES, SHOWN_VIEW };
-export type { EditorDocument, EditorEmbed, EditorFooter, EditorParts, EditorPlugins, EmbedOptions, EmbeddedEditor, FeatureAtCursor, FooterDocument, FooterLine, MarginItem, OverTitleDocument, OverTitleOffer, OverTitlePart, ShownFile, ShownPageLayer, ShownParts, ShownPlaces, ShownSource, ShownView, ShownViewOptions, TextEditorHandle, TextEditorOptions, TitleDocument, UnderTitlePart };
+export type { EditorDocument, EditorEmbed, EditorFooter, EditorParts, EditorPlugins, EmbedOptions, EmbeddedEditor, FeatureAtCursor, FooterDocument, FooterLine, MarginItem, MarginRoom, OverTitleDocument, OverTitleOffer, OverTitlePart, ShownFile, ShownPageLayer, ShownParts, ShownPlaces, ShownSource, ShownView, ShownViewOptions, TextEditorHandle, TextEditorOptions, TitleDocument, UnderTitlePart };

@@ -1,5 +1,20 @@
 /* Coding's look (0299; 0426 §3): its own, returned as its page part's `styles`, every class starting "coding-". What it
    draws with of the annotations' kit (`annotations-…`) is the base's, styled there. */
+/* In a narrow pane (0986): every coded passage tinted faintly in its code's colour, as a comment's is, and a card at
+   a passage's mark naming its codes (a sheet at the window's foot on a phone). */
+.coding-coded { background: color-mix(in srgb, var(--kuraa-code, #888) 12%, transparent); border-bottom: 2px solid color-mix(in srgb, var(--kuraa-code, #888) 50%, transparent); }
+.coding-card { width: 320px; min-width: 0; max-width: calc(100vw - 16px); padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }
+.coding-card-quote { color: var(--muted, #666); font-size: 12px; font-style: italic; border-left: 2px solid var(--border, #ddd); padding-left: 6px; overflow-wrap: anywhere; }
+.coding-card-code { display: flex; flex-direction: column; gap: 2px; }
+.coding-card-head { display: flex; align-items: center; font-weight: 600; min-width: 0; }
+.coding-card-label { overflow-wrap: anywhere; }
+.coding-card-line { color: var(--muted, #666); font-size: 12px; }
+.coding-card-tools { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 2px; }
+.coding-card-link { all: unset; cursor: pointer; color: var(--muted, #666); font-size: 12.5px; padding: 4px 0; }
+.coding-card-link:hover, .coding-card-link:focus-visible { color: var(--text, inherit); text-decoration: underline; }
+.coding-card-link.danger { color: var(--warn); }
+.coding-card-foot { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--border, #ddd); padding-top: 8px; }
+.coding-card-add { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; border: 1px solid var(--accent, #c08a00); background: var(--accent, #c08a00); color: var(--bg, #fff); cursor: pointer; }
 .coding-coded-hover { background: color-mix(in srgb, var(--kuraa-code, #888) 24%, transparent); box-shadow: 0 2px 0 color-mix(in srgb, var(--kuraa-code, #888) 70%, transparent); border-radius: 2px; }
 .coding-point { display: inline-block; width: 3px; height: 1.15em; margin: 0 -1.5px; vertical-align: -0.2em; border-radius: 2px; background: var(--kuraa-code, #888); pointer-events: none; }
 .coding-codebox-input { display: flex; align-items: center; gap: 2px; padding: 2px 6px; border-bottom: 1px solid var(--border, #ddd); margin-bottom: 3px; }

@@ -12,7 +12,7 @@ import type { EditorState } from 'prosemirror-state';
 import type { Decoration, EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import type { EditorDocument, MarginItem, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
+import type { EditorDocument, MarginItem, MarginRoom, ShownFile, ShownParts } from '@kuraa-writer/editor/contract';
 import type { About, Item } from './format.js';
 
 /** An annotation as shown: whose, where it is in the document now (if it is about a passage that is found). */
@@ -99,8 +99,8 @@ export interface KindEditor {
   decorations?(doc: Node): Decoration[];
   /** After each time the text's decorations are drawn, the band under the title with them. */
   drawn?(): void;
-  /** Its marks in the margin. */
-  margin?(view: EditorView): MarginItem[];
+  /** Its marks in the margin; given the room there (annotations.kinds 1.1, as the editor gives it from editor.plugins 1.3). */
+  margin?(view: EditorView, room?: MarginRoom): MarginItem[];
   /** Its part of the band under the title. */
   top?: TopPart;
   /** Text typed: true if it took it. */

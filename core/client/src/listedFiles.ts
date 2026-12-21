@@ -31,8 +31,8 @@ const NO_ROWS: readonly string[] = Object.freeze([]);
 
 /**
  * The open documents' titles, conflicts and icons as they are being edited, ahead of the host's list, by path: the open
- * workspace's (1000 R6), a file of the same path in another being another document. With, for titles and icons, what
- * the list said of each when it was last shown (below).
+ * workspace's (1000 R6), a file of the same path in another being another document. With what the list said of each
+ * when it was last shown (below).
  */
 const LIVE = scopeKind('the open documents as they are edited', () => ({
   titles: shallowRef(new Map<string, string | null>()),
@@ -40,6 +40,7 @@ const LIVE = scopeKind('the open documents as they are edited', () => ({
   icons: shallowRef(new Map<string, string | null>()),
   titleListedWhenLeft: new Map<string, string | null | undefined>(),
   iconListedWhenLeft: new Map<string, string | undefined>(),
+  conflictsListedWhenLeft: new Map<string, number>(),
 }));
 
 export function useListedFiles(ctx: ListedFilesContext) {
@@ -119,6 +120,31 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const { conflicts } = liveOf();
     if (conflicts.value.get(p) !== n) conflicts.value = new Map(conflicts.value).set(p, n);
   };
+  /**
+   * Their conflicts as counted in the editor, likewise (1000 A13): kept while a pane shows the document, and until the
+   * host's list has the same, or the list has changed since it was left (a later merge kept some, or they were
+   * resolved elsewhere), which is then the count shown.
+   */
+  watch([shown, files, liveConflicts], () => {
+    const { conflicts, conflictsListedWhenLeft } = liveOf();
+    const live = conflicts.value;
+    if (!live.size) return;
+    const open = new Set(shown.value);
+    const listed = fileByPath.value;
+    let next: Map<string, number> | null = null;
+    for (const [p, n] of live) {
+      if (open.has(p)) {
+        conflictsListedWhenLeft.delete(p);
+        continue;
+      }
+      const now = listed.get(p)?.conflicts ?? 0;
+      if (!conflictsListedWhenLeft.has(p)) conflictsListedWhenLeft.set(p, now);
+      if (listed.has(p) && now !== n && now === conflictsListedWhenLeft.get(p)) continue;
+      (next ??= new Map(live)).delete(p);
+      conflictsListedWhenLeft.delete(p);
+    }
+    if (next) conflicts.value = next;
+  });
   /**
    * The host's list as shown: what features keep beside a document (0082), and its own files (0109), are shown with it,
    * not apart. The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the

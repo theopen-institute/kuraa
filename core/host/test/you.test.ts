@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
+import { backupKindOn, changeBackups, changeYou, mergeYouFile, readBackups, readYou } from '../src/you.js';
 
 describe('your settings’ file (0205)', () => {
   it('keeps each setting with when it was set, checked to be of its kind', () => {
@@ -162,5 +162,13 @@ describe('your backups (0422)', () => {
       { workspace: ws, name: 'online-ada-odd', kind: 'sync-git.git', url: 'https://github.com/ada/odd.git' },
       { workspace: ws, name: 'online-ada-pasted', kind: 'sync-git.git', url: 'https://github.com/ada/pasted.git' },
     ]);
+  });
+
+  it('of a component from elsewhere (acme.words) are kept, and not copied from where you turned it off (1000 K1)', () => {
+    const text = changeBackups('', [{ workspace: ws, name: 'words', backup: { kind: 'acme.words.git', url: 'https://example.org/words.git' } }], 1);
+    expect(readBackups(text).map((b) => b.kind)).toEqual(['acme.words.git']);
+    const on = backupKindOn({ 'acme.words': false, acme: true });
+    expect([on('acme.words.git'), on('sync-git.git')]).toEqual([false, true]);
+    expect(backupKindOn({ 'sync-git': false })('sync-git.git')).toBe(false);
   });
 });

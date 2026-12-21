@@ -2,7 +2,7 @@
 // what the host and the page refuse refused the same way.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { BYTES, defineRoute, RouteError } from '@kuraa-writer/feature-kit';
+import { BYTES, defineRoute, offer, RouteError, servicePoint } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
 import { definePage, SHELL_MENUS_2, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
@@ -209,6 +209,21 @@ describe('a page part’s fake context', () => {
     expect(() => ctx.service('acme.unnamed')).toThrow(/manifest/);
     expect(ctx.platform('haptics')).toBeNull();
     expect(ctx.platform('share')?.can({ text: 'x' })).toBe(true);
+  });
+
+  it('reads what a part offers as the page does: its own, under its whole id, asked by itself (1000 K1)', () => {
+    const COUNTS = servicePoint<{ count(): number }>('acme.words.counts', 1);
+    const ctx = fakePageContext({ id: 'acme.words', status: { points: { requires: {}, uses: {}, provides: { 'acme.words.counts': '1.0' }, may: [] } } });
+    expect(ctx.service(COUNTS)).toBeNull();
+    ctx.start(definePage('acme.words', () => ({ services: [offer(COUNTS, { count: () => 3 })] })));
+    expect(ctx.service(COUNTS)?.count()).toBe(3);
+    ctx.stop();
+    expect(ctx.service(COUNTS)).toBeNull();
+    // Not its own, or of another major than its manifest provides: refused, as the page leaves it out.
+    expect(() => fakePageContext({ id: 'acme.words' }).start(definePage('acme.words', () => ({ services: [offer(servicePoint<object>('acme.other.x', 1), {})] }))))
+      .toThrow(/the feature acme\.words's service acme\.other\.x is not one of its own \(acme\.words\.…\)/);
+    expect(() => fakePageContext({ id: 'acme.words', status: { points: { requires: {}, uses: {}, provides: { 'acme.words.counts': '2.0' }, may: [] } } }).start(definePage('acme.words', () => ({ services: [offer(COUNTS, { count: () => 3 })] }))))
+      .toThrow(/built against acme\.words\.counts 1, but its manifest names acme\.words\.counts 2\.0/);
   });
 
   it('refuses settings saved that its host part’s schema does not take, as the host does (0417 §8)', async () => {

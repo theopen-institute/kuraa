@@ -64,7 +64,7 @@ import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
-import type { YouSettings } from './you.js';
+import { backupKindOn, type YouSettings } from './you.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -655,7 +655,7 @@ export class Hub implements HubServed, HubParts {
         // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
         backupOn: async () => {
           const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
-          return (kind: string) => chosen[kind.split('.')[0]!] !== false;
+          return backupKindOn(chosen);
         },
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),

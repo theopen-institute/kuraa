@@ -109,8 +109,9 @@ export const POINTS = Object.freeze({
   // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842).
   'kuraa.code': '1.2', // service point
   'kuraa.publications': '1.0', // service point
-  // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name.
-  'kuraa.sync-state': '1.1', // service point
+  // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name. 1.1: work
+  // waiting for its key (`keyAwaitedSince`); 1.2 (0899): work held back for the policy (`policyWaits`).
+  'kuraa.sync-state': '1.2', // service point
   // A document's live state, its room over the session (0423 §4, rooms.ts): a page part's, by name, `workspace.live` in
   // its manifest's `may`. 2.0 (0434 §6): without ProseMirror's binding (`prosemirror`), now `kuraa.prosemirror`'s; 1.0
   // served, a component naming it given the binding as before (src/translate/kuraa-rooms-1.ts).

@@ -2999,7 +2999,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.tools': "1.0";
     readonly 'kuraa.code': "1.2";
     readonly 'kuraa.publications': "1.0";
-    readonly 'kuraa.sync-state': "1.1";
+    readonly 'kuraa.sync-state': "1.2";
     readonly 'kuraa.rooms': "2.0";
     readonly 'kuraa.formats': "2.1";
     readonly 'kuraa.blocks': "1.2";

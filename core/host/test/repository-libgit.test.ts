@@ -303,6 +303,30 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     }
   });
 
+  it('keeps a name that is not UTF-8 as its bytes when it writes the folder it is in again (1000 A16)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    // A folder from elsewhere (a history copied from a git address, 0788) with names in an older encoding: Latin-1's
+    // "café" and "cafè", which read as text are the same, and a name that is "caf�" in UTF-8 itself.
+    const blob = git(dir, 'rev-parse', 'HEAD:notes.md');
+    const names = [Buffer.from('café.md', 'latin1'), Buffer.from('cafè.md', 'latin1'), Buffer.from('caf\uFFFD.md', 'utf8')];
+    const listing = Buffer.concat([
+      Buffer.from(execFileSync('git', ['ls-tree', 'HEAD'], { cwd: dir })),
+      ...names.map((name) => Buffer.concat([Buffer.from(`100644 blob ${blob}\t`), name, Buffer.from('\n')])),
+    ]);
+    const tree = execFileSync('git', ['mktree'], { cwd: dir, input: listing }).toString().trim();
+    const bytesOf = (t: string) => execFileSync('git', ['ls-tree', '-z', '--name-only', t], { cwd: dir }).toString('latin1').split('\0').filter(Boolean).sort();
+    // A sibling changed: the folder written again, its other names as they were, byte for byte.
+    const changed = await n.writeTree(tree, new Map([['notes.md', { mode: '100644', oid: await n.writeBlob('Changed.\n') }]]));
+    expect(bytesOf(changed)).toEqual(bytesOf(tree));
+    expect(git(dir, 'cat-file', '-p', `${changed}:notes.md`)).toBe('Changed.');
+    // As git itself would write it: sorted by the names' bytes, and so the same tree back where nothing changed.
+    git(dir, 'fsck', '--strict', '--no-dangling');
+    const back = await n.writeTree(changed, new Map([['notes.md', { mode: '100644', oid: blob }]]));
+    expect(back).toBe(tree);
+  });
+
   it('writes the same blobs, trees, commits and snapshots, by the same ids', async () => {
     const dir = history();
     const [p, n] = both(dir);

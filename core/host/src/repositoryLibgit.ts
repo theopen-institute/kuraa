@@ -62,10 +62,20 @@ const byKey = (a: Buffer, b: Buffer) => Buffer.compare(a, b);
 /** Bytes from the module as a Buffer: under Bare, Node-API's buffers are plain Uint8Arrays (wrapped, not copied). */
 const asBuffer = (b: Uint8Array): Buffer => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
+/** An entry's name as written: its own bytes where they are not UTF-8 (readTree), never as it reads (1000 A16). */
+const nameBytes = (e: Raw): Buffer => e.bytes ?? Buffer.from(e.name, 'utf8');
+
 function serializeTree(entries: Raw[]): Buffer {
-  const sorted = [...entries].sort((a, b) => byKey(sortKey(a.name, a.mode), sortKey(b.name, b.mode)));
-  return Buffer.concat(sorted.flatMap((e) => [Buffer.from(`${isTree(e.mode) ? '40000' : e.mode} ${e.name}\0`, 'utf8'), Buffer.from(e.oid, 'hex')]));
+  const key = (e: Raw) => (isTree(e.mode) ? Buffer.concat([nameBytes(e), Buffer.from('/')]) : nameBytes(e));
+  const sorted = [...entries].sort((a, b) => byKey(key(a), key(b)));
+  return Buffer.concat(sorted.flatMap((e) => [Buffer.from(`${isTree(e.mode) ? '40000' : e.mode} `), nameBytes(e), Buffer.from([0]), Buffer.from(e.oid, 'hex')]));
 }
+
+/**
+ * Where a folder being written again keeps an entry: by its name, or, for a name that is not UTF-8, by its bytes,
+ * apart from every name (no name holds a NUL): two that read the same are two, and none is taken for an edit's.
+ */
+const entryKey = (e: Raw): string => (e.bytes ? `\0${e.bytes.toString('hex')}` : e.name);
 
 /** As git does with a name or an email in a commit: no delimiters in it, nothing but text at its ends (ident.c). */
 function withoutCrud(s: string): string {
@@ -728,7 +738,7 @@ export class LibgitRepository implements Repository {
     // The trees edits reach, read as they are reached and changed in memory; as an index takes them, every path
     // taken out first and then every one set, so a file may become a folder or one a file.
     interface Folder { entries: Map<string, Raw>; folders: Map<string, Folder> }
-    const read = async (oid: string | null): Promise<Folder> => ({ entries: new Map((oid ? await this.tree(oid) : []).map((e) => [e.name, e])), folders: new Map() });
+    const read = async (oid: string | null): Promise<Folder> => ({ entries: new Map((oid ? await this.tree(oid) : []).map((e) => [entryKey(e), e])), folders: new Map() });
     const root = await read(base);
     /** The folder at these names, read or made (`make`), or null where there is none (nothing to take out). */
     const folderAt = async (names: string[], make: boolean): Promise<Folder | null> => {

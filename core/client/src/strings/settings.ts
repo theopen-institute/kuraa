@@ -848,6 +848,8 @@ export const settingsStrings = {
     /** Kuraa's own (0707, 0964), above the projects it rests on: its licence in a line, and the link to its source. */
     own: 'Kuraa is open source too, under the GNU AGPL.',
     source: 'Source code',
+    /** Beside it, in a built copy (0965): the licences of everything Kuraa carries, in full, in one file. */
+    licences: 'All licences',
   }, 'acknowledgments'),
 
   /** The Settings window (decision 0060): you, then this computer's host. */

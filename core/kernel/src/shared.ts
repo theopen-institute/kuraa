@@ -13,6 +13,14 @@ export interface SentComment {
   /** A highlight kept, with nothing written: only its passage highlighted, no box. */
   highlightOnly?: boolean;
   replies: { by: string; text: string }[];
+  /**
+   * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
+   * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
+   * (RenderRequest.parts). One
+   * on the whole document is at the start of that part; one whose words are not found there is left out (0999).
+   * @since kuraa.run.renderers 1.2
+   */
+  within?: string;
 }
 
 /**

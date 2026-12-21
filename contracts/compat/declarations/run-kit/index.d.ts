@@ -40,7 +40,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.run.engines': "1.1";
     readonly 'kuraa.run.environments': "1.0";
     readonly 'kuraa.run.tools': "1.0";
-    readonly 'kuraa.run.renderers': "1.1";
+    readonly 'kuraa.run.renderers': "1.2";
 }>;
 /**
  * The older majors of run-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each

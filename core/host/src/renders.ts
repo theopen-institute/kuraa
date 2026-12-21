@@ -137,6 +137,10 @@ export interface CompiledBook {
   files?: { name: string; from: string }[];
   /** Where each document begins in it, by path (0182): for links to it. */
   anchors?: { [path: string]: string };
+  /** Its documents' comments, where asked for (0999: a Word book with comments), each naming its document's anchor (`within`). */
+  comments?: SentComment[];
+  /** Where each of its documents begins, in its order (their anchors): each document's part runs to the next (0999). */
+  parts?: string[];
 }
 
 /** A document's comments put into its Word render (0216), as the annotations feature gives them: bounded, as any request is. */
@@ -535,7 +539,8 @@ export class Renders {
     });
     // A document's comments (0216): given to a renderer that takes them for the format (0242), which puts them into
     // what it makes as that format's own; the core knows no format's comments (0311: engine-r's Word fallback its own).
-    const comments = joined ? undefined : asked.comments;
+    // A book's (0999): its documents', where compile was asked for them, each in its document's part.
+    const comments = joined ? (joined.comments?.length ? joined.comments : undefined) : asked.comments;
     /** The document to render: its file, or (a folder: 0093) the book joined in scratch, the workspace being read-only to the render and staying as it is. */
     const prepare = async (): Promise<string> => {
       if (drawings.found.length) {
@@ -586,7 +591,7 @@ export class Renders {
       /** What another device made (0368, step 4): its bytes, kept here as if made here. */
       let made: Buffer | null = null;
       const resources = joined ? { resources: joined.resources } : {};
-      const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!] } : {}) };
+      const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!], ...(joined?.parts ? { parts: joined.parts } : {}) } : {}) };
       if (!('why' in route) && !('remote' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
         // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
@@ -650,7 +655,9 @@ export class Renders {
       state.log = result.log.length > MAX_LOG ? `…\n${result.log.slice(-MAX_LOG)}` : result.log;
       const put = takes ? result.comments : undefined;
       // Asked for, but what rendered it puts comments into no format: said, not left to be found missing.
-      const without = result.ok && comments?.length && !takes && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.' : '';
+      // A book asked for with its documents' comments (0999), and they have none: said too.
+      const without = result.ok && comments?.length && !takes && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.'
+        : result.ok && joined?.comments && !joined.comments.length ? ' No comments to put in.' : '';
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
       if (result.ok && (made || result.output)) {
         const read = made ?? (await readOutput(scratch, result.output!));
@@ -701,11 +708,16 @@ export class Renders {
     }
   }
 
-  /** What a Word render with comments says of them (0216): how many there are, and how many are at the start. */
-  private static said(c: { placed: number; atStart: number }): string {
+  /**
+   * What a Word render with comments says of them (0216): how many there are, and how many are at the start; a book's
+   * (0999), how many are at the start of their documents, and how many were left out.
+   */
+  private static said(c: { placed: number; atStart: number; leftOut?: number }): string {
     const n = (k: number) => `${k} ${k === 1 ? 'comment' : 'comments'}`;
-    if (!c.placed && !c.atStart) return 'No comments to put in.';
-    return `With ${n(c.placed + c.atStart)}${c.atStart ? ` (${c.atStart} at the start: on the whole document, or their words not found)` : ''}.`;
+    const out = c.leftOut ? ` ${n(c.leftOut)} left out: ${c.leftOut === 1 ? 'its words are' : 'their words are'} not in the book.` : '';
+    if (!c.placed && !c.atStart) return `No comments to put in.${out}`;
+    const start = c.leftOut !== undefined ? ` (${c.atStart} on a whole document, at its start)` : ` (${c.atStart} at the start: on the whole document, or their words not found)`;
+    return `With ${n(c.placed + c.atStart)}${c.atStart ? start : ''}.${out}`;
   }
 
   private async keep(state: RenderState): Promise<void> {

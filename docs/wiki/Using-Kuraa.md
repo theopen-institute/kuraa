@@ -401,6 +401,9 @@ menu (or the top level's: ▾ at the view's name, after **Import…**) makes one
 where code runs): folders' names and documents' titles become headings, one level deeper for each folder
 down ([0529](../decisions/0529-compile-is-export.md)). It opens as a dialog over the page, closed once the book is made ([0816](../decisions/0816-export-is-a-dialog.md)): the book's settings at the left, and at the right the folder's contents in that order, each at its heading's level: untick a document or folder to leave it out (it shows faded in the file tree), or untick a folder's **Heading** when it only organises. Untick a folder's **Titles** for scenes that run on under its heading, with what you put **Between documents without titles** (`#`, or `* * *` for a line) between them. The book has a subtitle and author for its title page, a table of contents, lists of its numbered figures and tables, **Numbering** (*Chapter 1: …*, or every heading 1, 1.1, …), a Word template for a Word book and a cover for an EPUB (files in the workspace). These choices and the book's title are kept in
 a `.kuraa-compile.yml` in each folder ([0093](../decisions/0093-order-and-compile-over-folders.md), [0106](../decisions/0106-a-books-own-settings-and-epub.md)).
+A Word book can carry its documents' comments: tick **With comments** (asked each time, not kept), and everyone's comments
+on them are Word's own, each on its words in its own document; one whose words are not in the book (its document left
+out, or its words changed) is left out, and the export says how many ([0999](../decisions/0999-a-books-comments-in-word.md)).
 
 ## Importing
 
@@ -414,7 +417,7 @@ section), its comments as comments on the words they were on, its tracked change
 that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
 ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments as Word's own, each on its words
-([0216](../decisions/0216-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
+([0216](../decisions/0216-comments-exported-to-word.md)), and a book's Export **With comments** its documents' ([0999](../decisions/0999-a-books-comments-in-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
 research files, its notes and project notes in a Notes folder, its comments as comments (on the
 words they were on) and its linked footnotes as footnotes ([0116](../decisions/0116-importing.md)).

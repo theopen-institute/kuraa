@@ -649,6 +649,14 @@ interface SentComment {
         by: string;
         text: string;
     }[];
+    /**
+     * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
+     * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
+     * (RenderRequest.parts). One
+     * on the whole document is at the start of that part; one whose words are not found there is left out (0999).
+     * @since kuraa.run.renderers 1.2
+     */
+    within?: string;
 }
 
 /** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */

@@ -171,9 +171,9 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   }
   placeDrawings(tree, (req.drawings ?? []).filter((d) => drawn.has(d.file)), (d) => drawn.get(d.file)!);
 
-  // A document's comments, as Word's own (0216, 0242), each on its words in the tree.
+  // A document's comments, as Word's own (0216, 0242), each on its words in the tree; a book's, each in its document's part (0999).
   let commented: CommentsPut | undefined;
-  if (req.comments && ext === 'docx') commented = putComments(tree as { blocks: [] }, req.comments);
+  if (req.comments && ext === 'docx') commented = putComments(tree as { blocks: [] }, req.comments, req.parts);
 
   // 2. What it refers to, copied in; the tree pointing at the copies.
   const images: Node[] = [];

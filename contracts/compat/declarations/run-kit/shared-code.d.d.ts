@@ -21,6 +21,14 @@ interface SentComment {
         by: string;
         text: string;
     }[];
+    /**
+     * In a book joined from several documents (0093), the identifier where the comment's own document begins in it (its
+     * anchor, 0182): its words are found only in that document's part, which runs to where the next document begins
+     * (RenderRequest.parts). One
+     * on the whole document is at the start of that part; one whose words are not found there is left out (0999).
+     * @since kuraa.run.renderers 1.2
+     */
+    within?: string;
 }
 /**
  * How a converted file's Markdown marks where a comment is (0199): `start` before the words it is on, `end` after
@@ -591,9 +599,18 @@ interface RenderRequest {
      * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
      * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
      * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
-     * markup of the document's format. Given only for a format the renderer names in `takesComments`.
+     * markup of the document's format. Given only for a format the renderer names in `takesComments`. In a book joined
+     * from several documents (0999), each names where its document begins (`within`): found only in that document's part
+     * (to where the next of `parts` begins), at its start where it is on the whole document, and left out where its words
+     * are not there.
      */
     comments?: SentComment[];
+    /**
+     * In a book joined from several documents (0999): the identifiers where each of its documents begins, in the book's
+     * order (its anchors, 0182). A document's part runs from its own to the next. Given with comments that name them.
+     * @since kuraa.run.renderers 1.2
+     */
+    parts?: string[];
 }
 interface RenderResult {
     ok: boolean;
@@ -621,6 +638,8 @@ interface RenderResult {
     comments?: {
         placed: number;
         atStart: number;
+        /** In a book (0999): how many it left out, their words not in their document's part. @since kuraa.run.renderers 1.2 */
+        leftOut?: number;
     };
 }
 /**

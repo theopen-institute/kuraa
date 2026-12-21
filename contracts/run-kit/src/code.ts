@@ -563,9 +563,18 @@ export interface RenderRequest {
    * own (Word's comments): each on the words it quotes, found as a reader sees the text, its replies after it as
    * comments of their own on the same words; one on the whole document, or whose words are not found, at the start of
    * the text, saying so; a highlight with nothing written left out. What a comment says is text: nothing in it is
-   * markup of the document's format. Given only for a format the renderer names in `takesComments`.
+   * markup of the document's format. Given only for a format the renderer names in `takesComments`. In a book joined
+   * from several documents (0999), each names where its document begins (`within`): found only in that document's part
+   * (to where the next of `parts` begins), at its start where it is on the whole document, and left out where its words
+   * are not there.
    */
   comments?: SentComment[];
+  /**
+   * In a book joined from several documents (0999): the identifiers where each of its documents begins, in the book's
+   * order (its anchors, 0182). A document's part runs from its own to the next. Given with comments that name them.
+   * @since kuraa.run.renderers 1.2
+   */
+  parts?: string[];
 }
 
 export interface RenderResult {
@@ -589,7 +598,12 @@ export interface RenderResult {
    * Where it was given `comments`: how many it put on their words, and how many at the start (on the whole document,
    * or their words not found). The host says so after its message.
    */
-  comments?: { placed: number; atStart: number };
+  comments?: {
+    placed: number;
+    atStart: number;
+    /** In a book (0999): how many it left out, their words not in their document's part. @since kuraa.run.renderers 1.2 */
+    leftOut?: number;
+  };
 }
 
 /**

@@ -18,7 +18,7 @@
 import { lstat, mkdir, readdir, rm, rmdir } from 'node:fs/promises';
 import { readIfThere, writeAtomic } from './base/files.js';
 import { dirname } from 'node:path';
-import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { sourceMapOf, type DocumentType, type ParsedDocument, type SentComment, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
   COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
@@ -27,7 +27,7 @@ import {
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -373,6 +373,23 @@ export class HostFeatures {
       this.port.log(`${one.from}: links for a render: ${(e as Error).message}`);
       return {};
     }
+  }
+
+  /**
+   * Documents' comments as they are sent out with them (0999: a book's, in its Word render), as every feature in use
+   * that gives them does, put together by document; names by identity ID. One that fails gives none (and is logged).
+   */
+  async documentComments(paths: readonly string[], names: { readonly [person: string]: string }): Promise<Map<string, SentComment[]>> {
+    const out = new Map<string, SentComment[]>();
+    for (const { from, value } of this.toCore(DOCUMENT_COMMENTS)) {
+      try {
+        const got = await value.comments(paths, names);
+        for (const p of paths) if (Array.isArray(got[p]) && got[p].length) out.set(p, [...(out.get(p) ?? []), ...got[p]]);
+      } catch (e) {
+        this.port.log(`${from}: documents' comments for a render: ${(e as Error).message}`);
+      }
+    }
+    return out;
   }
 
   /**

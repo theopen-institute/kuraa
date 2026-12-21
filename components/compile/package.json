@@ -27,7 +27,7 @@
     },
     "uses": {
       "kuraa.commit-line": "1.0",
-      "kuraa.compile-folder": "1.0",
+      "kuraa.compile-folder": "1.1",
       "kuraa.file-marks": "1.0",
       "kuraa.renders": "1.0",
       "devices.devices": "1.0",

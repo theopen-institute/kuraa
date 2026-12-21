@@ -1,11 +1,13 @@
 // Comments (docs/decisions/0082-annotations.md, 0133), a type of annotation on the annotations base
 // (docs/decisions/0299-comments-and-coding-on-one-base.md): comments and replies on passages and documents, each
 // person's kept in their own file beside the document, never in it. Its host half is here: the workspace's newest
-// comments, what a search can be narrowed by of a document's comments, and which annotations the base keeps for it on a
-// file shown as it is (0202). Its client half is ./client.
-import { contribute, contributeOpened, defineHost, ownerOf, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
+// comments, what a search can be narrowed by of a document's comments, which annotations the base keeps for it on a
+// file shown as it is (0202), and documents' comments for a book's Word render (0999: ./sent.ts). Its client half is
+// ./client.
+import { contribute, contributeOpened, defineHost, DOCUMENT_COMMENTS, ownerOf, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
 import { watchComments } from './notices.js';
+import { documentComments } from './sent.js';
 import { RECENT } from './routes.js';
 import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, creatorOf, findPassage, kindOf, readPage, textForFinding, textOf, type Item } from '@kuraa-writer/annotations/contract';
 
@@ -44,6 +46,8 @@ export const commentsFeature = defineHost({
     const stopWatching = watchComments(ctx);
     return {
       close: stopWatching,
+      // Documents' comments as they are sent out with them (0999: a book's, in its Word render).
+      contributes: [contribute(DOCUMENT_COMMENTS, documentComments(ctx))],
       routes: [
         // The workspace's newest comments and replies, everyone's, on the documents this device holds.
         route(RECENT, async ({ query }) => {

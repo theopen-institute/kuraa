@@ -35,6 +35,8 @@ export interface CompileRequest {
   referenceDoc?: string;
   /** An image in the workspace on an EPUB's cover (path). */
   cover?: string;
+  /** A Word book with its documents' comments, each on its words (0999): everyone's this device holds. */
+  comments?: boolean;
 }
 
 /** What a folder's book could have (the `contents` route): its folders and documents, in the file tree's order. */
@@ -65,6 +67,7 @@ interface Options {
   style: string | null;
   referenceDoc: string | null;
   cover: string | null;
+  comments: boolean;
 }
 
 const bare = (p: string) => p.replace(/^\/+|\/+$/g, '');
@@ -95,6 +98,7 @@ export function optionsOf(folder: string, request: Json): Options {
     style: typeof r.style === 'string' && STYLE_ID.test(r.style) ? r.style : null,
     referenceDoc: text(r.referenceDoc, 1000) && bare(text(r.referenceDoc, 1000)!),
     cover: text(r.cover, 1000) && bare(text(r.cover, 1000)!),
+    comments: r.comments === true,
   };
 }
 
@@ -203,5 +207,6 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
   }
   const named = (n: string) => files.find((f) => f.name.startsWith(n))?.name ?? null;
   const text = joinBook({ title: o.title, subtitle: o.subtitle, author: o.author, toc: o.toc, lof: o.lof, lot: o.lot, numbering: o.numbering, separator: o.separator, style: o.style, referenceDoc: named('reference.'), cover: named('cover.') }, parts);
-  return { text, folders: [...new Set(docs.map(folderOf))], files, anchors };
+  // Its documents' comments, in a Word book where asked for (0999): the core puts them in, each in its document's part.
+  return { text, folders: [...new Set(docs.map(folderOf))], files, anchors, ...(o.comments && format === 'docx' ? { comments: true } : {}) };
 }

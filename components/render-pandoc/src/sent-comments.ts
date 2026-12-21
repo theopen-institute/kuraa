@@ -13,6 +13,11 @@
 // words, by whoever wrote them, after it. A comment on the whole document, or one whose passage is not in this
 // version (or is in a code block), is on the start of the text (not in a heading), saying so. A highlight with nothing
 // written is left out: a Word comment has words.
+//
+// In a book joined from several documents (0999), each comment names where its document begins (`within`, the
+// identifier compile gave it, 0182): it is found only in that document's part, from there to where the next document
+// begins (the request's `parts`). One on the whole document goes at the start of that part; one whose words are not
+// there (its document left out, its words cut by the compile, or changed) is left out, and counted.
 import { findQuote } from '@kuraa-writer/feature-kit/workspace';
 import type { SentComment } from '@kuraa-writer/run-kit';
 
@@ -66,9 +71,12 @@ function inlineText(v: unknown): string {
 }
 
 /** The document's text as a reader sees it, with where each of its UTF-16 units is in the tree. */
-function readTree(blocks: Node[]): { text: string; at: Pos[] } {
+function readTree(blocks: Node[]): { text: string; at: Pos[]; block: number[] } {
   let text = '';
   const at: Pos[] = [];
+  // The top-level block each character is in.
+  const block: number[] = [];
+  let top = 0;
   const push = (s: string, pos: Pos | ((k: number) => Pos)) => {
     let k = 0;
     for (const c of s) {
@@ -76,7 +84,10 @@ function readTree(blocks: Node[]): { text: string; at: Pos[] } {
       for (const q of plain(c)) {
         if (q === ' ' && (text === '' || text.endsWith(' '))) continue;
         text += q;
-        for (let u = 0; u < q.length; u++) at.push(p);
+        for (let u = 0; u < q.length; u++) {
+          at.push(p);
+          block.push(top);
+        }
       }
       k += c.length;
     }
@@ -125,8 +136,12 @@ function readTree(blocks: Node[]): { text: string; at: Pos[] } {
       else walk(x, heading);
     }
   };
-  walk(blocks, false);
-  return { text, at };
+  blocks.forEach((b, k) => {
+    top = k;
+    if (isNode(b)) node(b, blocks, false);
+    else walk(b, false);
+  });
+  return { text, at, block };
 }
 
 /** Where a passage is in the text read, from its first character to after its last; null where it is not found. */
@@ -170,14 +185,56 @@ function words(s: string): Node[] {
   return out;
 }
 
-/** How many comments were put in on their words, and how many at the start (on the whole document, or their words not found). */
+/** How many comments were put in on their words, and how many at the start (on the whole document, or their words not found); in a book, how many were left out. */
 export interface CommentsPut {
   placed: number;
   atStart: number;
+  leftOut?: number;
+}
+
+/** The identifiers a node carries: a heading's, a span's, a division's. */
+function idOf(n: Node): string | null {
+  if (n.t === 'Header') return ((n.c as [number, Attr])[1][0]) || null;
+  if (n.t === 'Span' || n.t === 'Div') return ((n.c as [Attr])[0][0]) || null;
+  return null;
+}
+
+/** Whether a node, or anything in it, carries one of these identifiers. */
+function carries(v: unknown, ids: ReadonlySet<string>): string | null {
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const got = carries(x, ids);
+      if (got) return got;
+    }
+    return null;
+  }
+  if (!isNode(v)) return null;
+  const id = idOf(v);
+  if (id && ids.has(id)) return id;
+  return carries(v.c, ids);
+}
+
+/**
+ * Where each document of a book begins and ends in the text read (0999): from the first character of the top-level
+ * block that carries its identifier to the first of the next such block.
+ */
+function partsOf(blocks: Node[], read: { block: number[] }, ids: ReadonlySet<string>): Map<string, [number, number]> {
+  const firstFrom = (b: number) => {
+    const i = read.block.findIndex((x) => x >= b);
+    return i < 0 ? read.block.length : i;
+  };
+  const starts: { id: string; at: number }[] = [];
+  blocks.forEach((b, k) => {
+    const id = carries(b, ids);
+    if (id && !starts.some((x) => x.id === id)) starts.push({ id, at: firstFrom(k) });
+  });
+  const out = new Map<string, [number, number]>();
+  starts.forEach((x, i) => out.set(x.id, [x.at, starts[i + 1]?.at ?? read.block.length]));
+  return out;
 }
 
 /** A document's comments put into pandoc's tree as Word's (see the top of this file). */
-export function putComments(tree: { blocks: Node[] }, comments: readonly SentComment[]): CommentsPut {
+export function putComments(tree: { blocks: Node[] }, comments: readonly SentComment[], bookParts: readonly string[] = []): CommentsPut {
   const read = readTree(tree.blocks);
   const placeable = (p: Pos): p is Placeable => p.kind === 'str' || p.kind === 'atom';
   // The start of the text: before what reads first, not in a heading (whose words a comment's would join); else a
@@ -197,26 +254,10 @@ export function putComments(tree: { blocks: Node[] }, comments: readonly SentCom
   let id = 0;
   let placed = 0;
   let atStart = 0;
-  for (const c of comments) {
-    if (c.highlightOnly && !c.text.trim()) continue;
-    let range: [Place, Place] | null = null;
-    const found = c.quote ? findPassage(read.text, c.quote) : null;
-    if (found) {
-      const [from, to] = [read.at[found[0]]!, read.at[found[1] - 1]!];
-      // Not on a code block: a comment cannot be put there.
-      if (placeable(from) && placeable(to) && !read.at.slice(found[0], found[1]).some((p) => p.kind === 'code')) range = [placeOf(from, 'before'), placeOf(to, 'after')];
-    }
-    const said = !c.quote ? 'On the document: ' : !range ? `On “${c.quote.exact.slice(0, 80)}${c.quote.exact.length > 80 ? '…' : ''}” (not found in this version): ` : '';
-    if (!range && !top) {
-      // Nothing to put it before: a paragraph of its own at the top.
-      const para: Node[] = [];
-      tree.blocks.unshift({ t: 'Para', c: para });
-      top = { list: para, index: 0 };
-    }
-    const [from, to] = range ?? [top!, top!];
-    if (range) placed++;
-    else atStart++;
-    // The comment, then each reply as a comment of its own on the same words.
+  let leftOut = 0;
+  /** A comment put on its words (from, to), then each reply as a comment of its own on the same words. */
+  const put = (c: SentComment, [from, to]: [Place, Place], said: string) => {
+    const apart = !samePlace(from, to);
     for (const [n, w] of [{ by: c.by, text: `${said}${c.text}` }, ...c.replies].entries()) {
       const one = String(id++);
       const author = (w.by || 'Someone').replace(/\s+/g, ' ').trim();
@@ -224,13 +265,68 @@ export function putComments(tree: { blocks: Node[] }, comments: readonly SentCom
       const start: Node = { t: 'Span', c: [['', ['comment-start'], [['id', one], ['author', author]]] satisfies Attr, text.length || n ? text : words('Highlighted')] };
       const end: Node = { t: 'Span', c: [['', ['comment-end'], [['id', one]]] satisfies Attr, []] };
       // On no words (at the start, or a quote's mark alone): its start and end together, in that order.
-      if (!range || samePlace(from, to)) at(from).starts.push(start, end);
+      if (!apart) at(from).starts.push(start, end);
       else {
         at(from).starts.push(start);
         at(to).ends.unshift(end);
       }
     }
+  };
+  /** Where a passage found (in the text read) goes: on its words, or null where it is in a code block. */
+  const onWords = ([a, b]: [number, number]): [Place, Place] | null => {
+    const [from, to] = [read.at[a]!, read.at[b - 1]!];
+    // Not on a code block: a comment cannot be put there.
+    return placeable(from) && placeable(to) && !read.at.slice(a, b).some((p) => p.kind === 'code') ? [placeOf(from, 'before'), placeOf(to, 'after')] : null;
+  };
+  // A book's documents' parts (0999), where its comments name them: each to where the next document begins.
+  const within = comments.some((c) => c.within !== undefined);
+  const parts = within ? partsOf(tree.blocks, read, new Set([...bookParts, ...comments.flatMap((c) => (c.within !== undefined ? [c.within] : []))])) : new Map<string, [number, number]>();
+  /** Where a part begins to be read: what reads first in it, not in a heading where there is more. */
+  const beginning = ([lo, hi]: [number, number]): Place | null => {
+    let heading: Placeable | null = null;
+    for (let i = lo; i < hi; i++) {
+      const p = read.at[i]!;
+      if (!placeable(p) || (p.kind === 'atom' && p.node.t === 'Space')) continue;
+      if (!p.heading) return placeOf(p, 'before');
+      heading ??= p;
+    }
+    return heading ? placeOf(heading, 'before') : null;
+  };
+  for (const c of comments) {
+    if (c.highlightOnly && !c.text.trim()) continue;
+    let range: [Place, Place] | null = null;
+    if (c.within !== undefined) {
+      // In a book: on its words in its document's part, or on the whole document at the part's start; else left out.
+      const part = parts.get(c.within);
+      const found = part && c.quote ? findPassage(read.text.slice(part[0], part[1]), c.quote) : null;
+      if (part && found) range = onWords([found[0] + part[0], found[1] + part[0]]);
+      else if (part && !c.quote) {
+        const p = beginning(part);
+        range = p && [p, p];
+      }
+      if (!range) {
+        leftOut++;
+        continue;
+      }
+      if (c.quote) placed++;
+      else atStart++;
+      put(c, range, c.quote ? '' : 'On the document: ');
+      continue;
+    }
+    const found = c.quote ? findPassage(read.text, c.quote) : null;
+    if (found) range = onWords(found);
+    const said = !c.quote ? 'On the document: ' : !range ? `On “${c.quote.exact.slice(0, 80)}${c.quote.exact.length > 80 ? '…' : ''}” (not found in this version): ` : '';
+    if (!range && !top) {
+      // Nothing to put it before: a paragraph of its own at the top.
+      const para: Node[] = [];
+      tree.blocks.unshift({ t: 'Para', c: para });
+      top = { list: para, index: 0 };
+    }
+    if (range) placed++;
+    else atStart++;
+    put(c, range ?? [top!, top!], said);
   }
+
   // Put in: each Str cut where marks go inside it, then each list with its gaps' marks; at one place, the comments
   // ending there before those beginning.
   const out = (m: { ends: Node[]; starts: Node[] } | undefined) => (m ? [...m.ends, ...m.starts] : []);
@@ -258,5 +354,5 @@ export function putComments(tree: { blocks: Node[] }, comments: readonly SentCom
     next.push(...out(gaps?.get(list.length)));
     list.splice(0, list.length, ...next);
   }
-  return { placed, atStart };
+  return { placed, atStart, ...(within ? { leftOut } : {}) };
 }

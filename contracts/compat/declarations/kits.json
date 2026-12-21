@@ -15,12 +15,13 @@
       "kuraa.rendered": "1.0",
       "kuraa.document-types": "1.0",
       "kuraa.workspaces": "1.0",
-      "kuraa.compile-folder": "1.0",
+      "kuraa.compile-folder": "1.1",
       "kuraa.new-document": "1.0",
       "kuraa.send-back": "1.0",
       "kuraa.moved-in": "1.0",
       "kuraa.draft-text": "1.0",
       "kuraa.render-links": "1.0",
+      "kuraa.document-comments": "1.0",
       "kuraa.outside-links": "1.0",
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
@@ -146,7 +147,7 @@
       "kuraa.run.engines": "1.1",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.1"
+      "kuraa.run.renderers": "1.2"
     },
     "served": {}
   },

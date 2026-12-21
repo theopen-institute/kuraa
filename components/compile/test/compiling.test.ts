@@ -56,6 +56,17 @@ describe('a folder compiled through the contract (0126)', () => {
     expect(await compileFolder(ctx, 'novel', { exclude: ['novel'] }, 'html')).toMatch(/no documents to compile that are not left out/);
   });
 
+  it('asks for its documents’ comments for a Word book where asked, and for no other (0999)', async () => {
+    const ctx = fakeContext(files);
+    const word = await compileFolder(ctx, 'novel', { comments: true }, 'docx');
+    const html = await compileFolder(ctx, 'novel', { comments: true }, 'html');
+    const plain = await compileFolder(ctx, 'novel', {}, 'docx');
+    if (typeof word === 'string' || typeof html === 'string' || typeof plain === 'string') throw new Error('not compiled');
+    expect(word.comments).toBe(true);
+    expect(html.comments).toBeUndefined();
+    expect(plain.comments).toBeUndefined();
+  });
+
   it('takes the request as it comes: anything else is as if not asked, its title the folder’s name', () => {
     expect(optionsOf('novel', null)).toMatchObject({ title: 'novel', exclude: [], toc: false, numbering: null });
     expect(optionsOf('', { exclude: ['/a/', 3], numbering: 'pages', toc: 'yes' } as never)).toMatchObject({ title: 'Book', exclude: ['a'], numbering: null, toc: false });

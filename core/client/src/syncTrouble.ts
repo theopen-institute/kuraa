@@ -110,7 +110,7 @@ export function troubleLinesOf(state: SyncState | null, now = Date.now(), yours:
     if (!said.has(text)) out.push({ level, text });
     said.add(text);
   };
-  // Kuraas apart (0990): the colour says what it does to this device's work, the words what to do or who does it. Cut
+  // Kuraas apart (0995): the colour says what it does to this device's work, the words what to do or who does it. Cut
   // off, red: no device that carries the work syncs with this one (its servers, where it has any, else every other
   // device). This one to be updated: said, red where it is cut off, else yellow. Another device on an older Kuraa: not
   // said here (its own light says it, there), unless it is a server and no server syncs with this one: red, saying

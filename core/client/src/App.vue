@@ -208,7 +208,7 @@ const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhe
  * they sign in again, before anything else; null otherwise (or where the hub keeps no people).
  */
 const awayName = ref<string | null>(null);
-// The servers this person runs (0990): whether a server on an older Kuraa is theirs to update, as the light says it.
+// The servers this person runs (0995): whether a server on an older Kuraa is theirs to update, as the light says it.
 // Asked again as a workspace is chosen, so one paired or left meanwhile is counted.
 watch([hubApi, chosen], () => void loadServersYouRun(hubApi.value), { immediate: true });
 watch(hubApi, (h) => {

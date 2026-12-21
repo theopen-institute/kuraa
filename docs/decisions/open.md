@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 469 left for later, in 374 records.
-316 not decided and 470 left for later, in 375 records.
+316 not decided and 471 left for later, in 376 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -1775,9 +1774,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A room that forks while its devices are apart and moves over when they meet: the document opened again.
 - The network sim's steps 3 and 4 (0921), where steps 2 and 3 here could be tried end to end.
 
-### [0990](0990-warnings-the-colour-says-what-it-does.md) Warnings: the colour says what it does, the words what to do
+### [0995](0995-warnings-the-colour-says-what-it-does.md) Warnings: the colour says what it does, the words what to do
 
-*Later* ([Later](0990-warnings-the-colour-says-what-it-does.md#later)):
+*Later* ([Later](0995-warnings-the-colour-says-what-it-does.md#later)):
 
 - A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
 

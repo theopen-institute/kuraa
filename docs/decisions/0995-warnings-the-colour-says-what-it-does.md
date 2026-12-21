@@ -3,7 +3,7 @@ status: in progress
 area: sync
 changes: [0858, 0666]
 ---
-# 0990 · Warnings: the colour says what it does, the words what to do
+# 0995 · Warnings: the colour says what it does, the words what to do
 
 > Changes [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) §1, which made another device on an
 > older Kuraa yellow here and this one on the older red, and how [0666](0666-the-light-says-how-it-syncs.md)'s light

@@ -1,6 +1,6 @@
 // The servers this person owns or administers (0451), by key, as the hub last said (Your servers): a server of theirs
 // on an older Kuraa is theirs to update, from Settings › You › Your servers (0951), so the light says that to do;
-// another's, that whoever runs it must (0990).
+// another's, that whoever runs it must (0995).
 import { shallowRef } from 'vue';
 
 /** Their keys (hex, as the workspace's devices know a server); empty until the hub answers, or where there is none. */

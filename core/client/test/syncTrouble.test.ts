@@ -47,7 +47,7 @@ describe('what keeps a workspace from syncing', () => {
     expect(kind).toBe(S.syncTrouble.online(S.errors.remoteMissing));
   });
 
-  it('says this device to be updated, once: red where no device that carries the work syncs with it, else yellow (0990)', () => {
+  it('says this device to be updated, once: red where no device that carries the work syncs with it, else yellow (0995)', () => {
     const lines = (ds: ReturnType<typeof device>[]) => troubleLinesOf(syncStateOf(peers(ds), [], NOW), NOW, new Set());
     const newer = 'desk runs a newer Kuraa. Update Kuraa here to sync with it.';
     // A server on this Kuraa still carries the work: delayed. Another device on an older Kuraa is not said.
@@ -58,7 +58,7 @@ describe('what keeps a workspace from syncing', () => {
     expect(lines([device({ name: 'desk', kuraa: 'newer' }), device({ name: 'phone' })])).toEqual([{ level: 'delayed', text: newer }]);
   });
 
-  it('says servers on an older Kuraa only where no server syncs with this device: red, whose to update said (0990)', () => {
+  it('says servers on an older Kuraa only where no server syncs with this device: red, whose to update said (0995)', () => {
     const one = device({ name: 'one.example.org', server: true, kuraa: 'older' });
     const two = device({ name: 'two.example.org', server: true, kuraa: 'older' });
     const lines = (ds: ReturnType<typeof device>[], yours: string[]) => troubleLinesOf(syncStateOf(peers(ds), [], NOW), NOW, new Set(yours));
@@ -129,7 +129,7 @@ describe('how its syncing stands, as the light shows it (0662)', () => {
     expect(health(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]))).toBe('delayed');
     expect(health(peers([device({ name: 'srv', online: false, server: true })]))).toBe('delayed');
     expect(health(null, [target({ error: 'fatal: no' })])).toBe('failing');
-    // This one to be updated, cut off (no other device on this Kuraa): failing (0990). Another device to be updated: not said here.
+    // This one to be updated, cut off (no other device on this Kuraa): failing (0995). Another device to be updated: not said here.
     expect(health(peers([device({ name: 'desk', kuraa: 'newer' })]))).toBe('failing');
     expect(health(peers([device({ name: 'desk', kuraa: 'older' })]))).toBe('good');
     expect(health(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]))).toBe('failing');

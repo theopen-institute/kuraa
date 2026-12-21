@@ -1057,7 +1057,7 @@ says how it syncs with your other devices and online copies: green, all is well;
 work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. A backup's sync that fails
 in a way that may pass (its site not reached, say) is yellow while it is tried again, and red once it has lasted ten
 minutes; one that needs you (a sign-in refused) is red at once ([0782](../decisions/0782-what-a-copy-and-a-backup-say-of-how-they-stand.md)). The colour says what it does to your work, and
-the words what to do or who does it ([0990](../decisions/0990-warnings-the-colour-says-what-it-does.md), changing [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Devices on Kuraas apart:
+the words what to do or who does it ([0995](../decisions/0995-warnings-the-colour-says-what-it-does.md), changing [0858](../decisions/0858-a-testers-fourth-round-sync-words-tables-and-pastes.md)). Devices on Kuraas apart:
 this one on the older is said, saying to update Kuraa here, red where no device that carries your work (the servers, or
 with none, every other device) syncs with it, else yellow; another device on an older Kuraa is not said here, only on
 that one, unless the servers are and none syncs with this one: red, saying to update it in Settings › You › Your servers

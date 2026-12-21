@@ -38,7 +38,7 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
-import { partScheduler, type PartScheduler } from './scheduler.js';
+import { closePart, openPart, partLife, type PartLife } from './part-lifetime.js';
 import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
 import { checkFeatures, isCorePoint, knownFeatures, type KnownFeature } from './feature-shape.js';
@@ -177,10 +177,11 @@ interface OpenFeature {
   bus: HookBus;
   ctx: WorkspaceContext | null;
   made: Map<(ctx: never) => unknown, unknown>;
-  /** How to stop what it listens to beyond its bus (its device data's), as it closes. */
-  stops: (() => void)[];
-  /** Its clocks and queues (`every`, `serial`): rounds stopped as it begins to close, queues closed once it has. */
-  sched: PartScheduler;
+  /**
+   * Its life (part-lifetime.ts): its clocks and queues (`every`, `serial`), rounds stopped as it begins to close, queues
+   * closed once it has; what it listens to, stopped then; and its context refusing from then on (1000 K5).
+   */
+  life: PartLife;
   /** Once its part is made (after what it keeps is migrated, 0417 §4), or it failed to open: what a request waits for. */
   ready: Promise<void>;
 }
@@ -1101,11 +1102,11 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: KnownFeature): void {
-    const sched = partScheduler(() => this.port.budget?.() ?? SPEND, (m) => this.port.log(`${f.id}: ${m}`));
-    const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [], sched, ready: Promise.resolve() };
+    const life = partLife(() => this.port.budget?.() ?? SPEND, (m) => this.port.log(`${f.id}: ${m}`));
+    const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), life, ready: Promise.resolve() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, sched, entry.stops));
+    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, life));
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     if (f.format === undefined) return this.makePart(f, entry, ctx);
@@ -1132,20 +1133,17 @@ export class HostFeatures {
   }
 
   private makePart(f: KnownFeature, entry: OpenFeature, ctx: WorkspaceContext): void {
-    try {
-      const made = f.workspace?.(ctx) as unknown;
-      if (isThenable(made)) {
-        // Written `async` (0189): its part taken once it comes, said so, where before it had no routes and was never closed.
-        this.port.log(`${f.id}: workspace() answered later (a promise); a feature's workspace() gives its part at once, and starts what takes longer from there. Taken once it comes`);
-        made.then((session) => {
-          if (this.open.get(f.id) === entry) entry.session = this.partOf(f, session);
-          // Closed before it came: closed now.
-          else void Promise.resolve((session as WorkspacePart | undefined)?.close?.()).catch(() => undefined);
-        }, (e: unknown) => this.failedToOpen(f.id, entry, e));
-      } else entry.session = this.partOf(f, made);
-    } catch (e) {
-      this.failedToOpen(f.id, entry, e);
-    }
+    // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, or closed then where it was
+    // closed meanwhile (0189); a throw, its opening failed.
+    void openPart<WorkspacePart>(() => f.workspace?.(ctx), {
+      maker: `${f.id}: workspace()`,
+      log: (m) => this.port.log(m),
+      wanted: () => this.open.get(f.id) === entry,
+      take: (made) => {
+        entry.session = this.partOf(f, made);
+      },
+      failed: (e) => this.failedToOpen(f.id, entry, e),
+    });
   }
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
@@ -1184,42 +1182,24 @@ export class HostFeatures {
     this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
     if (this.open.get(id) !== entry) return;
     entry.bus = new HookBus();
-    for (const stop of entry.stops.splice(0)) stop();
-    entry.sched.end();
+    entry.life.end();
     entry.session = {};
     this.contributionListeners.delete(id);
   }
-
-  /** How long a feature is waited for as it closes (0189): the host's closing never hangs on one. */
-  static closeMs = 10_000;
 
   private closeFeature(id: string): Promise<void> {
     const o = this.open.get(id);
     if (!o) return this.closing.get(id) ?? Promise.resolve();
     this.open.delete(id);
     this.contributionListeners.delete(id);
-    const closed = (async () => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          Promise.resolve().then(() => {
-            // No round begins while it closes; what its close gives its queues is still done.
-            o.sched.stopRounds();
-            return o.session.close?.();
-          }),
-          new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`still closing after ${HostFeatures.closeMs / 1000}s: no longer waited for`)), HostFeatures.closeMs);
-          }),
-        ]);
-      } catch (e) {
-        this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
-      } finally {
-        clearTimeout(timer);
-        for (const stop of o.stops.splice(0)) stop();
-        o.sched.end();
-        this.closing.delete(id);
-      }
-    })();
+    // No round begins while it closes; what its close gives its queues is still done. Waited for no longer than the
+    // limit (part-lifetime.ts): the host's closing never hangs on one (0189).
+    o.life.closing();
+    const closed = closePart(o.session, (why) => this.port.log(`${id}: did not close cleanly (${why})`)).finally(() => {
+      // Closed: what it still has running refuses from now on (1000 K5), its listeners stopped.
+      o.life.end();
+      this.closing.delete(id);
+    });
     this.closing.set(id, closed);
     return closed;
   }

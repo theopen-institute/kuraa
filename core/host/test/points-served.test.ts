@@ -123,7 +123,11 @@ describe('components in an older major, on the host (0434 §4)', () => {
 
   it('are given the core’s service in the old shape, over the new; the newest asked, the newest itself', () => {
     expect(ctxOf.oldie!.service<Example1>('test.example')!.greet('Ada')).toBe('Hello, Ada');
-    expect(ctxOf.fresh!.service<Example2>('test.example')).toBe(SERVICE);
+    // The newest's, untranslated: as the part is given it, a view of the core's own (1000 K5), answering as it does.
+    const fresh = ctxOf.fresh!.service<Example2>('test.example')!;
+    expect(fresh).not.toBe(SERVICE);
+    expect(Object.keys(fresh)).toEqual(['hello']);
+    expect(fresh.hello({ name: 'Ada' })).toBe('Hello, Ada');
   });
 
   it('give the core contributions read in the newest contract, an old one wrapped with its defaults', () => {

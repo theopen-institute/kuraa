@@ -12,7 +12,7 @@
 //                and an id where one written from it has none (`setHeader`)
 //   it moves     a project's document of a kind into its kind's folder (`rename`, 0599)
 import { routeError } from '@kuraa-writer/feature-kit';
-import { COMMIT_LINE, contribute, defineHost, route, WORKSPACE_INDEX_SERVICE, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { COMMIT_LINE, contribute, defineHost, route, WORKSPACE_INDEX_SERVICE, type FileChange, type Json, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { foldMap, linksPointed, pathRetitled } from './codes.js';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
@@ -116,21 +116,80 @@ async function readAll(ctx: WorkspaceContext, folder: string): Promise<Read[]> {
   return out;
 }
 
-/** What each commit changed, kept (a commit never changes): those not read yet read, then what each of them changed. */
+/**
+ * What each commit changed is kept on this device between starts (0991), as the project's words are (`wordlog.ts`): by
+ * the commit's id, which never changes. `CHANGES` is raised when what is kept of a commit would be read otherwise, and
+ * what was kept before is then read anew.
+ */
+const CHANGES = 1;
+const CHANGES_KEPT = 'changes';
+/** How long after a reading what it read is written (more commits read meanwhile written with it). */
+export const CHANGES_SAVE_MS = { ms: 2000 };
+
+/** What was kept of the commits' changes, where it is of this version: each commit's id and what it changed. */
+function keptChanges(saved: unknown): Map<string, FileChange[]> {
+  const out = new Map<string, FileChange[]>();
+  const v = saved as { version?: unknown; commits?: unknown } | null;
+  if (!v || v.version !== CHANGES || !v.commits || typeof v.commits !== 'object') return out;
+  const path = (p: unknown) => p === null || typeof p === 'string';
+  for (const [id, cs] of Object.entries(v.commits as Record<string, unknown>)) {
+    if (!/^[0-9a-f]{40}$/.test(id) || !Array.isArray(cs)) continue;
+    const ok = cs.every((c: { from?: unknown; to?: unknown; copiedFrom?: unknown } | null) => !!c && typeof c === 'object' && path(c.from) && path(c.to) && (c.copiedFrom === undefined || typeof c.copiedFrom === 'string'));
+    if (ok) out.set(id, cs as FileChange[]);
+  }
+  return out;
+}
+
+/**
+ * What each commit changed, kept (a commit never changes): those not read yet read, then what each of them changed.
+ * Kept on this device too (0991), so a start reads only the commits made since the last; asked with the whole history
+ * (`whole`), what is kept of commits no longer in it is let go of.
+ */
 export function commitChanges(ctx: WorkspaceContext) {
   const changed = new Map<string, FileChange[]>();
   const reading = ctx.serial();
-  const of = async (ids: readonly string[]): Promise<(id: string) => FileChange[]> => {
+  let dirty = false;
+  let saving: ReturnType<typeof setTimeout> | undefined;
+  const write = () => {
+    dirty = false;
+    void ctx.kept(CHANGES_KEPT).setJson({ version: CHANGES, commits: Object.fromEntries(changed) } as unknown as Json).catch(() => undefined);
+  };
+  const save = () => {
+    if (!dirty || saving !== undefined) return;
+    saving = setTimeout(() => {
+      saving = undefined;
+      write();
+    }, CHANGES_SAVE_MS.ms);
+  };
+  const loaded = reading(async () => {
+    const saved = await ctx.kept(CHANGES_KEPT).json().catch(() => null);
+    for (const [id, cs] of keptChanges(saved)) if (!changed.has(id)) changed.set(id, cs);
+  }).catch(() => undefined);
+  const of = async (ids: readonly string[], o: { whole?: boolean } = {}): Promise<(id: string) => FileChange[]> => {
+    await loaded;
     await reading(async () => {
       const todo = ids.filter((id) => !changed.has(id));
-      if (!todo.length) return;
-      const asked = await ctx.history.changes(todo);
-      for (const id of todo) changed.set(id, asked[id] ?? []);
+      if (todo.length) {
+        const asked = await ctx.history.changes(todo);
+        for (const id of todo) changed.set(id, asked[id] ?? []);
+        dirty = true;
+      }
+      if (o.whole) {
+        const there = new Set(ids);
+        for (const id of changed.keys()) if (!there.has(id) && changed.delete(id)) dirty = true;
+      }
+      save();
     });
     return (id) => changed.get(id) ?? [];
   };
   /** Whether what each of some commits changed is read already. */
   of.known = (ids: readonly string[]) => ids.every((id) => changed.has(id));
+  /** What was read since it was last written, written now (the workspace closing). */
+  of.close = () => {
+    clearTimeout(saving);
+    saving = undefined;
+    if (dirty) write();
+  };
   return of;
 }
 
@@ -151,7 +210,7 @@ export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx
     if (!log) return new Map();
     const ids = log.map((c) => c.id);
     const wait = o.waitMs === undefined || changesOf.known(ids) ? Infinity : o.waitMs;
-    const none = changesOf(ids).catch(() => null);
+    const none = changesOf(ids, { whole: true }).catch(() => null);
     const got = wait === Infinity ? await none : wait <= 0 ? 'late' : await Promise.race([none, new Promise<'late'>((r) => setTimeout(() => r('late'), wait))]);
     if (got === 'late') {
       if (!reading) reading = none.then((w) => w && o.late?.()).finally(() => (reading = null));
@@ -559,6 +618,7 @@ export const khaaniFeature = defineHost({
         if (warming) clearTimeout(warming);
         stops.forEach((s) => s());
         arranging.close();
+        changesOf.close();
       },
     };
   },

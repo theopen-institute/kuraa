@@ -1,14 +1,18 @@
 ---
-status: proposed
+status: decided
 area: process
 ---
 # 1000 · What the review of 21 December found
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1001](1001-a-server-takes-components.md).
+<!-- /made -->
+
 > Follows [0831](0831-what-the-core-audit-of-15-december-found.md), the core audit of 15 December, whose items are all
 > done, and the security audit of 20 December (0966–0976).
 
-**Status: proposed** (the findings are as read; the plan is the owner's to take or change, and its questions are under
-`## Not decided`). The owner asked (2026-12-21): *"Do a review of the core architecture and component kit interfaces.
+**Status: decided** (nothing built yet; the owner took the plan and settled its four questions, 2026-12-21: `## Not
+decided`). The owner asked (2026-12-21): *"Do a review of the core architecture and component kit interfaces.
 Look at code, not just past reviews or decisions. Is everything coherently designed and bug free? Should anything in
 core move to a component?"* Then, of the answer: *"Propose a work plan to address everything you've found"*, and *"write
 the record"*.
@@ -285,7 +289,10 @@ workspace and the machine), backups' syncing, publications, imports across works
 transports, gossip, meeting, letting go, accounts and the sign-in pages, the layout, file operations and their undo,
 the keys' dispatch. Not worth it now: outside links as a component; the notes kind of workspace; the shortcuts sheet;
 espeak's runner in the Bare host; recent files, the browser's trail, the version's notices; pairing words (when a
-second way to hand a line over is wanted); a server's push relay and reports inbox (see `## Not decided` 3).
+second way to hand a line over is wanted).
+
+**A server's own:** its push relay and reports inbox become components, and a server takes them:
+[1001](1001-a-server-takes-components.md).
 
 ## 5. Structure
 
@@ -322,9 +329,10 @@ Each item a branch of its own with the test that shows it, merged one at a time,
 
 1. **§1a and §1b**, A1 and A2 first (A1 by its test; A2 before the carries due at 0.36 are dropped).
 2. **§2**, beside the first, as it touches other files: K1, K2, K4 first.
-3. **§3**, after `## Not decided` 1; R1 and R6 first.
+3. **§3**; R1 and R6 first.
 4. **§4**, M1, M2 and M3 before the kits' first publish; M6 with them.
 5. **§5** as time allows, S1 and S3 first.
+6. **[1001](1001-a-server-takes-components.md)** beside §4, after K5's one pair to open and close a part.
 
 ## Not decided
 
@@ -332,17 +340,23 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   contributions to the core's points run whatever the person chose (R7; 0592 decided against on cost alone, Kuraa's own
   being cheap, and did not weigh a component from elsewhere writing while off, nor the template's README telling
   authors "nothing of it runs"). Kept by the host wherever it serves one person, or left and the README mended.
+  *Settled (owner, 2026-12-21): kept by the host, wherever it serves one person; R7 builds it.*
 - Whether the lowest protocol stays the protocol. `MIN_PROTOCOL` is `PROTOCOL` (33, `peers/link.ts:153,178`), so
   nothing older syncs and any raise cuts off every device not yet updated, against the stated rule of syncing with the
   release before. It bears on A1: an old device says "cut" where a new one would wait, and two versions that judge one
   history apart must not sync, which is a raise. A6's number and A11's id are added fields and need none, where the
-  wire passes over a field it does not know (not looked at).
+  wire passes over a field it does not know (not looked at). *Settled (owner, 2026-12-21): kept as it is, for now; the
+  written rule and the code that nothing reaches (S7) brought to say so, and what raises the protocol gathered into
+  one release.*
 - Whether a server takes contributions: a point for its web routes (a fixed table, `server/src/web.ts:627`) and one
   for its requests (`Paired.answerAs`). Without them nothing of a server's can be a component, Kuraa's or another's.
+  *Settled by [1001](1001-a-server-takes-components.md): it does, the reports inbox and the wake relay the first two.*
 - Whether a component's own point may take a new major. A kit's older majors are served through translations; a
   component's point has one version (`features.ts:294-299`), so with components released on their own (0944) a new
   major turns every component naming the old one off. A new point each time, said in the wiki, or `provides` naming
-  the majors still read.
+  the majors still read. *Settled (owner, 2026-12-21): a component's point never takes a new major; what breaks it is a
+  new point, the old one served while its owner cares to. Said in the wiki, and refused by `kuraa-component check` and
+  `pnpm compat` (with K10).*
 
 ## Later
 

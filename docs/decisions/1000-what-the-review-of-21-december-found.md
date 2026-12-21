@@ -353,7 +353,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 
 - **M6. Document ids.** The convention is the kernel's, the giving Links' (`components/links/src/index.ts:365`), and
   the core's import across workspaces throws "Turn Links on" (`imports.ts:122-123`); four more components make ids on
-  their own. Given by the core, as a folder's order came to be.
+  their own. Given by the core, as a folder's order came to be. *Done (r1221-document-ids).*
 
 **Stays, having been looked at:** the run and render broker (it names no language or tool, and stands between a
 workspace and the machine), backups' syncing, publications, imports across workspaces, images, themes and fonts

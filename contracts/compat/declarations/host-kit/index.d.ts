@@ -1101,6 +1101,7 @@ interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteSaid {
  * A server route (1001 §3): what it gives back is checked against its definition's reply and sent; throw
  * `routeError(code, message)` to fail, as a feature's route does.
  * @since server.web 1.0
+ * @may server.web
  */
 declare function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D>;
 /**
@@ -1160,6 +1161,7 @@ interface ServerRequest<B = unknown, R = unknown> {
 /**
  * A request a server's component answers (1001 §3), its types from its schemas.
  * @since server.requests 1.0
+ * @may server.requests
  */
 declare function serverRequest<B = unknown, R = unknown>(request: ServerRequest<B, R>): ServerRequest;
 

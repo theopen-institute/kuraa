@@ -4,7 +4,7 @@
 // device's none, a person's nothing a workspace shares), said as a component is loaded; a manifest saying none read as a
 // person's (0592); how they stand with no workspace open, for the page to run them there too; and a
 // device's switched on this device, kept by its hub, which its notices follow; and a person's off for you kept off by a
-// host serving you alone (1000 R7).
+// host serving you alone (1000 R7). A server's (1001) loaded by no host, so listed to no page.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -146,6 +146,17 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     const yours = defineHost({ id: 'yours', person: () => ({}) });
     const scoped = HostFeatures.scoped([cards, yours], [manifestOf('cards', { scope: 'person', onByDefault: true }), manifestOf('yours', { scope: 'person', onByDefault: true }), pageOnly('find', { scope: 'person', onByDefault: true })], log);
     expect(scoped.map((s) => [s.id, s.on])).toEqual([['cards', false], ['yours', true], ['find', true]]);
+  });
+
+  it('is never a server’s (1001): a host given one, as the app’s own is given Kuraa’s, loads and lists none', () => {
+    const relay = defineHost({ id: 'relay', server: () => ({}) });
+    const manifest = { id: 'relay', host: './host.js', scope: 'server', brings: { features: ['relay'] }, requires: { 'kuraa.server': '1.0' }, onByDefault: true };
+    const known = new HostFeatures({ log } as never, [relay], [manifest, pageOnly('theme', { scope: 'person' })]);
+    expect(known.onForHost('relay')).toBe(false);
+    expect(known.onForHost('theme')).toBe(true);
+    expect(HostFeatures.scoped([relay], [manifest], log)).toEqual([]);
+    // Its part for a server still checked as it is given: a server's with a part for a workspace refused.
+    expect(() => new HostFeatures({ log } as never, [defineHost({ id: 'relay', server: () => ({}), workspace: () => ({}) })], [manifest])).toThrow(/a server's feature \("scope": "server"\) runs in the server's own process alone/);
   });
 });
 

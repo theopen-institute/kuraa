@@ -24,7 +24,7 @@ import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
-import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
+import { nodeFeatures, nodeManifests, serverFeatures as ownServerFeatures, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { carryServer, isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
@@ -252,7 +252,7 @@ export function serverKey(data = defaultServerData()): Promise<SecretPair> {
  */
 export function serverComponentsOf(given?: ServerComponents, log?: (m: string) => void): ServerFeature[] {
   return serverFeatures({
-    features: [...standardFeatures, ...nodeFeatures, ...(given?.features ?? [])],
+    features: [...ownServerFeatures, ...(given?.features ?? [])],
     manifests: [...standardManifests, ...nodeManifests, ...(given?.manifests ?? [])],
   }, log);
 }
@@ -327,9 +327,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   const updatesItself = o.updates === 'on';
   if (updatesItself) await setUpdatesItself(true);
   // Its own components (1001): those whose manifest says "scope": "server", Kuraa's own and those given, their parts made
-  // below where its settings turn them on; given to no workspace's host, as they have no part there.
+  // below where its settings turn them on; given to no workspace's host, as they have no part there (Kuraa's own are a
+  // group apart, serverFeatures, and a host loads none).
   const forServer = serverComponentsOf(o.components, o.log);
-  const serverIds = new Set(forServer.map((s) => s.feature.id));
   let hub: RunningHub;
   try {
     hub = await startHub({
@@ -360,7 +360,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,
       formatServices: standardFormatServices,
-      features: [...standardFeatures, ...nodeFeatures].filter((f) => !serverIds.has(f.id)),
+      features: [...standardFeatures, ...nodeFeatures],
       manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests],
       languages: standardLanguages,
       run: {

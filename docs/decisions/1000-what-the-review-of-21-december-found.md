@@ -93,9 +93,12 @@ copy.
 - **A9. On a phone, a personal backup of a workspace with spaces is said to fail at every sync.** `backups.ts:546-549`
   pushes `refs/spaces/*` too; under Bare `repositoryLibgit.ts:1869-1876` answers for `refs/heads/` alone, the rest
   written `[rejected]`, read as "the backup moved": three rounds, then failure, after every save. Untried on a device.
+  *Done (r1221-git-bare): a ref no remote-tracking ref follows taken where the push came back without an error.*
 - **A10. Under Bare a fetch that timed out goes on, and what it brings is never checked.** `repositoryLibgit.ts:
   1942-1947` stops waiting with nothing to stop it by; `fetch()` then finds no ref moved and removes its note; the
   refs it sets later are the next fetch's "before". *Plausible*: es-git's own fetch is not in the repository.
+  *Done (r1221-git-bare): it cannot be stopped once begun (under Node neither: napi-rs cancels only work not yet
+  started), so the note is kept and the check made once the call ends; no other fetch from that remote meanwhile.*
 - **A11. Work asked of another device is asked of the next at every reconnection, the first still running it.** The
   guard at `peers/peers.ts:317` cannot hold, as `node.ts:948-950` closes and removes the old link before the new is
   made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
@@ -121,7 +124,8 @@ copy.
   by `writeTree` (`peers/objectCheck.ts:47`). `repositoryHome.ts:194-208`: a moment with neither `.git` nor pointer.
   *Done in part (r1221-host-rooms): the contributors, `ensureRecord` and a merge's mode. Done in part (r1221-peers-lows):
   transfer's thin-pack retry (and a stream asked of a closed link), bringing's and sealedRefs' newest link, downloads'
-  fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.*
+  fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.* *Done (r1221-git-bare): the tree's
+  names carried as bytes (two that read the same were one entry, the rest lost), and the history's way out resumable.*
 
 ### 1b. Servers, hubs and the shells
 

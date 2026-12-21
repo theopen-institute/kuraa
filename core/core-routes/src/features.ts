@@ -6,10 +6,15 @@ import type { FeatureSettings, FeatureStatus, SlotChoices } from '@kuraa-writer/
 import { coreRoute, wire } from './route.js';
 import type { Asker } from './files.js';
 
-/** A component's client half the host serves (0196, step 6): its id, where its module is, and the points it asks for. */
+/**
+ * A component's client half the host serves (0196, step 6): its id, where its module is, the points it asks for, and the
+ * features its manifest brings (1000 K3), the only ids its page parts may be.
+ */
 export interface ComponentClientInfo {
   id: string;
   url: string;
+  /** Its manifest's `brings.features`: a page part its module gives under another id is not used. None said (a host before 1000 K3): its id alone. */
+  features?: string[];
   requires?: { [point: string]: string };
   uses?: { [point: string]: string };
 }

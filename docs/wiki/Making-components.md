@@ -17,7 +17,8 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
-  `@kuraa-writer/page-kit`. It is started when the feature is on, and closed when it is turned off or the
+  `@kuraa-writer/page-kit`, its `id` one its manifest's `brings` › `features` names (a page part under another is not
+  used, and the console says so). It is started when the feature is on, and closed when it is turned off or the
   workspace closes.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from

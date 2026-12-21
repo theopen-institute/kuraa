@@ -871,13 +871,21 @@ decision's §7). It refuses, saying the kit, the declaration and how it no longe
 - **a point no longer served**, at its newest version or an older major it served: a component naming it would be
   refused;
 - **what the host gives that an old component no longer fits**: a context, a service or an event whose new type is not
-  assignable to the old (a member gone, a parameter now required, a result narrowed the wrong way). The default for a
-  kit's types, or `@given`;
+  assignable to the old (a member gone, a parameter now required or narrowed, a result narrowed the wrong way). The
+  default for a kit's types, or `@given`. A method's parameters are held as a function's are, though TypeScript lets a
+  method's through either way: `notify(text, kind?: 'info' | 'warn')` narrowed to `'info'` is a break;
 - **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
   language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
   exported `ContributionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
   provider must give is optional, or it is a major;
-- **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
+- **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits;
+- **a manifest the last release took that may be refused now**: a name `may` took gone, a field gone or newly required,
+  its values, pattern or bounds narrowed (the authors' JSON Schema of the manifest, kept beside the declarations, the old
+  against the new), told and refused as feature-kit's.
+
+And, published or not, **a member marked newer than its point**: a `@since <point> <major>.<minor>` above the version its
+kit's table (`POINTS`) says, which `check` would ask a component to name where no Kuraa serves it. Raise the point's
+minor with the member.
 
 A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
 its translation. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's

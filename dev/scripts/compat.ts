@@ -40,6 +40,10 @@
 // editor's, its contract's `POINTS`). The kernel is not among them: it is published in none of them but built into each
 // (its types into each one's declarations, compared there), and a component built carries its own copy.
 //
+// And the manifest a component's author writes (1000 K10): its JSON Schema, the authors' (`pnpm schemas`), kept beside
+// the declarations, still takes every manifest the last release's took (manifestNarrowed): no name `may` took gone, no
+// field gone, required or narrowed; a break told or refused as feature-kit's, what every component is written against.
+//
 // The comparison is TypeScript's: both sets of declarations side by side in a generated file, one assignment for each
 // type and direction (`function given(n: New.PageContext): Old.PageContext { return n; }`), read by tsc; its errors say
 // the type and the member. Each method is compared as a property of its function's type (`notify: (text: string) => void`), so that its
@@ -73,6 +77,14 @@ function declarationsFolder(rev: string, git: (...args: string[]) => string): st
   }
   return null;
 }
+/**
+ * The authors' manifest's JSON Schema (made from the host's by `pnpm schemas`), kept beside the declarations as
+ * `manifest.schema.json`, so that a manifest a release took is still taken (1000 K10).
+ */
+const MANIFEST_SCHEMA = 'dev/tools/component-test/schemas/component-manifest.schema.json';
+const MANIFEST_KEPT = 'manifest.schema.json';
+/** The kit whose being published says whether a manifest's break is refused: what every component is written against. */
+const MANIFEST_KIT = 'feature-kit';
 /** The kits with points (0434 §1), and feature-kit: their points read from their entries' `POINTS` and `SERVED`. */
 export const POINT_KITS = ['feature-kit', 'host-kit', 'page-kit', 'theme-kit', 'language-kit', 'platform-kit', 'prosemirror-kit', 'format-kit', 'run-kit'] as const;
 /**
@@ -168,6 +180,7 @@ export async function writeDeclarations(dir: string): Promise<void> {
   const record: KitsRecord = {};
   for (const kit of KITS) record[kit] = await pointsOf(kit);
   writeFileSync(join(dir, 'kits.json'), `${JSON.stringify(record, null, 2)}\n`);
+  cpSync(join(ROOT, MANIFEST_SCHEMA), join(dir, MANIFEST_KEPT));
 }
 
 /**
@@ -217,6 +230,15 @@ export function declarationsAt(rev: string, dir: string, git: (...args: string[]
     const to = join(dir, relative(folder, name));
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, git('show', `${rev}:${name}`));
+  }
+  // TRANSITION(1000, until 0.38): a release from before the manifest's schema was kept beside the declarations, its
+  // schema where `pnpm schemas` wrote it.
+  if (!existsSync(join(dir, MANIFEST_KEPT))) {
+    try {
+      writeFileSync(join(dir, MANIFEST_KEPT), git('show', `${rev}:${MANIFEST_SCHEMA}`));
+    } catch {
+      // None then.
+    }
   }
   return true;
 }
@@ -462,6 +484,8 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
   };
   // Each `@since` no newer than its point's table, published or not.
   out.refused.push(...sinceAhead(newDir, newKits));
+  // A manifest a release took, still taken: the names `may` takes, then the rest of its schema.
+  for (const b of manifestNarrowed(oldDir, newDir)) add(b);
   // Every point offered, newest or older, still served: a component naming it still runs.
   for (const [kit, record] of Object.entries(oldKits)) {
     for (const [point, version] of [...Object.entries(record.points), ...Object.entries(record.served).flatMap(([p, vs]) => vs.map((v): [string, string] => [p, v]))]) {
@@ -551,6 +575,130 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
     }
   } finally {
     rmSync(work, { recursive: true, force: true });
+  }
+  return out;
+}
+
+/** A JSON Schema, as the authors' manifest's is written (draft 2020-12). */
+type JsonSchema = boolean | { [keyword: string]: unknown };
+
+/** What a JSON Schema's keyword says of no value: words for people and editors. */
+const SCHEMA_WORDS = new Set(['$schema', '$id', '$comment', '$defs', 'definitions', 'title', 'description', 'examples', 'default', 'deprecated', 'readOnly', 'writeOnly']);
+/** The keywords narrowedFrom reads; another one, changed, is said to be compared by hand. */
+const SCHEMA_READ = new Set(['$ref', 'type', 'enum', 'const', 'pattern', 'format', 'minLength', 'maxLength', 'minItems', 'maxItems', 'minProperties', 'maxProperties', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'multipleOf', 'uniqueItems', 'required', 'properties', 'additionalProperties', 'propertyNames', 'items', 'anyOf', 'oneOf', 'allOf', 'not']);
+
+/**
+ * Where a JSON Schema now (`now`) takes less than it did (`was`): a value the old one took that the new may refuse,
+ * each by where in the schema (a JSON pointer) and why, in words; none where every value the old took the new takes
+ * too. Read as the keywords the authors' manifest's schema is made of (zod's: types, enums, patterns, bounds, objects'
+ * properties, required and additional, arrays' items, anyOf and not), each compared alone and on the safe side: a
+ * pattern changed is said (two patterns cannot be compared), and a keyword it does not read, changed, is said too.
+ */
+export function narrowedFrom(was: JsonSchema, now: JsonSchema): { at: string; why: string }[] {
+  const out: { at: string; why: string }[] = [];
+  const said = (v: unknown) => JSON.stringify(v);
+  const deref = (root: JsonSchema, s: unknown): JsonSchema => {
+    for (let i = 0; i < 20 && s && typeof s === 'object' && typeof (s as { $ref?: unknown }).$ref === 'string'; i++) {
+      const ref = (s as { $ref: string }).$ref;
+      s = ref.startsWith('#/') ? ref.slice(2).split('/').reduce<unknown>((x, k) => (x && typeof x === 'object' ? (x as Record<string, unknown>)[k.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined), root) : true;
+    }
+    return s === undefined ? true : (s as JsonSchema);
+  };
+  const walk = (o0: unknown, n0: unknown, at: string, into: { at: string; why: string }[], depth: number): void => {
+    const n = deref(now, n0);
+    const o = deref(was, o0);
+    const say = (why: string): void => {
+      into.push({ at: at || '/', why });
+    };
+    if (depth > 60 || n === true || o === false) return;
+    if (n === false) return say('nothing is taken there now');
+    const os: Record<string, unknown> = o === true ? {} : o;
+    const ns = n;
+    // Where any value was taken, one line for all the new one asks (a field new to a schema that let any be).
+    const constrains = (x: Record<string, unknown>) => Object.keys(x).some((k) => !SCHEMA_WORDS.has(k));
+    if (!constrains(os) && constrains(ns)) return say('any value was taken there, and only what its schema says is now (a field new to it, where the old let any be)');
+    // Its types.
+    const types = (s: Record<string, unknown>) => (s.type === undefined ? null : new Set<string>(([] as string[]).concat(s.type as string | string[])));
+    const ot = types(os);
+    const nt = types(ns);
+    const values = (s: Record<string, unknown>) => (s.const !== undefined ? [s.const] : Array.isArray(s.enum) ? (s.enum as unknown[]) : null);
+    const ov = values(os);
+    const nv = values(ns);
+    if (nt) {
+      if (!ot && !ov) say(`only ${[...nt].join(' or ')} taken now, where any value was`);
+      for (const t of ot ?? []) if (!nt.has(t) && !(t === 'integer' && nt.has('number'))) say(`a ${t} is no longer taken`);
+    }
+    // Its values.
+    if (nv) {
+      if (!ov) say(`only ${nv.map(said).join(', ')} taken now`);
+      else {
+        const gone = ov.filter((v) => !nv.some((w) => said(w) === said(v)));
+        if (gone.length) say(`${gone.map(said).join(', ')} no longer taken`);
+      }
+    }
+    for (const k of ['pattern', 'format']) {
+      if (ns[k] !== undefined && ns[k] !== os[k]) say(os[k] === undefined ? `a ${k} asked now (${said(ns[k])})` : `its ${k} changed, from ${said(os[k])} to ${said(ns[k])}: compare them by hand`);
+    }
+    for (const k of ['minLength', 'minItems', 'minProperties', 'minimum', 'exclusiveMinimum']) {
+      if (typeof ns[k] === 'number' && !(typeof os[k] === 'number' && os[k] >= ns[k])) say(`its ${k} raised to ${ns[k]}${typeof os[k] === 'number' ? ` from ${os[k]}` : ''}`);
+    }
+    for (const k of ['maxLength', 'maxItems', 'maxProperties', 'maximum', 'exclusiveMaximum']) {
+      if (typeof ns[k] === 'number' && !(typeof os[k] === 'number' && os[k] <= ns[k])) say(`its ${k} lowered to ${ns[k]}${typeof os[k] === 'number' ? ` from ${os[k]}` : ''}`);
+    }
+    if (ns.multipleOf !== undefined && ns.multipleOf !== os.multipleOf) say(`its multipleOf is ${said(ns.multipleOf)} now`);
+    if (ns.uniqueItems === true && os.uniqueItems !== true) say('its items must differ now');
+    // An object's properties.
+    const required = new Set((os.required as string[] | undefined) ?? []);
+    for (const r of (ns.required as string[] | undefined) ?? []) if (!required.has(r)) say(`"${r}" is required now`);
+    const op = (os.properties ?? {}) as Record<string, unknown>;
+    const np = (ns.properties ?? {}) as Record<string, unknown>;
+    const oAdd = os.additionalProperties ?? true;
+    const nAdd = ns.additionalProperties ?? true;
+    for (const [k, s] of Object.entries(np)) walk(k in op ? op[k] : oAdd, s, `${at}/properties/${k}`, into, depth + 1);
+    for (const [k, s] of Object.entries(op)) if (!(k in np)) walk(s, nAdd, `${at}/properties/${k}`, into, depth + 1);
+    if (ns.additionalProperties !== undefined) walk(oAdd, nAdd, `${at}/additionalProperties`, into, depth + 1);
+    // A property's name is a string whatever its schema says.
+    if (ns.propertyNames !== undefined) walk(os.propertyNames ?? { type: 'string' }, ns.propertyNames, `${at}/propertyNames`, into, depth + 1);
+    if (ns.items !== undefined) walk(os.items ?? true, ns.items, `${at}/items`, into, depth + 1);
+    // Its ways of being taken: each of the old's taken by one of the new's.
+    for (const k of ['anyOf', 'oneOf'] as const) {
+      const branches = ns[k];
+      if (!Array.isArray(branches)) continue;
+      const olds = Array.isArray(os[k]) ? (os[k] as unknown[]) : [Object.fromEntries(Object.entries(os).filter(([key]) => key !== 'anyOf' && key !== 'oneOf'))];
+      olds.forEach((ob, i) => {
+        if (!branches.some((nb) => { const found: { at: string; why: string }[] = []; walk(ob, nb, '', found, depth + 1); return !found.length; })) say(`its ${k}'s ${Array.isArray(os[k]) ? `way ${i + 1} (${said(ob)})` : 'old value'} is no longer taken by any of the new's`);
+      });
+    }
+    if (Array.isArray(ns.allOf)) (ns.allOf as unknown[]).forEach((s, i) => walk(os, s, `${at}/allOf/${i}`, into, depth + 1));
+    // What it refuses: each of the new's refusals one the old made too.
+    if (ns.not !== undefined && said(ns.not) !== said(os.not)) {
+      const refusals = (s: unknown) => (s && typeof s === 'object' && Array.isArray((s as { anyOf?: unknown }).anyOf) ? ((s as { anyOf: unknown[] }).anyOf) : s === undefined ? [] : [s]);
+      const before = refusals(os.not).map(said);
+      for (const r of refusals(ns.not)) if (!before.includes(said(r))) say(`it refuses ${said(r)} now`);
+    }
+    for (const k of Object.keys(ns)) if (!SCHEMA_WORDS.has(k) && !SCHEMA_READ.has(k) && said(ns[k]) !== said(os[k])) say(`its "${k}" changed, which this check does not read: compare it by hand`);
+  };
+  walk(was, now, '', out, 0);
+  return out;
+}
+
+/**
+ * Where the manifest's schema in `newDir` refuses what the one in `oldDir` took (1000 K10): each name `may` took and
+ * takes no more, then the rest of its schema (narrowedFrom); none where either has no schema kept.
+ */
+export function manifestNarrowed(oldDir: string, newDir: string): Break[] {
+  const [was, now] = [oldDir, newDir].map((d) => (existsSync(join(d, MANIFEST_KEPT)) ? (JSON.parse(readFileSync(join(d, MANIFEST_KEPT), 'utf8')) as JsonSchema) : null));
+  if (!was || !now) return [];
+  const mayOf = (s: JsonSchema) => {
+    const items = typeof s === 'object' ? ((s.properties as { may?: { items?: { enum?: unknown[] } } } | undefined)?.may?.items) : undefined;
+    return Array.isArray(items?.enum) ? (items.enum.filter((e) => typeof e === 'string') as string[]) : null;
+  };
+  const [mayWas, mayNow] = [mayOf(was), mayOf(now)];
+  const gone = mayWas && mayNow ? mayWas.filter((m) => !mayNow.includes(m)) : [];
+  const out: Break[] = gone.map((m) => ({ kit: MANIFEST_KIT, what: `manifest: may "${m}"`, why: `a manifest whose "may" says "${m}" would be refused: a name "may" took stays (what it allowed may be allowed by a newer name too)` }));
+  for (const n of narrowedFrom(was, now)) {
+    if (gone.length && n.at === '/properties/may/items') continue;
+    out.push({ kit: MANIFEST_KIT, what: `manifest: ${n.at}`, why: `a manifest the last release took may be refused: ${n.why}` });
   }
   return out;
 }

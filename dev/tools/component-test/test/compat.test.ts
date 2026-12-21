@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { compare as compareWith, DECLARATIONS, differences, packagesNow, ROOT, writeDeclarations, type KitPackages, type KitsRecord } from '../../../scripts/compat.js';
+import { compare as compareWith, DECLARATIONS, differences, narrowedFrom, packagesNow, ROOT, writeDeclarations, type KitPackages, type KitsRecord } from '../../../scripts/compat.js';
 
 let dir: string;
 beforeAll(() => {
@@ -172,6 +172,80 @@ describe('a `@since` held to its point’s table (1000 K10)', () => {
 });
 
 const old = () => snapshot('old');
+
+describe('the manifest a component’s author writes (1000 K10)', () => {
+  const old = () => snapshot('old');
+  /** A small manifest's schema, as zod makes the host's. */
+  const SCHEMA = {
+    type: 'object',
+    properties: {
+      id: { type: 'string', pattern: '^[a-z]+$' },
+      label: { type: 'string', maxLength: 60, description: 'What people call it.' },
+      scope: { type: 'string', enum: ['workspace', 'person'] },
+      may: { type: 'array', items: { type: 'string', enum: ['notify', 'network'] } },
+      brings: { type: 'object', properties: { features: { type: 'array', minItems: 1, items: { type: 'string' } } }, additionalProperties: false },
+    },
+    required: ['id'],
+    additionalProperties: false,
+    anyOf: [{ required: ['host'] }, { required: ['page'] }],
+  };
+  type Schema = typeof SCHEMA & { [k: string]: unknown };
+  const changed = (change: (s: Schema) => void) => {
+    const copy = structuredClone(SCHEMA) as Schema;
+    change(copy);
+    return copy;
+  };
+  const why = (change: (s: Schema) => void) => narrowedFrom(SCHEMA, changed(change)).map((n) => `${n.at}: ${n.why}`);
+
+  it('says where a manifest the old schema took may be refused now', () => {
+    expect(why((s) => delete (s.properties as { label?: unknown }).label)).toEqual(['/properties/label: nothing is taken there now']);
+    expect(why((s) => s.required.push('label'))).toEqual(['/: "label" is required now']);
+    expect(why((s) => (s.properties.scope.enum = ['workspace']))).toEqual(['/properties/scope: "person" no longer taken']);
+    expect(why((s) => (s.properties.label.maxLength = 40))).toEqual(['/properties/label: its maxLength lowered to 40 from 60']);
+    expect(why((s) => (s.properties.label.type = 'number'))).toEqual(['/properties/label: a string is no longer taken']);
+    expect(why((s) => (s.properties.id.pattern = '^[a-z]{1,9}$'))).toEqual([expect.stringMatching(/^\/properties\/id: its pattern changed, from "\^\[a-z\]\+\$" to .*compare them by hand$/)]);
+    expect(why((s) => (s.properties.brings.properties.features.minItems = 2))).toEqual(['/properties/brings/properties/features: its minItems raised to 2 from 1']);
+    expect(why((s) => (s.anyOf = [{ required: ['host'] }]))).toEqual([expect.stringMatching(/^\/: its anyOf's way 2 \(\{"required":\["page"\]\}\) is no longer taken/)]);
+    expect(why((s) => (s.not = { anyOf: [{ required: ['client'] }] }))).toEqual(['/: it refuses {"required":["client"]} now']);
+  });
+
+  it('says nothing where it takes as much or more', () => {
+    expect(narrowedFrom(SCHEMA, SCHEMA)).toEqual([]);
+    expect(why((s) => {
+      s.properties.scope.enum.push('device');
+      s.properties.label.maxLength = 80;
+      s.properties.label.description = 'Its name.';
+      (s.properties as { [k: string]: unknown }).category = { type: 'string' };
+      s.anyOf.push({ required: ['theme'] });
+      delete (s as { required?: unknown }).required;
+    })).toEqual([]);
+  });
+
+  /** Two snapshots of the small kit, each with a manifest's schema. */
+  const withSchema = (name: string, schema: object, kits = record()) => {
+    const at = snapshot(name, undefined, kits);
+    writeFileSync(join(at, 'manifest.schema.json'), JSON.stringify(schema));
+    return at;
+  };
+
+  it('refuses a name "may" took gone, and the rest of the schema narrowed, as feature-kit’s: told while it is unpublished', () => {
+    const was = withSchema('manifest-old', SCHEMA);
+    const now = withSchema('manifest-new', changed((s) => {
+      s.properties.may.items.enum = ['notify'];
+      s.required.push('label');
+    }));
+    expect(compare(was, now).refused).toEqual([
+      expect.objectContaining({ kit: 'feature-kit', what: 'manifest: may "network"', why: expect.stringContaining('a manifest whose "may" says "network" would be refused') }),
+      expect.objectContaining({ kit: 'feature-kit', what: 'manifest: /', why: expect.stringContaining('"label" is required now') }),
+    ]);
+    const unpublished = { ...record(), packages: { ...record().packages, 'feature-kit': { version: '7.0.0', private: true } } };
+    const { refused, told } = compare(withSchema('manifest-unpublished', SCHEMA, unpublished), now);
+    expect(refused).toEqual([]);
+    expect(told.map((b) => b.what)).toEqual(['manifest: may "network"', 'manifest: /']);
+    // None compared where a side keeps no schema (a release from before it was kept, and nothing at its old place).
+    expect(compare(old(), now).refused).toEqual([]);
+  });
+});
 
 describe('the committed declarations', () => {
   it('say each kit’s points as its table has them', () => {

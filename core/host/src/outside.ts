@@ -169,7 +169,7 @@ export class OutsideChanges {
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && leads(rec))) return;
       const to = await this.port.takenByCommit(rec.path);
-      if (to === undefined) return;
+      if (to === undefined) return this.deletedOutside(rec);
       this.host.log(`${rec.path} was ${to ? `renamed to ${to}` : 'deleted'} by a commit: its room is closed`);
       this.port.closeGone(rec, to);
       return;
@@ -184,6 +184,22 @@ export class OutsideChanges {
     if (blobId(text) === rec.lastHash) return;
     if (!leads(rec)) return this.commitOutside(turn, rec, text);
     await this.applyOutside(turn, rec, text);
+  }
+
+  /**
+   * A room's file deleted outside the app (the file browser, another program), its folder still there, and no commit
+   * took it (1000 A3): the room is closed as one whose file a commit deleted is (its people told it is gone), and the
+   * deletion handed to what commits changes made outside the app, as any file's is, which passes over a file a room
+   * holds. The pages told, as the watcher tells them of a file no room holds. A draft has no file yet; one this device
+   * leads holding what is in no commit was dealt with before (its edits kept, and its file written again).
+   */
+  private deletedOutside(rec: RoomRecord): void {
+    if (rec.draft) return;
+    if (leads(rec) && (rec.companions.size || rec.type.serialize(this.port.current(rec), rec.previous) !== rec.previous.text)) return;
+    this.host.log(`${rec.path} was deleted outside the app: its room is closed, and the deletion committed`);
+    this.port.closeGone(rec, null);
+    this.host.filesChanged([rec.path]);
+    this.port.commitSoon(rec.path);
   }
 
   /** Rooms whose file is looked at again once git is done writing the folder (checkOutside, afterGit). */

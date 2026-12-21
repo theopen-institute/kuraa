@@ -3,7 +3,7 @@
 // with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings; strings.ts puts
 // them together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
-import type { FeatureCategory } from '@kuraa-writer/feature-kit';
+import { pointOwner, type FeatureCategory } from '@kuraa-writer/feature-kit';
 import { either, list, lowered, quote } from './wording.js';
 
 export const settingsStrings = {
@@ -66,8 +66,9 @@ export const settingsStrings = {
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
      * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0828).
      */
-    haveRecoveryKey: 'I have my recovery key',
-    haveRecoveryKeyAbout: 'No other device at hand, but you saved your recovery key.',
+    /** Not one of the ways in (1002): a line of its own below them, for when every device is lost. */
+    lostEveryDevice: 'Lost every device?',
+    haveRecoveryKey: 'Use your recovery key…',
     recoverQuestion: 'Recover with your recovery key',
     recoverHow: 'Kuraa finds your servers with it and copies your workspaces back.',
     recoverAddressLabel: 'Where to look (optional)',
@@ -508,7 +509,7 @@ export const settingsStrings = {
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
     passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
       owner
-        ? `Made for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
+        ? `Made for version ${version} of ${owner}’s ${point.slice(pointOwner(point).length + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
         : `Adds to ${point}, which no component here has. Not used.`,
     featureSettingsFor: (workspace: string) => `For everyone in ${quote(workspace)}`,
     featureSettingsYou: 'For you, on this device',

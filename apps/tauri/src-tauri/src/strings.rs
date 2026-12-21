@@ -40,8 +40,9 @@ pub mod people {
     pub const SOMEONE_NEW: &str = "Someone New…";
     /// At once, for the window in front: nothing removed, so nothing asked (Settings › You's Sign out… asks).
     pub const SIGN_OUT: &str = "Sign Out";
-    /// Someone kept here with no name yet.
-    pub const SOMEONE: &str = "Someone";
+    /// Someone kept here with no name yet: made by Someone New…, and called so until they say their name (not plain
+    /// "Someone", which read as a person of that name).
+    pub const SOMEONE: &str = "Someone New";
     pub const SIGN_IN_FAILED: &str = "Could not sign them in";
     pub const SIGN_OUT_FAILED: &str = "Could not sign them out";
 }

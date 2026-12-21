@@ -24,6 +24,8 @@
 //       open: side-peek       a document clicked opened in a peek over the page, side-peek or center-peek
 //                             (0490), or in a new tab (tab) or a new pane beside (beside; 0541)
 //                             (unsaid: in place of the set, as a page)
+//       openAdded: true       a document added by Return opened at once, where a click opens it (1002; unsaid: the
+//                             field kept for the next, Return again to open it, 0902)
 //       filter:               only the documents every condition holds for
 //         - key: done
 //           op: unchecked
@@ -133,6 +135,8 @@ export interface ListView {
   hideFinished: boolean;
   /** Where a document clicked opens (0490, 0541): as a page, in place of the set; in a peek over it; a tab; a pane beside. */
   open: OpenAs;
+  /** A document added by Return opened at once, where `open` says (1002); else the field kept for the next (0388). */
+  openAdded?: boolean;
   filters: Filter[];
   sort: Sort | null;
 }
@@ -227,6 +231,7 @@ function readList(v: unknown): ListView {
     titleAt: titleAtOf(o.titleAt),
     hideFinished: o.hideFinished === true,
     open: OPEN_AS.includes(o.open as OpenAs) ? (o.open as OpenAs) : 'page',
+    ...(o.openAdded === true ? { openAdded: true } : {}),
     filters: Array.isArray(o.filter) ? o.filter.map(readFilter).filter((f): f is Filter => !!f) : [],
     sort: sortKey ? { key: sortKey, descending: s.order === 'descending' } : null,
   };
@@ -273,6 +278,7 @@ function listBody(l: ListView): Record<string, unknown> {
   if (l.titleAt > 0) body.titleAt = l.titleAt;
   if (l.hideFinished) body.hideFinished = true;
   if (l.open !== 'page') body.open = l.open;
+  if (l.openAdded) body.openAdded = true;
   if (l.filters.length) body.filter = l.filters.map((f) => (f.value === null || f.value === '' ? { key: f.key, op: f.op } : { key: f.key, op: f.op, value: f.value }));
   if (l.sort) body.sort = { key: l.sort.key, order: l.sort.descending ? 'descending' : 'ascending' };
   return body;
@@ -301,7 +307,7 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
     const items = isSeq(views) ? (views.toJSON() as unknown[]) : [];
     const at = items.findIndex((x) => obj(x).type === 'list' || obj(x).type === undefined);
     // What the list says besides ours (a name, say) stays in it.
-    const known = ['type', 'body', 'titleAt', 'hideFinished', 'open', 'filter', 'sort'];
+    const known = ['type', 'body', 'titleAt', 'hideFinished', 'open', 'openAdded', 'filter', 'sort'];
     const kept = at < 0 ? {} : Object.fromEntries(Object.entries(obj(items[at])).filter(([k]) => !known.includes(k)));
     const next = { ...list, ...kept };
     if (at < 0) items.unshift(next);

@@ -60,9 +60,12 @@ describe('surfaces read from the features in use', () => {
   });
 
   it('make a command for those opened by keys, by `opens.command`, else by the id after the feature’s', () => {
-    expect(surfaceCommand(surface({ id: 'quickopen', opens: {} }))).toBe('quickopen');
-    expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }))).toBe('bar');
-    expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }))).toBe('open');
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: {} }), 'quickopen')).toBe('quickopen');
+    expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }), 'find')).toBe('bar');
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }), 'quickopen')).toBe('open');
+    // One from elsewhere (1000 K1): after its whole id, its publisher's with it; named by it alone, its id.
+    expect(surfaceCommand(surface({ id: 'acme.words.panel', opens: {} }), 'acme.words')).toBe('panel');
+    expect(surfaceCommand(surface({ id: 'acme.words', opens: {} }), 'acme.words')).toBe('acme.words');
     const s = surface({ id: 'quickopen', label: 'Go to file', opens: { command: 'open', keys: 'Mod-p', help: 'Go to a file' } });
     expect(commandsOf({ id: 'quickopen' }, 'Finding', { surfaces: [s, surface({ id: 'quickopen.quiet' })] }))
       .toEqual([{ feature: 'quickopen', id: 'open', label: 'Go to file', keys: 'Mod-p', about: 'workspace', group: 'Finding', help: 'Go to a file', surface: 'quickopen' }]);

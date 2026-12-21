@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
-import { contribute, definePage, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
+import { contribute, definePage, POINTS, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { offeredSlots, useFeatureHost } from '../src/featureHost.js';
+import { useComponentClients } from '../src/componentClients.js';
 import type { HostApi } from '../src/api.js';
 
 const status = (id: string): FeatureStatus => ({ id, label: id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: true, companions: [], me: null });
@@ -181,6 +182,34 @@ describe("components' page parts (0196, step 6)", () => {
     expect(asked).toBe(4);
     expect(warned('could not be loaded')).toBe(2);
     host.dispose();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('are each held to a feature its manifest brings: one its definePage names otherwise is not used, and said (1000 K3)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-page-part-'));
+    // A module of a component that brings acme.words and acme.count, one of its parts naming another's id, one Kuraa's own.
+    const part = (id: string) => `{ id: ${JSON.stringify(id)}, page: () => ({}) }`;
+    writeFileSync(join(dir, 'words.mjs'), `export default [${['acme.words', 'acme.count', 'acme.notes', 'files'].map(part).join(', ')}];\n`);
+    // One from a host that does not say what it brings: held to its manifest's id.
+    writeFileSync(join(dir, 'older.mjs'), `export default [${['acme.older', 'acme.other'].map(part).join(', ')}];\n`);
+    const url = (name: string) => pathToFileURL(join(dir, name)).href;
+    vi.stubGlobal('location', { origin: new URL(url('words.mjs')).origin });
+    const requires = { 'kuraa.page': POINTS['kuraa.page'] };
+    const api = shallowRef<HostApi>({
+      baseUrl: 'http://host/',
+      componentClients: async () => [
+        { id: 'acme.words', url: url('words.mjs'), requires, features: ['acme.words', 'acme.count'] },
+        { id: 'acme.older', url: url('older.mjs'), requires },
+      ],
+    } as unknown as HostApi);
+    const loaded = useComponentClients({ clients: () => ({}), api, ready: ref(true) });
+    const said = (id: string) => errors.mock.calls.some((c) => String(c[0]).includes(`gives a page part for ${id}, which its manifest does not bring`));
+    for (let i = 0; i < 500 && !said('acme.other'); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(Object.keys(loaded.clients()).sort()).toEqual(['acme.count', 'acme.older', 'acme.words']);
+    expect(['acme.notes', 'files', 'acme.other'].map(said)).toEqual([true, true, true]);
+    loaded.stop();
     rmSync(dir, { recursive: true, force: true });
   });
 });

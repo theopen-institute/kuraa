@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-320 not decided and 475 left for later, in 380 records.
+320 not decided and 476 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 144
+- [The window](#the-window): 145
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
@@ -1233,6 +1233,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The words before the app is drawn are English, and in the system's light or dark, not the person's language, theme or own choice of light or dark: those are read by the page's code.
 - A document's tab still waits for the file list before its editor is mounted (its type is the list's to say): the type kept with the tab would let the asking start with the page.
+
+### [1002](1002-a-testers-reports-of-21-december.md) A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart
+
+*Later* ([Later](1002-a-testers-reports-of-21-december.md#later)):
+
+- A shortcut for step 7: Move to my other identity…, asking the admins of each workspace the other has a place in, rather than the person asking each of them.
 
 ## Rendering, export and publishing
 

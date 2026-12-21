@@ -50,3 +50,4 @@ YAML and the outside links' own.
   at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
 - Measured on an iPhone, by 0981's lines and the host's `slow:` lines.
+  *Done: the owner's iPhone, five starts (2026-12-20/21): the links' ids no longer slow (from 5–7.5 s), the details, shapes and outside links 1–2.4 s, the editor ready 2.4–2.8 s after the app began; once 6.9 s, with the other workspaces opening beside it (0981's Later).*

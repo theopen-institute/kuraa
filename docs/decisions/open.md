@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-316 not decided and 472 left for later, in 373 records.
+316 not decided and 469 left for later, in 372 records.
 
 - [Writing in the editor](#writing-in-the-editor): 37
 - [Formats and files](#formats-and-files): 63
@@ -16,12 +16,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 148
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 117
+- [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 97
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 66
+- [Components and the core](#components-and-the-core): 65
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 52
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [How Kuraa is made](#how-kuraa-is-made): 29
 
 ## Writing in the editor
 
@@ -1695,12 +1695,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether links are replaced often (a phone waking, a device reached by two routes): the log now says.
 
-### [0917](0917-the-other-workspaces-ready-as-they-open.md) The other workspaces shown ready as they open
-
-*Later* ([Later](0917-the-other-workspaces-ready-as-they-open.md#later)):
-
-- The shown workspace's first page requests take 5–7.5 s on the phone (`/api/features/links/ids`, `/api/features/details/documents`, `/api/features/shapes/shapes`, `/api/outside-links`), on a thread shared with the…
-
 ### [0927](0927-a-first-copy-shows-how-far-it-has-come.md) A first copy shows how far it has come
 
 *Not decided* ([Not decided](0927-a-first-copy-shows-how-far-it-has-come.md#not-decided)):
@@ -2542,7 +2536,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The headers' readings kept between starts too (the file list's titles, the details): each header is still read once at every start.
 - The workspace's index (0196 §7) parses every document on its first asking, kept in memory alone.
-- Measured on an iPhone, by 0981's lines and the host's `slow:` lines.
 
 ## The desktop and phone apps
 
@@ -2826,7 +2819,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0965-each-copy-carries-its-licences.md#later)):
 
-- Settings › Acknowledgments linking to the list (0267): it is at `LICENSES.txt` beside the page, in a built copy only (not under `pnpm dev`), so a link is shown where a request for it answers.
 - Kuraa Notes (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2.
 - The standard text for a package that carries no licence file, from SPDX's, where its licence is one of those.
 - Only what a copy holds: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's) would list the packages bundled, not all that are depended on.

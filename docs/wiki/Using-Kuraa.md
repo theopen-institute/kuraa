@@ -73,7 +73,9 @@ when one answered wrongly for what it holds, and what could not be fetched back
 
 **Acknowledgments**, last in the list, names the open-source projects Kuraa is built on
 ([0267](../decisions/0267-acknowledgments-in-settings.md)) and, above them, Kuraa's own licence with a link to its
-**Source code** ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)).
+**Source code** ([0964](../decisions/0964-looking-for-updates-turned-off-and-the-source-linked.md)), and in the app
+and on a server, **All licences**: the licence of everything it carries, in full
+([0965](../decisions/0965-each-copy-carries-its-licences.md)).
 
 ## Writing
 

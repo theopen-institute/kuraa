@@ -73,6 +73,7 @@ out), not the app's Rust crates', not Node's.
 
 - **Settings › Acknowledgments linking to the list** (0267): it is at `LICENSES.txt` beside the page, in a built copy
   only (not under `pnpm dev`), so a link is shown where a request for it answers.
+  *Done: "All licences", beside "Source code", shown where asking for `LICENSES.txt` beside the page gives a text.*
 - **Kuraa Notes** (the Mac's and the iPhone's apps, 0601) carries no list yet: its host's packages, Bare, libgit2.
 - **The standard text for a package that carries no licence file**, from SPDX's, where its licence is one of those.
 - **Only what a copy holds**: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's)

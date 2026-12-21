@@ -61,3 +61,4 @@ open at 1.4–2.2 s, the others at 4.5–5.5 s.
 - The shown workspace's first page requests take 5–7.5 s on the phone (`/api/features/links/ids`,
   `/api/features/details/documents`, `/api/features/shapes/shapes`, `/api/outside-links`), on a thread shared with the
   others opening: what the start's time goes to now, to look into.
+  *Done in [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) and [0983](0983-what-links-read-of-each-document-kept-between-starts.md): on the owner's iPhone (2026-12-20/21), 1–2.4 s, the editor ready 2.4–2.8 s after the app began.*

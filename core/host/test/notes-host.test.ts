@@ -150,6 +150,29 @@ describe('the notes host (0601)', () => {
     await until(() => text(notesDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 30_000, 'Kuraa’s note in the app');
   });
 
+  it('carries its workspace to how this version has it as it starts, as Kuraa does, and once (0754; 1000 A2)', async () => {
+    const notesDir = join(temp('app'), 'Notes');
+    mkdirSync(notesDir);
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
+    await initWorkspace(notesDir, 'Notes', { kind: NOTES });
+    // As before 0903 left it: the base's store, and its order written down (nothing in it to place).
+    const state = join(git(notesDir, 'rev-parse', '--absolute-git-dir'), 'kuraa');
+    mkdirSync(join(state, 'base'), { recursive: true });
+    writeFileSync(join(state, 'base', 'db'), 'x');
+    writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: 0, records: [] }));
+    const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
+    const signing = crypto.keyPair();
+    const start = () => startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing, person: bo }, commitMs: 200, log: log('notes') });
+    notes = await start();
+    expect(await notes.carried).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);
+    expect(existsSync(join(state, 'base'))).toBe(false);
+    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
+    // Started again: nothing needed, nothing carried.
+    await notes.close();
+    notes = await start();
+    expect(await notes.carried).toEqual([]);
+  });
+
   it('becomes one of its person’s devices by the words it shows, handing them the notes it owned', async () => {
     // The notes app's workspace, Kuraa joined into it, as above.
     const notesDir = join(temp('app'), 'Notes');

@@ -25,6 +25,7 @@ import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
 import { IncomingDeletions } from './incoming-deletions.js';
 import { putAway, sweepKept } from './putAway.js';
+import type { Carried } from './carries/index.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
@@ -84,6 +85,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly timings: { readonly outsideCommitMs: number; readonly mergerStallMs?: number };
   gate: MergeGate = null;
   peers: Peers | null = null;
+  /** What the workspace's carries came to as it started (0754): each that was needed, carried or not. */
+  carried: Promise<Carried[]> = Promise.resolve([]);
   private readonly registry = new TypeRegistry();
   private readonly commits: Committer;
   private readonly paths: WorkspacePaths;
@@ -199,6 +202,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
       throw e;
     }
     this.peers = peers;
+    // What carries the workspace to how this version has it (0754), where its peer layer starts, as Kuraa's hub carries
+    // each workspace as it opens: the workspace's carries change what the peer layer reads (its pin, the base's order,
+    // the checkpoints), here as there (1000 A2). Not waited for, as the hub does not.
+    const { carryWorkspace } = await import('./carries/index.js');
+    this.carried = carryWorkspace({ id: basename(this.dir), dir: this.dir, host: this, log: (m) => this.log(m), server: false });
     this.watcher = watchTree(this.dir, (rel) => this.heard(rel), (e) => this.log(`watching the notes failed: ${e.message}`), {
       skip: (rel) => rel === '.git' || rel.startsWith('.git/'),
     });

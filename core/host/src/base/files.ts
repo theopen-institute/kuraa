@@ -81,6 +81,25 @@ export function spelledOnDisk(dir: string, rel: string): string {
 export { keepMode, renameOver, writeAtomic } from '@kuraa-writer/kernel/write-whole';
 import { writeAtomic } from '@kuraa-writer/kernel/write-whole';
 
+/** Each file's work in this process, in the order asked: the last of it, settled. */
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * Work on one file in its turn (1000 S6: the one queue): after whatever this process asked of the file before, whether a
+ * change read and written (JsonStore), a whole write (writePrivate) or a ring of keys changed (settingsRing). Within its
+ * turn the work never asks another turn of the same file, which would wait for itself. Per process: another process's
+ * writes are not waited for (only `you.lock` and a workspace's lock hold a file across processes).
+ */
+export function inTurn<R>(file: string, work: () => Promise<R>): Promise<R> {
+  const run = (turns.get(file) ?? Promise.resolve()).then(work);
+  const settled = run.catch(() => undefined);
+  turns.set(file, settled);
+  void settled.then(() => {
+    if (turns.get(file) === settled) turns.delete(file);
+  });
+  return run;
+}
+
 /**
  * How the workspace's disk tells two names apart (1000 R4): a path folded so that two spellings the disk takes for one
  * file (`Notes.md` and `notes.md` where it ignores case; `café` composed and decomposed on a Mac, whose disks find a name

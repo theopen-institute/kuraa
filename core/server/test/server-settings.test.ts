@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { personKeys, serverAdds, type AddRequest, type IdentitySigner } from '@kuraa-writer/host';
 import { Paired } from '../src/paired.js';
-import { ServerSettingsFile, defaultDeviceMemory, readServerSettings, smtpAddress, smtpParts, startingSettings } from '../src/settings.js';
+import { ServerSettingsFile, defaultDeviceMemory, mayHaveDevice, readServerSettings, smtpAddress, smtpParts, startingSettings, type DevicesFor } from '../src/settings.js';
 import { carryDeviceSwitches, switchedComponents } from '../src/deviceSwitchesCarried.js';
 
 const dirs: string[] = [];
@@ -308,5 +308,25 @@ describe('server settings (0638)', () => {
     };
     expect(await ask(paired, { t: 'restart' })).toEqual({ t: 'refused', message: expect.stringMatching(/started by hand/) });
     expect(await ask(bare, { t: 'settings' })).toEqual({ t: 'refused', message: expect.stringMatching(/update it/) });
+  });
+});
+
+describe('who may have this server as a device (0950)', () => {
+  it('is one rule, asked as one is made and as it is used (1000 S7)', async () => {
+    const who = (role: boolean, account: boolean, member: boolean) => ({ role: () => role, account: async () => account, member: async () => member });
+    // [setting, asked, role, account, member] → may
+    const table: [DevicesFor | undefined, 'make' | 'use', boolean, boolean, boolean, boolean][] = [
+      [undefined, 'make', false, false, true, true], [undefined, 'make', false, true, false, false], [undefined, 'make', true, false, false, true],
+      ['anyone', 'make', false, false, false, true], ['anyone', 'use', false, false, false, true],
+      ['admins', 'make', true, false, false, true], ['admins', 'make', false, true, true, false],
+      ['none', 'make', true, true, true, false],
+      ['members', 'use', false, false, false, true],
+      ['admins', 'use', true, false, false, true], ['admins', 'use', false, true, false, true], ['admins', 'use', false, false, true, false],
+      ['none', 'use', true, false, true, false], ['none', 'use', false, true, false, true],
+    ];
+    for (const [d, asked, role, account, member, may] of table) expect(await mayHaveDevice(d, asked, who(role, account, member)), `${d} ${asked} ${role} ${account} ${member}`).toBe(may);
+    // Anyone using Kuraa: asked of no one.
+    const none = { role: () => { throw new Error('asked'); }, account: () => Promise.reject(new Error('asked')), member: () => Promise.reject(new Error('asked')) };
+    expect(await mayHaveDevice('anyone', 'make', none)).toBe(true);
   });
 });

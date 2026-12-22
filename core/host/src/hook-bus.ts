@@ -1,13 +1,12 @@
 // A workspace part's lifecycle hooks (features.ts: `ctx.on`, `ctx.onSettings`): its only users are the host's features,
-// so it is the host's, out of the kernel (0249, 0630).
+// so it is the host's, out of the kernel (0249, 0630). Told after the fact alone: a feature's handlers cannot refuse or
+// hold up what happened (host-kit's `on`), so no handler is asked before (its veto half, which nothing asked, gone: 1000 S7).
 
 export type HookEvent =
   | 'open' | 'change' | 'save' | 'commit' | 'pull' | 'merge' | 'rename' | 'delete' | 'settings' | 'disk';
 
 export interface HookHandler<P> {
   order?: number;
-  /** Before-hooks may return a modified payload, or `false` to veto. */
-  before?: (payload: P) => P | false | void | Promise<P | false | void>;
   after?: (payload: P) => void | Promise<void>;
 }
 
@@ -23,18 +22,6 @@ export class HookBus {
       const l = this.handlers.get(event);
       if (l) this.handlers.set(event, l.filter((h) => h !== handler));
     };
-  }
-
-  /** Runs before-hooks in order. Returns the final payload, or null if vetoed. */
-  async before<P>(event: HookEvent, payload: P): Promise<P | null> {
-    let current = payload;
-    for (const h of this.handlers.get(event) ?? []) {
-      if (!h.before) continue;
-      const result = await h.before(current);
-      if (result === false) return null;
-      if (result !== undefined) current = result as P;
-    }
-    return current;
   }
 
   async after<P>(event: HookEvent, payload: P): Promise<void> {

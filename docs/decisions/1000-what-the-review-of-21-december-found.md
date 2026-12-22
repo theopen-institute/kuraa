@@ -398,7 +398,10 @@ second way to hand a line over is wanted).
   phone. *Done (r1221-sealed-pack-parts).*
 - **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
   file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
-  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin.
+  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin. *Done
+  (r1221-http-split, r1221-app-parts): `http.ts` and `host.ts` (`git-http.ts`, `history.ts`' `documentHistory`,
+  `file-list.ts`' `fileTree`, `device-work.ts`, `syncing.ts`, `backups-kept.ts`); `App.vue`'s, each a composable taking
+  ShellState (`whoYouAre.ts`, `heldDeletions.ts`; join and unjoin `joinedPanes.ts`, since R6).*
 - **S5. The repository's contract as what is checked.** Packs taken in never reach the "long" worker
   (`repositoryThreaded.ts:367` asks `own !== null`, and a quarantine's repository is the worker's); `timeoutMs` is
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made

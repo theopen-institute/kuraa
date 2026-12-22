@@ -287,7 +287,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
   not at all) keeps its plain download ids (0434), but for one that a component loaded already has.* *Settled (owner,
   2026-12-21): a component's own point may be dropped, told by `pnpm compat` and not refused, published or not. Done
-  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).*
+  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).* *Settled (owner, 2026-12-22): the
+  page is given `platform.notify` as it is told it, 1.3, `clear` and `withdraw` among it, each the page's person's
+  alone. Done (r1221-search-notify); not tried on an iPhone.*
 
 ## 3. One rule where there are two
 
@@ -344,7 +346,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
   feature off for you wherever it serves you alone (its workspace part, part for you, routes, rounds and contributions),
   this device's exceptions kept by the hub so that it can.* *Settled (owner, 2026-12-21): the device's own services
-  (the system's search, models run by its app) are held to it too. Done (r1221-settled-host).*
+  (the system's search, models run by its app) are held to it too. Done (r1221-settled-host).* *Settled (owner,
+  2026-12-22): System search switched off, for you or on this device, takes out what it gave the system's search, its
+  person's alone; not as the app stops or is updated. Done (r1221-search-notify): a feature's `offForPerson`
+  (`kuraa.host.person` 1.1), asked once its part has closed and each time the host starts with it off.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
   start; the `holder` scope has no carry. *Done (r1221-carries-turns).*

@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "system-search",
     "label": "System search",
+    "after": "notifications",
     "description": "Find your documents in the system’s search, such as Spotlight.",
     "scope": "person",
     "category": "system",

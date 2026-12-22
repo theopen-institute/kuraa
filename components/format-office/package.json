@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "format-office",
     "label": "Office documents",
+    "after": "format-epub",
     "host": "./src/format-component.ts",
     "page": "./src/view/component.ts",
     "runtimes": ["node", "bare"],

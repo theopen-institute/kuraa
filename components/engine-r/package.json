@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "engine-r",
     "label": "R",
+    "after": "format-office",
     "description": "Runs the R code in R Markdown documents, one R session per document.",
     "scope": "device",
     "category": "code",

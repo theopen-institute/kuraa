@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "env-podman",
     "label": "Podman",
+    "after": "engine-r",
     "description": "Runs code in a locked-down Podman container, with no network unless allowed.",
     "scope": "device",
     "category": "code",

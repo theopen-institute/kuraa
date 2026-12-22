@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "render-pandoc",
     "label": "Pandoc",
+    "after": "env-podman",
     "description": "Renders to HTML, Word, PDF and EPUB, and imports files. Runs no code.",
     "scope": "device",
     "category": "code",

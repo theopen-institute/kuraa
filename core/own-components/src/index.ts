@@ -19,8 +19,8 @@ export const standardFormatManifests: readonly OwnManifest[] = own.filter(isForm
 /** The providers of what runs code (kuraa.run.*: engines, environments, tools, renderers). */
 export const codeManifests: readonly OwnManifest[] = providing('code');
 
-/** The providers of a kind of device (devices.kinds). */
-export const deviceKindManifests: readonly OwnManifest[] = providing('device-kind');
+/** The providers of a kind of device (Devices is their broker). */
+export const deviceKindManifests: readonly OwnManifest[] = providing('devices');
 
 /** Every provider whose host half runs under a runtime. */
 export const providerManifests = (runtime: 'node' | 'bare'): readonly OwnManifest[] => own.filter((m) => providerOf(m) && runsOn(m, runtime));

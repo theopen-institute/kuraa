@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "graph",
     "label": "Graph",
+    "after": "corkboard",
     "description": "The workspace as a graph of documents, links and codes.",
     "onByDefault": true,
     "scope": "person",

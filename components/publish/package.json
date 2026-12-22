@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "publish",
     "label": "Publish",
+    "after": "history",
     "description": "Publish a document for anyone with the link.",
     "onByDefault": true,
     "scope": "workspace",

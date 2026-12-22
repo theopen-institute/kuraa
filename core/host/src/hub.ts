@@ -584,10 +584,7 @@ export class Hub implements HubServed, HubParts {
         changed: () => {
           for (const h of this.hosts.values()) {
             h.host.changes?.youChanged();
-            // Your backups are kept there (0422): each workspace reads its own again.
-            h.host.backups?.youChanged();
-            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
-            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
+            this.yoursChanged(h.host);
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
@@ -608,10 +605,7 @@ export class Hub implements HubServed, HubParts {
         changed: () => {
           for (const h of this.hosts.values()) {
             h.host.changes?.youChanged();
-            // Your backups are kept there (0422): each workspace reads its own again.
-            h.host.backups?.youChanged();
-            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
-            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
+            this.yoursChanged(h.host);
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
@@ -1110,6 +1104,8 @@ export class Hub implements HubServed, HubParts {
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told. What was
       // said of it not opening forgotten.
       this.table.opened(e.id, h);
+      // What changed of yours as it opened, which only the workspaces open then were told: read again.
+      this.yoursChanged(h.host);
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       void this.places.notePlace(e);
@@ -1213,6 +1209,14 @@ export class Hub implements HubServed, HubParts {
     await this.table.add(e);
     this.log(`added workspace ${e.name} (${e.dir})`);
     void this.open(e, false, joined);
+  }
+
+  /** What an open workspace keeps to of your settings, read again: as they change, and once it has opened. */
+  private yoursChanged(host: KeptHost['host']): void {
+    // Your backups are kept there (0422): each workspace reads its own.
+    host.backups?.youChanged();
+    // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
+    void host.personChoicesChanged().catch((e: Error) => host.log(`what you switched for yourself: ${e.message}`));
   }
 
   /**

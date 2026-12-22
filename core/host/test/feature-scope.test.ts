@@ -331,6 +331,41 @@ describe('a person’s feature off for you, where the host serves you alone (100
     expect(put).toHaveLength(2);
   });
 
+  it('is off in a workspace still opening as it is switched off', async () => {
+    const base = temp('kuraa-scope-opening-');
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const mine = defineHost({ id: 'mine', workspace: () => ({ routes: [route(WHICH, () => ({ part: 'workspace' }))] }) });
+    const h: RunningHub = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      you: { dir: join(base, 'you') },
+      hosts: { timings: FAST, features: [mine], manifests: [manifestOf('mine', { scope: 'person', onByDefault: true })] },
+    });
+    closing.push(() => h.close());
+    const here = (on: boolean | null) => fetch(`${h.url}/hub/api/person-here`, { method: 'PUT', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'mine', on }) });
+    // Switched while the workspace opens: as your settings are read for your parts, what you switched read already, the
+    // workspace not yet among the hub's open ones.
+    const hub = h.hub as unknown as { yoursSet(): Promise<unknown>; you: { o: { changed?: () => void } } };
+    // Nothing else of yours said to change after (the workspace noted in your settings, say): that would have it read again.
+    hub.you.o.changed = undefined;
+    const read = hub.yoursSet.bind(hub);
+    let switched = 0;
+    hub.yoursSet = async () => {
+      if (!switched) {
+        switched = 1;
+        switched = (await here(false)).status;
+      }
+      return read();
+    };
+    const ws = (await h.hub.create('Notes')).id;
+    await expect.poll(() => switched).toBe(200);
+    const status = async () => (await fetch(`${h.url}/w/${ws}/api/features/mine/which`, { headers: { authorization: `Bearer ${h.token}` } })).status;
+    await expect.poll(status).toBe(409);
+    // On again: running.
+    await here(null);
+    expect(await status()).toBe(200);
+  });
+
   it('takes back what it gave the device once switched off (offForPerson): theirs alone, at the switch or as the hub next starts; not as the hub stops', async () => {
     const base = temp('kuraa-scope-take-back-');
     const app = join(base, 'app');

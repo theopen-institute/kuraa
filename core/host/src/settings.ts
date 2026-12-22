@@ -141,7 +141,7 @@ export interface SettingsView {
   /** The document types the app has. */
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082), and where each is switched on where not for a workspace (0417 §10). */
-  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string; settingsTopic?: string }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
   /** Where they go is the app's to say, not a setting (a phone's: Documents, the one folder its Files app shows). */

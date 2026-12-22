@@ -4,7 +4,7 @@
 // paragraphs faded where Settings › You says; Escape leaves it.
 import { expect, test } from '@playwright/test';
 import { E2E } from './env.js';
-import { openComponents } from './settings.js';
+import { openTopic } from './settings.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -49,9 +49,8 @@ test('composition mode: the page alone, typewriter scrolling, the words at its f
   await expect(page.locator('.layout-area')).toBeVisible();
   await expect(page.getByTestId('composition-count')).toHaveCount(0);
 
-  // Settings › You: fade the other paragraphs, no count.
-  await openComponents(page);
-  await page.getByTestId('open-component-composition').click();
+  // Settings › Editor (1009): fade the other paragraphs, no count.
+  await openTopic(page, 'editor');
   await page.getByTestId('composition-fade').check();
   await page.getByTestId('composition-count').uncheck();
   await page.keyboard.press('Escape');

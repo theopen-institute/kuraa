@@ -1,7 +1,7 @@
 <script lang="ts">
 /** A level a component is switched at, as its page shows it (0585, step 2): never hidden; where it may not be changed here, why. */
 export interface PageLevel {
-  id: 'workspace' | 'you' | 'device' | 'editing';
+  id: 'workspace' | 'you' | 'device';
   label: string;
   /** For whom it applies: everyone in it, this browser, your devices… */
   who: string;
@@ -24,28 +24,6 @@ export interface PageException {
   set: (value: 'default' | 'on' | 'off') => void;
   testid: string;
 }
-/** A place a panel of your settings may be drawn for (0669): your default, this device, a workspace. */
-export interface PagePlace {
-  key: string;
-  label: string;
-  /** Set otherwise there. */
-  set: boolean;
-  /** The panel drawn for it: the same function each time, so it is not drawn again as the page is. */
-  mount: (el: HTMLElement) => () => void;
-  /** What it sets otherwise given up (not for your default). */
-  reset?: () => void;
-}
-/** A settings panel of a feature's, at one level (`shell.settings`, 0417): mounted on its page. */
-export interface PagePanel {
-  key: string;
-  /** Another feature's, listed with this one (0667): its name, over its panel. */
-  title?: string;
-  note: string;
-  mount: (el: HTMLElement) => () => void;
-  testid: string;
-  /** Where it may be drawn for (0669), your default first: a *For* menu over it. */
-  places?: PagePlace[];
-}
 /** A line said of a component: what it is, gives or needs, how it stands. */
 export interface PageLine {
   text: string;
@@ -62,15 +40,16 @@ export interface PageLine {
 // (its downloads; for Running code and Pandoc, the host's settings that are theirs, 1007, in the `computer` slot); and, always at
 // the foot, below all that is its own, where it is on, one level under another, each with its switch, or who decides
 // it where this person may not (never hidden, never a dash). Drawn only: SettingsComponents says what.
+import type { SettingsTopic } from '@kuraa-writer/feature-kit';
 import type { CredentialView, HostApi, ToolInfo } from './api.js';
 import { S } from './strings.js';
+import type { PagePanel } from './settingsPanels.js';
+import ComponentPanel from './ComponentPanel.vue';
 import ComponentTool from './ComponentTool.vue';
 import CredentialRow from './CredentialRow.vue';
 import HelpTip from './HelpTip.vue';
-import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
-import { reactive } from 'vue';
 
-const props = defineProps<{
+defineProps<{
   api: HostApi;
   id: string;
   title: string;
@@ -89,6 +68,8 @@ const props = defineProps<{
   /** Said where no level switches it (a format: every one the host has is on, 0201). */
   noLevel?: string | null;
   panels: PagePanel[];
+  /** Its settings are in a topic of Settings (1009), not here: the topic, by its name; null for most. */
+  topic: { id: SettingsTopic; label: string } | null;
   /** It has settings, but is not in use, so they cannot be shown: said so, in these words; null where they are, or it has none. */
   panelsLater: string | null;
   credentials: CredentialView[];
@@ -99,16 +80,9 @@ const props = defineProps<{
   tools: ToolInfo[];
   allowInstalls: boolean;
 }>();
-const emit = defineEmits<{ back: []; open: [id: string]; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
+const emit = defineEmits<{ back: []; open: [id: string]; topic: [topic: SettingsTopic]; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// The place each panel is drawn for (0669), by its key: your default until another is chosen; one no longer offered,
-// your default again. Each component's page its own (the page is drawn again for another).
-const chosenPlaces = reactive(new Map<string, string>());
-const placeOf = (p: PagePanel): PagePlace | null => (p.places ? (p.places.find((x) => x.key === chosenPlaces.get(`${props.id}:${p.key}`)) ?? p.places[0] ?? null) : null);
-/** Whose settings a panel's places are: its own feature's, where listed with this one (`you:<id>`), else this one's. */
-const placeId = (p: PagePanel) => (p.key.startsWith('you:') ? p.key.slice(4) : props.id);
-const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${p.key}`, (e.target as HTMLSelectElement).value);
 </script>
 
 <template>
@@ -131,27 +105,21 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
       <p v-for="(l, i) in problems" :key="`p${i}`" class="component-page-line component-unavailable" :data-testid="l.testid">{{ l.text }}</p>
     </section>
 
+    <!-- Its settings, where a topic has them (1009): the way there. -->
+    <section v-if="topic" class="settings-part" data-testid="component-settings">
+      <h4>{{ S.components.page.settings }}</h4>
+      <p class="pref-note">{{ S.components.topic.settingsIn }} <button type="button" class="link" :data-testid="`open-topic-${topic.id}`" @click="emit('topic', topic.id)">{{ topic.label }}</button>.</p>
+    </section>
     <!-- Its settings: the workspace's, yours; this device's. -->
-    <section v-if="panels.length || panelsLater" class="settings-part" data-testid="component-settings">
+    <section v-else-if="panels.length || panelsLater" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
       <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note" data-testid="component-settings-later">{{ panelsLater }}</p>
-      <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
+      <ComponentPanel v-for="p in panels" :key="p.key" :panel="p" :title="title">
         <!-- A feature's listed with this one (0667) under its name, whom it is for behind a (?). -->
         <h5 v-if="p.title">{{ p.title }}<HelpTip :text="p.note" :about="p.title" /></h5>
         <h5 v-else-if="panels.length > 1">{{ p.note }}</h5>
-        <!-- Where it is drawn for (0669): your default, this device, a workspace; those set otherwise marked. -->
-        <div v-if="p.places && placeOf(p)" class="component-place">
-          <label>
-            <span>{{ S.components.page.forPlace }}<HelpTip :text="S.components.page.forPlaceAbout" :about="S.components.page.forPlace" /></span>
-            <select :value="placeOf(p)!.key" :aria-label="S.components.page.placeLabel(title)" :data-testid="`panel-place-${placeId(p)}`" @change="choosePlace(p, $event)">
-              <option v-for="pl in p.places" :key="pl.key" :value="pl.key">{{ pl.label }}{{ pl.set ? S.components.page.setThere : '' }}</option>
-            </select>
-          </label>
-          <button v-if="placeOf(p)!.set && placeOf(p)!.reset" type="button" class="link" :data-testid="`panel-place-reset-${placeId(p)}`" @click="placeOf(p)!.reset!()">{{ S.components.page.useDefaultHere }}</button>
-        </div>
-        <FeatureMount :mount="placeOf(p)?.mount ?? p.mount" />
-      </div>
+      </ComponentPanel>
     </section>
 
     <!-- Your keys for it (0298): yours alone, whichever level it is on at. -->

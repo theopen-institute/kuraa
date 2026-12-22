@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 197 records, 4 replaced
+- [The window](#the-window): 198 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 67 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 47 records proposed, decided or in progress
+- [Open](#open): 48 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -121,7 +121,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
 | [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
-| [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
+| [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done; changed by [1009](1009-components-settings-by-topic.md) |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
 | [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
 | [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) |
@@ -276,7 +276,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0060](0060-one-settings-window.md) | One Settings window | done |
 | [0061](0061-one-name-for-a-workspace.md) | One name for a workspace | done; changed by [0847](0847-a-folder-called-by-its-workspaces-name.md), [0911](0911-the-web-app-loads-sooner-and-says-it-is-loading.md) |
 | [0063](0063-settings-keep-what-you-change.md) | Settings keep what you change; a shorter workspace menu; no Join in the app for now | done |
-| [0064](0064-four-kinds-of-settings.md) | Four kinds of settings, in one window | done; changed by [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md), [0079](0079-host-not-server.md), [0083](0083-host-components-by-kind.md), [0152](0152-settings-say-less.md), [0169](0169-settings-say-whose-and-where.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0240](0240-settings-parts-as-cards.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0483](0483-settings-open-at-you.md) |
+| [0064](0064-four-kinds-of-settings.md) | Four kinds of settings, in one window | done; changed by [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md), [0079](0079-host-not-server.md), [0083](0083-host-components-by-kind.md), [0152](0152-settings-say-less.md), [0169](0169-settings-say-whose-and-where.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0240](0240-settings-parts-as-cards.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0483](0483-settings-open-at-you.md), [1009](1009-components-settings-by-topic.md) |
 | [0065](0065-no-menu.md) | No menu: ⚙ is Settings, ⋯ is the document's | done; changed by [0074](0074-the-document-menu-is-a-menu.md), [0076](0076-a-quieter-sidebar.md), [0192](0192-one-page-tabs-and-beside.md), [0230](0230-workspace-settings-tidied.md) |
 | [0074](0074-the-document-menu-is-a-menu.md) | The document's ⋯ menu is a menu | done |
 | [0076](0076-a-quieter-sidebar.md) | A quieter sidebar, and Settings in subpanels | done; changed by [0080](0080-tester-fixes.md), [0083](0083-host-components-by-kind.md), [0156](0156-the-sidebars-header.md) |
@@ -464,8 +464,9 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md) |
-| [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md) |
+| [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | in progress |
 
 ## Rendering, export and publishing
 
@@ -1012,7 +1013,7 @@ and [0586](0586-shapes.md).
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
 | [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
 | [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done; changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
-| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md) |
+| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md), [1009](1009-components-settings-by-topic.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
 | [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
 | [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
@@ -1242,3 +1243,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | in progress |

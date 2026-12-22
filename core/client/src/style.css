@@ -1154,6 +1154,11 @@ button.device-tag:disabled { cursor: progress; }
 .settings-tab.active { background: var(--selected); }
 .settings-tab.active .settings-tab-label { font-weight: 600; }
 .settings-tab.idle .settings-tab-label { color: var(--muted); }
+/* The list's three groups (1009), a line between each: the core's, what components bring, and Acknowledgments at the foot. */
+.settings-nav-group { display: grid; gap: var(--sp-2); min-width: 0; }
+.settings-nav-group + .settings-nav-group { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
+.settings-nav > .settings-nav-group:last-child { margin-top: auto; }
+.settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
 .settings-switch select { min-width: 0; font-size: var(--fs-13); }
 /* The release the host runs: in the heading's row, small and faint. */
@@ -1229,6 +1234,8 @@ button.device-tag:disabled { cursor: progress; }
   .settings.list-shown .settings-tab.active { background: none; }
   .settings.list-shown .settings-tab.active .settings-tab-label { font-weight: inherit; }
   .settings-nav .settings-tab { position: relative; padding: var(--sp-10) var(--sp-32) var(--sp-10) var(--sp-12); border-radius: 0; border-bottom: 1px solid var(--border); }
+  .settings-nav-group { gap: 0; }
+  .settings-nav-group + .settings-nav-group, .settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-24); padding-top: 0; border-top: 0; }
   .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
   .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }
   .settings-nav .settings-tab-about { font-size: var(--fs-13); }
@@ -1305,9 +1312,18 @@ button.device-tag:disabled { cursor: progress; }
 /* Where a panel of your settings is drawn for (0669): For, its menu, and giving a place's up. */
 .component-place { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); margin: 0 0 var(--sp-6); font-size: var(--fs-13); }
 .component-place > label { display: flex; align-items: center; gap: var(--sp-6); color: var(--muted); }
-.component-page .component-place select { width: auto; font-size: var(--fs-12_5); }
-.component-page .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.component-page .settings-part > h4 { margin: 0 0 var(--sp-6); }
+.component-place > label > span { flex: none; white-space: nowrap; }
+.component-place select { width: auto; font-size: var(--fs-12_5); }
+.component-page .link, .settings-topic .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+/* A topic's cards (1009): a component off is one line, its name and its switch. */
+.settings-topic .component-page-panel > :first-child { margin-top: 0; }
+.topic-formats { display: grid; }
+.topic-formats .pref-check { align-items: center; }
+.topic-off { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
+.topic-off > h4 { margin: 0; }
+.topic-off-said { margin-left: var(--sp-8); font-weight: 400; color: var(--muted); }
+.topic-elsewhere { margin: var(--sp-12) var(--sp-18) 0; }
+.component-page .settings-part > h4, .settings-topic .settings-part > h4 { margin: 0 0 var(--sp-6); }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }
 /* A tab for each level (0614), You, Workspace, Device: kept in view against the top of the scrolling content (its
    padding, 20px, above, covered), the column heads of a card that has them kept in view beneath it (--kinds-h). */

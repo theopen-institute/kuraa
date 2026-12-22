@@ -39,7 +39,7 @@ describe('Kuraa’s own manifests', () => {
     const m = { id: 'acme.words', label: 'Words', page: './page.js', brings: { features: ['acme.words'] }, requires: { 'kuraa.page': '6.0' } };
     expect(manifestProblem({ ...m, category: 'writing' }, null)).toBeNull();
     expect(manifestProblem({ ...m, category: 'fun' }, null)).toMatch(/its "category" is what the feature it brings does for the writer: one of "writing", "organising"/);
-    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, category: 'writing' }, null)).toMatch(/"category", "listedWith"\) but brings none/);
+    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, category: 'writing' }, null)).toMatch(/"category", "listedWith", "settingsTopic"\) but brings none/);
   });
 
   it('say the feature one is listed with by its id, another’s (0667)', () => {
@@ -47,7 +47,14 @@ describe('Kuraa’s own manifests', () => {
     expect(manifestProblem({ ...m, listedWith: 'acme.shelf' }, null)).toBeNull();
     expect(manifestProblem({ ...m, listedWith: 'Shelf' }, null)).toMatch(/its "listedWith" is the id of the feature it is listed with/);
     expect(manifestProblem({ ...m, listedWith: 'acme.sources' }, null)).toMatch(/its "listedWith" names a feature it brings itself/);
-    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, listedWith: 'acme.shelf' }, null)).toMatch(/"listedWith"\) but brings none/);
+    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, listedWith: 'acme.shelf' }, null)).toMatch(/"listedWith", "settingsTopic"\) but brings none/);
+  });
+
+  it('name the topic of Settings theirs are under, one a newer Kuraa may have (1009)', () => {
+    const m = { id: 'acme.words', label: 'Words', page: './page.js', brings: { features: ['acme.words'] }, requires: { 'kuraa.page': '6.0' } };
+    expect(manifestProblem({ ...m, settingsTopic: 'editor' }, null)).toBeNull();
+    expect(manifestProblem({ ...m, settingsTopic: 'astronomy' }, null)).toBeNull();
+    expect(manifestProblem({ ...m, settingsTopic: 3 }, null)).toMatch(/its "settingsTopic" is the topic of Settings its settings are under: "editor", "notifications"/);
   });
 
   it('come with the features the app starts, one bringing each', () => {

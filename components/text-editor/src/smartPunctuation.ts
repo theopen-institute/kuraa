@@ -1,6 +1,6 @@
 // Smart punctuation (decision 0274, step 4) as each person wants it: on unless they turn it off. Kept in the editor's
 // settings for them (`ctx.you`, 0423 §4 and step 5: theirs on each of their devices, where it was this browser's), and
-// turned on and off in the editor's own panel of them (Settings › Components, yours, under Editor: `settingsPanel`).
+// turned on and off in the editor's own panel of them (Settings › Editor, 1009).
 // Given to the formats' editors (EditorContext.typing), which make it (format-pandoc's, since 0298), asked at each
 // character typed, so a change reaches the documents open at once.
 import type { PageYou } from '@kuraa-writer/page-kit';

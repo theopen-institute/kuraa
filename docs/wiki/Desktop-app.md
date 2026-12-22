@@ -131,7 +131,7 @@ installer registers them, so a portable AppImage does not open them.
 | `kuraa://new?workspace=…&folder=…&title=…&text=…` | Makes a new document, and opens it: named from its title as **New file** names one, in the folder named (inside the workspace) |
 | `kuraa://add?workspace=…&path=…&text=…` | Adds a paragraph at a document's end |
 | `kuraa://command?workspace=…&path=…&id=…` | Runs a command, by `feature:id`, its id or its label |
-| `kuraa://settings?section=…` | Opens Settings at `you`, `document`, `workspace`, `host` or `components` (with `&kind=formats`, `blocks` or `features`, and `&id=` a component) |
+| `kuraa://settings?section=…` | Opens Settings at `you`, `document`, `workspace`, `host`, `editor`, `notifications` or `components` (with `&kind=formats`, `blocks` or `features`, and `&id=` a component) |
 | `kuraa://settings?section=you&open=add-device` | Opens **Add a device…**, where you type the words another device shows |
 | `kuraa://settings?section=you&open=add-browser&server=…` | Opens **Add a device… › A browser, on a server**, the server's address filled in; a server's sign-in page links here |
 | `kuraa://settings?section=you&open=sign-in` | Opens **Sign in here from another device**, where this device shows its words (on a device with no identity yet) |

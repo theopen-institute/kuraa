@@ -6,7 +6,7 @@
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
 import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel/acknowledgments';
-import { FEATURE_CATEGORIES, FEATURE_ID, POINT_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, SETTINGS_TOPICS, FEATURE_ID, POINT_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -79,6 +79,7 @@ export const SCOPES = ['workspace', 'person', 'device', 'server'] as const satis
 const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
 const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
 const LISTED_WITH = 'its "listedWith" is the id of the feature it is listed with: lower-case letters, digits and dashes, as an id is';
+const SETTINGS_TOPIC = `its "settingsTopic" is the topic of Settings its settings are under: ${SETTINGS_TOPICS.map((x) => `"${x}"`).join(', ')}`;
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -200,6 +201,11 @@ export const manifestSchema = z
         .regex(FEATURE_ID, { error: LISTED_WITH })
         .optional()
         .describe('The feature it is listed with in Settings › Components (0667), by its id: one people reach the feature it brings only through, of the same "scope" (Library sources, through the Library). It has no row of its own there: its parts are listed with that feature, its settings are on that one\'s page, and it is switched with it. Where that feature is not there, it is listed as any other.'),
+      settingsTopic: z
+        .string({ error: SETTINGS_TOPIC })
+        .regex(/^[a-z][a-z-]{0,39}$/, { error: SETTINGS_TOPIC })
+        .optional()
+        .describe('The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: "editor" (how writing and its formatting behave), "notifications" (what tells you something happened). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -303,7 +309,7 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
     }
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
-  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith") but brings none ("brings": { "features": [...] })';
+  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined || v.settingsTopic !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith", "settingsTopic") but brings none ("brings": { "features": [...] })';
   // Options (1001 §4) are set by whoever runs a server, for its own features; a device's by its owner (1000 M1: an
   // engine's, an environment's). Never a workspace's nor a person's: what they say (an image, a program) is code.
   if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device') return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device")';

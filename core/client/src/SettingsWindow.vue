@@ -8,15 +8,19 @@
 // - Host (SettingsHost): the host's, for everyone using it, changed by whoever runs it.
 // - Components (SettingsComponents, 0095): every component, a tab for each level
 //   it is switched at (0614): You, Workspace, Device; and every setting that is
-//   a component's, on its page (1007). You, Document, Workspace and Host are drawn by
+//   a component's, on its page (1007), but those of a topic. You, Document, Workspace and Host are drawn by
 //   the core alone, components giving them choices and fields (1008).
+// - Editor and Notifications (SettingsTopic, 1009): the topics, components'
+//   settings by what they are about. Drawn by SettingsComponents.
 // - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
 //   Kuraa is built on. Nothing to set there.
 //
 // Each place that opens it opens it at one (`section`); the list on the left
 // goes to the others. Each section says first who it applies to. A section that
 // does not apply now (no document open, say) says why, and stays in the list,
-// so the window is always the same six. All four stay as they are while
+// so the window is always the same (a topic with nothing in it here is the one
+// left out). The list keeps three groups apart (1009): the core's four, what
+// components bring, and Acknowledgments at the foot. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
 // On a phone (PHONE_QUERY: 0879) the list and the section are two screens, as a
@@ -46,7 +50,8 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
-import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import { SETTINGS_GROUPS, topicOf, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import type { SettingsTopic } from '@kuraa-writer/feature-kit';
 import { narrowNow, PHONE_QUERY } from './widths.js';
 import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
@@ -183,11 +188,22 @@ const componentsAt = shallowRef<ComponentsPlace | null>(props.at ?? null);
 watch(() => props.asked, () => {
   section.value = sectionOf(props.section);
   componentsAt.value = props.at ?? null;
+  topicAt.value = null;
   listShown.value = false;
 });
+/** The topics that have something in them here (1009; SettingsComponents says), and the card asked for in the one shown. */
+const topics = ref<SettingsTopic[]>([]);
+const topicAt = shallowRef<{ id: string } | null>(null);
+const topic = computed(() => topicOf(section.value));
+/** A component's settings asked for that a topic has: there, at its card. */
+function showTopic(t: SettingsTopic, id: string | null) {
+  section.value = t;
+  topicAt.value = id ? { id } : null;
+}
 /** A section chosen in the list: shown, on a phone in the list's place. */
 function show(id: SettingsSection) {
   section.value = id;
+  topicAt.value = null;
   listShown.value = false;
 }
 
@@ -210,7 +226,7 @@ const available = ref<ComponentsAvailable | null>(null);
 /** Whether Components shows its whole list (0592, step 3): components from elsewhere beneath it only then, not under a page or Needs attention. */
 const componentsListed = ref(true);
 /** What each section is called in the list, with what it is about now beneath. */
-const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
+const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.sections.filter((id) => id === section.value || !topicOf(id) || topics.value.some((t) => t === id)).map((id) => ({
   id,
   label: S.sections[id],
   about: id === 'you' ? props.settings.name
@@ -218,12 +234,14 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'workspace' ? props.workspace?.name ?? ''
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
+    : id === 'editor' ? S.sections.editorAbout
+    : id === 'notifications' ? S.sections.notificationsAbout
     : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings),
-})));
+})) })));
 
 /** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0772). */
 const people = shallowRef<PeopleHere | null>(null);
@@ -241,6 +259,8 @@ const heading = computed((): { title: string } => {
     case 'you': return { title: S.sections.you };
     case 'document': return { title: props.docName ?? S.sections.document };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace };
+    case 'editor': return { title: S.sections.editor };
+    case 'notifications': return { title: S.sections.notifications };
     case 'components': return { title: S.sections.components };
     case 'acknowledgments': return { title: S.sections.acknowledgments };
     default: return { title: S.sections.host };
@@ -360,27 +380,32 @@ function onEscape() {
             <h2 id="settings-title">{{ S.preferences.title }}</h2>
             <span v-if="release !== undefined" class="settings-release" data-testid="settings-release" :title="S.sections.release(release)">{{ S.sections.release(release) }}</span>
           </div>
-          <button
-            v-for="n in nav"
-            :key="n.id"
-            type="button"
-            :class="['settings-tab', { active: section === n.id, idle: n.idle }]"
-            :aria-current="section === n.id ? 'page' : undefined"
-            :data-testid="`settings-tab-${n.id}`"
-            @click="show(n.id)"
-          >
-            <span class="settings-tab-label">{{ n.label }}</span>
-            <!-- Each row its two lines always, so none shifts as what it says arrives: a line with nothing to say yet held blank, Components' count by a placeholder. -->
-            <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
-            <span v-else :class="['settings-tab-about', { pending: n.pending }]" aria-hidden="true">&nbsp;</span>
-          </button>
-          <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
-          <label v-if="workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">
-            <span class="settings-switch-label">{{ S.sections.switchWorkspace }}</span>
-            <select :value="hubWorkspace" data-testid="settings-switch-workspace" @change="chooseWorkspace">
-              <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
-            </select>
-          </label>
+          <!-- Three groups, kept apart (1009): the core's, what components bring, and at the foot what Kuraa is built on. -->
+          <template v-for="g in nav" :key="g.id">
+            <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
+            <label v-if="g.id === 'about' && workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">
+              <span class="settings-switch-label">{{ S.sections.switchWorkspace }}</span>
+              <select :value="hubWorkspace" data-testid="settings-switch-workspace" @change="chooseWorkspace">
+                <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
+              </select>
+            </label>
+            <div class="settings-nav-group" :data-testid="`settings-group-${g.id}`">
+              <button
+                v-for="n in g.sections"
+                :key="n.id"
+                type="button"
+                :class="['settings-tab', { active: section === n.id, idle: n.idle }]"
+                :aria-current="section === n.id ? 'page' : undefined"
+                :data-testid="`settings-tab-${n.id}`"
+                @click="show(n.id)"
+              >
+                <span class="settings-tab-label">{{ n.label }}</span>
+                <!-- Each row its two lines always, so none shifts as what it says arrives: a line with nothing to say yet held blank, Components' count by a placeholder. -->
+                <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
+                <span v-else :class="['settings-tab-about', { pending: n.pending }]" aria-hidden="true">&nbsp;</span>
+              </button>
+            </div>
+          </template>
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">
@@ -453,8 +478,10 @@ function onEscape() {
             :owner-off="ownerOff"
           />
           <SettingsComponents
-            v-show="section === 'components'"
+            v-show="section === 'components' || topic"
             :at="componentsAt"
+            :topic="topic"
+            :topic-at="topicAt"
             :here="youHere ?? null"
             :api="api"
             :hub="hub"
@@ -483,6 +510,10 @@ function onEscape() {
             @editors-off="(ids) => emit('editorsOff', ids)"
             @available="(a) => (available = a)"
             @listed="(l) => (componentsListed = l)"
+            @topics="(t) => (topics = t)"
+            @topic="showTopic"
+            @list="section = 'components'"
+            @you="show('you')"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->

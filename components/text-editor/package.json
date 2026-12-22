@@ -11,6 +11,7 @@
     "onByDefault": true,
     "scope": "workspace",
     "category": "system",
+    "settingsTopic": "editor",
     "page": "./src/client.ts",
     "brings": {
       "features": [

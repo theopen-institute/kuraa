@@ -64,7 +64,7 @@ export class HubSettings {
       environments,
       formats: (this.p.o.hosts?.types ?? []).map((t) => ({ id: t.id, label: t.label })),
       // A server's (1001) runs in a server's own process alone: never switched in an app's Settings.
-      features: knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).flatMap((f) => (f.scope === 'server' ? [] : [{ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}), ...(f.category ? { category: f.category } : {}), ...(f.listedWith ? { listedWith: f.listedWith } : {}) }])),
+      features: knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).flatMap((f) => (f.scope === 'server' ? [] : [{ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}), ...(f.category ? { category: f.category } : {}), ...(f.listedWith ? { listedWith: f.listedWith } : {}), ...(f.settingsTopic ? { settingsTopic: f.settingsTopic } : {}) }])),
       canAdd: this.p.canAdd(),
       ...(this.p.o.filesShows ? { workspacesFixed: true as const } : {}),
       components: this.p.shownComponents ? await this.p.shownComponents(this.p.o.hosts?.components ?? []) : this.p.o.hosts?.components ?? [],

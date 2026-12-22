@@ -85,8 +85,8 @@ Backspace straight afterwards undoes the conversion. The full list is in
 [decision 0008](../decisions/0008-markdown-cues.md). Or use the **formatting bar** over the text, shown at first,
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
-move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
-yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Right-click the text for
+move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Editor,
+turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Right-click the text for
 its menu: the spelling of the word (in the desktop app), **Cut**, **Copy** and **Paste**, then what can be done with
 the text selected (**Comment**, **Inline**, **Code**, **Read from here**), and in a table its rows and columns; hold ⇧
 for the browser's own menu. With text selected, a ＋ bubble in the margin beside it comments on it too (⌥⌘M). On a
@@ -298,9 +298,23 @@ Each feature is switched at one level, by where it is relevant and to whom
   in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
   this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
-  and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
-  (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the
+  and notifications: on or off for it alone, in the *Device* tab. Which notifications this device shows is in
+  **Settings › Notifications**. A feature the device cannot run (the
   menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+
+### Settings by topic: Editor and Notifications
+
+Settings' list has three groups: **You, Document, Workspace, Host**, the core's own; what components bring; and
+**Acknowledgments**, at the foot. In the second, some components' settings are listed by what they are about, whichever
+component brings them, before **Components**, where all of them are turned on and off
+([1009](../decisions/1009-components-settings-by-topic.md)):
+
+- **Editor**: smart punctuation, the formatting bar, formatting as you type for each kind of document, and Composition
+  mode;
+- **Notifications**: which system notifications this device shows.
+
+A component that is off has a line there, with **Turn on**. Its page in Components says which topic its settings are in.
+Every other component's settings are on its page.
 
 ### The list in Settings › Components
 
@@ -313,7 +327,7 @@ group is a card of its own, its name and how many as its heading, folded and unf
 each stays as you leave it, in this browser ([1007](../decisions/1007-a-components-settings-on-its-page.md)):
 
 - **You**: grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-  Bringing in and sending out, Devices and copies); then **Document formats**, each with formatting as you type, and
+  Bringing in and sending out, Devices and copies); then **Document formats**, and
   the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last
   ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
 - **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), and
@@ -344,7 +358,7 @@ is part of and its parts, what keeps it from working, its settings for the works
 what it gives to running code, its downloads, and last, below all that is its own, where it is on (the workspace, you,
 this device: each level with its switch, or who decides it where you may not change it)
 ([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). Every setting that is a component's is on
-its page, a device's feature's (System notifications') for this device too, and the settings a component
+its page, unless a topic has it (above), and so are the settings a component
 gives this computer: whether code in documents runs, where, for whom and within what limits on **Running code**'s,
 whom it renders for on **Pandoc**'s, for the host's owner. Settings' You, Workspace and Host are the core's alone
 ([1007](../decisions/1007-a-components-settings-on-its-page.md)).
@@ -356,11 +370,11 @@ page has it too, and under it, **Except**: *On this device*, and *In* each works
 **On** or **Off** ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). Set for a workspace, it
 follows you to your other devices; set on this device, it stays here. This device's choice comes first, then the
 workspace's, then your default. Where any is set, the switch in the list shows as mixed; switching it there sets the
-feature the same everywhere again, the exceptions given up. A format's formatting as you type is set the same way, on
-its page under Document formats ([0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md)).
+feature the same everywhere again, the exceptions given up. Formatting as you type is set the
+same way for each kind of document, in Settings › Editor, **For** choosing the place ([0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md)).
 
 A component's own settings for you can be set otherwise too, where the component allows it (the text editor's smart
-punctuation and the formatting bar's fading, for two): over its settings on its page, **For** chooses *Everywhere* (your
+punctuation and the formatting bar's fading, for two): over its settings, **For** chooses *Everywhere* (your
 default), *On this device*, or *In* a workspace, those set differently marked, and the settings below are then that
 place's ([0669](../decisions/0669-your-component-settings-set-otherwise.md)). Only what you change there differs from
 everywhere else: change your default later and the rest still follows it. This device's settings come first, then the

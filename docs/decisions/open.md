@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-318 not decided and 480 left for later, in 382 records.
+323 not decided and 480 left for later, in 383 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 145
+- [The window](#the-window): 150
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
@@ -1239,6 +1239,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1008-the-main-panels-drawn-by-the-core.md#not-decided)):
 
 - A header whose text is not YAML: the form's Edit as YAML, and a structured value, are YAML's.
+
+### [1009](1009-components-settings-by-topic.md) Components' settings by topic, in the Settings sidebar
+
+*Not decided* ([The question](1009-components-settings-by-topic.md#the-question)):
+
+- Settings has two kinds of thing in it.
+- Most components are only a switch.
+
+*Not decided* ([Not decided](1009-components-settings-by-topic.md#not-decided)):
+
+- Whether to go on after step 1.
+- Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
+- Whether Read aloud is looked for in Settings enough to be a topic of its own.
 
 ## Rendering, export and publishing
 

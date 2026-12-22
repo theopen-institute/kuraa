@@ -6,7 +6,7 @@ changes: [0095, 0104, 0201, 0427]
 # 0585 · Components listed by what they are, not by who decides
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) and [1007](1007-a-components-settings-on-its-page.md).
+> Changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md) and [1009](1009-components-settings-by-topic.md).
 <!-- /made -->
 
 Revises how Settings › Components is laid out: [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) step 1b (a

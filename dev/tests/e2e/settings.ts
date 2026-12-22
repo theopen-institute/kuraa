@@ -22,6 +22,13 @@ export async function openComponents(page: Page, tab: ComponentsTab = 'you'): Pr
   await page.getByTestId(`components-${tab}`).waitFor();
 }
 
+/** A topic of Settings (1009): components' settings by what they are about, in the list beside the core's sections. */
+export async function openTopic(page: Page, topic: 'editor' | 'notifications'): Promise<void> {
+  await openSettings(page);
+  await page.getByTestId(`settings-tab-${topic}`).click();
+  await page.getByTestId(`settings-topic-${topic}`).waitFor();
+}
+
 /** A tab of Settings › Components shown (0614), for a test going between them: only its switches are in the page. */
 export async function componentsTab(page: Page, tab: ComponentsTab): Promise<void> {
   await page.getByTestId(`components-tab:${tab}`).click();

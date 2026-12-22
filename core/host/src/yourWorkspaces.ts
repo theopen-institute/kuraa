@@ -172,10 +172,18 @@ interface Deleted {
   deleted: number;
 }
 
+/**
+ * A workspace deleted, and opened again on purpose since (when, ms): said in the deletion's place, the later of the two
+ * counting. Never by itself: only as you open its folder, or join by a link to it (YourWorkspaces.openedAgain).
+ */
+interface OpenedAgain {
+  opened: number;
+}
+
 /** What is said of a workspace's deletion, and whether it opened by the key sealed with now; null where nothing is, or it does not open. */
-function deletionSaid(keys: Keys, id: string, s: StoredWorkspace | undefined): { says: Partial<Deleted>; now: boolean } | null {
+function deletionSaid(keys: Keys, id: string, s: StoredWorkspace | undefined): { says: Partial<Deleted & OpenedAgain>; now: boolean } | null {
   const o = s?.deleted ? unsealAny(ring(keys), s.deleted, deletedSetting(id)) : null;
-  return o && typeof o.value === 'object' ? { says: o.value as Partial<Deleted>, now: o.by === 0 } : null;
+  return o && typeof o.value === 'object' ? { says: o.value as Partial<Deleted & OpenedAgain>, now: o.by === 0 } : null;
 }
 
 // TRANSITION(1000, until 0.39): a deletion said in the entry itself, as before 0.37, until a computer of yours has said it apart (carries/deletions-apart.ts)
@@ -208,6 +216,12 @@ function isDeleted(keys: Keys, id: string, s: StoredWorkspace | undefined): bool
  */
 export function deleting(keys: Keys, id: string, now: number): WorkspacesChange {
   return { deleted: { [id]: { sealed: seal(ring(keys)[0]!, { deleted: now } satisfies Deleted, deletedSetting(id)) } }, workspaces: { [id]: null } };
+}
+
+/** What to change in the store for it to say a workspace deleted was opened again on purpose, at `now`; null where it is not said deleted. */
+export function openingAgain(keys: Keys, stored: Record<string, StoredWorkspace>, id: string, now: number): WorkspacesChange | null {
+  if (!isDeleted(keys, id, stored[id])) return null;
+  return { deleted: { [id]: { sealed: seal(ring(keys)[0]!, { opened: now } satisfies OpenedAgain, deletedSetting(id)) } } };
 }
 
 /** Of the workspaces this computer holds (by workspace id), those your store says were deleted. */
@@ -506,6 +520,24 @@ export class YourWorkspaces {
     if (!store) throw new Error('this computer does not keep your list of workspaces, so your other computers would not hear of it');
     if (!key) throw new Error('your settings key has not reached this computer yet, so your other computers would not hear of it; try again once it has');
     await store.changeWorkspaces(deleting(key, id, now));
+  }
+
+  /**
+   * A workspace opened here on purpose, its folder (Open a folder…) or by a link to it, by its own id: where your store
+   * says it was deleted, it says so no longer, so that it is not put away again here, and your other computers are
+   * offered it. Not for a copy asked of your list, which offers none deleted. Thrown where that cannot be said yet.
+   */
+  async openedAgain(id: string, now = Date.now()): Promise<void> {
+    await this.noting;
+    const store = this.o.store();
+    if (!store || store.readOnly) return;
+    const keys = await this.keys();
+    const stored = await store.workspaces();
+    const change = keys && stored && openingAgain(keys.keys, stored, id, now);
+    if (!change) return;
+    if (!keys.now) throw new Error('You deleted this workspace, and your settings key has not reached this computer yet, so it cannot be opened again here. Try again once it has.');
+    await store.changeWorkspaces(change);
+    this.o.log(`your workspaces: ${id.slice(0, 8)}… was deleted, and is opened again`);
   }
 
   /** This computer taken off a workspace (Remove this device from this workspace…): off its entry, which stays. */

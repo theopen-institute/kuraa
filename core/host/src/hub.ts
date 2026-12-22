@@ -266,7 +266,7 @@ export class Hub implements HubServed, HubParts {
     this.places = new HubFolders({
       profile: this.profile, repositories: this.repositories, keys: this.keys, platform: this.platform, table: this.table, nodes: this.nodes, serial: this.serial, closing: () => this.closing,
       root: () => this.root, list: () => this.list(), open: (e) => this.open(e), add: (e) => this.add(e), whenOpen: (id) => this.whenOpen(id), freeId: (name) => this.freeId(name),
-      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
+      folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), yours: () => this.yours, reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
       o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,

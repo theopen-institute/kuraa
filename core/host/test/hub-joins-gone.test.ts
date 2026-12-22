@@ -42,6 +42,18 @@ function port(goesOn: boolean): { p: HubJoinsPort; hosts: Map<string, unknown> }
   return { p, hosts };
 }
 
+describe('a join by a link to a workspace of yours you had deleted (0545, 1000 B10)', () => {
+  it.each([[true, 'going on in the copy here'], [false, 'let in where it is']])('says it is deleted no longer once in (%s: %s)', async (goesOn) => {
+    const { p, hosts } = port(goesOn);
+    const host = hosts.get('notes');
+    const again: string[] = [];
+    const joins = new HubJoins({ ...p, serial: ((step: () => Promise<unknown>) => step()) as unknown as SerialQueue, yours: () => ({ openedAgain: async (id: string) => void again.push(id) }) } as unknown as HubJoinsPort);
+    hosts.set('notes', host);
+    await joins.join(link(), undefined, goesOn);
+    expect(again).toEqual([workspace]);
+  });
+});
+
 describe('a join into a copy here whose host closed meanwhile (1000 B10)', () => {
   it('says the workspace was closed meanwhile, going on in that copy', async () => {
     const joins = new HubJoins(port(true).p);

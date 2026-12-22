@@ -135,6 +135,14 @@ export class HubJoins {
   }
 
   /**
+   * A workspace joined by a link to it, on purpose: one you had deleted (0545) is deleted no longer (1000 B10). Where that
+   * could not be said, the join stands, and the log says so.
+   */
+  private async openedAgain(workspace: string): Promise<void> {
+    await this.p.yours()?.openedAgain(workspace).catch((e: Error) => this.p.log(`your workspaces: ${workspace.slice(0, 8)}…: ${e.message}`));
+  }
+
+  /**
    * A workspace joined from an invite link, into a new folder in the hub's
    * folder. Its host goes on with the connections the join made. `progress`: an
    * id the app asks how it is going by (joinStatus) until it is done. It is
@@ -247,6 +255,7 @@ export class HubJoins {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
           await this.hostAgain(prep.goOn).goOnIn(invitation);
+          await this.openedAgain(prep.workspace);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
@@ -256,6 +265,7 @@ export class HubJoins {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
           await this.hostAgain(prep.inPlace).joinInPlace(invitation);
+          await this.openedAgain(prep.workspace);
           return this.p.list().find((w) => w.id === prep.inPlace.id)!;
         } catch (err) {
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
@@ -282,6 +292,7 @@ export class HubJoins {
           throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
+        await this.openedAgain(workspace);
         // Its name is in its history: until that comes (0846, on a slow line or sealed, a while), named by whom the link
         // is from, not as a workspace of its own (0911: "Shared workspace" was taken for the settings'); the list follows
         // its own name once it has come (named).

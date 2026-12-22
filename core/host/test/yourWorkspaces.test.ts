@@ -1,14 +1,14 @@
 // Your workspaces on all your computers (0376): listed in your settings' store, sealed with a key made from your
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { seal, readSealKey } from '../src/sealing.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
-import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, openingAgain, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -156,6 +156,20 @@ describe('the entries (0376)', () => {
     // Deleted on both at once: deleted, the same on each.
     const both = [mergeYouFile(two, gone, changeWorkspaces(two, deleting(key, ID, 2001), 2001)).text, mergeYouFile(two, changeWorkspaces(two, deleting(key, ID, 2001), 2001), gone).text];
     expect(deletedHeld(key, readWorkspaces(both[0]!), [ID])).toEqual([ID]);
+  });
+
+  it('opened again on purpose, is deleted no longer: listed again by the computer it was opened on (1000 B10)', () => {
+    const gone = changeWorkspaces(apply('', noting(key, readWorkspaces(''), [held()]), 1000), deleting(key, ID, 2000), 2000);
+    expect(openingAgain(key, readWorkspaces(gone), 'e5'.repeat(16), 3000)).toBeNull();
+    const again = apply(gone, openingAgain(key, readWorkspaces(gone), ID, 3000), 3000);
+    expect(deletedHeld(key, readWorkspaces(again), [ID])).toEqual([]);
+    expect(openingAgain(key, readWorkspaces(again), ID, 3001)).toBeNull();
+    const listed = apply(again, noting(key, readWorkspaces(again), [held()], { now: 3000 }), 3000);
+    expect(offered(key, readWorkspaces(listed), new Set())).toEqual([{ id: ID, name: 'Thesis', on: ['Laptop'] }]);
+    // The deletion said again meanwhile with a new key, by a computer that had not heard: not over it. Deleted since: deleted.
+    const resealed = apply(gone, noting([other, key], readWorkspaces(gone), [], { now: 9000 }), 9000);
+    expect(deletedHeld([other, key], readWorkspaces(mergeYouFile(gone, resealed, listed).text), [ID])).toEqual([]);
+    expect(deletedHeld(key, readWorkspaces(changeWorkspaces(listed, deleting(key, ID, 4000), 4000)), [ID])).toEqual([ID]);
   });
 
   it('say a deletion again with a new settings key (1000 B10), once, dated just after it', () => {
@@ -504,6 +518,19 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const old = 'e7'.repeat(16);
     await laptop.you.changeWorkspaces({ workspaces: { [old]: seal(sealKey, { deleted: 1000 }, workspaceSetting(old)) } });
     await until(async () => !!(await laptop.you.workspaces())?.[old]?.deleted, 20_000, 'the laptop to say the old deletion apart');
+
+    // Taken back on purpose: the folder kept, moved to where it is to stay and opened (Open a folder…). It stays, as the
+    // workspace it was, and is offered to the desktop again.
+    const back = join(laptop.home, 'grant-again');
+    renameSync(deleted.body.went.kept!, back);
+    const opened = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path: back, init: false }) });
+    expect([opened.status, opened.body]).toEqual([201, expect.anything()]);
+    await until(async () => {
+      const r = await desktop.call<{ workspaces: { id: string }[] }>('/hub/api/yours');
+      return r.body.workspaces?.some((w) => w.id === offered[0]!.id);
+    }, 60_000, 'the desktop to be offered it again');
+    expect((await laptop.call<{ workspaces: { id: string }[] }>('/hub/api/workspaces')).body.workspaces.map((w) => w.id)).toEqual([opened.body.workspace.id]);
+    expect(existsSync(back)).toBe(true);
   });
 
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {

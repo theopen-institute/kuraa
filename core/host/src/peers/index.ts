@@ -40,7 +40,7 @@ export type { Reread } from './reading.js';
 export { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, readRecord, revokeKeyMessage, serverInfoMessage, signedEntry, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 export { keepRevoked, revokedByItself, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 export type { RoomsAcross, RoomView, RoomsHost } from './rooms.js';
-export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, RefusalCode, ServerAbout, ServerAccountsShown, ServerForPeopleShown, ServerGivenShown, ServerInvitationShown, ServerPeopleRole, ServerPerson, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './serverAdd.js';
+export type { AskOptions, AsIdentity, CheckedIdentity, IdentitySigner, JoinAnswer, JoinRequest, ListenOptions, Named, RefusalCode, Refused, ServerPeopleRole } from './serverAdd.js';
 export { checkLine, checkName, readServerLine, type ServerLine } from './serverLine.js';
 export { hexKey, isHexKey, isSignature } from './shapes.js';
 export type { BoxPair } from './spaceKeys.js';

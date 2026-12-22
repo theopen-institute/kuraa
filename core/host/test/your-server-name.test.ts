@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AddAnswer } from '../src/peers/serverAdd.js';
+import type { AddAnswer } from '../src/serverAdmin.js';
 import type { Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 
@@ -137,7 +137,7 @@ describe('your role on a server, as its refusal says it (1000 R5)', () => {
   it('is kept where it refuses for another reason, though its words name the owner', async () => {
     const { servers, sealed } = await setUp();
     answers.push(refused('only the server’s owner may do that; not this server’s owner', 'not-owner'));
-    await expect(servers.settings(KEY)).rejects.toMatchObject({ status: 400 });
+    await expect(servers.admin.settings(KEY)).rejects.toMatchObject({ status: 400 });
     expect(sealed()!.role).toBe('owner');
   });
 

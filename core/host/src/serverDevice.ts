@@ -5,7 +5,8 @@
 // yours (unmarked: as your phone is), and it answers a link good once for an hour, which makes a passkey in a browser and
 // signs that browser in.
 import { HttpError } from './base/errors.js';
-import { type AddAnswer, type AddRequest, isHexKey, loadPerson, loadServerAdd, loadXwingNamed, type Person, type ServerLine } from './peers/index.js';
+import { isHexKey, loadPerson, loadXwingNamed, type Person, type ServerLine } from './peers/index.js';
+import { type AddAnswer, type AddRequest, loadServerTalk } from './serverAdmin.js';
 import { serverInfo, serverOrigin } from './serverAccount.js';
 
 export { serverOrigin };
@@ -39,7 +40,7 @@ export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswe
 
 /** `line`'s server made one of `person`'s devices by its address (`deviceAsked`, asked over the DHT as their identity). */
 export async function makeServerDevice(line: ServerLine, person: Person, you: unknown, bootstrap: unknown[] | undefined): Promise<{ link: string; expires: number }> {
-  const { askServer, ServerAskError } = await loadServerAdd();
+  const { askServer, ServerAskError } = await loadServerTalk();
   return deviceAsked(async (request) => {
     try {
       return await askServer(line.at, request, { bootstrap, name: line.name, as: person });

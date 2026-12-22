@@ -14,7 +14,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { keepVouched } from '../../host/src/peers/holder.js';
 import { vouchFor } from '../../host/src/peers/person.js';
-import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
+import { loadServerTalk, type AddRequest } from '../../host/src/serverAdmin.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
 import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
@@ -321,6 +321,7 @@ describe('a server’s web side (0170)', () => {
     expect(Object.keys(sealedFor)).toContain(cyBox.publicKey.toString('hex'));
     const line = await serverAt(s.origin);
     const asCyComputer = { name: cy.name, events: cy.events, secretKey: null, device: { key: cySigning, vouched: vouchFor(cy, cySigning.publicKey.toString('hex'), 'Cy', { box: cyBox.publicKey.toString('hex') }) } };
+    const { askServer } = await loadServerTalk();
     const ask = (request: AddRequest) => askServer(line.at, request, { bootstrap: testnet.bootstrap as never, name: line.name, as: asCyComputer });
     const sealedVault = await ask({ t: 'device-vault' });
     expect(sealedVault.t).toBe('device-vault');

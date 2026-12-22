@@ -29,7 +29,7 @@ const NOT_MODULES = new Set(['./style.css', './shared-modules.json']);
 /**
  * The page's alone: a host half never imports them. Of the components' contracts (0426, H3), those whose points and
  * services are the page's: the file tree's rows, the inspector's sections, the Library's
- * references, the Text view's seams, a document's code (Running code's, 1000 M2), the codebook (Coding's, 0570 step 2), the graph's groups (0572 §1d). And the editor's side of a format (0428 step 3): ProseMirror's, and Pandoc's
+ * references, the Text view's seams, the page's chunk runner (Running code's, 1000 M2), the codebook (Coding's, 0570 step 2), the graph's groups (0572 §1d). And the editor's side of a format (0428 step 3): ProseMirror's, and Pandoc's
  * editor module.
  */
 const PAGE_ONLY = new Set([

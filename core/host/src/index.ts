@@ -1,5 +1,6 @@
 export { startHost, joinWorkspace, copyFromDevice, type KeptHost, type RunningHost } from './host-start.js';
-import { loadInvite, loadMeeting, loadPairing, loadPerson, loadPersonKeys, loadRelay, loadServerAdd, loadVersions } from './peers/index.js';
+import { loadInvite, loadMeeting, loadPairing, loadPerson, loadPersonKeys, loadRelay, loadVersions } from './peers/index.js';
+import { loadServerTalk } from './serverAdmin.js';
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './base/errors.js';
 /** One way to answer a request (0831 R4): a table of routes, answered by dispatch; JSON sent, and read within a limit. */
@@ -80,11 +81,12 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
   return () => versionNews.off('newer', fn);
 }
 
-/** A server's side of your servers (0442): its line, the key it listens on, the listener (loaded only when called). */
+/** A server's side of your servers (0442): its line, the key it listens on, the listener, reading every request (loaded only when called). */
 export function serverAdds() {
-  return loadServerAdd();
+  return loadServerTalk();
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, RefusalCode, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/index.js';
+export type { CheckedIdentity, IdentitySigner, RefusalCode, ServerLine, ServerPeopleRole } from './peers/index.js';
+export type { AddAnswer, AddRequest, ComponentSet, ServerAbout, ServerAccountsShown, ServerForPeopleShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './serverAdmin.js';
 
 /** The meeting point (0806, step 2): a server waiting there for its people, a device finding them (loaded only when called). */
 export function meetingPoint() {

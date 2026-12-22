@@ -7,7 +7,8 @@
 // (`watch`), which it holds until its workspaces given change (a link handed to someone), then answers. Not while this
 // computer saves its battery or data (the hourly run is left for then); after a failure, asked again later.
 import type { YourServers } from './yourServers.js';
-import { decodeLink, type ServerGivenShown } from './peers/index.js';
+import { decodeLink } from './peers/index.js';
+import type { ServerGivenShown } from './serverAdmin.js';
 
 /** How many links a workspace given is handed at a time; handed more once fewer than half are left. */
 export const GIVEN_LINKS = 10;
@@ -64,7 +65,7 @@ export class GivenLinks {
     const links = await this.p.makeLinks(workspace.id, GIVEN_LINKS);
     if (!links) throw Object.assign(new Error('Only an admin can do this, from a computer that has the workspace'), { status: 403 });
     try {
-      return await servers.giveToPeople(serverKey, { name: workspace.name, ...whom, links });
+      return await servers.admin.giveToPeople(serverKey, { name: workspace.name, ...whom, links });
     } catch (e) {
       await this.p.revoke(workspace.id, links.map((l) => decodeLink(l).id)).catch(() => undefined);
       throw e;
@@ -74,9 +75,9 @@ export class GivenLinks {
   /** No longer given: the links it had not given anyone taken back, where the workspace is here. */
   async ungive(serverKey: string, workspace: string): Promise<ServerGivenShown[]> {
     const servers = this.need();
-    const ids = await servers.ungive(serverKey, workspace);
+    const ids = await servers.admin.ungive(serverKey, workspace);
     await this.p.revoke(workspace, ids).catch((e: Error) => this.p.log(`given workspaces: links not taken back: ${e.message}`));
-    return servers.given(serverKey);
+    return servers.admin.given(serverKey);
   }
 
   /** More links handed to each server of yours you run, for each workspace it gives that is held here, as they are used. One run at a time. */
@@ -91,7 +92,7 @@ export class GivenLinks {
     const servers = this.p.servers();
     const mine = (await servers?.list()) ?? [];
     for (const s of mine.filter((x) => x.role)) {
-      const answer = await servers!.givenHeld(s.key).catch(() => null);
+      const answer = await servers!.admin.givenHeld(s.key).catch(() => null);
       if (!answer) continue;
       this.since.set(s.key, answer.digest);
       await this.handMore(servers!, s, answer.given);
@@ -119,7 +120,7 @@ export class GivenLinks {
       const links = await this.p.makeLinks(g.workspace, Math.min(GIVEN_LINKS - g.left, room));
       if (links?.length) this.handed.set(key, [...recent, { at: now, n: links.length }]);
       if (!links?.length) continue;
-      await servers.giveLinks(s.key, g.workspace, links);
+      await servers.admin.giveLinks(s.key, g.workspace, links);
       this.p.log(`given workspaces: ${links.length} more links for ${g.name} handed to ${s.name}`);
     }
   }
@@ -136,7 +137,7 @@ export class GivenLinks {
         if (!servers) break;
         try {
           const since = this.since.get(key);
-          const r = await servers.givenHeld(key, { wait: WATCH_WAIT_MS, ...(since ? { since } : {}) });
+          const r = await servers.admin.givenHeld(key, { wait: WATCH_WAIT_MS, ...(since ? { since } : {}) });
           if (stop.signal.aborted) break;
           failed = 0;
           // Not asked again at once, whatever it answers (WATCH_ROUND_MS).

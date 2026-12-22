@@ -320,6 +320,14 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   return { by, cut, stranger, waits, heads, unsure };
 }
 
+/**
+ * Whether what the gate says of a commit rests on a commit its maker's cut names that is not here (1000, A1): refused by
+ * what is here, it may count once that comes. For who refuses more than the change by it (a join: join.ts).
+ */
+export async function restsOnAbsent(git: Repository, commit: string, ours: string | null, given: GateContext): Promise<boolean> {
+  return (await attribute(git, commit, { ...membersOnly(given), whole: ours === null })).unsure;
+}
+
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
 export async function gate(git: Repository, ours: string | null, theirs: string, given: GateContext): Promise<GateResult> {
   const ctx: GateContext = { ...membersOnly(given), whole: ours === null };

@@ -24,7 +24,7 @@ import { deviceFor, type DeviceFor } from './personKeys.js';
 import type { PeerOptions } from './peers.js';
 import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
-import { gate } from './gate.js';
+import { gate, restsOnAbsent, type GateContext } from './gate.js';
 import { Identity } from './identity.js';
 import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
 import { syncGitOf, type TokensAt } from '../syncGit.js';
@@ -497,9 +497,11 @@ export async function copyFromAny<T extends { from: string }>(next: (ms: number)
 /**
  * Why a first copy a device offered is not to be taken (0099; a member's since 0970), or null: judged as work coming in
  * from that device (what no one known signed is its person's; a server's, refused), its files at the tip holding a
- * change refused (one kept out since, by a merge, holds nothing of it); or naming policy it did not send.
+ * change refused (one kept out since, by a merge, holds nothing of it); or naming policy it did not send. A join waits
+ * for no commit (1000, A1): work of someone taken out that only a commit the copy lacks could show to be from before
+ * is not taken from this device either, as it may be from after, but said as such: the copy may be taken once it comes.
  */
-async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, device: string, link: ReturnType<typeof decodeLink>, o: { server: boolean }): Promise<string | null> {
+export async function firstCopyRefused(git: Repository, node: Pick<PeerNode, 'identity' | 'ws'>, tip: string, device: string, link: ReturnType<typeof decodeLink>, o: { server: boolean }): Promise<string | null> {
   // What the link's maker had, signed in the link: taken as it is (what came before it is the workspace's own history,
   // signed or not); only what came after it is the device's to answer for. No such commit in the copy: not taken. A
   // link that says none (from before links said their tip): a server's copy not taken; a member's judged whole.
@@ -519,12 +521,16 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   // Each commit counted as its signer's only where it was made in this workspace (0975: the gate's madeHere), by the
   // operations here: every one is this workspace's (its records are), whole or not yet.
   const ws = node.ws;
-  const g = await gate(git, vouched ? link.tip! : null, head, { policy, known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null });
+  const base = vouched ? link.tip! : null;
+  const ctx: GateContext = { policy, known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, servers: await id.everServers(records), cutKeys: await id.cutKeys(), from, personOf: (k) => byKey.get(k) ?? null, nameOf: (p) => names.get(p) ?? null };
+  const g = await gate(git, base, head, ctx);
   if (g.waitFor.length) return 'commits naming policy it did not send';
   const blob = (commit: string, path: string) => git.objectAt(commit, path);
   for (const r of g.refused) {
     // As the refused change left it, made or taken away: still so at the tip.
-    if ((await blob(head, r.path)) === (await blob(r.commit, r.path))) return `${r.path} as a change no one who may made`;
+    if ((await blob(head, r.path)) !== (await blob(r.commit, r.path))) continue;
+    if (await restsOnAbsent(git, r.commit, base, ctx)) return `${r.path} as someone since taken out left it, and does not hold yet what says whether that still counts (try again in a while)`;
+    return `${r.path} as a change no one who may made`;
   }
   return null;
 }

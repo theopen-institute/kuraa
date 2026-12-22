@@ -10,6 +10,7 @@ import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
+import { firstCopyRefused } from '../src/peers/join.js';
 import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
@@ -269,6 +270,23 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, before, kept, waiting)).waitFor).toEqual([]);
     // The other order, `h` here before Bo's work is judged: counted at once, nothing waited for.
     expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
+  });
+
+  it('says of a first copy whose verdict rests on a cutoff’s commit it lacks that it may count yet, never that no one who may made it (1000, A1)', async () => {
+    // Bo's change, in the copy a device offers someone joining; and a removal naming a commit that device does not hold.
+    const r = repo();
+    const bos = await commit(r, 'free.md', 'Bo’s.\n', bo.key);
+    const offered = async (cutoff: string[], inSpaces: string[]) => {
+      // The base is signed by no one: a device of Ada's offers the copy.
+      const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff, inSpaces });
+      const identity = { records: async () => [], policy: async () => p.policy, people: async () => [{ key: ada.id, keys: [hex(ada.key)], name: 'Ada' }, { key: bo.id, keys: [hex(bo.key)], name: 'Bo' }], whoIs: async () => ada.id, everServers: async () => new Set(), cutKeys: async () => new Map() };
+      return firstCopyRefused(r.git, { identity, ws: { id: WS, forkedFrom: null } } as unknown as Parameters<typeof firstCopyRefused>[1], bos, 'ada', {} as Parameters<typeof firstCopyRefused>[4], { server: false });
+    };
+    const absent = 'ee'.repeat(20);
+    expect(await offered([absent], [])).toMatch(/^free\.md as someone since taken out left it.*try again/);
+    // All the workspace's own the removal names is here: settled either way, whatever it names of spaces.
+    expect(await offered([r.base], [absent])).toBe('free.md as a change no one who may made');
+    expect(await offered([bos], [absent])).toBeNull();
   });
 
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {

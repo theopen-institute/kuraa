@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 480 left for later, in 383 records.
+326 not decided and 480 left for later, in 384 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 100
+- [Identity, keys and permissions](#identity-keys-and-permissions): 103
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2201,6 +2201,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
+
+### [1010](1010-an-identity-retired-without-a-new-rule.md) An identity retired without a new rule
+
+*Not decided* ([Not decided](1010-an-identity-retired-without-a-new-rule.md#not-decided)):
+
+- Whether waiting for an admin is acceptable: If a member's place must pass without anyone's yes, that takes an operation of its own, and most of what 1003 ran into with it.
+- Whether an admin's place should pass in two parts: as a member at once, by themselves, with the owner asked for the admin's role alone.
+- Whether the old identity should say of itself that it is retired, as a note that decides nothing, so that someone who invites it by mistake is told who to invite instead.
 
 ## Hosts, hubs and servers
 

@@ -2,9 +2,10 @@
 // asked for in a pane gone shown in none, and the peers read once for every section showing them.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// TanStack Query (0363) takes a page with no window for a server, and polls nothing there: a window, before it loads.
+// TanStack Query (0363) takes a page with no window for a server, and polls nothing there: a window, before it loads,
+// that is listened to (the library that drags files, loaded with the versions, listens as it loads).
 vi.hoisted(() => {
-  (globalThis as { window?: unknown }).window ??= globalThis;
+  (globalThis as { window?: unknown }).window ??= Object.assign(globalThis, { addEventListener: () => undefined, removeEventListener: () => undefined });
 });
 import { createRenderer, defineComponent, h, ref, shallowRef } from 'vue';
 import type { CommitInfo, HostApi, PeersInfo } from '../src/api.js';

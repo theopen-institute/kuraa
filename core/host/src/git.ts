@@ -1,7 +1,8 @@
 // Git, called as a child process: the one on the PATH (no app brings one: 0288), or another named (useGit).
 import { hashing } from './base/crypto.js';
-import { programPath, runProgramSync, startProgram, type Program } from './programs.js';
+import { programPath, runProgram, runProgramSync, startProgram, type Program } from './programs.js';
 import { existsSync } from 'node:fs';
+import { win32 } from 'node:path';
 
 export interface GitResult { stdout: string; stderr: string; code: number; /** stdout as bytes (a blob may not be text). */ bytes: Buffer }
 
@@ -163,8 +164,25 @@ export const NON_INTERACTIVE: Record<string, string> = {
   GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes',
 };
 
-/** Stop a git process and what it started (it has its own process group, where it can). */
+/** Windows' own program that stops another and all it started, by its whole path (0968); null where Windows does not say its folder. */
+function taskkill(): string | null {
+  const root = process.env.SystemRoot;
+  return root && win32.isAbsolute(root) ? win32.join(root, 'System32', 'taskkill.exe') : null;
+}
+
+/**
+ * Stop a git process and what it started: its process group, where it has one of its own. On Windows, git and every
+ * program it started, by `taskkill`: git stopped alone leaves the helper that fetches going
+ * (git-remote-https), which finishes the fetch, its output held open until it does.
+ */
 export function killGroup(child: Program): void {
+  if (process.platform === 'win32') {
+    const program = taskkill();
+    // Ended already: its number may be another program's by now.
+    if (!program || !child.pid || child.exitCode !== null || child.signalCode !== null) return void child.kill('SIGTERM');
+    runProgram(program, ['/pid', String(child.pid), '/t', '/f'], { windowsHide: true, timeout: 10_000 }).catch(() => child.kill('SIGTERM'));
+    return;
+  }
   try {
     if (OWN_GROUP && child.pid) process.kill(-child.pid, 'SIGTERM');
     else child.kill('SIGTERM');

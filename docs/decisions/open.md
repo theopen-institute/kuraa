@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 476 left for later, in 380 records.
+325 not decided and 475 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 101
+- [Identity, keys and permissions](#identity-keys-and-permissions): 100
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2144,10 +2144,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Removing an identity's or a device's key from the store with the person's word: `remove` still takes any name: a host that is not what it should be can delete the identity's key from this computer (the person then…
 - The server-device act vouches for any key (apps-native U-4, crypto-keys' unconfirmed note): make <server> one of your devices names the server in the host's words and vouches for whatever key comes, for the act's 15…
-
-*Later* ([Later](0971-the-keys-boundary-closed.md#later)):
-
-- `xwing-1` lockboxes dropped, once each space's epoch made before 0802 has been followed by one made since (a new reader, a removal), or a carry seals each such lockbox again as `xwing-2`.
 
 ### [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) A handover final whoever reads, and junk kept from the policy's records
 

@@ -208,7 +208,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   (the page, the fakes, so `check`), the host half as it is loaded (shape, companion suffix, `requires` loop: the
   folder, Add, the catalogue's versions, `check`); Remove at once only for a component that could not be loaded, a
   loaded one's module staying in the process and in open pages until the app starts again. With it, a component from
-  elsewhere's credential kept (`CREDENTIAL_NAME` takes `features.acme.words/key`).*
+  elsewhere's credential kept (`CREDENTIAL_NAME` takes `features.acme.words/key`).* *Settled (owner, 2026-12-21): Remove
+  stays at the next start and says so; a page part that could not start is said in a line on its component's page. Done
+  (r1221-settled-kits).*
 - **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
   says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
   host holds a host module to `brings`. *Done (r1221-page-ids): held to the features its manifest brings, which the
@@ -267,7 +269,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
   contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
   declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
-  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.* *Settled (owner,
+  2026-12-21): a component's own point may be dropped, told by `pnpm compat` and not refused, published or not. Done
+  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).*
 
 ## 3. One rule where there are two
 
@@ -346,7 +350,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   named.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
-  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*
+  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).* *Settled
+  (owner, 2026-12-21): the runner's types in Code's contract before the kits' first publish. Done (r1221-settled-kits):
+  `kuraa.code` 2.0 is the open document's session alone (`KURAA_CODE_2`), 1.2 served through its translation.*
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
   `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
@@ -417,8 +423,8 @@ second way to hand a line over is wanted).
   (r1221-stores-leftovers): 0705's move dropped; five routes out (`OUTSIDE_LINKS.sync` kept: three tests of other
   features sync by it); `sites` a devDependency, `site-ghost` not named; the floor's rule written and the dead branches
   marked; the veto half gone; the accounts' file read by `accountsKept` alone and the device rule written once
-  (`mayHaveDevice`). Left: `TRANSITION(0802)`, which 0980 kept, as dropping it loses lockboxes sealed `xwing-1` (the
-  owner's).*
+  (`mayHaveDevice`). `TRANSITION(0802)`, which 0980 kept, is no transition: dropping it loses lockboxes sealed
+  `xwing-1`, so the code stays for good, unmarked (r1221-settled-kits).*
 - **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
   900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
 

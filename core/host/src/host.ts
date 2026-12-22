@@ -51,6 +51,7 @@ import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
+import { DocumentIds } from './document-ids.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import { runProviders, type RunProviders } from './run-providers.js';
 import { createRequestHandler, type HostServed } from './http.js';
@@ -2241,6 +2242,9 @@ export class Host implements HostPorts, HostServed {
 
   /** The shared index of the workspace (0196, step 14: workspace-index.ts), the core's `workspace-index` service. */
   readonly workspaceIndex = new WorkspaceIndex(this.workspaceFiles, (m) => this.log(m));
+
+  /** Documents' ids (0182), given by the core (document-ids.ts, 1000 M6) from what its index reads. */
+  readonly documentIds = new DocumentIds(this);
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here

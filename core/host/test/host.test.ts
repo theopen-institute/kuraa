@@ -135,7 +135,8 @@ describe('host', () => {
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ALICE, schema });
     clients.push(c);
     await c.ready;
-    expect(c.read().textContent).toBe('');
+    // Begun with its id alone (0182, the core's: 1000 M6).
+    expect(c.read().textContent).toMatch(/^kuraa-document-id: [a-z0-9]{8}$/);
     // Opened and left untouched: nothing on disk, nothing in the file list.
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'drafts'))).toBe(false);

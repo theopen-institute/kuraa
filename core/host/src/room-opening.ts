@@ -26,7 +26,7 @@ export interface RoomOpeningPort {
 
 /** Rooms opened. */
 export class RoomOpening {
-  constructor(private readonly host: Pick<HostPorts, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace' | 'documentIds'>, private readonly port: RoomOpeningPort) {}
 
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
   private readonly opening = new Map<string, Promise<RoomRecord>>();
@@ -192,14 +192,14 @@ export class RoomOpening {
 
   /**
    * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
-   * fields features give a new document (0182); or nothing. It is the start of a document being made in Kuraa, whose
+   * fields a new document is given (0182: its id, the core's, and the features'); or nothing. It is the start of a document being made in Kuraa, whose
    * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
   private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
     const given = (await this.host.features.draftText(path)) ?? '';
     const body = given.trim() !== '' && this.hasBody(type, given);
     if (!type.header) return given ? { text: given, body } : null;
-    const fields = this.host.features.newDocumentFields(path, given);
+    const fields = await this.host.documentIds.newDocumentFields(path, given);
     if (!Object.keys(fields).length) return given ? { text: given, body } : null;
     try {
       return { text: type.header.write(given, fields), body };

@@ -177,7 +177,10 @@ component that names it.
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
-the rest of what two components must do alike.
+the rest of what two components must do alike. The core gives a document made in the app its id, and a copy one of its
+own; `kuraa.new-document` gives a new document's other fields (an id a component gives there is passed over). A
+component that writes files of its own (an import's documents) makes their ids with `newDocumentId()`
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6).
 
 Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
 DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.

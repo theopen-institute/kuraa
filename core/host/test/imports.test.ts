@@ -22,10 +22,11 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-async function hub(): Promise<RunningHub> {
+/** A hub, its hosts with Links and Annotations (`links: false`, without Links). */
+async function hub(o: { links?: boolean } = {}): Promise<RunningHub> {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-import-'));
   dirs.push(root);
-  const h = await startHub({ root, hosts: { manifests: standardManifests, timings: FAST, features: [linksFeature, annotationsFeature] } });
+  const h = await startHub({ root, hosts: { manifests: standardManifests, timings: FAST, features: o.links === false ? [annotationsFeature] : [linksFeature, annotationsFeature] } });
   running.push(h);
   return h;
 }
@@ -138,6 +139,24 @@ describe('importing from another workspace (0415)', () => {
     expect(idOf(text)).toBe(id);
     expect(text).toContain('From before ids.');
     expect(field(text, 'kuraa-imported-commit')).toBe(git(one.path, 'rev-parse', 'HEAD'));
+  });
+
+  // The id is the core's to give (1000 M6): no "Turn Links on" in the workspace it comes from.
+  it('gives a document with no id one where it is, Links off there', async () => {
+    const h = await hub({ links: false });
+    const one = await workspace(h, 'One');
+    const two = await workspace(h, 'Two');
+    writeFileSync(join(one.path, 'old.md'), '---\ntitle: Old\n---\n\nFrom before ids.\n');
+    git(one.path, 'add', 'old.md');
+    git(one.path, 'commit', '-qm', 'An old document');
+
+    const r = await call(h, '/hub/api/import', { from: one.id, path: 'old.md', to: two.id, by: { name: 'Ana' } });
+    expect(r.status, await r.clone().text()).toBe(200);
+    const { path, id } = (await r.json()) as { path: string; id: string };
+    expect(id).toMatch(/^[a-z0-9]{8}$/);
+    expect(idOf(readFileSync(join(one.path, 'old.md'), 'utf8'))).toBe(id);
+    expect(git(one.path, 'log', '-1', '--format=%s')).toBe('Give old.md an id, to import it into Two');
+    expect(idOf(readFileSync(join(two.path, path), 'utf8'))).toBe(id);
   });
 
   it('refuses a folder, a file of this workspace, and what is not there, changing nothing', async () => {

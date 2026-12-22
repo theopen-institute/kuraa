@@ -4,6 +4,10 @@ area: interface
 ---
 # 0560 · The theme editor in cards; Remove this theme asks
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md).
+<!-- /made -->
+
 > Adds to [0555](0555-the-theme-editor-in-three-sections.md) and [0426](0426-every-component-sealed.md) (H1, the page's
 > common classes): the theme editor's parts each a card, as Settings' own parts are, Markdown a part of its own, last;
 > and Remove this theme… asks first.

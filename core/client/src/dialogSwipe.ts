@@ -1,5 +1,5 @@
 // Back in a dialog by a swipe (0992): on a touch screen, a finger drawn in from the dialog's left edge goes back out of
-// the page shown in it (a section of Settings, a person in Settings › Workspace, a theme in You, …), as phones' own
+// the page shown in it (a section of Settings, a person in Settings › Workspace, …), as phones' own
 // settings do and as its ‹ link does: the last of those links shown (`.subpanel-back`, or a button marked
 // `data-back`), the one a mouse's back button presses (ModalDialog.vue). The page follows the finger; let go far
 // enough in, or flicked, it goes back, and otherwise slides back where it was. Where no ‹ link is shown (Settings' list

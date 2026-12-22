@@ -5,6 +5,10 @@ changes: [0485, 0417, 0585, 0614, 0610, 0201, 0879]
 ---
 # 1007 · A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-22); built.** *"For the moment, I want all component settings in the
 respective components settings, not in You, Workspace, or Host. Those three should just be for things in core."* And, of
 [1006](1006-the-iphones-reports-of-21-december.md)'s two recommendations, *"Done button and Folding in components are

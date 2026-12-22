@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// A component's theme editor (0212), drawn in Settings › You in the theme chooser's place. It is given the themes'
+// A component's theme editor (0212), drawn in the core's window for it (ThemeEditorDialog, 1008). It is given the themes'
 // context: the theme to start from and the fonts it brings, the page shown in a theme as it is made, and a theme kept
-// as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or Settings
+// as one of the person's own with its fonts (checked again here, as any theme is) and chosen. Left, or its window
 // closed, the page shows the theme chosen. The editor saves as the theme changes (0405), as it is left too: a save
 // may come as it is disposed, and is kept still. A theme it made, forgotten when it is back where it started (0409).
 // Under it, Remove this theme…, once it is one of the person's own: asked first (0560), then removed, the editor left,
-// nothing saved after, and You shown again.
+// nothing saved after.
 // The theme it is based on (0566): every theme the chooser lists offered as one (but the theme being edited), Kuraa's
 // own first; the one chosen kept beside the theme as it is saved, never in it.
 import { onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
@@ -18,7 +18,7 @@ import { baseKey, baseOf, chooseTheme, chosenTheme, fontsOf, ownThemes, pageSche
 const props = defineProps<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart }>();
 const emit = defineEmits<{
   done: [];
-  /** Changes the editor cannot keep, and why; null once none (0557): Settings' Done says so rather than leaving. */
+  /** Changes the editor cannot keep, and why; null once none (0557): its window's Done says so rather than leaving. */
   unsaved: [why: string | null];
 }>();
 
@@ -109,7 +109,7 @@ onUnmounted(() => {
 
 /**
  * Remove this theme…: asked first, as it cannot be undone (0560); then the editor let go (a save as it goes is not
- * kept), the theme removed, and You again.
+ * kept), the theme removed, and its window closed.
  */
 async function remove(): Promise<void> {
   const id = own.value;

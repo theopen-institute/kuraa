@@ -5,7 +5,7 @@ area: interface
 # 0557 · Done says a theme is not saved
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md).
+> Changed by [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) and [1008](1008-the-main-panels-drawn-by-the-core.md).
 <!-- /made -->
 
 > Adds to [0405](0405-a-theme-saved-as-it-changes.md) and [0063](0063-settings-keep-what-you-change.md):

@@ -2,7 +2,7 @@
 // index.ts since 0792 R7.
 import type { Theme } from '@kuraa-writer/theme-kit';
 
-/** A theme editor (0212): drawn in Settings › You in the theme chooser's place, under a way back. */
+/** A theme editor (0212): drawn in a window of the core's for it, opened from Settings › You's theme chooser (1008). */
 export interface ThemeEditorPanel {
   /** What it is called where it is offered ("Theme editor"). */
   label: string;
@@ -81,11 +81,11 @@ export interface ThemeEditorContext {
   /**
    * Whether it has changes it could not keep, and why, in words (`save` refused them: the theme's store not reached,
    * say; colours that cannot be read are kept as a draft, 0559); null once it has none. Told as that changes.
-   * Settings' Done does not leave while there are such changes: it says why, beside a way to leave without them
+   * Its window's Done does not leave while there are such changes: it says why, beside a way to leave without them
    * (0557). Optional: an older core has none.
    * @since shell.theme-editor 1.1
    */
   unsaved?(why: string | null): void;
-  /** Leave the editor: the page shown in the theme chosen, the chooser again. */
+  /** Leave the editor: its window closed, the page shown in the theme chosen. */
   done(): void;
 }

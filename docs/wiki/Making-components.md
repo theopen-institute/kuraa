@@ -75,7 +75,7 @@ The core's contribution points:
 | `shell.open-link` | page-kit | A link followed in a document, asked before Kuraa opens it, a slot |
 | `shell.folder-text` | page-kit | Which file in a folder is its text, a slot (one choice with the host's `kuraa.folder-text`) |
 | `shell.popup-menus` | page-kit | The page's menus drawn another way (the system's), a slot of the device's |
-| `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme (each in use, not a slot) |
+| `shell.theme-editor` | page-kit | A theme editor, offered in Settings › You › Theme and opened in a window of its own (each in use, not a slot) |
 | `kuraa.file-marks` | page-kit | Facts about files (a mark, a state) that every surface showing files reads |
 | `editor.footer` | `@kuraa-writer/editor/contract` | A line at the foot of the document's ⋯ menu |
 | `shown.places` | `@kuraa-writer/editor/contract` | Where something is shown in a file's view |
@@ -283,14 +283,13 @@ own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.x, [decision
 
 | Entry | Holds | Imported by |
 |---|---|---|
-| `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`headerForm` and its `HeaderFormContext`, `languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
+| `@kuraa-writer/format-kit` | the type and what it is made of (`DocumentType`, `ShownType`, `DocumentHeader`, `DocumentSemantics`, `HeaderField`, …), `defineFormat`, the page half's neutral members (`languages`, `source`, `styles`), a shown type's `view`, the block renderer (`kuraa.block`), and the kernel's functions a format needs | host and page halves (it imports `prosemirror-model` alone) |
 | `@kuraa-writer/prosemirror-kit` | the editor module: `FormatEditor` (plugins, node views, the looks of its nodes as `views`, commands, the formatting bar's buttons, each a few characters or an icon, Lucide's since 1.1, help), `EditorContext` (with `service(name)`, a service by name as a feature asks one: citing is the Library's `library.citing`), `DELIBERATE_EDIT` | page halves |
 | `@kuraa-writer/format-kit/host` | a shown type's service in the host (`FormatService`: routes under `/api/formats/<type>/…`, downloads, what it acknowledges) | host halves |
 
 A format is a component of two halves, each made with `defineFormat`: its host half gives the type (and, for a shown
 type the host does more for, its `service`); its page half gives the type and what it does in the page: its editor
-module (`editor`) or a shown type's `view`, its header's form (`headerForm`, drawn into an element, reading and writing
-the open document's header that the editor gives it, `ctx.header()`), the languages it highlights in (`languages`),
+module (`editor`) or a shown type's `view`, the languages it highlights in (`languages`),
 the Source view's look (`source`) and its `styles`, which are on the page while the format is in use. Its `styles`
 style everything it draws, its node views, its plugins' decorations, its schema's `toDOM` and a shown type's view alike,
 by classes prefixed with its component's id as any component's (`format-pandoc-citation`, `format-pdf-page`); where a
@@ -298,11 +297,12 @@ rule is the document's as a whole, a plugin of its editor module may class the e
 (format-pandoc's `format-pandoc-doc`). A library's own stylesheet goes under its class too (format-pdf's copy of pdf.js's,
 every selector under `.format-pdf-view`). The title, the
 header kept out of the page and the open document's header are the editor's, made from the type's `header`: a format
-draws none of them. A format built on Pandoc's Markdown builds on format-pandoc's contract
+draws none of them. Nor does it draw the form Settings › Document has for its header: that is the app's for every
+format, of the fields the type's header gives (`header.fields`, `header.required`) and in its words (`header.words`). A format built on Pandoc's Markdown builds on format-pandoc's contract
 (`@kuraa-writer/format-pandoc/contract`, its type: `createPandocType`; `/editor-contract`, its editor module:
-`createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Its header's form and Source
-view's look it has from format-pandoc's page service, which format-pandoc's page half offers (`services`) and draws:
-`ctx.service(PANDOC_PAGE)` (`format-pandoc.page`, named in `uses`) in its `headerForm` and its `source`, whose context
+`createPandocEditor`), naming `format-pandoc.extension` in `uses`, as R Markdown does. Its Source
+view's look it has from format-pandoc's page service, which format-pandoc's page half offers (`services`):
+`ctx.service(PANDOC_PAGE)` (`format-pandoc.page`, named in `uses`) in its `source`, whose context
 gives the services formats offer each other.
 
 A component adds a **kind of callout** at format-pandoc's contribution point `format-pandoc.callouts` 1.0
@@ -414,7 +414,7 @@ ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: it
 
 An editor of yours has the rest of what Kuraa's own editor uses the same way. `kuraa.formats` gives a document type's
 editor module (`editor(type)`: its keys, cues, the looks of its nodes; none where the person turned it off;
-`kuraa.prosemirror` 1.2's, as ProseMirror's shape), a format's page half (`format(type)`: its header's form, languages, Source view's look and styles, whether or not
+`kuraa.prosemirror` 1.2's, as ProseMirror's shape), a format's page half (`format(type)`: its languages, Source view's look and styles, whether or not
 its editing is on), a document type by its id (`type(id)`: for text that is no file), the languages formats give to highlight in, and `onChange` as any of them changes. `kuraa.blocks` gives the blocks block renderers draw (Mermaid, say):
 which renderer `claims` a fenced block (and whether it `edits` it), the block drawn as the person sees it (checked before you have it), one `keep`
 for renders, and `onChange` as the theme or the renderers change; 1.1 adds what a renderer `needs` downloaded first

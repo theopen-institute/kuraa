@@ -25,7 +25,7 @@ export interface FormatsService {
   editor(type: string): FormatEditor | null;
   /**
    * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
-   * `FormatPage`: its header's form, its languages, its source's look, its `styles`), by the type's id, whether or not
+   * `FormatPage`: its languages, its source's look, its `styles`), by the type's id, whether or not
    * its editing is on; null where the page has no format of that id.
    * @since kuraa.formats 2.0
    */

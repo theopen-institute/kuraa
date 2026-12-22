@@ -46,15 +46,15 @@ declare const pandocEditor: FormatEditor;
 /** `format-pandoc.page` 1.x, a service point: format-pandoc's page service, which its page half offers (`FormatPage.services`). @since format-pandoc.page 1.0 */
 declare const PANDOC_PAGE: _kuraa_writer_format_kit.ServiceToken<PandocPage>;
 /**
- * format-pandoc's page service (`format-pandoc.page` 1.0): what its page half draws for a type built on Pandoc's
- * Markdown, so that the type's own page half gives them without a copy of format-pandoc's code. What it draws is
- * format-pandoc's, under its own classes and styled by its `styles`; the header's form is feature-ui's, in Pandoc's words (0766).
+ * format-pandoc's page service (`format-pandoc.page` 1.0): what its page half gives a type built on Pandoc's Markdown,
+ * so that the type's own page half gives it without a copy of format-pandoc's code. The header's fields and words such a
+ * type has with its header (`createPandocType`), and the form is the core's (1008).
  * @since format-pandoc.page 1.0
  */
 interface PandocPage {
     /**
-     * The header's form (Settings › Document) for a document of this type, of its header's fields (Pandoc's, and the
-     * type's own after them), drawn into `element` against the open document's header: a format's `headerForm`.
+     * @deprecated Since 1008: a format's `headerForm`, which is not drawn any more, so this draws nothing. Until the next
+     * major.
      */
     headerForm(type: DocumentType, element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
     /**

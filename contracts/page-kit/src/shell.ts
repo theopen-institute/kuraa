@@ -711,7 +711,7 @@ export interface FolderTextProvider {
 export const SHELL_FOLDER_TEXT = contributionPoint<FolderTextProvider>('shell.folder-text', 1);
 
 /**
- * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in a window opened from Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */

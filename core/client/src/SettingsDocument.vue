@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // Settings › Document (decision 0064): the open file's own settings, saved
 // with it, for everyone who opens it: a document's header (a title, authors, a
-// bibliography, …), in the form its format draws (its page half's `headerForm`,
-// 0428 §1; Pandoc's: the client's own until 0298), written as the window closes
+// bibliography, …), of the fields its format gives and in its words, in a form that is
+// the core's for every format (1008), written as the window closes
 // (commit), as one edit that can be undone (0063). Any other file's fields (0766:
 // a PDF's, an image's, a text file's beside it, in its own files' folder; an Office
 // file's in it, as its custom properties), in the same form (feature-ui's), written
@@ -16,16 +16,16 @@
 // change it (in fact, of those who read it: 0775), and Change… (the Permissions
 // dialog) where you may change them.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
-import type { DocumentType, HeaderField } from '@kuraa-writer/kernel';
-import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
-import { FIELDS_WORDS, mountHeaderForm, type FieldsSpec } from '@kuraa-writer/feature-ui/header-form';
+import type { DocumentType, HeaderField, HeaderWords } from '@kuraa-writer/kernel';
+import type { FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import { FIELDS_WORDS, mountHeaderForm, type FieldsSpec, type HeaderFormWords } from '@kuraa-writer/feature-ui/header-form';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
 import type { FileFieldsInfo, HostApi, PeopleInfo, PermissionsInfo } from './api.js';
 import { changersInFact, permissionNamer } from './permissionNames.js';
 
-type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] };
+type Header = { type: DocumentType; version: number; hidden?: string[] };
 const props = defineProps<{
   path: string | null;
   /** The open document's header, to edit, if its format draws a form for one: its type, and the form. */
@@ -82,25 +82,26 @@ watch(() => [props.path, props.header] as const, ([path, header], [was]) => {
   else if (path !== was) held.value = null;
 });
 
-// The form, drawn by the format into its element, again for another document.
+// The form (1008: the core's for every format), of the type's fields and in its words, drawn again for another document.
 const mount = useTemplateRef<HTMLElement>('mount');
 let form: HeaderForm | null = null;
-/** What the form was drawn for: drawn again only for another element, document or form. */
+/** What the form was drawn for: drawn again only for another element, document or type. */
 let drawn: readonly [HTMLElement | null, string | null, unknown] = [null, null, null];
 const listeners = new Set<() => void>();
 watch(() => [props.header?.version, props.view()] as const, () => {
   for (const fn of [...listeners]) fn();
 });
-watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, draw]) => {
+watch([mount, () => props.path, () => held.value?.type.id] as const, ([el, path, type]) => {
   // The template ref set again to the same element (the part drawn again as the document is opened again, its header
   // given anew, 0428 §1): the form stays, with what was changed in it.
-  if (form && el === drawn[0] && path === drawn[1] && draw === drawn[2]) return;
-  drawn = [el, path, draw];
+  if (form && el === drawn[0] && path === drawn[1] && type === drawn[2]) return;
+  drawn = [el, path, type];
   form?.destroy();
   form = null;
-  if (!el || !path || !draw) return;
+  const header = held.value?.type.header;
+  if (!el || !path || !header) return;
   el.replaceChildren();
-  form = draw(el, {
+  form = mountHeaderForm({ fields: header.fields ?? [], required: header.required }, el, {
     path,
     // The open document's header as its surface gives it when asked (the editor's, through its live view).
     header: () => props.openHeader(),
@@ -110,9 +111,8 @@ watch([mount, () => props.path, () => held.value?.form] as const, ([el, path, dr
     },
     hidden: held.value?.hidden ?? [],
     ui: { askText, askConfirm },
-    // The services formats offer each other (0426 step 6: R Markdown's form is drawn by format-pandoc's).
-    service: ((asked: never) => (held.value ? held.value.service(asked) : null)) as FormatPageContext['service'],
-  });
+    service: (() => null) as FormatPageContext['service'],
+  }, wordsOf(header.words));
 }, { flush: 'post' });
 onBeforeUnmount(() => form?.destroy());
 
@@ -133,6 +133,12 @@ watch(() => props.path, (path) => {
   fields.value = null;
   if (path) void readFields(path);
 }, { immediate: true });
+
+/** What the form says of a type's header (1008): as the type words it, and where it does not, as of any file's fields. */
+function wordsOf(words: HeaderWords = {}): HeaderFormWords {
+  const { about, ...rest } = words;
+  return { ...FIELDS_WORDS, ...rest, ...(about ? { about: (name: string) => `${name} · ${about}` } : {}) };
+}
 
 /** The fields the form offers: those that mean the same everywhere (0207), as the place can keep them. */
 function fieldsSpec(place: FileFieldsInfo['place']): FieldsSpec {

@@ -673,7 +673,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
    WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again. A double tap zooms nothing,
    nor a pinch: the page is an app's, at its size (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
-  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .modal.settings, button, label, summary,
+  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .modal.settings, .modal.theme-window, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"], .tab) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   }
@@ -1184,8 +1184,6 @@ button.device-tag:disabled { cursor: progress; }
 .settings-content .pref-group > details > div { margin-left: 5px; padding-left: var(--sp-14); border-left: 2px solid var(--border); }
 /* In a subpanel, its head (the way back, its title) over its card. */
 .settings-content .subpanel-head + .settings-part { margin-top: var(--sp-4); }
-/* The theme editor under its head, its parts its own cards (0560), the theme it brings below them. */
-.settings-theme-editor { margin-top: var(--sp-4); min-width: 0; }
 .settings-head-title { display: flex; align-items: center; gap: var(--sp-10); min-width: 0; }
 .settings-head h3 { margin: 0; font-size: var(--fs-17); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .settings-head-title > button, .settings-head-command > button { flex: none; font-size: var(--fs-12); padding: var(--sp-3) var(--sp-9); }
@@ -1204,12 +1202,18 @@ button.device-tag:disabled { cursor: progress; }
 .settings-value { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 /* A danger that is not the one to press: in the warning's colour. The one to press keeps its own words' colour on the
    warning's ground (feature-ui's button.primary.danger): this rule, more specific, drew them in the ground's colour. */
-.settings .danger:not(.primary) { color: var(--warn); }
+.settings .danger:not(.primary), .theme-window .danger:not(.primary) { color: var(--warn); }
 .components-group h4 { margin: 6px 0 0; font-size: var(--fs-12_5); font-weight: 600; color: var(--muted); }
 /* The workspace's devices and online copy, as in the rest of the window. */
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
 .modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
+/* The theme editor's window (1008): its name, the editor scrolling on the ground Settings' sections have, its parts its own
+   cards (0560), and Done. On a phone the whole screen, closed by a × as Settings is, below. */
+.modal.theme-window { position: relative; width: min(680px, 94vw); height: min(700px, 90vh); max-height: none; overflow: hidden; padding: 0; gap: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.modal.theme-window > h2 { margin: 0; padding: var(--sp-14) var(--sp-24); border-bottom: 1px solid var(--border); }
+.modal.theme-window > .settings-content { border-radius: 0; }
+.modal.theme-window > .modal-actions { align-items: center; margin: 0; padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); }
 /* The bar with the way back, and the ×: a phone's alone (0879, 1007), below. */
 .settings-bar, .settings-x { display: none; }
 /* On a phone (0879: up to 700px, as PHONE_QUERY says) the list of sections and the section shown are two screens, as a
@@ -1239,11 +1243,14 @@ button.device-tag:disabled { cursor: progress; }
   .settings-back { font-size: var(--fs-15); }
   .settings-x { position: absolute; top: env(safe-area-inset-top); right: var(--sp-8); z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-22); line-height: 1; }
   .settings-x:active { color: var(--text); background: none; }
+  .modal.theme-window > .settings-content { padding-top: var(--sp-16); }
+  .modal.theme-window > h2 { display: flex; align-items: center; min-height: 44px; padding: env(safe-area-inset-top) 56px 0 var(--sp-20); }
   /* Done's bar only while something waits on it. */
   .modal.settings > .settings-done { grid-row: 3; }
+  .modal.theme-window > .modal-actions:not(.waiting) { display: none; }
   .modal.settings > .settings-done:not(.waiting) { display: none; }
   .settings .component-tabs { top: calc(-1 * var(--sp-4)); margin-top: var(--sp-8); }
-  dialog.modal-backdrop > .modal.settings {
+  dialog.modal-backdrop > .modal.settings, dialog.modal-backdrop > .modal.theme-window {
     width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -1480,8 +1487,8 @@ button.device-tag:disabled { cursor: progress; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .context-menu .context-icon.spinning svg, .context-menu .context-status.spinning svg { animation: none; opacity: 0.5; } .context-menu .context-progress-fill { transition: none; } }
 .settings-done .pending { flex: 1; margin: 0; color: var(--text); }
-/* The theme's last changes not kept (0557): said by Done, in the warning's colour. */
-.settings-done .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }
+/* The theme's last changes not kept (0557): said by its window's Done, in the warning's colour. */
+.theme-window .theme-unsaved { flex: 1; margin: 0; color: var(--warn); }
 .pref-limits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-8); }
 .pref-timing { display: grid; grid-template-columns: 1fr 6em; gap: var(--sp-6) var(--sp-10); align-items: center; font-size: var(--fs-13); }
 .preferences input[type='text'], .preferences input[type='number'], .preferences textarea, .preferences select { font: 13px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-8); width: 100%; box-sizing: border-box; }

@@ -6,7 +6,7 @@
 // document after it stay as they were.
 import { Document, isMap, isScalar, parseDocument } from 'yaml';
 import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField } from '@kuraa-writer/format-kit';
+import { formerFieldName, type DocumentHeader, type DocumentHeaderBlock, type DocumentHeaderFields, type HeaderField, type HeaderWords } from '@kuraa-writer/format-kit';
 import { pandocTitle, withTitle } from './title.js';
 import { remembered } from './remembered.js';
 import { inMarkup, quoteFor, quotesFor } from './quotes.js';
@@ -199,6 +199,19 @@ export function headerFieldsWith(extra: HeaderField[] = []): HeaderField[] {
   return [...pandocHeaderFields.filter((f) => !keys.has(f.key)), ...extra];
 }
 
+/** What Document settings says of a Pandoc header (1008): "header", and what Pandoc reads. */
+export const pandocHeaderWords: HeaderWords = {
+  title: 'Header',
+  about: 'what Pandoc reads from the top of the file',
+  empty: 'This document has no header yet.',
+  emptyAbout: 'The title, authors, date, bibliography and export settings.',
+  customAbout: 'A field of your own. Pandoc passes it to templates and filters.',
+  yamlLabel: 'Header as YAML',
+  discardAsk: 'The header is not valid, so your changes can’t be saved. Discard them?',
+  changedMeanwhile: 'Someone changed the header meanwhile. Saving changes only your fields.',
+  overwriteAsk: 'Someone changed the header meanwhile. Save yours over theirs?',
+};
+
 /** The block that holds a Pandoc header: its first block, `front_matter`. */
 export const HEADER_NODE = 'front_matter';
 
@@ -235,5 +248,6 @@ export function pandocHeaderOf(schema: Schema, extra: HeaderField[] = []): Docum
     fields: headerFieldsWith(extra),
     // Every document has a title: the sidebar shows it, and filenames are made from it.
     required: ['title'],
+    words: pandocHeaderWords,
   };
 }

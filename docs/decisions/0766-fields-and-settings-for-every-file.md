@@ -5,6 +5,10 @@ changes: [0207, 0646, 0764]
 ---
 # 0766 · Fields and settings for every file
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md).
+<!-- /made -->
+
 **Status: built.** Every file has Document settings: its fields, wherever it keeps them, and in a shared workspace its
 permissions. A file's right-click menu offers **Document settings…** for any file, and no longer **Permissions…**,
 which Settings › Document says and changes. A folder's menu keeps its **Permissions…**. Fields of a file whose format

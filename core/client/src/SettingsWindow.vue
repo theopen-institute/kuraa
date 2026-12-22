@@ -8,7 +8,8 @@
 // - Host (SettingsHost): the host's, for everyone using it, changed by whoever runs it.
 // - Components (SettingsComponents, 0095): every component, a tab for each level
 //   it is switched at (0614): You, Workspace, Device; and every setting that is
-//   a component's, on its page (1007). You, Workspace and Host are the core's alone.
+//   a component's, on its page (1007). You, Document, Workspace and Host are drawn by
+//   the core alone, components giving them choices and fields (1008).
 // - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
 //   Kuraa is built on. Nothing to set there.
 //
@@ -40,7 +41,7 @@
 // open (Workspace read again for it).
 import { computed, inject, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import type { FormatPage, FormatPageContext, OpenDocumentHeader } from '@kuraa-writer/format-kit';
+import type { OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
@@ -92,7 +93,7 @@ const props = defineProps<{
   /** The open document, what it is called, and its header (if its format has one). */
   path: string | null;
   docName: string | null;
-  header: { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] } | null;
+  header: { type: DocumentType; version: number; hidden?: string[] } | null;
   /** The workspace is shared with other people's devices: the open document's Permissions… is offered (0646, 0656). */
   shared?: boolean;
   /** The open document's editor is not ready yet. */
@@ -136,7 +137,7 @@ const props = defineProps<{
   /** A component's settings for you set otherwise for a workspace or this device (0669), on its page. */
   youPlaces?: YouPlacesView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
-  /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
+  /** The components' theme editors (0212), opened from Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
   /** The slots (0417 §7): what may fill each, and choosing (at the head of Components' Workspace and Device tabs). */
   slotOffers?: SlotOffer[];
@@ -252,12 +253,6 @@ const busy = computed(() => hostForm.busy.value);
 
 /** Closing was refused (a value not valid): a way out that keeps nothing not saved yet. */
 const stuck = ref(false);
-/**
- * Closing was refused as the theme editor has changes it cannot keep (0557): why, said by Done, as long as it is so;
- * Discard changes leaves without them.
- */
-const themeStuck = ref(false);
-const themeWhy = computed(() => (themeStuck.value ? (you.value?.themeUnsaved ?? null) : null));
 
 /**
  * Close the window, keeping what was changed: the document's header (written),
@@ -268,12 +263,6 @@ async function close(then?: () => void): Promise<boolean> {
   if (busy.value) return false;
   if (documentPart.value && !(await documentPart.value.commit())) {
     section.value = 'document';
-    return false;
-  }
-  if (you.value?.themeUnsaved) {
-    section.value = 'you';
-    stuck.value = true;
-    themeStuck.value = true;
     return false;
   }
   const conn = you.value?.pending() ?? null;
@@ -508,8 +497,6 @@ function onEscape() {
         <!-- Changed: said once, here by Done, where it happens. -->
         <p v-if="hostForm.error.value" class="components-error" role="alert" data-testid="pref-error">{{ hostForm.error.value }}</p>
         <p v-else-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>
-        <!-- The theme's last changes not kept (0557): why, beside the way to leave without them. -->
-        <p v-if="themeWhy" class="pref-note theme-unsaved" role="alert" data-testid="settings-theme-unsaved">{{ S.preferences.themeUnsaved(themeWhy) }}</p>
         <button v-if="stuck && !busy" type="button" data-testid="settings-discard" @click="emit('close')">{{ S.preferences.discard }}</button>
         <button type="button" class="primary" :disabled="busy" data-testid="settings-close" @click="close()">{{ busy ? S.preferences.applying : S.common.done }}</button>
       </div>

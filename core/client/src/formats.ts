@@ -163,5 +163,5 @@ export function useFormats(ctx: FormatsContext) {
     contributions: (point) => ctx.contributions?.(point) ?? [],
   };
 
-  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
 }

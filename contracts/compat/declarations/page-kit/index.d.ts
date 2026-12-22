@@ -631,6 +631,32 @@ interface DocumentHeader$1 extends DocumentHeaderFields {
      * Fields every document has: always shown, first if missing, and never left empty or removed ('title').
      */
     required?: string[];
+    /**
+     * What Document settings says of the header, in the format's own words. The form is the core's for every format: a
+     * format gives its fields and these, never a form of its own (1008). Without one, what is said of any file's fields.
+     * @since kuraa.format 4.14
+     */
+    words?: HeaderWords;
+}
+/** What Document settings' form says of a format's header (`DocumentHeader.words`), each one left out as for any file's fields. @since kuraa.format 4.14 */
+interface HeaderWords {
+    /** The form's heading: 'Header'. */
+    title?: string;
+    /** After the file's name, under the heading: what the fields are ('what Pandoc reads from the top of the file'). */
+    about?: string;
+    /** Where there are none yet, and what they would hold. */
+    empty?: string;
+    emptyAbout?: string;
+    /** Of a field named by the person, not one of `fields`. */
+    customAbout?: string;
+    /** The YAML box, to a screen reader. */
+    yamlLabel?: string;
+    /** Asked where what was changed cannot be written. */
+    discardAsk?: string;
+    /** Said where someone else changed them while the form was open. */
+    changedMeanwhile?: string;
+    /** Asked before writing them whole over someone else's change. */
+    overwriteAsk?: string;
 }
 /**
  * The block that holds a header in a document (`DocumentHeader.block`): what tells it, and its fields read and written
@@ -1885,7 +1911,7 @@ interface FormatsService {
     editor(type: string): FormatEditor | null;
     /**
      * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
-     * `FormatPage`: its header's form, its languages, its source's look, its `styles`), by the type's id, whether or not
+     * `FormatPage`: its languages, its source's look, its `styles`), by the type's id, whether or not
      * its editing is on; null where the page has no format of that id.
      * @since kuraa.formats 2.0
      */
@@ -3287,7 +3313,7 @@ interface FolderTextProvider {
 /** `shell.folder-text` 1.x, a contribution point and provider contract, passed on by `kuraa.page.files` (`folderText()`): a folder's text on the page (0147): `contribute(SHELL_FOLDER_TEXT, { folderText })`. @since shell.folder-text 1.0 */
 declare const SHELL_FOLDER_TEXT: _kuraa_writer_feature_kit.ContributionPoint<FolderTextProvider>;
 /**
- * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in Settings › You › Theme: not a slot, as a person's, with no workspace open as with
+ * `shell.theme-editor` 1.x, a contribution point: a theme made or changed (0212), in a window opened from Settings › You › Theme: not a slot, as a person's, with no workspace open as with
  * one; each in use is offered there, by its name. Version 1: `contribute(SHELL_THEME_EDITOR, { label, mount })`.
  * @since shell.theme-editor 1.0
  */
@@ -3685,7 +3711,7 @@ type CodeOutput = {
     ncol: number;
 };
 
-/** A theme editor (0212): drawn in Settings › You in the theme chooser's place, under a way back. */
+/** A theme editor (0212): drawn in a window of the core's for it, opened from Settings › You's theme chooser (1008). */
 interface ThemeEditorPanel {
     /** What it is called where it is offered ("Theme editor"). */
     label: string;
@@ -3770,12 +3796,12 @@ interface ThemeEditorContext {
     /**
      * Whether it has changes it could not keep, and why, in words (`save` refused them: the theme's store not reached,
      * say; colours that cannot be read are kept as a draft, 0559); null once it has none. Told as that changes.
-     * Settings' Done does not leave while there are such changes: it says why, beside a way to leave without them
+     * Its window's Done does not leave while there are such changes: it says why, beside a way to leave without them
      * (0557). Optional: an older core has none.
      * @since shell.theme-editor 1.1
      */
     unsaved?(why: string | null): void;
-    /** Leave the editor: the page shown in the theme chosen, the chooser again. */
+    /** Leave the editor: its window closed, the page shown in the theme chosen. */
     done(): void;
 }
 

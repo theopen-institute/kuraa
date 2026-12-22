@@ -100,13 +100,16 @@ export class Checkpointing {
    * The first checkpoint from the base's order (0903, step 3; carries/checkpoint-from-base.ts): what the base had settled,
    * placed in its order, so what was settled stays settled. On the owner's device, where no checkpoint is on record;
    * of the base's records, those held here, in as many checkpoints as it takes. `written`; `nothing`, surely, to write
-   * (not the owner's device, a checkpoint on record already, nothing held to place); or `not now`, as it is closed: the
+   * (not the owner's device, a checkpoint on record already, nothing held to place); or `not now`, as it is closed, or
+   * the policy names no owner yet (its records still to come), so whether this is their device cannot be told: the
    * base's order is to be kept for a later try (1000 A2).
    */
   async fromBase(order: { settled: number; records: readonly MemberRecord[] }): Promise<'written' | 'nothing' | 'not now'> {
     if (this.closed) return 'not now';
     const read = await this.ctx.identity.settled();
-    if (read.chain.length || !(await this.ownersDevice(read))) return 'nothing';
+    if (read.chain.length || !order.records.length) return 'nothing';
+    if (!(await this.ctx.identity.policy()).owner) return 'not now';
+    if (!(await this.ownersDevice(read))) return 'nothing';
     const held = new Set((await this.ctx.identity.records()).map(recordKey));
     // At least through the genesis the policy is judged from (0915: a start from before, read as one): the first
     // checkpoint counts only where its own places say who owns the workspace.

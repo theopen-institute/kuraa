@@ -9,8 +9,9 @@ import type { SlotChoices } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
 import type { HubApi } from './hubApi.js';
 import type { FeatureChoices, PersonExceptions } from './features.js';
-import { loadPersonExceptions, loadPersonFeatures, loadPersonHere, savePersonExceptions, savePersonFeatures, savePersonHere, type DeviceFeatures } from './featureScopes.js';
+import { loadPersonHere, savePersonHere, type DeviceFeatures } from './featureScopes.js';
 import { S } from './strings.js';
+import type { YourSettings } from './yourSettings.js';
 
 /** Who is asked how features stand, and who is told of a feature turned on or off. */
 export interface FeatureStatusOptions {
@@ -23,6 +24,8 @@ export interface FeatureStatusOptions {
   device?: DeviceFeatures;
   /** The open workspace, as a person's exceptions name it (0657): its id where it syncs, else its id on the hub's list. */
   workspaceKey?: () => string | null;
+  /** Your settings (1000 S8): the features for you switched on or off (0417 §10), and for which workspaces otherwise (0657). None: none switched. */
+  yours?: Pick<YourSettings, 'value'>;
   /** What the server keeping your identity sets for you (0699): its components, on or off, at first or always. */
   serverSets?: () => { name: string; components: NonNullable<FeatureChoices['server']> } | undefined;
   person(): Person;
@@ -37,9 +40,9 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   /** The host has said how features stand for this workspace. */
   const known = ref(false);
   /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
-  const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
+  const personChosen = computed((): Record<string, boolean> => o.yours?.value.personFeatures.value ?? {});
   /** A person's features set otherwise for a workspace (0657), yours as the default is; and on this device, its own. */
-  const personIn = shallowRef<PersonExceptions>(loadPersonExceptions());
+  const personIn = computed((): PersonExceptions => o.yours?.value.personFeaturesIn.value ?? {});
   const localHere = shallowRef<Record<string, boolean>>(loadPersonHere());
   /** This device's, as its hub keeps them where the page is its owner's (1000 R7: the host keeps to them); else this browser's. */
   const personHere = computed(() => o.device?.here() ?? localHere.value);
@@ -117,16 +120,6 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
     o.notify(on ? S.features.turnedOn(s.label) : S.features.turnedOff(s.label));
     await load();
   }
-  /** The features for you switched on or off, whole (yours from another computer, or changed here): kept in this browser too. */
-  function setPersonChoices(switches: Record<string, boolean>) {
-    personChosen.value = switches;
-    savePersonFeatures(switches);
-  }
-  /** A person's features set otherwise for workspaces, whole (yours from another computer, or changed here): kept in this browser too. */
-  function setPersonExceptions(all: PersonExceptions) {
-    personIn.value = all;
-    savePersonExceptions(all);
-  }
   /** A person's feature set otherwise on this device, or (null) as elsewhere: kept on it alone, by its hub where it keeps them. */
   function setPersonHere(id: string, on: boolean | null) {
     if (o.device?.here()) {
@@ -143,5 +136,5 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   function stop() {
     clearTimeout(retry);
   }
-  return { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop };
+  return { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonHere, stop };
 }

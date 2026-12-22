@@ -19,7 +19,7 @@
 // so the window is always the same six. All four stay as they are while
 // another is shown, so going between them loses nothing.
 //
-// On a phone (below 640px: 0879) the list and the section are two screens, as a
+// On a phone (PHONE_QUERY: 0879) the list and the section are two screens, as a
 // phone's own settings are: opened plainly (no section asked for), it shows the
 // list, each section a row with what it is about beneath; a row tapped shows the
 // section, ‹ Settings at its head going back to the list. Opened at a section, it
@@ -44,7 +44,8 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
-import { PHONE_QUERY, SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import { SETTINGS_SECTIONS, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
+import { narrowNow, PHONE_QUERY } from './widths.js';
 import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
@@ -174,7 +175,7 @@ const section = ref<SettingsSection>(sectionOf(props.section));
  * On a phone (0879), the list of sections is a screen of its own: shown first where no section was asked for, and
  * again by ‹ Settings at a section's head. Above a phone's width the list is beside the section, whatever this says.
  */
-const listShown = ref(props.section === null && typeof matchMedia === 'function' && matchMedia(PHONE_QUERY).matches);
+const listShown = ref(props.section === null && narrowNow(PHONE_QUERY));
 // A place asked for while open (0502: a link from another app): there, as it would have opened.
 watch(() => props.asked, () => {
   section.value = sectionOf(props.section);

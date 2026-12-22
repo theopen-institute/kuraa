@@ -445,7 +445,10 @@ second way to hand a line over is wanted).
   (`mayHaveDevice`). Left: `TRANSITION(0802)`, which 0980 kept, as dropping it loses lockboxes sealed `xwing-1` (the
   owner's).*
 - **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
-  900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
+  900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks). *Done
+  (r1221-keys-one-place): `pageKeys.ts`, where each registers and a clash is refused as it is made (⌘Y, the app's redo,
+  now refused a component too); two widths, 700 and 900 px (`widths.ts`), Settings' 640 ([0879](0879-settings-on-a-phone-a-list-then-a-section.md))
+  now 700; `yourSettings.ts`, and a change that did not reach the hub sent again.*
 
 ## The order
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureMenuItem, NavigationView, ShellCommand, ShellSearch, Surface } from '@kuraa-writer/page-kit';
-import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys, takenKeys, type CommandSources } from '../src/commands.js';
+import { claimKeys, commandHelp, commandsOf, menuItem, normalKeys, type CommandSources } from '../src/commands.js';
 
 /** A feature's commands (`shell.menus`) and surfaces, as the shell reads them from its points (0417 §1, §2). */
 const sources = (commands: ShellCommand[], o: CommandSources = {}): CommandSources => ({ menus: [{ commands }], ...o });
@@ -17,28 +17,6 @@ const notesSources = sources(
 );
 
 describe('features’ commands (0091)', () => {
-  it('are refused keys the desktop app’s menu, the browser and editing keep, as the app’s own are (0189)', () => {
-    const grabby = sources([
-      { id: 'open', label: 'Open', keys: 'Mod-o' },
-      { id: 'all', label: 'All', keys: 'Mod-a' },
-      { id: 'fresh', label: 'Fresh', keys: 'Mod-n' },
-      { id: 'fine', label: 'Fine', keys: 'Mod-Alt-y' },
-      // The tabs' and the panes' (0993), the app's and a browser's.
-      { id: 'tab', label: 'Tab', keys: 'Ctrl-Tab' },
-      { id: 'pane', label: 'Pane', keys: 'Ctrl-`' },
-      { id: 'third', label: 'Third', keys: 'Alt-3' },
-    ]);
-    const { refused } = claimKeys(commandsOf({ id: 'grabby' }, 'Grabby', grabby), takenKeys({}));
-    expect(refused.map((r) => [r.command.id, r.by])).toEqual([
-      ['open', 'the app or the browser (openFolder)'],
-      ['all', 'the app or the browser (selectAll)'],
-      ['fresh', 'the app or the browser (newDocument)'],
-      ['tab', 'the app or the browser (nextTab)'],
-      ['pane', 'the app or the browser (nextPane)'],
-      ['third', 'the app (tab 3)'],
-    ]);
-  });
-
   it('are a feature’s own and one for each of its surfaces opened by keys (0417 §2)', () => {
     const list = commandsOf(notes, 'Notes', notesSources);
     expect(list.map((c) => [c.id, c.about, c.surface ?? null])).toEqual([

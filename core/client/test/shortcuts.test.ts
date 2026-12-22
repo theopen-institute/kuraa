@@ -6,6 +6,7 @@ import { helpSheet, keyOwners, listed } from '../src/help.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyMatches, onlyTypes, specOnlyTypes } from '../src/keys.js';
 import { acceptable, changeable, editorSlot, keysOfPress, pressOf, useShortcuts } from '../src/shortcuts.js';
 import { S } from '../src/strings.js';
+import { makeYourSettings } from '../src/yourSettings.js';
 
 const press = (o: Partial<KeyboardEvent>) => ({ key: '', code: '', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...o });
 /** Keys as a press says them: the key, and its place. */
@@ -63,7 +64,8 @@ describe('your shortcuts (0526)', () => {
 
   it('keep a slot’s default until you change it, a default you gave to another its own no more, and the app’s keys where they are read', () => {
     const sent: Record<string, string>[] = [];
-    const sc = useShortcuts({ inBrowser: false, changed: (c) => sent.push(c) });
+    const yours = makeYourSettings({ changed: (c) => sent.push(c.shortcuts!) });
+    const sc = useShortcuts({ inBrowser: false, yours });
     sc.resetAll();
     expect(sc.keysOf('notes:comment', 'Mod-Alt-m')).toBe('Mod-Alt-m');
     expect(APP_KEYS.menu).toBe(APP_KEY_DEFAULTS.menu);
@@ -87,7 +89,7 @@ describe('your shortcuts (0526)', () => {
     expect(sc.editorKeys('Mod-i')).toBe('');
 
     // Another device's change.
-    sc.apply({ 'core:help': 'F1' });
+    yours.rows.shortcuts!.take({ 'core:help': 'F1' });
     expect(APP_KEYS.help).toBe('F1');
     expect(sc.editorKeys('Mod-b')).toBe('Mod-b');
     sc.resetAll();

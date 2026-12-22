@@ -1,14 +1,17 @@
 // The file list (0136, 0198): the workspace's files this device holds, each as the list shows it (its type, a document's
 // title and the conflicts it keeps, read from its room where it is open, else from the file, a few at a time), and
-// which document a file belongs to (0082, 0109).
+// which document a file belongs to (0082, 0109); and the whole of it as the page is given it (fileTree), with who reads
+// each file and the order people put them in.
 import { isUtf8 } from 'node:buffer';
 import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Tree } from '@kuraa-writer/core-routes';
 import { documentOfFiles, filesFolderOf, noteTitle, shownTypeFor, type DocumentType } from '@kuraa-writer/kernel';
 import { documentIcon, iconValue, ICON_FIELD } from '@kuraa-writer/kernel/icons';
 import { exists, isThereAsync, TEMPORARY_NAME, TREE_READ_MOST, unnameable } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 import { conflictsIn } from './merging.js';
+import { readOrders } from './order.js';
 import { SYSTEM_FILE } from './outside-files.js';
 import type { RoomRecord } from './room-records.js';
 
@@ -175,4 +178,46 @@ export class FileList {
     const there = await Promise.all(inside.map((p) => this.host.resolvePath(p, { link: 'self' })).map((abs) => isThereAsync(abs)));
     return inside.filter((_, i) => there[i]);
   }
+}
+
+/** What the file list is put together from: the files and their entries, the spaces, who reads what, and the folders' orders. */
+export type FileTreeHost = Pick<HostPorts, 'branchName' | 'listFiles' | 'belongsTo' | 'spaces' | 'peers' | 'workspaceFiles'> & {
+  /** Whether it is still starting to sync. */
+  readonly syncNotYet: boolean;
+  treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
+};
+
+/** The workspace's file list, whole, as the app shows it: each file with what is known of it, folders' permissions, and their orders. */
+export async function fileTree(host: FileTreeHost): Promise<Tree> {
+  const branch = (await host.branchName()) ?? 'HEAD';
+  // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
+  // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
+  // in a space, as who may read those is the workspace's policy's to say, not yet read. The page asks again once
+  // the workspace has opened (its change feed's first word), and has them then, marked.
+  const early = host.syncNotYet;
+  const paths = (await host.listFiles()).filter((p) => !early || host.spaces.spaceOf(p) === null);
+  // Documents are shown by their title: null if one has none, absent for files that are not documents.
+  const files = await host.treeEntries(paths, branch);
+  // Companions (0082) and a document's own files (0109) say which document they are kept beside, when it is there:
+  // the list shows them with it, not on their own; when it is not (deleted, or moved where it could not be followed),
+  // the list shows them on their own, saying whose they were (0800).
+  const listed = new Set(paths);
+  for (const f of files) {
+    const doc = host.belongsTo(f.path);
+    if (doc && listed.has(doc)) f.of = doc;
+    else if (doc) f.besideGone = doc;
+  }
+  // Who reads, and who may change, each file (where not everyone may), and folders with permissions of their own, in words (0066, 0069).
+  const marks = host.peers ? await host.peers.marks(paths) : { files: new Map<string, object>(), folders: [] };
+  for (const f of files) {
+    const m = marks.files.get(f.path);
+    if (m) Object.assign(f, m);
+  }
+  // The owner holds every space (0110) but their list shows only what its audience gives them (0687): the rest are
+  // marked, kept from the list but known (a tab opened on one from Settings › Workspace stays).
+  const left = host.peers ? await host.peers.notListed(paths) : new Set<string>();
+  for (const f of files) if (left.has(f.path)) f.unlisted = true;
+  // Folders in the order people arranged them (0093), by folder ('' for the top).
+  const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
+  return { files, folders: marks.folders, orders };
 }

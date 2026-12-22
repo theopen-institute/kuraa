@@ -20,6 +20,8 @@ import type { Entry, HubWorkspace } from './hub-types.js';
 export const GONE = 'Its folder is gone';
 /** Why one is not open, where its history is not on this computer (0700: hub-folders' repositoryChecked). */
 export const NOWHERE = 'Its history is not on this computer';
+/** Why one is not open, where another computer opened its folder, synced there by another service, and made it its own (1000 B8). */
+export const ELSEWHERE = 'Its folder was opened on another computer';
 /** Why one is not open, where its folder is a copy of another on the same history (hub-folders' repositoryChecked). */
 export const DUPLICATE = 'Its folder is a copy of';
 
@@ -33,6 +35,7 @@ export function errorKindOf(error: string, newer = false): string {
   if (newer) return NEWER_DATA_SAID;
   if (error.startsWith(GONE)) return GONE;
   if (error.startsWith(NOWHERE)) return NOWHERE;
+  if (error.startsWith(ELSEWHERE)) return ELSEWHERE;
   if (error.startsWith(DUPLICATE)) return `${DUPLICATE} another workspace's folder`;
   return 'It could not be opened';
 }

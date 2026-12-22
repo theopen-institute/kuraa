@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 170 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 171 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 66 records
@@ -717,7 +717,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [0923](0923-health-said-plainly.md), [0937](0937-a-testers-seventh-round.md) |
 | [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md), [0776](0776-only-you-to-read-and-no-default-row.md), [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) |
 | [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
-| [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md) |
+| [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md) |
 | [0163](0163-legacy-gone-and-libraries.md) | Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries | done |
 | [0171](0171-pairing-words.md) | Pairing words: a line handed over by a short code | done; changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md), [0748](0748-pairing-words-found-when-typed.md), [0850](0850-joining-through-the-workspaces-server.md) |
 | [0172](0172-sign-in-codes-as-words.md) | The sign-in code is words, as pairing words are | replaced by [0702](0702-one-holder-and-devices.md) |
@@ -733,7 +733,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0410](0410-your-identity-on-a-hub-with-no-workspace.md) | Your identity on a hub with no workspace open | done |
 | [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |
 | [0431](0431-your-identity-kept-on-a-server-under-a-password.md) | Your identity kept on a server, under a password | replaced by [0455](0455-your-identity-in-a-server-vault.md) |
-| [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md) |
+| [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md) |
 | [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0440](0440-credentials-on-all-your-computers-by-default.md) | Credentials on all your computers by default | done; changed by [0665](0665-the-keys-small-fixes.md) |
 | [0453](0453-identity-review-of-2026-12-07.md) | The identity review of 2026-12-07: what was found, and the fixes | done |
@@ -871,6 +871,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
+| [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 
 ## Hosts, hubs and servers
 

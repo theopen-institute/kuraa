@@ -175,7 +175,7 @@ describe('building an image (0136)', () => {
   it('has a time limit, and the build is ended at it', async () => {
     const { bin, calls } = fakePodman(true, SLOW_BUILD);
     const started = Date.now();
-    await expect(podmanEnvironment.start(request('FROM slow-one\n'), { podman: bin, buildTimeoutMs: 300 }))
+    await expect(podmanEnvironment.start(request('FROM slow-one\n'), { podman: bin, buildMinutes: 0.005 }))
       .rejects.toThrow('Building the environment took longer than 1 minute and was stopped.');
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(calls().find((c) => c.startsWith('build '))).toContain(' --memory=1g --cpu-period=100000 --cpu-quota=50000 ');

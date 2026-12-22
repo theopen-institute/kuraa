@@ -211,7 +211,7 @@ export function useRooms(ctx: RoomsContext) {
       else if (m.type === 'committed') {
         update({ lastCommitAt: m.at, lastCommit: m.commit });
         if (pane) ctx.committed();
-      } else if (m.type === 'outside-change') update({ notice: { kind: 'info', text: m.merged ? S.editor.outsideMerged : S.editor.outsideApplied } });
+      } else if (m.type === 'outside-change') update({ notice: { kind: 'info', text: m.restored ? S.editor.outsideRestored : m.merged ? S.editor.outsideMerged : S.editor.outsideApplied } });
       else if (m.type === 'conflict') {
         if (pane) ctx.outsideConflict(m.savedAs, holder);
       } else if (m.type === 'reseeded') {

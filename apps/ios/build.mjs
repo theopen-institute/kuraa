@@ -180,7 +180,9 @@ cpSync(join(ios, 'addons'), frameworks, { recursive: true });
  * curl's options for a download from GitHub: tried again where the network fails (a CI runner once waited 75 s for
  * github.com and the iOS job failed, 0.25.1's candidate), a connection given up after 30 s.
  */
-const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30'];
+// A transfer stalled (under 1 KB/s for a minute) given up and tried again, not waited on for good (BareKit's, an hour
+// on 21 December).
+const CURL_PATIENT = ['-fsSL', '--retry', '5', '--retry-all-errors', '--retry-delay', '5', '--connect-timeout', '30', '--speed-limit', '1024', '--speed-time', '60'];
 
 say('the app’s crate, for iOS');
 // For an iPhone or the Simulator (an Apple silicon Mac's), as it is debugged or released, as Xcode's build is.

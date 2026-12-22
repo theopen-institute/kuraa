@@ -233,13 +233,13 @@ describe('kuraa.host’s split (0434 §5): a person part, credentials and downlo
     expect(logged).toEqual(expect.arrayContaining([
       'unnamed: its part for you (person) left out, as its manifest does not name kuraa.host.person ("requires": { "kuraa.host.person": "1.0" })',
       'unnamed: its credentials left out, as its manifest does not name kuraa.host.credentials ("requires": { "kuraa.host.credentials": "1.2" })',
-      'unnamed: its downloads left out, as its manifest does not name kuraa.host.downloads ("requires": { "kuraa.host.downloads": "1.2" })',
+      'unnamed: its downloads left out, as its manifest does not name kuraa.host.downloads ("requires": { "kuraa.host.downloads": "1.3" })',
     ]));
     // No part for the person: its route is the workspace part's, which has none such.
     expect((await json('/api/features/unnamed/person')).status).toBe(404);
     expect((await json('/api/features/unnamed/given')).body).toEqual({
       credential: 'The feature unnamed asks for its credential "key" without its manifest saying so ("requires": { "kuraa.host.credentials": "1.2" }).',
-      download: 'The feature unnamed asks for its download "split-model" without its manifest saying so ("requires": { "kuraa.host.downloads": "1.2" }).',
+      download: 'The feature unnamed asks for its download "split-model" without its manifest saying so ("requires": { "kuraa.host.downloads": "1.3" }).',
       listening: 'The feature unnamed listens for its credentials without its manifest saying so ("requires": { "kuraa.host.credentials": "1.2" }).',
     });
     // Nor listed, as its credentials and downloads are not taken.

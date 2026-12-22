@@ -65,7 +65,7 @@ export class PersonKeys {
   readonly takeFromServer = (offer: ServerMoveOffer, made: { to: SecretPair; next: SecretPair }) => takeFromServer(offer, made, this.file);
   readonly keepOwnVouch = (v: Vouched) => keepOwnVouch(v, this.file);
   readonly sayName = () => sayName(this.file);
-  readonly personInfo = (known: string[] = [], about?: KeysKnown) => personInfo(known, about, this.file);
+  readonly personInfo = (known: string[] = [], about?: KeysKnown, o?: { removedSaid?: boolean }) => personInfo(known, about, this.file, o);
   readonly identityHome = () => identityHome(this.file);
   readonly deleteKeys = () => deleteKeys(this.file);
 }

@@ -381,13 +381,17 @@ export class SealedRefs {
       // Its own state and its ref agree, or the state is set aside: the next is whole (a device brought back from a
       // backup, or that lost its state).
       const before = state[space] && state[space].commit === at ? state[space] : undefined;
-      if (before && same(before.refs, refs) && same(before.data, data)) return null;
+      // Its chain begun with a signing key this device has no more (1004): removed and signed in again (0433), say. Each
+      // commit of a chain is taken only signed by its device's key now, so the others take nothing written onto it: it is
+      // made whole, by its key now, though nothing moved.
+      const resigned = !!before && (await this.signedByAnother(sealed, before.whole.commit));
+      if (before && !resigned && same(before.refs, refs) && same(before.data, data)) return null;
       const epoch = await this.ctx.epoch(space);
       if (!epoch) return null;
       const git = this.ctx.git();
       const device = this.ctx.myKey();
       const want = [...new Set([...Object.values(refs), ...Object.values(data)])];
-      const whole = !before || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
+      const whole = !before || resigned || before.since >= Math.max(before.whole.bytes, this.ctx.wholeLeast?.() ?? WHOLE_LEAST);
       // Its parents (item 3): its last commit, then the commit of each other device's chain whose work it took in since
       // its last; its pack builds on what each left the space at, so it holds only what this device added.
       const named: Record<string, string> = { ...before?.named };
@@ -490,6 +494,13 @@ export class SealedRefs {
       this.ctx.moved();
       return commit;
     });
+  }
+
+  /** Whether a commit of this device's chain is signed by another key than this device's now. */
+  private async signedByAnother(sealed: Repository, commit: string): Promise<boolean> {
+    const raw = await sealed.rawCommit(commit);
+    const signed = raw ? splitSignature(raw) : null;
+    return !!signed && sshSigner(signed.payload, signed.armored) !== (await this.ctx.signingKeyNow()).publicKey.toString('hex');
   }
 
   private copies: Copies | null = null;

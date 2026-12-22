@@ -51,7 +51,8 @@ test('quick open finds a file by letters of its title or path, and opens it', as
   const first = dialog.locator('[data-testid^="quick-open-item:"]').first();
   await expect(first).toHaveAttribute('data-testid', `quick-open-item:${doc}`);
   await expect(first).toHaveAttribute('data-recent', '');
-  await expect(dialog.getByTestId(`quick-open-item:${other}`)).not.toHaveAttribute('data-recent');
+  // The list stops at 50 files, so the one shown may not be in it at all: only that it is not among the recent ones.
+  await expect(dialog.locator(`[data-testid="quick-open-item:${other}"][data-recent]`)).toHaveCount(0);
   await page.keyboard.press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId('editor')).toContainText('Counted in June.');

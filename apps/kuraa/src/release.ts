@@ -26,7 +26,7 @@ import { existsSync } from 'node:fs';
 import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion, startSigner, useSigner } from '@kuraa-writer/host';
 import type { ReleasedHost } from './host-released.js';
 import { releaseTopics, serverTopics } from './help.js';
-import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, markRunning, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
+import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, markRunning, protocolOf, runsAsService, uncountStart, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
 import { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from '@kuraa-writer/server';
@@ -140,6 +140,7 @@ if (role.role === 'server') {
   // updates itself.
   const released: ReleasedHost = {
     service: runsAsService(),
+    uncountStart: () => uncountStart(here),
     updateItself: ({ log, restart }) => autoUpdate({ here, build, log, restart, newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) }),
   };
   (globalThis as { kuraaServer?: ReleasedHost }).kuraaServer = released;

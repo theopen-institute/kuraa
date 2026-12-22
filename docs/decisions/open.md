@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 322 not decided and 476 left for later, in 380 records.
+323 not decided and 478 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 100
+- [Identity, keys and permissions](#identity-keys-and-permissions): 102
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2177,6 +2178,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
 - Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
+
+### [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md) Unsent work put back by a device signed in again
+
+*Later* ([Later](1005-unsent-work-put-back-by-a-device-signed-in-again.md#later)):
+
+- A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
+- Work refused for another reason, in a file never taken in, is still said nowhere in the app.
 
 ## Hosts, hubs and servers
 

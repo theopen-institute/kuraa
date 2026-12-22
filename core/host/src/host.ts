@@ -38,7 +38,8 @@ import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
-import { type Asker, type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RenderAnswer, type RenderAsk, type RoomsAcross, type RoomsHost, type WorkAnswer, type WorkRun } from './peers/index.js';
+import { type Asker, type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RenderAnswer, type RenderAsk, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { renderedService } from './rendered-service.js';
@@ -469,9 +470,9 @@ export class Host implements HostPorts, HostServed {
     notSynced: (path) => this.outsideFiles.notSynced.get(path),
   });
   /** Runs and renders asked of the workspace's other devices, and done for them (device-work.ts). */
-  private readonly work: DeviceWork = new DeviceWork(this, { writeForRender: (path) => this.writeForRender(path) });
+  readonly work: DeviceWork = new DeviceWork(this, { writeForRender: (path) => this.writeForRender(path), broadcastPath: (path, message) => this.broadcastPath(path, message) });
   /** Its syncing with the workspace's other devices: started, and what replaces it (syncing.ts). */
-  private readonly syncing: Syncing = new Syncing(this, { roomsHost: () => this.roomsHost(), shelves: () => this.shelves });
+  private readonly syncing: Syncing = new Syncing(this, { roomsHost: () => this.roomsHost(), shelves: () => this.shelves, work: () => this.work });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   get peers(): Peers | null {
     return this.syncing.peers;
@@ -1374,11 +1375,6 @@ export class Host implements HostPorts, HostServed {
     return this.work.runElsewhere(run, by);
   }
 
-  /** A chunk run asked of this host by another device of the workspace (0368: device-work.ts). */
-  runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
-    return this.work.runFor(asker, run, anyPart);
-  }
-
   /** A render asked of this host by another device of the workspace (0368, step 4: device-work.ts). */
   renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
     return this.work.renderFor(asker, ask, mayRunCode, progress, signal);
@@ -1863,7 +1859,7 @@ export class Host implements HostPorts, HostServed {
     runner: () => this.runner as Runner | undefined,
     spaceOf: (path) => this.spaceOf(path),
     broadcastPath: (path, message) => this.broadcastPath(path, message),
-    waiting: async (path) => (await this.peers?.waitingRuns?.of(path)) ?? [],
+    waiting: (path) => this.work.waitingOf(path),
     log: (m) => this.log(m),
   });
   /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */

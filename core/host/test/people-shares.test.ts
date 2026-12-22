@@ -14,7 +14,7 @@ import { RecordIntake, type IntakeContext } from '../src/peers/intake.js';
 import { RecordStore } from '../src/peers/recordStore.js';
 import { serialQueue } from '../src/base/serial.js';
 import { eventBody } from '@kuraa-writer/kernel/signed';
-import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { eventHash, identityId, incept, move, readEvent, resolve, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { overOutsiders, overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
@@ -202,20 +202,71 @@ describe('each maker’s share of records of who people are (0793)', () => {
 });
 
 describe('recoveries anyone makes up (1011, 1)', () => {
-  // Known and not mended: it fails until it is, then this says so. Ten times, as which are let go of falls to their hashes.
-  it.fails('take no room from the true one', () => {
-    const lost = Array.from({ length: 10 }, () => {
-      const ada = someone();
-      const [device, stranger] = [crypto.keyPair(), crypto.keyPair()];
-      const event = (e: KeyEvent, by: Key) => signRecord({ kind: 'key-event', workspace: WS, subject: ada.id, event: e }, by);
-      const recovered = event(rotate(ada.events, ada.recovery, crypto.keyPair(), [], 2), device);
-      const made = Array.from({ length: 40 }, () => {
-        const key = crypto.keyPair();
-        const rot = { v: 1 as const, t: 'rot' as const, id: ada.id, seq: 1, prior: eventHash(ada.events[0]!), key: hex(key), next: 'dd'.repeat(32), keep: [], at: 2 };
-        return event(readEvent({ ...rot, sig: sign(Buffer.from(eventBody(rot)), key, 'identity') })!, stranger);
-      });
-      return overShares([...events(ada, device), ...made, recovered], MOST).over.has(recovered);
+  // Several times each, as which of a flood are let go of falls to their hashes.
+  const TIMES = 10;
+  const record = (p: Someone, e: KeyEvent, by: Key) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e }, by);
+  /** `n` recoveries of `p` a stranger signs by keys of their own, each saying it goes on from `prior` (none: an event no one has). */
+  const madeUp = (p: Someone, n: number, prior?: string, seq = 1) => {
+    const stranger = crypto.keyPair();
+    return Array.from({ length: n }, () => {
+      const key = crypto.keyPair();
+      const rot = { v: 1 as const, t: 'rot' as const, id: p.id, seq, prior: prior ?? hex(crypto.keyPair()), key: hex(key), next: 'dd'.repeat(32), keep: [], at: 2 };
+      return record(p, readEvent({ ...rot, sig: sign(Buffer.from(eventBody(rot)), key, 'identity') })!, stranger);
     });
-    expect(lost).not.toContain(true);
+  };
+
+  it('take no room from the true one', () => {
+    for (let i = 0; i < TIMES; i++) {
+      const ada = someone();
+      const recovered = record(ada, rotate(ada.events, ada.recovery, crypto.keyPair(), [], 2), crypto.keyPair());
+      const { over } = overShares([...events(ada, relay), ...madeUp(ada, 40, eventHash(ada.events[0]!)), recovered], MOST);
+      expect(over.has(recovered)).toBe(false);
+    }
+  });
+
+  it('nor going on from one another, or from events no one has: the identity’s first event and its recovery are kept', () => {
+    for (let i = 0; i < TIMES; i++) {
+      const ada = someone();
+      const first = events(ada, relay);
+      const recovered = record(ada, rotate(ada.events, ada.recovery, crypto.keyPair(), [], 2), crypto.keyPair());
+      const chained = madeUp(ada, 10, eventHash(ada.events[0]!)).flatMap((r) => [r, ...madeUp(ada, 2, eventHash(r.event!), 2)]);
+      // With no recovery of hers too: what is let go of is never her identity itself.
+      expect(overShares([...madeUp(ada, 40), ...first], MOST).over.has(first[0]!)).toBe(false);
+      const { over } = overShares([...madeUp(ada, 40), ...chained, ...first, recovered], MOST);
+      expect([over.has(first[0]!), over.has(recovered)]).toEqual([false, false]);
+    }
+  });
+
+  it('a true one come before the move it goes on from is kept until that comes, beside a thief’s flood of moves', async () => {
+    for (let i = 0; i < TIMES; i++) {
+      const ada = someone();
+      const phone = crypto.keyPair();
+      const moved = await move(ada.events, edSigner(ada.key), edSigner(phone), [], 2);
+      const recovery = rotate([...ada.events, moved], ada.recovery, crypto.keyPair(), [], 3);
+      // The thief holds the key she moved from: moves beside hers, more than the share.
+      const flood: MemberRecord[] = [];
+      for (let k = 0; k < 12; k++) flood.push(record(ada, await move(ada.events, edSigner(ada.key), edSigner(crypto.keyPair()), [], 4 + k), relay));
+      const { intake, store } = device(new Set([ada.id]), new Map());
+      const mine = crypto.keyPair();
+      await intake.takeRecords(wire([...events(ada, relay), ...flood, ...madeUp(ada, 40, eventHash(ada.events[0]!))]));
+      await intake.takeRecords(wire([record(ada, recovery, mine)]));
+      await intake.takeRecords(wire([record(ada, moved, mine)]));
+      const state = resolve((await store.records()).filter((r) => r.kind === 'key-event').map((r) => r.event!), ada.id)!;
+      expect([state.current, state.disputed]).toEqual([hex(ada.recovery), false]);
+    }
+  });
+
+  it('nor do vouches under a made-up key push out what the identity’s own keys said', () => {
+    const ada = someone();
+    const own = Array.from({ length: MOST.person }, () => vouch(ada, crypto.keyPair(), relay));
+    const [fake] = madeUp(ada, 1, eventHash(ada.events[0]!), 1);
+    const key = crypto.keyPair();
+    const rot = { v: 1 as const, t: 'rot' as const, id: ada.id, seq: 1, prior: eventHash(ada.events[0]!), key: hex(key), next: 'dd'.repeat(32), keep: [], at: 2 };
+    const theirs = record(ada, readEvent({ ...rot, sig: sign(Buffer.from(eventBody(rot)), key, 'identity') })!, relay);
+    // Recovered, keeping none: what her first key said counts no more, but is hers still, and says whose those keys were.
+    const recovered = record(ada, rotate(ada.events, ada.recovery, crypto.keyPair(), [], 2), relay);
+    const flood = Array.from({ length: 20 }, () => vouch(ada, crypto.keyPair(), relay, key));
+    const { over } = overShares([...events(ada, relay), fake!, theirs, recovered, ...own, ...flood], MOST);
+    expect(own.filter((r) => over.has(r))).toEqual([]);
   });
 });

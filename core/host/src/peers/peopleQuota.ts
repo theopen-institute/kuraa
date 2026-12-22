@@ -12,11 +12,14 @@
 // - a signing key: the devices that say they sign with it (signs) and what it said of where the workspace went on
 //   (continues, founded, joined): KEY_MOST, only it can sign (no identity is needed to make one).
 //
-// Past a share, those ranked last are not kept. Within an identity, its rotations and the events each goes on from first,
-// then those that go on from a rotation (since 0801), then its inception, its other rotations and its other moves (a thief
+// Past a share, those ranked last are not kept. Within an identity, its inception first; then its rotations and the
+// events each goes on from, then those that go on from a rotation (since 0801), then its other moves (a thief
 // holding the identity's key can make moves, never a rotation: 0454), each by its place in the log; what
 // its keys said, those of the key its latest rotation revealed first, then the inception's, then those of keys a move
 // gave it in the order of the log: so what a thief floods under the key they hold never outranks a recovery's word.
+// Anyone can sign a rotation of anyone's identity by a key of their own, which recovers nothing: one the event it goes on
+// from shows to be made up ranks last (1011, 1); one whose event before is not here may be true, come first, and is kept
+// ahead of moves, but no more of those than half the share.
 // Revocations (revoke-key) are not counted at all: every one is taken (judge says by whom).
 //
 // Checkpoints (0903) too, each signing key's (a device's, for one from before naming none) apart (CHECKPOINTS_MOST, 0974):
@@ -27,7 +30,7 @@
 // one of them (an identity made by anyone, a signing key no one in vouched for) is one of as many as anyone can make. Those
 // together, past OUTSIDERS_MOST, are kept only as far as they rank first: a flood of made-up makers can hold up someone
 // joining (whose vouch comes before the policy has them in), never anyone in the workspace.
-import { eventHash, resolveAll, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { eventHash, nextDigest, resolveAll, vouchCounts, type IdentityState, type KeyEvent, type Move, type Rotation } from './kel.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
@@ -70,15 +73,66 @@ export function makerOf(r: MemberRecord): string | null {
 
 const pad = (n: number) => String(Math.max(0, Math.min(n, 1e12))).padStart(13, '0');
 
-/**
- * Where an event ranks in its identity's share: with `lines` (linesOf), on a rotation's line first, the events it goes on
- * from before those that go on from it; then by kind; each by place. With no `lines` (overOutsiders), by kind and place.
- */
-function eventRank(e: KeyEvent, lines?: ReadonlyMap<string, string>): string {
-  const seq = e.t === 'icp' ? 0 : e.seq;
-  const hash = eventHash(e);
+/** Where an event ranks among others of its identity: by kind, then place. */
+function eventRank(e: KeyEvent): string {
   const cls = e.t === 'icp' ? 0 : e.t === 'rot' ? 1 : 2;
-  return `${lines?.get(hash) ?? (lines ? '2' : '')}${cls}${pad(seq)}${hash}`;
+  return `${cls}${pad(e.t === 'icp' ? 0 : e.seq)}${eventHash(e)}`;
+}
+
+/**
+ * What is known of an event from those held (1011, 1). `real`: it goes on, event by event, from the identity's
+ * inception, each made by a key the one before it names, so only whoever holds the identity's key or its recovery key
+ * made it. `madeUp`: an event before it is held that does not let it go on: it is followed by no one, whatever comes.
+ * `unknown`: an event before it is not held. Holding more only ever settles one that is unknown.
+ */
+type Known = 'real' | 'madeUp' | 'unknown';
+
+/** Whether an event's key, and place, are those the one before it names (kel.ts, follow). */
+function goesOn(e: Rotation | Move, before: KeyEvent): boolean {
+  if (e.seq !== (before.t === 'icp' ? 1 : before.seq + 1)) return false;
+  return e.t === 'rot' ? nextDigest(e.key) === before.next : e.from === before.key && e.next === before.next;
+}
+
+function knownOf(byHash: ReadonlyMap<string, KeyEvent>): Map<string, Known> {
+  const known = new Map<string, Known>();
+  for (const start of byHash.keys()) {
+    // Back to one known already, the inception, or one not held; then told of each from there on.
+    const line: string[] = [];
+    let h = start;
+    for (let e = byHash.get(h); e && !known.has(h); e = byHash.get(h)) {
+      line.push(h);
+      if (e.t === 'icp') break;
+      h = e.prior;
+    }
+    for (const at of line.reverse()) {
+      const e = byHash.get(at)!;
+      if (e.t === 'icp') known.set(at, 'real');
+      else {
+        const before = byHash.get(e.prior);
+        known.set(at, !before ? 'unknown' : goesOn(e, before) ? known.get(e.prior)! : 'madeUp');
+      }
+    }
+  }
+  return known;
+}
+
+/** Where each of one identity's events ranks in its share of `most`, by hash (the head of this file says the order). */
+function eventRanks(events: readonly KeyEvent[], most: number): Map<string, string> {
+  const byHash = new Map(events.map((e) => [eventHash(e), e]));
+  const known = knownOf(byHash);
+  const lines = linesOf(new Map([...byHash].filter(([h]) => known.get(h) !== 'madeUp')));
+  const ranks = new Map<string, string>();
+  const early: string[] = [];
+  for (const [h, e] of byHash) {
+    const [is, line] = [known.get(h)!, lines.get(h)];
+    if (is === 'unknown' && line === '0') early.push(eventRank(e));
+    const cls = is === 'madeUp' ? '7' : is === 'unknown' ? '5' : e.t === 'icp' ? '0' : line === '0' ? '1' : line === '1' ? '3' : '4';
+    ranks.set(h, `${cls}${eventRank(e)}`);
+  }
+  // On the line of a rotation whose events before are not all here: half the share's worth of them.
+  early.sort();
+  early.forEach((rank, i) => ranks.set(rank.slice(-64), `${i < Math.ceil(most / 2) ? '2' : '6'}${rank}`));
+  return ranks;
 }
 
 /**
@@ -89,13 +143,13 @@ function eventRank(e: KeyEvent, lines?: ReadonlyMap<string, string>): string {
  * moves a recovery's rotation went on from: once those were let go of, the rotation was followed no more, and the
  * identity was in dispute again; and the moves the person made after recovering ranked after the flood.
  */
-function linesOf(events: KeyEvent[]): Map<string, string> {
-  const byHash = new Map<string, KeyEvent>();
+function linesOf(byHash: ReadonlyMap<string, KeyEvent>): Map<string, string> {
   const after = new Map<string, string[]>();
-  for (const e of events) {
-    const hash = eventHash(e);
-    byHash.set(hash, e);
-    if (e.t !== 'icp') after.set(e.prior, [...(after.get(e.prior) ?? []), hash]);
+  for (const [hash, e] of byHash) {
+    if (e.t === 'icp') continue;
+    const l = after.get(e.prior);
+    if (l) l.push(hash);
+    else after.set(e.prior, [hash]);
   }
   const lines = new Map<string, string>();
   const rotations = [...byHash].filter(([, e]) => e.t === 'rot').map(([h]) => h);
@@ -111,10 +165,16 @@ function linesOf(events: KeyEvent[]): Map<string, string> {
   return lines;
 }
 
-/** Where what each of an identity's keys said ranks (its kept events): the latest rotation's first, a move's after every rotation's. */
+/**
+ * Where what each of an identity's keys said ranks (its kept events): the latest rotation's first, a move's after every
+ * rotation's. A key only events not known to be real name is none of the identity's yet, so ranks as one no event names.
+ */
 function keyRanks(events: readonly KeyEvent[]): Map<string, string> {
   const ranks = new Map<string, string>();
-  for (const e of events) {
+  const byHash = new Map(events.map((e) => [eventHash(e), e]));
+  const known = knownOf(byHash);
+  for (const [h, e] of byHash) {
+    if (known.get(h) !== 'real') continue;
     const seq = e.t === 'icp' ? 0 : e.seq;
     const rank = e.t === 'mov' ? `1${pad(seq)}` : `0${pad(1e12 - seq)}`;
     const was = ranks.get(e.key);
@@ -155,8 +215,8 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
   const ranksOf = new Map<string, { ranks: Map<string, string>; state: IdentityState | undefined }>();
   for (const [maker, l] of events) {
     if (l.length > most.keyEvents) {
-      const lines = linesOf(l.map((r) => r.event!));
-      past(l.map((r) => [eventRank(r.event!, lines), r]), most.keyEvents, over);
+      const ranks = eventRanks(l.map((r) => r.event!), most.keyEvents);
+      past(l.map((r) => [ranks.get(eventHash(r.event!))!, r]), most.keyEvents, over);
     }
     if ((said.get(maker)?.length ?? 0) > most.person) {
       const kept = l.filter((r) => !over.has(r)).map((r) => r.event!);

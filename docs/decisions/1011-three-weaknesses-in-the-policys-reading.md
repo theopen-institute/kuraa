@@ -1,15 +1,24 @@
 ---
-status: in progress
+status: done
 area: people
 ---
 # 1011 · Three weaknesses in the policy's reading
 
-**Status: the second and third mended by [1012](1012-the-policy-reviewed-settled-work-judged-once.md), the first known and not
-mended** (2026-12-22). Found by the reviews of [1003](1003-an-identity-retired-into-another.md)'s
+**Status: all three mended** (2026-12-22): the first here, the second and third by
+[1012](1012-the-policy-reviewed-settled-work-judged-once.md). Found by the reviews of [1003](1003-an-identity-retired-into-another.md)'s
 branch, but in what `main` has (at `2cd06b302`), so in 0.36.3 too. The first is shown by a test; the other two are found
 by reading the code, and are to be shown by a failing test before they are mended. The mends are proposals.
 
 ## 1. Made-up recoveries crowd out the true one
+
+*Mended (`peopleQuota.ts`). An event names the hash of the recovery key, so a recovery is checked against the event it goes
+on from: one made up ranks last. One whose event before is not here may be true, come early: it is kept ahead of a
+thief's moves, as before, but no more of those than half the share. The identity's first event ranks before all: made-up
+recoveries going on from events no one has could push it out too, and the identity with it. Vouches under a made-up key no longer
+rank with the identity's own. Its tests: `people-shares.test.ts`, *recoveries anyone makes up*.*
+
+*What is left: a thief who holds the identity's key and floods moves, together with a flood of recoveries going on from
+events no one has, where the true recovery and the move it goes on from never come in one message.*
 
 - **What.** Anyone in reach of a workspace can sign a recovery (`rot`) of anyone's identity with a key of their own. It
   recovers nothing (`kel.ts` does not follow it), but it counts in that identity's share of changes (1,000,
@@ -20,7 +29,7 @@ by reading the code, and are to be shown by a failing test before they are mende
   over the share. An identity with its first event (`icp`), and its true recovery at `seq` 1. Beside them, 40 events
   `{ t: 'rot', id: <hers>, seq: 1, prior: <hash of her icp>, key: <a new key>, next: <anything> }`, each signed with its
   own new key. Then `overShares(list, { ...PEOPLE_MOST, keyEvents: 4 })`, and look whether `over` has the true one. It is
-  `people-shares.test.ts`, *take no room from the true one*, marked as failing until this is mended.
+  `people-shares.test.ts`, *take no room from the true one*.
 - **Tried, and wrong.** Ranking last what does not go on from the identity's first event, by keys that could make it.
   `identity-properties.test.ts` then failed (seed 792): a device was left without a true recovery. Probably it had come
   before the change it goes on from, and was let go of as made up; not traced.
@@ -66,5 +75,5 @@ replaced, only on a device that followed it, as a stolen key could have made it.
 
 ## Steps
 
-1. A failing test of each on `main`; what cannot be shown is said so here.
-2. Each mended, or its mend decided here first, and reviewed.
+1. A failing test of each. *Done.*
+2. Each mended. *Done.*

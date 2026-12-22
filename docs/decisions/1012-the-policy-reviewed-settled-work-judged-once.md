@@ -45,7 +45,7 @@ did, until they are updated.
 
 ## Known, not mended
 
-- **Made-up recoveries crowd out the true one** (1011, 1): unchanged.
+- **Made-up recoveries crowd out the true one** (1011, 1). *Mended since, on the same branch: 1011 says how.*
 - **A device new to the workspace that is told of no handover** still reads the giver as owner after the giver recovers their
   identity. An invite link names the handover, so this is a device let in some other way. Step 2 below closes it.
 - **The secret may fall back to an older one**, for a moment: a key's revocation carries it only while the device that made it is

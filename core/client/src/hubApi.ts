@@ -150,12 +150,17 @@ export class HubApi extends HostApi {
     return (await this.call(HUB_WORKSPACES.onlyHere, { params: { id } })).onlyHere;
   }
 
-  /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
   /** A workspace whose folder is gone, found where the person says it went (0700 step 3): refused (409) where that folder is not its own. */
   async found(id: string, path: string): Promise<HubWorkspace> {
     return (await this.call(HUB_WORKSPACES.found, { params: { id }, body: { path } })).workspace;
   }
 
+  /** A workspace's folder another computer took, pointed to this computer's history of it again (1000 B8): refused (409) where that is not here, whole. */
+  async takeBack(id: string): Promise<HubWorkspace> {
+    return (await this.call(HUB_WORKSPACES.takeBack, { params: { id } })).workspace;
+  }
+
+  /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
   async move(id: string): Promise<HubWorkspace> {
     return (await this.call(HUB_WORKSPACES.move, { params: { id } })).workspace;
   }

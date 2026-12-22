@@ -13,12 +13,14 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { dropPointer, followMove, moveRepositoryOut, pointerFromElsewhere, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
+import { dropPointer, followMove, moveRepositoryOut, pointBack, pointerFromElsewhere, recordsFolder, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
+import { notWhole } from './history-check.js';
+import { repositoryAt } from './repositoryAt.js';
 import { cloudService } from './cloud.js';
 import type { PeerOptions, PersonKeys } from './peers/index.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
-import { DUPLICATE, ELSEWHERE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';
+import { DUPLICATE, NOWHERE, TakenElsewhere, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 
@@ -117,10 +119,44 @@ export class HubFolders {
     } else if (state.kind === 'nowhere') {
       if (e.repository && isThereFollowing(e.repository) && (await pointerFromElsewhere(state.pointer, this.p.repositories))) {
         const service = await cloudService(e.dir);
-        throw new Error(`${ELSEWHERE}${service ? `, synced there by ${service}` : ''}. Two computers cannot work in one folder: share the workspace with the other through Kuraa instead. (Its history here is whole, in ${e.repository})`);
+        const wrong = await this.notToTakeBack(e, e.repository);
+        throw new TakenElsewhere(`${service ? `, synced there by ${service}` : ''}. Two computers cannot work in one folder: share the workspace with the other through Kuraa instead. ${wrong ? `(${wrong})` : `(Its history here is whole, in ${e.repository})`}`, !wrong);
       }
       throw new Error(`${NOWHERE}${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
     }
+  }
+
+  /** Why a listed workspace's folder may not be pointed to its own history here again (1000 B8), looked at now; null where it may. */
+  private async notToTakeBack(e: Entry, repository: string): Promise<string | null> {
+    if (!(await recordsFolder(repository, e.dir))) return `The history in ${repository} is not this folder’s`;
+    const wrong = await notWhole(repositoryAt(repository), repository);
+    return wrong && `Its history here, in ${repository}, is not whole: ${wrong}`;
+  }
+
+  /**
+   * A listed workspace's folder another computer's Kuraa took, taken back (1000 B8), as its owner asks: its pointer
+   * written again to this computer's own history of it, and it opened; what differs in its files comes in as any change
+   * made outside the app. Only ever asked for: two computers doing it by themselves would take it from each other in
+   * turn. Refused, nothing written, unless the folder points to another computer's history and its own is here, whole.
+   */
+  async takeBack(id: string): Promise<HubWorkspace> {
+    // In the list's turn once it is not opening, and opened again after it (0831 R10d): a slow one holds no other change.
+    await this.p.table.inTurnOnceOpen(this.p.serial, id, async () => {
+      this.p.mayOwn();
+      this.p.mayAdd();
+      const e = this.p.table.get(id);
+      if (!e) throw new HttpError(404, `No workspace ${id}`);
+      if (this.p.table.hostOf(id)) return; // open: taken back already (asked twice)
+      const state = await repositoryState(e.dir, this.p.repositories);
+      if (state.kind !== 'nowhere' || !(await pointerFromElsewhere(state.pointer, this.p.repositories))) throw new HttpError(409, `No other computer has taken ${e.name}’s folder`);
+      if (!e.repository || !isThereFollowing(e.repository)) throw new HttpError(409, `${e.name}’s history is not on this computer`);
+      const wrong = await this.notToTakeBack(e, e.repository);
+      if (wrong) throw new HttpError(409, wrong);
+      await pointBack(e.dir, e.repository);
+      this.p.log(`[${e.id}] its folder taken back from another computer: it pointed to ${state.pointer}, now to ${e.repository}`);
+      void this.p.open(e);
+    });
+    return this.p.whenOpen(id);
   }
 
   /**

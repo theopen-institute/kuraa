@@ -63,7 +63,10 @@ keeps in sync says so, as those services hold back its files while they upload t
 minutes to open), and **Move it…** moves it into that folder (0103). Such a folder
 opened with Kuraa on another computer is refused there: two computers cannot work in one folder, so share the workspace
 through Kuraa instead ([1000](../decisions/1000-what-the-review-of-21-december-found.md) B8); to use only its files,
-move the folder out of the service's first. Creating one says each step as it goes, with
+move the folder out of the service's first. Where another computer took a folder of yours all the same (an older Kuraa
+did), choosing the workspace offers **Take it back…**, as long as its whole history is still on this computer: the
+folder is this computer's again, the other computer keeps its own history of it, and what changed in the files comes in as
+changes made outside the app. Kuraa never does it by itself. Creating one says each step as it goes, with
 the seconds it has taken: making the folder, handing it to each server ticked, making its backup repository on
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to

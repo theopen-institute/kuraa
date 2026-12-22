@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef, watch } from 'vue';
 import { HostApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from '../src/api.js';
+import { HubApi } from '../src/hubApi.js';
 import type { Settings } from '../src/settings.js';
 import { useRenames } from '../src/renames.js';
 import { testShellState, withShellState } from '../src/shellState.js';
@@ -11,12 +12,12 @@ import { useWorkspaceActions } from '../src/workspaceActions.js';
 import { useWorkspaces } from '../src/workspaces.js';
 
 /** The questions the page asks, answered as each test says. */
-const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void) }));
+const asked = vi.hoisted(() => ({ text: null as null | ((said: string | null) => void), choice: 'ok' as 'ok' | 'other' | null, sure: true, said: [] as string[] }));
 vi.mock('../src/ask.js', () => ({
   askText: () => new Promise<string | null>((resolve) => (asked.text = resolve)),
-  askConfirm: () => Promise.resolve(true),
+  askConfirm: (m: string) => (asked.said.push(m), Promise.resolve(asked.sure)),
   askConfirmChecked: () => Promise.resolve({ yes: true, checked: false }),
-  askChoice: () => Promise.resolve('ok'),
+  askChoice: (m: string) => (asked.said.push(m), Promise.resolve(asked.choice)),
   askChoiceChecked: () => Promise.resolve({ chose: 'ok', checked: false }),
   askTell: () => Promise.resolve(),
 }));
@@ -110,6 +111,58 @@ describe('another workspace opened (1000 A14)', () => {
     expect(win.w.chosen.value).toBe('new');
     expect(scope.left).toBe(true);
     expect(win.files.value).toEqual([]);
+  });
+});
+
+describe('a workspace whose folder another computer took (1000 B8)', () => {
+  beforeEach(() => {
+    asked.said = [];
+    asked.choice = 'ok';
+    asked.sure = true;
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    asked.choice = 'ok';
+    asked.sure = true;
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const TAKEN: HubWorkspace = { ...NEW, error: 'Its folder was opened on another computer.', takeBack: true };
+  async function choosing() {
+    const win = await aWindow();
+    win.answer([OLD, TAKEN]);
+    await win.w.load();
+    const takeBack = vi.spyOn(HubApi.prototype, 'takeBack').mockImplementation(() => (win.answer([OLD, NEW]), Promise.resolve(NEW)));
+    const remove = vi.spyOn(HubApi.prototype, 'remove').mockResolvedValue(null);
+    await win.actions.switchWorkspace('new');
+    return { win, takeBack, remove };
+  }
+
+  it('is taken back once asked again, saying what it does, then opened', async () => {
+    const { win, takeBack, remove } = await choosing();
+    expect(asked.said).toEqual([S.app.takenElsewhere('New'), S.app.takeBackSure('New')]);
+    expect(takeBack).toHaveBeenCalledWith('new');
+    expect(remove).not.toHaveBeenCalled();
+    expect(win.w.chosen.value).toBe('new');
+  });
+
+  it('is left as it is where the second question is answered no, or the first', async () => {
+    asked.sure = false;
+    const no = await choosing();
+    expect(no.takeBack).not.toHaveBeenCalled();
+    asked.choice = null;
+    const neither = await choosing();
+    expect(neither.takeBack).not.toHaveBeenCalled();
+    expect(neither.remove).not.toHaveBeenCalled();
+    expect(neither.win.w.chosen.value).toBe('old');
+  });
+
+  it('is taken off the list where that is chosen', async () => {
+    asked.choice = 'other';
+    const { takeBack, remove } = await choosing();
+    expect(takeBack).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith('new');
   });
 });
 

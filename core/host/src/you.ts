@@ -34,8 +34,6 @@ export interface YouSettings {
    * that set it), each feature switched on or off there whatever the default. One setting, the later change winning whole.
    */
   personFeaturesIn?: Record<string, Record<string, boolean>>;
-  /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
-  formatBar?: boolean;
   /**
    * Your shortcuts (0526): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.
@@ -102,6 +100,8 @@ export interface YouSettings {
  * set when it was, so a key changed since, on either side, is the later.
  */
 const FEATURE_PREFIX = 'feature:';
+/** The setting a feature's setting for you is kept as; with no `key`, that they were kept whole as before 0379. */
+export const featureSetting = (id: string, key?: string) => `${FEATURE_PREFIX}${id}${key === undefined ? '' : `:${key}`}`;
 /** The most a feature's settings for you may take, as JSON. */
 const MOST_FEATURE_BYTES = 64 * 1024;
 const featureSettings = (v: unknown): Record<string, unknown> | undefined => (isObjectValue(v) && JSON.stringify(v).length <= MOST_FEATURE_BYTES ? v : undefined);
@@ -262,7 +262,6 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   identityHolder: (v) => (isHexKey(v) ? v : undefined),
   workspaceOrder,
   workspaceHidden: workspaceOrder,
-  formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   shortcuts,
   nameInFiles: (v) => (typeof v === 'boolean' ? v : undefined),
   reportsTo: (v) => text(v, 300),

@@ -22,8 +22,6 @@ export type YouSettings = {
   personFeatures?: Record<string, boolean>;
   /** Exceptions to that (0657): by workspace (its id where it syncs, else its id on the hub's list), each feature on or off there. */
   personFeaturesIn?: Record<string, Record<string, boolean>>;
-  /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
-  formatBar?: boolean;
   /**
    * Your shortcuts (0526): by slot (`core:settings`, `<feature>:<command>`, `editor:<its key>`), the keys you gave it, as
    * key bindings write them ('Mod-Shift-b'), or '' for none. Absent, or empty: every key as at first.

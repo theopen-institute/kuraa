@@ -7,6 +7,7 @@ import backupXwingNamed from './backup-xwing-named.js';
 import checkpointFromBase from './checkpoint-from-base.js';
 import checkpointsSigned from './checkpoints-signed.js';
 import deletionsApart from './deletions-apart.js';
+import formatBarTheEditors from './format-bar-the-editors.js';
 import genesisFromStart from './genesis-from-start.js';
 import podmanBuildMinutes from './podman-build-minutes.js';
 import rImagesAnOption from './r-images-an-option.js';
@@ -34,6 +35,7 @@ export const CARRIES: readonly AnyCarry[] = [
   settingsCheckpointFromBase,
   settingsCheckpointsSigned,
   deletionsApart,
+  formatBarTheEditors,
   backupXwingNamed,
   genesisFromStart,
   checkpointFromBase,

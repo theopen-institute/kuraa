@@ -7,9 +7,9 @@
 // (`ctx.contributions`: `editor.plugins`, the bands over and under the title).
 //
 // Sealed (0426, 0423 step 5): its look is its own (styles.css, returned as its `styles`), its words a language pack's
-// (strings.ts), its settings for you its own (smart punctuation: smartPunctuation.ts; the formatting bar faded while
-// typing, 0525: barFade.ts). Its commands (Source, the
-// formatting bar) stay the shell's menus' (0423 §5), each reading or asking the open document through its frame; a
+// (strings.ts), its settings for you its own (smart punctuation: smartPunctuation.ts; the formatting bar shown, 1000 M5,
+// and faded while typing, 0525: barFade.ts). Its commands (Source, the formatting bar) stay the shell's menus' (0423 §5),
+// Source read through the open document's frame, the bar's kept by the shell in these settings; a
 // format's own (Insert a table, Next conflict) are its editor module's `menu`, listed by the shell (1000 M3).
 import { createApp } from 'vue';
 import { contribute, definePage, offer, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS } from '@kuraa-writer/page-kit';

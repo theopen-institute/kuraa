@@ -93,6 +93,26 @@ describe('your settings’ workspace (0205)', () => {
     expect((await new Git(dir).run(['config', '--get', 'kuraa.youperson'])).stdout.trim()).toBe(ada.id);
   });
 
+  it('carries what an older Kuraa kept in them as it opens (0754): the formatting bar hidden, the text editor’s setting now (1000 M5)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const k = computer(ada, 'one');
+    await k.start();
+    await k.change({ color: '#30A46C', features: { editor: { smartPunctuation: false } } });
+    const dir = k.host!.host.dir;
+    await k.close();
+    // As the older one left it, committed.
+    const file = join(dir, YOU_FILE);
+    writeFileSync(file, JSON.stringify({ ...(JSON.parse(readFileSync(file, 'utf8')) as object), formatBar: { value: false, at: 5000 } }));
+    const git = new Git(dir);
+    await git.run(['-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-qam', 'As before 0.37']);
+    const again = new YouKeeper((k as unknown as { o: ConstructorParameters<typeof YouKeeper>[0] }).o);
+    keepers.push(again);
+    await again.start();
+    await until(async () => (await again.read())?.features?.editor?.formatBar === false, 20_000, 'the formatting bar to be carried');
+    expect(await again.read()).toEqual({ color: '#30a46c', features: { editor: { smartPunctuation: false, formatBar: false } } });
+    await until(async () => (await git.run(['log', '-1', '--format=%s'])).stdout.includes('Keep the formatting bar'), 20_000, 'it to be committed');
+  });
+
   it('never writes over a file of your settings it cannot read: the change refused, the file as it was (0809)', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     const k = computer(ada, 'one');

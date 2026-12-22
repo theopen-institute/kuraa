@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: process
 changes: [0072]
 ---
@@ -15,7 +15,7 @@ changes: [0072]
 > ([0047](0047-browser-equals-desktop.md)), what a save keeps of a file ([0037](0037-host-safety.md)), and what is
 > committed for a space's readers ([0069](0069-permissions-on-files-and-folders.md)). No `PROTOCOL` bump.
 
-**Status: built, in part.** The owner asked for a complete audit of the core (the host and its peers, the client,
+**Status: built, what it left done by later records (*Not done*).** The owner asked for a complete audit of the core (the host and its peers, the client,
 the session, the kernel, the server, the shells and the contracts; components aside), for bugs and refactors, and
 for what in the core should be a component; then to handle the major things first. Seven reviews, one to an area,
 each read its files whole; every finding came with what would go wrong and how, and the worst were checked again

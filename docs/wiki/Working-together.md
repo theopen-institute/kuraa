@@ -97,6 +97,15 @@ everything, which the app says the first time (until you tick **Don't show this 
 ("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
 include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
+**Private files can be end-to-end encrypted** while the rest of the workspace is not
+([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)), so that its servers keep and pass them on
+without being able to read them. It is experimental, off, and the owner's to turn on: **Encrypt private files end to
+end (experimental)**, under **Privacy** in Workspace settings. It covers every file read by fewer than everyone, those
+there already and those made after. The owner still reads them. It protects from then on: what a server read before it
+has read, and a file everyone could read until now leaves its name and earlier versions in the workspace's history,
+which its **Permissions…** says. Links to a private file from documents everyone reads, and what the shared library
+keeps of it, are not encrypted. Turned off, files encrypted already stay so, and new ones are not.
+
 **Links to a file fewer people read** are kept: whoever writes one reads the file. To someone who doesn't, the link is
 muted and says **Not available to you**, and following it says so rather than opening anything; where nothing of the
 file reaches their device (someone else's private file), it is simply not found. Moving or renaming such a file updates

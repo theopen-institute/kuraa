@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: sync
 changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 ---
@@ -9,8 +9,8 @@ changes: [0401, 0108, 0073, 0222, 0227, 0248, 0256, 0724]
 > Changed by [0769](0769-packs-that-leave-past-versions-out.md), [0771](0771-one-whole-copy-not-warned-of.md), [0773](0773-no-whole-copy-warned-of-only-where-relied-on.md), [0803](0803-past-versions-fetched-when-opened-experimental.md), [0815](0815-partial-clones-list-kept-whole.md), [0826](0826-history-checked-and-mended.md), [0829](0829-carrying-apart-from-past-versions.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) and [0924](0924-every-health-line-said-plainly.md).
 <!-- /made -->
 
-**Status: decided by the owner (2026-12-14); steps 1–8 built on a branch (5b dropped), not merged: it waits for
-0073's steps 6 and 8, onto which it is to be taken and looked at again.** Lifts the hold of
+**Status: decided by the owner (2026-12-14); steps 1–8 built (5b dropped) and merged; off by default and
+experimental since [0803](0803-past-versions-fetched-when-opened-experimental.md).** Lifts the hold of
 [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) on large files on demand, for past versions only. Tried
 first in a spike ([spikes/large-files](../../spikes/large-files/README.md)).
 

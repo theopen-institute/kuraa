@@ -53,6 +53,7 @@ function twoWorkspaces() {
     shared: () => false,
     youOwn: () => true,
     sealed: () => null,
+    privateSealed: () => false,
     orders: () => ({}),
     narrow: () => false,
     reveals: () => false,

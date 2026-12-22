@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: editor
 changes: [0108, 0109]
 ---

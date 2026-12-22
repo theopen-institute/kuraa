@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 322 not decided and 478 left for later, in 382 records.
+317 not decided and 480 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 102
+- [Identity, keys and permissions](#identity-keys-and-permissions): 100
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2081,14 +2082,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0938-private-files-sealed-in-an-unsealed-workspace.md#not-decided)):
 
-- The UI, which the owner would think about: where the setting is, what it is called, whether a file's own choice (3) is offered beside it, and how a sealed file is shown in the tree and in Permissions….
-- When it is the default: On for new workspaces at once, as the owner proposes, or offered as experimental first and made the default once sealing's ways have been used by a second person's devices for a while: the…
-- Files for some people only, or for one person too: Whether private means every audience narrower than everyone, or only files for their maker alone.
-- The owner's reading, (5): on by default in an unsealed workspace, as proposed, or off, so that private means private from the owner as well.
 - Sealed workspaces after this: Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or becomes this setting with the base sealed too.
 
 *Later* ([Later](0938-private-files-sealed-in-an-unsealed-workspace.md#later)):
 
+- On for new workspaces, once it has been used by a second person's devices, with a server, for a while.
+- An invite link saying it: pasted, a link for such a workspace still says its owner and its servers can read everything in it, which says more than they can, as the link has no word for it.
 - A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
 
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands

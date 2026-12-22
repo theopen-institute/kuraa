@@ -106,6 +106,11 @@ export interface PeopleInfo {
   /** Not sealed (0914): its owner and its servers read everything; its owner may seal it (Seal…). */
   unsealed?: true;
   /**
+   * Not sealed, but its private files are (0938): `on`, each one made from now on; `files`, how many sealed ones this device
+   * holds (still some after the setting is off). Absent: none is, and the setting is off.
+   */
+  privateSealed?: { on: boolean; files: number };
+  /**
    * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
    * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
    */

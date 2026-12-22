@@ -382,6 +382,8 @@ export class HostApi {
   declineReaders(path: string) { return this.call(ACCESS.decline, { body: { path } }); }
   /** Whether the owner reads everything, as a sealed workspace's rule (0073, step 5): the owner's. */
   setOwnerReads(on: boolean) { return this.call(ACCESS.ownerReads, { body: { on } }); }
+  /** Private files sealed in a workspace not sealed (0938), or new ones no longer: the owner's. */
+  setPrivateSealed(on: boolean) { return this.call(ACCESS.privateSealed, { body: { on } }); }
   switchSealedRefs() { return this.call(ACCESS.sealedRefs); }
   /** Seal an unsealed workspace (0914): the owner's, for good. */
   seal() { return this.call(ACCESS.seal); }

@@ -821,6 +821,12 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.sealOnRefs());
     return { sealed: true as const };
   }),
+  // Private files sealed, in a workspace not sealed (0938): the owner's word, on or off.
+  sharedServed(ACCESS.privateSealed, async ({ body: read }, peers) => {
+    const { on } = await read(body({ on: z.boolean() }));
+    await allowed(() => peers.privateSealed(on));
+    return { privateSealed: on };
+  }),
   // The workspace switched to sealed refs (0868, *Tried first* 6): the owner's word, once.
   sharedServed(ACCESS.sealedRefs, async (_c, peers) => {
     await allowed(() => peers.switchSealedRefs());

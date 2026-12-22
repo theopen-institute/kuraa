@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: process
 ---
 # 0137 · Before a public release
@@ -10,7 +10,7 @@ area: process
 
 > Keeps a list. Nothing here changes how the app works yet.
 
-**Status: one item left** ([Not done](#not-done)), a server's; the rest built or answered, as each section says. The review of the whole application (0136) left some
+**Status: every item built or answered**, as each section says; the last, a server's, by 0870 ([Not done](#not-done)). The review of the whole application (0136) left some
 things undone on purpose: today Kuraa is used by small groups who know each other, and each of
 these matters once people who do not, or a workspace's members are not all trusted, use it. The
 owner decided (2026-11-29) that each is to be looked at again, and decided, before Kuraa is

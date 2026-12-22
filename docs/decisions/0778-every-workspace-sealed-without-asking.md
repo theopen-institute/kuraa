@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 changes: [0073]
 ---
@@ -9,7 +9,8 @@ changes: [0073]
 > Changed by [0799](0799-a-device-held-back-under-load.md), [0830](0830-your-servers-carry-your-settings-sealed.md) and [0914](0914-a-workspace-unsealed-by-its-owners-choice.md).
 <!-- /made -->
 
-**Status: asked for by the owner (2026-12-14); built, but for the unsealed way's removal at 0.33.**
+**Status: asked for by the owner (2026-12-14); built, but for step 4, dropped: a workspace is
+unsealed unless its owner chose sealed since [0914](0914-a-workspace-unsealed-by-its-owners-choice.md).**
 
 ## Why
 

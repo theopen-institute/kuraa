@@ -48,6 +48,7 @@ const GATED: [method: string, path: string, gate: HostGate][] = [
   ['POST', '/api/audience/decline', 'shared'],
   ['POST', '/api/workspace/owner-reads', 'shared'],
   ['POST', '/api/workspace/seal', 'shared'],
+  ['POST', '/api/workspace/private-sealed', 'shared'],
   ['POST', '/api/workspace/sealed-refs', 'shared'],
   ['GET', '/api/publications', 'shared'],
   ['POST', '/api/publications', 'shared'],

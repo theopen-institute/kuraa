@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0504, 0899]
 ---
@@ -14,8 +14,7 @@ found, below).** The audit of the
 policy ([0899](0899-what-the-policy-audit-of-18-december-found.md), R6) offered two ways to settle the order of policy
 operations, and the owner chose the second: a `checkpoint` record in the workspace's records instead of the Autobase
 of [0504](0504-the-policy-settled.md). The owner then narrowed who writes one: *"owner seems simpler and cleaner
-without clear downsides"*. This record is the spike's findings and the design for the build, which replaces 0504
-when built.
+without clear downsides"*. This record is the spike's findings and the design for the build, which replaces 0504.
 
 The owner's design words, from the audit: workspaces are not contested goods; everyone has a copy; if the people of a
 workspace disagree, the workspace splits and each side keeps its own. Nothing votes. The tech facilitates agreement

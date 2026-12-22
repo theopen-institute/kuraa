@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: components
 ---
 # 0298 · What the contracts gain so that features leave the core

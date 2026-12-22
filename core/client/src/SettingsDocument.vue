@@ -46,7 +46,7 @@ const props = defineProps<{
 const emit = defineEmits<{ permissions: [path: string] }>();
 
 // The document's permissions, said in the tile (0691): read for each document, in a shared workspace.
-const access = shallowRef<{ read: string; write: string; ownerReads: string | null; change: boolean } | null>(null);
+const access = shallowRef<{ read: string; write: string; ownerReads: string | null; encrypted: boolean; change: boolean } | null>(null);
 watch(() => [props.path, props.shared] as const, async ([path, shared]) => {
   access.value = null;
   if (!path || !shared) return;
@@ -70,6 +70,8 @@ function said(people: PeopleInfo | null, p: PermissionsInfo) {
     write,
     // Where fewer read it, that the owner reads it too (0110), as the dialog says.
     ownerReads: p.readers ? S.readers.readsEverything(!!people?.owner && people.owner === me) : null,
+    // Kept from the servers, where the workspace is not sealed (0938).
+    encrypted: !!p.sealed && !people?.sealed,
     // As the dialog lets you: who it is read by, where you may change it; who changes it, where you are an admin.
     change: !!people?.founded && (p.admin || (p.canWrite && !p.readersLocked)),
   };
@@ -204,6 +206,7 @@ defineExpose({ commit, escape });
         <dd data-testid="document-writers">{{ access.write }}</dd>
       </dl>
       <p v-else class="muted">{{ S.common.loading }}</p>
+      <p v-if="access?.encrypted" class="pref-note" data-testid="document-encrypted">{{ S.readers.encrypted }}</p>
       <p v-if="access?.ownerReads" class="pref-note">{{ access.ownerReads }}</p>
       <div v-if="access?.change" class="pref-row"><button type="button" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.documentChange }}</button></div>
     </section>

@@ -74,6 +74,8 @@ export interface SyncHost {
 
   /** The type of a file, by its name. */
   typeFor(path: string): DocumentType | undefined;
+  /** The document a path is kept beside (its comments, its own files), or null: not counted apart (0938). None: none is known. */
+  belongsTo?(path: string): string | null;
   /** Tell the sessions with a file open. */
   broadcastPath(path: string, message: RoomMessage): void;
   /** What this device saves (0389). */

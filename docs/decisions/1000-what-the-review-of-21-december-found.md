@@ -1,5 +1,5 @@
 ---
-status: decided
+status: in progress
 area: process
 ---
 # 1000 · What the review of 21 December found
@@ -11,8 +11,8 @@ area: process
 > Follows [0831](0831-what-the-core-audit-of-15-december-found.md), the core audit of 15 December, whose items are all
 > done, and the security audit of 20 December (0966–0976).
 
-**Status: decided** (nothing built yet; the owner took the plan and settled its four questions, 2026-12-21: `## Not
-decided`). The owner asked (2026-12-21): *"Do a review of the core architecture and component kit interfaces.
+**Status: built but for what an item says was done in part, and what waits for the release that raises the protocol**
+(`## Not decided`); the owner took the plan and settled its four questions, 2026-12-21. The owner asked (2026-12-21): *"Do a review of the core architecture and component kit interfaces.
 Look at code, not just past reviews or decisions. Is everything coherently designed and bug free? Should anything in
 core move to a component?"* Then, of the answer: *"Propose a work plan to address everything you've found"*, and *"write
 the record"*.

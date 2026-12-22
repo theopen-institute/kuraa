@@ -823,8 +823,12 @@ export class Peers {
     return this.members.rename(name);
   }
 
-  people(): Promise<PeopleInfo> {
-    return this.members.people();
+  /** The workspace's people, with whether its private files are sealed (0938), and how many of those this device holds. */
+  async people(): Promise<PeopleInfo> {
+    const [people, { policy }] = await Promise.all([this.members.people(), this.node.policy()]);
+    if (!policy.founded || policy.sealed || !policy.someSealed) return people;
+    const files = this.host.spaces.entries().filter(([path, space]) => policy.spaceSealed(space) && !path.endsWith('/.gitkeep') && !this.host.belongsTo?.(path)).length;
+    return { ...people, privateSealed: { on: policy.privateSealed, files } };
   }
 
   makeOwner(person: string, headers?: Record<string, string | string[] | undefined>): Promise<void> {
@@ -1040,7 +1044,7 @@ export class Peers {
     await this.node.membersChanged();
   }
 
-  /** Private files sealed, in a workspace not sealed (0938): the owner's word. Nothing in the app asks it yet (step 4). */
+  /** Private files sealed, in a workspace not sealed (0938): the owner's word, in Settings' Privacy. */
   async privateSealed(on: boolean): Promise<void> {
     await this.node.identity.privateSealed(on, await this.node.signingKeyNow());
     await this.node.membersChanged();

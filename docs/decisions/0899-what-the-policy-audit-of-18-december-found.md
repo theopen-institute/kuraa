@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 ---
 # 0899 · What the policy audit of 18 December found
@@ -15,7 +15,7 @@ area: people
 > Written as [0831](0831-what-the-core-audit-of-15-december-found.md) was: what is sound, the holes met, then the
 > refactors, each to be struck by the change that does it.
 
-**Status: decided; R1 in progress.** The owner asked (2026-12-18), after the policy had been explained to them and they
+**Status: built: R1 to R8, each as it says (R3's rest replaced by R6).** The owner asked (2026-12-18), after the policy had been explained to them and they
 had asked whether it was due for an audit: *"yes, start the policy audit in a worktree. i'm looking for a more robust
 but still distributed system."* Of R6 the owner chose checkpoints, the same day, from their design: *"Workspaces are
 not shared goods that have to be contested. Everyone has their own copy, and if the agreement among workspace members

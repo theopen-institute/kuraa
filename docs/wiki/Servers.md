@@ -232,7 +232,7 @@ identity's log, the workspaces of theirs it holds, and what their settings are t
 waits under in `/auth/api/info` (`meet`), for a device given its address instead.
 
 Before running one for others, read [Running a server](Running-a-server.md): what it holds
-(everything, every space too, but in a sealed workspace nothing it can read), who can read it, what to back up, and what to do when its key or its
+(everything, every space too, but in a sealed workspace nothing it can read, nor private files where their owner has them encrypted), who can read it, what to back up, and what to do when its key or its
 disk is lost.
 
 From the repository, `pnpm server` is the same (`pnpm server join …`, `pnpm server list`,

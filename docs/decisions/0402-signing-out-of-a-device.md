@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 ---
 # 0402 · Signing out of a device, and several people on one

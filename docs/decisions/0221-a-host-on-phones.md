@@ -8,7 +8,8 @@ area: apps
 > Changed by [0944](0944-components-released-on-their-own.md).
 <!-- /made -->
 
-**Status: proposed.** Nothing built. A path to Kuraa on iOS, then Android, as a host of its own: the
+**Status: built for the iPhone, each release sent to TestFlight ([0308](0308-testflight-from-the-release.md),
+[0758](0758-testflight-after-the-release.md)); Android (step 11) not begun.** A path to Kuraa on iOS, then Android, as a host of its own: the
 steps that make Kuraa better on every platform first, then the phone.
 
 The owner, shown that a phone could be a client of a seat on a server (0170) and nothing more: *"Is

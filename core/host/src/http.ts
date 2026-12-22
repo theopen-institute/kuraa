@@ -12,7 +12,7 @@ import { STATE_KEY, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit'
 import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
-import type { TreeEntry } from './file-list.js';
+import { fileTree, type TreeEntry } from './file-list.js';
 import type { WorkRun } from './peers/work.js';
 import type { Peers } from './peers/peers.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
@@ -56,7 +56,7 @@ import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, prefligh
 import type { Downloads } from './downloads.js';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
-import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
+import { ORDER_FILE, followOrders, ordersAfterRestore, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { rereadNamed, workspaceHealth } from './health.js';
@@ -338,39 +338,7 @@ const runRoutes: Route[] = [
 ];
 
 const fileRoutes: Route[] = [
-  served(FILES.tree, async ({ host }) => {
-    const branch = (await host.branchName()) ?? 'HEAD';
-    // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
-    // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
-    // in a space, as who may read those is the workspace's policy's to say, not yet read. The page asks again once
-    // the workspace has opened (its change feed's first word), and has them then, marked.
-    const early = host.syncNotYet;
-    const paths = (await host.listFiles()).filter((p) => !early || host.spaces.spaceOf(p) === null);
-    // Documents are shown by their title: null if one has none, absent for files that are not documents.
-    const files = await host.treeEntries(paths, branch);
-    // Companions (0082) and a document's own files (0109) say which document they are kept beside, when it is there:
-    // the list shows them with it, not on their own; when it is not (deleted, or moved where it could not be followed),
-    // the list shows them on their own, saying whose they were (0800).
-    const listed = new Set(paths);
-    for (const f of files) {
-      const doc = host.belongsTo(f.path);
-      if (doc && listed.has(doc)) f.of = doc;
-      else if (doc) f.besideGone = doc;
-    }
-    // Who reads, and who may change, each file (where not everyone may), and folders with permissions of their own, in words (0066, 0069).
-    const marks = host.peers ? await host.peers.marks(paths) : { files: new Map<string, object>(), folders: [] };
-    for (const f of files) {
-      const m = marks.files.get(f.path);
-      if (m) Object.assign(f, m);
-    }
-    // The owner holds every space (0110) but their list shows only what its audience gives them (0687): the rest are
-    // marked, kept from the list but known (a tab opened on one from Settings › Workspace stays).
-    const left = host.peers ? await host.peers.notListed(paths) : new Set<string>();
-    for (const f of files) if (left.has(f.path)) f.unlisted = true;
-    // Folders in the order people arranged them (0093), by folder ('' for the top).
-    const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
-    return { files, folders: marks.folders, orders };
-  }),
+  served(FILES.tree, async ({ host }) => fileTree(host)),
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.

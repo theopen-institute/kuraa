@@ -1,7 +1,7 @@
 // Equal members, and forks (0038), and someone who lost their identity (0686; peers-setup.ts, 0684).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -619,6 +619,31 @@ describe('equal members, and forks', () => {
       expect((await a.host.peers!.node.identity.cutKeys()).has(old)).toBe(true);
       expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'back.md', content: '# Back\n' }) })).status).toBe(201);
       await until(() => existsSync(join(dirA, 'back.md')), 30_000, 'the phone’s new document on the laptop');
+    });
+
+    it('puts back what it wrote and had not sent before it was signed in again, on every device, with what the others changed (1005)', async () => {
+      const { ada, a, b, dirA, dirB } = await adaTwice({ retired: true });
+      // Written on the phone, never sent: a new document, and a change to one both have, which the laptop changes elsewhere.
+      const post = (h: RunningHost, path: string, content: string) => api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
+      const both = readdirSync(dirB).filter((f) => f.endsWith('.md'))[0]!;
+      const text = readFileSync(join(dirB, both), 'utf8');
+      expect(readFileSync(join(dirA, both), 'utf8')).toBe(text);
+      expect((await post(b, 'unsent.md', '# Unsent\n')).status).toBe(201);
+      writeFileSync(join(dirB, both), `${text.trimEnd()}\n\nFrom the phone.\n`);
+      await b.host.serial((turn) => b.host.commitPaths(turn, [both], 'On the phone'));
+      expect((await post(a, 'laptop.md', '# Laptop\n')).status).toBe(201);
+      const again = await signInAgain(b, dirB, ada);
+      for (const [dir, whose] of [[dirA, 'laptop'], [dirB, 'phone']] as const) {
+        await until(() => ['unsent.md', 'laptop.md'].every((f) => existsSync(join(dir, f))) && readFileSync(join(dir, both), 'utf8').includes('From the phone.'), 40_000, `all of it on the ${whose}`);
+      }
+      // By a commit of its key now; and once: taken away since, it stays away.
+      expect(git(dirA, 'log', '--format=%s', '--', 'unsent.md').split('\n')).toContain('Put back what this device wrote before it was signed in again');
+      rmSync(join(dirA, 'unsent.md'));
+      await a.host.serial((turn) => a.host.commitPaths(turn, ['unsent.md'], 'Not wanted'));
+      await until(() => !existsSync(join(dirB, 'unsent.md')), 20_000, 'taken away on the phone');
+      expect((await post(again, 'later.md', '# Later\n')).status).toBe(201);
+      await until(() => existsSync(join(dirA, 'later.md')), 20_000, 'the phone’s next document');
+      expect(existsSync(join(dirA, 'unsent.md'))).toBe(false);
     });
 
     it('still says what its key is, started again while out: You is told it was removed (the iPhone of 21 December)', async () => {

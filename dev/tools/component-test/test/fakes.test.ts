@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { BYTES, contribute, defineRoute, offer, RouteError, servicePoint } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
-import { definePage, SHELL_MENUS_2, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
+import { definePage, KURAA_CODE, SHELL_MENUS_2, type DocumentVersion, type PageContext } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS } from '@kuraa-writer/editor/contract';
 import { TextSelection } from 'prosemirror-state';
 import { contributionsOf, fakeBlocks, fakeCode, fakeDocumentTabFrame, fakeEditorDocument, fakeFormats, fakeHostContext, fakeNavigation, fakeOpenDocument, fakePageContext, fakePersonContext, fakePlatform, fakeRooms, fakeRoomState, fakeSurfaceDocument, fakeSurfaceFrame, fakeSyncState, FAKE_ME, FAKE_REMOTE } from '../src/fakes.js';
@@ -297,7 +297,7 @@ describe('a page part’s fake context', () => {
     expect(() => fakePageContext({ rooms, may: [] }).service('kuraa.rooms').open('a.md')).toThrow('"may": ["workspace.live"]');
   });
 
-  it('gives the editor’s services (kuraa.formats, kuraa.blocks, kuraa.code 1.1), each recording what it is asked', async () => {
+  it('gives the editor’s services (kuraa.formats, kuraa.blocks, kuraa.code 1), each recording what it is asked', async () => {
     const formats = fakeFormats({ editors: { md: { plugins: () => [] } } });
     const blocks = fakeBlocks({ renderers: { mermaid: { label: 'Mermaid' } } });
     const code = fakeCode({ engines: ['r'] });
@@ -322,8 +322,8 @@ describe('a page part’s fake context', () => {
     expect([blocks.drawn.length, blocks.kept.map((k) => k.text)]).toEqual([1, ['graph TD; a-->b']]);
     // Code: a runner for each room, its chunks as set, runs recorded, how a chunk stands as the test says.
     const room = ctx.service('kuraa.rooms').open('a.Rmd');
-    const runner = ctx.service('kuraa.code').runner(room)!;
-    expect(ctx.service('kuraa.code').runner(room)).toBe(runner);
+    const runner = ctx.service(KURAA_CODE).runner(room)!;
+    expect(ctx.service(KURAA_CODE).runner(room)).toBe(runner);
     const chunk = { pos: 4, index: 0, engine: 'r', label: null, header: '{r}', code: '1 + 1' };
     runner.setChunks([chunk]);
     expect([runner.indexAt(4), runner.canRun('r'), runner.canRun('python')]).toEqual([0, true, false]);
@@ -333,7 +333,7 @@ describe('a page part’s fake context', () => {
     expect([told, runner.stands(4)?.stale, runner.stands(9)]).toEqual([1, true, null]);
     await runner.run(chunk, '1');
     expect(code.runners[0]!.runs).toEqual([{ chunk, part: '1' }]);
-    const stopDrawing = ctx.service('kuraa.code').drawChunks(() => () => undefined);
+    const stopDrawing = ctx.service(KURAA_CODE).drawChunks(() => () => undefined);
     expect(runner.drawer()).not.toBeNull();
     stopDrawing();
     expect(runner.drawer()).toBeNull();

@@ -1,9 +1,14 @@
 // The workspace's history as features read it (WorkspaceContext.history, 0125):
 // the commits on the branch checked out, what each changed, and files as they
-// were, read from git all at once where many are asked. Read only.
+// were, read from git all at once where many are asked; and one document's, as
+// its History shows it (documentHistory). Read only.
 import { isUtf8 } from 'node:buffer';
+import type { CommitInfo } from '@kuraa-writer/core-routes';
 import type { CommitPerson, FeatureHistory, FileAt, FileChange, HistoryCommit } from '@kuraa-writer/host-kit';
-import { isoTime, type Repository } from './repository.js';
+import type { HostPorts } from './host-ports.js';
+import { MERGE_AUTHOR } from './merging.js';
+import { VERSION_OF_TRAILER, partsSaid } from './messages.js';
+import { isoTime, type Commit, type Repository } from './repository.js';
 
 const COMMIT = /^[0-9a-f]{40}$/;
 
@@ -108,4 +113,65 @@ export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
       });
     },
   };
+}
+
+/** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */
+function subjectAndBody(message: string): { subject: string; body: string } {
+  const text = message.replace(/^\n+/, '');
+  const at = text.search(/\n\s*\n/);
+  const head = at < 0 ? text : text.slice(0, at);
+  return { subject: head.trim().replace(/\s*\n\s*/g, ' '), body: at < 0 ? '' : text.slice(at).replace(/^\s*\n/, '') };
+}
+
+/** A commit as a document's history lists it, the document at `path` in it. */
+function commitInfo(c: Commit, path: string): CommitInfo {
+  const { subject, body } = subjectAndBody(c.message);
+  const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
+  // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
+  const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
+  return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path, kind, ...(kind === 'autosave' ? { parts: partsSaid(subject) } : {}) };
+}
+
+/** The most commits a document's history lists of its file's log. */
+const DOCUMENT_LOG_MOST = 200;
+
+/** What a document's history is read from: its repository, the ref its file's history is on (its space's, or the branch's), and the changes to it not kept. */
+export type DocumentHistoryHost = Pick<HostPorts, 'git' | 'refFor'> & { notKept(path: string): Promise<{ commit: string; merge: string }[]> };
+
+/**
+ * A document's history as the app shows it, newest first: the commits that changed its file, across its renames; the
+ * versions of it named (0922); and the changes to it not kept (0072).
+ */
+export async function documentHistory(host: DocumentHistoryHost, path: string): Promise<CommitInfo[]> {
+  // The log crosses renames, so each entry also gives the path the file had in that commit.
+  // A space's file, from its space's history (0066).
+  const ref = host.refFor(path);
+  // The file of this name alone (0136): `a*.md` is not every file beginning with a.
+  const log = await host.git.fileLog(ref, path, { max: DOCUMENT_LOG_MOST });
+  const commits = log.map((c) => commitInfo(c, c.path));
+  // Named versions made after the autosave took every edit (0922): empty commits, which the file's log leaves out,
+  // found by the document they name (under each name it has had), each above the commit it was made on, else by date.
+  const names = new Set([path, ...log.map((c) => c.path)]);
+  const listed = new Set(commits.map((c) => c.hash));
+  const oldest = log.length >= DOCUMENT_LOG_MOST ? commits[commits.length - 1]!.date : null;
+  const trailer = new RegExp(`^${VERSION_OF_TRAILER}: (.*)$`, 'm');
+  for (const c of (await host.git.log({ from: [ref], grep: `^${VERSION_OF_TRAILER}: ` })).reverse()) {
+    const of = trailer.exec(c.message)?.[1]?.trim();
+    const date = isoTime(c.author);
+    if (listed.has(c.oid) || !of || !names.has(of) || (oldest && date < oldest)) continue;
+    const parent = commits.findIndex((x) => x.hash === c.parents[0]);
+    const at = parent >= 0 ? parent : commits.findIndex((x) => x.date <= date);
+    commits.splice(at < 0 ? commits.length : at, 0, commitInfo(c, of));
+    listed.add(c.oid);
+  }
+  // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
+  for (const { commit } of await host.notKept(path)) {
+    const c = await host.git.commit(commit);
+    if (!c) continue;
+    const [author, email, date, { subject }] = [c.author.name, c.author.email, isoTime(c.author), subjectAndBody(c.message)];
+    // Put in by date, the history's own order otherwise as git gives it.
+    const at = commits.findIndex((c) => c.date <= date);
+    commits.splice(at < 0 ? commits.length : at, 0, { hash: commit, author, email, date, subject, coAuthors: [], path, kind: 'not-kept' });
+  }
+  return commits;
 }

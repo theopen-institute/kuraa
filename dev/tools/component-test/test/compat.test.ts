@@ -260,10 +260,32 @@ describe('a component’s own point (1000, Not decided 4)', () => {
     });
     // A minor, or a new point beside the old: no break.
     expect(compare(was, snapshot('own-minor', undefined, withOwn({ 'annotations.kinds': '1.2', 'annotations.kinds2': '1.0' })))).toEqual({ refused: [], told: [] });
-    // The old one dropped is its owner's choice: told as any point no longer served, while unpublished.
-    expect(compare(was, snapshot('own-dropped', undefined, withOwn({ 'annotations.kinds2': '1.0' }))).refused).toEqual([]);
     // A kit's point takes a major, its old one served through its translation.
     expect(compare(old(), snapshot('kit-major', undefined, record({ points: { 'kuraa.page': '5.1', 'shell.tabs': '2.0' }, served: { 'shell.tabs': ['1.0'] } }))).refused).toEqual([]);
+  });
+
+  it('lets one be dropped, published or not: its owner’s choice, told and not refused, with what of its contract names it', () => {
+    // A published component's: its contract, with a member of each of its two points.
+    const published = (name: string, points: KitsRecord[string]['points'], contract: string) => {
+      const own = withOwn(points);
+      own.packages.annotations = { version: '0.5.0', private: false };
+      const at = snapshot(name, undefined, own);
+      mkdirSync(join(at, 'annotations'), { recursive: true });
+      writeFileSync(join(at, 'annotations/contract.d.ts'), contract);
+      return at;
+    };
+    const kinds = '/** @since annotations.kinds 1.0 */\nexport interface Kind { id: string }\n';
+    const marks = '/** @since annotations.marks 1.0 */\nexport interface Mark { id: string }\n';
+    const was = published('dropping-old', { 'annotations.kinds': '1.1', 'annotations.marks': '1.2' }, kinds + marks);
+    const dropped = compare(was, published('dropping', { 'annotations.marks': '1.2' }, marks));
+    expect(dropped.refused).toEqual([]);
+    expect(dropped.told.map((b) => b.what)).toEqual(['annotations: annotations.kinds 1.1', 'annotations/contract: Kind']);
+    expect(dropped.told[0]!.why).toMatch(/let through: .*its owner's to drop/);
+    // What names a point it still has, gone, is refused as before; and so is that point's minor gone back.
+    expect(compare(was, published('member-gone', { 'annotations.kinds': '1.1', 'annotations.marks': '1.2' }, marks)).refused.map((b) => b.what)).toEqual(['annotations/contract: Kind']);
+    expect(compare(was, published('minor-back', { 'annotations.kinds': '1.0', 'annotations.marks': '1.2' }, kinds + marks)).refused.map((b) => b.what)).toEqual(['annotations: annotations.kinds 1.1']);
+    // A kit's own is not: a component naming it would be refused.
+    expect(compare(old(), snapshot('kit-dropped', undefined, record({ points: { 'kuraa.page': '5.1' } }))).refused.map((b) => b.what)).toEqual(['page-kit: shell.tabs 1.0']);
   });
 });
 

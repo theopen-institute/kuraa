@@ -35,6 +35,7 @@ import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBo
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { passkeysKept } from './accounts.js';
+import { codeOptionsKept } from './codeComponents.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
 import { defaultDeviceMemory } from './settings.js';
 import type { RunCode } from './index.js';
@@ -1033,7 +1034,7 @@ export class ServerDevices {
       id, dir, person: e.person, name: e.name, server: this.o.name,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       peers: this.o.peers,
-      ...(this.o.runCode ? { runCode: this.o.runCode } : {}),
+      ...(this.o.runCode ? { runCode: this.o.runCode, codeOptions: codeOptionsKept(this.o.data) } : {}),
       ...(this.o.timings ? { timings: this.o.timings } : {}),
       vault: sealed ? vault : null,
     }, {

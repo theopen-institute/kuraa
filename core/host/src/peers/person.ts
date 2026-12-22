@@ -1033,7 +1033,8 @@ export interface PersonInfo {
   keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; stated: boolean; seen: number | null; within: string | null }[];
   /**
    * This computer's signing key was revoked by your identity (0433: removed from another of your devices), as revoked.json
-   * here or any workspace's records say: signing in again (POST /api/person/again) gives it a new one.
+   * here or any workspace's records say, or a workspace here says this device is out for that (its People's "Sign in
+   * again…"): signing in again (POST /api/person/again) gives it a new one.
    */
   removed: boolean;
   /**
@@ -1064,11 +1065,12 @@ async function xwingUnnamed(p: Person | null, signing: string, file: string): Pr
  * You on this computer, as the app shows it: its signing key, your identity if here, and your keys `known` to
  * workspaces, with what they know of each (`about`, 0433).
  */
-export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }, file = personFile()): Promise<PersonInfo> {
+export async function personInfo(known: string[] = [], about: KeysKnown = { keys: [], cut: [] }, file = personFile(), o: { removedSaid?: boolean } = {}): Promise<PersonInfo> {
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
   const p = await readPerson(file);
   const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key));
-  const removed = !!p && (revoked.has(signing) || about.cut.includes(signing));
+  // Or as a workspace here says (`removedSaid`: out only because your identity revoked the key this device signs with there).
+  const removed = !!p && (revoked.has(signing) || about.cut.includes(signing) || o.removedSaid === true);
   // This computer's always, removed or not (0433: the first of your devices, said to be removed).
   const keys = [...new Set([signing, ...(p ? known : [])])].filter((k) => k === signing || !revoked.has(k));
   const of = new Map(about.keys.map((k) => [k.key, k]));

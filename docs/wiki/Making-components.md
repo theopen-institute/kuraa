@@ -86,7 +86,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 |---|---|---|
 | `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` | page-kit | A page part's files (`ctx.files`), window (`ctx.window`) and drags (`ctx.drag`) |
 | `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
-| `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
+| `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, the open document's code session, publications, your backups, how the workspace syncs |
 | `kuraa.running` | page-kit | What the host runs and where (`info()`, `onInfo`), and its run routes: a document's runs, running chunks, a session interrupted or restarted, outputs cleared, packages (each run said to the room as the word `kuraa.runs`) |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
@@ -421,8 +421,9 @@ for renders, and `onChange` as the theme or the renderers change; 1.1 adds what 
 document's runner (`runner(room)`): you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`),
 run them, and draw each through the component that draws chunks (`drawer()`); `lateRunner` holds them, drawn and
 running nothing, until Running code is in use. What the host runs and where is the core's `kuraa.running`, which
-Running code asks; `kuraa.code`'s `runner(room)` (1.1) is still served, asking Running code's
-([1000](../decisions/1000-what-the-review-of-21-december-found.md) M2).
+Running code asks. The runner's types are in Running code's contract; `kuraa.code` 2 (`KURAA_CODE_2`) is the open
+document's session alone, and a component naming `kuraa.code` 1 still has its `runner(room)` and `drawChunks`, asked of
+Running code ([1000](../decisions/1000-what-the-review-of-21-december-found.md) M2).
 
 A surface that draws documents contributes to `shell.document-surface` (`opens(type)` says which; none, every one) and
 is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
@@ -921,5 +922,6 @@ minor with the member.
 
 A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
 its translation. A component's own point taking a new major is refused whether its package is published or not: a new
-point instead. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+point instead. Dropping a component's own point is let through, told and not refused, with what of its contract is
+marked `@since` that point: it is its owner's to drop. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

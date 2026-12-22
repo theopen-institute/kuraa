@@ -60,7 +60,10 @@ under `.kuraa/` ([0876](../decisions/0876-the-invite-and-move-pages-say-less.md)
 workspaces (`KURAA_REPOSITORIES`).
 A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
-minutes to open), and **Move it…** moves it into that folder (0103). Creating one says each step as it goes, with
+minutes to open), and **Move it…** moves it into that folder (0103). Such a folder
+opened with Kuraa on another computer is refused there: two computers cannot work in one folder, so share the workspace
+through Kuraa instead ([1000](../decisions/1000-what-the-review-of-21-december-found.md) B8); to use only its files,
+move the folder out of the service's first. Creating one says each step as it goes, with
 the seconds it has taken: making the folder, handing it to each server ticked, making its backup repository on
 GitHub, so you can see which one is slow ([0534](../decisions/0534-adding-a-workspace-says-how-it-goes.md)). Taking
 the open workspace off the list (Settings › Workspace › **Remove this device from this workspace…**) switches to

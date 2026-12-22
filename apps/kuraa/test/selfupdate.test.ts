@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, markRunning, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, markRunning, runsAsService, serviceStopsShort, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
 import { SERVICE_STOP_SECONDS } from '@kuraa-writer/server/stopping';
 
@@ -183,6 +183,32 @@ describe('a released server', () => {
     expect(plist).toContain('<string>--auto-update</string>');
     expect(plist).toContain('<key>KeepAlive</key><true/>');
     expect(plist).toContain(`<key>ExitTimeOut</key><integer>${SERVICE_STOP_SECONDS}</integer>`);
+  });
+
+  it('says where its service, written by an older release, gives it too little time to stop, and how to mend it, never rewriting it (1000 B4)', () => {
+    const home = temp();
+    const root = join(home, 'server');
+    for (const [platform, file, now, older] of [
+      ['linux', join(home, '.config', 'systemd', 'user', 'kuraa.service'), `TimeoutStopSec=${SERVICE_STOP_SECONDS}`, 'TimeoutStopSec=90'],
+      ['darwin', join(home, 'Library', 'LaunchAgents', 'org.kuraa.server.plist'), `  <key>ExitTimeOut</key><integer>${SERVICE_STOP_SECONDS}</integer>\n`, ''],
+    ] as const) {
+      // No service of its own: nothing to say.
+      expect(serviceStopsShort({ platform, home })).toBeNull();
+      installServer({ here: releaseDir('0.1.0'), version: '0.1.0', root, service: true, args: ['server'], platform, home, node: '/usr/bin/node' });
+      expect(serviceStopsShort({ platform, home })).toBeNull();
+      const before = readFileSync(file, 'utf8').replace(now, older);
+      writeFileSync(file, before);
+      const said = serviceStopsShort({ platform, home })!;
+      expect(said).toContain(file);
+      expect(said).toContain(`given ${platform === 'linux' ? 90 : 20} seconds`);
+      expect(said).toContain('kuraa install --service');
+      expect(readFileSync(file, 'utf8')).toBe(before);
+    }
+    // Lengthened by hand beside the file, as systemctl edit does: nothing to say.
+    const beside = join(home, '.config', 'systemd', 'user', 'kuraa.service.d');
+    mkdirSync(beside);
+    writeFileSync(join(beside, 'override.conf'), '[Service]\nTimeoutStopSec=infinity\n');
+    expect(serviceStopsShort({ platform: 'linux', home })).toBeNull();
   });
 
   it('keeps the service and its log, which hold its access code, for this user alone, even written over ones there before', () => {

@@ -10,6 +10,7 @@ import type { HostOptions } from './host.js';
 import type { DeviceBudget } from './budget.js';
 import type { DeviceMemory } from './memory.js';
 import type { Device } from './device.js';
+import type { OptionValue } from './manifest-schema.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './run-environment.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -44,6 +45,11 @@ export interface HubCommonOptions {
    * hub starts (one that is not refuses the start, saying which). They win over those its owner set in Settings.
    */
   componentOptions?: string[];
+  /**
+   * The device's components' options kept elsewhere than in `settings` (1000 M1: a server's, in its own settings), read as
+   * each workspace opens; those given (`componentOptions`) win.
+   */
+  keptComponentOptions?: () => Record<string, Record<string, OptionValue>>;
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   log?: (m: string) => void;

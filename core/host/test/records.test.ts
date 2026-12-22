@@ -1071,8 +1071,7 @@ describe('signed commits', () => {
     execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });
     writeFileSync(join(dir, 'notes.md'), '# Ünïcode notes\n');
     writeFileSync(join(dir, 'other.md'), 'not this one\n');
-    const tmp = join(dir, '.git', 'kuraa', 'tmp');
-    const first = await commitSigned(git, ['notes.md'], 'First\n\nCo-authored-by: Bo <bo@example.org>\n', ada, tmp);
+    const first = await commitSigned(git, ['notes.md'], 'First\n\nCo-authored-by: Bo <bo@example.org>\n', ada);
     expect(await new Git(dir).out(['rev-parse', 'HEAD'])).toBe(first);
     expect(await commitSigner(git, first)).toBe(hex(ada));
     // Only the paths given, as `git commit -- <paths>`; the index agrees, and the other file waits.
@@ -1080,7 +1079,7 @@ describe('signed commits', () => {
     expect(await new Git(dir).out(['status', '--porcelain'])).toBe('?? other.md');
     expect(await new Git(dir).out(['log', '-1', '--format=%an%n%B'])).toBe('Ada\nFirst\n\nCo-authored-by: Bo <bo@example.org>');
     writeFileSync(join(dir, 'notes.md'), '# Ünïcode notes, again\n');
-    const signed = await commitSigned(git, ['notes.md'], 'Second', ada, tmp);
+    const signed = await commitSigned(git, ['notes.md'], 'Second', ada);
     expect(await new Git(dir).out(['rev-parse', 'HEAD^'])).toBe(first);
     expect(sshPublicKey(ada.publicKey)).toMatch(/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA/);
     await writeAllowedSigners(git, join(dir, '.git', 'kuraa', 'allowed_signers'), [{ name: 'ada-laptop', key: hex(ada) }]);
@@ -1096,7 +1095,7 @@ describe('signed commits', () => {
     execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
     execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });
     writeFileSync(join(dir, 'notes.md'), 'notes\n');
-    const signed = await commitSigned(git, ['notes.md'], 'First', ada, join(dir, '.git', 'kuraa', 'tmp'));
+    const signed = await commitSigned(git, ['notes.md'], 'First', ada);
     expect(await commitSigner(git, signed)).toBe(hex(ada));
     const { payload, armored } = splitSignature((await git.rawCommit(signed))!)!;
     const lines = armored.split('\n');
@@ -1144,13 +1143,12 @@ describe('signed commits', () => {
     const { dir, git } = repo();
     execFileSync('git', ['config', 'user.name', 'Ada'], { cwd: dir });
     execFileSync('git', ['config', 'user.email', 'ada@example.org'], { cwd: dir });
-    const tmp = join(dir, '.git', 'kuraa', 'tmp');
     writeFileSync(join(dir, 'name.md'), '# Name\n');
-    await commitSigned(git, ['name.md'], 'Create name.md', ada, tmp);
+    await commitSigned(git, ['name.md'], 'Create name.md', ada);
     mkdirSync(join(dir, 'sub'));
     renameSync(join(dir, 'name.md'), join(dir, 'sub', 'name.md'));
     await git.stage(['name.md', 'sub/name.md']);
-    await commitSigned(git, ['name.md', 'sub/name.md'], 'Move name.md to sub/', ada, tmp);
+    await commitSigned(git, ['name.md', 'sub/name.md'], 'Move name.md to sub/', ada);
     expect(await new Git(dir).out(['ls-tree', '-r', '--name-only', 'HEAD'])).toBe('sub/name.md');
     expect(await new Git(dir).out(['status', '--porcelain'])).toBe('');
     // A file staged but never committed, moved away: nothing of it is left behind.
@@ -1158,7 +1156,7 @@ describe('signed commits', () => {
     await new Git(dir).run(['add', '--', 'draft.md']);
     renameSync(join(dir, 'draft.md'), join(dir, 'sub', 'draft.md'));
     await git.stage(['draft.md', 'sub/draft.md']);
-    await commitSigned(git, ['draft.md', 'sub/draft.md'], 'Move draft.md to sub/', ada, tmp);
+    await commitSigned(git, ['draft.md', 'sub/draft.md'], 'Move draft.md to sub/', ada);
     expect((await new Git(dir).out(['ls-tree', '-r', '--name-only', 'HEAD'])).split('\n')).toEqual(['sub/draft.md', 'sub/name.md']);
     expect(await new Git(dir).out(['status', '--porcelain'])).toBe('');
   });
@@ -1168,7 +1166,7 @@ describe('signed commits', () => {
     execFileSync('git', ['config', 'user.name', 'A'], { cwd: dir });
     execFileSync('git', ['config', 'user.email', 'a@b'], { cwd: dir });
     writeFileSync(join(dir, 'x.md'), 'x\n');
-    const signed = await commitSigned(git, ['x.md'], 'x', bo, join(dir, '.git', 'kuraa', 'tmp'));
+    const signed = await commitSigned(git, ['x.md'], 'x', bo);
     expect(await commitSigner(git, signed)).toBe(hex(bo));
     expect(await commitSigner(git, signed)).not.toBe(hex(ada));
     const unsigned = await new Git(dir).out(['commit-tree', `${signed}^{tree}`, '-m', 'y'], { env: { GIT_AUTHOR_NAME: 'A', GIT_AUTHOR_EMAIL: 'a@b', GIT_COMMITTER_NAME: 'A', GIT_COMMITTER_EMAIL: 'a@b' } });

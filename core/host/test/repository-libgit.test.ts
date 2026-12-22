@@ -327,13 +327,27 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(back).toBe(tree);
   });
 
+  it('lists and commits the others where one file’s name is not UTF-8, leaving that one as it is (1000 B7)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    // In the index alone, as macOS makes no file of such a name: enough for libgit2 to name it in a status.
+    const blob = git(dir, 'rev-parse', 'HEAD:notes.md');
+    execFileSync('git', ['update-index', '-z', '--index-info'], { cwd: dir, input: Buffer.concat([Buffer.from(`100644 ${blob} 0\t`), Buffer.from('café.md', 'latin1'), Buffer.from([0])]) });
+    writeFileSync(join(dir, 'new.md'), 'New.\n');
+    const listed = (await n.status()).map((s) => s.path);
+    expect(listed).toContain('new.md');
+    expect(listed.filter((path) => path.startsWith('caf'))).toEqual([]);
+    expect(await n.files({ others: true, tracked: false })).toContain('new.md');
+  });
+
   it('writes the same blobs, trees, commits and snapshots, by the same ids', async () => {
     const dir = history();
     const [p, n] = both(dir);
     const text = 'Written by both.\n';
     const blob = await p.writeBlob(text);
     expect(await n.writeBlob(text)).toBe(blob);
-    expect(await n.writeBlobs([text, Buffer.from([0, 1, 2])], dir)).toEqual(await p.writeBlobs([text, Buffer.from([0, 1, 2])], join(dir, '.git')));
+    expect(await n.writeBlobs([text, Buffer.from([0, 1, 2])])).toEqual(await p.writeBlobs([text, Buffer.from([0, 1, 2])]));
     expect(await n.emptyTree()).toBe(await p.emptyTree());
     expect(await n.hashFiles(['notes.md', 'run.sh', 'none.md'])).toEqual(await p.hashFiles(['notes.md', 'run.sh', 'none.md']));
     const edits: Map<string, Entry | null>[] = [
@@ -344,10 +358,9 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       new Map([['chapter one/scene.md', null]]),
       new Map([['script', { mode: '100755', oid: blob }], ['a-link', { mode: '120000', oid: blob }]]),
     ];
-    const tmp = join(dir, '.git', 'kuraa-tmp');
-    for (const e of edits) expect(await n.writeTree('HEAD', e, tmp), JSON.stringify([...e])).toBe(await p.writeTree((await p.treeAt('HEAD'))!, e, tmp));
-    expect(await n.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]), tmp)).toBe(await p.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]), tmp));
-    await expect(n.writeTree(null, new Map([['.git/config', { mode: '100644', oid: blob }]]), tmp)).rejects.toThrow();
+    for (const e of edits) expect(await n.writeTree('HEAD', e), JSON.stringify([...e])).toBe(await p.writeTree((await p.treeAt('HEAD'))!, e));
+    expect(await n.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]))).toBe(await p.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]])));
+    await expect(n.writeTree(null, new Map([['.git/config', { mode: '100644', oid: blob }]]))).rejects.toThrow();
     const tree = (await p.treeAt('HEAD'))!;
     const commit = { tree, parents: [(await p.head())!], message: 'Both\n\nThe same commit.\n', author: ada, committer: { ...ada, name: 'Bo', email: 'bo@example.org' } };
     expect(await n.writeCommit(commit)).toBe(await p.writeCommit(commit));
@@ -356,7 +369,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.writeCommit({ ...commit, sign })).toBe(await p.writeCommit({ ...commit, sign }));
     // A commit of these files and nothing else, with no parent (device data's), its files given as bytes or objects.
     const who = { name: 'Kuraa', email: 'outputs@kuraa', time: 1700000000, zone: '+0000' };
-    const snap = { base: null, parents: [], changes: [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', entry: { mode: '100644', oid: blob } }], message: 'Outputs\n', author: who, committer: who, tmpDir: tmp };
+    const snap = { base: null, parents: [], changes: [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', entry: { mode: '100644', oid: blob } }], message: 'Outputs\n', author: who, committer: who };
     const made = await n.commitFiles(snap);
     expect(made).toEqual(await p.commitFiles(snap));
     expect(git(dir, 'ls-tree', '-r', made!.commit)).toBe(`100644 blob ${git(dir, 'rev-parse', `${made!.commit}:out/a.txt`)}\tout/a.txt\n100644 blob ${blob}\tout/b.txt`);
@@ -431,7 +444,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.setRef('HEAD', parent, { expect: head })).toBe(true);
     expect(git(dir, 'symbolic-ref', 'HEAD')).toBe('refs/heads/main');
     expect(git(dir, 'rev-parse', 'main')).toBe(parent);
-    // Several at once: all, or none where one is not as expected.
+    // Several: all, or none where one is not as expected.
     expect(await n.setRefs([{ name: 'refs/heads/a', oid: head, expect: null }, { name: 'refs/heads/new', oid: null, expect: parent }])).toBe(true);
     expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(head);
     expect(git(dir, 'for-each-ref', 'refs/heads/new')).toBe('');
@@ -509,7 +522,6 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       git(d, 'init', '-q', 'drafts/inner');
       writeFileSync(join(d, 'drafts', 'inner', 'secret.md'), 'theirs\n');
     });
-    for (const r of [p, n]) expect(await r.staged(['notes.md'])).toBe(false);
     const steps: [string, string[]][] = [
       ['stage', ['notes.md', 'new [1].md', 'run.sh']],
       ['stage', ['#ideas.md', '!loud.md']],
@@ -526,9 +538,6 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
         const at = `${what} ${paths.join(', ')}`;
         expect(await n.indexTree(), at).toBe(await p.indexTree());
         expect(gitStatus(nd), at).toBe(gitStatus(pd));
-        for (const q of [['notes.md'], ['new1.md'], ['drafts'], ['chapter one'], ['run.sh', 'plot'], ['drafts/deeper'], ['drafts/skip.log'], ['notes.md', 'new [1].md']]) {
-          expect(await n.staged(q), `${at}: staged ${q.join(', ')}`).toBe(await p.staged(q));
-        }
       }
     };
     await take(steps);
@@ -1049,6 +1058,47 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       await site.close();
     }
   });
+
+  it('says a ref of several that could not be written, those before it changed, each whole, and the rest done when asked again (1000 S5)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // Its lock is had, its write fails: something in the way of its reflog.
+    const inTheWay = join(dir, '.git', 'logs', 'refs', 'heads', 'q');
+    mkdirSync(inTheWay, { recursive: true });
+    writeFileSync(join(inTheWay, 'kept'), '');
+    const names = ['refs/heads/p', 'refs/heads/q', 'refs/heads/r'];
+    const updates = names.map((name) => ({ name, oid: head }));
+    await expect(n.setRefs(updates)).rejects.toThrow(/Could not change/);
+    expect(await n.setRefs(updates, { mayFail: true })).toBe(false);
+    const had = (await n.refs(...names)).map((r) => r.name);
+    expect(had).not.toContain('refs/heads/q');
+    // No lock left: what is left to change, changed.
+    rmSync(inTheWay, { recursive: true });
+    expect(await n.setRefs(updates.filter((u) => !had.includes(u.name)).map((u) => ({ ...u, expect: null })))).toBe(true);
+    expect((await n.refs(...names)).map((r) => r.oid)).toEqual([head, head, head]);
+  });
+
+  it('stops the git program’s fetch past its time where its progress is asked for too (1000 S5)', async () => {
+    const dir = history();
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-site-'));
+    dirs.push(root);
+    execFileSync('git', ['clone', '-q', '--bare', dir, join(root, 'notes.git')]);
+    const site = await heldSite(root);
+    // Not stopped: let go on in the end, so that the fetch succeeds and the test says so.
+    const otherwise = setTimeout(() => site.release(), 15_000);
+    try {
+      git(dir, 'remote', 'add', 'site', `${site.url}/notes.git`);
+      const r = await GitProgram.at(dir).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], { timeoutMs: 1500, onProgress: () => undefined });
+      expect(r.ok).toBe(false);
+      expect(git(dir, 'for-each-ref', 'refs/remotes/site')).toBe('');
+    } finally {
+      clearTimeout(otherwise);
+      site.release();
+      await site.close();
+    }
+  }, 30_000);
 
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {
     const login = { username: 'oauth2', password: 'tok', protocol: 'https' as const, host: 'github.com' };

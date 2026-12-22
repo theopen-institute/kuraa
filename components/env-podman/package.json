@@ -28,11 +28,11 @@
           "program": true,
           "description": "The Podman program, by its name or its path; else KURAA_PODMAN, else the one installed."
         },
-        "buildTimeoutMs": {
-          "type": "integer",
-          "minimum": 1000,
-          "default": 3600000,
-          "title": "Longest build of an environment, in ms",
+        "buildMinutes": {
+          "type": "number",
+          "minimum": 1,
+          "default": 60,
+          "title": "Longest build of an environment, in minutes",
           "description": "How long building a workspace’s environment may take before it is stopped: a first build that restores many packages from source can take long."
         }
       }

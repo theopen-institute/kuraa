@@ -33,7 +33,7 @@
 // to the memory and CPUs of the process it is for, has a time limit, and is
 // ended when nobody waits for it any more, or with the host's process (0136).
 //
-// Its options, as its manifest declares them (1000 M1): { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 };
+// Its options, as its manifest declares them (1000 M1): { "podman": "/path/to/podman", "buildMinutes": 60 };
 // the program given only where Kuraa starts (--option env-podman.podman=…, "program": true), never from a page.
 //
 // A device's feature (0427 §6): its host half contributes the environment to the core's `kuraa.run.environments`, and
@@ -80,8 +80,8 @@ let working: { available: true; message: string; arch?: string } | null = null;
 
 interface Options {
   podman?: string;
-  /** The longest building an image may take, in ms (default: an hour). */
-  buildTimeoutMs?: number;
+  /** The longest building an image may take, in minutes (default: an hour). */
+  buildMinutes?: number;
 }
 
 /** Whether Podman is installed and answering (for tests and tools that must skip without it). Blocks up to 15 s. */
@@ -274,7 +274,7 @@ interface Build {
 const builds = new Map<string, Build>();
 const BUILDING = 'Building the environment. The first time takes a few minutes.';
 /**
- * The longest a build may take, unless the operator's options say (`buildTimeoutMs`).
+ * The longest a build may take, unless the operator's options say (`buildMinutes`).
  * A first build pulls the base image and installs packages, minutes on a good
  * connection; one that restores a large renv.lock from source can take much longer.
  */
@@ -426,8 +426,8 @@ export const podmanEnvironment: Environment = {
     const podman = findPodman(options);
     if (!podman) throw new Error('Podman is not installed.');
     if (!req.image) throw new Error('This engine can’t run in Podman.');
-    const limitMs = (options as Options | undefined)?.buildTimeoutMs;
-    const tag = await ensureImage(podman, req.image, req, typeof limitMs === 'number' && limitMs > 0 ? limitMs : BUILD_MS);
+    const minutes = (options as Options | undefined)?.buildMinutes;
+    const tag = await ensureImage(podman, req.image, req, typeof minutes === 'number' && minutes > 0 ? minutes * 60_000 : BUILD_MS);
     // No longer wanted, though the image is there (others waited for it too): nothing is started.
     if (req.signal?.aborted) throw new Error('Stopped before it started.');
     const view = mappedView(req, INSIDE, req.mounts);

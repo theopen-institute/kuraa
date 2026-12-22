@@ -621,6 +621,21 @@ describe('equal members, and forks', () => {
       await until(() => existsSync(join(dirA, 'back.md')), 30_000, 'the phone’s new document on the laptop');
     });
 
+    it('still says what its key is, started again while out: You is told it was removed (the iPhone of 21 December)', async () => {
+      const { ada, b, dirB, old } = await adaTwice({ retired: true });
+      // Started again with the key revoked: it finds itself out as it starts, and syncs with no one.
+      await b.close();
+      hosts.splice(hosts.indexOf(b), 1);
+      const out = await start(dirB, { person: ada });
+      expect(await out.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true });
+      // What Settings › You reads (personInfo): its key cut, and the workspace's word that it may come back.
+      expect((await out.host.peers!.keysOf(ada.id)).cut).toContain(old);
+      expect(await out.host.person.removedHere()).toBe(true);
+      // Signed in again: no longer said to be removed.
+      const again = await signInAgain(out, dirB, ada);
+      expect(await again.host.person.removedHere()).toBe(false);
+    });
+
     it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
@@ -632,6 +647,20 @@ describe('equal members, and forks', () => {
       expect((await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online)).toBe(false);
       expect(await a.host.peers!.node.identity.removed()).toContain(phone);
     });
+  });
+
+  it('meets the others though the link it joined by, kept from long ago, is of a form no longer read (0761: the Mac of 21 December)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const bee = b.host.peers!.node.myKey;
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    // As a Kuraa before 0761 wrote it: text, its fields joined by `|`.
+    writeFileSync(join(dirB, '.git', 'kuraa', 'joined-link'), `kuraa-invite:${Buffer.from(Array.from({ length: 12 }, (_, i) => `field${i}`).join('|')).toString('base64url')}\n`);
+    const again = await start(dirB);
+    // Each has the other online: the one with the old link said who it is, not only heard.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bee && d.online) && (await again.host.peers!.status()).devices.some((d) => d.online), 20_000, 'each sees the other online');
+    expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'long-ago.md', content: '# Long ago\n' }) })).status).toBe(201);
+    await until(() => existsSync(join(dirA, 'long-ago.md')), 20_000, 'its new document on the other device');
   });
 
   it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0740)', async () => {

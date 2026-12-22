@@ -94,9 +94,9 @@ describe('the repository through the git program', () => {
   });
 
   it('writes a tree with files set and taken out, a file becoming a folder', async () => {
-    const { dir, repo: r } = repo();
+    const { repo: r } = repo();
     const blob = await r.writeBlob('In a folder.\n');
-    const tree = await r.writeTree((await r.treeAt('HEAD'))!, new Map([['notes.md', null], ['notes.md/one.md', { mode: '100644', oid: blob }]]), join(dir, '.git', 'tmp'));
+    const tree = await r.writeTree((await r.treeAt('HEAD'))!, new Map([['notes.md', null], ['notes.md/one.md', { mode: '100644', oid: blob }]]));
     expect((await r.list(tree, { recursive: true })).map((e) => e.path)).toEqual(['notes.md/one.md']);
     await expect(r.list('no-such-commit')).rejects.toThrow();
     expect(await r.list('no-such-commit', { mayFail: true })).toEqual([]);
@@ -107,7 +107,7 @@ describe('the repository through the git program', () => {
     mkdirSync(join(dir, 'drafts'));
     writeFileSync(join(dir, 'drafts', 'a[1].md'), 'A draft.\n');
     writeFileSync(join(dir, 'drafts', 'a1.md'), 'Not this one.\n');
-    const made = await r.commitFiles({ base: await r.head(), changes: [{ path: 'drafts/a[1].md' }], message: 'A draft\n', tmpDir: join(dir, '.git', 'tmp') });
+    const made = await r.commitFiles({ base: await r.head(), changes: [{ path: 'drafts/a[1].md' }], message: 'A draft\n' });
     expect((await r.list(made!.tree, { recursive: true })).map((e) => e.path)).toEqual(['drafts/a[1].md', 'notes.md']);
     expect(git(dir, 'status', '--porcelain')).toBe('?? drafts/');
   });

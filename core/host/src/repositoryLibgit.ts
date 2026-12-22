@@ -116,14 +116,12 @@ function under(name: string, prefixes: string[]): boolean {
 }
 
 /**
- * Whether a repository has the git program to hand (it is the program's, or libgit2 has it beside it): so it serves git
+ * Whether a repository has the git program to hand (beside libgit2, here or on its thread): so it serves git
  * itself at `/git`, and fetches from online copies with the person's own credentials. libgit2 alone, as on a phone
  * (0260), does neither.
  */
 export function hasGitProgram(repo: Repository): boolean {
-  // libgit2's, here or on its thread (repositoryThreaded.ts), says whether it has one beside it; the program's is it.
-  const program = (repo as { program?: unknown }).program;
-  return program === undefined || program !== null;
+  return repo.program !== null;
 }
 
 /**
@@ -165,7 +163,7 @@ export class LibgitRepository implements Repository {
   private asStored = false;
   /** Who commits are by where not said: the environment's (GIT_AUTHOR_NAME and the like), or setAuthor's. */
   private who: Record<'AUTHOR' | 'COMMITTER', { name: string; email: string } | null>;
-  private readonly merging = new Map<string, LibgitRepository>();
+  private merging: LibgitRepository | null = null;
 
   constructor(
     private readonly lg: Libgit,
@@ -270,24 +268,24 @@ export class LibgitRepository implements Repository {
     this.program?.setAuthor(who);
   }
 
-  async forMerging(tmpDir: string): Promise<Repository> {
+  async forMerging(): Promise<Repository> {
     // Objects, refs and history do not depend on settings or attributes; a merge asks nothing of the git program (its
     // commit is never git's to sign: gitSigns false), so the repository for merging has none beside it.
-    let repo = this.merging.get(tmpDir);
+    let repo = this.merging;
     if (!repo) {
       repo = new LibgitRepository(this.lg, this.dir, this.env, null);
       repo.opened = this.opened;
       repo.asStored = this.asStored;
       repo.who = { ...this.who };
-      this.merging.set(tmpDir, repo);
+      this.merging = repo;
     }
     return repo;
   }
 
   close(): void {
     this.program?.close();
-    for (const r of this.merging.values()) r.close();
-    this.merging.clear();
+    this.merging?.close();
+    this.merging = null;
     this.dropOpened();
   }
 
@@ -1370,34 +1368,6 @@ export class LibgitRepository implements Repository {
     if (removeFrom(index, within(paths.map(workspacePath)))) this.locked(() => index.write());
   }
 
-  async staged(paths: string[]): Promise<boolean> {
-    const all = paths.map(workspacePath);
-    const wanted = within(all);
-    const { index } = await this.index();
-    const head = await this.head();
-    const inHead = new Map<string, string>();
-    // HEAD's at these paths, found by them (not the whole tree listed for a file or two: 0323).
-    if (head) for (const e of await this.list(head, { recursive: true, ...(all.includes('') ? {} : { paths: all }) })) if (wanted(e.path)) inHead.set(e.path, `${e.mode} ${e.oid}`);
-    const asEntry = (e: IndexEntry) => `${e.mode.toString(8).padStart(6, '0')} ${e.id}`;
-    // Files named, each found in the index by its path, as it is (none being merged, no folder of its name in HEAD);
-    // anything else, by looking at each entry.
-    const files = all.map((p) => {
-      const e = p ? index.getByPath(p) : null;
-      const alone = e && entryPath(e) === p && STAGES.slice(1).every((stage) => !index.getByPath(p, stage)) && ![...inHead.keys()].some((h) => h.startsWith(`${p}/`));
-      return alone ? e : null;
-    });
-    if (files.every(Boolean)) return files.some((e, i) => inHead.get(all[i]!) !== asEntry(e!)) || inHead.size !== new Set(all).size;
-    let count = 0;
-    for (const e of index.entries()) {
-      const path = entryPath(e);
-      if (!wanted(path)) continue;
-      // An entry being merged is a change of its own.
-      if (stageOf(e) !== 0 || inHead.get(path) !== asEntry(e)) return true;
-      count++;
-    }
-    return count !== inHead.size;
-  }
-
   async indexTree(): Promise<string> {
     return (await this.index()).index.writeTree();
   }
@@ -1795,12 +1765,10 @@ export class LibgitRepository implements Repository {
     this.reopen();
   }
 
-  /** The repository opened again, here and in each repository for merging made from this one. */
+  /** The repository opened again, here and in the repository for merging made from this one. */
   private reopen(): void {
     this.dropOpened();
-    for (const r of this.merging.values()) {
-      r.dropOpened();
-    }
+    this.merging?.dropOpened();
   }
 
   async fetch(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean } = {}): Promise<NetworkResult> {
@@ -2042,8 +2010,21 @@ function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs'
  * Each file's path and status, libgit2's list of them freed before this returns (0404): `statusList`, Kuraa's addition
  * to es-git. Not `statuses`, whose list (two diffs, 32 KB or more however few the files) waits for its `Statuses` to be
  * collected, and in the host's libgit2 thread was found never to be: about 35 MB an hour kept, a list each few seconds.
+ * A file whose name is not UTF-8 (an old zip's, on Linux) is left out, as no path here opens it: neither listed nor
+ * committed, and said once (1000 B7).
  */
-const statusList = (repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] => repo.statusList(options);
+function statusList(repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] {
+  return repo.statusList(options).filter(({ path, lossy }) => {
+    if (!lossy) return true;
+    const at = join(repo.workdir() ?? '', path);
+    if (!saidUnreadable.has(at)) console.warn(`${at}: its name is not UTF-8, so it is not listed or kept in the history; rename it to have it`);
+    saidUnreadable.add(at);
+    return false;
+  });
+}
+
+/** The files left out of a status for their names, said already (statusList). */
+const saidUnreadable = new Set<string>();
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');

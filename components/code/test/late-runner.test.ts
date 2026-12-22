@@ -3,8 +3,8 @@
 // code's runner comes after, is told the chunks, and those listening are told. The risk the review named.
 import { describe, expect, it } from 'vitest';
 import { fakePageContext, fakeRooms, fakeRunning } from '@kuraa-writer/component-fakes';
-import type { CodeChunkFound, RunInfo } from '@kuraa-writer/page-kit';
-import { lateRunner, type CodeRunnerService } from '../src/contract.js';
+import type { RunInfo } from '@kuraa-writer/page-kit';
+import { lateRunner, type CodeChunkFound, type CodeRunnerService } from '../src/contract.js';
 import { codeRunners } from '../src/runners.js';
 import { addChunkDrawer } from '../src/session.js';
 

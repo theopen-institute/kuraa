@@ -29,7 +29,7 @@
 //                         plain one
 //   fakeFormats           what a document's format does in an editor (`kuraa.formats`): its editor modules as given
 //   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
-//   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
+//   fakeCode              the open document's code session (`kuraa.code` 2), and 1's runners and drawers: a runner for each room, runs recorded
 //   fakeRunning           what the host runs and its run routes (`kuraa.running`, 1000 M2): nothing runs, what is
 //                         asked recorded, what the host runs changed when the test says
 //   fakeServer            a server's part (1001): its context (its folder the test's, its options as the test sets

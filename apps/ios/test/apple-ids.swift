@@ -24,6 +24,11 @@ struct AppleIdsTest {
     for c in cases("notificationIsTheirs") {
       check("theirs \(c)", AppleIds.notificationIsTheirs(text(c["id"])!, text(c["person"])!), c["theirs"] as! Bool)
     }
+    for c in cases("pagesPerson") {
+      let whose = AppleIds.ofPage(text(c["page"]), text(c["said"]))
+      check("allowed \(c)", whose.allowed, c["refused"] as? Bool != true)
+      check("ofPage \(c)", whose.person, text(c["person"]))
+    }
     for c in cases("searchId") {
       check("document \(c)", AppleIds.document(text(c["workspace"])!, text(c["path"])!, text(c["person"])), text(c["id"]))
     }

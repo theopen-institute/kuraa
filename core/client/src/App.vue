@@ -709,7 +709,7 @@ watch(scope, () => {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, takeBackWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace } = useWorkspaceActions({
   hub,
   chosen,
   canAdd,
@@ -1581,7 +1581,9 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             <h2>{{ !hub.length ? S.app.noWorkspaces : noneOpens ? S.app.cannotOpenTitle : S.app.chooseWorkspace }}</h2>
             <!-- None can be opened: each with why, in plain words (0644), rather than a list that seems empty. -->
             <ul v-if="noneOpens" class="cannot-open" data-testid="cannot-open">
-              <li v-for="w in hub" :key="w.id">{{ S.app.cannotOpenOne(w.name, explain(w.error).text) }}</li>
+              <li v-for="w in hub" :key="w.id">{{ S.app.cannotOpenOne(w.name, explain(w.error).text) }}
+                <button v-if="w.takeBack && canAdd" type="button" :data-testid="`take-back:${w.id}`" @click="takeBackWorkspace(w.id)">{{ S.app.takeBack }}</button>
+              </li>
             </ul>
             <p v-if="canAdd">{{ S.app.workspaceIs }}</p>
             <p v-else>{{ S.app.noneOpen }}</p>

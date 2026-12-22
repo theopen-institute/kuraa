@@ -25,8 +25,9 @@ export const POINTS = Object.freeze({
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
-  // `PersonPart` with its services and contributions, 0427 §5).
-  'kuraa.host.person': '1.0', // service point
+  // `PersonPart` with its services and contributions, 0427 §5). 1.1: what it takes back once it is off for its person
+  // (`HostFeature.offForPerson`, 1000 R7).
+  'kuraa.host.person': '1.1', // service point
   // A feature's part for a server (1001 §1: `HostFeature.server`, `ServerContext`, `ServerPart`), made in a server's own
   // process alone, for a feature whose manifest says `"scope": "server"`.
   'kuraa.server': '1.0', // service point

@@ -72,6 +72,26 @@ async function histories(git: HistoryCheckHost['git']): Promise<Map<string, stri
 }
 
 /**
+ * Whether the history in this git folder is whole (1000 B8), as the light check at a start looks: every commit and tree
+ * read, each file looked for, those let go of on purpose (0756) not missed. Null where it is, else what is wrong (no
+ * history at all, too). Reads only: nothing mended, nothing kept of it.
+ */
+export async function notWhole(git: Repository, gitDir: string): Promise<string | null> {
+  try {
+    const held = await histories(git);
+    if (!held.size) return 'it holds no history';
+    const letGo = unaccountedFor(gitDir);
+    for (const tips of held.values()) {
+      const said = await checkReached(git, tips, [], { readBlobs: false, blobs: (absent) => letGo(absent) });
+      if (said) return said;
+    }
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
+/**
  * Check this device's history (`full`: every file read too), mending what can be: its outcome, kept for the next start
  * and the page. Never throws: what went wrong is its problem.
  */

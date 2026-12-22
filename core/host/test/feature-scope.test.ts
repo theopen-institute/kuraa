@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute, type PersonChoices } from '@kuraa-writer/feature-kit';
-import { GIT_SITES, contribute, defineHost, NOTICES, route, type NoticeEvent } from '@kuraa-writer/host-kit';
+import { GIT_SITES, contribute, defineHost, NOTICES, route, servicePoint, type NoticeEvent } from '@kuraa-writer/host-kit';
 import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
@@ -329,6 +329,75 @@ describe('a person’s feature off for you, where the host serves you alone (100
     expect(given('onnx')).toBe(onnx);
     await given('searchIndex')!.put([]);
     expect(put).toHaveLength(2);
+  });
+
+  it('takes back what it gave the device once switched off (offForPerson): theirs alone, at the switch or as the hub next starts; not as the hub stops', async () => {
+    const base = temp('kuraa-scope-take-back-');
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const calls: unknown[][] = [];
+    let fails = false;
+    const said = (name: string) => async (...a: unknown[]) => {
+      calls.push([name, ...a]);
+      if (fails) throw new Error('busy');
+    };
+    const services: Record<string, unknown> = { onnx: {}, searchIndex: { put: said('put'), remove: said('remove'), forget: said('forget'), clear: said('clear') } };
+    const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services) } as unknown as Platform;
+    const SEARCH = servicePoint<SearchIndexService>('platform.searchIndex', 1);
+    const ran: string[] = [];
+    const seen: unknown[] = [];
+    const mine = defineHost({
+      id: 'mine',
+      person: () => (ran.push('on'), { close: () => void ran.push('closed') }),
+      offForPerson: async (ctx) => {
+        ran.push('off');
+        const index = ctx.service(SEARCH)!;
+        // Taking out alone: nothing given, and none of the rest.
+        await index.put([{ workspace: 'w', path: 'a.md', title: 'A' }]);
+        seen.push(ctx.service(servicePoint<object>('platform.onnx', 1)), ctx.service(servicePoint<object>('kuraa.workspaces', 1)), Object.keys(ctx).sort());
+        await index.clear();
+      },
+    });
+    const logs: string[] = [];
+    const start = async (): Promise<RunningHub> => {
+      const h = await startHub({
+        defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+        you: { dir: join(base, 'you') }, platform,
+        log: (m) => void logs.push(m),
+        hosts: { timings: FAST, features: [mine], manifests: [manifestOf('mine', { scope: 'person', onByDefault: true, requires: { 'kuraa.host.person': '1.1' }, uses: { 'platform.searchIndex': '1.0', 'platform.onnx': '1.0', 'kuraa.workspaces': '1.0' } })] },
+      });
+      closing.push(() => h.close());
+      return h;
+    };
+    const here = (h: RunningHub, on: boolean | null) => fetch(`${h.url}/hub/api/person-here`, { method: 'PUT', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'mine', on }) });
+    let h = await start();
+    await h.hub.create('Notes');
+    await expect.poll(() => ran).toEqual(['on']);
+    // Stopped and started again, on: nothing taken out.
+    await h.close();
+    h = await start();
+    await expect.poll(() => ran).toEqual(['on', 'closed', 'on']);
+    expect(calls).toEqual([]);
+    // Off: its part closed first, then what it gave taken out, its person's alone; it could not be this time.
+    ran.length = 0;
+    fails = true;
+    await here(h, false);
+    await expect.poll(() => logs.filter((m) => m.includes('busy'))).toHaveLength(1);
+    expect(ran).toEqual(['closed', 'off']);
+    expect(calls).toEqual([['clear', 'first']]);
+    expect(seen).toEqual([null, null, ['id', 'kept', 'log', 'service']]);
+    // Tried again as the hub next starts.
+    fails = false;
+    calls.length = ran.length = 0;
+    await h.close();
+    expect(ran).toEqual([]);
+    h = await start();
+    await expect.poll(() => calls).toEqual([['clear', 'first']]);
+    expect(ran).toEqual(['off']);
+    // On again: its part started, nothing more taken out.
+    await here(h, null);
+    await expect.poll(() => ran).toEqual(['off', 'on']);
+    expect(calls).toHaveLength(1);
   });
 
   it('is every one on where the host serves no one person (a server’s own)', async () => {

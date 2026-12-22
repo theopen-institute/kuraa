@@ -229,7 +229,7 @@ defineExpose({ picking });
             </details>
           </fieldset>
 
-          <fieldset v-if="view.canAdd" class="settings-part pref-group">
+          <fieldset v-if="view.canAdd && !view.workspacesFixed" class="settings-part pref-group">
             <legend>{{ S.preferences.workspaces }}</legend>
             <div class="pref-row">
               <input type="text" readonly :value="f.workspaces ?? view.defaultWorkspaces" :aria-label="S.preferences.whereNew" data-testid="pref-workspaces">

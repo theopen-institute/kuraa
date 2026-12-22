@@ -290,7 +290,8 @@ Each feature is switched at one level, by where it is relevant and to whom
 - **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
   Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components'
   *You* tab, the same on all your devices. A feature's page can set it otherwise for one workspace or on this device
-  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
+  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). **System search** off takes your documents
+  out of the system's search (Spotlight, on a Mac or an iPhone); on again, they are given again.
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
   Shapes, Document sets, Sections, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
   on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab. With Comments
@@ -522,7 +523,8 @@ file tree, or **Join** at the seam between two documents in the Text view) adds 
 deletes it ([0147](../decisions/0147-documents-in-documents.md), [0192](../decisions/0192-one-page-tabs-and-beside.md)).
 A document in another document shows, at its top left, the way back: the folders above it by name and the documents
 it is in by title, `Drafts › The Book › Part One`; clicking a document opens it, clicking a folder shows it, as a
-document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)).
+document in a set does ([0574](../decisions/0574-the-way-back-from-a-document-in-a-document.md)). In a peek it is not
+shown ([1006](../decisions/1006-the-iphones-reports-of-21-december.md)).
 
 ## Templates
 

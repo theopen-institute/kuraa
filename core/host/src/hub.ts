@@ -54,7 +54,7 @@ import { localUrl, sameToken, send } from './http-core.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { WorkspacesHere } from './workspaces-here.js';
-import { errorKindOf, GONE, WorkspaceTable } from './hub-workspaces.js';
+import { errorKindOf, GONE, TakenElsewhere, WorkspaceTable } from './hub-workspaces.js';
 import { hubProfile, type HubProfile } from './hub-profile.js';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import type { Notices } from './notices.js';
@@ -430,7 +430,8 @@ export class Hub implements HubServed, HubParts {
 
   private rootFor(): string {
     const o = this.o;
-    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? this.defaultRoot());
+    // On a phone the app's one folder, whatever was once chosen: the app's container moves with each update.
+    return resolve(o.folder?.dir ?? o.root ?? (o.filesShows ? undefined : o.settings?.current.workspaces) ?? this.defaultRoot());
   }
 
   /**
@@ -1076,7 +1077,7 @@ export class Hub implements HubServed, HubParts {
         ...(this.profile.managesPerson ? {
           otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
           workspacesHere: this.here,
-          devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
+          devicePlatform: (name: string, feature: string, o?: { takeOut?: boolean }) => this.services.devicePlatform(name, feature, o),
         } : {}),
         // The system's Trash, for what deletes held once let go of (0809).
         trash: () => this.platform.get('trash') ?? null,
@@ -1127,7 +1128,7 @@ export class Hub implements HubServed, HubParts {
     } catch (err) {
       steps.done();
       // Written by a newer Kuraa (0644): said so in the list, and the app looks for its update at once.
-      this.table.failed(e.id, (err as Error).message, isNewerData(err));
+      this.table.failed(e.id, (err as Error).message, isNewerData(err), err instanceof TakenElsewhere && err.takeBack);
       if (isNewerData(err)) heardNewerData();
       // Its host never took the joined node: let it go (the next start connects anew).
       await joined?.close();
@@ -1141,8 +1142,9 @@ export class Hub implements HubServed, HubParts {
    */
   private shown(w: HubWorkspace): ShownWorkspace {
     if (this.owner) return this.inFilesApp(w);
-    const { path, ...rest } = w;
+    const { path, takeBack, ...rest } = w;
     void path;
+    void takeBack; // the owner's to do
     // Nor in why one could not open: its kind alone (errorKindOf), the text naming the folder kept for the owner.
     return rest.error === undefined ? rest : { ...rest, error: errorKindOf(rest.error, !!rest.newer) };
   }

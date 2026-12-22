@@ -431,6 +431,8 @@ export interface HubWorkspace {
   newer?: true;
   /** It is not open as its folder is gone (0700 step 3): the app asks where it went (Find it…). */
   gone?: true;
+  /** It is not open as another computer took its folder, and its own history is here, whole (1000 B8): the owner may take it back. */
+  takeBack?: true;
   /** It is still opening (the hub answers meanwhile, 0103): what is asked of it waits. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */

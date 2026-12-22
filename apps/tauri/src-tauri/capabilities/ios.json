@@ -17,6 +17,8 @@
     "allow-speech-control",
     "allow-notify-show",
     "allow-notify-allow",
+    "allow-notify-clear",
+    "allow-notify-withdraw",
     "allow-links-take",
     "allow-share",
     "allow-open-link",

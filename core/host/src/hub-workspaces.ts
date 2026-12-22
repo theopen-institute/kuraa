@@ -22,6 +22,12 @@ export const GONE = 'Its folder is gone';
 export const NOWHERE = 'Its history is not on this computer';
 /** Why one is not open, where another computer opened its folder, synced there by another service, and made it its own (1000 B8). */
 export const ELSEWHERE = 'Its folder was opened on another computer';
+/** Said with it: `takeBack`, its own history is here and whole, and records the folder, so it may be taken back (HubFolders.takeBack). */
+export class TakenElsewhere extends Error {
+  constructor(said: string, readonly takeBack: boolean) {
+    super(`${ELSEWHERE}${said}`);
+  }
+}
 /** Why one is not open, where its folder is a copy of another on the same history (hub-folders' repositoryChecked). */
 export const DUPLICATE = 'Its folder is a copy of';
 
@@ -54,6 +60,8 @@ export class WorkspaceTable {
   private readonly errors = new Map<string, string>();
   /** Those not open as a newer Kuraa wrote what they need (0644). */
   private readonly newer = new Set<string>();
+  /** Those whose folder another computer took, which may be taken back (1000 B8: TakenElsewhere). */
+  private readonly takeBacks = new Set<string>();
   /** Opening: what is asked of one waits for it (0103). */
   private readonly openings = new Map<string, Promise<void>>();
   /** The cloud storage service keeping its folder, where one does (0103). */
@@ -123,6 +131,7 @@ export class WorkspaceTable {
   private forget(id: string): void {
     this.errors.delete(id);
     this.newer.delete(id);
+    this.takeBacks.delete(id);
     this.clouds.delete(id);
     this.ownIds.delete(id);
     this.early.delete(id);
@@ -203,16 +212,19 @@ export class WorkspaceTable {
     this.wakeEarly(id);
     this.errors.delete(id);
     this.newer.delete(id);
+    this.takeBacks.delete(id);
     this.open.set(id, h);
   }
 
-  /** A workspace that could not open, and why; `newer`: a newer Kuraa wrote what it needs (0644). */
-  failed(id: string, why: string, newer: boolean): void {
+  /** A workspace that could not open, and why; `newer`: a newer Kuraa wrote what it needs (0644); `takeBack`: its folder may be taken back (1000 B8). */
+  failed(id: string, why: string, newer: boolean, takeBack = false): void {
     this.early.delete(id);
     this.wakeEarly(id);
     this.errors.set(id, why);
     if (newer) this.newer.add(id);
     else this.newer.delete(id);
+    if (takeBack) this.takeBacks.add(id);
+    else this.takeBacks.delete(id);
   }
 
   /**
@@ -358,6 +370,7 @@ export class WorkspaceTable {
       ...(this.errors.has(e.id) ? { error: this.errors.get(e.id) } : {}),
       ...(this.newer.has(e.id) ? { newer: true as const } : {}),
       ...(this.errors.get(e.id)?.startsWith(GONE) ? { gone: true as const } : {}),
+      ...(this.takeBacks.has(e.id) ? { takeBack: true as const } : {}),
       ...(this.openings.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
       ...awaiting(this.open.get(e.id)?.host),

@@ -1,6 +1,6 @@
 // The system's search (0391, step 3; a component since 0629): what is given to it, and only what changed, from the
 // person's workspaces on the device (`kuraa.workspaces`), its record kept by its part.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fakePersonContext, fakeWorkspaces, type FakeWorkspace } from '@kuraa-writer/component-fakes';
 import type { SearchIndexService, SearchItem } from '@kuraa-writer/platform-kit';
 import { systemSearchFeature } from '../src/index.js';
@@ -129,5 +129,81 @@ describe('the system search', () => {
     await ctx.advance(10 * 60_000);
     expect(i.take()).toEqual([]);
     await ctx.close(part);
+  });
+
+  it('stops as its part closes: a round under way gives and keeps nothing more', async () => {
+    const i = index();
+    const ws = fakeWorkspaces({ feature: 'system-search', workspaces: [{ id: 'w1', name: 'T', documents: { 'a.md': { title: 'A', text: 'A', stamp: 'file:1' } } }] });
+    const ctx = fakePersonContext({ feature: systemSearchFeature, services: { workspaces: ws, 'platform.searchIndex': i.service } });
+    let go!: () => void;
+    const held = new Promise<void>((r) => (go = r));
+    const words = ws.words.bind(ws);
+    ws.words = async (...a) => (await held, words(...a));
+    const part = systemSearchFeature.person!(ctx);
+    const round = ctx.advance(60_000);
+    await vi.waitFor(() => expect(ctx.keptFiles.has('given')).toBe(true));
+    const closed = ctx.close(part);
+    go();
+    await Promise.all([round, closed]);
+    expect(i.take()).toEqual([['clear']]);
+    expect(JSON.parse(ctx.keptFiles.get('given')!)).toEqual({ version: 1, workspaces: {} });
+  });
+
+  it('cut short, keeps what it gave as given: the next start gives only the rest', async () => {
+    const documents = Object.fromEntries(Array.from({ length: 51 }, (_, n) => [`${n + 10}.md`, { title: `${n}`, text: `${n}`, stamp: 'file:1' }]));
+    const { s, i, ws, kept } = search([{ id: 'w1', name: 'T', documents }]);
+    let go!: () => void;
+    const held = new Promise<void>((r) => (go = r));
+    const words = ws.words.bind(ws);
+    ws.words = async (id, path) => (path === '60.md' && (await held), words(id, path));
+    const round = s.keep();
+    await vi.waitFor(() => expect(i.calls).toHaveLength(2));
+    const stopped = s.stop();
+    go();
+    await Promise.all([round, stopped]);
+    expect(Object.keys(JSON.parse(kept()!).workspaces.w1.items)).toHaveLength(50);
+    i.take();
+    const next = fakePersonContext({ id: 'system-search', kept: { given: kept()! } });
+    await new SystemSearch({ index: () => i.service, workspaces: ws, kept: next.kept('given'), log: () => undefined }).keep();
+    const again = i.take() as ['put', SearchItem[]][];
+    expect(again.map(([what, items]) => [what, items.map((x) => x.path)])).toEqual([['put', ['60.md']]]);
+  });
+});
+
+describe('switched off for its person (1000 R7)', () => {
+  /** What was given before, as its record says it. */
+  const before = JSON.stringify({ version: 1, workspaces: { w1: { name: 'T', items: { 'a.md': ['file:1', 'x'] } } } });
+  const off = (o: { service: SearchIndexService | null; kept?: string }) =>
+    fakePersonContext({ feature: systemSearchFeature, services: { 'platform.searchIndex': o.service as never }, ...(o.kept ? { kept: { given: o.kept } } : {}) });
+
+  it('takes out what was given and its record; again, or where nothing was given, asks nothing', async () => {
+    const i = index();
+    const ctx = off({ service: i.service, kept: before });
+    await systemSearchFeature.offForPerson!(ctx);
+    expect(i.take()).toEqual([['clear']]);
+    expect(ctx.keptFiles.has('given')).toBe(false);
+    await systemSearchFeature.offForPerson!(ctx);
+    expect(i.take()).toEqual([]);
+  });
+
+  it('is done the next time where the system’s search would not, or was not there; on again meanwhile, everything is given again', async () => {
+    const i = index();
+    const none = off({ service: null, kept: before });
+    await systemSearchFeature.offForPerson!(none);
+    expect(none.keptFiles.get('given')).toBe(before);
+
+    const ctx = off({ service: { ...i.service, clear: async () => Promise.reject(new Error('busy')) }, kept: before });
+    await expect(systemSearchFeature.offForPerson!(ctx)).rejects.toThrow('busy');
+    // Kept as not known: a round after it clears and gives all, though the document is as it was.
+    const left = ctx.keptFiles.get('given')!;
+    const on = fakePersonContext({ feature: systemSearchFeature, kept: { given: left } });
+    const w: FakeWorkspace = { id: 'w1', name: 'T', documents: { 'a.md': { title: 'A', text: 'A', stamp: 'file:1' } } };
+    await new SystemSearch({ index: () => i.service, workspaces: fakeWorkspaces({ workspaces: [w] }), kept: on.kept('given'), log: () => undefined }).keep();
+    expect(i.take().map((c) => c[0])).toEqual(['clear', 'put']);
+    // Still off: done now.
+    const again = off({ service: i.service, kept: left });
+    await systemSearchFeature.offForPerson!(again);
+    expect(i.take()).toEqual([['clear']]);
+    expect(again.keptFiles.has('given')).toBe(false);
   });
 });

@@ -39,6 +39,7 @@ import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
 import { PerDevice } from './perDevice.js';
+import { ReturnedWork } from './returned.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
 import { commitSigner } from '../signing.js';
@@ -414,6 +415,8 @@ export class Peers {
   private readonly members: Members;
   /** Other devices' work fetched, brought in and judged (bringing.ts). */
   private readonly sync: Bringing;
+  /** What this device wrote before it was signed in again, put back where a merge left it out (1005). */
+  private readonly returned: ReturnedWork;
 
   /**
    * `given`: what the host gives the peer layer of its own, each made by it from what this gives (0601 §5): its live
@@ -461,6 +464,20 @@ export class Peers {
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.elsewhere = new WorkElsewhere(host, this.node, stateDir, { closed: () => this.closed, savingBattery: () => this.savingBattery() }, given.work ?? null);
     this.sync = new Bringing(host, this.node, { closed: () => this.closed, data: () => this.data, behind: this.behind.since });
+    this.returned = new ReturnedWork({
+      git: host.git,
+      stateDir,
+      signingKeyNow: () => this.node.signingKeyNow(),
+      me: async () => (await this.node.me())?.id ?? null,
+      cutKeys: () => this.node.identity.cutKeys(),
+      made: async () => {
+        const policy = await this.node.identity.policy();
+        return { policy: policy.founded ? policy.heads : [], workspace: this.node.ws.id };
+      },
+      bring: (at, commit) => host.serial((turn) => this.sync.asOwnDevice(() => (at.space ? host.bringSpace(turn, at.space, at.branch, commit) : host.bringBranch(turn, at.branch, commit)))),
+      closed: () => this.closed,
+      log: (m) => host.log(m),
+    });
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.sync.gate(x, y, space ?? null, o?.ours ?? false);
     // Whether each device connected holds this device's work (0112: servers; 0551: every device, to say when it last
@@ -540,6 +557,8 @@ export class Peers {
   async start(): Promise<void> {
     // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
     await this.host.git.setSetting('core.symlinks', 'false').catch(() => undefined);
+    // The key it signs with, before anything is brought in: another than last time, where its work was as it was given it (1005).
+    await this.returned.note().catch((e: Error) => this.host.log(`peers: the key this device signs with not noted: ${e.message}`));
     if (this.opts.node) await this.node.becomeMember(this.memberOptions(), this.events);
     else await this.node.start(true);
     // The policy as it stands reacted to (0919): what a stop left undone, and links expired meanwhile.
@@ -547,7 +566,9 @@ export class Peers {
     this.stopRefs = this.host.onRefsChanged(() => {
       this.announce();
       this.rooms?.spacesMoved?.();
+      void this.returned.putBack();
     });
+    void this.returned.putBack();
     this.elsewhere.start();
     const identity = this.node.identity;
     this.data = this.makeData?.({
@@ -1279,7 +1300,7 @@ export class Peers {
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
     const since = Date.now();
-    await Promise.race([Promise.allSettled(this.sync.underWay()), new Promise((r) => (timer = setTimeout(r, 5000)))]);
+    await Promise.race([Promise.allSettled([...this.sync.underWay(), this.returned.settled()]), new Promise((r) => (timer = setTimeout(r, 5000)))]);
     clearTimeout(timer);
     o.took?.('fetches under way', Date.now() - since);
     this.rooms?.close();

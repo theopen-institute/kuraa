@@ -112,7 +112,7 @@ export interface HubParts {
   /** What the workspaces here take on the disk (0742). */
   readonly diskReader: Pick<DiskUseReader, 'read'>;
   /** Its workspaces' folders (hub-folders.ts): one opened, this computer's folders browsed, one found again or moved. */
-  readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'folders' | 'found' | 'move'>;
+  readonly places: Pick<HubFolders, 'openFolder' | 'duplicate' | 'folders' | 'found' | 'takeBack' | 'move'>;
   /** Joining and copying (hub-joins.ts): a workspace joined by a link, or copied from a repository, and how a join goes. */
   readonly joining: Pick<HubJoins, 'join' | 'fromRepository' | 'joinStatus'>;
   /** Your servers and what is given to them (hub-servers.ts); a server device's, as its page may know them. */
@@ -770,6 +770,8 @@ const workspaceRoutes: HubRoute[] = [
     const b = await read(z.object({ path: z.string() }, { error: 'Where its folder is now (path)' }));
     return { workspace: await parts.places.found(params.id, b.path) };
   }),
+  // Its folder, taken by another computer, pointed to this one's history again (1000 B8).
+  served(HUB_WORKSPACES.takeBack, ['owner', 'add'], async ({ parts, params }) => ({ workspace: await parts.places.takeBack(params.id) })),
   // Its folder moved out of one a cloud service keeps (0103).
   served(HUB_WORKSPACES.move, ['owner', 'add'], async ({ parts, params }) => ({ workspace: await parts.places.move(params.id) })),
   // Duplicated (0914): its folder copied beside it, the copy a workspace of your own; `sealed`, founded sealed.

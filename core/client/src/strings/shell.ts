@@ -244,6 +244,12 @@ export const shellStrings = {
       `The folder of ${quote(name)} is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it. If not, take it off the list, and its history ${trash ? 'goes to the Trash' : 'is deleted after 30 days'}.`,
     findIt: 'Find it…',
     removeGone: 'Take it off the list',
+    /** A workspace whose folder another computer took, its history here (1000 B8); then asked once more, saying what it does. */
+    takenElsewhere: (name: string) => `The folder of ${quote(name)} was opened with Kuraa on another computer. Your history of it is still here.`,
+    takeBack: 'Take it back…',
+    takeBackSure: (name: string) =>
+      `Take back ${quote(name)}? The other computer’s Kuraa loses its link to this folder, and keeps its own history of it. To work on both, share the workspace with it.`,
+    takeBackNow: 'Take it back',
     /** `onlyHere` (0545): this device holds work no other has, said before its folder may go; `trash`: it has a Trash for it. */
     removeWorkspace: (name: string, onlyHere = false, trash = true) =>
       `Remove this device from ${quote(name)}? It stops syncing here. You stay in the workspace.${onlyHere ? (trash ? ' No other device has all of its work yet. If its folder goes too, the Trash has the only copy.' : ' No other device has all of its work yet. If its folder goes too, the only copy is deleted after 30 days.') : ''}`,

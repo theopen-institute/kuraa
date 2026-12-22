@@ -50,6 +50,13 @@ const STOP_MS = SERVER_DEVICE_STOP_MS;
  */
 const CALL_MS: Record<Exclude<Call['op'], 'stop'>, number> = { workUnderWay: 30_000, publishedPage: 60_000, copyFrom: 30 * 60_000 };
 
+/**
+ * How long a server device's process may take to be ready before it is given up on and killed (1000 B5): one that hangs
+ * as it starts holds one of the few turns to start (serverDevices.ts), and whoever waits on it. Twice what sealing its copy
+ * is given, as a start opens that copy and then its hub. Killed, it leaves its folder as a crash does (sealedCopy.ts).
+ */
+const START_MS = 2 * STOP_MS;
+
 /** What a server device's process is given to start with: nothing secret but `vault`, given over its IPC channel alone. */
 export interface ServerDeviceStart {
   id: string;
@@ -134,8 +141,9 @@ export interface ServerDeviceProcessOptions {
   /** Its hub's log, and what the server's own log says of it. */
   log: (m: string) => void;
   said: (m: string) => void;
-  /** Tests: how long every call may go unanswered (CALL_MS). */
+  /** Tests: how long every call may go unanswered (CALL_MS), and its start may take (START_MS). */
   callMs?: number;
+  startMs?: number;
 }
 
 /** A server device's process, as the server reaches it: where its hub listens, and the calls it takes (above). */
@@ -160,7 +168,7 @@ export class ServerDeviceProcess {
     return this.child.pid ?? 0;
   }
 
-  /** Started, its hub listening: once it says so. Thrown, the process gone, where it does not start. */
+  /** Started, its hub listening: once it says so. Thrown, the process gone, where it does not start, or not within START_MS. */
   static start(start: ServerDeviceStart, o: ServerDeviceProcessOptions): Promise<ServerDeviceProcess> {
     const { file, execArgv } = program();
     // Its id alone on its command line (as its folder's name says it), by which a stale one is told apart (stopStale).
@@ -184,14 +192,25 @@ export class ServerDeviceProcess {
     }
     return new Promise<ServerDeviceProcess>((resolve, reject) => {
       let settled = false;
+      const limit = o.startMs ?? START_MS;
+      let late: string | null = null;
+      // Refused once it is gone (`exit`, below), so that none is started on its folder before.
+      const timer = setTimeout(() => {
+        late = `Its process was not ready within ${limit / 1000} s, and was stopped`;
+        o.said(`a server device's process was not ready within ${limit / 1000} s of its start: killed`);
+        child.kill('SIGKILL');
+      }, limit);
+      timer.unref();
       child.on('message', (m: FromDevice) => {
         if (m.t === 'started' && !settled) {
           settled = true;
+          clearTimeout(timer);
           p.url = m.url;
           p.token = m.token;
           resolve(p);
         } else if (m.t === 'failed' && !settled) {
           settled = true;
+          clearTimeout(timer);
           reject(new Error(m.error));
         } else p.heard(m);
       });
@@ -200,12 +219,15 @@ export class ServerDeviceProcess {
         p.gone(why);
         if (settled) return;
         settled = true;
+        clearTimeout(timer);
+        if (late) return reject(new Error(late));
         const last = said.slice(-3).join(' / ');
         reject(new Error(`Its process ${why} as it started${last ? `: ${last}` : ''}`));
       });
       child.once('error', (e) => {
         if (settled) return;
         settled = true;
+        clearTimeout(timer);
         reject(e);
       });
       child.send({ t: 'start', start } satisfies ToDevice);

@@ -73,6 +73,9 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   notify: {
     show: (notification) => invoke<boolean>('notify_show', { notification }),
     allow: () => invoke<boolean>('notify_allow'),
+    // The page's person's alone (0479), as the app has them: who else is signed in here keeps theirs.
+    clear: (person) => invoke('notify_clear', { person: person ?? null }),
+    withdraw: (tag, person) => invoke('notify_withdraw', { tag: String(tag), person: person ?? null }),
   },
   // Links to Kuraa from other apps (0391, step 2), for the app's own pages alone: taken as the page is told some wait.
   links: {

@@ -56,6 +56,8 @@ final class KuraaHost {
    * theirs is chosen, and each is answered as the app's own page is.
    */
   private(set) var pagePorts: Set<Int> = []
+  /** Whose each of those pages is, by its port: the word the system is told whose a thing is by (0479). */
+  private(set) var pagePeople: [Int: String] = [:]
   private var suspended = false
   /** Whether the app is in the background, as the plugin last said. */
   private var inBackground = false
@@ -170,6 +172,8 @@ final class KuraaHost {
         "KURAA_DEVICE_NAME=\(UIDevice.current.name)",
         // What the app offers its host of the platform (0391): the host takes those its side has, and asks them here.
         "KURAA_PLATFORM=\(PlatformServices.reportJson)",
+        // Its release, as the desktop app says its own: shown in Settings, and said to the workspaces' other devices.
+        "KURAA_APP_VERSION=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")",
         // When the app began (0981): the host says in its log how long after it each step of its start came.
         "KURAA_APP_STARTED=\(Self.appBegan)",
       ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
@@ -293,10 +297,18 @@ final class KuraaHost {
       say(.failed(why))
     } else if let pages = told["pages"] as? [String] {
       pagePorts = Set(pages.compactMap { URL(string: $0)?.port })
+      let people = told["people"] as? [Any] ?? []
+      pagePeople = Dictionary(zip(pages, people).compactMap { page, said in
+        URL(string: page)?.port.flatMap { port in personOf(said).map { (port, $0) } }
+      }, uniquingKeysWith: { first, _ in first })
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")
-      guard let page = URL(string: "\(url)/#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
+      // Each start's page at an address of its own before the #, too: a host started again serves at the same one with a
+      // new code, and to a web view an address that differs only after the # is a place in the page it shows, not a page
+      // to load. The page stayed, with the code of the host that was gone, refused everything until the app was quit.
+      let start = Int64(Date().timeIntervalSince1970 * 1000)
+      guard let page = URL(string: "\(url)/?start=\(start)#token=\(token)"), let renders = URL(string: "\(url)/render.html#token=\(token)") else { return }
       served = URL(string: url)
       say(.served(page: page, renders: renders))
     }

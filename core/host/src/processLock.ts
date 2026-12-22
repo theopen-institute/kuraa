@@ -61,7 +61,7 @@ const SAME_BOOT_MS = 120_000;
  * start before; by when it began, as before, where either has none.
  */
 export function lockHolder(text: string): number {
-  const [pidText, bootText, bootName] = text.trim().split(/\s+/);
+  const [pidText, bootText, bootName] = text.trim().split(/\s+/).filter((t) => !t.startsWith(AS));
   const pid = Number(pidText);
   if (!Number.isInteger(pid) || pid <= 0 || pid === process.pid) return 0;
   const here = bootId();
@@ -71,23 +71,36 @@ export function lockHolder(text: string): number {
   return processAlive(pid) ? pid : 0;
 }
 
+/** What says, in a lock, which program holds it (`as=kuraa`): last, where a Kuraa that does not know it passes over it. */
+const AS = 'as=';
+
+/** Which program a lock's text says holds it (lockText's `as`); null where it says none. */
+function lockProgram(text: string): string | null {
+  return text.trim().split(/\s+/).find((t) => t.startsWith(AS))?.slice(AS.length) || null;
+}
+
 /**
  * What this process writes in a lock it holds: its number, when the computer started, and the kernel's name for that
- * start where it has one (read by a Kuraa before 0832 as the first two alone).
+ * start where it has one (read by a Kuraa before 0832 as the first two alone); and which program it is, where several
+ * hold the same lock (`as`, a word: 1000 S1).
  */
-export function lockText(): string {
+export function lockText(as?: string): string {
   const id = bootId();
-  return `${process.pid} ${bootedAt()}${id ? ` ${id}` : ''}\n`;
+  return `${process.pid} ${bootedAt()}${id ? ` ${id}` : ''}${as ? ` ${AS}${as}` : ''}\n`;
 }
 
 /**
  * Hold `file` for this process, unless another holds it still (lockHolder). Either how to let it go (the file taken
- * away only while it is still this process's), or the process that holds it.
+ * away only while it is still this process's), or the process that holds it, and which program that is where it says.
  */
-export async function lockForProcess(file: string, o: { mode?: number } = {}): Promise<{ release: () => Promise<void> } | { heldBy: number }> {
+export async function lockForProcess(file: string, o: { mode?: number; as?: string } = {}): Promise<{ release: () => Promise<void> } | { heldBy: number; as?: string }> {
   let heldBy = 0;
-  const took = await takeLock(file, lockText(), (text) => (heldBy = lockHolder(text)) !== 0, o);
-  if (!took) return { heldBy };
+  let as: string | null = null;
+  const took = await takeLock(file, lockText(o.as), (text) => {
+    as = lockProgram(text);
+    return (heldBy = lockHolder(text)) !== 0;
+  }, o);
+  if (!took) return { heldBy, ...(as ? { as } : {}) };
   return {
     release: async () => {
       // eslint-disable-next-line kuraa/read-not-absent -- errs toward not removing

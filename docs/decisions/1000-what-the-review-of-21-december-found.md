@@ -175,8 +175,10 @@ copy.
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
   *Done in part (r1221-server-process): each call bounded, the sweep four at a time.* *Settled (owner, 2026-12-21): four
   run at once at most, the rest in line, one not in use giving its place to one waiting. Built and taken out again
-  (r1221-settled-server): a fifth person working would wait until one of the four stops; the owner to say whether only
-  how many start at once is held to four.*
+  (r1221-settled-server): a fifth person working would wait until one of the four stops.* *Settled again (owner,
+  2026-12-22): only how many start at once is held to four, the rest in turn, first come first served; how many run is
+  not bounded, for that fifth person's sake. A start not ready within ten minutes is given up on, freeing its turn.
+  Done (r1221-four-starting).*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
@@ -188,7 +190,9 @@ copy.
   *Settled (owner, 2026-12-21): refused plainly, saying to share it through Kuraa. A pointer is another computer's where
   the person's folder it names (random for each device, 0705) is unknown here; a folder moved or put back on the
   computer it is of is followed as before. Done (r1221-settled-host), where a service known to Kuraa syncs the folder,
-  or this computer's list has it.*
+  or this computer's list has it. A computer whose folder was taken all the same may take it back (owner, 2026-12-22):
+  only as its person asks, twice, and only where its own history of the folder is here and whole. Done
+  (r1221-take-back).*
 - **B9. Switching person**: `deviceHub.ts:217-240` sets `running = null` and awaits before signing in; `ensure()`
   (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.* *Done (r1221-hub-lows).*
 - **B10. Low.** `hub-joins.ts:216,225`: `hostOf(…)!` after its turn (a TypeError). `hub-workspaces.ts:205-209`: a
@@ -305,7 +309,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
   not at all) keeps its plain download ids (0434), but for one that a component loaded already has.* *Settled (owner,
   2026-12-21): a component's own point may be dropped, told by `pnpm compat` and not refused, published or not. Done
-  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).*
+  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).* *Settled (owner, 2026-12-22): the
+  page is given `platform.notify` as it is told it, 1.3, `clear` and `withdraw` among it, each the page's person's
+  alone. Done (r1221-search-notify); not tried on an iPhone.*
 
 ## 3. One rule where there are two
 
@@ -362,7 +368,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
   feature off for you wherever it serves you alone (its workspace part, part for you, routes, rounds and contributions),
   this device's exceptions kept by the hub so that it can.* *Settled (owner, 2026-12-21): the device's own services
-  (the system's search, models run by its app) are held to it too. Done (r1221-settled-host).*
+  (the system's search, models run by its app) are held to it too. Done (r1221-settled-host).* *Settled (owner,
+  2026-12-22): System search switched off, for you or on this device, takes out what it gave the system's search, its
+  person's alone; not as the app stops or is updated. Done (r1221-search-notify): a feature's `offForPerson`
+  (`kuraa.host.person` 1.1), asked once its part has closed and each time the host starts with it off.*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
   start; the `holder` scope has no carry. *Done (r1221-carries-turns).*
@@ -448,9 +457,11 @@ second way to hand a line over is wanted).
   phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) did not
   yet tell their host memory short or the network changed, which it now hears.* *Done (r1221-settled-presence): both
   tell it.* *Settled (owner, 2026-12-21): the
-  `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Built and taken
-  out again (r1221-settled-host): with `kuraa` run as a service the desktop app would not start, and a refusal in an
-  update's first start counts as the update failing; the owner to say.*
+  `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Built, taken
+  out again (r1221-settled-host) for what it does where `kuraa` runs as a service, and confirmed by the owner
+  (2026-12-22): the desktop app does not start beside it. Done (s1-one-program-per-data-folder); a refusal is not the
+  version's failing: an update's first start refused is neither gone back from nor marked bad, in the app (`Trial`,
+  `hub_refused`) or in `kuraa` (`uncountStart`).*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
   `peerRooms` as the concrete `Rooms`. *Done (r1221-link-state).*

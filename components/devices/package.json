@@ -7,6 +7,8 @@
   "kuraa": {
     "id": "devices",
     "label": "Devices",
+    "after": "links",
+    "broker": true,
     "description": "Your paired devices in the sidebar: their library, notebooks and marks.",
     "onByDefault": true,
     "scope": "person",

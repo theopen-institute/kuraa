@@ -42,7 +42,8 @@
 //
 // A component's own point (a component's `/contract`, the editor's), unlike a kit's, never takes a new major, published or
 // not (1000): it has one version served and no translation; what breaks it is a new point, the old one served while its
-// owner cares to.
+// owner cares to. Dropping it is let through (the owner, 2026-12-21): told, not refused, with what of its contract names
+// it (`@since`) gone.
 //
 // And the manifest a component's author writes (1000 K10): its JSON Schema, the authors' (`pnpm schemas`), kept beside
 // the declarations, still takes every manifest the last release's took (manifestNarrowed): no name `may` took gone, no
@@ -482,14 +483,18 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
   const out: Compared = { refused: [], told: [] };
   const oldKits = JSON.parse(readFileSync(join(oldDir, 'kits.json'), 'utf8')) as KitsRecord;
   const newKits = JSON.parse(readFileSync(join(newDir, 'kits.json'), 'utf8')) as KitsRecord;
-  const add = (b: Break, letThrough = false) => {
+  const add = (b: Break, letThrough: string | null = null) => {
     const free = o.packages.old[b.kit]?.private === true && !o.strict;
-    (free || letThrough ? out.told : out.refused).push(letThrough ? { ...b, why: `${b.why} (let through: its kit's major went up, and its point's old major is served through its translation)` } : free ? { ...b, why: `${b.why} (told, not refused: ${b.kit} is not published yet)` } : b);
+    (free || letThrough ? out.told : out.refused).push(letThrough ? { ...b, why: `${b.why} (let through: ${letThrough})` } : free ? { ...b, why: `${b.why} (told, not refused: ${b.kit} is not published yet)` } : b);
   };
   // Each `@since` no newer than its point's table, published or not.
   out.refused.push(...sinceAhead(newDir, newKits));
   // A manifest a release took, still taken: the names `may` takes, then the rest of its schema.
   for (const b of manifestNarrowed(oldDir, newDir)) add(b);
+  /** A component's own point (not a kit's) offered in the old and by none now: its owner's to drop. */
+  const ownDropped = (kit: string, point: string): boolean =>
+    !(POINT_KITS as readonly string[]).includes(kit) && oldKits[kit]?.points[point] !== undefined && !Object.values(newKits).some((k) => k.points[point] !== undefined || k.served[point] !== undefined);
+  const DROPPED = 'a component\'s own point is its owner\'s to drop';
   // Every point offered, newest or older, still served: a component naming it still runs.
   for (const [kit, record] of Object.entries(oldKits)) {
     for (const [point, version] of [...Object.entries(record.points), ...Object.entries(record.served).flatMap(([p, vs]) => vs.map((v): [string, string] => [p, v]))]) {
@@ -500,19 +505,21 @@ export function compare(oldDir: string, newDir: string, o: { strict?: boolean; p
         out.refused.push({ kit, what: `${kit}: ${point} ${version} to ${now}`, why: `a component's point never takes a new major, as every component naming ${point} ${versionParts(version as PointVersion).major}.x would be turned off: what breaks it is a new point, the old one served while its owner cares to (1000)` });
         continue;
       }
-      if (!servedIn(newKits, point, version)) add({ kit, what: `${kit}: ${point} ${version}`, why: `a component naming ${point} ${version} would be refused: no kit offers or serves it now (a point's major is served on, through its translation: SERVED)` });
+      if (!servedIn(newKits, point, version)) add({ kit, what: `${kit}: ${point} ${version}`, why: `a component naming ${point} ${version} would be refused: no kit offers or serves it now (a point's major is served on, through its translation: SERVED)` }, ownDropped(kit, point) ? DROPPED : null);
     }
   }
-  // Whether a break of a declaration is let through: its kit's major went up, and a point its declaration names is
-  // served still in the major it names, newer now.
-  const letThrough = (kit: string, d: Declared) => {
+  // Why a break of a declaration is let through, where it is: its kit's major went up, and a point its declaration names
+  // is served still in the major it names, newer now; or every point it names is its component's own, dropped.
+  const letThrough = (kit: string, d: Declared): string | null => {
+    if (d.since.length && d.since.every((s) => ownDropped(kit, s.point))) return DROPPED;
     const was = o.packages.old[kit];
     const now = o.packages.new[kit];
-    if (!was || !now || Number(now.version.split('.')[0]) <= Number(was.version.split('.')[0])) return false;
-    return d.since.some((s) => {
+    if (!was || !now || Number(now.version.split('.')[0]) <= Number(was.version.split('.')[0])) return null;
+    const served = d.since.some((s) => {
       const newest = Object.values(newKits).find((k) => k.points[s.point])?.points[s.point];
       return !!newest && versionParts(newest).major > s.major && servedIn(newKits, s.point, `${s.major}.0`);
     });
+    return served ? 'its kit\'s major went up, and its point\'s old major is served through its translation' : null;
   };
   // The declarations side by side, in a folder of their own beside the generated file.
   const work = mkdtempSync(join(tmpdir(), 'kuraa-compat-'));

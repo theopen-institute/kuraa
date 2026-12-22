@@ -62,7 +62,7 @@
       "kuraa.documents": "1.1",
       "kuraa.renders": "1.1",
       "kuraa.tools": "1.0",
-      "kuraa.code": "1.2",
+      "kuraa.code": "2.0",
       "kuraa.running": "1.0",
       "kuraa.publications": "1.0",
       "kuraa.sync-state": "1.2",
@@ -80,6 +80,9 @@
       ],
       "kuraa.formats": [
         "1.1"
+      ],
+      "kuraa.code": [
+        "1.2"
       ],
       "shell.providers": [
         "1.0"
@@ -141,7 +144,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.12",
+      "kuraa.format": "4.13",
       "kuraa.block": "1.2"
     },
     "served": {}
@@ -151,7 +154,7 @@
       "kuraa.run.engines": "1.2",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.2"
+      "kuraa.run.renderers": "1.3"
     },
     "served": {}
   },

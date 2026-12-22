@@ -9,7 +9,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { isThere, readIfThere } from '../base/files.js';
-import { readRecord, type MemberRecord } from '../peers/records.js';
+import { type MemberRecord, readRecord } from '../peers/index.js';
 import { carry, type WorkspaceContext } from './carry.js';
 
 const left = async (git: { gitDir(): Promise<string> }) => {

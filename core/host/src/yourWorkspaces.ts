@@ -21,10 +21,9 @@
 // - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import type { DeviceSource } from './hub-types.js';
-import type { Person, PersonKeys } from './peers/person.js';
+import { isHexKey, type Person, type PersonKeys } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
-import { isHexKey } from './peers/shapes.js';
 
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
 type Keys = Buffer | readonly Buffer[];

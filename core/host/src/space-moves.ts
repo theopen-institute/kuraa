@@ -10,7 +10,7 @@ import { HttpError } from './base/errors.js';
 import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './base/files.js';
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
-import { DATA } from './peers/data.js';
+import { DATA } from './peers/index.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';

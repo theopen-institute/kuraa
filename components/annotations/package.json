@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "annotations",
     "label": "Annotations",
+    "after": "onetext",
     "description": "Each person’s annotations on documents.",
     "onByDefault": true,
     "scope": "workspace",

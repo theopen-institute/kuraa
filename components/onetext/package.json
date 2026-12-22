@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "onetext",
     "label": "One text",
+    "after": "templates",
     "description": "A folder’s documents as one text to write in.",
     "onByDefault": true,
     "scope": "person",

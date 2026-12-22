@@ -14,11 +14,9 @@ import { hostPerson, keysDo, keysKept, personChanged, personKeys, youSource, typ
 import { body, given } from './input.js';
 import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
-import type { MoveInPending } from './peers/holder.js';
+import { backupOf, isHexKey, type MoveInPending } from './peers/index.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
-import { isHexKey } from './peers/shapes.js';
 import { boxKeys } from './boxKey.js';
-import { backupOf } from './peers/backupKey.js';
 
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere, PersonGate>();

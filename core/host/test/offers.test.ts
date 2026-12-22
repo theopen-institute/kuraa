@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readOffers, rendersTo, runs, sameOffers } from '../src/peers/offers.js';
+import { heardOffers, readOffers as readBy, sameOffers } from '../src/peers/offers.js';
 import { HintsStore } from '../src/peers/hints.js';
-import { ago, chunkHolding, offersHere, whoCould } from '../src/offers.js';
+import { ago, chunkHolding, whoCould } from '../src/offers.js';
+import { readRenderOffer, renderOffers, rendersTo } from '../src/render-work.js';
+import { readRunOffer, runOffers, runs } from '../src/run-work.js';
 import type { Runner } from '../src/runner.js';
 import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
@@ -14,6 +16,11 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 const KEY = 'ab'.repeat(32);
 const runsR = { work: 'run', engines: [{ id: 'r', label: 'R', handles: ['R'] }], environment: { id: 'podman', label: 'in a Podman container' }, for: 'own' };
 const rendersMd = { work: 'render', extensions: ['.MD', 'md', '.markdown'], formats: ['html', 'pdf'], code: false, for: 'members' };
+
+/** As this host reads them, by its kinds of work (device-work.ts). */
+const readOffers = (v: unknown) => readBy(v, [{ kind: 'render', readOffer: readRenderOffer }, { kind: 'run', readOffer: readRunOffer }]);
+/** What this host offers, of its kinds in turn. */
+const offersHere = async (r: Runner) => [...(await renderOffers(r, { render: 'nobody', run: 'nobody' })), ...(await runOffers(r, 'nobody'))];
 
 describe('offers another device says', () => {
   it('are taken as known kinds, their words bounded, anything else left out', () => {
@@ -33,6 +40,13 @@ describe('offers another device says', () => {
     // At most sixteen offers, and long words left out.
     expect(readOffers(Array.from({ length: 40 }, () => rendersMd))).toHaveLength(16);
     expect(readOffers([{ ...rendersMd, formats: ['x'.repeat(100), 'pdf'] }])[0]).toMatchObject({ formats: ['pdf'] });
+  });
+
+  it('are kept bounded, whatever their kind, until their kind reads them (1000 M4)', () => {
+    expect(heardOffers([{ work: 'mine bitcoin', much: true }, runsR, null, { work: '' }, 'x', { work: 'big', said: 'x'.repeat(70_000) }])).toEqual([{ work: 'mine bitcoin', much: true }, runsR]);
+    // One nested too deep to be written again is none, not a failure.
+    const deep = JSON.parse(`{"work":"run","engines":${'['.repeat(200_000)}${']'.repeat(200_000)}}`) as unknown;
+    expect(heardOffers([deep, rendersMd])).toEqual([rendersMd]);
   });
 
   it('say what they render and run', () => {
@@ -57,11 +71,11 @@ describe('offers remembered', () => {
       await store.flush();
       const again = new HintsStore({ stateDir: () => dir, log: () => undefined, dht: () => undefined, isServerDevice: () => false, dialThisComputer: () => false });
       await again.read();
-      expect(again.data.offers[KEY]).toEqual({ offers: readOffers([runsR]), at });
-      // What the file says is read as a device's word would be: a key that is none, and odd offers, left out.
-      writeFileSync(join(dir, 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ work: 'nonsense' }, rendersMd], at: 2 } } }));
+      expect(again.data.offers[KEY]).toEqual({ offers: [runsR], at });
+      // What the file says is taken as a device's word would be: a key that is none, and offers that name no kind, left out.
+      writeFileSync(join(dir, 'hints.json'), JSON.stringify({ offers: { 'not a key': { offers: [runsR], at: 1 }, [KEY]: { offers: [{ of: 'nonsense' }, rendersMd], at: 2 } } }));
       await again.read();
-      expect(again.data.offers).toEqual({ [KEY]: { offers: readOffers([rendersMd]), at: 2 } });
+      expect(again.data.offers).toEqual({ [KEY]: { offers: [rendersMd], at: 2 } });
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

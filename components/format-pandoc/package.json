@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "format-pandoc",
     "label": "Pandoc Markdown",
+    "after": "sync-git",
     "host": "./src/component.ts",
     "page": "./src/editor/component.ts",
     "runtimes": ["node", "bare"],

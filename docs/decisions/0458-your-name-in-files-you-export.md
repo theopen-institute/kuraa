@@ -24,7 +24,8 @@ default, with a way to turn it off.
   device rendering for this one (0368). So a renderer need not, and one from elsewhere gets it too. Pandoc writes
   Word's `dc:creator` empty and leaves EPUB's out without a header's `author:`, which would print it, so this was
   needed after pandoc in any case. A file that cannot be read as its format says is kept as it was: the render never
-  fails for it.
+  fails for it. *Since [1000](1000-what-the-review-of-21-december-found.md) M5 by the renderer, given the name for the
+  formats it says it names an author in (`takesAuthor`); a file from one that takes none names no one.*
 - **The name is the one in Settings › You** (0292), sent with each render the page asks for (`author` in
   `POST /api/renders`): Export, Export as, Update when saved, a book compiled, a Word file with its comments, a PDF sent
   to a device. A request without it, from a Kuraa from before, names no one, as before.

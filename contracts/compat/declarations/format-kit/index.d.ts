@@ -1,5 +1,5 @@
-import { F as FormatType } from './shared-index.d.js';
-export { C as CleanedImage, a as CleanedType, D as DocumentHeader, b as DocumentHeaderBlock, c as DocumentHeaderFields, d as DocumentLines, e as DocumentSemantics, f as DocumentTitle, g as DocumentType, h as FileIcon, H as HeaderField, I as IMAGE_DETAILS, i as IMAGE_MIME, j as ImageDetail, k as ImageType, M as MAX_IMAGE_BYTES, l as MergeResult, m as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, n as ShownGlyphPage, o as ShownPage, p as ShownProperties, q as ShownText, r as ShownType, s as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, t as diff3, u as hunksBy, v as matches, w as matchesBy, x as mergeWords, y as relativeTarget, z as sniffImage, A as sourceMapOf, B as wordTokens, E as workspacePath } from './shared-index.d.js';
+import { D as DocumentType, F as FormatType } from './shared-index.d.js';
+export { C as CleanedImage, a as CleanedType, b as DocumentHeader, c as DocumentHeaderBlock, d as DocumentHeaderFields, e as DocumentLines, f as DocumentSemantics, g as DocumentTitle, h as FileIcon, H as HeaderField, I as IMAGE_DETAILS, i as IMAGE_MIME, j as ImageDetail, k as ImageType, M as MAX_IMAGE_BYTES, l as MergeResult, m as MergeSide, N as NodeAttributes, O as ORIGINAL, P as ParsedDocument, R as Reference, S as ShownGlyph, n as ShownGlyphPage, o as ShownPage, p as ShownProperties, q as ShownText, r as ShownType, s as SourceMap, W as WORKSPACE_BIBLIOGRAPHY, t as diff3, u as hunksBy, v as matches, w as matchesBy, x as mergeWords, y as relativeTarget, z as sniffImage, A as sourceMapOf, B as wordTokens, E as workspacePath } from './shared-index.d.js';
 import 'prosemirror-model';
 
 /** The words in plain text. */
@@ -37,6 +37,11 @@ declare function documentIdOf(href: unknown): string | null;
  * they agree on.
  */
 declare function drawingText(text: string): string;
+
+/** The forms a type gives its documents' text in (0428 §4), by name: its `interchange`, or, from before it, `toPandoc`. */
+declare function interchangeOf(type: Pick<DocumentType, 'interchange' | 'toPandoc'> | undefined): {
+    readonly [form: string]: (text: string) => string;
+};
 
 /** The groups Settings › Acknowledgments shows, by what the projects in each do in Kuraa: in its order, most important first. */
 declare const ACKNOWLEDGMENT_GROUPS: readonly ["editing", "together", "documents", "fonts", "platform", "programs"];
@@ -77,7 +82,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.12";
+    readonly 'kuraa.format': "4.13";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -736,5 +741,5 @@ declare function defineFormat<F extends Format>(format: F): F;
 /** Whether something a component gives is a format (defineFormat): a type with an id, and no id of its own (a feature's). */
 declare function isFormat(v: unknown): v is Format;
 
-export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, FormatType, ICON_FIELD, POINTS, SERVED, TRANSLATIONS, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, iconValue, isBlockRenderer, isFormat, serviceToken, untitledName, versionParts };
+export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, DocumentType, FORMAT_API_MINOR, FORMAT_API_VERSION, FormatType, ICON_FIELD, POINTS, SERVED, TRANSLATIONS, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, iconValue, interchangeOf, isBlockRenderer, isFormat, serviceToken, untitledName, versionParts };
 export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, DocumentIcon, EditorUi, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatView, FormatViewContext, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageToAdd, OpenDocumentHeader, PageLayer, PassageMark, PointVersion, ServiceOffer, ServiceToken, Spelling, WorkspaceFiles };

@@ -9,7 +9,7 @@
 import { DeviceDownloads } from './downloads.js';
 import { ToolStores } from './tools.js';
 import { CredentialChanges } from './credential-changes.js';
-import { PastVersionsFacts } from './peers/letGo.js';
+import { PastVersionsFacts } from './peers/index.js';
 
 export class Device {
   /** What components fetch when first needed (downloads.ts, 0625), as each stands on the device: every host's. */

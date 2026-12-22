@@ -10,16 +10,12 @@ import { HttpError } from './base/errors.js';
 import { writeAtomic, isThereFollowing } from './base/files.js';
 import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
-import { copyFromBackup, Unreached, type ServersToCopyFrom } from './peers/join.js';
-import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
+import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
 import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
-import type { PeerNode } from './peers/node.js';
-import type { PeerOptions } from './peers/peers.js';
-import type { PersonKeys } from './peers/person.js';
 import type { YouKeeper } from './youStore.js';
 import { signHex } from './signer.js';
 

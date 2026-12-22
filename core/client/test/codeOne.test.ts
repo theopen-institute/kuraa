@@ -3,8 +3,9 @@
 // features stand) runs and draws nothing, and becomes Running code's as it comes, given the chunks it was told; what
 // draws chunks asked of here goes to Running code as it comes; the open document's session is Running code's for it.
 import { describe, expect, it } from 'vitest';
-import type { CodeChunkDrawer, CodeChunkFound, CodeSession, DocumentRunner, Room } from '@kuraa-writer/page-kit';
+import { definePage, KURAA_CODE, KURAA_CODE_2, type CodeChunkDrawer, type CodeChunkFound, type CodeService, type CodeService2, type CodeSession, type DocumentRunner, type PageContext, type Room } from '@kuraa-writer/page-kit';
 import { codeOne, type CodeRunnerLike } from '../src/codeOne.js';
+import { pageAsServed, unservedOnPage } from '../src/pointsServed.js';
 
 const chunk: CodeChunkFound = { pos: 4, index: 0, engine: 'r', label: null, header: 'r', code: '1 + 1' };
 
@@ -78,6 +79,25 @@ describe('kuraa.code 1, served by asking Running code (1000 M2)', () => {
     service = null;
     one.serviceChanged();
     expect([runner.canRun('r'), runner.drawer(), r.drawers.length]).toEqual([false, null, 0]);
+  });
+
+  it('is served in both majors: a part naming 1 has its runners and drawers still, one naming 2 the open document’s session', () => {
+    const r = runnerService();
+    const one = codeOne({ service: () => r.service, documentPath: () => 'a.Rmd', runsCode: () => true });
+    one.serviceChanged();
+    const newest = { service: () => one.code } as unknown as PageContext;
+    let was: CodeService | undefined;
+    const older = { uses: { 'kuraa.code': '1.1' } };
+    pageAsServed(definePage('acme.older', (ctx) => ((was = ctx.service(KURAA_CODE)), {})), older).page(newest);
+    const draw: CodeChunkDrawer = () => () => undefined;
+    was!.drawChunks(draw);
+    const runner = was!.runner({ path: 'a.Rmd' } as Room)!;
+    expect([runner.canRun('r'), runner.drawer(), was!.session()]).toEqual([true, draw, r.session]);
+    let now: CodeService2 | undefined;
+    pageAsServed(definePage('acme.newer', (ctx) => ((now = ctx.service(KURAA_CODE_2)), {})), { uses: { 'kuraa.code': '2.0' } }).page(newest);
+    expect(now!.session()).toBe(r.session);
+    expect(unservedOnPage({ 'kuraa.code': '1.2' })).toEqual([]);
+    expect(unservedOnPage({ 'kuraa.code': '3.0' })).toEqual([['kuraa.code', '3.0']]);
   });
 
   it('says the open document’s session may be another as it is, and as Running code says so', () => {

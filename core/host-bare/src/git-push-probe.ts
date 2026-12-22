@@ -31,6 +31,9 @@ async function main(): Promise<void> {
   const back = await repo.push('copy', [`${at.orphan}:refs/spaces/s1/heads/main`]);
   repo.close();
   console.log(`PROBE ${JSON.stringify({ both: said(both), back: said(back) })}`);
+  // Left as the host leaves (start-main.ts), not by running out of work: Bare then unloads libgit2's addon itself, and on
+  // Windows ends with an access violation once it has pushed (0xC0000005, seen on CI, its answer already said).
+  process.exit(0);
 }
 
 main().catch((e: Error) => {

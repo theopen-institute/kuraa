@@ -27,7 +27,9 @@ export const POINTS = Object.freeze({
   'kuraa.run.tools': '1.0', // contribution point, partly passed on, by kuraa.tools (list())
   // kuraa.run.renderers 1.1: the contributions to a format's own points, for its documents' renders (0906).
   // kuraa.run.renderers 1.2: a book's comments, each found in its own document's part (SentComment.within, 0999).
-  'kuraa.run.renderers': '1.2', // contribution point
+  // kuraa.run.renderers 1.3: the author a file is to name, given to a renderer that puts it in (`takesAuthor`), as the host
+  // puts none in itself; what a renderer reads, any interchange form a type gives (`reads`) (1000 M5).
+  'kuraa.run.renderers': '1.3', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

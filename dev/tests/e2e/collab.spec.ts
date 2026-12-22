@@ -1,7 +1,7 @@
 // M2: two browser pages type into the same paragraph at once, converge to the
 // same text, and show each other's cursors. Also checks, through the real UI,
 // that the host writes the file (M3) and the history panel shows the commit (M4).
-import { expect, test, type Browser, type Page, type BrowserContext } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, NOTES } from './env.js';
@@ -13,8 +13,8 @@ const contexts: BrowserContext[] = [];
 test.afterEach(async () => {
   for (const c of contexts.splice(0)) await c.close().catch(() => undefined);
 });
-async function ownContext(browser: Browser): Promise<BrowserContext> {
-  const context = await browser.newContext();
+async function ownContext(browser: Browser, options: BrowserContextOptions = {}): Promise<BrowserContext> {
+  const context = await browser.newContext(options);
   contexts.push(context);
   return context;
 }
@@ -196,4 +196,93 @@ test('someone else typing does not scroll the page of whoever has their caret lo
   await expect(alice.getByTestId('editor').locator('p', { hasText: 'Paragraph 2 of' })).toContainText('Bob');
   await alice.waitForTimeout(500);
   expect(Math.abs((await scroller.evaluate((el) => el.scrollTop)) - before)).toBeLessThan(2);
+});
+
+// 1000 C2: the window's lower right, where the others' monograms are, is the formatting bar's and the keyboard's there.
+test.describe("who else is here, at a phone's width", () => {
+  // Off by default (0371): on for these, for the crumbs of a document in a document.
+  const turn = async (on: boolean) => {
+    const res = await fetch(`${E2E.url}/api/features/subdocuments`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ on, by: { name: 'Alice Ng', email: 'alice@example.org', color: '#3366aa' } }),
+    });
+    expect(res.status).toBe(200);
+  };
+  test.beforeAll(() => turn(true));
+  test.afterAll(() => turn(false));
+
+  for (const [how, options] of [
+    ['with a pointer', {}],
+    ['on a touch screen', { hasTouch: true, isMobile: true }],
+  ] as const) {
+    test(`at a phone's width, ${how}, who else has the document open is in the page's top band, before ⋯: one monogram and how many more, pressed, their names; nothing while alone`, async ({ browser }) => {
+      test.skip('isMobile' in options && browser.browserType().name() === 'firefox', 'Firefox has no mobile page');
+      const folder = `here-${Date.now().toString(36)}`;
+      // Two documents deep, so that the crumbs want more room than the band has.
+      for (const [path, title] of [['book/index.md', 'The Book of Tides'], ['book/part/index.md', 'Part One, at Sea'], ['book/part/scene.md', 'Scene']]) {
+        const res = await fetch(`${E2E.url}/api/files`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ path: `${folder}/${path}`, content: `---\ntitle: ${title}\n---\n\nHere.\n` }),
+        });
+        expect(res.status).toBe(201);
+      }
+      const path = `${folder}/book/part/scene.md`;
+      const context = await ownContext(browser, { viewport: { width: 390, height: 844 }, ...options });
+      const alice = await context.newPage();
+      await alice.goto(`/?token=${E2E.token}&name=Alice%20Ng&email=alice%40example.org`);
+      await alice.getByTestId('show-navigation').click();
+      await alice.getByTestId(`file:${path}`).click();
+      await expect(alice.getByTestId('editor')).toContainText('Here.');
+
+      const here = alice.getByTestId('others-here');
+      const crumbs = alice.getByTestId('document-crumbs');
+      const menu = alice.getByTestId('document-menu-button');
+      const list = alice.getByTestId('others-here-list');
+      await expect(menu).toBeVisible();
+      await expect(here).toHaveCount(0);
+      const alone = (await crumbs.boundingBox())!.width;
+
+      // One more: their monogram, no count.
+      const bob = await open(browser, 'Bob Ferreira', 'bob@example.org', path);
+      await expect(here).toHaveText('B');
+      // Two more again: how many more than the one shown.
+      await open(browser, 'Cleo Adeyemi', 'cleo@example.org', path);
+      await open(browser, 'Dai Morgan', 'dai@example.org', path);
+      await expect(here).toHaveText(/^\s*[BCD]\s*\+2\s*$/);
+
+      // Between the crumbs, which give up the room, and ⋯, on their line, within the page.
+      const [c, h, m] = [(await crumbs.boundingBox())!, (await here.boundingBox())!, (await menu.boundingBox())!];
+      expect(c.width).toBeLessThan(alone);
+      expect(c.x + c.width).toBeLessThanOrEqual(h.x);
+      expect(c.height).toBeLessThanOrEqual(48);
+      expect(h.x + h.width).toBeLessThanOrEqual(m.x + 0.5);
+      expect(Math.abs(h.y + h.height / 2 - (m.y + m.height / 2))).toBeLessThanOrEqual(3);
+      if ('isMobile' in options) expect(Math.min(h.width, h.height)).toBeGreaterThanOrEqual(44);
+      await expect(alice.getByTestId('window-others')).toHaveCount(0);
+
+      // Pressed: who is there, all within the window; pressed again, or Escape, gone.
+      await here.click();
+      await expect(list.getByRole('listitem')).toHaveCount(3);
+      for (const name of ['Bob Ferreira', 'Cleo Adeyemi', 'Dai Morgan']) await expect(list).toContainText(name);
+      const l = (await list.boundingBox())!;
+      expect(l.x).toBeGreaterThanOrEqual(0);
+      expect(l.x + l.width).toBeLessThanOrEqual(390);
+      await here.click();
+      await expect(list).toHaveCount(0);
+      await here.click();
+      await expect(list).toBeVisible();
+      // Someone goes while it is open: the list follows.
+      await bob.context().close();
+      await expect(list.getByRole('listitem')).toHaveCount(2);
+      await alice.keyboard.press('Escape');
+      await expect(list).toHaveCount(0);
+
+      // By the window's width alone: wider, they are at its lower right, as on a computer.
+      await alice.setViewportSize({ width: 1100, height: 800 });
+      await expect(here).toHaveCount(0);
+      await expect(alice.getByTestId('window-others')).toBeVisible();
+    });
+  }
 });

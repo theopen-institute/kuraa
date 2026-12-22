@@ -13,9 +13,6 @@ export type { ComponentKind, SettingsPlace } from '@kuraa-writer/page-kit';
 
 export type SettingsSection = SettingsPlace['section'] | 'acknowledgments';
 
-/** A phone's width (0879), below which the Settings window is the whole screen (0345) and its list of sections a screen of its own; as style.css has it. */
-export const PHONE_QUERY = '(max-width: 640px)';
-
 /** The sections the window lists: a place naming `device` opens Host (0485). */
 export const SETTINGS_SECTIONS: Exclude<SettingsSection, 'device'>[] = ['you', 'document', 'workspace', 'host', 'components', 'acknowledgments'];
 

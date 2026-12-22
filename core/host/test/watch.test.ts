@@ -82,4 +82,27 @@ describe.each(ways)('watchTree, $name', ({ folders }) => {
     rmSync(dir, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   });
+
+  // Why outside-files.ts looks again itself at the files it put back.
+  it('tells nothing of a file put back and deleted again before it looks: gone it was, and gone it is', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-watch-'));
+    writeFileSync(join(dir, 'notes.md'), 'one');
+    const seen: string[] = [];
+    watcher = watchTree(dir, (rel) => seen.push(rel), (e) => {
+      throw e;
+    }, { folders });
+    await settle();
+    rmSync(join(dir, 'notes.md'));
+    await until(() => seen.includes('notes.md'));
+    await settle();
+    seen.length = 0;
+    writeFileSync(join(dir, 'notes.md'), 'one');
+    rmSync(join(dir, 'notes.md'));
+    // A change made after it, told: the watcher has gone past it.
+    writeFileSync(join(dir, 'after.md'), 'after');
+    await until(() => seen.includes('after.md'));
+    await settle();
+    expect(seen).not.toContain('notes.md');
+    rmSync(dir, { recursive: true, force: true });
+  });
 });

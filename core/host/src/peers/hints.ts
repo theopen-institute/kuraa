@@ -7,7 +7,7 @@ import { writeAtomic } from '../base/files.js';
 import { join } from 'node:path';
 import type { ControlMessage } from './link.js';
 import { dhtNodeAt } from './dht.js';
-import { readOffers, sameOffers, type OffersHeard } from './offers.js';
+import { heardOffers, sameOffers, type OffersHeard } from './offers.js';
 import { readWakes, type WakeHeard } from './wake.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
@@ -140,7 +140,7 @@ export class HintsStore {
 
   /** What a member's device says it offers (0368): kept, with when, if it changed (and its time, at most once an hour if not). */
   noteOffers(key: string, offers: unknown): void {
-    const now = readOffers(offers);
+    const now = heardOffers(offers);
     const was = this.data.offers[key];
     if (was && sameOffers(was.offers, now) && Date.now() - was.at < 3600_000) return;
     this.data.offers[key] = { offers: now, at: Date.now() };
@@ -187,7 +187,7 @@ function readHeard(v: unknown): Record<string, OffersHeard> {
   if (!v || typeof v !== 'object') return out;
   for (const [key, h] of Object.entries(v as Record<string, unknown>).slice(0, 1024)) {
     const x = h as { offers?: unknown; at?: unknown } | null;
-    if (isHexKey(key) && x && typeof x.at === 'number') out[key] = { offers: readOffers(x.offers), at: x.at };
+    if (isHexKey(key) && x && typeof x.at === 'number') out[key] = { offers: heardOffers(x.offers), at: x.at };
   }
   return out;
 }

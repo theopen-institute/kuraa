@@ -7,6 +7,8 @@
   "kuraa": {
     "id": "references",
     "label": "Library sources",
+    "after": "code",
+    "broker": true,
     "listedWith": "library",
     "description": "Where the Library’s references come from, and which are searched when you type @.",
     "scope": "person",

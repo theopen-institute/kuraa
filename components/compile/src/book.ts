@@ -20,7 +20,7 @@ export interface CompileEntry {
   title?: string | null;
   /**
    * A document a book is made of: its type gives its text as Pandoc's Markdown
-   * (`toPandoc`, 0428 §4; before, `markdown`, 0123), as Pandoc markdown's and R
+   * (`interchange`, 0428 §4; before, `markdown`, 0123), as Pandoc markdown's and R
    * Markdown's do (R Markdown's chunks are not run when compiled, and show as code).
    */
   book?: boolean;

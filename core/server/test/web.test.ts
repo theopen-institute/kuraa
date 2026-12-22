@@ -334,7 +334,7 @@ describe('a server’s web side (0170)', () => {
     expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
     // Opened, it runs her code with the server's engines (0073, step 4b), for her devices: her computer, which runs none,
     // asks it, and has it done there.
-    await until(async () => (await c.host.peers!.runningFor('echo')).some((d) => d.own && d.online), 30_000, 'her server device’s offer to run echo heard');
+    await until(async () => (await c.host.work.runningFor('echo')).some((d) => d.own && d.online), 30_000, 'her server device’s offer to run echo heard');
     expect((await api(c, '/api/files', { path: 'counts.Rmd', content: '# Counts\n\n```{echo count}\ncrabs\n```\n' })).status).toBe(201);
     const ran = await api(c, '/api/runs', { path: 'counts.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: { name: 'Cy', color: '#336699' } });
     expect(ran.status, ran.status === 202 ? '' : await ran.clone().text()).toBe(202);

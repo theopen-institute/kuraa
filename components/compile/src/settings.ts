@@ -26,6 +26,7 @@
 // What is left out is named as the folder's order names it: by name, in its
 // own folder. A document left out is left out of every compile that would
 // have it: whether it is in a book is the document's own.
+import { interchangeOf } from '@kuraa-writer/feature-kit/workspace';
 import { isMap, isScalar, parseDocument, stringify, type Scalar } from 'yaml';
 
 export const COMPILE_FILE = '.kuraa-compile.yml';
@@ -61,8 +62,8 @@ export function styleName(id: string, text: string): string {
 }
 export const isCoverImage = (path: string): boolean => /\.(png|jpe?g|gif|svg|webp)$/i.test(path);
 
-/** Whether a file is a document a book is made of (as the host's compile has them): its type gives Pandoc's Markdown (0428 §4: `toPandoc`). */
-export const isBookDocument = (type: { toPandoc?(text: string): string } | undefined): boolean => !!type?.toPandoc;
+/** Whether a file is a document a book is made of (as the host's compile has them): its type gives Pandoc's Markdown (0428 §4: its `interchange`). */
+export const isBookDocument = (type: Parameters<typeof interchangeOf>[0]): boolean => !!interchangeOf(type).pandoc;
 
 export interface FolderCompile {
   /** The folder ('' the top level), without a trailing `/`. */

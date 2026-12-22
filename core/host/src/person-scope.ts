@@ -5,11 +5,7 @@
 // are given one, on a workspace's host or on the hub with none open (PersonHere), never a host made up for them.
 import type { PortOptions } from './host-ports.js';
 import type { HostFeatures } from './features.js';
-import type { KeysKnown, PersonKeys } from './peers/person.js';
-import type { MemberRecord } from './peers/records.js';
-import type { KeyEvent } from './peers/kel.js';
-import type { KeyNaming } from './peers/keyRecords.js';
-import type { BoxPair } from './peers/spaceKeys.js';
+import type { BoxPair, KeyEvent, KeyNaming, KeysKnown, MemberRecord, PersonKeys } from './peers/index.js';
 import { Pairings } from './pairings.js';
 
 /** Your settings' workspace, as a line or a device of yours hands it on (0205), with the key it is sealed with (0206). */

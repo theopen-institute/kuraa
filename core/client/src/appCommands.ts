@@ -1,12 +1,13 @@
 // What can be done now, by name (0192: Go to file's, after `>`, App.vue's): the core's own commands, the open
 // document's format's (1000 M3), then every component's.
-import type { Ref } from 'vue';
+import { computed, type Ref } from 'vue';
 import type { OpenDocument, PaletteCommand } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatMenuCommand } from '@kuraa-writer/prosemirror-kit';
-import { APP_KEYS, TAB_KEYS, type AppKeyName } from './keys.js';
+import { APP_KEYS, keyMatches, specOnlyTypes, TAB_KEYS, type AppKeyName } from './keys.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
+import { CORE_BY_LIST } from './shortcuts.js';
 import type { SettingsSection } from './settingsSections.js';
 import { S } from './strings.js';
 
@@ -79,7 +80,7 @@ export interface AppCommandsContext {
 }
 
 export function useAppCommands(ctx: AppCommandsContext) {
-  const { layout, path } = useShellState();
+  const { layout, path, keys: pageKeys } = useShellState();
   const { showSource } = ctx;
   /**
    * The core's own commands that can be done now (a new document, a workspace added, Back and Forward, a pane beside,
@@ -184,5 +185,25 @@ export function useAppCommands(ctx: AppCommandsContext) {
   function commandList(): PaletteCommand[] {
     return [...coreCommands(), ...ctx.featureCommands()];
   }
-  return { coreCommands, commandList };
+  /** The core's own commands that can be done now, made as what they follow changes. */
+  const core = computed(() => coreCommands());
+  /**
+   * Those done by their keys where Go to file's list has them (0526), that apply now and have keys: made as the commands
+   * change, not at each key pressed (0831 R5).
+   */
+  const keyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
+  const typed = computed(() => keyed.value.some((c) => specOnlyTypes(c.keys!)));
+  pageKeys.register('core', {
+    // Whether or not each can be done now.
+    keys: () => CORE_BY_LIST.map((id) => ({ keys: id === 'core:source' ? APP_KEYS.source : ctx.coreKeys(id), by: `the app (${id.slice('core:'.length)})` })),
+    typed: () => typed.value,
+    hear: (e) => {
+      const c = keyed.value.find((x) => keyMatches(e, x.keys!));
+      if (!c) return false;
+      c.run();
+      e.preventDefault();
+      return true;
+    },
+  });
+  return { core, coreCommands, commandList };
 }

@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "sections",
     "label": "Sections",
+    "after": "sets",
     "description": "Group folders under headings in the file tree.",
     "onByDefault": true,
     "scope": "workspace",

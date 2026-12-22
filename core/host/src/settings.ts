@@ -21,9 +21,8 @@ import { JsonStore } from './json-store.js';
 import { writeAtomic, isThereFollowing } from './base/files.js';
 import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
-import { DEVICE_NAME_MAX } from './peers/config.js';
+import { DEVICE_NAME_MAX, isHexKey } from './peers/index.js';
 import { OPTION_LIST_MOST, OPTION_NAME, type OptionValue } from './manifest-schema.js';
-import { isHexKey } from './peers/shapes.js';
 
 export { DATA_MARKER };
 

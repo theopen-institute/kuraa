@@ -551,7 +551,7 @@ export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/a
  * path in the workspace from a document's link and back (`workspacePath`, `relativeTarget`: @since 4.0, 0426 step 6).
  */
 export {
-  bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, matches, matchesBy,
+  bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, interchangeOf, matches, matchesBy,
   mergeWords, ORIGINAL, relativeTarget, WORKSPACE_BIBLIOGRAPHY, workspacePath,
 } from '@kuraa-writer/kernel';
 export { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel/images';

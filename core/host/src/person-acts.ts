@@ -6,14 +6,15 @@ import { HttpError } from './base/errors.js';
 import type { PersonHere } from './person-scope.js';
 import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';
+import { loadHolder, loadPerson } from './peers/index.js';
 
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.
 /** person.ts and holder.ts, their acts on keys bound to the host’s person (PersonKeys, 0479): never a default, which would be the first person's. */
 export const personKeys = async (host: Pick<PersonHere, 'keys'>) => {
-  const m = await import('./peers/person.js');
-  const holder = await import('./peers/holder.js');
+  const m = await loadPerson();
+  const holder = await loadHolder();
   return { ...m, ...holder, ...host.keys };
 };
 /** What your identity's routes are behind (0831 R4): `person`, the host's person managed here (managePerson). */

@@ -5,7 +5,7 @@
 // of its own, the old one let go of.
 import { describe, expect, it } from 'vitest';
 import { fakePageContext, fakeRooms, fakeRunning } from '@kuraa-writer/component-fakes';
-import type { RunInfo, RunRecord } from '@kuraa-writer/page-kit';
+import type { CodeService, RunInfo, RunRecord } from '@kuraa-writer/page-kit';
 import { codeRunners } from '../src/runners.js';
 
 const R = { id: 'r', label: 'R', handles: ['r'], packages: true };
@@ -22,6 +22,9 @@ function setup(info: RunInfo = ON, runs: { [path: string]: RunRecord[] } = {}) {
   const rooms = fakeRooms();
   const ctx = fakePageContext({ services: { 'kuraa.running': running }, rooms });
   const made = codeRunners(ctx);
+  // `kuraa.code` 1, served by asking this service (page-kit's own copies of its types): what it gives fits 1's still.
+  const one: Pick<CodeService, 'runner' | 'drawChunks' | 'onSession'> = made.service;
+  void one;
   return { running, rooms, ctx, made, service: made.service };
 }
 

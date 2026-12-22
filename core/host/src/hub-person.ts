@@ -8,22 +8,12 @@ import { WORDS_SHOWN_HERE } from './pairing-routes.js';
 import { recoveringHere } from './person-acts.js';
 import { recoverIdentity } from './recovery.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { isPairCode } from './peers/words.js';
-import { backupsOfLine, keysTogether, LINE_RETIRED, readRecoveryLine, recoveryKeyOf, type KeysKnown, type Person, type PersonKeys } from './peers/person.js';
-import { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MetAt } from './peers/meeting.js';
-import { decodeLink } from './peers/invite.js';
-import type { BackupKeys } from './peers/backupKey.js';
+import { askMeetingAt, askMeetingPoint, type BackupKeys, backupsOfLine, decodeLink, eventHash, isPairCode, type KeyEvent, type KeyNaming, type KeysKnown, keysTogether, LINE_RETIRED, meetKeyAt, type MemberRecord, type MetAt, nameXwing, type OpaqueRunner, type PeerOptions, type Person, type PersonKeys, readRecoveryLine, recoveryKeyOf, type Revoked, revokedFile, revokedKeys, together, type XwingStatement, xwingWordHolds } from './peers/index.js';
 import type { FoundYours } from './hub-yours.js';
-import { nameXwing, xwingWordHolds, type XwingStatement } from './peers/xwingNamed.js';
 import { recoveryChoice, type RecoveryChoice } from './recoveryChoice.js';
-import { revokedFile, revokedKeys } from './peers/revoked.js';
-import { eventHash } from './peers/kel.js';
-import type { KeyNaming } from './peers/keyRecords.js';
 import type { Host } from './host.js';
 import type { HubOptions, Left } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
-import type { PeerOptions } from './peers/peers.js';
-import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
@@ -32,7 +22,6 @@ import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
 import type { RecoveryChoiceFrom } from './recoveryChoice.js';
-import type { KeyEvent } from './peers/kel.js';
 
 /**
  * What a recovery reads of the workspaces, with the log kept for someone signing in again heard too (0761): their
@@ -414,7 +403,7 @@ export class HubPerson {
    * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
    */
   private lostSaid = new Set<string>();
-  private async lostKey(r: import('./peers/records.js').MemberRecord): Promise<void> {
+  private async lostKey(r: MemberRecord): Promise<void> {
     if (this.lostSaid.has(r.subject)) return;
     this.lostSaid.add(r.subject);
     await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.p.log(`a device lost: ${e.message}`))));
@@ -430,7 +419,7 @@ export class HubPerson {
    * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
    * and their credentials forgotten. Who they were; none where no identity is kept here.
    */
-  async letKeysGo(given?: import('./peers/revoked.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
+  async letKeysGo(given?: Revoked): Promise<NonNullable<Left['away']> | undefined> {
     const p = await this.p.keys.readPerson();
     const revoked = given ?? (await this.p.keys.ownRevocation());
     if (!p || !revoked) return undefined;

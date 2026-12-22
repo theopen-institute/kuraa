@@ -18,7 +18,7 @@ export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PR
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
 export { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from './shared.js';
 export type { ChunkOutput, ChunkRef, DocumentRuns, MadeFrom, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep } from './shared.js';
-export { runsCode } from './semantics.js';
+export { formRead, interchangeOf, runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';
 import type { CleanedImage } from './images.js';
@@ -175,10 +175,17 @@ export interface DocumentType {
    */
   lines?: DocumentLines;
   /**
-   * A document's text as Pandoc's Markdown, with its YAML header, as Pandoc reads it (`-f markdown`): the interchange
-   * form (0428 §4, in place of `markdown`), which compiles, renders and publishes it. For Pandoc's Markdown, the text
-   * itself. Must not throw. Without it, a file of this type is not joined into a book, rendered by Pandoc or published.
-   *
+   * A document's text in forms other programs read (0428 §4), each by its name, which a renderer says it reads
+   * (`Renderer.reads`): `pandoc`, Pandoc's Markdown with its YAML header, as Pandoc reads it (`-f markdown`), which a
+   * book is joined in, rendered from and published by (for Pandoc's Markdown, the text itself). Each must not throw.
+   * Without any, a file of this type is rendered and published only by a renderer of its own extension; without
+   * `pandoc`, not joined into a book.
+   * @since kuraa.format 4.13
+   */
+  interchange?: { readonly [form: string]: (text: string) => string };
+  /**
+   * @deprecated Since kuraa.format 4.13: `interchange`'s `pandoc`, as which it is read (`interchangeOf`) until the next
+   * major.
    */
   toPandoc?(text: string): string;
   schema: Schema;

@@ -11,7 +11,7 @@
 // Some fields are read by readers of their own, which take what they can of them and leave the rest, and are only
 // typed loosely here, so that a hello is never dropped for them: branches (link.ts, readHeads, readData), what a device
 // offers (offers.ts), where it is woken (wake.ts), the records it sends or shows (records.ts, each a signed record
-// checked as it is taken), a run or a render asked for (work.ts), a server device's ask (yoursAsk.ts), a view of a session
+// checked as it is taken), work asked for (work.ts, read by its kind), a server device's ask (yoursAsk.ts), a view of a session
 // (leadership.ts).
 import * as z from 'zod';
 import { commit, hexKey, signature } from './shapes.js';
@@ -117,7 +117,8 @@ const kinds = {
   also: z.looseObject({ type: z.literal('also'), entries: z.array(z.looseObject({ t: z.string(), k: hexKey })) }),
   present: z.looseObject({ type: z.literal('present'), keys: z.array(hexKey) }),
   health: z.looseObject({ type: z.literal('health'), freeBytes: z.number().nonnegative().optional(), lastFetch: z.number().nonnegative().optional(), lowOnSpace: z.boolean().optional(), web: z.string().optional(), logs: z.record(z.string(), z.number().int().nonnegative()).optional(), chains: z.record(z.string(), z.string()).optional() }),
-  work: z.looseObject({ type: z.literal('work'), id, run: z.unknown() }),
+  // What is asked, under its kind's name, is that kind's to read (work.ts).
+  work: z.looseObject({ type: z.literal('work'), id }),
   worked: z.looseObject({ type: z.literal('worked'), id, ok: z.boolean(), why: z.string().optional(), record: z.record(z.string(), z.unknown()).optional() }),
   'work-stop': z.looseObject({ type: z.literal('work-stop'), path: z.string().min(1) }),
   yours: z.looseObject({ type: z.literal('yours'), id: z.string().max(40), ask: z.unknown() }),

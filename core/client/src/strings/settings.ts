@@ -507,6 +507,8 @@ export const settingsStrings = {
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device doesn’t have.`,
     /** What the shell refused of a feature (0417 §2): keys others have, a surface it cannot place. */
     refused: (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.:]$/.test(text) ? '' : '.'}`,
+    /** Its page part could not start (1000 K2): what it threw, in a line. */
+    couldNotStart: (why: string) => `Could not start${why ? `: ${why}${/[.!?]$/.test(why) ? '' : '.'}` : '.'}`,
     addsTo: (labels: string[]) => `Adds to ${list(labels)}.`,
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
     passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
@@ -766,7 +768,8 @@ export const settingsStrings = {
     runsOn: (where: string[]) => `Runs on ${where.join(' and ')}.`,
     flag: 'Named when the host started.',
     notInUse: (why: string) => `Not in use: ${why}`,
-    removed: 'Removed. Still in use until Kuraa restarts.',
+    removeLater: 'Takes effect when Kuraa next starts.',
+    removed: 'Removed. Takes effect when Kuraa next starts.',
     restart: 'Restart Kuraa',
     restarting: 'Restarting…',
     added: (label: string) => `${label} added. The page reloads to use it.`,

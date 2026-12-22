@@ -28,6 +28,7 @@ import AccessBar from './AccessBar.vue';
 import LinkBar from './LinkBar.vue';
 import NoDocumentSurface from './NoDocumentSurface.vue';
 import TabStrip from './TabStrip.vue';
+import OthersHere from './OthersHere.vue';
 import OpenElsewhere from './OpenElsewhere.vue';
 
 type Mount = (el: HTMLElement) => () => void;
@@ -82,6 +83,8 @@ export interface PaneGroupApp {
   readonly drops: PaneDrops;
   /** One pane seen at a time (0343: too narrow for two side by side). */
   readonly narrow: boolean;
+  /** Who else has the open document open, where the active pane's top band says it (1000 C2: a phone's width); else none. */
+  readonly othersHere: readonly { name: string; color: string }[];
   fh: Pick<FeatureHost, 'menuItems' | 'closePanel'>;
   paneStyle: (group: string) => Record<string, string | undefined>;
   activateGroup: (group: string) => void;
@@ -334,6 +337,8 @@ onBeforeUnmount(() => gripDown?.());
             <button type="button" class="document-crumb" :data-testid="`document-crumb:${c.path}`" :title="c.name" @click="app.followCrumb(c)">{{ c.name }}</button>
           </template>
         </nav>
+        <!-- Who else has it open, before its ⋯, at a phone's width (1000 C2). -->
+        <OthersHere v-if="v.active && docMenuHere && app.othersHere.length" :others="app.othersHere" />
         <!-- The document's ⋯ menu: what to do with it (DocumentMenu); in the window's row while that has the tabs (0564);
              the monogram of whose window it is in its place where several are signed in (0568). -->
         <button

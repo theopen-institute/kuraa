@@ -10,9 +10,9 @@ import { hashing } from './base/crypto.js';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { unnameable, writeAtomic } from './base/files.js';
-import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
+import { WORKSPACE_BIBLIOGRAPHY, formRead, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
-import { hashedPath, type Publication } from './peers/policy.js';
+import { hashedPath, type Publication } from './peers/index.js';
 import { readOutput } from './renders.js';
 
 /** What a publication is made from (0792 R1: its port). */
@@ -103,10 +103,9 @@ async function renderOnce(host: PublishedHost, pub: Publication, path: string, t
   if (!input) return null;
   await mkdir(dirname(input), { recursive: true });
   await mkdir(scratch, { recursive: true });
-  // As Pandoc's Markdown, to a renderer that reads it (0428 §4), where its type writes it otherwise.
-  const type = host.typeFor(path);
+  // In a form the renderer reads (0428 §4), where its type writes it otherwise.
   const source = text.toString('utf8');
-  const converted = renderer.reads?.includes('pandoc') && type?.toPandoc ? type.toPandoc(source) : source;
+  const converted = formRead(host.typeFor(path), renderer.reads)?.(source) ?? source;
   // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its own folder, read once
   await writeFile(input, converted === source ? text : converted);
   const read = snapshotReader(host, pub);

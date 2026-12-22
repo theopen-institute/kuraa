@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "format-epub",
     "label": "EPUB",
+    "after": "format-image",
     "host": "./src/component.ts",
     "page": "./src/view/component.ts",
     "runtimes": [

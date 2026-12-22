@@ -7,6 +7,8 @@
   "kuraa": {
     "id": "read-aloud",
     "label": "Read aloud",
+    "after": "theme-editor",
+    "broker": true,
     "description": "Reads a document aloud, marking each word (⌥⌘R).",
     "onByDefault": true,
     "scope": "person",

@@ -14,6 +14,7 @@ import * as z from 'zod';
 import { commit, parsed } from './shapes.js';
 import { CHANNEL_NAME } from './data.js';
 import { checkMessage } from './messages.js';
+import { LinkLife } from './linkState.js';
 
 /** What a channel's stream does, as its methods do it (ChannelStream). */
 interface ChannelParts {
@@ -470,7 +471,7 @@ export type ControlMessage =
       /**
        * What it offers to do (0368, offers.ts): the kinds of work it can do, and for whom. Only to a device it is paired
        * with; said again when it changes. None: it offers nothing (an older release). Sent as offers.ts's `Offer`s;
-       * taken as it reads them (readOffers), each it knows of.
+       * kept as it bounds them (heardOffers), and read by the kinds of work known here (readOffers).
        */
       offers?: unknown[];
       /**
@@ -555,13 +556,14 @@ export type ControlMessage =
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
   | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0849): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number>; /** Where the workspace chose sealed refs (0868, step 4): each device's chain of its history it holds, by the device's key. */ chains?: Record<string, string> }
   /**
-   * Asking a device that offers it to do some work for this one (0368, work.ts): a chunk run. Named, never code to run
-   * as such: the device doing it runs the code only where its own copy of the document holds it.
+   * Asking a device that offers it to do some work for this one (0368, work.ts): what is asked under its kind's name
+   * (`run`: a chunk run, run-work.ts). Named, never code to run as such: the device doing it runs the code only where
+   * its own copy of the document holds it.
    */
-  | { type: 'work'; id: string; run: unknown }
-  /** The answer (0368): taken (the run as it was queued there) or not, and why. */
+  | { type: 'work'; id: string; [kind: string]: unknown }
+  /** The answer (0368): taken (the record of it there: the run as it was queued) or not, and why. */
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
-  /** Stop what runs for a document that this device asked for (0368). */
+  /** Stop what is done for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
   /** A server device asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
   | { type: 'yours'; id: string; ask: unknown }
@@ -626,7 +628,7 @@ export interface LinkOptions {
   key?: string;
 }
 
-export class PeerLink {
+export class PeerLink extends LinkLife {
   readonly key: string;
   private readonly mux: Protomux;
   private readonly control: Channel;
@@ -637,8 +639,8 @@ export class PeerLink {
   private dataChannel: Channel | null = null;
   private sendDataFrame: Message<RoomFrame> | null = null;
   /** Resolved once the other end is let in (or the link closed): its rooms and data channels wait for it (pair). */
-  private letIn!: () => void;
-  private readonly whenLetIn = new Promise<void>((resolve) => (this.letIn = resolve));
+  private openTheirs!: () => void;
+  private readonly whenLetIn = new Promise<void>((resolve) => (this.openTheirs = resolve));
   /** Resolved once the other end has let this one in (letInThere), or the link closed. */
   private theyLetIn!: () => void;
   private readonly whenLetInThere = new Promise<void>((resolve) => (this.theyLetIn = resolve));
@@ -651,17 +653,15 @@ export class PeerLink {
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
   private workHandler: ((ask: Record<string, unknown>, stream: Duplex) => void) | null = null;
-  closed = false;
-  private accepted_ = false;
-  /** Set once the other end's hello has been accepted: its rooms and data channels are opened then (0615). */
-  get accepted(): boolean {
-    return this.accepted_;
+
+  /** Let in, its hello accepted (LinkLife): its rooms and data channels are opened then (0615). */
+  override letIn(): boolean {
+    const was = this.state.at === 'in';
+    const now = super.letIn();
+    if (now && !was) this.openChannels();
+    return now;
   }
 
-  set accepted(v: boolean) {
-    if (v && !this.accepted_ && !this.closed) this.openChannels();
-    this.accepted_ = v;
-  }
   /** The name it goes by here: its remote's name. */
   remote: string | null = null;
   hello: Extract<ControlMessage, { type: 'hello' }> | null = null;
@@ -756,6 +756,7 @@ export class PeerLink {
   private held = false;
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
+    super();
     this.key = o.key ?? conn.remotePublicKey.toString('hex');
     const most = o.beforeLetIn ?? BEFORE_LET_IN;
     this.beforeLetIn = typeof most === 'function' ? most : () => most;
@@ -823,7 +824,7 @@ export class PeerLink {
       });
       this.dataChannel.open();
     }
-    this.letIn();
+    this.openTheirs();
   }
 
   /**
@@ -832,7 +833,7 @@ export class PeerLink {
    */
   private taking(bytes: number): void {
     this.coming = bytes;
-    if (this.accepted_ || this.belongs || this.closed) return;
+    if (this.accepted || this.belongs || this.closed) return;
     this.before += bytes;
     const most = this.beforeLetIn();
     if (this.before <= most) return;
@@ -1016,6 +1017,15 @@ export class PeerLink {
         this.held = false;
         if (!this.closed) this.conn.resume();
       });
+  }
+
+  /**
+   * Something done in the link's turn, as a message is (queue), waited for: done once it is, or the link is closed and it
+   * was not. What goes wrong in it is `failed`'s.
+   */
+  turn(fn: () => Promise<void>, failed: (e: Error) => void): Promise<void> {
+    this.queue(fn, failed);
+    return this.inbox;
   }
 
   onMessage(fn: (m: ControlMessage, bytes: number) => void): () => void {
@@ -1243,12 +1253,11 @@ export class PeerLink {
   }
 
   close(): void {
-    if (this.closed) return;
+    if (!this.ended()) return;
     this.budget.backlog -= this.backlog;
     this.budget.waiting -= this.waitingBytes;
     this.budget.links.delete(this);
-    this.closed = true;
-    this.letIn();
+    this.openTheirs();
     this.theyLetIn();
     this.conn.destroy();
     this.onClose();

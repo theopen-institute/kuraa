@@ -8,7 +8,7 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
 import type { DocumentVersion, OpenDocument, SurfaceNarrow, WindowClosing } from '@kuraa-writer/page-kit';
 import type { ActiveFeature } from './features.js';
-import { ONE_PANE_QUERY } from './navColumn.js';
+import { ONE_PANE_QUERY } from './widths.js';
 import { sheetSwipe } from './sheetSwipe.js';
 import { dialogsOpen } from './focus.js';
 import { narrowQuery, type PanelFrame, type SurfacePanel } from './surfaces.js';

@@ -44,7 +44,7 @@ import crypto from 'hypercore-crypto';
 import { randomBytes } from './base/crypto.js';
 import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
 import { boxKeys, openSealedTo, sealToKey, xwingKeys } from './boxKey.js';
-import { xwingWord } from './peers/xwingNamed.js';
+import { xwingWord } from './peers/index.js';
 import { ensureSealKey, forgetAnew, keepAnew, keepSealKey, keyId, readAnew, readSealKey, sealKeys } from './settingsRing.js';
 import type { AnewEntry, BoxSaid, KeysChange, SealedFor, StoredKeys } from './you.js';
 import { signHex, type SigningKey } from './signer.js';

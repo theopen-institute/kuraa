@@ -57,8 +57,6 @@ export interface HellosContext {
   offers(): Offer[];
   /** Where this device can be woken (0400, wake.ts), where it can. */
   wake(): WakeAddress | null;
-  /** Whether this device said bye on a link (node.ts, turnedAway). */
-  turnedAway(link: PeerLink): boolean;
 }
 
 export class Hellos {
@@ -215,7 +213,7 @@ export class Hellos {
    * (a device joining shows its link instead). The other, not knowing this one, waits for it (heard).
    */
   async prove(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
-    if (link.proved || !link.belongs || h.digest !== '' || this.ctx.joining() || link.closed || this.ctx.turnedAway(link)) return;
+    if (link.proved || !link.belongs || h.digest !== '' || this.ctx.joining() || link.closed || link.state.at === 'turned-away') return;
     link.proved = true;
     link.send(await this.helloFor(link, null, true));
   }

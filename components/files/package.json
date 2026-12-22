@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "files",
     "label": "File tree",
+    "after": "sidebar",
     "description": "The workspace’s folders and files.",
     "onByDefault": true,
     "scope": "person",

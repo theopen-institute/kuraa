@@ -161,9 +161,9 @@ export class GitProgram {
     const r = await this.git.run([...confined, ...(await this.reaching(env, o.login)), ...args], {
       allowFail: true,
       env,
-      ...(o.onProgress
-        ? { idleMs: o.idleMs, onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } }
-        : { timeoutMs: o.timeoutMs, idleMs: o.idleMs }),
+      timeoutMs: o.timeoutMs,
+      idleMs: o.idleMs,
+      ...(o.onProgress ? { onStderr: (chunk: string) => { const last = chunk.split(/[\r\n]/).map((l) => l.trim()).filter(Boolean).at(-1); if (last) o.onProgress!(last); } } : {}),
     });
     return { ok: r.code === 0, out: r.stdout, said: (r.stderr || r.stdout).trim() };
   }

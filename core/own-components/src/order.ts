@@ -1,25 +1,36 @@
-// The order Kuraa's own components are given in (0841): the one thing about them their manifests do not say. Which
-// there are, and what each is, comes from the manifests; this says only where each stands. The host lists components
-// in the order it is given their manifests, and what they contribute follows that order: Settings' sections, the
-// menus, the inspector's sections, the editor's plugins (whose keymaps come first), a slot's first provider. A
-// component not named here stands after those that are, in its folder's order.
-export const ORDER: readonly string[] = [
-  // The features, as the lists had them.
-  'editor', 'sidebar', 'files', 'composition', 'import', 'import-notion', 'import-obsidian', 'compile', 'preview', 'search',
-  'quickopen', 'outline', 'find', 'history', 'publish', 'menu-bar', 'popup-menus', 'haptics', 'notifications', 'system-search',
-  'words', 'details', 'inspector', 'corkboard', 'graph', 'sets', 'sections', 'shapes', 'subdocuments', 'templates', 'onetext',
-  'annotations', 'comments', 'coding', 'khaani', 'code', 'references', 'library', 'links', 'devices', 'sites', 'theme-editor',
-  'read-aloud', 'cover', 'sync-git',
-  // The formats.
-  'format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-epub', 'format-office',
-  // The providers: what runs code, references, voices, block renderers, kinds of device, kinds of site.
-  'engine-r', 'env-podman', 'render-pandoc', 'tool-tinytex', 'references-zotero', 'references-file', 'voice-kokoro',
-  'voice-cloud', 'blocks-dagitty', 'blocks-mermaid', 'device-remarkable', 'site-ghost',
-];
+// The order Kuraa's own components are given in (0841), made from their manifests (1000 M5): each says which it comes
+// after (`after`), and no list is kept. The host lists components in the order it is given their manifests, and what
+// they contribute follows that order: Settings' sections, the menus, the inspector's sections, the editor's plugins
+// (whose keymaps come first), a slot's first provider.
+import { manifests } from '../made/manifests.js';
+import type { OwnManifest } from './manifest.js';
+
+/**
+ * These components' ids in their order: each right after the one it names, with what comes after it in turn; several
+ * naming the same one in the order given (their folders'). One that names none, nor is named, stands after those that
+ * do. That each names one there is, and none itself through others, is checked as the lists are made
+ * (dev/scripts/own-components.mjs).
+ */
+export function orderOf(list: readonly Pick<OwnManifest, 'id' | 'after'>[]): string[] {
+  const out: string[] = [];
+  const following = (id: string) => list.filter((m) => m.after === id);
+  const put = (id: string) => {
+    if (out.includes(id)) return;
+    out.push(id);
+    for (const m of following(id)) put(m.id);
+  };
+  const first = list.filter((m) => m.after === undefined);
+  for (const m of first) if (following(m.id).length) put(m.id);
+  for (const m of [...first, ...list]) put(m.id);
+  return out;
+}
+
+/** Kuraa's own components' order. */
+export const ORDER: readonly string[] = orderOf(manifests.map((m) => m.manifest));
 
 const place = new Map(ORDER.map((id, i) => [id, i]));
 
-/** A list of Kuraa's own components in their order: those named first, as named; the rest after, as they came. */
+/** A list of Kuraa's own components in their order; any other after them, as they came. */
 export function placed<T>(list: readonly T[], idOf: (item: T) => string): T[] {
   const at = (item: T) => place.get(idOf(item)) ?? ORDER.length;
   return list.map((item, i) => ({ item, i })).sort((a, b) => at(a.item) - at(b.item) || a.i - b.i).map(({ item }) => item);

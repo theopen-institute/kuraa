@@ -10,10 +10,7 @@ import { shallowRef, watch } from 'vue';
 import { isDeviceSlot, slotChoicesOf, type SlotChoices } from '@kuraa-writer/feature-kit';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { useShellState } from './shellState.js';
-import { exceptionsOf, type PersonExceptions } from './features.js';
 
-const PERSON_KEY = 'kuraa:features-person';
-const PERSON_IN_KEY = 'kuraa:features-person-in';
 const PERSON_HERE_KEY = 'kuraa:features-person-here';
 const DEVICE_KEY = 'kuraa:features-device';
 const SLOTS_KEY = 'kuraa:slots-device';
@@ -32,26 +29,6 @@ function loadSwitches(key: string): Record<string, boolean> {
   }
 }
 
-/** The features for you switched on or off, as this browser keeps them (yours, where the hub keeps your settings, applied over it). */
-export const loadPersonFeatures = (): Record<string, boolean> => loadSwitches(PERSON_KEY);
-export function savePersonFeatures(switches: Record<string, boolean>): void {
-  browserStorage().local.set(PERSON_KEY, JSON.stringify(switches));
-}
-
-/**
- * A person's features set otherwise for a workspace (0657), as this browser keeps them: yours, as the default is, kept
- * with your settings where the hub keeps them.
- */
-export const loadPersonExceptions = (): PersonExceptions => {
-  try {
-    return exceptionsOf(JSON.parse(browserStorage().local.get(PERSON_IN_KEY) ?? '{}'));
-  } catch {
-    return {};
-  }
-};
-export function savePersonExceptions(all: PersonExceptions): void {
-  browserStorage().local.set(PERSON_IN_KEY, JSON.stringify(all));
-}
 /**
  * A person's features set otherwise on this device (0657): this device's alone, never sent with your settings. Kept by
  * its hub where the page is its owner's (1000 R7: `DeviceFeatures.here`), so that what runs for you there keeps to them;

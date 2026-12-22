@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "library",
     "label": "Library",
+    "after": "references",
     "description": "Browse your reference libraries, cite from them, and quote PDFs.",
     "onByDefault": true,
     "scope": "person",

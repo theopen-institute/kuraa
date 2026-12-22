@@ -11,7 +11,6 @@ import { body, checked, given, opaque, personOf } from './input.js';
 import { HttpError } from './base/errors.js';
 import { absent } from './base/files.js';
 import { bookName, Comments, FORMAT_ID, type RenderFormat } from './renders.js';
-import { authorName } from './render-author.js';
 import { STANDARD_FORMATS } from '@kuraa-writer/run-kit';
 import { MAX_DRAWING } from '@kuraa-writer/drawing-check';
 import type { Json } from '@kuraa-writer/feature-kit';
@@ -69,7 +68,7 @@ export const renderRoutes: Route[] = [
   served(RENDERS.render, { body: { max: RENDER_BODY } }, async (c) => {
     const b = await c.body(RenderIn);
     const path = await pathOf(c, b.path);
-    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, authorName(b.author) || undefined);
+    const { state } = await c.host.renders.render(path, formatOf(b.format), personOf(b.by), compileOf(path, b.compile), b.comments, undefined, b.author);
     return withStatus(state.state === 'failed' ? 422 : 202, state);
   }),
 

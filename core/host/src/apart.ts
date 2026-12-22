@@ -26,7 +26,7 @@ const folderOwn = (path: string) => (path.split('/').pop() ?? '').startsWith('.'
  * The tree of the workspace's history (`theirs`) with a copy's own work (`own`, a history none of whose commits it
  * shares) carried onto it. Depends on the two commits alone, so it is the same wherever it is made.
  */
-export async function carriedTree(git: Repository, own: string, theirs: string, tmpDir: string): Promise<Carried> {
+export async function carriedTree(git: Repository, own: string, theirs: string): Promise<Carried> {
   const [mine, workspace] = await Promise.all([git.list(own, { recursive: true }), git.list(theirs, { recursive: true })]);
   const there = new Map(workspace.filter((e) => e.type === 'blob').map((e) => [e.path, e] as const));
   // Every folder the workspace has, by the files in it: a file of the copy's at such a path goes beside it.
@@ -56,7 +56,7 @@ export async function carriedTree(git: Repository, own: string, theirs: string, 
   }
   const base = await git.treeAt(theirs);
   if (!base) throw new Error(`git has no ${theirs}`);
-  const tree = await git.writeTree(base, edits, tmpDir);
+  const tree = await git.writeTree(base, edits);
   return { tree, carried, beside };
 }
 

@@ -55,7 +55,7 @@ const write = (r: { dir: string }, path: string, text: string) => {
   mkdirSync(dirname(join(r.dir, path)), { recursive: true });
   writeFileSync(join(r.dir, path), text);
 };
-const commit = (r: { dir: string; git: Repository }, paths: string[], key: { publicKey: Buffer; secretKey: Buffer }) => commitSigned(r.git, paths, 'Change', key, join(r.dir, '.git', 'tmp'));
+const commit = (r: { dir: string; git: Repository }, paths: string[], key: { publicKey: Buffer; secretKey: Buffer }) => commitSigned(r.git, paths, 'Change', key);
 
 describe('a person’s own files', () => {
   it('are theirs alone to change, wherever they read them, whatever the rules', () => {

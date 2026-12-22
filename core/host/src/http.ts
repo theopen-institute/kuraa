@@ -6,38 +6,36 @@
 // a context.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { constants } from 'node:fs';
-import { lstat, mkdir, readFile } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { STATE_KEY, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
-import type { TreeEntry } from './file-list.js';
-import type { WorkRun } from './peers/work.js';
-import type { Peers } from './peers/peers.js';
+import { fileTree, type TreeEntry } from './file-list.js';
+import { hexKey, loadInvite, type Peers } from './peers/index.js';
+import type { DeviceWork } from './device-work.js';
+import { enginesOf, type WorkRun } from './run-work.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './run-environment.js';
-import { isoTime, type Commit } from './repository.js';
+import { documentHistory } from './history.js';
 import { z } from 'zod';
-import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
-import { MERGE_AUTHOR } from './merging.js';
-import { VERSION_OF_TRAILER, partsSaid } from './messages.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { personChanged, settingsKeyAnew } from './person-acts.js';
 import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
-import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CommitInfo, type CompanionFile, type ComponentsInfo, type CoreRoute, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { pageStartLine } from './startTimeline.js';
 import { personRoutes } from './person-routes.js';
-import { hasGitProgram } from './repositoryLibgit.js';
-import { exists, writeAtomic } from './base/files.js';
+import { gitBackend } from './git-http.js';
+import { exists } from './base/files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
@@ -58,7 +56,7 @@ import { COMPONENT_FILE, DOWNLOAD_FILE, notFound, openPathOf, pageFile, prefligh
 import type { Downloads } from './downloads.js';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
-import { ORDER_FILE, followOrders, ordersAfterRestore, readOrders, writeOrders } from './order.js';
+import { ORDER_FILE, followOrders, ordersAfterRestore, writeOrders } from './order.js';
 import { HELD_ID } from './deleted-files.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { rereadNamed, workspaceHealth } from './health.js';
@@ -75,6 +73,7 @@ export interface HostServed {
   ensureName(): Promise<void>;
   rename(raw: unknown, by?: PresenceUser): Promise<string>;
   fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
+  readonly work: Pick<DeviceWork, 'runningFor' | 'stopElsewhere'>;
   whoRuns(languages: string[]): Promise<string | null>;
   runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }>;
   runsOf(path: string): Promise<RunRecord[]>;
@@ -108,10 +107,10 @@ type Route<H = ServedHost> = RouteOf<H, HostGate>;
 async function runInfo(host: ServedHost): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
   const run = await host.runner.describe();
   // The devices that would run code for this one (0368): chunks they run get controls here too, sent to them.
-  const runsFor = (await host.peers?.runningFor().catch(() => []) ?? []).map((d) => ({
+  const runsFor = (await host.work.runningFor().catch(() => [])).map((d) => ({
     device: d.name,
     online: d.online,
-    engines: d.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])),
+    engines: enginesOf(d.offers),
   }));
   const withThem = runsFor.length ? { ...run, runsFor } : run;
   if (run.enabled && run.environment?.available) return withThem;
@@ -332,7 +331,7 @@ const runRoutes: Route[] = [
     const path = host.relPath(b.path);
     if (op === 'interrupt') {
       if (host.runner.enabled) host.runner.interrupt(path);
-      host.peers?.stopElsewhere(path);
+      host.work.stopElsewhere(path);
     } else if (op === 'restart') await host.runner.restart(path);
     else await host.clearRuns(path, b.chunk);
     return { ok: true };
@@ -340,39 +339,7 @@ const runRoutes: Route[] = [
 ];
 
 const fileRoutes: Route[] = [
-  served(FILES.tree, async ({ host }) => {
-    const branch = (await host.branchName()) ?? 'HEAD';
-    // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
-    // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
-    // in a space, as who may read those is the workspace's policy's to say, not yet read. The page asks again once
-    // the workspace has opened (its change feed's first word), and has them then, marked.
-    const early = host.syncNotYet;
-    const paths = (await host.listFiles()).filter((p) => !early || host.spaces.spaceOf(p) === null);
-    // Documents are shown by their title: null if one has none, absent for files that are not documents.
-    const files = await host.treeEntries(paths, branch);
-    // Companions (0082) and a document's own files (0109) say which document they are kept beside, when it is there:
-    // the list shows them with it, not on their own; when it is not (deleted, or moved where it could not be followed),
-    // the list shows them on their own, saying whose they were (0800).
-    const listed = new Set(paths);
-    for (const f of files) {
-      const doc = host.belongsTo(f.path);
-      if (doc && listed.has(doc)) f.of = doc;
-      else if (doc) f.besideGone = doc;
-    }
-    // Who reads, and who may change, each file (where not everyone may), and folders with permissions of their own, in words (0066, 0069).
-    const marks = host.peers ? await host.peers.marks(paths) : { files: new Map<string, object>(), folders: [] };
-    for (const f of files) {
-      const m = marks.files.get(f.path);
-      if (m) Object.assign(f, m);
-    }
-    // The owner holds every space (0110) but their list shows only what its audience gives them (0687): the rest are
-    // marked, kept from the list but known (a tab opened on one from Settings › Workspace stays).
-    const left = host.peers ? await host.peers.notListed(paths) : new Set<string>();
-    for (const f of files) if (left.has(f.path)) f.unlisted = true;
-    // Folders in the order people arranged them (0093), by folder ('' for the top).
-    const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
-    return { files, folders: marks.folders, orders };
-  }),
+  served(FILES.tree, async ({ host }) => fileTree(host)),
 
   // A document's header fields set (0096: a corkboard's synopsis, an outline's
   // status), open or not; committed, credited to whoever asked.
@@ -583,52 +550,7 @@ export function appended(text: string | null, added: string): string {
 }
 
 const historyRoutes: Route[] = [
-  served(HISTORY.commits, async ({ host, query }) => {
-    const path = host.relPath(query(PathIn).path);
-    // --follow crosses renames, so each entry also gives the path the file had in that commit
-    // (from --name-only, which git prints after the formatted header).
-    // A space's file, from its space's history (0066).
-    const ref = host.refFor(path);
-    // The file of this name alone (0136): `a*.md` is not every file beginning with a.
-    const MAX = 200;
-    const log = await host.git.fileLog(ref, path, { max: MAX });
-    const info = (c: Commit, at: string): CommitInfo => {
-      const { subject, body } = subjectAndBody(c.message);
-      const coAuthors = [...body.matchAll(/^Co-authored-by:\s*(.+?)\s*<([^>]*)>\s*$/gim)].map((m) => ({ name: m[1]!, email: m[2]! }));
-      // Saves the host made on its own, merges it made, or commits made otherwise (named versions, outside).
-      const kind = c.author.email === MERGE_AUTHOR.email ? 'merge' : /^Kuraa-Kind:\s*autosave\s*$/im.test(body) ? 'autosave' : 'commit';
-      return { hash: c.oid, author: c.author.name, email: c.author.email, date: isoTime(c.author), subject, coAuthors, path: at, kind, ...(kind === 'autosave' ? { parts: partsSaid(subject) } : {}) };
-    };
-    const commits = log.map((c) => info(c, c.path));
-    // Named versions made after the autosave took every edit (0922): empty commits, which the file's log leaves out,
-    // found by the document they name (under each name it has had), each above the commit it was made on, else by date.
-    const names = new Set([path, ...log.map((c) => c.path)]);
-    const listed = new Set(commits.map((c) => c.hash));
-    const oldest = log.length >= MAX ? commits[commits.length - 1]!.date : null;
-    const trailer = new RegExp(`^${VERSION_OF_TRAILER}: (.*)$`, 'm');
-    for (const c of (await host.git.log({ from: [ref], grep: `^${VERSION_OF_TRAILER}: ` })).reverse()) {
-      const of = trailer.exec(c.message)?.[1]?.trim();
-      const date = isoTime(c.author);
-      if (listed.has(c.oid) || !of || !names.has(of) || (oldest && date < oldest)) continue;
-      const parent = commits.findIndex((x) => x.hash === c.parents[0]);
-      const at = parent >= 0 ? parent : commits.findIndex((x) => x.date <= date);
-      commits.splice(at < 0 ? commits.length : at, 0, info(c, of));
-      listed.add(c.oid);
-    }
-    // Changes not kept (0072): made by someone who may not change the file; in its history, to read and take up.
-    const refused = await host.notKept(path);
-    if (refused.length) {
-      for (const { commit } of refused) {
-        const c = await host.git.commit(commit);
-        if (!c) continue;
-        const [author, email, date, { subject }] = [c.author.name, c.author.email, isoTime(c.author), subjectAndBody(c.message)];
-        // Put in by date, the history's own order otherwise as git gives it.
-        const at = commits.findIndex((c) => c.date <= date);
-        commits.splice(at < 0 ? commits.length : at, 0, { hash: commit, author, email, date, subject, coAuthors: [], path, kind: 'not-kept' });
-      }
-    }
-    return { commits };
-  }),
+  served(HISTORY.commits, async ({ host, query }) => ({ commits: await documentHistory(host, host.relPath(query(PathIn).path)) })),
 
   served(HISTORY.textAt, async ({ host, res, query, params }) => {
     const path = host.relPath(query(PathIn).path);
@@ -699,9 +621,11 @@ const peerRoutes: Route[] = [
     const canInvite = !!host.options.invites;
     if (!host.peers) return { enabled: false as const, canInvite };
     const status = await host.peers.status();
+    // Each offer as its kind read it (0368: run-work.ts, render-work.ts), which the peer layer does not know by name.
+    const devices = status.devices.map((d) => ({ ...d, offers: d.offers as DeviceOffer[] }));
     // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
     const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
-    return { enabled: true as const, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] };
+    return { enabled: true as const, canInvite, ...status, devices, writesHeld: [...status.writesHeld, ...settings] };
   }),
 
   served(PEERS.links, { gate: 'invites' }, async ({ host }) => {
@@ -730,7 +654,7 @@ const peerRoutes: Route[] = [
     // keeping it, where one does (the request's grant).
     const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}), ...(b.owner ? { owner: true } : {}) }, req.headers));
     // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
-    const throughServer = !!(await import('./peers/invite.js')).decodeLink(link).hints?.tcp.length;
+    const throughServer = !!(await loadInvite()).decodeLink(link).hints?.tcp.length;
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
   }),
 
@@ -1179,159 +1103,4 @@ export function createRequestHandler(host: ServedHost) {
     // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
     return dispatch(HOST_ROUTES, { host, req, res, url, q: url.searchParams }, { log, check: hostGate, none: `No route: ${req.method} ${path}`, slow: true });
   }
-}
-
-/**
- * Refuses a push whose new commits add a symbolic link anywhere (as a file, or
- * a file made one): the host never follows links (0037), and a pushed one would
- * otherwise be checked out into the working tree. Links already in the history
- * do not stop a push.
- */
-const PRE_RECEIVE = `#!/bin/sh
-# Written by kuraa, for pushes to its host only (git http-backend, core.hooksPath).
-while read old new ref; do
-  case "$new" in *[!0]*) ;; *) continue ;; esac
-  if git log --raw -m --root --no-renames --format= "$new" --not --all | grep -q '^:[0-7]* 120000 '; then
-    echo "kuraa: $ref adds a symbolic link, which this workspace does not take." >&2
-    exit 1
-  fi
-done
-exit 0
-`;
-
-/**
- * The folder of hooks pushes run (in .git/kuraa, kuraa's own): written each
- * time, so it is always there and this version, and moved into place, so a push
- * at the same moment never runs half of it.
- */
-async function pushHooks(host: ServedHost): Promise<string> {
-  const dir = join(await host.git.gitDir(), 'kuraa', 'hooks');
-  await mkdir(dir, { recursive: true });
-  await writeAtomic(join(dir, 'pre-receive'), PRE_RECEIVE, { mode: 0o755 });
-  return dir;
-}
-
-/** How long a git request may go with nothing passing either way, and how long at all (a first clone of a large workspace over a slow line). */
-const GIT_HTTP_QUIET_MS = 5 * 60_000;
-const GIT_HTTP_MOST_MS = 2 * 60 * 60_000;
-
-/** The repository over git's smart HTTP protocol, through `git http-backend`. */
-async function gitBackend(host: ServedHost, req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  // Served by the git program alone (0248, 0285): a host with libgit2 alone (a phone, a computer with no git program, or
-  // its owner's setting) serves no git to git, and says so (git shows the status: 501).
-  if (!hasGitProgram(host.git)) throw new HttpError(501, 'This host serves no git to git: it has no git program (Kuraa 0285). Clone the workspace from a computer that has one.');
-  // A server of a sealed workspace holds none of its history in the clear (0757): nothing of it to serve.
-  const node = host.peers?.node;
-  if (node?.withholdsBranches(node.myKey)) throw new HttpError(403, 'This server carries the workspace sealed, and holds none of its history in the clear (Kuraa 0757). Clone it from a member’s computer.');
-  const pathInfo = '/.git' + url.pathname.replace(/^\/git/, '');
-  if (url.pathname.endsWith('/git-receive-pack') || url.searchParams.get('service') === 'git-receive-pack') {
-    // A push updates the working tree, which must be clean: commit open rooms first.
-    await host.serial((turn) => host.commitAll(turn));
-  }
-  // Pushes run kuraa's hooks, not the repository's: a push may not add a link (0037).
-  const child = host.git.serveHttp({
-    GIT_PROJECT_ROOT: host.dir,
-    GIT_HTTP_EXPORT_ALL: '1',
-    PATH_INFO: pathInfo,
-    QUERY_STRING: url.search.slice(1),
-    REQUEST_METHOD: req.method ?? 'GET',
-    CONTENT_TYPE: req.headers['content-type'] ?? '',
-    CONTENT_LENGTH: req.headers['content-length'] ?? '',
-    HTTP_CONTENT_ENCODING: String(req.headers['content-encoding'] ?? ''),
-    REMOTE_USER: 'kuraa',
-    REMOTE_ADDR: req.socket.remoteAddress ?? '',
-    GIT_HTTP_MAX_REQUEST_BUFFER: '100M',
-  }, { hooks: await pushHooks(host) });
-  // Stopped (git, and what it started) when whoever asked has gone, when nothing has passed either way
-  // for a while, or after a long time whatever it is doing (0136): a clone left in the middle had its
-  // backend waiting for good to write to nobody, and this request never done.
-  let over = false;
-  const stop = () => {
-    if (!over) child.stop();
-  };
-  const limit = setTimeout(stop, GIT_HTTP_MOST_MS);
-  let quiet: NodeJS.Timeout | undefined;
-  const stillGoing = () => {
-    clearTimeout(quiet);
-    quiet = setTimeout(stop, GIT_HTTP_QUIET_MS);
-  };
-  stillGoing();
-  res.on('close', stop);
-  req.on('aborted', stop);
-  req.on('error', stop);
-  req.on('data', stillGoing);
-  res.on('drain', stillGoing);
-  // A backend that answers and leaves before it has read all it was sent (a path it does not serve) closes
-  // its input under what is still being written to it: its answer is the answer, not an error nobody catches.
-  child.stdin.on('error', () => req.unpipe(child.stdin));
-  req.pipe(child.stdin);
-  let headerDone = false;
-  let buf = Buffer.alloc(0);
-  child.stdout.on('data', (chunk: Buffer) => {
-    stillGoing();
-    if (headerDone) {
-      // Wait for the client when it reads slower than git writes (a large clone).
-      if (!res.write(chunk)) {
-        child.stdout.pause();
-        res.once('drain', () => child.stdout.resume());
-      }
-      return;
-    }
-    buf = Buffer.concat([buf, chunk]);
-    const idx = buf.indexOf('\r\n\r\n');
-    const idx2 = buf.indexOf('\n\n');
-    const end = idx >= 0 ? idx : idx2;
-    if (end < 0) return;
-    const sepLen = idx >= 0 ? 4 : 2;
-    const headers = buf.subarray(0, end).toString('utf8').split(/\r?\n/);
-    let status = 200;
-    for (const line of headers) {
-      const c = line.indexOf(':');
-      if (c < 0) continue;
-      const name = line.slice(0, c).trim();
-      const value = line.slice(c + 1).trim();
-      if (name.toLowerCase() === 'status') status = Number.parseInt(value, 10) || 200;
-      else res.setHeader(name, value);
-    }
-    res.writeHead(status);
-    headerDone = true;
-    res.write(buf.subarray(end + sepLen));
-  });
-  let stderr = '';
-  child.stderr.on('data', (c: Buffer) => (stderr += c.toString()));
-  await new Promise<void>((resolveDone) => {
-    const done = (why: string) => {
-      if (over) return;
-      over = true;
-      clearTimeout(limit);
-      clearTimeout(quiet);
-      if (res.destroyed) return resolveDone();
-      // What git said logged, not sent (1000 K7): it names the host's paths.
-      if (!headerDone) {
-        host.log(`git http-backend failed (${why}): ${stderr}`);
-        send(res, 500, { error: 'git http-backend failed: the host’s log says what.' });
-      }
-      else res.end();
-      resolveDone();
-    };
-    // Not started at all (no git to run): said, as any failure of it.
-    child.on('error', (e) => done(e.message));
-    child.on('close', (code, signal) => done(String(signal ?? code)));
-  });
-  if (url.pathname.endsWith('/git-receive-pack')) {
-    // The working tree moved: bring open rooms up to date.
-    await host.serial((turn) => host.checkAll(turn));
-    // Every page reads the list again (0204): a host that does not watch its files heard of it nowhere else.
-    host.filesChanged(null);
-    // And the branch: the other devices and the online copies hear of what was pushed now, not at the next save (0136).
-    host.refsChanged();
-  }
-}
-
-/** A commit message's subject (its first paragraph, on one line, as git's %s) and the rest (as %b). */
-function subjectAndBody(message: string): { subject: string; body: string } {
-  const text = message.replace(/^\n+/, '');
-  const at = text.search(/\n\s*\n/);
-  const head = at < 0 ? text : text.slice(0, at);
-  return { subject: head.trim().replace(/\s*\n\s*/g, ' '), body: at < 0 ? '' : text.slice(at).replace(/^\s*\n/, '') };
 }

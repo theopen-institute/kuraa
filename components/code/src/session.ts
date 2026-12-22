@@ -2,7 +2,8 @@
 // (runner.ts) behind the contract's CodeSession; and what draws chunks' run controls and outputs (0322): this
 // component's own (chunks.ts) first, then any other's given through `code.runner` (or `kuraa.code` 1's `drawChunks`).
 // The core's until 1000 M2.
-import type { CodeChunkView, CodeSession } from '@kuraa-writer/page-kit';
+import type { CodeSession } from '@kuraa-writer/page-kit';
+import type { CodeChunkView } from './contract.js';
 import type { ChunkRunner } from './runner.js';
 
 type ChunkDrawer = (chunk: CodeChunkView) => () => void;

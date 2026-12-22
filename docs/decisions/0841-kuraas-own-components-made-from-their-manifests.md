@@ -98,7 +98,8 @@ Bare, which are those three. Its hand-added line goes.
    components there are, and what each is, still comes from the manifests alone, and one it does not name stands after
    those it does, in its folder's order. A test holds that it names only components there are. Every made group is in
    the lists' old order but one: the phone, which listed Cloud voices before Kokoro, lists them as Node's programs always
-   have, Kokoro first.
+   have, Kokoro first. *Since [1000](1000-what-the-review-of-21-december-found.md) M5 the order comes from the manifests
+   too: each says which it comes right after (`after`).*
 
 ## Not decided
 

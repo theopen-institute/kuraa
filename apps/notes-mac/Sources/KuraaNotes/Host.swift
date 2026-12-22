@@ -8,6 +8,7 @@
 // these notes by; or another workspace joined by one, the notes here carried into it (`join`).
 import BareKit
 import Foundation
+import Network
 #if os(iOS)
 import BackgroundTasks
 import UIKit
@@ -139,6 +140,7 @@ final class NotesHost: ObservableObject {
       self.worklet = worklet
       self.ipc = ipc
       said = invite == nil ? "Starting sync…" : "Joining…"
+      watchDevice()
       Task { await listen(ipc) }
       Task {
         let code = await worklet.wait()
@@ -196,6 +198,65 @@ final class NotesHost: ObservableObject {
   func doneAsking() {
     if case .words = asking { return }
     asking = nil
+  }
+
+  /** What the system says of the device, listened to from the first start for as long as the app runs (`watchDevice`). */
+  private var network: NWPathMonitor?
+  /** The interface and gateways the network's path last went through, while online. */
+  private var through: String?
+  #if os(macOS)
+  private var pressure: DispatchSourceMemoryPressure?
+  #else
+  private var memoryWarning: NSObjectProtocol?
+  #endif
+
+  /**
+   * The host told, as Kuraa's own apps tell theirs, when the device is short of memory (0401), which has it let go of
+   * what it can make again, and when the network changed under it while online (0985), which has it look its devices up
+   * again: a JSON line each, `{"memory":"low"|"critical"}` and `{"network":"changed"}`.
+   */
+  private func watchDevice() {
+    guard network == nil else { return }
+    let monitor = NWPathMonitor()
+    network = monitor
+    monitor.pathUpdateHandler = { [weak self] p in
+      // The interface it prefers, not each one there is: a hotspot or a VPN appearing beside it is no change of network
+      // (as apps/ios's DeviceWatch has it).
+      guard p.status == .satisfied else { return }
+      let now = (p.availableInterfaces.first.map { "\($0.type):\($0.name)" } ?? "") + "|" + p.gateways.map { "\($0)" }.joined(separator: ",")
+      Task { @MainActor in self?.networkNow(now) }
+    }
+    monitor.start(queue: DispatchQueue(label: "org.kuraa.notes.network"))
+    #if os(macOS)
+    let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+    source.setEventHandler { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self, let said = self.pressure?.data else { return }
+        self.tell(["memory": said.contains(.critical) ? "critical" : "low"])
+      }
+    }
+    pressure = source
+    source.resume()
+    #else
+    // iOS says it once, as it is about to end apps that keep too much.
+    memoryWarning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.tell(["memory": "critical"]) }
+    }
+    #endif
+  }
+
+  /** What the network goes through now: the host told where that is not what it was. */
+  private func networkNow(_ now: String) {
+    if let through, through != now { tell(["network": "changed"]) }
+    through = now
+  }
+
+  /** A line for the host while it runs; one it was not there for is not kept: it starts on what is so then. */
+  private func tell(_ said: [String: String]) {
+    guard let ipc, var line = try? JSONSerialization.data(withJSONObject: said) else { return }
+    line.append(10)
+    print("notes: \(said.map { "\($0) \($1)" }.joined()): the host told")
+    _ = send(line, to: ipc)
   }
 
   /** Saved and stopped (the app quitting). */

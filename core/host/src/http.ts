@@ -13,7 +13,9 @@ import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
 import { fileTree, type TreeEntry } from './file-list.js';
-import { hexKey, loadInvite, type Peers, type WorkRun } from './peers/index.js';
+import { hexKey, loadInvite, type Peers } from './peers/index.js';
+import type { DeviceWork } from './device-work.js';
+import { enginesOf, type WorkRun } from './run-work.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './run-environment.js';
@@ -27,7 +29,7 @@ import { personChanged, settingsKeyAnew } from './person-acts.js';
 import { hostGate, sharedPeers, type HostGate } from './host-gates.js';
 import { pairingRoutes } from './pairing-routes.js';
 import { bodyLimit, dispatch, MAX_BODY, PART_BODY, readChecked, requestUrl, sameToken, send, send204, sendError, sendFeatureFile, SENT, servedBy, tokenOf, withStatus, type CoreAnswer, type Route as RouteOf, type Served } from './http-core.js';
-import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CompanionFile, type ComponentsInfo, type CoreRoute, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
+import { ACCESS, BACKUPS, FEATURE_ID_PATTERN, FEATURES, FILES, HISTORY, LANGUAGES, PEERS, RUNS, STYLES, THEMES, WORKSPACE, type CompanionFile, type ComponentsInfo, type CoreRoute, type DeviceOffer, type RoomInfo, type Synced } from '@kuraa-writer/core-routes';
 import type { Backups } from '@kuraa-writer/page-kit';
 import { StaticFiles } from './static-files.js';
 import { pageStartLine } from './startTimeline.js';
@@ -71,6 +73,7 @@ export interface HostServed {
   ensureName(): Promise<void>;
   rename(raw: unknown, by?: PresenceUser): Promise<string>;
   fork(o?: { reclaims?: boolean; offer?: boolean }): Promise<void>;
+  readonly work: Pick<DeviceWork, 'runningFor' | 'stopElsewhere'>;
   whoRuns(languages: string[]): Promise<string | null>;
   runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }>;
   runsOf(path: string): Promise<RunRecord[]>;
@@ -104,10 +107,10 @@ type Route<H = ServedHost> = RouteOf<H, HostGate>;
 async function runInfo(host: ServedHost): Promise<RunDescription & { elsewhere?: string; runsFor?: RunsFor[] }> {
   const run = await host.runner.describe();
   // The devices that would run code for this one (0368): chunks they run get controls here too, sent to them.
-  const runsFor = (await host.peers?.runningFor().catch(() => []) ?? []).map((d) => ({
+  const runsFor = (await host.work.runningFor().catch(() => [])).map((d) => ({
     device: d.name,
     online: d.online,
-    engines: d.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])),
+    engines: enginesOf(d.offers),
   }));
   const withThem = runsFor.length ? { ...run, runsFor } : run;
   if (run.enabled && run.environment?.available) return withThem;
@@ -328,7 +331,7 @@ const runRoutes: Route[] = [
     const path = host.relPath(b.path);
     if (op === 'interrupt') {
       if (host.runner.enabled) host.runner.interrupt(path);
-      host.peers?.stopElsewhere(path);
+      host.work.stopElsewhere(path);
     } else if (op === 'restart') await host.runner.restart(path);
     else await host.clearRuns(path, b.chunk);
     return { ok: true };
@@ -618,9 +621,11 @@ const peerRoutes: Route[] = [
     const canInvite = !!host.options.invites;
     if (!host.peers) return { enabled: false as const, canInvite };
     const status = await host.peers.status();
+    // Each offer as its kind read it (0368: run-work.ts, render-work.ts), which the peer layer does not know by name.
+    const devices = status.devices.map((d) => ({ ...d, offers: d.offers as DeviceOffer[] }));
     // Your settings' own held back too (0745): they are this computer's, said in each workspace's settings.
     const settings = (host.options.settingsHeld?.() ?? []).map((h) => ({ ...h, settings: true as const }));
-    return { enabled: true as const, canInvite, ...status, writesHeld: [...status.writesHeld, ...settings] };
+    return { enabled: true as const, canInvite, ...status, devices, writesHeld: [...status.writesHeld, ...settings] };
   }),
 
   served(PEERS.links, { gate: 'invites' }, async ({ host }) => {

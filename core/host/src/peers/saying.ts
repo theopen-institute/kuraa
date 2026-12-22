@@ -3,7 +3,7 @@
 // phones this one may wake. Part of a workspace's node (node.ts), which it reaches through SayingContext.
 import type { ControlMessage, PeerLink } from './link.js';
 import type { Hints } from './hints.js';
-import { readOffers, sameOffers, type Offer } from './offers.js';
+import { heardOffers, sameOffers, type Offer } from './offers.js';
 import { readWake, Wakes, type WakeAddress } from './wake.js';
 
 /** What saying it reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
@@ -69,7 +69,7 @@ export class Saying {
    */
   offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
     const link = this.ctx.links().get(key);
-    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: readOffers(link.hello.offers), at: Date.now(), live: true };
+    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: heardOffers(link.hello.offers), at: Date.now(), live: true };
     const heard = this.ctx.hints().offers[key];
     return heard ? { ...heard, live: false } : null;
   }
@@ -78,7 +78,7 @@ export class Saying {
   letIn(link: PeerLink): void {
     void link.said.then(() => {
       const sent = this.offersSent.get(link);
-      if (!link.closed && sent !== undefined && !sameOffers(readOffers(sent), this.offered)) return this.sendHello(link);
+      if (!link.closed && sent !== undefined && !sameOffers(heardOffers(sent), this.offered)) return this.sendHello(link);
     }).catch((e: Error) => this.ctx.logUnlessClosing(e));
   }
 }

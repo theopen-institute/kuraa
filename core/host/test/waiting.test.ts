@@ -5,8 +5,8 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/run-kit';
-import { WAIT_MS, WaitingRuns } from '../src/peers/waiting.js';
-import type { WorkRun } from '../src/peers/work.js';
+import { WAIT_MS, WaitingRuns } from '../src/waiting-runs.js';
+import type { WorkRun } from '../src/run-work.js';
 
 const dirs: string[] = [];
 afterEach(() => {

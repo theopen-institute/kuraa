@@ -461,14 +461,6 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /** No sessions to tell: nothing is open here but in the app. */
   broadcastPath(): void {}
-
-  runFor(): Promise<{ ok: false; why: string }> {
-    return Promise.resolve({ ok: false, why: 'This device runs nothing.' });
-  }
-
-  renderFor(): Promise<{ refused: string }> {
-    return Promise.resolve({ refused: 'This device renders nothing.' });
-  }
 }
 
 /**

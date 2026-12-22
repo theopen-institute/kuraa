@@ -6,7 +6,7 @@ import { HttpError } from './base/errors.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
-import { deviceFor, loadInvite, loadJoin, loadPeers, loadRooms, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost } from './peers/index.js';
+import { deviceFor, loadInvite, loadJoin, loadPeers, loadRooms, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost, type WorkGiven } from './peers/index.js';
 
 /** What the host gives of its own beside its ports. */
 export interface SyncingPort {
@@ -14,6 +14,8 @@ export interface SyncingPort {
   roomsHost(): RoomsHost;
   /** The components' shelves, joined to the device data while syncing runs. */
   shelves(): DeviceShelves;
+  /** The work done for the other devices and asked of them (0368: device-work.ts). */
+  work(): WorkGiven;
 }
 
 export class Syncing {
@@ -51,6 +53,7 @@ export class Syncing {
           this.port.shelves().attach(data);
           return data;
         },
+        work: this.port.work(),
       });
       // Its devices and people as they change, said on the change feed (0622).
       peers.onStatus = () => this.host.changes?.told('peers');

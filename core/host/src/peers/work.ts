@@ -1,70 +1,41 @@
-// Work sent to a device that can do it (0368): asking a device of the workspace that offers it to run a chunk for this
-// one, and answering such asking. Over the control channel, on links let in: `work` (asked), `worked` (taken, with the
-// run as it was queued there, or not, and why), `work-stop` (stop a document's runs asked for).
+// Work sent to a device that can do it (0368): asking a device of the workspace that offers it to do some work for this
+// one, and answering such asking. The kinds of work are the host's (WorkKind; 1000 M4: Kuraa's runs and renders are
+// run-work.ts and render-work.ts): this module says who may ask, about which document, and how much at once, hands what
+// is asked to its kind, and names none. Over the control channel, on links let in: `work` (asked: what is asked, under its
+// kind's name), `worked` (taken, with the record of it there, or not, and why), `work-stop` (stop what was asked for a
+// document).
 //
-// What is asked is named, never code to run as such: the device doing it runs the code only where its own copy of the
-// document holds it, after the workspace's rules have judged that copy (host.ts, runFor). Whether this device works for
-// the asking one at all (its operator's choice, `runFor`), whether that device's person may read the document, and how
-// many runs one device may have waiting here, are this module's to say; the run itself is the host's runner's, shared
-// as any run there is (its progress to the devices with the document open, its outputs on this device's shelf: 0062,
-// 0319), so the asking device shows it as another device's run.
+// What is asked is named, never code to run as such: the device doing it runs only what its own copy of the document
+// holds, after the workspace's rules have judged that copy (its kind's to see to). Whether this device works for the
+// asking one at all (its operator's choice, `forWhom`), whether that device's person may read the document, and how much
+// one device may have waiting here, are this module's to say; the work itself is its kind's.
 //
-// A render (0368's step 4) is asked over a stream of its own (link.ts, `kuraa/work/1`), as what it makes may be far
-// larger than a message: the request, then the doer's answer as lines of JSON (its progress; refused, and why; or done,
-// with what it said and the file's size), then the file's bytes.
+// Work that makes a file (0368's step 4) is asked over a stream of its own (link.ts, `kuraa/work/1`), as what it makes
+// may be far larger than a message: the request, with its `kind`, then the doer's answer as lines of JSON (its progress;
+// refused, and why; or done, with what it said and the file's size), then the file's bytes.
 import type { Duplex } from 'node:stream';
 import { randomBytes } from '../base/crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
-import type { OfferedFor } from './offers.js';
-import { isHexKey } from './shapes.js';
+import type { Offer, OfferedFor, OfferReader } from './offers.js';
 
-/** A render asked of another device (0368, step 4): a document, as the asker has it committed, to a format. */
-export interface RenderAsk {
-  path: string;
-  format: string;
-  /** The document's content as the asker committed it, by its SHA-256: rendered only once the doer's is that. */
-  hash: string;
-  /** Its comments, for a format that takes them (0216). */
-  comments?: unknown[];
-}
-
-/** What a render asked of another device came to: refused (another may be asked), or done, well or not. */
-export type RenderAnswer =
+/** What work asked over a stream came to: refused (another device may be asked), or done, well or not, with what it said and the file it made. */
+export type WorkMade =
   | { refused: string }
   | { ok: boolean; message: string; log: string; output: Buffer | null };
 
-/** The largest render taken from another device: as large as one kept here. */
+/** The largest file taken from another device: as large as a render kept here. */
 const MOST_OUTPUT = 256 * 1024 * 1024;
-/** The longest line of a doer's answer: a render's log (200,000 characters) and what it said, as JSON. */
+/** The longest line of a doer's answer: its log (200,000 characters) and what it said, as JSON. */
 const MOST_LINE = 4 * 1024 * 1024;
-/** The most comments sent with a render. */
-const MOST_COMMENTS = 5000;
 
-/** A render asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
-export function readRenderAsk(v: Record<string, unknown>): RenderAsk | null {
-  if (v.kind !== 'render') return null;
-  if (typeof v.path !== 'string' || !v.path || v.path.length > MOST_PATH || v.path.endsWith('/')) return null;
-  if (typeof v.format !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/.test(v.format)) return null;
-  if (!isHexKey(v.hash)) return null;
-  if (v.comments !== undefined && (!Array.isArray(v.comments) || v.comments.length > MOST_COMMENTS)) return null;
-  return { path: v.path, format: v.format, hash: v.hash, ...(Array.isArray(v.comments) && v.comments.length ? { comments: v.comments } : {}) };
-}
-
-/** A chunk run asked of another device (0368). */
-export interface WorkRun {
+/** Work asked of another device, of any kind: about a document. */
+export interface WorkAsk {
   path: string;
-  /** The chunk's language, as its header says (`r`). */
-  language: string;
-  /** The code: the chunk's, or a line or selection of it (`chunk.partial`). Run only where the doer's copy holds it. */
-  code: string;
-  chunk: { label: string | null; index: number; codeHash: string; partial?: boolean; key?: string; from?: string };
-  /** The asking person's colour, to show beside the run. */
-  color?: string;
-  /** The id the asker shows it under (a run that waited there): taken where it is a run id and new here. */
+  /** The id its asker knows it by: asked again under it (a link replaced), it is joined to what it came to, not done twice (1000 A11). */
   id?: string;
 }
 
-/** What asking came to: the run as it was queued there (a RunRecord), or why not. */
+/** What asking came to: the record of it as it was taken there, or why not. */
 export type WorkAnswer = { ok: true; record: Record<string, unknown> } | { ok: false; why: string };
 
 /** Who asked, as this device knows them: their device's key, their person's (null: none, a server), their name. */
@@ -74,10 +45,64 @@ export interface Asker {
   name: string;
 }
 
-/** What the work module reaches of its peers and host (peers.ts builds it). */
+/** What an asker may of the work asked, beside having it done: for its kind to do it by. */
+export interface AskerMay {
+  /** Whether what is for these is for them too: the members, or this device's person's own where they are. */
+  have(offered: OfferedFor): boolean;
+  /** Whether their person may change the document (0066). */
+  write(): boolean;
+}
+
+/** A kind of work's words, to a device refused and here. */
+export interface WorkWords {
+  /** Refused a device with no person in the workspace (a server). */
+  people: string;
+  /** Refused, as this device does it for no other. */
+  nobody: string;
+  /** Refused, as this device does it for its own person's alone. */
+  own: string;
+  /** Refused, as the asker has as much waiting here as one device may. */
+  enough: string;
+  /** Not done there, the device asked not saying why; or, over a stream, stopped from here. */
+  undone: string;
+}
+
+/** A kind of work done for the workspace's other devices. */
+export interface AskedWork<A extends WorkAsk = WorkAsk> extends OfferReader {
+  /** What this device offers of it now, whomever it is for; none where it can do none. */
+  offers(): Promise<readonly Offer[]>;
+  readonly words: WorkWords;
+  /** Work asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
+  read(v: unknown): A | null;
+  /** Whom this device does it for (its operator's choice). */
+  forWhom(): OfferedFor;
+  /** What is done, for the log: `running r in notes.Rmd`. */
+  doing(ask: A): string;
+}
+
+/** A kind asked by a message, and answered by one: a record of it, small, what comes of it reaching the asker otherwise. */
+export interface MessageWork<A extends WorkAsk = WorkAsk> extends AskedWork<A> {
+  readonly by: 'message';
+  /** Do it, for a device this one does it for, whose person may read the document. */
+  do(asker: Asker, ask: A, may: AskerMay): Promise<WorkAnswer>;
+  /** Stop what is done of it for a document. */
+  stop?(path: string): void;
+}
+
+/** A kind asked over a stream of its own, and answered on it: its progress, then the file it makes. */
+export interface StreamWork<A extends WorkAsk = WorkAsk> extends AskedWork<A> {
+  readonly by: 'stream';
+  /** Do it, as MessageWork.do; `signal` aborted once it is no longer wanted. */
+  do(asker: Asker, ask: A, may: AskerMay, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade>;
+}
+
+/** A kind of work between devices, as a host gives it: offered, asked for and done under its name (`kind`). */
+export type WorkKind = MessageWork | StreamWork;
+
+/** What the work module reaches of its peers and host (workElsewhere.ts builds it). */
 export interface WorkContext {
-  /** Whom this device runs code for (its operator's: 0368). */
-  runFor(): OfferedFor;
+  /** The kinds of work this device's host does and asks for. */
+  kinds: readonly WorkKind[];
   /** This device's person's key; null: none (a server). */
   myPerson(): string | null;
   /** Who a device of the workspace is, as this device knows it; null: no one here, or out. */
@@ -86,24 +111,10 @@ export interface WorkContext {
   mayRead(key: string, path: string): boolean;
   /** Whether a device's person may change a document (0066). */
   mayWrite(key: string, path: string): boolean;
-  /**
-   * Run it, as the host would for a person here, where this device's copy holds the code; in part, whole lines of a
-   * chunk, or any piece of one where `anyPart` (the asker's person may change the document: PA-4).
-   */
-  run(asker: Asker, run: WorkRun, anyPart: boolean): Promise<WorkAnswer>;
-  /** Whom this device renders for without running code (its operator's: 0368; its own person's devices by default). */
-  renderFor(): OfferedFor;
-  /**
-   * Render it, as the host would for a person here, with this device's own renderers only, once its copy of the
-   * document is the asker's; with code only where `mayRunCode`. Refused (why) where it will not; else what it made.
-   */
-  render(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer>;
-  /** Stop what runs for a document. */
-  stop(path: string): void;
   log(m: string): void;
 }
 
-/** How long an answer is waited for: the doer may first wait for the document to reach it (RUN_SYNC_MS). */
+/** How long an answer is waited for: the doer may first wait for the document to reach it (device-work.ts, RUN_SYNC_MS). */
 export const ANSWER_MS = 45_000;
 /**
  * How long what was asked of a device whose link closed waits for it to connect again (1000 A11): a link is replaced
@@ -111,70 +122,45 @@ export const ANSWER_MS = 45_000;
  * link, where the doer joins it to the run it has; not back by then, answered as not done, and the next device asked.
  */
 export const BACK_WITHIN_MS = 10_000;
-/** How long a run asked here is known by its id, so that one asked again (a link replaced) is joined, not run twice. */
+/** How long work asked here is known by its id, so that what is asked again (a link replaced) is joined, not done twice. */
 const KNOWN_MS = 2 * ANSWER_MS;
-/** The most runs known by their id at once. */
+/** The most work known by its id at once. */
 const MOST_KNOWN = 500;
-/** The most runs one device may have asked here and not yet answered (taken, or refused). */
+/** The most work one device may have asked here and not yet answered (taken, or refused), of every kind together. */
 const MOST_ASKED = 8;
-/** The longest a path or code asked about may be. */
-const MOST_PATH = 4096;
-const MOST_CODE = 1_000_000;
-
-/** A run asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
-/** A state's key as pages make them (0842: run-kit's STATE_KEY, written again: this layer takes only types from run-kit). */
-const STATE_KEY = /^(fresh|[0-9a-f]{16})$/;
-
-export function readWorkRun(v: unknown): WorkRun | null {
-  if (!v || typeof v !== 'object') return null;
-  const x = v as Record<string, unknown>;
-  const c = x.chunk as Record<string, unknown> | null;
-  if (typeof x.path !== 'string' || !x.path || x.path.length > MOST_PATH) return null;
-  if (typeof x.language !== 'string' || !/^[a-z][a-z0-9_-]{0,31}$/i.test(x.language)) return null;
-  if (typeof x.code !== 'string' || x.code.length > MOST_CODE) return null;
-  if (!c || typeof c !== 'object' || (c.label !== null && typeof c.label !== 'string') || !Number.isInteger(c.index) || (c.index as number) < 0 || typeof c.codeHash !== 'string' || c.codeHash.length > 128) return null;
-  return {
-    path: x.path,
-    language: x.language.toLowerCase(),
-    code: x.code,
-    chunk: {
-      label: (c.label as string | null)?.slice(0, 256) ?? null, index: c.index as number, codeHash: c.codeHash, ...(c.partial === true ? { partial: true } : {}),
-      // The state it makes and the one above it (0842), as pages make their keys (run-kit's STATE_KEY).
-      ...(typeof c.key === 'string' && STATE_KEY.test(c.key) && typeof c.from === 'string' && STATE_KEY.test(c.from) ? { key: c.key, from: c.from } : {}),
-    },
-    ...(typeof x.color === 'string' && /^#[0-9a-f]{3,8}$/i.test(x.color) ? { color: x.color } : {}),
-    ...(typeof x.id === 'string' && /^[0-9a-z]{1,12}-[0-9a-f]{6}$/.test(x.id) ? { id: x.id } : {}),
-  };
-}
+/** The longest a path asked about may be. */
+export const MOST_PATH = 4096;
+/** What a device is told that asks what this one cannot read, or a kind of work it knows nothing of. */
+const NOT_UNDERSTOOD = 'That is not work this device understands.';
 
 export class Work {
   /** Asked of other devices, not yet answered: by id. */
-  private readonly asked = new Map<string, { key: string; run: WorkRun; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
+  private readonly asked = new Map<string, { key: string; kind: string; ask: WorkAsk; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
   /** Devices whose link closed with something asked of them, until they are back or BACK_WITHIN_MS is up (1000 A11). */
   private readonly away = new Map<string, NodeJS.Timeout>();
-  /** Runs asked here by their asker's id, by device and id (1000 A11): what each came to, joined where asked again. */
+  /** Work asked here under its asker's id, by device, kind and id (1000 A11): what each came to, joined where asked again. */
   private readonly known = new Map<string, { at: number; answer: Promise<WorkAnswer> }>();
-  /** Runs this device asked other devices for, by document: whom to tell when they are to stop. */
+  /** What this device asked other devices for by message, by document: whom to tell when it is to stop. */
   private readonly askedFor = new Map<string, Set<string>>();
-  /** Runs other devices have asked here and are not yet answered, by device. */
+  /** How much other devices have asked here and is not yet answered, by device. */
   private readonly answering = new Map<string, number>();
 
   constructor(private readonly ctx: WorkContext, private readonly o: { backWithinMs?: number } = {}) {}
 
-  /** Ask `link`'s device to run a chunk; its answer, or why not (gone, or no answer in time). */
-  ask(link: PeerLink, run: WorkRun, ms = ANSWER_MS): Promise<WorkAnswer> {
+  /** Ask `link`'s device to do some work of a kind; its answer, or why not (gone, or no answer in time). */
+  ask(link: PeerLink, kind: string, ask: WorkAsk, ms = ANSWER_MS): Promise<WorkAnswer> {
     const id = randomBytes(12).toString('hex');
     return new Promise<WorkAnswer>((resolve) => {
       const timer = setTimeout(() => this.answered(id, { ok: false, why: 'The other device did not answer in time.' }), ms);
       timer.unref();
-      this.asked.set(id, { key: link.key, run, done: resolve, timer });
-      if (!this.askedFor.has(run.path)) this.askedFor.set(run.path, new Set());
-      this.askedFor.get(run.path)!.add(link.key);
-      link.send({ type: 'work', id, run });
+      this.asked.set(id, { key: link.key, kind, ask, done: resolve, timer });
+      if (!this.askedFor.has(ask.path)) this.askedFor.set(ask.path, new Set());
+      this.askedFor.get(ask.path)!.add(link.key);
+      link.send({ type: 'work', id, [kind]: ask });
     });
   }
 
-  /** Stop what runs for a document on every device this one asked to run some of it. */
+  /** Stop what is done for a document on every device this one asked for some of it. */
   stopAsked(path: string, links: (key: string) => PeerLink | undefined): void {
     for (const key of this.askedFor.get(path) ?? []) links(key)?.send({ type: 'work-stop', path });
   }
@@ -200,14 +186,14 @@ export class Work {
 
   /**
    * A device let in again (1000 A11): what was asked of it while its link closed is asked again on the new one, under
-   * the same ids (the run's own, made by this device), so the doer joins the run it has rather than starting another.
+   * the same ids (the work's own, made by this device), so the doer joins what it has rather than starting another.
    */
   back(link: PeerLink): void {
     const timer = this.away.get(link.key);
     if (!timer) return;
     clearTimeout(timer);
     this.away.delete(link.key);
-    for (const [id, a] of this.asked) if (a.key === link.key) link.send({ type: 'work', id, run: a.run });
+    for (const [id, a] of this.asked) if (a.key === link.key) link.send({ type: 'work', id, [a.kind]: a.ask });
   }
 
   private answered(id: string, answer: WorkAnswer): void {
@@ -225,29 +211,32 @@ export class Work {
       const a = this.asked.get(m.id);
       // Only the device asked answers.
       if (!a || a.key !== link.key) return;
-      this.answered(m.id, m.ok && m.record ? { ok: true, record: m.record as Record<string, unknown> } : { ok: false, why: m.why?.slice(0, 2000) ?? 'The other device did not run it.' });
+      this.answered(m.id, m.ok && m.record ? { ok: true, record: m.record as Record<string, unknown> } : { ok: false, why: m.why?.slice(0, 2000) ?? this.ctx.kinds.find((k) => k.kind === a.kind)?.words.undone ?? 'The other device did not do it.' });
       return;
     }
     if (m.type === 'work-stop') {
       // Stopped by a device whose person may read the document: as anyone with it open may stop its runs (0011).
-      if (this.ctx.mayRead(link.key, m.path)) this.ctx.stop(m.path);
+      if (this.ctx.mayRead(link.key, m.path)) for (const k of this.ctx.kinds) if (k.by === 'message') k.stop?.(m.path);
       return;
     }
-    void this.serveOnce(link, m.id, m.run).then(
+    void this.serveOnce(link, m).then(
       (answer) => link.send({ type: 'worked', id: m.id, ...answer }),
       (e: Error) => link.send({ type: 'worked', id: m.id, ok: false, why: e.message }),
     );
   }
 
   /**
-   * Work asked of this device, once for each run (1000 A11): a run its asker asks again under its id (its link replaced
-   * while this device took it) is joined to what it came to, not run again; one refused may be asked again. A run
-   * without an id (a release before 0368's step 5) is served each time.
+   * Work asked of this device by message, of the kind it is said under, once for each id (1000 A11): what its asker asks
+   * again under its id (its link replaced while this device took it) is joined to what it came to, not done again; what
+   * was refused may be asked again. Without an id (a run of a release before 0368's step 5) it is served each time.
    */
-  private serveOnce(link: PeerLink, id: string, v: unknown): Promise<WorkAnswer> {
-    const runId = readWorkRun(v)?.id;
-    if (!runId) return this.serve(link, id, v);
-    const key = `${link.key} ${runId}`;
+  private serveOnce(link: PeerLink, m: Extract<ControlMessage, { type: 'work' }>): Promise<WorkAnswer> {
+    const kind = this.ctx.kinds.find((k): k is MessageWork => k.by === 'message' && Object.hasOwn(m, k.kind));
+    const ask = kind?.read(m[kind.kind]);
+    if (!kind || !ask) return Promise.resolve({ ok: false, why: NOT_UNDERSTOOD });
+    const serve = () => this.serve<WorkAnswer>(link, kind, ask, `, asked ${m.id.slice(0, 8)}`, (why) => ({ ok: false, why }), (asker, may) => kind.do(asker, ask, may));
+    if (!ask.id) return serve();
+    const key = `${link.key} ${kind.kind} ${ask.id}`;
     const now = Date.now();
     for (const [k, r] of this.known) {
       if (now - r.at < KNOWN_MS && this.known.size < MOST_KNOWN) break;
@@ -255,10 +244,10 @@ export class Work {
     }
     const was = this.known.get(key);
     if (was) {
-      this.ctx.log(`peers: run ${runId} asked again by ${link.key.slice(0, 8)}…: joined to the one it has here`);
+      this.ctx.log(`peers: ${kind.kind} ${ask.id} asked again by ${link.key.slice(0, 8)}…: joined to the one it has here`);
       return was.answer;
     }
-    const answer = this.serve(link, id, v);
+    const answer = serve();
     const entry = { at: now, answer };
     this.known.set(key, entry);
     // Refused, or failed: asked again, served again.
@@ -270,13 +259,13 @@ export class Work {
   }
 
   /**
-   * Ask `link`'s device to render a document (0368, step 4): its progress told as it goes; what it made, or why not.
+   * Ask `link`'s device for work of a kind that makes a file (0368, step 4): its progress told as it goes; what it made, or why not.
    * Aborted (`signal`): the stream closed, which the doer takes as no longer wanted.
    */
-  askRender(link: PeerLink, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
-    return new Promise<RenderAnswer>((resolve) => {
+  askStream(link: PeerLink, kind: string, ask: WorkAsk, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade> {
+    return new Promise<WorkMade>((resolve) => {
       let settled = false;
-      const settle = (a: RenderAnswer) => {
+      const settle = (a: WorkMade) => {
         if (settled) return;
         settled = true;
         signal.removeEventListener('abort', aborted);
@@ -284,12 +273,12 @@ export class Work {
       };
       const aborted = () => {
         stream?.destroy();
-        settle({ ok: false, message: 'The render was stopped.', log: '', output: null });
+        settle({ ok: false, message: this.ctx.kinds.find((k) => k.kind === kind)?.words.undone ?? 'It was stopped.', log: '', output: null });
       };
       let stream: Duplex | null = null;
       if (signal.aborted) return aborted();
       signal.addEventListener('abort', aborted, { once: true });
-      stream = link.openWork({ kind: 'render', ...ask });
+      stream = link.openWork({ kind, ...ask });
       const s = stream;
       const reader = answerReader(progress, (a) => {
         settle(a);
@@ -300,7 +289,7 @@ export class Work {
     });
   }
 
-  /** A render asked of this device over a stream (node.ts), answered on it. */
+  /** Work asked of this device over a stream (node.ts), answered on it. */
   receivedStream(link: PeerLink, v: Record<string, unknown>, stream: Duplex): void {
     const line = (o: object) => {
       if (!stream.destroyed) stream.write(`${JSON.stringify(o)}\n`);
@@ -318,7 +307,7 @@ export class Work {
       answered = true;
       if (!stream.destroyed) stream.end();
     };
-    void this.serveRender(link, v, (m) => line({ progress: m.slice(0, 2000) }), stop.signal).then(
+    void this.serveStream(link, v, (m) => line({ progress: m.slice(0, 2000) }), stop.signal).then(
       (a) => {
         if ('refused' in a) line({ refused: a.refused.slice(0, 2000) });
         else {
@@ -334,49 +323,30 @@ export class Work {
     );
   }
 
-  /** A render asked of this device: whether it renders for that device, then the host's to do. */
-  private async serveRender(link: PeerLink, v: Record<string, unknown>, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
-    const ask = readRenderAsk(v);
-    if (!ask) return { refused: 'That is not work this device understands.' };
-    const asker = await this.ctx.asker(link.key);
-    if (!asker?.person) return { refused: 'This device renders only for people in the workspace.' };
-    const mine = asker.person === this.ctx.myPerson();
-    const allows = (f: OfferedFor) => f === 'members' || (f === 'own' && mine);
-    const plain = allows(this.ctx.renderFor());
-    const withCode = allows(this.ctx.runFor());
-    if (!plain && !withCode) return { refused: 'This device does not render for other devices.' };
-    if (!this.ctx.mayRead(link.key, ask.path)) return { refused: 'You may not read that document.' };
-    const now = this.answering.get(link.key) ?? 0;
-    if (now >= MOST_ASKED) return { refused: 'This device has enough of your work waiting: try again once it is done.' };
-    this.answering.set(link.key, now + 1);
-    try {
-      this.ctx.log(`peers: rendering ${ask.path} to ${ask.format} for ${asker.name} (${link.key.slice(0, 8)}…)`);
-      // With code only for those it runs code for: a render that needs code is refused for the others, saying so.
-      return await this.ctx.render(asker, ask, withCode, progress, signal);
-    } finally {
-      const left = (this.answering.get(link.key) ?? 1) - 1;
-      if (left > 0) this.answering.set(link.key, left);
-      else this.answering.delete(link.key);
-    }
+  /** Work asked of this device over a stream, of the kind it names. */
+  private serveStream(link: PeerLink, v: Record<string, unknown>, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade> {
+    const kind = this.ctx.kinds.find((k): k is StreamWork => k.by === 'stream' && k.kind === v.kind);
+    const ask = kind?.read(v);
+    if (!kind || !ask) return Promise.resolve({ refused: NOT_UNDERSTOOD });
+    return this.serve<WorkMade>(link, kind, ask, '', (why) => ({ refused: why }), (asker, may) => kind.do(asker, ask, may, progress, signal));
   }
 
-  /** Work asked of this device: whether it does it for that device, then the host's to do. */
-  private async serve(link: PeerLink, id: string, v: unknown): Promise<WorkAnswer> {
-    const run = readWorkRun(v);
-    if (!run) return { ok: false, why: 'That is not work this device understands.' };
+  /** Work asked of this device: whether it does it for that device (refused, and why, where not), then its kind's to do. */
+  private async serve<T>(link: PeerLink, kind: WorkKind, ask: WorkAsk, asked: string, refused: (why: string) => T, done: (asker: Asker, may: AskerMay) => Promise<T>): Promise<T> {
     const asker = await this.ctx.asker(link.key);
     // A person's device in this workspace: a server asks for nothing (0099: it authors nothing).
-    if (!asker?.person) return { ok: false, why: 'This device runs code only for people in the workspace.' };
-    const forWhom = this.ctx.runFor();
-    if (forWhom === 'nobody') return { ok: false, why: 'This device does not run code for other devices.' };
-    if (forWhom === 'own' && asker.person !== this.ctx.myPerson()) return { ok: false, why: 'This device runs code only for its own person’s other devices.' };
-    if (!this.ctx.mayRead(link.key, run.path)) return { ok: false, why: 'You may not read that document.' };
+    if (!asker?.person) return refused(kind.words.people);
+    const mine = asker.person === this.ctx.myPerson();
+    const have = (f: OfferedFor) => f === 'members' || (f === 'own' && mine);
+    const forWhom = kind.forWhom();
+    if (!have(forWhom)) return refused(forWhom === 'own' ? kind.words.own : kind.words.nobody);
+    if (!this.ctx.mayRead(link.key, ask.path)) return refused('You may not read that document.');
     const now = this.answering.get(link.key) ?? 0;
-    if (now >= MOST_ASKED) return { ok: false, why: 'This device has enough of your runs waiting: try again once they have started.' };
+    if (now >= MOST_ASKED) return refused(kind.words.enough);
     this.answering.set(link.key, now + 1);
     try {
-      this.ctx.log(`peers: running ${run.language} in ${run.path} for ${asker.name} (${link.key.slice(0, 8)}…), asked ${id.slice(0, 8)}`);
-      return await this.ctx.run(asker, run, !!run.chunk.partial && this.ctx.mayWrite(link.key, run.path));
+      this.ctx.log(`peers: ${kind.doing(ask)} for ${asker.name} (${link.key.slice(0, 8)}…)${asked}`);
+      return await done(asker, { have, write: () => this.ctx.mayWrite(link.key, ask.path) });
     } finally {
       const left = (this.answering.get(link.key) ?? 1) - 1;
       if (left > 0) this.answering.set(link.key, left);
@@ -389,18 +359,18 @@ export class Work {
  * The doer's answer read as it comes (0368): its lines of JSON (progress, told; refused; done, with the file's size),
  * then the file's bytes. `answered` once it is all there; `ended` says what it came to where the stream ended first.
  */
-export function answerReader(progress: (m: string) => void, answered: (a: RenderAnswer) => void): { take(b: Buffer): void; ended(): RenderAnswer } {
+export function answerReader(progress: (m: string) => void, answered: (a: WorkMade) => void): { take(b: Buffer): void; ended(): WorkMade } {
   let head = Buffer.alloc(0);
   let done: { ok: boolean; message: string; log: string; size: number } | null = null;
   const body: Buffer[] = [];
   let got = 0;
-  let over: RenderAnswer | null = null;
-  const finish = (a: RenderAnswer) => {
+  let over: WorkMade | null = null;
+  const finish = (a: WorkMade) => {
     if (over) return;
     over = a;
     answered(a);
   };
-  const lost = (): RenderAnswer => ({ refused: 'The other device stopped answering.' });
+  const lost = (): WorkMade => ({ refused: 'The other device stopped answering.' });
   const bodyIn = (b: Buffer) => {
     if (!done || over) return;
     const piece = b.subarray(0, done.size - got);

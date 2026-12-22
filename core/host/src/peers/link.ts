@@ -471,7 +471,7 @@ export type ControlMessage =
       /**
        * What it offers to do (0368, offers.ts): the kinds of work it can do, and for whom. Only to a device it is paired
        * with; said again when it changes. None: it offers nothing (an older release). Sent as offers.ts's `Offer`s;
-       * taken as it reads them (readOffers), each it knows of.
+       * kept as it bounds them (heardOffers), and read by the kinds of work known here (readOffers).
        */
       offers?: unknown[];
       /**
@@ -556,13 +556,14 @@ export type ControlMessage =
   /** How a server stands (0121), to the members it is connected to, now and then: the room left on its disk, when it last took in work. */
   | { type: 'health'; freeBytes?: number; lastFetch?: number; lowOnSpace?: boolean; web?: string; /** A sealed workspace's server's (0849): how far it holds each log of the workspace's history, by its key. */ logs?: Record<string, number>; /** Where the workspace chose sealed refs (0868, step 4): each device's chain of its history it holds, by the device's key. */ chains?: Record<string, string> }
   /**
-   * Asking a device that offers it to do some work for this one (0368, work.ts): a chunk run. Named, never code to run
-   * as such: the device doing it runs the code only where its own copy of the document holds it.
+   * Asking a device that offers it to do some work for this one (0368, work.ts): what is asked under its kind's name
+   * (`run`: a chunk run, run-work.ts). Named, never code to run as such: the device doing it runs the code only where
+   * its own copy of the document holds it.
    */
-  | { type: 'work'; id: string; run: unknown }
-  /** The answer (0368): taken (the run as it was queued there) or not, and why. */
+  | { type: 'work'; id: string; [kind: string]: unknown }
+  /** The answer (0368): taken (the record of it there: the run as it was queued) or not, and why. */
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
-  /** Stop what runs for a document that this device asked for (0368). */
+  /** Stop what is done for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
   /** A server device asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
   | { type: 'yours'; id: string; ask: unknown }

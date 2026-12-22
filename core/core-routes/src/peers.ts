@@ -3,7 +3,7 @@
 // host's http.ts answers them (its peerRoutes), the page's hostApi.ts asks them.
 import { coreRoute, wire } from './route.js';
 
-/** A kind of work a device can do (0368: the host's peers/offers.ts, Offer). */
+/** A kind of work a device can do (0368: the host's run-work.ts, RunOffer, and render-work.ts, RenderOffer; peers/offers.ts). */
 export type DeviceOffer =
   | { work: 'render'; extensions: string[]; formats: string[]; code: boolean; for: 'nobody' | 'own' | 'members' }
   | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: 'nobody' | 'own' | 'members' }

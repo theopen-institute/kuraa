@@ -1,17 +1,25 @@
-// Runs and renders between this device and the workspace's others (0368; 1000 S4: out of host.ts): asked of a device that
-// would do them for this one, where this one cannot; and done here for one that asks, on this host's own copy of the
-// document, once it holds what was asked about. Who may ask, and what is carried between them, is peers/work.ts's.
+// Runs and renders between this device and the workspace's others (0368; 1000 S4: out of host.ts): the kinds of work this
+// host gives the peer layer (1000 M4: peers/work.ts, which says who may ask and carries what is between them, and knows
+// neither). Asked of a device that would do them for this one, where this one cannot; and done here for one that asks, on
+// this host's own copy of the document, once it holds what was asked about.
 import { readFile } from 'node:fs/promises';
-import type { PresenceUser } from '@kuraa-writer/session/server';
+import { join } from 'node:path';
+import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
 import { STANDARD_FORMATS, type RunRecord } from '@kuraa-writer/run-kit';
 import { hashing } from './base/crypto.js';
+import { paced, SAVING_BATTERY } from './base/paces.js';
 import type { HostPorts } from './host-ports.js';
 import { chunkHolding, whoCould } from './offers.js';
-import { type Asker, type RenderAnswer, type RenderAsk, rendersTo, runs, type WorkAnswer, type WorkRun } from './peers/index.js';
+import { offersForMe, type Asker, type OfferingDevice, type WorkAnswer, type WorkElsewhere, type WorkGiven, type WorkKind, type WorkMade } from './peers/index.js';
 import type { PersonScope } from './person-scope.js';
+import { formatsFor, RENDER, type RenderAsk, renderKind, rendersTo } from './render-work.js';
 import { Comments, type RemoteRenders } from './renders.js';
 import { extensionOf } from './run-environment.js';
+import { runsMessage } from './run-messages.js';
 import { newRunId } from './run-sessions.js';
+import { enginesOf, RUN, runKind, runs, type WorkRun } from './run-work.js';
+import type { Runner } from './runner.js';
+import { WaitingRuns } from './waiting-runs.js';
 
 /** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
 const RUN_SYNC_MS = 20_000;
@@ -24,13 +32,99 @@ const ASKED_KEPT = 200;
 export interface DeviceWorkPort {
   /** A document's open room, if it has one, written to its file and committed, for the other device to have (or to be read here). */
   writeForRender(path: string): Promise<void>;
+  /** Tell a document's open pages. */
+  broadcastPath(path: string, message: RoomMessage): void;
 }
 
-export class DeviceWork {
+export class DeviceWork implements WorkGiven {
   constructor(
-    private readonly host: Pick<HostPorts, 'peers' | 'runner' | 'renders' | 'resolvePath' | 'readPathBytes' | 'typeFor' | 'log'> & { readonly person: PersonScope },
+    private readonly host: Pick<HostPorts, 'peers' | 'runner' | 'renders' | 'resolvePath' | 'readPathBytes' | 'typeFor' | 'log' | 'budget'> & { readonly person: PersonScope },
     private readonly port: DeviceWorkPort,
   ) {}
+
+  /** The host's runner, once there is one. */
+  private get runner(): Runner | undefined {
+    return this.host.runner as Runner | undefined;
+  }
+
+  /** Chunk runs (run-work.ts). */
+  private readonly runKind = runKind({ runner: () => this.runner, run: (asker, run, anyPart) => this.runFor(asker, run, anyPart) });
+
+  /** Renders (render-work.ts). */
+  private readonly renderKind = renderKind({ runner: () => this.runner, render: (asker, ask, mayRunCode, progress, signal) => this.renderFor(asker, ask, mayRunCode, progress, signal) });
+
+  /** What this host does for the workspace's other devices, and asks of them. */
+  readonly kinds: readonly WorkKind[] = [this.renderKind, this.runKind];
+
+  /** What they offer may change as where code runs comes or goes. */
+  onOffers(fn: () => void): () => void {
+    return this.runner?.onAvailability(fn) ?? (() => undefined);
+  }
+
+  /** Runs waiting for a device that is offline (0368, step 5), while syncing runs. */
+  private waitingRuns: WaitingRuns | null = null;
+
+  /**
+   * Syncing started (0368, step 5): the runs that wait for a device tried now, as devices come or say what they offer,
+   * and each minute (their day up; every five while the device saves its battery: 0389). Asked by the peers given, not
+   * the host's, which has them only once they have started.
+   */
+  started(elsewhere: WorkElsewhere, dir: string): ReturnType<WorkGiven['started']> {
+    const waiting = new WaitingRuns(join(dir, 'waiting-runs.json'), {
+      send: (run) => this.askRun(elsewhere, run),
+      tell: (path, record) => this.port.broadcastPath(path, runsMessage(path, { type: 'run', run: record })),
+      log: (m) => this.host.log(m),
+    });
+    this.waitingRuns = waiting;
+    void waiting.tryAll();
+    const clock = paced(() => waiting.tryAll(), () => (this.host.budget.budget().battery === 'save' ? SAVING_BATTERY.waitingMs : 60_000), 60_000);
+    return {
+      devices: () => void waiting.tryAll(),
+      again: () => clock.again(),
+      stop: () => {
+        clock.stop();
+        if (this.waitingRuns === waiting) this.waitingRuns = null;
+      },
+    };
+  }
+
+  /** A document's runs waiting for a device, as its pages show them. */
+  async waitingOf(path: string): Promise<RunRecord[]> {
+    return (await this.waitingRuns?.of(path)) ?? [];
+  }
+
+  /** The devices that would run code for this one (0368), as WorkElsewhere.offeredForMe has them: of a language, where given; for a document, those whose person reads it. */
+  async runningFor(language?: string, path?: string): Promise<OfferingDevice[]> {
+    return (await this.host.peers?.elsewhere.offeredForMe(RUN, (o) => !language || enginesOf([o]).some((e) => e.handles.includes(language)), path)) ?? [];
+  }
+
+  /** The devices that would render a file of this extension (`.rmd`) to `format` for this one (0368, step 4), as runningFor. */
+  async renderingFor(extension: string, format: string, path?: string): Promise<OfferingDevice[]> {
+    return (await this.host.peers?.elsewhere.offeredForMe(RENDER, (o) => rendersTo([o], extension, format), path)) ?? [];
+  }
+
+  /** The formats the devices online would render a document to for this one, where their person reads it (0368, step 4; 0073, step 0). */
+  private async renderFormatsFor(path: string): Promise<string[]> {
+    const devices = (await this.host.peers?.elsewhere.offeredForMe(RENDER, undefined, path)) ?? [];
+    return [...new Set(devices.filter((d) => d.online).flatMap((d) => formatsFor(offersForMe(d.offers, RENDER, d.own), extensionOf(path))))];
+  }
+
+  /** The device each document's runs were last taken by (0368): asked first again, as its session holds their state. */
+  private readonly runsTakenBy = new Map<string, string>();
+
+  /** A chunk run asked of the devices online that would run its language for this one, in turn: the run as it was queued there, named as that device's; or why none took it. */
+  private async askRun(elsewhere: WorkElsewhere, run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }> {
+    const asked = await elsewhere.ask(RUN, run, (o) => enginesOf([o]).some((e) => e.handles.includes(run.language)), this.runsTakenBy.get(run.path));
+    if (!('record' in asked)) return asked;
+    this.runsTakenBy.set(run.path, asked.device.key);
+    return { record: { ...(asked.record as unknown as RunRecord), device: asked.device.name } };
+  }
+
+  /** Stop what runs for a document on the devices this one asked to run it (0368), and what waits for one. */
+  stopElsewhere(path: string): void {
+    void this.waitingRuns?.drop(path);
+    this.host.peers?.elsewhere.stopAsked(path);
+  }
 
   /**
    * Which other device of the workspace runs code of these languages, where this one cannot (0368), in words; null:
@@ -38,26 +132,26 @@ export class DeviceWork {
    */
   async whoRuns(languages: string[]): Promise<string | null> {
     if (!this.host.peers) return null;
-    const devices = await this.host.peers.offering((o) => !languages.length ? o.some((x) => x.work === 'run') : languages.some((l) => runs(o, l)));
-    const label = devices[0]?.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
+    const devices = await this.host.peers.elsewhere.offering((o) => !languages.length ? o.some((x) => x.work === RUN) : languages.some((l) => runs(o, l)));
+    const label = enginesOf(devices[0]?.offers ?? []).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
     return whoCould(devices, label ? `run ${label}` : 'run this code');
   }
 
   /** Which other device of the workspace would render files of this extension to a format, where this one cannot, in words; null: none, or not syncing. */
   async whoRenders(extension: string, format: string): Promise<string | null> {
     const label = this.host.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
-    return this.host.peers ? whoCould(await this.host.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
+    return this.host.peers ? whoCould(await this.host.peers.elsewhere.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
   }
 
   /** Documents rendered on a device that would make them for this one, where this one cannot (0368, step 4). */
   readonly rendering: RemoteRenders = {
-    can: async (path, format) => !!this.host.peers && (await this.host.peers.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
-    formats: async (path) => (this.host.peers ? this.host.peers.renderFormatsFor(extensionOf(path), path) : []),
+    can: async (path, format) => (await this.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
+    formats: (path) => this.renderFormatsFor(path),
     render: async (path, format, comments, progress, signal) => {
       if (!this.host.peers) return { why: null };
       const text = await this.host.readPathBytes(path);
       const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
-      const got = await this.host.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
+      const got = await this.host.peers.elsewhere.askStream(RENDER, ask, (o) => rendersTo([o], extensionOf(path), format), { asking: (device) => progress(`Rendering on ${device}…`), progress, signal });
       return 'why' in got ? got : { device: got.device, ...got.answer };
     },
   };
@@ -106,14 +200,14 @@ export class DeviceWork {
     if (!this.host.peers) return { why: null };
     await this.port.writeForRender(run.path).catch((e: Error) => this.host.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
     // Under an id of its own from the start: one that waits keeps it once taken (0368, step 5).
-    const asked = await this.host.peers.runElsewhere({ ...run, id: run.id ?? newRunId() });
+    const asked = await this.askRun(this.host.peers.elsewhere, { ...run, id: run.id ?? newRunId() });
     if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
     if (asked.why) return asked;
     // None online that would run it for this one: it waits here for the first that would, once online (step 5).
-    const later = (await this.host.peers.runningFor(run.language, run.path))[0];
-    if (later && this.host.peers.waitingRuns) {
-      const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
-      const record = await this.host.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name);
+    const later = (await this.runningFor(run.language, run.path))[0];
+    if (later && this.waitingRuns) {
+      const engine = enginesOf(later.offers).find((e) => e.handles.includes(run.language));
+      const record = await this.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name);
       // Your server device, shut while you are away (0073, step 4b): asked to open for it, which it does for this device.
       if (later.own) void this.openServerDeviceFor(later.key);
       return { record: this.askedHere(run.path, record) };
@@ -123,13 +217,13 @@ export class DeviceWork {
   }
 
   /**
-   * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
-   * host works for it and that its person may read the document): run as a person here would run it, but only where
+   * A chunk run asked of this host by another device of the workspace (0368; peers/work.ts has checked that this host
+   * works for it and that its person may read the document): run as a person here would run it, but only where
    * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
    * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
    * (the asking device committed it just before).
    */
-  async runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
+  private async runFor(asker: Asker, run: WorkRun, anyPart: boolean): Promise<WorkAnswer> {
     let abs: string;
     try {
       abs = this.host.resolvePath(run.path);
@@ -167,7 +261,7 @@ export class DeviceWork {
    * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
    * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
    */
-  async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+  private async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade> {
     let abs: string;
     try {
       abs = this.host.resolvePath(ask.path);

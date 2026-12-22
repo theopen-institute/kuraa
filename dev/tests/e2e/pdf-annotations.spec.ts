@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
+import { pageErrors } from './pageErrors.js';
 import { tinyPdf } from './pdfs.js';
 import { menuOnSelection } from './shownMenu.js';
 
@@ -53,14 +54,7 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
   writeFileSync(join(E2E.dir, path), tinyPdf('Tidal flats in winter'));
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ada', email: 'ada@example.org' } }) })).status).toBe(200);
-  const errors: string[] = [];
-  // While the page is loaded anew, a fetch it cuts short is not an error of the page's: WebKit logs it to the console as
-  // one ("Fetch API cannot load … due to access control checks."), which Playwright reports as a page error, though the
-  // page caught it (Sections' and Templates' asking again once the comment was written).
-  let reloading = false;
-  page.on('pageerror', (e) => {
-    if (!(reloading && /due to access control checks\.$/.test(e.message))) errors.push(e.message);
-  });
+  const { errors, reload } = pageErrors(page);
   try {
     await page.goto(`/?token=${E2E.token}&name=Ada&email=ada%40example.org`);
     await page.getByTestId(`file:${path}`).click();
@@ -93,9 +87,7 @@ test('a PDF’s passages highlighted and commented on, kept beside it in your ow
     await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();
 
     // Loaded anew: both drawn again, from the file.
-    reloading = true;
-    await page.reload();
-    reloading = false;
+    await reload();
     await page.getByTestId(`file:${path}`).click();
     await expect(shown.getByTestId(`pdf-mark:annotations:${h!.id}`).first()).toBeVisible();
     await expect(shown.getByTestId(`pdf-mark:annotations:${c.id}`).first()).toBeVisible();

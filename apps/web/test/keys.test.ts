@@ -5,9 +5,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { standardFeatureClients, standardPages } from '@kuraa-writer/own-components/page';
 import { clients as exampleClients } from '@kuraa-writer/feature-example/client';
-import { claimKeys, takenKeys } from '@kuraa-writer/client/commands';
+import { claimKeys } from '@kuraa-writer/client/commands';
 import { moduleCommands } from '@kuraa-writer/client/module-commands';
 import type { PageContext } from '@kuraa-writer/page-kit';
+import { keyedPage } from '../../../core/client/test/keyedPage.js';
 
 /**
  * A context that does nothing and answers anything: each answer callable, empty as text, and awaited as one more such
@@ -33,9 +34,12 @@ describe('the standard features’ keys', () => {
     vi.stubGlobal('cancelAnimationFrame', () => undefined);
     const { commands, failed } = moduleCommands(Object.values({ ...standardFeatureClients, ...exampleClients }), nothing);
     expect(failed.map((f) => `${f.feature}: ${String(f.error)}`)).toEqual([]);
-    const { refused } = claimKeys(commands, takenKeys(Object.fromEntries(standardPages.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : [])))));
+    // What the page has already (1000 S8): the app's own keys, and those the standard editor modules list.
+    const { keys } = keyedPage({ editors: Object.fromEntries(standardPages.flatMap((f) => (f.editor ? [[f.type.id, f.editor]] : []))) });
+    const { refused } = claimKeys(commands, keys.taken.value);
     expect(refused.map(({ command: c, by }) => `${c.feature} ${c.id} (${c.keys}): ${by}`)).toEqual([]);
-    // There is something to check.
+    // There is something to check: commands' keys, against the app's and the editors'.
+    expect(keys.taken.value.filter((k) => / editor \(/.test(k.by)).length).toBeGreaterThan(5);
     expect(commands.filter((c) => c.keys).length).toBeGreaterThan(5);
   });
 });

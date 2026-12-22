@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
+import { pageErrors } from './pageErrors.js';
 import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { rightClickSelection } from './shownMenu.js';
 
@@ -29,8 +30,7 @@ test('an EPUB’s passage highlighted, kept beside it in your own file by its ch
     ]),
   );
   expect((await api('/api/features/annotations', { method: 'PATCH', body: JSON.stringify({ on: true, by: { name: 'Ada', email: 'ada@example.org' } }) })).status).toBe(200);
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  const { errors, reload } = pageErrors(page);
   try {
     await page.goto(`/?token=${E2E.token}&name=Ada&email=ada%40example.org`);
     await page.getByTestId(`file:${path}`).click();
@@ -59,7 +59,7 @@ test('an EPUB’s passage highlighted, kept beside it in your own file by its ch
     await expect(view).toHaveAttribute('data-marked', new RegExp(`annotations:${h!.id}`));
 
     // Opened anew: drawn again.
-    await page.reload();
+    await reload();
     await page.getByTestId(`file:${path}`).click();
     await expect(page.getByTestId('shown-file').getByTestId('epub-file')).toHaveAttribute('data-marked', new RegExp(`annotations:${h!.id}`), { timeout: 15_000 });
     expect(errors).toEqual([]);

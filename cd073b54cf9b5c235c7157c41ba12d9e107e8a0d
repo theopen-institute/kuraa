@@ -1,0 +1,51 @@
+Kuraa-Release: v0.36.2
+
+Mostly repairs: syncing, removed devices, and work that could be lost or undone in rare cases.
+
+## Fixed: syncing and devices
+
+- **A device that stopped syncing after 0.36.0 syncs again.** One that had joined a workspace by a link of the old form could no longer connect to the others, though they showed as online.
+- **A removed device is told so, and can sign in again**, in Settings › You as well as in the workspace. A device that joined a workspace several times is listed once in People, so removing a "duplicate" no longer removes the one in use.
+- **A large sync over a slow connection finishes.** It was stopped after ten minutes and started again from the beginning; now it is stopped only when nothing arrives.
+- **A device joining with an older Kuraa is told to update itself**, not the other device.
+- **An invite link for one person is used up only once they are in**, and a recovery that was interrupted can be finished with the same recovery key.
+- **A phone's personal backup** of a workspace with spaces no longer says it failed when it had not.
+
+## Fixed: your files
+
+- **A document deleted in the Finder or file browser while open in Kuraa is deleted**, not written back, and edits not yet saved to it are not lost.
+- **A file whose name is badly encoded** no longer stops Kuraa seeing what changed in the rest of the workspace.
+- **A workspace folder that another computer's Kuraa is using**, through iCloud, Dropbox or the like, is refused with the reason.
+- **Undoing the deletion or move of several files** brings back every one it can, and names any it could not.
+- **You are told at once where you may not change a file**, when you make, move, delete or edit it, instead of the change being refused by the others later.
+- **Imported and copied documents get an id of their own**, whether or not Links is on, so links lead to the right one.
+
+## Changed
+
+- **Sets**: the toolbar has **＋ New document**, and **Open what you add** (in the **Open in** menu) opens each document as you add it.
+- **A component turned off for you runs nothing** on a device only you use.
+- **Options for running code**, such as R's images, are on the component's own page in Settings › Components.
+- **On the welcome screen, the recovery key is a line of its own**: "Lost every device? Use your recovery key…".
+- **Sign out of this device** has a readable button, and a new identity with no name yet is listed as **Someone New**.
+- **A server's settings** list the workspaces it already holds in one line, with boxes for the others only.
+
+## Servers
+
+- **Before you update a server, back up its data folder**: the first start moves its error reports to a new place in it.
+- **If your server runs as a service, run `kuraa install --service` again** after updating, so that it is given the time it needs to stop.
+- **A server can have components of its own**: `kuraa server components` lists them and sets their options. Error reports and waking phones are the first two; they stay on, with the settings you have.
+- **`kuraa update` never removes the version a server is running**, and a server stops in order, finishing what it was sealing first.
+
+## Which file to download
+
+| To run Kuraa on | Download |
+|---|---|
+| a Mac with Apple silicon (M1 or later) | `Kuraa-mac-arm64.dmg` |
+| a Mac with an Intel processor | `Kuraa-mac-x64.dmg` |
+| Windows | `Kuraa-windows-x64-setup.exe` |
+| Debian, Ubuntu, Mint and the like | `Kuraa-linux-x64.deb` |
+| Fedora, openSUSE and the like | `Kuraa-linux-x64.rpm` |
+| any other Linux | `Kuraa-linux-x64.AppImage` |
+| a server | `kuraa-server-0.36.2-linux-x64.tar.gz`, or another system's: see [Servers](https://github.com/theopen-institute/kuraa/wiki/Servers) |
+
+On Linux, `arm64` in place of `x64` is for Arm processors. Kuraa updates itself once installed: `latest.json`, the `update-…` files and each server's `.sig` are what installed copies and servers update from, not to open.

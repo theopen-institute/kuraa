@@ -1,6 +1,6 @@
 // A chunk's run controls and output (0322, chunks.ts): what is said of a run beside its output.
 import { describe, expect, it } from 'vitest';
-import type { CodeRun } from '@kuraa-writer/page-kit';
+import type { CodeRun } from '../src/contract.js';
 import { describeRun } from '../src/chunks.js';
 
 describe('a run, as said beside its output', () => {

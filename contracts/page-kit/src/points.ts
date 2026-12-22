@@ -107,8 +107,11 @@ export const POINTS = Object.freeze({
   'kuraa.documents': '1.1', // service point
   'kuraa.renders': '1.1', // service point
   'kuraa.tools': '1.0', // service point
-  // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842).
-  'kuraa.code': '1.2', // service point
+  // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842). 2.0 (1000 M2): the
+  // open document's session alone, without a document's runner and what draws its chunks (`runner`, `drawChunks`), now
+  // Running code's `code.runner`, their types in its contract; 1.2 served, a component naming it given them as before
+  // (src/translate/kuraa-code-1.ts).
+  'kuraa.code': '2.0', // service point
   // What the open workspace's host runs, and its routes for running a document's chunks, its session and packages (1000
   // M2, running.ts): what the Code component's runner asks.
   'kuraa.running': '1.0', // service point
@@ -143,7 +146,8 @@ export const POINTS = Object.freeze({
  * (`SHELL_TABS` and `SHELL_TABS_2`), names the old major's last minor here, and ships its translation in the same merge.
  *
  * `kuraa.page` 5.0: the context before `ctx.drag`, `ctx.files` and `ctx.window` left it (0434 §5), the shape v0.24.0
- * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6).
+ * shipped; `kuraa.rooms` 1.0 and `kuraa.formats` 1.1, before their ProseMirror members left them (0434 §6); `kuraa.code`
+ * 1.2, before a document's runner left it for Running code's `code.runner` (1000 M2).
  *
  * `shell.tabs` 1.0: a folder's view, a page and a document's surface through the one point, before the surface was
  * split out into `shell.document-surface` (0434 §5); a document tab contributed to it is read as a surface
@@ -161,6 +165,7 @@ export const SERVED = Object.freeze({
   'kuraa.page': ['5.0'],
   'kuraa.rooms': ['1.0'],
   'kuraa.formats': ['1.1'],
+  'kuraa.code': ['1.2'],
   'shell.providers': ['1.0'],
   'shell.tabs': ['1.0'],
   'shell.surfaces': ['1.2'],

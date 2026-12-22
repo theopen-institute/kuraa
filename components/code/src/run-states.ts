@@ -3,7 +3,8 @@
 // document from the top down to it, in order, from a fresh start. The host follows which state its session holds (`at`)
 // and which its engine keeps; here, whether an output is up to date, what the session will hold once the runs queued
 // are done, and from where to run to reach a chunk.
-import { CODE_FRESH_STATE, type RunRecord } from '@kuraa-writer/page-kit';
+import type { RunRecord } from '@kuraa-writer/page-kit';
+import { CODE_FRESH_STATE } from './contract.js';
 
 export const FRESH = CODE_FRESH_STATE;
 

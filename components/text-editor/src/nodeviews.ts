@@ -10,7 +10,8 @@ import type { EditorView as PMView, NodeView, NodeViewConstructor } from 'prosem
 import type { EditorView as CMView, ViewUpdate, KeyBinding } from '@codemirror/view';
 import { codemirror, loadCodemirror, type CodeMirrorKit } from './codemirrorLater.js';
 import { fenceWord, meantKind, withWord } from './fenceCues.js';
-import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type BlocksService, type CodeChunkDrawer, type CodeChunkFound, type CodeChunkRun, type CodeChunkView, type DocumentRunner } from '@kuraa-writer/page-kit';
+import { CODE_RUN_KEYS, type BlockClaim, type BlockEditor, type BlockNeed, type BlocksService } from '@kuraa-writer/page-kit';
+import type { CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeChunkView, DocumentRunner } from '@kuraa-writer/code/contract';
 import { chunkOf, type CodeReader } from './chunks.js';
 import { defaultBlock } from './blocks.js';
 import { S } from './strings.js';

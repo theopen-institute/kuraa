@@ -53,14 +53,14 @@ export interface CoreHostShell {
 export const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
 
 /**
- * `codeRunner`: Running code's service of documents' runners while it is in use (1000 M2), which `kuraa.code` 1 asks;
+ * `codeRunner`: Running code's service of documents' runners while it is in use (1000 M2), which `kuraa.code` asks;
  * `codeServiceChanged` says it may be another.
  */
 export function useCoreHost(o: CoreHostShell, parts: { codeRunner?(): CodeRunnerLike | null } = {}) {
   const { api } = o;
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
-  // `kuraa.code` 1, Running code's runners and sessions asked (1000 M2).
+  // `kuraa.code`, Running code's runners and sessions asked (1000 M2).
   const code = codeOne({
     service: () => parts.codeRunner?.() ?? null,
     documentPath: () => o.documentPath?.() ?? null,

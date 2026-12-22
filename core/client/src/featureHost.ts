@@ -189,7 +189,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const { clients, stop: stopClients } = useComponentClients(o);
   const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
-  // `kuraa.code` 1 asks Running code's service of runners while it is in use (1000 M2), as other parts would.
+  // `kuraa.code` asks Running code's service of runners while it is in use (1000 M2), as other parts would.
   const { coreHost, toolsChanged, codeChanged, codeServiceChanged, historyChanged } = useCoreHost(o, { codeRunner: () => contexts.service(CODE_RUNNER) as CodeRunnerLike | null });
   const app: FeatureApp = {
     api: () => api.value,
@@ -566,7 +566,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       stop(id, fn);
     }
     for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
-    // Running code's service of runners (1000 M2) come or gone with its part: `kuraa.code` 1 asks the one there is now.
+    // Running code's service of runners (1000 M2) come or gone with its part: `kuraa.code` asks the one there is now.
     codeServiceChanged();
   }, { immediate: true });
   function dispose() {

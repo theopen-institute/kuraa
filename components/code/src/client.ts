@@ -11,7 +11,7 @@
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { KURAA_CODE, CODE_RUN_KEYS, contribute, definePage, offer, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_CODE_2, CODE_RUN_KEYS, contribute, definePage, offer, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
 import { CODE_RUNNER } from './contract.js';
@@ -42,7 +42,7 @@ function stateLine(session: CodeSession): FeatureMenuEntry {
 
 /** Settings › Components, in its row: the way to the packages, while a document that runs code is open. */
 function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
-  const code = ctx.service(KURAA_CODE);
+  const code = ctx.service(KURAA_CODE_2);
   let offChange: (() => void) | undefined;
   const draw = () => {
     offChange?.();

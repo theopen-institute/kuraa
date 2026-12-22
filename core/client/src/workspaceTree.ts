@@ -2,7 +2,7 @@
 // files changed (0204's feed), the answers that overlap told apart (0134), the tabs of files gone closed (0178, 0136),
 // and a move shown at once while the host makes it (0093).
 import { HERE_MOST_MS, hostOnThisDevice } from '@kuraa-writer/session/client';
-import { onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
 import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
@@ -37,6 +37,8 @@ export interface WorkspaceTreeContext {
   toolsChanged: () => void;
 }
 
+/** Each shown file's drawing, by path (shownDrawn). */
+const DRAWN = scopeKind('each shown file\'s drawing', () => shallowRef(new Map<string, number>()));
 /**
  * The list asked again soon (treeSoon): the paths said to have changed since it was last asked for (null: any may have),
  * and the timer that asks it.
@@ -126,8 +128,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   // document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
   // after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
   // drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
-  /** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
-  const shownDrawn = shallowRef(new Map<string, number>());
+  /**
+   * Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's
+   * key). The open workspace's (1000 R6): another's file of the same path starts from its own.
+   */
+  const shownDrawn = computed(() => state.scope.value.of(DRAWN).value);
   /**
    * The list asked again a moment after a change is said: the open workspace's (1000 R6), held by its scope and stopped
    * as it is left, so that what one workspace said changed is never taken for the next one's files of the same paths.
@@ -146,9 +151,10 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       const features = !changed || [...changed].some((p) => p === '.kuraa' || p.startsWith('.kuraa/'));
       const shown = openPaths().filter((p) => ctx.shownAt(p) && (!changed || changed.has(p)));
       if (shown.length) {
-        const next = new Map(shownDrawn.value);
+        const drawn = here.of(DRAWN);
+        const next = new Map(drawn.value);
         for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
-        shownDrawn.value = next;
+        drawn.value = next;
       }
       if (!editingSettings.value && ready.value) void refreshTree(undefined, { features });
     }, 150);

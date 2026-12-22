@@ -212,3 +212,33 @@ describe('the file list asked again soon', () => {
     stop();
   });
 });
+
+describe('each shown file\'s drawing', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('is the workspace\'s: another\'s file of the same path starts from its own', async () => {
+    const a = fakeHost('a', [{ path: 'a.pdf', type: null }]);
+    const b = fakeHost('b', [{ path: 'a.pdf', type: null }]);
+    const api: ShallowRef<HostApi> = shallowRef(a.host);
+    const chosen: Ref<string | null> = ref('a');
+    const { tree, stop } = aTree(testShellState({ api, chosen }), ['a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
+    a.say({ type: 'ready' });
+    a.say({ type: 'files', paths: ['a.pdf'] });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tree.shownDrawn.value.get('a.pdf')).toBe(1);
+
+    chosen.value = 'b';
+    api.value = b.host;
+    await nextTick();
+    expect(tree.shownDrawn.value.get('a.pdf')).toBeUndefined();
+    stop();
+  });
+});

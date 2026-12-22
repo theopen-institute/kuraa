@@ -37,6 +37,12 @@ test('a component’s page part from a package: loaded by the page, sharing its 
   page.on('console', (m) => {
     if (m.type() === 'warning' || m.type() === 'error') problems.push(m.text());
   });
+  // Where the page loads its half from: its version and a stamp of what is served (1000 K8).
+  let loaded = '';
+  page.on('request', (r) => {
+    const { pathname } = new URL(r.url());
+    if (/^\/components\/acme\.hello\/[^/]+\/client\.mjs$/.test(pathname)) loaded = pathname;
+  });
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
@@ -50,12 +56,14 @@ test('a component’s page part from a package: loaded by the page, sharing its 
     // Not a font's ("downloadable font: … used as component in glyph …", Firefox's sanitizer on a bundled face, 0561).
     expect(problems.filter((p) => /acme\.hello|component/i.test(p) && !/downloadable font/i.test(p))).toEqual([]);
 
-    // Served only from its own folder, and kept for good (a new version is another address).
-    const ok = await page.request.get(`${hub.url}/components/acme.hello/1.2.3/client.mjs`);
+    // Served only from its own folder, and kept for good (what is served changed is another address, 1000 K8).
+    expect(loaded).toContain('/components/acme.hello/1.2.3');
+    const at = loaded.slice(0, -'/client.mjs'.length);
+    const ok = await page.request.get(`${hub.url}${loaded}`);
     expect(ok.status()).toBe(200);
     expect(ok.headers()['content-type']).toMatch(/^text\/javascript/);
     expect(ok.headers()['cache-control']).toContain('immutable');
-    for (const path of ['/components/acme.hello/1.2.3/host.mjs', '/components/acme.hello/1.2.3/../host.mjs', '/components/acme.hello/1.2.3/%2E%2E/host.mjs', '/components/acme.hello/9.9.9/client.mjs', '/components/acme.other/1.2.3/client.mjs']) {
+    for (const path of [`${at}/host.mjs`, `${at}/../host.mjs`, `${at}/%2E%2E/host.mjs`, '/components/acme.hello/9.9.9/client.mjs', loaded.replace('acme.hello', 'acme.other')]) {
       // Not served: 404 within a component's folder; a `..` the request resolves leaves it, and is asked its access code
       // there as any other address is (0792 A5).
       expect([401, 404], path).toContain((await page.request.get(`${hub.url}${path}`)).status());

@@ -279,11 +279,13 @@ if (values.dir && !existsSync(values.dir)) {
   console.log(`[kuraa] made ${resolve(values.dir)}, for a new workspace`);
 }
 
-// Its data folder held (host.lock): a second kuraa on it refused, rather than two keeping one list, one settings and one
-// Components folder (a workspace's folder was all either held). One there before that has gone is taken over.
-const heldBy = await begun.hold(join(dataFolder, 'host.lock'));
+// Its data folder held (hub.lock, the desktop app's too): a second kuraa on it refused, and one beside the app, rather
+// than two keeping one list, one settings and one Components folder (a workspace's folder was all either held). One there
+// before that has gone is taken over.
+const heldBy = await begun.hold(join(dataFolder, 'hub.lock'), { as: 'kuraa' });
 if (heldBy) {
-  console.error(`[kuraa] another kuraa (process ${heldBy}) serves from ${dataFolder}: stop it first, or give this one a data folder of its own with --settings <folder>/settings.json`);
+  const which = heldBy.as === 'kuraa' ? `another kuraa (process ${heldBy.pid}) serves from ${dataFolder}: stop it` : `the Kuraa app (process ${heldBy.pid}) is running, and uses ${dataFolder}: quit it`;
+  console.error(`[kuraa] ${which} first, or give this one a data folder of its own with --settings <folder>/settings.json`);
   process.exit(1);
 }
 

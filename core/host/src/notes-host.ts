@@ -378,7 +378,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return commit && (await this.git.objectAt(commit, path)) ? commit : null;
   }
 
-  async notKept(path: string): Promise<{ commit: string; merge: string }[]> {
+  async notKept(path: string): Promise<{ commit: string; merge: string | null }[]> {
     const tip = await this.git.commitAt('HEAD');
     return tip ? notKeptAt(this.git, tip, path) : [];
   }

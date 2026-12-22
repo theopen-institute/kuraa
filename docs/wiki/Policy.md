@@ -277,7 +277,7 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   of them: in the space the file is in, someone's own file by the document it is beside, and `.kuraa/format.json` from
   admins alone. Devices hear of a new permission one after another: once each has, the rooms on them hold one text
   again. What someone wrote before their device heard that they may no longer change the file, and no one took, goes
-  from their page too, which says so (1000 R1). Who leads a session is read from each device's view,
+  from their page too, which says so, and stays in the file's history on that device, as not kept (1000 R1). Who leads a session is read from each device's view,
   taken only from that device or passed on by one that may change the document (0975).
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.

@@ -1498,7 +1498,7 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** Changes to a file that were not kept (0072): each the commit proposing its text, and the merge; newest first. */
-  notKept(path: string): Promise<{ commit: string; merge: string }[]> {
+  notKept(path: string): Promise<{ commit: string; merge: string | null }[]> {
     return this.reads.notKept(path);
   }
 

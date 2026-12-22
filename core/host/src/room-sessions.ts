@@ -8,7 +8,9 @@ import type { Turn } from './base/serial.js';
 import { pausedBecause } from './git-state.js';
 import type { HostPorts, RoomView } from './host-ports.js';
 import { oneLine } from './messages.js';
+import { keepNotTaken } from './not-kept.js';
 import { heldBase, holdsBase, leads, roomKey, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
+import { signCommitObject } from './signing.js';
 
 /** How long a device that is to lead a room's session waits for the last commit of the one before (Host.takeOver). */
 const LEAD_WAIT_MS = 10_000;
@@ -233,12 +235,19 @@ export class RoomSessions {
    * other holds all of it): its people move to the new room, and edits of theirs
    * not yet here are carried across by the app. Only while `ready` (nothing in
    * this session that is not in a commit the other holds); else false. Told why (`why`), where it is not that others
-   * were joined: the same session taken again, as the others have it (1000 R1: rooms.ts, yieldText).
+   * were joined: the same session taken again, as the others have it (1000 R1: rooms.ts, yieldText). What the room
+   * reads is kept first, then (not-kept.ts), as nowhere else has it.
    */
   async switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean, why?: string): Promise<boolean> {
     return this.host.serial(async () => {
       const rec = this.port.rooms().named(name);
-      if (!rec?.session || !this.port.relay().isOpen(name) || rec.dirty && leads(rec) || !ready()) return false;
+      const may = () => !!rec?.session && this.port.relay().isOpen(name) && !(rec.dirty && leads(rec)) && ready();
+      if (!rec || !may()) return false;
+      if (why) {
+        const key = await this.host.peers?.node.signingKey();
+        await keepNotTaken(this.host.git, rec.path, this.roomText(name)!, key && ((raw) => signCommitObject(raw, key)));
+        if (!may()) return false;
+      }
       const old = this.port.rooms().renew(rec, this.host.workspace);
       rec.moveToSession(session, state, base);
       this.host.log(`moved ${rec.path} to another device's session of it`);

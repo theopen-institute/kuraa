@@ -328,7 +328,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
   not as they save. One `mayChangeHere`, on every local way to a commit. *Done in part (r1221-may-change-here): the
   live sessions' `Access.mayWrite`, which edits a device takes from another, left as it is: made `mayChange`, it
-  needs the protocol raise.* That too, and the rooms brought to one text once every device has heard of a changed rule:
+  needs the protocol raise.* That too, and the rooms brought to one text once every device has heard of a changed rule; what its
+  person wrote before their device heard, and no one took, is kept on that device among the file's changes not kept:
   *Built for protocol 34 (p34-peers), not merged until its release.*
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no

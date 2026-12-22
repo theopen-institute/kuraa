@@ -136,7 +136,7 @@ function commitInfo(c: Commit, path: string): CommitInfo {
 const DOCUMENT_LOG_MOST = 200;
 
 /** What a document's history is read from: its repository, the ref its file's history is on (its space's, or the branch's), and the changes to it not kept. */
-export type DocumentHistoryHost = Pick<HostPorts, 'git' | 'refFor'> & { notKept(path: string): Promise<{ commit: string; merge: string }[]> };
+export type DocumentHistoryHost = Pick<HostPorts, 'git' | 'refFor'> & { notKept(path: string): Promise<{ commit: string; merge: string | null }[]> };
 
 /**
  * A document's history as the app shows it, newest first: the commits that changed its file, across its renames; the

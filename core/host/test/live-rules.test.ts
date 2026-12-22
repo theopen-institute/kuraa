@@ -7,6 +7,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
+import { documentHistory } from '../src/history.js';
 import type { RunningHost } from './kuraa-host.js';
 import { ADA, BO, SLOW, connect, dirs, file, follow, git, insertAt, inviteFrom, joinWorkspace, pair, personFor, start, testnet, together, until } from './peers-setup.js';
 
@@ -92,6 +93,12 @@ describe('live edits, by the rule history is judged by (1000 R1)', () => {
     // His page goes to the room as it is now, as the app does.
     bos = await follow(bos, b, BO);
     expect(roomText(b)).not.toContain('Bo was here');
+    // Not lost: among his changes not kept, on his device alone.
+    const [kept] = (await b.host.peers!.access('notes.md')).notKept;
+    expect(git(dirB, 'show', `${kept!.commit}:notes.md`)).toContain('Bo was here');
+    expect((await documentHistory(b.host, 'notes.md')).find((c) => c.hash === kept!.commit)).toMatchObject({ kind: 'not-kept', path: 'notes.md' });
+    expect(await a.host.notKept('notes.md')).toEqual([]);
+    expect(git(dirA, 'for-each-ref', 'refs/kuraa/not-taken')).toBe('');
     await until(() => bos.read().textContent === adas.read().textContent, 10_000, 'one text');
     expect(bos.read().textContent).toContain('Bo said hello');
     // He reads on as Ada writes.

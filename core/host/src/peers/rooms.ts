@@ -132,7 +132,7 @@ export interface RoomsHost {
   namedVersion(name: string, message: string): Promise<string | null>;
   /** Write and commit a room now, if this device leads it (one moving to another session). */
   settleRoom(name: string): Promise<void>;
-  /** Move a room to another device's session of the file (0077), only while `ready`; else false. `why`: what its people are told, where it is not that others were joined. */
+  /** Move a room to another device's session of the file (0077), only while `ready`; else false. `why`: what its people are told, where it is not that others were joined; what the room read is kept then (Host.notKept). */
   switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean, why?: string): Promise<boolean>;
 }
 
@@ -260,7 +260,7 @@ const HANDOVER_MS = 10_000;
 /** How long an edit is given to go from one device to another, before it is asked whether it was taken (yieldText). */
 const TAKEN_MS = 1000;
 /** What a room's people are told where what they wrote was not taken, as they might no longer change the file (yieldText). */
-const NOT_TAKEN = 'You may no longer change this file. What you wrote in it since is not kept, and it is shown as the others have it.';
+const NOT_TAKEN = 'You may no longer change this file. What you wrote since is in its history, as not kept.';
 /** The least time a holder is given to commit before it is passed over (HostTimings.stallMs): a busy computer is slow, not stalled. */
 const STALL_LEAST_MS = 60_000;
 /** How many commits said, not yet proven, a room keeps. */
@@ -584,7 +584,8 @@ export class Rooms implements RoomsAcross {
    * What was written here in a file this device's person may no longer change (1000 R1): the others, who knew so before
    * this device did, may not have taken it, and never will. Were it left, this room would show a text no one else sees.
    * Asked of each device with this one that may change the file: where they hold it all between them, it is in the text
-   * and nothing is done; else the room goes on from theirs, and its people are told (`reseeded`, `why`). A room this
+   * and nothing is done; else the room goes on from theirs, what it read kept
+   * among the file's changes not kept (switchRoom), and its people are told (`reseeded`, `why`). A room this
    * device leads is not looked at here: the others go on without it in a session of their own (goOn), to which it moves
    * (meetOnce), and what it committed is refused where it comes, and said (Host.notKept).
    */

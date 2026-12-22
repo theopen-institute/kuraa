@@ -82,7 +82,7 @@ export interface HostServed {
   askedOf(path: string): string[];
   treeEntries(paths: string[], branch: string): Promise<TreeEntry[]>;
   setHeaderCommitted(path: string, fields: Record<string, unknown>, by: PresenceUser | null): Promise<string | null>;
-  notKept(path: string): Promise<{ commit: string; merge: string }[]>;
+  notKept(path: string): Promise<{ commit: string; merge: string | null }[]>;
   syncNow(): Promise<Synced>;
   /** Files deleted outside the app, many at once, held for the person (0821), and their answer. */
   heldDeletions(): string[];

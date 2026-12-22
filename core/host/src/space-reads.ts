@@ -5,7 +5,7 @@ import { relative, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import type { Peers } from './peers/index.js';
-import { notKeptAt } from './not-kept.js';
+import { notKeptAt, notTaken, type NotKept } from './not-kept.js';
 import type { Repository } from './repository.js';
 import type { RoomRecord } from './room-records.js';
 import type { Spaces } from './spaces.js';
@@ -116,15 +116,20 @@ export class SpaceReads {
     return readFile(abs).catch(() => null);
   }
 
-  private notKeptMemo = new Map<string, { commit: string; merge: string }[]>();
+  private notKeptMemo = new Map<string, NotKept[]>();
 
   /**
    * Changes to a file that were not kept (0072): made by someone who may not
    * change it, kept out by a merge, which says so (`Kuraa-Refused: <commit>
    * <path>`). Each the commit proposing its text, and the merge; newest first.
+   * Before them, those no other device took live, kept here alone (not-kept.ts).
    * Never the file's text: they stay in its history, to read and take up.
    */
-  async notKept(path: string): Promise<{ commit: string; merge: string }[]> {
+  async notKept(path: string): Promise<NotKept[]> {
+    return [...(await notTaken(this.host.git, path)), ...(await this.keptOut(path))];
+  }
+
+  private async keptOut(path: string): Promise<NotKept[]> {
     const ref = this.refFor(path);
     const tip = await this.host.git.commitAt(ref);
     if (!tip) return [];

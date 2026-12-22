@@ -436,7 +436,7 @@ export function useRooms(ctx: RoomsContext) {
   }));
 
   const services = new Map<string | null, RoomsService>();
-  return {
+  const rooms = {
     /** The service as an editor is given it (a page part's context would give it so), its rooms held by `holder`: a pane's group, or none. */
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
@@ -463,6 +463,8 @@ export function useRooms(ctx: RoomsContext) {
       for (const p of [...carried.keys()]) if (p !== path) carried.delete(p);
     },
   };
+  state.rooms.value = rooms;
+  return rooms;
 }
 
 export type Rooms = ReturnType<typeof useRooms>;

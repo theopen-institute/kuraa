@@ -20,15 +20,13 @@ export interface VersionsContext {
   /** The open document's type, the document as its surface gives it (0423 §3), and the version shown in its place. */
   type: () => DocumentType | undefined;
   document: () => OpenDocument | null;
-  /** Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts); null if it is not. */
-  savePaused: () => string | null;
   viewing: () => Viewing | null;
   /** What components keep through a restore (0182). */
   restoreKeeps: () => string[];
 }
 
 export function useVersions(ctx: VersionsContext) {
-  const { api, layout, path, notice, fail, panes } = useShellState();
+  const { api, layout, path, notice, fail, panes, rooms } = useShellState();
   // A pane's own (the version shown in it, how many times one was asked for: the last asked wins), and its file;
   // `noPane`, what paneOf gives for a pane there is not (closed meanwhile), shared, so nothing is shown in it.
 
@@ -93,7 +91,8 @@ export function useVersions(ctx: VersionsContext) {
     const v = ctx.viewing();
     if (!v) return;
     const date = v.commit ? S.versions.date(v.commit.date) : null;
-    const paused = ctx.savePaused();
+    // Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts).
+    const paused = rooms.value?.savePaused(layout.value.active) ?? null;
     if (paused) {
       notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
       return;

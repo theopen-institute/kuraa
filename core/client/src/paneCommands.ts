@@ -22,8 +22,6 @@ export interface PaneCommandsContext {
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
-  /** What a renamed file's room left for the room at its new name (0136) let go of, but what is carried to `path`. */
-  letGoOfCarried: (path: string) => void;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -63,7 +61,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function select(next: string | null, o: { in?: OpenIn; group?: string } = {}) {
     if (next === null) return;
     // What a renamed file's room left for the room at its new name (0136) is for that file alone.
-    ctx.letGoOfCarried(next);
+    state.rooms.value?.letGoOfCarried(next);
     openTarget({ kind: 'file', path: next }, o);
   }
   /**

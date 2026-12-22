@@ -37,7 +37,7 @@ import { fedBy } from './feedSays.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
-import { useRooms } from './rooms.js';
+import { useRooms, type Rooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { useMayMake } from './mayMake.js';
 import { usePanes } from './panes.js';
@@ -278,11 +278,11 @@ const historyKey = ref(0);
 
 // The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs; the active
 // group's tab shown is what is open (panes.ts).
-// The rooms are made further down (they need the panes' paths); until then a pane has no standing, and the panes'
-// status is read again once they are there.
-const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
+// The rooms are made further down (they need the panes' paths), and given to the window's shared state as they are
+// (`rooms`): until then a pane has no standing, and the panes' status is read again once they are there.
+const roomsGiven = shallowRef<Rooms>();
 const { layout, lookups: paneLookups, paneOf, tabOf, pathOf, path, status, viewing, showSource } = usePanes({
-  standing: (group) => roomsLate.value?.standing(group) ?? null,
+  standing: (group) => roomsGiven.value?.standing(group) ?? null,
 });
 // Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
@@ -403,6 +403,7 @@ const shellState = provideShellState(makeShellState({
   layout,
   path,
   panes: paneLookups,
+  rooms: roomsGiven,
   settings,
   error,
   notice,
@@ -1121,7 +1122,6 @@ const rooms = useRooms({
   // known not to be shared, which has no rules.
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
 });
-roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
 /** The same, followed: a new document is left once none shows it (fileOps.ts). */
@@ -1299,7 +1299,6 @@ function reconnect() {
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
   type: () => type.value,
   document: () => activeDoc.value,
-  savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
   restoreKeeps: () => fh.restoreKeeps(),
 });
@@ -1353,7 +1352,6 @@ const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
-  letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),

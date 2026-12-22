@@ -19,6 +19,7 @@ import * as L from './layout.js';
 import type { FileOps } from './fileOps.js';
 import { newPane, paneLookups, type Pane, type PaneLookups } from './panes.js';
 import type { Renaming } from './renames.js';
+import type { Rooms } from './rooms.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
 import { workspaceScopes, type WorkspaceScope } from './workspaceScope.js';
@@ -55,6 +56,11 @@ export interface ShellShared {
   path: Readonly<Ref<string | null>>;
   /** Each pane's own, its tab shown and that tab's file, by group; what a tab's place is kept by (panes.ts). */
   panes: PaneLookups;
+  /**
+   * The documents' rooms (rooms.ts), given as they are made (useRooms): none before, when a pane has no standing yet
+   * (usePanes reads it as it comes).
+   */
+  rooms: ShallowRef<Rooms | undefined>;
   /** Your settings, as this page has them. */
   settings: Readonly<Ref<Settings>>;
   /** What went wrong last, a note, and saying either (notices.ts). */
@@ -198,6 +204,7 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
       return t?.kind === 'file' ? t.path : null;
     }),
     panes: testPanes(layout),
+    rooms: shallowRef(undefined),
     settings: shallowRef(defaultSettings()),
     error,
     notice,

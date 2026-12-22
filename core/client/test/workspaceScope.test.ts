@@ -61,7 +61,6 @@ describe('the pane last closed', () => {
     const panes = withShellState(state, () => usePaneCommands({
       pages: () => [],
       folderViews: () => [],
-      letGoOfCarried: () => undefined,
       coreMenu: shallowRef(null),
       narrow: () => false,
       area: () => null,

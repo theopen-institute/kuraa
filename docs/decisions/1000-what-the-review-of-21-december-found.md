@@ -394,8 +394,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   author by the renderer (`RenderRequest.author`, `takesAuthor`: `kuraa.run.renderers` 1.3; render-pandoc's and
   engine-r's each their own), the interchange by its name in the type (`interchange`, `kuraa.format` 4.13, `toPandoc`
   read as its `pandoc`) and the renderer (`reads`), the own components' order and brokers from their manifests
-  (`after`, `broker`). Left: the shapes language, `pdf-marks.ts`, `readable.ts`, `serverAdd.ts` and the admin client,
-  the features' settings held as fixed keys.*
+  (`after`, `broker`). Left: the shapes language, `pdf-marks.ts`, `readable.ts`,
+  the features' settings held as fixed keys.* *Done in part (r1221-server-admin): the server's administration beside
+  the peer layer (`serverAdmin.ts`, `yourServersAdmin.ts`), `peers/serverAdd.ts` keeping the connection and `add`,
+  `keep-settings` and `claim`. The fixed keys wait for the protocol's next raise: a device before reads the old key alone.
+  Only `formatBar` has a feature that reads it.*
 
 **Into the core:**
 

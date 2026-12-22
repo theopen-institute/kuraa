@@ -8,8 +8,10 @@ describe('links handed to a server', () => {
     let made = 0;
     const servers = {
       list: async () => [{ key: 'aa'.repeat(32), name: 'field', role: 'admin' }],
-      givenHeld: async () => ({ digest: `d${made}`, given: [{ workspace: 'ws', name: 'Notes', left: 0 }] }),
-      giveLinks: vi.fn(async () => undefined),
+      admin: {
+        givenHeld: async () => ({ digest: `d${made}`, given: [{ workspace: 'ws', name: 'Notes', left: 0 }] }),
+        giveLinks: vi.fn(async () => undefined),
+      },
     };
     const given = new GivenLinks({
       servers: () => servers as never,

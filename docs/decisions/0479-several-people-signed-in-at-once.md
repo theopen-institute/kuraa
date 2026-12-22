@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 changes: [0136, 0402]
 ---
@@ -14,7 +14,7 @@ narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app 
 with a hub for each person signed in. Keeps 0402's option A (nothing sealed) and
 [0454](0454-one-place-holds-your-identity.md) (one place holds your identity).
 
-**Status: decided by the owner (2026-12-07); being built, in the steps below: steps 1 to 3 built.**
+**Status: decided by the owner (2026-12-07); built, in the steps below.**
 
 ## Why
 

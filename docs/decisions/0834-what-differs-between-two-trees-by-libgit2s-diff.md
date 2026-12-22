@@ -1,11 +1,10 @@
 ---
-status: in progress
+status: done
 area: sync
 ---
 # 0834 · What differs between two trees, by libgit2's diff
 
-**Status: in progress.** Built, released with the libgit2 builds `es-git-326e273-kuraa.8` and pinned; the host's own
-reading goes at 0.34 (*Steps*).
+**Status: built**, released with the libgit2 builds `es-git-326e273-kuraa.8` and pinned; the host's own reading is gone.
 
 ## Why
 
@@ -57,7 +56,7 @@ it. No history Kuraa has made holds one (git never writes one).
    host's own reading (repository-libgit.test.ts). *Built*, with a build of its own.
 2. A release of the libgit2 builds with it (the "Dependency: libgit2" workflow), pinned (`release.mjs --pin`): with
    0832's libgit2.patch, which awaited one too. *Done*: `es-git-326e273-kuraa.8`, pinned.
-3. At 0.34, the host's own reading taken away (`node scripts/transitions.mjs --due`).
+3. At 0.34, the host's own reading taken away (`node scripts/transitions.mjs --due`). *Done.*
 
 ## Not decided
 

@@ -11,12 +11,14 @@ import type { Shell } from './shell.js';
 import type { ShellState } from './shellState.js';
 
 /** What the shared state does not give: read as they are now, or done. */
-export type PaneAppParts = Omit<PaneGroupApp, 'ready' | 'editingSettings' | 'api' | 'settings' | 'workspace' | 'path' | 'shell' | 'shownDrawn' | 'docMenu' | 'features' | 'overPanels' | 'footPanels' | 'openSync' | 'narrow' | 'fh' | 'documentOf' | 'documentTick' | 'documentView' | 'editorSettings'> & {
+export type PaneAppParts = Omit<PaneGroupApp, 'ready' | 'editingSettings' | 'api' | 'settings' | 'workspace' | 'path' | 'shell' | 'shownDrawn' | 'docMenu' | 'features' | 'overPanels' | 'footPanels' | 'openSync' | 'narrow' | 'othersHere' | 'fh' | 'documentOf' | 'documentTick' | 'documentView' | 'editorSettings'> & {
   shell: () => Shell;
   /** The ⋯ menu open, the open document as panels follow it, one pane seen at a time. */
   docMenu: Readonly<Ref<PaneGroupApp['docMenu']>>;
   openSync: Readonly<Ref<PaneGroupApp['openSync']>>;
   narrow: Readonly<Ref<boolean>>;
+  /** Who else has the open document open, where a pane's top band says it (windowRow.ts, `bandOthers`). */
+  othersHere: () => PaneGroupApp['othersHere'];
   /** The features' runtime: its panels and menus, and the component that would open a document where none in use does. */
   fh: FeatureHost;
   /** Each pane's document as its surface gives it (documentTabs.ts). */
@@ -25,7 +27,7 @@ export type PaneAppParts = Omit<PaneGroupApp, 'ready' | 'editingSettings' | 'api
 };
 
 export function makePaneApp(state: ShellState, parts: PaneAppParts): PaneGroupApp {
-  const { shell, docMenu, openSync, narrow, fh, docs, openSettingsAt, ...rest } = parts;
+  const { shell, docMenu, openSync, narrow, othersHere, fh, docs, openSettingsAt, ...rest } = parts;
   return {
     get ready() { return state.ready.value; },
     get editingSettings() { return state.editingSettings.value; },
@@ -42,6 +44,7 @@ export function makePaneApp(state: ShellState, parts: PaneAppParts): PaneGroupAp
     get path() { return state.path.value; },
     get openSync() { return openSync.value; },
     get narrow() { return narrow.value; },
+    get othersHere() { return othersHere(); },
     fh,
     ...rest,
     documentOf: (group) => docs.of(group),

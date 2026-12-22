@@ -313,7 +313,6 @@ export class PeerNode {
       dhtAddress: () => this.transport.net.dhtAddress,
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
-      turnedAway: (link) => this.hearing.turnedAway.has(link),
       offers: () => this.saying.offered,
       wake: () => this.saying.wakeAt,
     });
@@ -473,6 +472,7 @@ export class PeerNode {
       refresh: () => this.refresh(),
       membersChanged: (except) => this.membersChanged(except),
       signingKeyNow: () => this.signingKeyNow(),
+      sayLetIn: (link) => this.sayLetIn(link),
       settle: (conn) => this.transport.connections.settle(conn),
       sayHealth: (link) => this.history.transfer.sayHealth(link),
       tellPresence: () => this.transport.reaching.tellPresence(),
@@ -779,8 +779,17 @@ export class PeerNode {
     // How it merges, and the records, which the join's hello did not carry.
     await this.membersChanged();
     for (const link of [...this.links.values()]) {
-      if (link.accepted) events.accepted?.(link);
-      else if (link.hello) await this.hearing.hello(link, link.hello);
+      if (link.accepted) this.sayLetIn(link);
+      else {
+        // Heard in the link's turn (1000 S2), as any hello is: beside one it says meanwhile, each would let it in. One
+        // whose first hello is being heard now, too, which may have found this device joining still: not waited for.
+        const waiting = () => link.state.at === 'joining' || link.state.at === 'proving';
+        const known = waiting();
+        const heard = link.turn(async () => {
+          if (waiting() && link.hello) await this.hearing.hello(link, link.hello);
+        }, (e) => this.o.log(`peers: ${e.message}`));
+        if (known) await heard;
+      }
     }
     // Links made while it joined, not let in: given their while again from now (0970), as their first passed while it
     // joined, when none is closed (else kept open for as long as the other end kept them up).
@@ -788,6 +797,16 @@ export class PeerNode {
     this.transport.reaching.tellPresence();
     await this.retopic();
     this.lookAgain();
+  }
+
+  /** The events each link was last told let in to (sayLetIn): a joining node's are replaced as it goes on (becomeMember). */
+  private readonly toldLetIn = new WeakMap<PeerLink, NodeEvents>();
+
+  /** A device let in, told to the events as they are now, once each: as it is let in, and to those a joining node goes on with. */
+  private sayLetIn(link: PeerLink): void {
+    if (this.toldLetIn.get(link) === this.events) return;
+    this.toldLetIn.set(link, this.events);
+    this.events.accepted?.(link);
   }
 
   /** A branch brought in (bringing.ts): a copy waiting for its history (awaitHistory) has some of it. */

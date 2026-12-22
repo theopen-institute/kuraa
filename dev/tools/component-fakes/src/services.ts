@@ -1,5 +1,6 @@
 // The editor's other services, faked (0423 §4, step 2): what a document's format does in an editor (`kuraa.formats`),
-// the blocks drawn in it (`kuraa.blocks`), code chunks' runners (`kuraa.code` 1.1), and what the host runs and its run
+// the blocks drawn in it (`kuraa.blocks`), the open document's code session (`kuraa.code` 2) with
+// 1's runners of code chunks, and what the host runs and its run
 // routes (`kuraa.running`, 1000 M2), each in memory, what the part
 // asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
 import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkRef, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, DocumentRuns, FormatsService, PackageInfo, Room, RunInfo, RunningService, RunRequest } from '@kuraa-writer/page-kit';
@@ -153,7 +154,7 @@ export interface FakeRunner extends DocumentRunner {
   setRun(pos: number, run: Partial<Omit<CodeChunkRun, 'error' | 'chunk'>> | null): void;
 }
 
-/** A fake code service, and what the test reads of it and does to it. */
+/** A fake code service (`kuraa.code` 2, with 1's runners and drawers, for a part whose manifest names 1), and what the test reads of it and does to it. */
 export interface FakeCode extends CodeService {
   /** The runners made, one for each room asked of. */
   readonly runners: FakeRunner[];
@@ -164,7 +165,7 @@ export interface FakeCode extends CodeService {
 }
 
 /**
- * Code chunks' runners and drawers (`kuraa.code` 1.1), in memory: a runner for each room asked of, its chunks as set,
+ * The open document's session as the test says (`kuraa.code` 2), and code chunks' runners and drawers (1's), in memory: a runner for each room asked of, its chunks as set,
  * the runs asked recorded, how each chunk stands as the test says; nothing runs.
  */
 export function fakeCode(o: FakeCodeOptions = {}): FakeCode {

@@ -46,7 +46,7 @@ function repo(): { dir: string; git: Repository; base: string } {
 /** Commit a file's text, signed with a key. */
 async function commit(r: { dir: string; git: Repository }, path: string, text: string, key: { publicKey: Buffer; secretKey: Buffer }): Promise<string> {
   writeFileSync(join(r.dir, path), text);
-  return commitSigned(r.git, [path], `Change ${path}`, key, join(r.dir, '.git', 'tmp'));
+  return commitSigned(r.git, [path], `Change ${path}`, key);
 }
 
 /** A policy: Ada its admin, Bo a member, and the operations given after. */
@@ -94,7 +94,7 @@ describe('the gate, step 4', () => {
     const named = (ops: string[]) => (message: string) => `${message}\n\nKuraa-Policy: ${ops.join(' ')}`;
     const signed = async (path: string, text: string, line: (m: string) => string) => {
       writeFileSync(join(r.dir, path), text);
-      return commitSigned(r.git, [path], line(`Change ${path}`), ada.key, join(r.dir, '.git', 'tmp'));
+      return commitSigned(r.git, [path], line(`Change ${path}`), ada.key);
     };
     // Work arriving from another device: on none of this device's branches while it is judged (0935: what they hold
     // already is waited for no more), as fetched work is.
@@ -273,12 +273,12 @@ describe('the gate, step 4', () => {
 
   it('makes merges again: one holding a change of its own is judged as that change; an honest one, or one that kept a side, is not', async () => {
     const r = repo();
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
     const left = await commit(r, 'free.md', 'Ada’s.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
     const right = await commit(r, 'free.md', 'Anyone may.\n\nBo’s line.\n', bo.key);
     // An honest merge, as any device makes it: nothing of its own.
-    const honest = (await mergeCommits(r.git, left, right, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit;
+    const honest = (await mergeCommits(r.git, left, right, { typeFor: (p, h) => registry.resolve(p, h) })).commit;
     expect((await gate(r.git, r.base, honest, ctx)).keeps.size).toBe(0);
     // The same merge, with notes.md changed in it too (unsigned: no one's): that change is refused.
     const tree = run(r.dir, 'rev-parse', `${honest}^{tree}`);
@@ -306,7 +306,7 @@ describe('the gate, step 4', () => {
   it('honours a merge’s word that it kept a file only where this device would keep that change out too; a server’s merges are made again whatever version they name (0099)', async () => {
     const r = repo();
     const server = crypto.keyPair();
-    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`);
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`);
     const ctx: GateContext = { ...policy(), servers: new Set([hex(server)]), remake, mergeTrailer: String(MERGE_VERSION) };
     // Ada changes notes.md; Bo, who may, changes free.md, on another side.
     const left = await commit(r, 'notes.md', '# Notes\n\nAda’s.\n', ada.key);
@@ -339,7 +339,7 @@ describe('the gate, step 4', () => {
 
   it('takes no merge’s dropping of someone’s change unseen: of more than two parents, or by another version of merging (0112)', async () => {
     const r = repo();
-    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`);
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`);
     // Only Ada changes notes.md. She does; Bo changes free.md on another side, as he may.
     const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
     const adas = await commit(r, 'notes.md', '# Notes\n\nAda’s, as only she may.\n', ada.key);
@@ -354,7 +354,7 @@ describe('the gate, step 4', () => {
     const elsewhere = run(r.dir, 'commit-tree', `${bos}^{tree}`, '-p', adas, '-p', bos, '-m', `Merge\n\nKuraa-Merge: ${mergeTrailerValue('merge@5 git@1.0 pandoc@3')}`);
     expect([...(await gate(r.git, adas, elsewhere, { ...ctx, from: bo.id })).keeps.keys()]).toEqual(['notes.md']);
     // The honest merge, from any version, holds both changes: nothing of its own.
-    const honest = (await mergeCommits(r.git, adas, bos, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit;
+    const honest = (await mergeCommits(r.git, adas, bos, { typeFor: (p, h) => registry.resolve(p, h) })).commit;
     expect((await gate(r.git, adas, honest, { ...ctx, from: bo.id })).keeps.size).toBe(0);
   });
 
@@ -383,14 +383,14 @@ describe('the gate, step 4', () => {
 
   it('keeps a refused change out though it comes merged with an allowed change to the same file, whichever parent is first (0136)', async () => {
     const r = repo();
-    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
+    const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), remake: async (a, b) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`), mergeTrailer: String(MERGE_VERSION) };
     // Ada changes her file; Bo, who may not, changes it too, from the same start.
     const adas = await commit(r, 'notes.md', '# Field notes\n\nThe tide was out.\n', ada.key);
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
     const bos = await commit(r, 'notes.md', '# Notes\n\nThe tide was out.\n\nBo’s line.\n', bo.key);
     expect((await gate(r.git, r.base, bos, ctx)).refused.map((x) => x.path)).toEqual(['notes.md']);
     // The plain merge of the two, as any device makes it, with the parents in either order: Bo's change is in it.
-    const tree = run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, adas, bos, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: join(r.dir, '.git', 'tmp') })).commit}^{tree}`);
+    const tree = run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, adas, bos, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`);
     expect(run(r.dir, 'show', `${tree}:notes.md`)).toContain('Bo’s line.');
     for (const parents of [[adas, bos], [bos, adas]]) {
       const merge = run(r.dir, 'commit-tree', tree, '-p', parents[0]!, '-p', parents[1]!, '-m', `Merge\n\nKuraa-Merge: ${MERGE_VERSION}`);
@@ -436,7 +436,7 @@ describe('the gate, step 4', () => {
     const ctx: GateContext = policy({ t: 'rule', path: 'notes.md', by: [ada.id] });
     // Ada moves her file (the same content under a new name); Bo, who may not change it, changes it where it was.
     renameSync(join(r.dir, 'notes.md'), join(r.dir, 'field.md'));
-    const left = await commitSigned(r.git, ['notes.md', 'field.md'], 'Rename notes.md to field.md', ada.key, join(r.dir, '.git', 'tmp'));
+    const left = await commitSigned(r.git, ['notes.md', 'field.md'], 'Rename notes.md to field.md', ada.key);
     run(r.dir, 'checkout', '-q', '-f', '-b', 'side', r.base);
     const right = await commit(r, 'notes.md', '# Notes\n\nBo’s tide.\n', bo.key);
     run(r.dir, 'checkout', '-q', '-f', 'main');
@@ -461,9 +461,8 @@ describe('the gate, step 4', () => {
   it('refuses a change kept out where a merge made otherwise carried it to where the other side moved the file (0222)', async () => {
     const r = repo();
     const server = crypto.keyPair();
-    const tmp = join(r.dir, '.git', 'tmp');
     const typeFor = (p: string, h: string) => registry.resolve(p, h);
-    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor, tmpDir: tmp })).commit}^{tree}`);
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor })).commit}^{tree}`);
     const ctx: GateContext = { ...policy({ t: 'rule', path: 'notes.md', by: [ada.id] }), servers: new Set([hex(server)]), remake, mergeTrailer: String(MERGE_VERSION) };
     // Bo, who may not change notes.md, changes it where it was.
     run(r.dir, 'checkout', '-q', '-b', 'side', r.base);
@@ -474,7 +473,7 @@ describe('the gate, step 4', () => {
       run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
       rmSync(join(r.dir, 'notes.md'));
       writeFileSync(join(r.dir, 'field.md'), text!);
-      moves.push([await commitSigned(r.git, ['notes.md', 'field.md'], message!, ada.key, tmp), text!]);
+      moves.push([await commitSigned(r.git, ['notes.md', 'field.md'], message!, ada.key), text!]);
     }
     for (const [adas, moved] of moves) {
       // Merged plainly (as version 7's git did, or a program of its own), Bo's change goes where Ada moved the file.
@@ -497,14 +496,14 @@ describe('the gate, step 4', () => {
           expect(g.refused.map((x) => [x.path, x.commit, x.by]), `${name}, from ${ours === r.base ? 'the start' : 'Ada’s'}`).toEqual([['field.md', bos, 'Bo']]);
           expect([...g.keeps]).toEqual([['field.md', kept]]);
           // The merge this device makes of it holds field.md as Ada moved it, and says why.
-          const out = await mergeCommits(r.git, ours, merge, { typeFor, tmpDir: tmp, keeps: g.keeps, refused: g.refused });
+          const out = await mergeCommits(r.git, ours, merge, { typeFor, keeps: g.keeps, refused: g.refused });
           expect(run(r.dir, 'show', `${out.commit}:field.md`)).toBe(moved.trimEnd());
           expect(run(r.dir, 'ls-tree', '--name-only', out.commit).split('\n')).toEqual(['field.md', 'free.md']);
           expect(run(r.dir, 'log', '-1', '--format=%B', out.commit)).toContain('Kept field.md as it was: not Bo to change');
         }
       }
       // A merge that kept Bo's change out, as merging does now, has nothing refused: field.md is as Ada moved it.
-      const honest = await mergeCommits(r.git, adas, bos, { typeFor, tmpDir: tmp, keeps: new Map([['notes.md', null]]), refused: [{ commit: bos, path: 'notes.md', by: 'Bo' }] });
+      const honest = await mergeCommits(r.git, adas, bos, { typeFor, keeps: new Map([['notes.md', null]]), refused: [{ commit: bos, path: 'notes.md', by: 'Bo' }] });
       expect(run(r.dir, 'rev-parse', `${honest.commit}:field.md`)).toBe(kept);
       for (const ours of [r.base, adas]) expect((await gate(r.git, ours, honest.commit, ctx)).keeps.size).toBe(0);
     }
@@ -513,7 +512,6 @@ describe('the gate, step 4', () => {
   it('judges a merge that differs from a side on someone’s own file, where there are no rules: kept as its owner made it (0975, PA-3)', async () => {
     const r = repo();
     const own = `notes.md.annotations/@${bo.id}.jsonld`;
-    const tmp = join(r.dir, '.git', 'tmp');
     // No write rules: the quick path (judging nothing but own files and what no one brings in).
     const p = policy();
     // Bo changes his own file, beside notes.md.
@@ -530,7 +528,7 @@ describe('the gate, step 4', () => {
     expect(g.refused.map((x) => [x.path, x.commit])).toEqual([[own, merge]]);
     expect([...g.keeps]).toEqual([[own, run(r.dir, 'rev-parse', `${bos}:${own}`)]]);
     // A merge that holds both sides' changes undoes nothing: taken, as before.
-    const both = await mergeCommits(r.git, adas, bos, { typeFor: (q, h) => registry.resolve(q, h), tmpDir: tmp });
+    const both = await mergeCommits(r.git, adas, bos, { typeFor: (q, h) => registry.resolve(q, h) });
     expect((await gate(r.git, bos, both.commit, { ...p, from: ada.id })).refused).toEqual([]);
   });
 
@@ -555,8 +553,7 @@ describe('the gate, step 4', () => {
 
   it('takes a member’s merge of two admins’ changes to .kuraa/format.json, which holds both: the merge’s own is nothing (0975, M-1)', async () => {
     const r = repo();
-    const tmp = join(r.dir, '.git', 'tmp');
-    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: tmp })).commit}^{tree}`);
+    const remake = async (a: string, b: string) => run(r.dir, 'rev-parse', `${(await mergeCommits(r.git, a, b, { typeFor: (p, h) => registry.resolve(p, h) })).commit}^{tree}`);
     const ctx: GateContext = { ...policy(), servers: new Set(), remake, mergeTrailer: String(MERGE_VERSION) };
     mkdirSync(join(r.dir, '.kuraa'));
     // Ada requires one name on one device, another on another; Bo's device, holding both, merges them.
@@ -564,7 +561,7 @@ describe('the gate, step 4', () => {
     run(r.dir, 'checkout', '-q', '-f', '-B', 'main', r.base);
     mkdirSync(join(r.dir, '.kuraa'), { recursive: true });
     const other = await commit(r, '.kuraa/format.json', '{"requires":["sets:typed-columns"]}\n', ada.key);
-    const merged = await mergeCommits(r.git, one, other, { typeFor: (p, h) => registry.resolve(p, h), tmpDir: tmp });
+    const merged = await mergeCommits(r.git, one, other, { typeFor: (p, h) => registry.resolve(p, h) });
     expect(run(r.dir, 'show', `${merged.commit}:.kuraa/format.json`)).toContain('sets:typed-columns');
     expect(run(r.dir, 'show', `${merged.commit}:.kuraa/format.json`)).toContain('kuraa-fields');
     const signed = run(r.dir, 'commit-tree', `${merged.commit}^{tree}`, '-p', one, '-p', other, '-m', `Merge\n\nKuraa-Merge: ${MERGE_VERSION}`);
@@ -574,7 +571,6 @@ describe('the gate, step 4', () => {
 
   it('counts a commit as its signer’s only in the workspace it was made in (0975, PA-5)', async () => {
     const r = repo();
-    const tmp = join(r.dir, '.git', 'tmp');
     // notes.md is Bo's alone to change; Ada, in another workspace with him too, brings in his commits from there.
     const p = policy({ t: 'rule', path: 'notes.md', by: [bo.id] });
     const heads = [...p.known].slice(-1);
@@ -583,7 +579,7 @@ describe('the gate, step 4', () => {
     const bos = async (lines: string[], base = r.base) => {
       run(r.dir, 'checkout', '-q', '-f', '-B', 'main', base);
       writeFileSync(join(r.dir, 'notes.md'), `# Notes\n\nBo’s, ${lines.join(', ') || 'no lines'}.\n`);
-      return commitSigned(r.git, ['notes.md'], `Change notes.md${lines.length ? `\n\n${lines.join('\n')}` : ''}`, bo.key, tmp);
+      return commitSigned(r.git, ['notes.md'], `Change notes.md${lines.length ? `\n\n${lines.join('\n')}` : ''}`, bo.key);
     };
     // As the other workspace's operations are, once nothing waits for them (the device said it holds none, or later
     // work built on them): known, so not waited for, but not held.
@@ -599,7 +595,7 @@ describe('the gate, step 4', () => {
     // Ada's work built on it, naming this workspace's policy (0898 waits for nothing it built on): Bo's still not his.
     run(r.dir, 'checkout', '-q', '-f', '-B', 'main', before);
     writeFileSync(join(r.dir, 'free.md'), 'Ada’s, on top.\n');
-    const onTop = await commitSigned(r.git, ['free.md'], `Change free.md\n\nKuraa-Policy: ${heads.join(' ')}\nKuraa-Workspace: ${WS}`, ada.key, tmp);
+    const onTop = await commitSigned(r.git, ['free.md'], `Change free.md\n\nKuraa-Policy: ${heads.join(' ')}\nKuraa-Workspace: ${WS}`, ada.key);
     // As fetched work is: on none of this device's branches while it is judged (0935).
     run(r.dir, 'update-ref', 'refs/heads/main', r.base);
     const g = await gate(r.git, r.base, onTop, { ...ctx, known: p.known });

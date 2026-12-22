@@ -9,7 +9,7 @@ import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat 
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { absent, syncTree, writeAtomic } from './base/files.js';
-import { homePersonFile, kuraaHome } from './peers/person.js';
+import { homePersonFile, kuraaHome } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
 
 /** The git folder's record of the folder it belongs to: Kuraa's own, never git's `core.worktree` (with which git in a duplicate would work on the original). */

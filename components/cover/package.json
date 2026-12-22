@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "cover",
     "label": "Header art",
+    "after": "read-aloud",
     "description": "A picture across the top of a document: one of yours, or a photo found on Unsplash.",
     "onByDefault": true,
     "scope": "person",

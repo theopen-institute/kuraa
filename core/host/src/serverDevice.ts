@@ -5,10 +5,8 @@
 // yours (unmarked: as your phone is), and it answers a link good once for an hour, which makes a passkey in a browser and
 // signs that browser in.
 import { HttpError } from './base/errors.js';
-import type { Person } from './peers/person.js';
-import type { AddAnswer, AddRequest } from './peers/serverAdd.js';
-import type { ServerLine } from './peers/serverLine.js';
-import { isHexKey } from './peers/shapes.js';
+import { isHexKey, loadPerson, loadXwingNamed, type Person, type ServerLine } from './peers/index.js';
+import { type AddAnswer, type AddRequest, loadServerTalk } from './serverAdmin.js';
 import { serverInfo, serverOrigin } from './serverAccount.js';
 
 export { serverOrigin };
@@ -28,8 +26,8 @@ export async function serverAt(address: string, known?: string): Promise<ServerL
  * take (0384). Its link for a passkey there.
  */
 export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswer>, name: string, person: Person, you: unknown): Promise<{ link: string; expires: number }> {
-  const { vouchFor } = await import('./peers/person.js');
-  const { nameXwing, xwingWordHolds } = await import('./peers/xwingNamed.js');
+  const { vouchFor } = await loadPerson();
+  const { nameXwing, xwingWordHolds } = await loadXwingNamed();
   const k = await ask({ t: 'device-key' });
   if (k.t !== 'device-key' || !isHexKey(k.key) || !isHexKey(k.box)) throw new HttpError(502, `“${name}” gave an answer this app does not read: update it`);
   // Its X-Wing key named in the same act (0779), where it gave one with its key's word for it: what a space's readers seal
@@ -42,7 +40,7 @@ export async function deviceAsked(ask: (request: AddRequest) => Promise<AddAnswe
 
 /** `line`'s server made one of `person`'s devices by its address (`deviceAsked`, asked over the DHT as their identity). */
 export async function makeServerDevice(line: ServerLine, person: Person, you: unknown, bootstrap: unknown[] | undefined): Promise<{ link: string; expires: number }> {
-  const { askServer, ServerAskError } = await import('./peers/serverAdd.js');
+  const { askServer, ServerAskError } = await loadServerTalk();
   return deviceAsked(async (request) => {
     try {
       return await askServer(line.at, request, { bootstrap, name: line.name, as: person });

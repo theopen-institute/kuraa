@@ -15,7 +15,37 @@ import type { SwarmConnection } from 'hyperswarm';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { failedJoins } from '../src/peers/joinReport.js';
 import { LET_IN_AGAIN } from '../src/peers/inviting.js';
+import { LinkLife } from '../src/peers/linkState.js';
 import { NOTES, SLOW, api, dirs, file, git, hosts, inviteFrom, joinWorkspace, personFor, repo, start, testnet, until } from './peers-setup.js';
+
+/** A device's link as its messages are handed to a node here, on no connection: what the node says to it kept in `said`. */
+class StandIn extends LinkLife {
+  belongs = false;
+  proved = false;
+  readonly said = Promise.resolve();
+  hello: { workspace: string } | null = null;
+  readonly present = new Set<string>();
+
+  constructor(readonly key: string, private readonly told: ControlMessage[]) {
+    super();
+  }
+
+  send(m: ControlMessage): void {
+    if (!this.closed) this.told.push(m);
+  }
+
+  queue(fn: () => Promise<void>): void {
+    void fn();
+  }
+
+  takeRefs(): boolean {
+    return true;
+  }
+
+  close(): void {
+    this.ended();
+  }
+}
 
 describe('invite links', () => {
   async function joinBy(link: string, name: string, timeoutMs = 20_000 * SLOW): Promise<string> {
@@ -140,13 +170,13 @@ describe('invite links', () => {
     const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
     const connection = () => {
       const said: ControlMessage[] = [];
-      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), takeRefs: () => true, close: () => void (link.closed = true) };
+      const link = new StandIn(key, said);
       return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
     };
     // Its hello taken, and its connection gone at once.
     const first = connection();
     const heard = first.message(hello);
-    first.link.closed = true;
+    first.link.close();
     await heard;
     expect(first.link.accepted).toBe(false);
     // On the one it has now: welcomed.
@@ -155,7 +185,7 @@ describe('invite links', () => {
     expect(second.said.map((m) => m.type)).toContain('welcome');
     expect(second.link.accepted).toBe(true);
     // Gone again once let in, before its join came: welcomed again on the next.
-    second.link.closed = true;
+    second.link.close();
     const third = connection();
     await third.message(hello);
     expect(third.said.map((m) => m.type)).toContain('welcome');
@@ -177,7 +207,7 @@ describe('invite links', () => {
     const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, joiner)! } as ControlMessage;
     const connection = (key: string) => {
       const said: ControlMessage[] = [];
-      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), takeRefs: () => true, close: () => void (link.closed = true) };
+      const link = new StandIn(key, said);
       return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
     };
     // The same hello from another device: turned away, nothing given, and the link for one person not used up.
@@ -215,7 +245,7 @@ describe('invite links', () => {
     const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
     const connection = () => {
       const said: ControlMessage[] = [];
-      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), takeRefs: () => true, close: () => void (link.closed = true) };
+      const link = new StandIn(key, said);
       return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
     };
     const admit = vi.spyOn(node.identity, 'admit').mockRejectedValueOnce(new Error('held back'));
@@ -378,7 +408,9 @@ describe('what a device says to whoever connects', () => {
     const node = a.host.peers!.node;
     const ws = (await node.identity.workspace())!.id;
     const sent: ControlMessage[] = [];
-    const link = { key: 'b'.repeat(64), accepted: true, closed: false, said: Promise.resolve(), hello: { workspace: ws }, send: (m: ControlMessage) => sent.push(m), queue: (fn: () => Promise<void>) => void fn() };
+    const link = new StandIn('b'.repeat(64), sent);
+    link.hello = { workspace: ws };
+    link.letIn();
     const message = (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m);
     const records = () => sent.filter((m) => m.type === 'records').length;
     await Promise.all(Array.from({ length: 50 }, () => message({ type: 'want', have: [] })));

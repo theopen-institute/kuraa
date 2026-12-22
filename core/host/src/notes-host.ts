@@ -26,8 +26,7 @@ import { WorkspaceFolder } from './workspace-folder.js';
 import { IncomingDeletions } from './incoming-deletions.js';
 import { putAway, sweepKept } from './putAway.js';
 import type { Carried } from './carries/index.js';
-import type { Peers, PeerOptions } from './peers/peers.js';
-import type { SyncHost } from './peers/sync-host.js';
+import { loadApprovals, loadHolder, loadPairing, loadPeers, loadPerson, type PeerOptions, type Peers, personFile, PersonKeys, type SyncHost } from './peers/index.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
@@ -38,9 +37,7 @@ import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
 import { coreKnows, isNotesWorkspace, NOTES, WORKSPACE_KINDS } from './workspaceFormat.js';
-import { personFile } from './peers/person.js';
 import { parametersOf, readWorkspaceInfo } from './workspace.js';
-import { PersonKeys } from './peers/personKeys.js';
 
 export interface NotesHostOptions {
   /** The notes' folder: a git working tree, a notes workspace. */
@@ -115,7 +112,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.mergeSignature = mergeSignature(o.types);
     this.timings = { outsideCommitMs: o.commitMs ?? 2000 };
     this.paths = new WorkspacePaths(this.dir);
-    this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
+    this.spaces = new Spaces(this.git, this.dir);
     this.commits = new Committer(this);
     // No room holds a file here: the app writes them all.
     this.outside = new OutsideFiles(this, { held: () => false });
@@ -145,10 +142,6 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     name: () => basename(this.dir),
     log: (m) => this.log(m),
   });
-
-  get tmpDir(): string {
-    return join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'tmp');
-  }
 
   /** A path in the notes: never outside them, in .git, or through a link (workspace-paths.ts, 0037). */
   resolvePath(path: string, o: { link?: 'self' } = {}): string {
@@ -208,9 +201,9 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     const { reads } = parametersOf(WORKSPACE_KINDS[NOTES]?.parameters, (await readWorkspaceInfo(this.dir)).parameters);
     this.registry.readAs(reads);
     this.mergeSignature = mergeSignature(this.o.types, this.registry.readsInForce());
-    await mkdir(this.tmpDir, { recursive: true });
+    await mkdir(join(this.gitDirPath, 'kuraa'), { recursive: true });
     await this.spaces.refresh(await this.branchName());
-    const { Peers } = await import('./peers/peers.js');
+    const { Peers } = await loadPeers();
     const peers = new Peers(this, this.o.peers, join(this.gitDirPath, 'kuraa'));
     try {
       await peers.start();
@@ -391,7 +384,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   }
 
   private judged(): JudgedMerge {
-    return { git: this.git, gate: this.gate, typeFor: (path, head) => this.registry.resolve(path, head), tmpDir: this.tmpDir, signature: this.mergeSignature };
+    return { git: this.git, gate: this.gate, typeFor: (path, head) => this.registry.resolve(path, head), signature: this.mergeSignature };
   }
 
   remakeMergeTree(a: string, b: string): Promise<string> {
@@ -468,14 +461,6 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
 
   /** No sessions to tell: nothing is open here but in the app. */
   broadcastPath(): void {}
-
-  runFor(): Promise<{ ok: false; why: string }> {
-    return Promise.resolve({ ok: false, why: 'This device runs nothing.' });
-  }
-
-  renderFor(): Promise<{ refused: string }> {
-    return Promise.resolve({ refused: 'This device renders nothing.' });
-  }
 }
 
 /**
@@ -507,9 +492,9 @@ export async function startNotesHost(o: NotesHostOptions): Promise<NotesHost> {
 export async function askToBeYours(h: NotesHost, o: { file: string; name: string; bootstrap?: string[]; words: (code: string) => void }): Promise<{ name: string }> {
   const peers = h.peers;
   if (!peers) throw new Error('Not syncing yet');
-  const { readPerson } = await import('./peers/person.js');
-  const { deviceRequest, keepVouched, keepXwingAnswered, requestKey } = await import('./peers/holder.js');
-  const { readVouched } = await import('./peers/approvals.js');
+  const { readPerson } = await loadPerson();
+  const { deviceRequest, keepVouched, keepXwingAnswered, requestKey } = await loadHolder();
+  const { readVouched } = await loadApprovals();
   const mine = await readPerson(o.file);
   const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
   if (!(await others()).length) {
@@ -517,7 +502,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   }
   const asked = await requestKey(o.file);
   const key = asked.key.publicKey.toString('hex');
-  const { offerPairing } = await import('./peers/pairing.js');
+  const { offerPairing } = await loadPairing();
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
     // With its X-Wing key and its word for it (0779), so the holder names it as it adds this app, as for any device.
@@ -552,7 +537,7 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
 /** Make a folder a workspace (with `{ kind: NOTES }`, a notes workspace) and join one by an invite link. */
 export { initWorkspace } from './workspace.js';
 export { NOTES } from './workspaceFormat.js';
-export { joinWorkspace } from './peers/join.js';
+export { joinWorkspace } from './peers/index.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
-export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
-export { PersonKeys } from './peers/personKeys.js';
+export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/index.js';
+export { PersonKeys } from './peers/index.js';

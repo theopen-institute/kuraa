@@ -7,11 +7,7 @@
 // pinned to a genesis of the old form, with a start from it on record, moves its pin to the start it followed, once, by
 // the rule it followed it by: the rule lives here alone, and goes with the carry. A start no device follows leaves the
 // pin where it is: the old genesis is read as one whose state is its owner alone.
-import { opCounts } from '../peers/cuts.js';
-import { identitiesOf, personOfKey, whoOf } from '../peers/who.js';
-import { WORKSPACE } from '../peers/policy.js';
-import type { SignedEntry } from '../peers/policyOps.js';
-import { signedEntry, type MemberRecord } from '../peers/records.js';
+import { identitiesOf, type MemberRecord, opCounts, personOfKey, type SignedEntry, signedEntry, whoOf, WORKSPACE } from '../peers/index.js';
 import { carry, type WorkspaceContext } from './carry.js';
 
 /** The operations an entry has in its past, by their parents (itself not among them). */

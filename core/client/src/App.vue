@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type ConnectionInfo, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -15,13 +15,15 @@ import { workspacePath } from '@kuraa-writer/kernel';
 import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
-import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
-import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
+import { isComplete, loadSettings, type Settings } from './settings.js';
 import { useNameInFiles } from './nameInFiles.js';
+import { makeYourSettings } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
-import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
+import { useHeldDeletions } from './heldDeletions.js';
+import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useShownFiles } from './shownFiles.js';
@@ -53,12 +55,12 @@ import { useSettingsWindow } from './settingsWindow.js';
 import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
-import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
-import { useYou, type YouKey } from './you.js';
+import { useElsewhere } from './elsewhere.js';
+import { useYou, walked, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
-import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
-import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
+import { useWhoYouAre } from './whoYouAre.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, type AppKeyName } from './keys.js';
+import { APP_SLOTS, useShortcuts } from './shortcuts.js';
 import { dialogOpen, dialogsOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
@@ -90,13 +92,14 @@ import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
-import { exceptionKey, exceptionsOf, withException, withoutExceptions } from './features.js';
+import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
-import { normalKeys, takenKeys } from './commands.js';
+import { normalKeys } from './commands.js';
+import { usePageKeys } from './pageKeys.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
@@ -110,7 +113,7 @@ import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
-import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
+import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
 
 // The windows and dialogs shown only when asked for (0910): each loaded when first shown, not with the page, so the
 // files and the open document are drawn sooner.
@@ -137,9 +140,13 @@ for (const b of props.blocks ?? []) {
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
+const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
+/** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
+const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
+const { editorsOff, editingIn, formatBar, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -147,14 +154,14 @@ const { service: formatsService, formatContext, componentFormats, allEditors, al
   isDraft: (p) => drafts.value.has(p),
   // The open workspace, as your exceptions to formatting as you type name it (0662).
   workspaceKey: () => openWorkspaceKey(),
+  yours,
   // The contributions to a format's own points (0906), as the feature host gathers them: asked once it is there.
   contributions: (point) => fh.formatContributions(point),
 });
 
-const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
-const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
+const nameInFiles = useNameInFiles({ name: () => settings.value.name, yours });
 /** A server a sign-in link names while the welcome is shown (0642, 0643): its sign-in opened there. */
 const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
@@ -172,27 +179,6 @@ const startQueries = useQueryClient();
 tellStart(() => (ready.value ? api.value : null), () => startQueries.isFetching() + startQueries.isMutating());
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
-// Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the
-// app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
-// port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
-// identity's name, so the welcome is not asked again, nor shown while the hub is asked.
-const askingWho = ref(editingSettings.value && !settings.value.name && !!settings.value.hostUrl && !!settings.value.token);
-if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
-
-/** A name kept here that the host has no identity for (0637): let go of, with what was kept with it, and the welcome shown. */
-function askWhoAgain() {
-  const s = { ...settings.value, name: '', email: '', color: defaultSettings().color };
-  saveSettings(s);
-  settings.value = s;
-  editingSettings.value = true;
-}
-
-async function whoFromHub() {
-  const who = await askHubWho(hubApi.value);
-  if (!who || !editingSettings.value || settings.value.name) return;
-  useSettings({ ...settings.value, ...who });
-  editingSettings.value = false;
-}
 // The other workspaces open, as Move to… offers them (0393) and a link may import from them (0415), and how an import
 // stands against its source: asked of the hub (elsewhere.ts, 0629).
 const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhere({
@@ -202,59 +188,15 @@ const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhe
   chosen: () => chosen.value,
   person: () => person(),
 });
-// What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
-// page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
-/**
- * Signed in as someone whose keys were deleted from this device as they signed out (0402, step 3): their name, while
- * they sign in again, before anything else; null otherwise (or where the hub keeps no people).
- */
-const awayName = ref<string | null>(null);
 // The servers this person runs (0995): whether a server on an older Kuraa is theirs to update, as the light says it.
 // Asked again as a workspace is chosen, so one paired or left meanwhile is counted.
 watch([hubApi, chosen], () => void loadServersYouRun(hubApi.value), { immediate: true });
-watch(hubApi, (h) => {
-  void h.peopleHere.people().then((p) => {
-    // An answer from the hub asked before another was: not this one's.
-    if (h !== hubApi.value) return;
-    // The window's person, not another signed in beside them (0479).
-    const me = p?.people.find((x) => x.folder === p.signedIn);
-    awayName.value = me?.name && !me.keys ? me.name : null;
-  }, () => undefined);
-}, { immediate: true });
+// What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
+// page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
 const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
 const savingBattery = () => deviceBudget.budget().battery === 'save';
-
-// You on this computer: an identity made for you from your name, the first time there is one (0038). Once the hub is
-// known, a workspace open or not (0637): someone new has none, and their welcome made no identity until Settings › You
-// was opened, or a workspace joined made one named as git names whoever runs the computer (0066).
-// Made from the name as it is once the host answers, not as it was when asked: a kept name let go of meanwhile (below,
-// askWhoAgain, which then lets go of its hold too) made an identity of it all the same, someone else's name, unasked.
-watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
-  if (!isKnown || !name.trim()) return;
-  void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined).then(askRecovery);
-}, { immediate: true });
-// Your recovery key on this device only (0577, 0949): said in the window's row, with what else waits for you, until it is
-// saved elsewhere. Asked once there is an identity, and again as Settings closes, where it is saved.
-const recoveryHere = ref(false);
-function askRecovery() {
-  if (!hubKnown.value) return;
-  void personShellFor(api.value)
-    .then((p) => p?.get())
-    .then((i) => (recoveryHere.value = i?.identity?.recovery === 'here'), () => undefined);
-}
-// Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
-// folder or an address that is now another person's (someone new who left before saying who they are). Held back from
-// the start (no identity made from it here or in Settings › You), the host asked, with a workspace open or not; and
-// where it has none, asked again: the welcome, with nothing of theirs in it.
-if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
-  nameUnconfirmed(settings.value.name);
-  void personShellFor(api.value).then(async (p) => {
-    if (p && !(await p.get()).identity) askWhoAgain();
-    nameUnconfirmed(null);
-  }).catch(() => undefined);
-}
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
@@ -349,7 +291,7 @@ const helpChanging = ref(false);
 // Your shortcuts (0526): the one keyboard map's keys as you changed them, a setting of yours that follows you; the
 // app's written into APP_KEYS, the components' commands claiming theirs (featureHost.ts), the editors' changed at the
 // page's edge (shortcuts.ts).
-const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, changed: (c) => you.change({ shortcuts: c }) });
+const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, yours });
 /**
  * The desktop app's Accounts menu signing this window's person out (0554): said over the page while every workspace is
  * saved and synced, until the page is loaded again for whoever is next or the window closes; taken away where it failed.
@@ -389,6 +331,9 @@ creditChangesTo(person);
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
 // New composables take it; older ones are switched over as a series (0635, 0831 R9).
+// The keys the page hears, in one place (pageKeys.ts); the editors', as you changed them (0526), at the page's edge.
+const pageKeys = usePageKeys();
+shortcuts.register(pageKeys, () => allEditors.value);
 const shellState = provideShellState(makeShellState({
   hubApi,
   hub,
@@ -411,7 +356,16 @@ const shellState = provideShellState(makeShellState({
   notify,
   person,
   savingBattery,
+  keys: pageKeys,
 }));
+// Who you are as the page starts (whoYouAre.ts): known from the hub where this browser kept no name (0402), a name it
+// kept alone held back (0637), your identity made (0038), signing in again (0402), your recovery key's sign (0949).
+const { askingWho, awayName, recoveryHere, askRecovery, useSettings } = useWhoYouAre({
+  settings,
+  given: { overrides: props.overrides, defaults: props.defaults },
+  hubKnown,
+  changed: (who) => you.change(who),
+});
 /** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
 const commandListeners = new Set<() => void>();
 /**
@@ -454,6 +408,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   device: deviceFeatures,
   // The open workspace, as your exceptions to a feature's default name it (0657).
   workspaceKey: () => openWorkspaceKey(),
+  yours,
   budget: deviceBudget,
   you: () => you,
   nameInFiles,
@@ -503,8 +458,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   docMenu,
   navHidden: () => navHidden.value,
   setNavHidden: (hidden) => setNavHidden(hidden),
-  // The app's keys, and those the editor modules list, are never a feature's (0091).
-  takenKeys: () => takenKeys(allEditors.value, shortcuts.editorKeys, shortcuts.browserKeys),
+  // The app's keys, and those the editor modules list, are never a feature's (0091): whoever has them (pageKeys.ts).
+  takenKeys: () => pageKeys.taken.value,
   shortcutOf: (slot, initial) => shortcuts.keysOf(slot, initial),
   shownKeys,
   formats: componentFormats,
@@ -573,14 +528,7 @@ function openDraftIn(p: string) {
  * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): the panes joined into one
  * (0443), its tabs with ＋ at their right; no pane offered beside.
  */
-const oneAtATime = ref(false);
-{
-  const q = typeof matchMedia === 'function' ? matchMedia(ONE_PANE_QUERY) : null;
-  const changed = () => (oneAtATime.value = !!q?.matches);
-  changed();
-  q?.addEventListener('change', changed);
-  onBeforeUnmount(() => q?.removeEventListener('change', changed));
-}
+const oneAtATime = useNarrow(ONE_PANE_QUERY);
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
 // The light beside the workspace's name: how it syncs (0662), and its warning, read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
 // The same as before kept, where the standing changed but not what is said of it (edits on their way, at each
@@ -817,36 +765,26 @@ const header = computed(() => {
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 /** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
-const formatBar = ref(loadFormatBar());
-function setFormatBar(shown: boolean) {
-  formatBar.value = shown;
-  saveFormatBar(shown);
-  you.change({ formatBar: shown });
-}
+const setFormatBar = (shown: boolean) => yours.set({ formatBar: shown });
 /**
  * Formatting as you type, your default for each format, switched in Settings › Components (kept with your settings).
  * A format switched there is that everywhere (0662): its exceptions, for a workspace or this device, given up.
  */
 function setEditorsOff(ids: string[]) {
   const changed = [...new Set([...ids, ...editorsOff.value])].filter((id) => ids.includes(id) !== editorsOff.value.includes(id));
-  editorsOff.value = ids;
-  saveEditorsOff(ids);
   const was = editingIn.value;
   let exceptions = was;
   for (const id of changed) exceptions = withoutExceptions(exceptions, id);
-  if (exceptions !== was) setEditingIn(exceptions);
   if (changed.some((id) => id in editingHere.value)) {
     const here = { ...editingHere.value };
     for (const id of changed) delete here[id];
     setEditingHere(here);
   }
-  you.change({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
+  yours.set({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
 }
 /** Formatting as you type for a format set otherwise for one workspace (0662), or (null) as your default there. */
 function setEditingInWorkspace(workspace: string, id: string, on: boolean | null) {
-  const next = withException(editingIn.value, workspace, id, on);
-  setEditingIn(next);
-  you.change({ editingIn: next });
+  yours.set({ editingIn: withException(editingIn.value, workspace, id, on) });
 }
 /** Formatting as you type for a format set otherwise on this device (0662), or (null) as elsewhere: this device's alone. */
 function setEditingOnDevice(id: string, on: boolean | null) {
@@ -868,9 +806,9 @@ function openWorkspaceKey(): string | null {
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
+  settingsOpen: () => settingsOpen.value,
   open: (id) => void openWorkspace(id),
-  orderChanged: (order) => you.change({ workspaceOrder: order }),
-  hiddenChanged: (hidden) => you.change({ workspaceHidden: hidden }),
+  yours,
 });
 /**
  * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
@@ -896,32 +834,10 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, workspaceHidden: workspaceKeys.hidden.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  // As this page has each of them (yourSettings.ts).
+  ...walked(yours.rows),
   // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
-  apply: (s) => {
-    const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
-    if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
-      saveSettings(next);
-      settings.value = next;
-    }
-    if (s.editorsOff && JSON.stringify(s.editorsOff) !== JSON.stringify(editorsOff.value)) {
-      editorsOff.value = s.editorsOff;
-      saveEditorsOff(s.editorsOff);
-    }
-    if (s.editingIn && JSON.stringify(s.editingIn) !== JSON.stringify(editingIn.value)) setEditingIn(exceptionsOf(s.editingIn));
-    if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
-    if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
-    if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
-    if (s.workspaceHidden) workspaceKeys.applyHidden(s.workspaceHidden);
-    if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
-      formatBar.value = s.formatBar;
-      saveFormatBar(s.formatBar);
-    }
-    if (s.nameInFiles !== undefined) nameInFiles.apply(s.nameInFiles);
-    if (s.theme) takeChosenTheme(s.theme);
-    if (s.shortcuts) shortcuts.apply(s.shortcuts);
-  },
 });
 watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server, components: by.sets.components } : undefined), { immediate: true });
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
@@ -936,19 +852,14 @@ watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
  * switched, it is that everywhere (0657): its exceptions, for a workspace or this device, given up.
  */
 function setPersonFeature(id: string, on: boolean) {
-  const next = { ...fh.personChosen.value, [id]: on };
-  fh.setPersonChoices(next);
-  const was = fh.personIn.value;
+  const was = personFeaturesIn.value;
   const exceptions = withoutExceptions(was, id);
-  if (exceptions !== was) fh.setPersonExceptions(exceptions);
   if (id in fh.personHere.value) fh.setPersonHere(id, null);
-  you.change({ personFeatures: next, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
+  yours.set({ personFeatures: { ...personFeatures.value, [id]: on }, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
 }
 /** A feature for you set otherwise for one workspace (0657), or (null) as your default there: kept with your settings. */
 function setPersonFeatureIn(workspace: string, id: string, on: boolean | null) {
-  const next = withException(fh.personIn.value, workspace, id, on);
-  fh.setPersonExceptions(next);
-  you.change({ personFeaturesIn: next });
+  yours.set({ personFeaturesIn: withException(personFeaturesIn.value, workspace, id, on) });
 }
 /** A feature for you set otherwise on this device (0657), or (null) as elsewhere: this device's alone. */
 function setPersonFeatureHere(id: string, on: boolean | null) {
@@ -969,7 +880,7 @@ function changeShortcuts() {
 
 // The app's keys, a mouse's back and forward buttons, and the desktop app's menu; waiting while a dialog is open
 // (appKeys.ts).
-const appKeys = useAppKeys({
+useAppKeys({
   shell: () => props.shell,
   helpOpen,
   settingsOpen,
@@ -992,20 +903,9 @@ const appKeys = useAppKeys({
   stepTab: (step) => stepTab(step),
   showTabAt: (n) => showTabAt(n),
   stepPane: (step) => stepPane(step),
-  workspaceKey: (e) => workspaceKeys.onKey(e),
-  // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
-  coreKey: (e) => {
-    const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
-    c?.run();
-    return !!c;
-  },
   commandKey: (e) => fh.commandKey(e),
-  typedKeys: () => typedKeys.value,
+  commandsTyped: () => fh.typedKeys.value,
 });
-// The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
-let offShortcuts = () => undefined as void;
-onMounted(() => (offShortcuts = shortcuts.install((e) => appKeys.onKey(e))));
-onBeforeUnmount(() => offShortcuts());
 
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
@@ -1188,9 +1088,12 @@ const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryIn
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
 // chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
-// closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type.
+// closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type
+// once its files are listed (the drawer opened sooner closed under the finger as a kept tab of a file gone went).
 let workspaceOpening = false;
-const touched = () => (workspaceOpening = false);
+const touched = () => {
+  if (workspace.value) workspaceOpening = false;
+};
 for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, touched, true);
 onBeforeUnmount(() => {
   for (const kind of ['pointerdown', 'keydown'] as const) window.removeEventListener(kind, touched, true);
@@ -1201,6 +1104,9 @@ watch(() => {
 }, (now, was) => {
   if (now.of !== was.of) workspaceOpening = true;
   if (workspaceOpening || now.shown === was.shown) return;
+  // Nor is the blank page, whenever it comes: by itself, once the host has said you may make a file.
+  const p = path.value;
+  if (p && drafts.value.has(p) && !askedDrafts.value.has(p)) return;
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
 // So too for a panel beside the document (Export, History, Words…) opened or asked again from the drawer (＋'s menu, a
@@ -1251,37 +1157,11 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
+// Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
+// 0822, 0824; heldDeletions.ts).
+const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-/** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
-async function answerHeld(answer: 'delete' | 'restore') {
-  try {
-    await api.value.answerHeldDeletions(answer);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** Files deleted on another device put back for everyone (0824): those you may change. */
-async function putBackDeletedElsewhere(id: string) {
-  try {
-    await api.value.putBackDeletedElsewhere(id);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** A notice of files deleted on another device, put away here (0822), seen. */
-async function seenDeletedElsewhere(id: string) {
-  try {
-    await api.value.seenDeletedElsewhere(id);
-    await loadLink();
-  } catch (e) {
-    fail(e);
-  }
-}
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
@@ -1318,12 +1198,6 @@ function showVersion(v: DocumentVersion | null) {
 }
 // The history has a version more (a save, a version saved, a merge): components listening are told (0317).
 watch(historyKey, () => fh.historyChanged());
-
-function useSettings(s: Settings) {
-  saveSettings(s);
-  settings.value = s;
-  you.change({ name: s.name, email: s.email, color: s.color });
-}
 
 /**
  * This device named as Kuraa first starts on it (0332): given to the hub, which names it so in every workspace. Not
@@ -1375,7 +1249,7 @@ useBrowserTrail({
 /** A format's commands as its editor module lists them (1000 M3): none where that module is off where you are. */
 const formatMenu = (typeId: string | undefined) => (typeId ? (editorFor(typeId)?.menu ?? []) : []);
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
-const { coreCommands, commandList } = useAppCommands({
+const { core, commandList } = useAppCommands({
   activeTab: () => tabOf(layout.value.active),
   stillThere,
   newDocumentKeys: () => APP_KEYS.newDocument || undefined,
@@ -1427,15 +1301,6 @@ const { coreCommands, commandList } = useAppCommands({
   undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
   featureCommands: () => fh.featureCommandList(),
 });
-/** The core's own commands that can be done now, made as what they follow changes. */
-const core = computed(() => coreCommands());
-/**
- * The app's commands done by their keys where Go to file's list has them (0526), that apply now and have keys: made as
- * the commands change, not at each key pressed (0831 R5).
- */
-const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
-/** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
-const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
 /** Commands as their listeners are told of a change: by their ids, words, keys and whether they can be done (0909). */
 const commandsSaid = (list: { id: string; label: string; keys?: string | undefined; disabled?: boolean | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}\u0000${c.disabled ? 1 : ''}`).join('\n');
 // Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
@@ -1467,7 +1332,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
 });
 
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
-const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
   pageAlone,
   compact,
@@ -1494,15 +1359,15 @@ const peekEl = ref<HTMLElement | null>(null);
  * something took the key first (a menu, a search, the editor's own) or is a place of its own to type or choose in: a
  * dialog, a menu, a field outside the peek.
  */
-function peekKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || e.defaultPrevented || !layout.value.peek) return;
+function peekKey(e: KeyboardEvent): boolean {
+  if (e.key !== 'Escape' || !layout.value.peek) return false;
   const at = e.target instanceof Element ? e.target : null;
-  if (at && !peekEl.value?.contains(at) && at.closest('dialog, [role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return;
+  if (at && !peekEl.value?.contains(at) && at.closest('dialog, [role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return false;
   e.preventDefault();
   closePeek();
+  return true;
 }
-onMounted(() => window.addEventListener('keydown', peekKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', peekKey));
+pageKeys.register('peek', { inDialog: () => true, hear: peekKey });
 // A peek opened is where the keys go (0490): the focus moved into it, once what opened it (a menu) has given it back.
 watch(() => layout.value.peek?.group, (g) => {
   if (g) requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -1545,6 +1410,7 @@ const paneApp = makePaneApp(shellState, {
   docMenu,
   openSync,
   narrow: oneAtATime,
+  othersHere: () => bandOthers.value,
   fh,
   docs,
   openSettingsAt,

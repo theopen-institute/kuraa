@@ -10,9 +10,7 @@ import type { FileHandle } from 'node:fs/promises';
 import type { Repository } from './repository.js';
 import type { Spaces } from './spaces.js';
 import type { HostFeatures } from './features.js';
-import type { Peers, PeerOptions } from './peers/peers.js';
-import type { OpaqueRunner } from './peers/pairing.js';
-import type { Rooms, RoomView } from './peers/rooms.js';
+import type { OpaqueRunner, PastVersionsSetting, PeerOptions, Peers, PersonKeys, RoomsAcross, RoomView } from './peers/index.js';
 import type { SerialQueue, Turn } from './base/serial.js';
 import type { GitState } from './git-state.js';
 import type { OnBase } from './committer.js';
@@ -23,7 +21,6 @@ import type { DeletedFiles } from './deleted-files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import type { WorkspaceIndex } from './workspace-index.js';
 import type { DocumentIds } from './document-ids.js';
-import type { PersonKeys } from './peers/person.js';
 import type { ChangeFeed } from './changes.js';
 import type { DeviceBudget } from './budget.js';
 import type { MemoryLevel } from './memory.js';
@@ -36,7 +33,6 @@ import type { ComponentClient, HostLanguage, HostStyle, HostTheme } from './comp
 import type { Held } from './selfWrites.js';
 import type { MadeFrom } from './madefrom.js';
 import type { Device } from './device.js';
-import type { PastVersionsSetting } from './peers/letGo.js';
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -217,7 +213,7 @@ export interface HostCore {
   readonly spaces: Spaces;
   readonly features: HostFeatures;
   readonly peers: Peers | null;
-  readonly peerRooms: Rooms | null;
+  readonly peerRooms: RoomsAcross | null;
   readonly registry: TypeRegistry;
   readonly shown: ShownType[];
   typeFor(path: string): DocumentType | undefined;
@@ -252,7 +248,6 @@ export interface HostGit {
   checkAll(turn: Turn): Promise<void>;
   heardOnDisk(rel: string): void;
   readonly mergeSignature: string;
-  readonly tmpDir: string;
   readonly gate: MergeGate;
   readonly backups: Backups | null;
   merge(x: string, y: string, space?: string | null): Promise<MergeOutcome>;

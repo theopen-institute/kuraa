@@ -9,7 +9,7 @@
 // where it has an `until`, its file's first line is marked TRANSITION with its record and that version too, which
 // `node dev/scripts/transitions.mjs` lists and `--check` holds to the carry's own.
 import type { HostPorts } from '../host-ports.js';
-import type { Person } from '../peers/person.js';
+import type { Person } from '../peers/index.js';
 
 /**
  * Where a carry applies:

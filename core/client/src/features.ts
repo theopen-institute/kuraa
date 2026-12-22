@@ -399,6 +399,8 @@ export interface FeatureRelations {
   lacks: string[];
   /** What the shell refused of it (0417 §2): keys something else has, a surface it cannot place; each in words. */
   refused: string[];
+  /** Why its page part could not start (1000 K2): what it threw, its first line; null where it started, or is not in use. */
+  couldNotStart: string | null;
 }
 
 /** `files.rows@1` as a point. */
@@ -467,7 +469,7 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     // Each as people read it; one the device has at an older version, with the version needed (0403).
     const needed = platformNeeds(s.points);
     const lacks = part ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
-    out.set(s.id, { needs, waitingFor, unprovided, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
+    out.set(s.id, { needs, waitingFor, unprovided, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [], couldNotStart: null });
   }
   return out;
 }

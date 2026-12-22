@@ -2,6 +2,7 @@
 // it was made) is not taken. 0670: a welcome from a device not the link's maker is held back until another shows it
 // in; a lost device's link is unlinked by an admin's. (The secret made anew after a race or a leaving went with 0916:
 // the removal carries the secret.)
+import { LinkLife } from '../src/peers/linkState.js';
 import { describe, expect, it, vi } from 'vitest';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,7 +39,7 @@ describe('a welcome, as a device joining takes it (0659)', () => {
       signingKeyNow: async () => crypto.keyPair(), membersChanged: async () => undefined, close: async () => undefined, out: () => undefined,
       welcomed: vi.fn(), holdBack, log: () => undefined,
     } as unknown as WelcomesContext;
-    const peer = { key: welcomer, accepted: false, hello: { type: 'hello', workspace: WS, name: 'laptop' }, close: vi.fn() } as unknown as PeerLink & { close: ReturnType<typeof vi.fn> };
+    const peer = Object.assign(new LinkLife(), { key: welcomer, hello: { type: 'hello', workspace: WS, name: 'laptop' }, close: vi.fn() }) as unknown as PeerLink & { close: ReturnType<typeof vi.fn> };
     return { welcomes: new Welcomes(ctx), adopt, peer, holdBack };
   }
   const welcome = (records: unknown[]): ControlMessage => ({ type: 'welcome', name: 'laptop', members: [], branch: 'main', records, secret: '12'.repeat(32) });

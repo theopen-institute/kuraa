@@ -58,7 +58,7 @@ describe('a copy’s own history carried onto the workspace’s (0846)', () => {
     const own = git(dir, 'rev-parse', 'HEAD');
 
     const g = repositoryAt(dir);
-    const { tree, carried, beside } = await carriedTree(g, own, theirs, mkdtempSync(join(tmpdir(), 'kuraa-apart-tmp-')));
+    const { tree, carried, beside } = await carriedTree(g, own, theirs);
     const files = git(dir, 'ls-tree', '-r', '--name-only', tree).split('\n');
     const at = (path: string) => git(dir, 'show', `${tree}:${path}`);
     // The workspace's, as it was: its settings and its folders' own files too.

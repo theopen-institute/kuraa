@@ -7,7 +7,7 @@
 // Plain data: no Node, no DOM.
 import { servicePoint, type ServicePoint } from '@kuraa-writer/feature-kit';
 import type { BackupService } from './backups.js';
-import type { CodeService } from './code.js';
+import type { CodeService2 } from './code.js';
 import type { DocumentService } from './documents.js';
 import type { PublicationService } from './publications.js';
 import type { RenderService } from './renders.js';
@@ -30,7 +30,7 @@ export const coreServicePoint = <T extends object>(id: string, version: number):
 export interface CoreHost {
   renders: RenderService;
   tools: ToolService;
-  code: CodeService;
+  code: CodeService2;
   /** What the open workspace's host runs, and its routes for running code (1000 M2). @since kuraa.running 1.0 */
   running: RunningService;
   documents: DocumentService;

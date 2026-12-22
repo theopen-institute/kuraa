@@ -21,6 +21,7 @@ import { ThreadedRepository } from '../src/repositoryThreaded.js';
 import { libgit } from '@kuraa-writer/git-native';
 import { marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { withBackups } from './backupStore.js';
+import { runs } from '../src/run-work.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { manifestOf } from './manifest-of.js';
 import { ADA, BO, NOTES, SLOW, api, connect, counts, dirs, file, git, head, hosts, insertAt, inviteFrom, pair, personFor, deviceKeysFor, repo, signingKeyFor, signingKeys, start, testnet, together, until } from './peers-setup.js';
@@ -51,7 +52,7 @@ describe('devices of one workspace', () => {
     const runsOfB = async () => (await offersOfB())?.filter((o) => o.work === 'run');
     await until(async () => (await offersOfB())?.some((o) => o.work === 'run') ?? false, 15_000, 'b’s offer to run R heard');
     // Who could run R, where this device cannot: b, online, named.
-    const could = await a.host.peers!.offering((o) => o.some((x) => x.work === 'run' && x.engines.some((e) => e.handles.includes('r'))));
+    const could = await a.host.peers!.elsewhere.offering((o) => runs(o, 'r'));
     expect(could.map((d) => [d.key, d.online])).toEqual([[bKey, true]]);
     expect(await a.host.whoRuns(['r'])).toMatch(/can run R, and is online\.$/);
     // Withdrawn (Podman stopped): said again, and heard.
@@ -457,12 +458,12 @@ describe('run outputs between devices (0058)', () => {
     const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
     const { a, b } = await pair({ run: { engines: ['paper'], environment: 'fake', components: [PAPER, ENVS], runFor: 'members' } }, { run: { engines: [], components: [] } });
     const adaKey = (await a.host.peers!.status()).device.key;
-    await until(async () => (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to render heard');
+    await until(async () => (await b.host.work.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to render heard');
     // Bo's device renders nothing itself: the formats Ada's would make for it are offered.
     const info = (await (await api(b, '/api/renders?path=notes.md')).json()) as { formats: string[]; unavailable: string | null };
     expect(info.formats).toEqual(expect.arrayContaining(['html', 'docx']));
     expect(info.unavailable).toBeNull();
-    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) });
+    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO, author: 'Bo' }) });
     expect(asked.status).toBe(202);
     type State = { state: string; message: string; output: { size: number } | null };
     const state = async () => ((await (await api(b, '/api/renders?path=notes.md')).json()) as { renders: (State & { format: string })[] }).renders.find((r) => r.format === 'html');
@@ -472,14 +473,17 @@ describe('run outputs between devices (0058)', () => {
     // Kept on Bo's device as if made there.
     const file = await api(b, '/api/renders/file?path=notes.md&format=html');
     expect(file.status).toBe(200);
-    expect(await file.text()).toContain('The tide was out.');
+    const text = await file.text();
+    expect(text).toContain('The tide was out.');
+    // His name sent with it, for Ada's renderer to put in (0458, 1000 M5).
+    expect(text).toContain('By Bo');
   });
 
   it('keep a chunk run waiting for a device that runs code for this one while it is away, and send it once it is back (0368)', async () => {
     const RUNS = { run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' as const }, features: SHARING };
     const { a, b, dirA, dirB } = await pair(RUNS, { features: SHARING });
     const adaKey = (await a.host.peers!.status()).device.key;
-    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    await until(async () => (await b.host.work.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
     // Ada's device goes away.
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
@@ -506,7 +510,7 @@ describe('run outputs between devices (0058)', () => {
     const { a, b, dirB } = await pair({ run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING }, { features: SHARING });
     const adaKey = (await a.host.peers!.status()).device.key;
     // Bo's device hears that Ada's would run echo for it.
-    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
+    await until(async () => (await b.host.work.runningFor('echo')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offer to run echo heard');
     const ask = (code: string) => api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'counts.Rmd', engine: 'echo', code, chunk: { label: 'count', index: 0, codeHash: hashText(code) }, by: BO }) });
     // The chunk written on Bo's device, the document open there (a run is asked from an open document, whose edits are
     // committed before it is asked).
@@ -535,11 +539,11 @@ describe('run outputs between devices (0058)', () => {
     // Bo's device runs code for the members; Ada's runs none. Ada, the owner, keeps a file to herself.
     const { a, b } = await pair({ features: SHARING }, { run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING });
     const boKey = (await b.host.peers!.status()).device.key;
-    await until(async () => (await a.host.peers!.runningFor('echo')).some((d) => d.key === boKey && d.online), 15_000, 'Bo’s offer to run echo heard');
+    await until(async () => (await a.host.work.runningFor('echo')).some((d) => d.key === boKey && d.online), 15_000, 'Bo’s offer to run echo heard');
     expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.Rmd', content: counts('crabs'), private: true }) })).status).toBe(201);
     // Offered for what Bo reads; not for her own file, whose code, path and outputs would have gone to his device.
-    expect((await a.host.peers!.runningFor('echo', 'notes.md')).map((d) => d.key)).toContain(boKey);
-    expect((await a.host.peers!.runningFor('echo', 'diary.Rmd')).map((d) => d.key)).not.toContain(boKey);
+    expect((await a.host.work.runningFor('echo', 'notes.md')).map((d) => d.key)).toContain(boKey);
+    expect((await a.host.work.runningFor('echo', 'diary.Rmd')).map((d) => d.key)).not.toContain(boKey);
     await connect(a, ADA, 'diary.Rmd');
     const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'diary.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: ADA }) });
     // Not sent to Bo's (whose device would have refused it, named in the answer), nor kept waiting for it.
@@ -553,7 +557,7 @@ describe('run outputs between devices (0058)', () => {
     const both = (runFor: 'members' | 'nobody') => ({ run: { engines: ['echo', 'paper'], environment: 'fake', components: [ECHO, PAPER, ENVS], runFor }, features: SHARING });
     const { a, b, dirB } = await pair(both('members'), both('nobody'));
     const adaKey = (await a.host.peers!.status()).device.key;
-    await until(async () => (await b.host.peers!.runningFor('echo')).some((d) => d.key === adaKey && d.online) && (await b.host.peers!.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offers heard');
+    await until(async () => (await b.host.work.runningFor('echo')).some((d) => d.key === adaKey && d.online) && (await b.host.work.renderingFor('.md', 'html')).some((d) => d.key === adaKey && d.online), 15_000, 'Ada’s offers heard');
     writeFileSync(join(dirB, 'counts.Rmd'), counts('crabs'));
     await connect(b, BO, 'counts.Rmd');
     const ask = async () => (await (await api(b, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'counts.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: BO }) })).json()) as RunRecord;

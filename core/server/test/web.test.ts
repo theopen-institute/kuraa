@@ -14,7 +14,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { keepVouched } from '../../host/src/peers/holder.js';
 import { vouchFor } from '../../host/src/peers/person.js';
-import { askServer, type AddRequest } from '../../host/src/peers/serverAdd.js';
+import { loadServerTalk, type AddRequest } from '../../host/src/serverAdmin.js';
 import { boxKeys, openSealedTo, xwingKeys } from '../../host/src/boxKey.js';
 import { serverAt } from '../../host/src/serverDevice.js';
 import { readXwingStatement } from '../../host/src/peers/xwingNamed.js';
@@ -321,6 +321,7 @@ describe('a server’s web side (0170)', () => {
     expect(Object.keys(sealedFor)).toContain(cyBox.publicKey.toString('hex'));
     const line = await serverAt(s.origin);
     const asCyComputer = { name: cy.name, events: cy.events, secretKey: null, device: { key: cySigning, vouched: vouchFor(cy, cySigning.publicKey.toString('hex'), 'Cy', { box: cyBox.publicKey.toString('hex') }) } };
+    const { askServer } = await loadServerTalk();
     const ask = (request: AddRequest) => askServer(line.at, request, { bootstrap: testnet.bootstrap as never, name: line.name, as: asCyComputer });
     const sealedVault = await ask({ t: 'device-vault' });
     expect(sealedVault.t).toBe('device-vault');
@@ -334,7 +335,7 @@ describe('a server’s web side (0170)', () => {
     expect(readFileSync(join(serverDeviceDir, 'workspaces', 'kept-sealed.txt'), 'utf8')).toBe('only in her copy');
     // Opened, it runs her code with the server's engines (0073, step 4b), for her devices: her computer, which runs none,
     // asks it, and has it done there.
-    await until(async () => (await c.host.peers!.runningFor('echo')).some((d) => d.own && d.online), 30_000, 'her server device’s offer to run echo heard');
+    await until(async () => (await c.host.work.runningFor('echo')).some((d) => d.own && d.online), 30_000, 'her server device’s offer to run echo heard');
     expect((await api(c, '/api/files', { path: 'counts.Rmd', content: '# Counts\n\n```{echo count}\ncrabs\n```\n' })).status).toBe(201);
     const ran = await api(c, '/api/runs', { path: 'counts.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: { name: 'Cy', color: '#336699' } });
     expect(ran.status, ran.status === 202 ? '' : await ran.clone().text()).toBe(202);

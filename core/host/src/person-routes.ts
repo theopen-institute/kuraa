@@ -14,7 +14,7 @@ import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
 import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
-import { isPairCode } from './peers/words.js';
+import { isPairCode } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
 import { recoveryChoice } from './recoveryChoice.js';
 import { boxKeys } from './sealing.js';

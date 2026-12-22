@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "quickopen",
     "label": "Quick open",
+    "after": "search",
     "description": "Open a file by a few letters of its name (⌘P).",
     "onByDefault": true,
     "scope": "person",

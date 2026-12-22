@@ -10,7 +10,8 @@
 // What the host's run broker says of a document's runs comes in its room, on the runs service's word (RUNS_WORD, 0627:
 // the host's run-messages.ts; `room.onWord`, kuraa.rooms 2.1), read here as RunsWord; what it runs, and its routes, are
 // the core's `kuraa.running`.
-import { hashText, type ChunkRef, type CodeChunkFound, type CodeChunkState, type DocumentRunner, type RunInfo, type RunningService, type RunRecord, type RunSessionInfo, type RunStep, type RunsWord } from '@kuraa-writer/page-kit';
+import { hashText, type ChunkRef, type RunInfo, type RunningService, type RunRecord, type RunSessionInfo, type RunStep, type RunsWord } from '@kuraa-writer/page-kit';
+import type { CodeChunkFound, CodeChunkState, DocumentRunner } from './contract.js';
 import { chunkDrawer, onChunkDrawers } from './session.js';
 import { S } from './strings.js';
 import { after, chainKey, FRESH, startFrom, upToDate, type SessionState } from './run-states.js';

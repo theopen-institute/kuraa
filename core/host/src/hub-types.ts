@@ -13,11 +13,9 @@ import type { Device } from './device.js';
 import type { OptionValue } from './manifest-schema.js';
 import type { SettingsStore } from './settings.js';
 import type { RunOptions } from './run-environment.js';
-import type { PeerOptions, Peers } from './peers/peers.js';
+import type { JoinProgress, PeerNode, PeerOptions, Peers, Revoked } from './peers/index.js';
 import type { SetForYou } from './serverSets.js';
 import type { SecretPair } from './base/keys.js';
-import type { JoinProgress } from './peers/join.js';
-import type { PeerNode } from './peers/node.js';
 import type { YouKeeperOptions } from './youStore.js';
 import type { Away, PersonHere } from './devicePeople.js';
 
@@ -570,7 +568,7 @@ export interface SwitchOptions {
    * With `deleteKeys`: this device's key revoked by the identity as the person asked (0578: their presence asked then,
    * where the key store keeps the identity), for Hub.leave to say, not signed in the background.
    */
-  revocation?: import('./peers/revoked.js').Revoked;
+  revocation?: Revoked;
   /**
    * Signed out to make a new identity in this one's place (0752: succession.ts), its folder kept: the new folder told
    * whose place it takes, for what is theirs to be carried over once it is made. Not with `remove` or `deleteKeys`.

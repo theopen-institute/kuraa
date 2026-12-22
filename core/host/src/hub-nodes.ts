@@ -9,6 +9,7 @@ import { publishedPage, type PublishedPage } from './publications.js';
 import type { KeptHost } from './host-start.js';
 import type { DeviceSource, Entry } from './hub-types.js';
 import type { WorkspaceHeld } from './hub-accountServer.js';
+import { type KeyEvent, loadBackupKey } from './peers/index.js';
 
 /** A page published from a sealed workspace, asked of its server (0757): made by a reader's server device, while one runs. */
 const SEALED_PAGE = 'This page is shown while someone who reads it is signed in to this server. Try again later.';
@@ -94,9 +95,9 @@ export class HubNodes {
    * An identity's log as the workspaces here know it, the longest of them (0453, C1: what an approval's log may not
    * fall short of); null where none knows it.
    */
-  async identityLog(person: string): Promise<import('./peers/kel.js').KeyEvent[] | null> {
+  async identityLog(person: string): Promise<KeyEvent[] | null> {
     await this.p.opened();
-    let longest: import('./peers/kel.js').KeyEvent[] | null = null;
+    let longest: KeyEvent[] | null = null;
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
       if (!node || this.p.removed?.(e.id)) continue;
@@ -113,7 +114,7 @@ export class HubNodes {
    */
   async meetingPlaces(): Promise<{ workspace: string; backup: string }[]> {
     await this.p.opened();
-    const { backupNamed } = await import('./peers/backupKey.js');
+    const { backupNamed } = await loadBackupKey();
     const out = new Map<string, { workspace: string; backup: string }>();
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;
@@ -135,9 +136,9 @@ export class HubNodes {
    * workspace here they are in, as a device of theirs copies it from this one; and who answers, by this device's person's
    * name. Null where no one here has that key.
    */
-  async meetingFor(backup: string): Promise<{ person: string; name: string; events: import('./peers/kel.js').KeyEvent[]; workspaces: { workspace: DeviceSource['workspace']; from: { key: string; name: string }; name: string }[]; by: { key: string; name: string } } | null> {
+  async meetingFor(backup: string): Promise<{ person: string; name: string; events: KeyEvent[]; workspaces: { workspace: DeviceSource['workspace']; from: { key: string; name: string }; name: string }[]; by: { key: string; name: string } } | null> {
     await this.p.opened();
-    const { backupNamed } = await import('./peers/backupKey.js');
+    const { backupNamed } = await loadBackupKey();
     let found: { person: string; name: string } | null = null;
     for (const e of this.p.entries()) {
       const node = this.p.hosts.get(e.id)?.host.peers?.node;

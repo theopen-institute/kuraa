@@ -10,7 +10,8 @@ import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { nodeFeatures, serverFeatures, standardFeatures } from '@kuraa-writer/own-components/node';
 import { loadComponents } from '../src/component-packages.js';
 import { manifests } from '../../own-components/made/manifests.js';
-import { ORDER } from '../../own-components/src/order.js';
+import { ORDER, orderOf } from '../../own-components/src/order.js';
+import { providerOf } from '../../own-components/src/manifest.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
 const dirOf = (name: string) => fileURLToPath(new URL(`../../../components/${name.slice('@kuraa-writer/'.length)}`, import.meta.url));
@@ -26,10 +27,40 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     expect(manifests.map((m) => `@kuraa-writer/${m.folder}`)).toEqual(named.filter((n) => packageJson(n).kuraa?.host || packageJson(n).kuraa?.page));
   });
 
-  it('their order names each once, and only those there are', () => {
-    expect(new Set(ORDER).size).toBe(ORDER.length);
-    const ids = new Set(manifests.map((m) => m.manifest.id));
-    expect(ORDER.filter((id) => !ids.has(id))).toEqual([]);
+  it('their order, made from what each comes after, is the one the list kept until 1000 M5 had, each named once', () => {
+    const KEPT = [
+      'editor', 'sidebar', 'files', 'composition', 'import', 'import-notion', 'import-obsidian',
+      'compile', 'preview', 'search', 'quickopen', 'outline', 'find', 'history',
+      'publish', 'menu-bar', 'popup-menus', 'haptics', 'notifications', 'system-search', 'words',
+      'details', 'inspector', 'corkboard', 'graph', 'sets', 'sections', 'shapes',
+      'subdocuments', 'templates', 'onetext', 'annotations', 'comments', 'coding', 'khaani',
+      'code', 'references', 'library', 'links', 'devices', 'sites', 'theme-editor',
+      'read-aloud', 'cover', 'sync-git', 'format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf',
+      'format-image', 'format-epub', 'format-office', 'engine-r', 'env-podman', 'render-pandoc', 'tool-tinytex',
+      'references-zotero', 'references-file', 'voice-kokoro', 'voice-cloud', 'blocks-dagitty', 'blocks-mermaid', 'device-remarkable',
+      'site-ghost',
+    ];
+    // One made since stands where its manifest says, among these or after them.
+    expect(ORDER.filter((id) => KEPT.includes(id))).toEqual(KEPT);
+    expect([...ORDER].sort()).toEqual(manifests.map((m) => m.manifest.id).sort());
+    // Those that say nothing of it, last.
+    expect(ORDER.slice(-2)).toEqual(['server-push', 'server-reports']);
+  });
+
+  it('an order is made of what each comes after: several after one as they are given, what says nothing last', () => {
+    expect(orderOf([{ id: 'alone' }, { id: 'b', after: 'a' }, { id: 'c', after: 'a' }, { id: 'a' }, { id: 'b2', after: 'b' }])).toEqual(['a', 'b', 'b2', 'c', 'alone']);
+  });
+
+  it('the providers are those that contribute to a broker’s point, as the brokers’ manifests say', () => {
+    const of: { [broker: string]: string[] } = {};
+    for (const { manifest } of manifests) {
+      const broker = providerOf(manifest);
+      if (broker) (of[broker] ??= []).push(manifest.id);
+    }
+    expect(of).toEqual({
+      code: ['engine-r', 'env-podman', 'render-pandoc', 'tool-tinytex'], block: ['blocks-dagitty', 'blocks-mermaid'],
+      devices: ['device-remarkable'], references: ['references-file', 'references-zotero'], sites: ['site-ghost'], 'read-aloud': ['voice-cloud', 'voice-kokoro'],
+    });
   });
 
   it('loads through the same checks, bringing what the standard lists give the hosts', async () => {

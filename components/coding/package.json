@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "coding",
     "label": "Coding",
+    "after": "comments",
     "description": "Code passages and documents with a shared codebook. Select text and type #.",
     "scope": "workspace",
     "category": "research",

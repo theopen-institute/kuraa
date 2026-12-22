@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "shapes",
     "label": "Shapes",
+    "after": "sections",
     "description": "The fields a kind of document must have, shown under its title.",
     "onByDefault": true,
     "scope": "workspace",

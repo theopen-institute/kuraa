@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "site-ghost",
     "label": "Ghost",
+    "after": "device-remarkable",
     "description": "Your Ghost site, for Sites to link to a workspace.",
     "scope": "person",
     "category": "in-and-out",

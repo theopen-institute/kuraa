@@ -16,8 +16,7 @@ import { dirname, join } from 'node:path';
 import { absent, isThereFollowing, readBytesIfThere, writeAtomic } from './base/files.js';
 import { blobId, objectId } from './git.js';
 import { indexIds, packsIn } from './housekeeping.js';
-import { checkReached, unreadableOf } from './peers/objectCheck.js';
-import { unaccountedFor, type LetGoItem, type WholeCopies } from './peers/letGo.js';
+import { checkReached, type LetGoItem, unaccountedFor, unreadableOf, type WholeCopies } from './peers/index.js';
 import { SPACES } from './base/spaceRefs.js';
 import type { Repository } from './repository.js';
 

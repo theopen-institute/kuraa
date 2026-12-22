@@ -33,9 +33,7 @@ import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
-import type { RenderAsk, WorkRun } from './work.js';
-import { WorkElsewhere, type OfferingDevice } from './workElsewhere.js';
-import type { WaitingRuns } from './waiting.js';
+import { WorkElsewhere, type WorkGiven } from './workElsewhere.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 import { Behind } from './behind.js';
@@ -308,8 +306,8 @@ export class Peers {
       this.node.sealedHeard(link);
       // What was asked of it while its link was replaced (1000 A11): asked again on this one, the doer joining it.
       this.elsewhere.work.back(link);
-      // Runs waiting for a device (0368): sent, where this one would run them.
-      void this.waitingRuns?.tryAll();
+      // Work waiting for a device (0368): sent, where this one would do it.
+      this.elsewhere.devices();
       this.statusChanged();
     },
     // Held back (0670) until now: the sessions this device is in were not said to it (rooms' linksFor), so it would not
@@ -388,9 +386,9 @@ export class Peers {
     room: (link, m) => this.rooms?.message(link, m),
     work: (link, m) => this.elsewhere.work.received(link, m),
     workStream: (link, ask, stream) => this.elsewhere.work.receivedStream(link, ask, stream),
-    // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
+    // A device said what it offers (a hello said again once its offers are made): work waiting for one, sent (0368, step 5).
     offers: () => {
-      void this.waitingRuns?.tryAll();
+      this.elsewhere.devices();
       this.statusChanged();
     },
     shown: (link) => {
@@ -414,14 +412,14 @@ export class Peers {
 
   /**
    * `given`: what the host gives the peer layer of its own, each made by it from what this gives (0601 §5): its live
-   * editing across devices (`rooms`), and its devices' data (`data`, made as syncing starts). A host without them gives
-   * none.
+   * editing across devices (`rooms`), its devices' data (`data`, made as syncing starts), and the work it does for other
+   * devices and asks of them (`work`, 0368). A host without them gives none.
    */
   constructor(
     private readonly host: SyncHost,
     private readonly opts: PeerOptions,
     stateDir: string,
-    given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData } = {},
+    given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData; work?: WorkGiven } = {},
   ) {
     this.makeData = given.data ?? null;
     this.roomsGiven = given.rooms !== undefined;
@@ -456,7 +454,7 @@ export class Peers {
     this.rooms = given.rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
-    this.elsewhere = new WorkElsewhere(host, this.node, stateDir, { closed: () => this.closed, savingBattery: () => this.savingBattery() });
+    this.elsewhere = new WorkElsewhere(host, this.node, stateDir, { closed: () => this.closed, savingBattery: () => this.savingBattery() }, given.work ?? null);
     this.sync = new Bringing(host, this.node, { closed: () => this.closed, data: () => this.data, behind: this.behind.since });
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.sync.gate(x, y, space ?? null, o?.ours ?? false);
@@ -486,41 +484,8 @@ export class Peers {
 
   private readonly holdingClock: Paced;
   private readonly stopBudget: () => void;
-  /** Work asked of other devices, offered to them, and waiting for one (0368, workElsewhere.ts). */
-  private readonly elsewhere: WorkElsewhere;
-
-  /** Runs waiting for a device that is offline (0368, step 5): workElsewhere.ts. */
-  get waitingRuns(): WaitingRuns | null {
-    return this.elsewhere.waitingRuns;
-  }
-
-  runElsewhere(run: WorkRun): ReturnType<WorkElsewhere['runElsewhere']> {
-    return this.elsewhere.runElsewhere(run);
-  }
-
-  runningFor(language?: string, path?: string): Promise<OfferingDevice[]> {
-    return this.elsewhere.runningFor(language, path);
-  }
-
-  renderingFor(extension: string, format: string, path?: string): Promise<OfferingDevice[]> {
-    return this.elsewhere.renderingFor(extension, format, path);
-  }
-
-  renderFormatsFor(extension: string, path?: string): Promise<string[]> {
-    return this.elsewhere.renderFormatsFor(extension, path);
-  }
-
-  renderElsewhere(extension: string, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): ReturnType<WorkElsewhere['renderElsewhere']> {
-    return this.elsewhere.renderElsewhere(extension, ask, progress, signal);
-  }
-
-  stopElsewhere(path: string): void {
-    this.elsewhere.stopElsewhere(path);
-  }
-
-  offering(test: (offers: Offer[]) => boolean): Promise<OfferingDevice[]> {
-    return this.elsewhere.offering(test);
-  }
+  /** Work asked of other devices, and offered to them, of the kinds the host gives (0368, workElsewhere.ts). */
+  readonly elsewhere: WorkElsewhere;
 
   /** Other devices' work fetched, brought in and judged (0071): bringing.ts. */
   asOwnDevice<T>(fn: () => Promise<T>): Promise<T> {
@@ -1245,7 +1210,7 @@ export class Peers {
         via: this.node.via(m.key),
         lastSeen: this.node.lastSeen(m.key),
         lastSynced: this.node.lastSynced(m.key),
-        offers: this.node.offersOf(m.key)?.offers ?? [],
+        offers: this.elsewhere.offersOf(m.key)?.offers ?? [],
         ...(held ?? {}),
         ...(link?.accepted && this.node.isServerDevice(m.key) ? { health: link.health } : {}),
       });

@@ -54,7 +54,7 @@ function branch(dir: string, name: string, who: string, files: Record<string, st
   return head;
 }
 
-const opts = (dir: string) => ({ typeFor: (p: string, h: string) => registry.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') });
+const opts = { typeFor: (p: string, h: string) => registry.resolve(p, h) };
 const show = (dir: string, rev: string) => git(dir, 'show', rev);
 
 describe('mergeCommits', () => {
@@ -63,8 +63,8 @@ describe('mergeCommits', () => {
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe tide was far out.\n\nWe counted 40 crabs.\n\nIt rained.\n' });
     const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was out, at noon.\n\nWe counted 41 crabs.\n\nIt rained hard.\n' });
     const g = repositoryAt(dir);
-    const one = await mergeCommits(g, ada, bo, opts(dir));
-    const two = await mergeCommits(g, bo, ada, opts(dir));
+    const one = await mergeCommits(g, ada, bo, opts);
+    const two = await mergeCommits(g, bo, ada, opts);
     expect(one.kind).toBe('merge');
     expect(two.commit).toBe(one.commit);
     expect(one.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
@@ -89,7 +89,7 @@ describe('mergeCommits', () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'gone.md': null, 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9]) });
     const bo = branch(dir, 'bo', 'Bo', { 'gone.md': 'Kept, and changed.\n', 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 7]) });
-    const r = await mergeCommits(repositoryAt(dir), ada, bo, opts(dir));
+    const r = await mergeCommits(repositoryAt(dir), ada, bo, opts);
     expect(show(dir, `${r.commit}:gone.md`)).toBe('Kept, and changed.');
     const second = [ada, bo].sort()[1]!;
     expect(r.copies).toEqual([`plot.conflict-${second.slice(0, 7)}.png`]);
@@ -102,7 +102,7 @@ describe('mergeCommits', () => {
     const ada = branch(dir, 'ada', 'Ada', { 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 9]) });
     const bo = branch(dir, 'bo', 'Bo', { 'plot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 7]) });
     rmSync(join(dir, '.git', 'objects', base.slice(0, 2), base.slice(2)));
-    const r = await mergeCommits(repositoryAt(dir), ada, bo, opts(dir));
+    const r = await mergeCommits(repositoryAt(dir), ada, bo, opts);
     const second = [ada, bo].sort()[1]!;
     expect(r.copies).toEqual([`plot.conflict-${second.slice(0, 7)}.png`]);
   });
@@ -123,9 +123,9 @@ describe('mergeCommits', () => {
       '.kuraa/companions.json': '{\n  "suffixes": [\n    ".annotations"\n  ]\n}\n',
     });
     const g = repositoryAt(dir);
-    const one = await mergeCommits(g, ada, bo, opts(dir));
+    const one = await mergeCommits(g, ada, bo, opts);
     expect(one.conflicts).toEqual([]);
-    expect((await mergeCommits(g, bo, ada, opts(dir))).commit).toBe(one.commit);
+    expect((await mergeCommits(g, bo, ada, opts)).commit).toBe(one.commit);
     expect(JSON.parse(show(dir, `${one.commit}:.kuraa/features.json`))).toEqual({ annotations: { on: true }, marks: { on: true }, search: { on: false } });
     expect(JSON.parse(show(dir, `${one.commit}:.kuraa/companions.json`))).toEqual({ suffixes: ['.annotations', '.marks'] });
   });
@@ -134,8 +134,8 @@ describe('mergeCommits', () => {
     const dir = repo();
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n' });
     const main = git(dir, 'rev-parse', 'main');
-    expect(await mergeCommits(repositoryAt(dir), main, ada, opts(dir))).toMatchObject({ commit: ada, kind: 'fast-forward' });
-    expect(await mergeCommits(repositoryAt(dir), ada, main, opts(dir))).toMatchObject({ commit: ada, kind: 'same' });
+    expect(await mergeCommits(repositoryAt(dir), main, ada, opts)).toMatchObject({ commit: ada, kind: 'fast-forward' });
+    expect(await mergeCommits(repositoryAt(dir), ada, main, opts)).toMatchObject({ commit: ada, kind: 'same' });
   });
 });
 
@@ -162,8 +162,8 @@ describe('Kuraa’s own merges (0222)', () => {
   /** The merge both ways round, which must be the same commit. */
   async function both(dir: string, a: string, b: string) {
     const g = repositoryAt(dir);
-    const one = await mergeCommits(g, a, b, opts(dir));
-    expect((await mergeCommits(g, b, a, opts(dir))).commit).toBe(one.commit);
+    const one = await mergeCommits(g, a, b, opts);
+    expect((await mergeCommits(g, b, a, opts)).commit).toBe(one.commit);
     return one;
   }
   const files = (dir: string, c: string) => git(dir, 'ls-tree', '-r', '--name-only', c).split('\n');
@@ -352,8 +352,8 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const bo = git(dir, 'rev-parse', 'HEAD');
     git(dir, 'checkout', '-q', 'main');
 
-    const plain = await mergeCommits(repositoryAt(dir), ada, bo, opts(dir));
-    const odd = await hostile(dir, () => mergeCommits(repositoryAt(dir), ada, bo, opts(dir)));
+    const plain = await mergeCommits(repositoryAt(dir), ada, bo, opts);
+    const odd = await hostile(dir, () => mergeCommits(repositoryAt(dir), ada, bo, opts));
     expect(odd).toEqual(plain);
     expect(plain.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
     expect(show(dir, `${plain.commit}:notes.md`)).toContain(':::: {.conflict}');
@@ -377,7 +377,7 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     git(dir, 'commit', '-q', '-m', 'Base');
     const ada = branch(dir, 'ada', 'Ada', { 'notes.md': '# Notes\n\nThe tide was low.\n' });
     const bo = branch(dir, 'bo', 'Bo', { 'notes.md': '# Notes\n\nThe tide was gone.\n' });
-    const r = await mergeCommits(ProgramRepository.at(dir), ada, bo, opts(dir));
+    const r = await mergeCommits(ProgramRepository.at(dir), ada, bo, opts);
     expect(r.commit).toMatch(/^[0-9a-f]{64}$/);
     expect(r.conflicts).toEqual([{ path: 'notes.md', count: 1 }]);
   });
@@ -398,7 +398,7 @@ describe('merges whatever this computer’s git settings (0025)', () => {
     const made = await Promise.all([[md, byLines], [byLines, md]].map(async (types) => {
       const reg = new TypeRegistry();
       for (const t of types) reg.register(t);
-      return (await mergeCommits(repositoryAt(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h), tmpDir: join(dir, '.git', 'kuraa', 'tmp') })).commit;
+      return (await mergeCommits(repositoryAt(dir), ada, bo, { typeFor: (p, h) => reg.resolve(p, h) })).commit;
     }));
     expect(made[1]).toBe(made[0]);
     // By lines: the two changes to one line are a conflict, which by words they are not.
@@ -478,9 +478,8 @@ describe('Sync', () => {
 });
 
 describe('merges that keep what was not theirs to change (0066)', () => {
-  const opts = (dir: string, keeps: Map<string, string | null>) => ({
+  const opts = (keeps: Map<string, string | null>) => ({
     typeFor: (p: string, h: string) => registry.resolve(p, h),
-    tmpDir: join(dir, '.git', 'tmp'),
     keeps,
     refused: [{ commit: 'ab'.repeat(20), path: 'notes.md', by: 'Bo' }],
   });
@@ -495,7 +494,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Bo');
     const theirs = git(dir, 'rev-parse', 'HEAD');
-    const out = await mergeCommits(g, base, theirs, opts(dir, new Map([['notes.md', before]])));
+    const out = await mergeCommits(g, base, theirs, opts(new Map([['notes.md', before]])));
     expect(out.kind).toBe('merge');
     expect(git(dir, 'rev-parse', `${out.commit}:notes.md`)).toBe(before);
     expect(git(dir, 'show', `${out.commit}:extra.md`)).toBe('Bo’s, where anyone may.');
@@ -503,7 +502,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     expect(message).toContain('Kept notes.md as it was: not Bo to change');
     expect(message).toContain(`Kuraa-Refused: ${'ab'.repeat(20)} notes.md`);
     // The same merge, made again (as another device would).
-    expect((await mergeCommits(g, base, theirs, opts(dir, new Map([['notes.md', before]])))).commit).toBe(out.commit);
+    expect((await mergeCommits(g, base, theirs, opts(new Map([['notes.md', before]])))).commit).toBe(out.commit);
   });
 
   it('keep the kept side’s mode with its version, whichever device merges: a refused change making a file executable leaves none (1000 A16)', async () => {
@@ -515,9 +514,9 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     // Bo, who may not change it, changes it and makes it executable; then, again, makes it executable alone.
     for (const bo of [make(dir, [base], 'Bo', { 'run.sh': 'echo two\n' }, ['run.sh']), make(dir, [base], 'Bo', {}, ['run.sh'])]) {
       const keeps = new Map([['run.sh', kept]]);
-      const out = await mergeCommits(g, bo, ada, opts(dir, keeps));
+      const out = await mergeCommits(g, bo, ada, opts(keeps));
       expect(git(dir, 'ls-tree', out.commit, '--', 'run.sh')).toBe(`100644 blob ${kept}\trun.sh`);
-      expect((await mergeCommits(g, ada, bo, opts(dir, keeps))).commit).toBe(out.commit);
+      expect((await mergeCommits(g, ada, bo, opts(keeps))).commit).toBe(out.commit);
     }
   });
 
@@ -528,7 +527,7 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     writeFileSync(join(dir, 'chapter.md'), 'Not his to add.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Bo');
-    const out = await mergeCommits(g, base, git(dir, 'rev-parse', 'HEAD'), opts(dir, new Map([['chapter.md', null]])));
+    const out = await mergeCommits(g, base, git(dir, 'rev-parse', 'HEAD'), opts(new Map([['chapter.md', null]])));
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('chapter.md');
   });
 
@@ -544,13 +543,13 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     const root = execFileSync('git', ['mktree'], { cwd: dir, input: `${git(dir, 'ls-tree', base)}\n040000 tree ${many}\tmany\n`, encoding: 'utf8' }).trim();
     const theirs = git(dir, 'commit-tree', root, '-p', base, '-m', 'Bo');
     const keeps = new Map(names.map((n) => [`many/${n}`, null]));
-    const out = await mergeCommits(g, base, theirs, opts(dir, keeps));
+    const out = await mergeCommits(g, base, theirs, opts(keeps));
     expect(git(dir, 'ls-tree', '--name-only', out.commit)).not.toContain('many');
     const message = execFileSync('git', ['show', '-s', '--format=%B', out.commit], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 24 });
     expect(message.length).toBeGreaterThan(1_200_000);
     expect(message).toContain(`Kept many/${names[5999]} as it was: not theirs to change`);
     // A merge with a short message is the commit `-m` made of it: devices merging alike still make the same commit.
-    const small = await mergeCommits(g, base, theirs, opts(dir, new Map([[`many/${names[0]}`, null]])));
+    const small = await mergeCommits(g, base, theirs, opts(new Map([[`many/${names[0]}`, null]])));
     const at = git(dir, 'show', '-s', '--format=%ct', theirs);
     const env = { ...process.env, GIT_AUTHOR_NAME: 'Kuraa', GIT_AUTHOR_EMAIL: 'merge@kuraa.invalid', GIT_AUTHOR_DATE: `@${at} +0000`, GIT_COMMITTER_NAME: 'Kuraa', GIT_COMMITTER_EMAIL: 'merge@kuraa.invalid', GIT_COMMITTER_DATE: `@${at} +0000` };
     const [p1, p2] = git(dir, 'show', '-s', '--format=%P', small.commit).split(' ');
@@ -569,8 +568,8 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     const bo = make(dir, [base], 'Bo', { 'notes.md': bos });
     // Kept as Ada has it, whichever device merges: not there.
     const keeps = new Map([['notes.md', null]]);
-    const out = await mergeCommits(g, ada, bo, opts(dir, keeps));
-    expect((await mergeCommits(g, bo, ada, opts(dir, keeps))).commit).toBe(out.commit);
+    const out = await mergeCommits(g, ada, bo, opts(keeps));
+    expect((await mergeCommits(g, bo, ada, opts(keeps))).commit).toBe(out.commit);
     expect(git(dir, 'ls-tree', '-r', '--name-only', out.commit).split('\n')).toEqual(['field/notes.md', 'gone.md', 'plot.png']);
     expect(git(dir, 'show', `${out.commit}:field/notes.md`)).toBe(moved.trimEnd());
     const message = git(dir, 'show', '-s', '--format=%B', out.commit);
@@ -578,10 +577,10 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     expect(message).toContain('Kept notes.md as it was: not Bo to change');
     // The same, where the content says the move and the host did not.
     const unsaid = make(dir, [base], 'Ada', { 'notes.md': null, 'field/notes.md': readFileSync(join(dir, 'notes.md')) });
-    const plain = await mergeCommits(g, unsaid, bo, opts(dir, keeps));
+    const plain = await mergeCommits(g, unsaid, bo, opts(keeps));
     expect(git(dir, 'show', `${plain.commit}:field/notes.md`)).not.toContain('all day');
     // Where it is the move that is kept out (Ada's, Bo's change taken), Bo's change goes where she moved it, as before.
-    const taken = await mergeCommits(g, bo, ada, opts(dir, new Map([['notes.md', git(dir, 'rev-parse', `${bo}:notes.md`)]])));
+    const taken = await mergeCommits(g, bo, ada, opts(new Map([['notes.md', git(dir, 'rev-parse', `${bo}:notes.md`)]])));
     expect(git(dir, 'show', `${taken.commit}:field/notes.md`)).toContain('It rained all day.');
     expect(git(dir, 'show', `${taken.commit}:notes.md`)).toBe(bos.trimEnd());
   });

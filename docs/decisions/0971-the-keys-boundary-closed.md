@@ -108,4 +108,5 @@ person confirmed. The audit found the boundary open in four places, and the sett
 
 - **`xwing-1` lockboxes dropped**, once each space's epoch made before 0802 has been followed by one made since (a new
   reader, a removal), or a carry seals each such lockbox again as `xwing-2`. Its TRANSITION stays marked
-  (`signer.rs`, `signerCore.ts`, `spaceKeys.ts`).
+  (`signer.rs`, `signerCore.ts`, `spaceKeys.ts`). *Decided against: kept for good and unmarked, as dropping it would lose
+  the epochs' keys sealed so ([1000](1000-what-the-review-of-21-december-found.md) S7).*

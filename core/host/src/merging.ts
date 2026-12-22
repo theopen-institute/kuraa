@@ -17,7 +17,7 @@ import { hashing } from './base/crypto.js';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, countMarkers, type MergeResult, type MergeSide } from '@kuraa-writer/kernel/merge';
 import type { Entry, Repository } from './repository.js';
-import type { GateResult } from './peers/gate.js';
+import type { GateResult } from './peers/index.js';
 import { mergeFeatureFile } from './featureFiles.js';
 import { FORMAT_FILE, mergeFormatFile } from './workspaceFormat.js';
 
@@ -90,8 +90,6 @@ export interface MergeOptions {
   signature?: string;
   /** The type that opens a file, to merge it as a document. */
   typeFor(path: string, head: string): DocumentType | undefined;
-  /** Somewhere to put a temporary index, and files to store. */
-  tmpDir: string;
   /**
    * Who may change what (peers/gate.ts, 0066): files that keep this side's
    * (`x`'s) version, whatever the other side did (path → blob; null: not
@@ -162,8 +160,8 @@ async function baseTree(git: Repository, commits: string[], ctx: MergeContext, d
   for (let i = 1; i < commits.length; i++) {
     const under = await baseTree(git, await mergeBases(git, commits[i]!, commits.slice(0, i)), ctx, depth + 1);
     const sides: [MergeSide, MergeSide] = [{ by: 'A merge base', commit: commits[0]! }, { by: 'A merge base', commit: commits[i]! }];
-    const merged = await mergeTrees(git, under, tree, await treeOf(git, commits[i]!), { typeFor: ctx.typeFor, tmpDir: ctx.tmpDir, sides, keeps: new Map(), virtual: true });
-    tree = await git.writeTree(merged.from, merged.edits, ctx.tmpDir);
+    const merged = await mergeTrees(git, under, tree, await treeOf(git, commits[i]!), { typeFor: ctx.typeFor, sides, keeps: new Map(), virtual: true });
+    tree = await git.writeTree(merged.from, merged.edits);
   }
   return tree;
 }
@@ -313,7 +311,6 @@ export async function renamesFollowed(git: Repository, a: string, b: string): Pr
 
 interface MergeContext {
   typeFor: MergeOptions['typeFor'];
-  tmpDir: string;
   sides: [MergeSide, MergeSide];
   /** Files left as they are in the first tree, to be set afterwards (0066). */
   keeps: Map<string, string | null>;
@@ -414,7 +411,7 @@ async function mergeTrees(git: Repository, base: string, t1: string, t2: string,
     if (merged.conflicts > 0) conflicts.push({ path: m.path, count: merged.conflicts });
     texts.push({ path: m.path, mode: m.mode, text: merged.text });
   }
-  const ids = await git.writeBlobs(texts.map((t) => t.text), ctx.tmpDir);
+  const ids = await git.writeBlobs(texts.map((t) => t.text));
   texts.forEach((t, i) => result.set(t.path, { mode: t.mode, oid: ids[i]! }));
 
   // A file where the other side has a folder (or a file under it): the folder stays, and the file goes beside it. Only
@@ -498,7 +495,7 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   const named = await repo.commitsAt([x, y]);
   if (!named[0] || !named[1]) throw new Error(`git has no commit ${named[0] ? y : x}`);
   [x, y] = named as [string, string];
-  const git = await repo.forMerging(opts.tmpDir);
+  const git = await repo.forMerging();
   if (x === y) return { commit: x, kind: 'same', ...none };
   // Their common ancestors: the one itself, where it holds the other.
   const bases = await mergeBases(git, x, [y]);
@@ -520,7 +517,7 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   let merged: TreeMerge;
   if (forward) merged = { from: y === c1 ? tree1 : tree2, edits: new Map(), ...none, keptMoved: new Map() };
   else {
-    const ctx: MergeContext = { typeFor: opts.typeFor, tmpDir: opts.tmpDir, sides, keeps, commits: [c1, c2], bases };
+    const ctx: MergeContext = { typeFor: opts.typeFor, sides, keeps, commits: [c1, c2], bases };
     const base = bases.length === 1 ? shown[2]!.tree : await baseTree(git, bases, { ...ctx, keeps: new Map() });
     merged = await mergeTrees(git, base, tree1, tree2, ctx);
   }
@@ -562,7 +559,7 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   // device makes the same one), no ref moved (its caller moves its branch).
   const made = await git.commitFiles({
     base: merged.from, parents: [c1, c2], changes: [...merged.edits].map(([path, entry]) => ({ path, entry })),
-    message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false, always: true, tmpDir: opts.tmpDir,
+    message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false, always: true,
   });
   return { commit: made!.commit, kind: 'merge', conflicts, copies };
 }
@@ -600,7 +597,6 @@ export interface JudgedMerge {
   gate: MergeGate;
   /** The type a file is read by when merging (every type the host has, on or not). */
   typeFor(path: string, head: string): DocumentType | undefined;
-  tmpDir: string;
   /** How this device merges (mergeSignature). */
   signature: string;
 }
@@ -614,7 +610,7 @@ export interface JudgedMerge {
 export async function mergeJudged(m: JudgedMerge, x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
   const g = m.gate ? await judgeBoth(m, m.gate, x, y, space) : null;
   if (g?.waitFor.length) throw new WaitingForPolicy(g.waitFor);
-  return mergeCommits(m.git, x, y, { typeFor: m.typeFor, tmpDir: m.tmpDir, keeps: g?.keeps, refused: g?.refused, signature: m.signature });
+  return mergeCommits(m.git, x, y, { typeFor: m.typeFor, keeps: g?.keeps, refused: g?.refused, signature: m.signature });
 }
 
 /**
@@ -636,8 +632,8 @@ async function judgeBoth(m: JudgedMerge, gate: NonNullable<MergeGate>, x: string
 }
 
 /** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
-export async function remakeMergeTree(m: Pick<JudgedMerge, 'git' | 'typeFor' | 'tmpDir'>, a: string, b: string): Promise<string> {
-  const outcome = await mergeCommits(m.git, a, b, { typeFor: m.typeFor, tmpDir: m.tmpDir });
+export async function remakeMergeTree(m: Pick<JudgedMerge, 'git' | 'typeFor'>, a: string, b: string): Promise<string> {
+  const outcome = await mergeCommits(m.git, a, b, { typeFor: m.typeFor });
   const tree = await m.git.treeAt(outcome.commit);
   if (tree === null) throw new Error(`git has no ${outcome.commit}`);
   return tree;

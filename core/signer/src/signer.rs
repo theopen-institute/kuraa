@@ -91,8 +91,9 @@ fn xwing_ad(purpose: &str, public: &[u8]) -> Option<Vec<u8>> {
     Some([format!("kuraa-xwing-2\0{purpose}\0").as_bytes(), public].concat())
 }
 
-// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is
-// opened still, into the signer alone (lockbox_open); nothing is sealed so, and nothing so is opened for the host (0971).
+// `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is opened still, into the signer
+// alone (lockbox_open); nothing is sealed so, and nothing so is opened for the host (0971). Kept for good (0754): without
+// it, the epochs whose lockboxes are sealed so could be read no more.
 const XWING_AD_BEFORE: &[u8] = b"kuraa-xwing-1";
 
 /// What an epoch's lockbox is sealed for (0802), as signerCore.ts's lockboxPurpose.
@@ -117,8 +118,8 @@ pub fn xwing_seal(public: &[u8], plain: &[u8], purpose: &str) -> Result<Vec<u8>,
 }
 
 /// What was sealed `xwing-2` for `purpose` to a key (`public`, its public half), opened with it: None where it does not
-/// open, or was sealed for another purpose or key. `before`: sealed `xwing-1`, before 0802, opened too (TRANSITION,
-/// above): a lockbox's alone, whose key stays here (the security audit of 2026-12-20, CK-3).
+/// open, or was sealed for another purpose or key. `before`: sealed `xwing-1`, before 0802, opened too (kept for
+/// good, above): a lockbox's alone, whose key stays here (the security audit of 2026-12-20, CK-3).
 fn xwing_open(key: &x_wing::DecapsulationKey, public: &[u8], sealed: &[u8], purpose: &str, before: bool) -> Option<Vec<u8>> {
     if sealed.len() < XWING_SEAL {
         return None;

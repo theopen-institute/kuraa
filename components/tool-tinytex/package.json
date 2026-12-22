@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "tool-tinytex",
     "label": "TinyTeX",
+    "after": "render-pandoc",
     "description": "TeX, for PDFs made with LaTeX. Downloaded when first needed.",
     "scope": "device",
     "category": "code",

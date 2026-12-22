@@ -42,11 +42,11 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'readGitState' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'merge' | 'integrate' | 'bringBranch' | 'bringSpace' | 'git' | 'readGitState' | 'gate' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /** How this host merges as every device does (merging.ts: mergeJudged), reading files with its document types. */
   private judged(): JudgedMerge {
-    return { git: this.host.git, gate: this.host.gate, typeFor: (path, head) => this.port.mergeTypes().resolve(path, head), tmpDir: this.host.tmpDir, signature: this.host.mergeSignature };
+    return { git: this.host.git, gate: this.host.gate, typeFor: (path, head) => this.port.mergeTypes().resolve(path, head), signature: this.host.mergeSignature };
   }
 
   /** Merge commits as every device does (see merging.ts), reading files with this host's document types. */
@@ -250,7 +250,7 @@ export class Integrator {
    */
   async carryOnto(turn: Turn, theirs: string): Promise<{ outcome: MergeOutcome; carried: string[]; beside: string[] }> {
     const own = needed(await this.host.git.head(), 'HEAD');
-    const { tree, carried, beside } = await carriedTree(this.host.git, own, theirs, this.host.tmpDir);
+    const { tree, carried, beside } = await carriedTree(this.host.git, own, theirs);
     const message = withTrailers(
       `Carry the work written here before the workspace's history came onto it\n\nThis copy began with none of the workspace's history, and what was written in it began a history of its own: carried onto the workspace's, its files beside the workspace's (0846).${beside.length ? `\n\nKept beside the workspace's files of the same name: ${beside.join(', ')}.` : ''}`,
       [],

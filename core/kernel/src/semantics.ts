@@ -25,3 +25,15 @@ export function runsCode(type: Pick<DocumentType, 'schema' | 'semantics'>): bool
   }
   return known;
 }
+
+/** The forms a type gives its documents' text in (0428 §4), by name: its `interchange`, or, from before it, `toPandoc`. */
+export function interchangeOf(type: Pick<DocumentType, 'interchange' | 'toPandoc'> | undefined): { readonly [form: string]: (text: string) => string } {
+  return type?.interchange ?? (type?.toPandoc ? { pandoc: type.toPandoc } : {});
+}
+
+/** A document's text as what reads these forms (`Renderer.reads`) is given it: in the first of them its type gives; null where it gives none. */
+export function formRead(type: Pick<DocumentType, 'interchange' | 'toPandoc'> | undefined, forms: readonly string[] | undefined): ((text: string) => string) | null {
+  const gives = interchangeOf(type);
+  const form = forms?.find((f) => Object.hasOwn(gives, f));
+  return form === undefined ? null : gives[form]!;
+}

@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "voice-cloud",
     "label": "Cloud voices",
+    "after": "voice-kokoro",
     "description": "ElevenLabs or Speechify voices, with your own key. The text read is sent to them.",
     "scope": "person",
     "category": "reading-aloud",

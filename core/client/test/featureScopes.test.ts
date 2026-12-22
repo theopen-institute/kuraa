@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/page-kit';
 import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, FeatureMessages, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
-import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
+import { useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 import { testShellState, withShellState } from '../src/shellState.js';
+import { makeYourSettings } from '../src/yourSettings.js';
 
 /** A hub whose device is as given: the same hub for the same device, as the page asks again by it. */
 const hubs = new WeakMap<HubApi['thisDevice'], HubApi>();
@@ -72,8 +73,8 @@ describe('a person’s and a device’s features in use', () => {
 
   it('a person’s: kept in the browser too, for where the hub keeps none of your settings', () => {
     inBrowser = browsers.one;
-    savePersonFeatures({ theme: false });
-    expect(loadPersonFeatures()).toEqual({ theme: false });
+    makeYourSettings({ changed: () => undefined }).set({ personFeatures: { theme: false } });
+    expect(makeYourSettings({ changed: () => undefined }).value.personFeatures.value).toEqual({ theme: false });
   });
 });
 

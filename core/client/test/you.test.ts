@@ -278,6 +278,43 @@ describe('your settings in the page (0205)', () => {
     expect(state.kept).toMatchObject({ formatBar: false });
   });
 
+  it('keeps a change that did not reach the hub, laid over its answer, and sends it again as it next answers; not one it refused (1000 S8)', async () => {
+    const { hub, calls, state } = fakeHub({ name: 'Ada', formatBar: true });
+    const yourSettings = hub.yourSettings as unknown as { changeYou: (c: YouSettings, fill?: boolean) => Promise<YouSettings> };
+    const reached = yourSettings.changeYou;
+    let page: YouSettings = {};
+    const you = youOn(hub, { owner: () => true, local: () => page, apply: (s) => (page = s) });
+    await settle();
+    const change = (c: YouSettings) => {
+      page = { ...page, ...c };
+      you.change(c);
+    };
+    yourSettings.changeYou = async () => { throw new ApiError(0, 'Cannot reach the host'); };
+    change({ formatBar: false, color: '#0090ff', features: { words: { target: 5 } } });
+    await settle();
+    // Set again since, and reached: the older one, sent again, does not undo it.
+    yourSettings.changeYou = reached;
+    change({ color: '#e5484d' });
+    await settle();
+    expect(page).toMatchObject({ formatBar: false, color: '#e5484d' });
+    await you.load();
+    await settle();
+    expect(calls.at(-1)).toEqual({ change: { formatBar: false, features: { words: { target: 5 } } }, fill: false });
+    expect(state.kept).toMatchObject({ name: 'Ada', formatBar: false, color: '#e5484d', features: { words: { target: 5 } } });
+    expect(page).toMatchObject({ name: 'Ada', formatBar: false, color: '#e5484d' });
+    // Sent once; and one refused is let go of: the hub's value again.
+    const sent = calls.length;
+    await you.load();
+    yourSettings.changeYou = async () => { throw new ApiError(400, 'No'); };
+    change({ name: 'Bo' });
+    await settle();
+    yourSettings.changeYou = reached;
+    await you.load();
+    await settle();
+    expect(calls).toHaveLength(sent);
+    expect(page.name).toBe('Ada');
+  });
+
   it('keeps your settings in the page where the hub does not keep them, or is not yours', async () => {
     const none = fakeHub(null);
     const a = youOn(none.hub, { owner: () => true, local: () => ({ name: 'Ada' }), apply: () => undefined });

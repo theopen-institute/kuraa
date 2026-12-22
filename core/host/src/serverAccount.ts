@@ -9,7 +9,7 @@ import type { AccountAct } from '@kuraa-writer/kernel/account';
 import { openSealedTo, xwingKeys } from './boxKey.js';
 import { HttpError } from './base/errors.js';
 import { writePrivate } from './base/keys.js';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/records.js';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/index.js';
 import { setsOf, type SetForYou } from './serverSets.js';
 import { signHex, type SigningKey } from './signer.js';
 

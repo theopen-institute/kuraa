@@ -1,9 +1,6 @@
-// What this device offers to do (0368): made from what its host can do now in the sync core (peers/offersHere.ts,
-// re-exported here: 0792 R2); here, what a device asked to run a document's code checks it against, and who could do
-// what this one cannot, in words.
+// Beside the work between devices (0368: device-work.ts): what a device asked to run a document's code checks it
+// against, and who could do what this one cannot, in words.
 import type { DocumentType } from '@kuraa-writer/kernel';
-
-export { offersHere } from './peers/offersHere.js';
 
 /**
  * Whether a document's text holds this code as a chunk of `language` (0368): the whole chunk, or for a line or

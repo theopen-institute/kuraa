@@ -95,6 +95,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         const said = await askChoice(S.app.whereGone(w.name, w.shownAt ?? w.path, ctx.hasTrash.value), S.app.findIt, S.app.removeGone);
         if (said === 'ok') await findWorkspace(id);
         if (said !== 'other') return;
+      } else if (w.takeBack) {
+        // Its folder taken by another computer, its history here (1000 B8): offered back, before it is taken off.
+        const said = await askChoice(S.app.takenElsewhere(w.name), S.app.takeBack, S.app.removeGone);
+        if (said === 'ok') await takeBackWorkspace(id);
+        if (said !== 'other') return;
       } else if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
       try {
         await hubApi.value.remove(id);
@@ -115,6 +120,18 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     try {
       await hubApi.value.found(id, path);
       await ctx.loadHub(id);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  /** A folder another computer took, taken back (1000 B8) once asked again, saying what it does there; then opened. */
+  async function takeBackWorkspace(id: string) {
+    const w = hub.value?.find((x) => x.id === id);
+    if (!w || !(await askConfirm(S.app.takeBackSure(w.name), S.app.takeBackNow))) return;
+    try {
+      await hubApi.value.takeBack(id);
+      await choose(id);
     } catch (e) {
       fail(e);
     }
@@ -387,5 +404,5 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace };
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, duplicateWorkspace, renameWorkspace, takeBackWorkspace };
 }

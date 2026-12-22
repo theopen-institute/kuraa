@@ -54,6 +54,8 @@ export interface HubWorkspace {
   newer?: true;
   /** It is not open as its folder is gone (0700 step 3): asked where it went. */
   gone?: true;
+  /** It is not open as another computer took its folder, and its own history is here, whole (1000 B8): its owner is offered to take it back. */
+  takeBack?: true;
   /** It is still opening (0103): what is asked of it waits until it has. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
@@ -214,6 +216,11 @@ export const HUB_WORKSPACES = {
   updateImport: coreRoute({ method: 'POST', path: '/hub/api/import/update', body: wire<{ workspace: string; path: string; by: AcrossBy }>(), reply: wire<{ commit: string; changed: boolean }>() }),
   /** A workspace whose folder is gone, found where the person says it went (0700 step 3): refused (409) where that folder is not its own. */
   found: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/found', params: ID, body: wire<{ path: string }>(), reply: SHOWN }),
+  /**
+   * A workspace's folder another computer took, brought here by a service that syncs it, taken back (1000 B8): pointed to
+   * this computer's history of it again, and opened. Refused (409) unless that history is here, whole, and the folder's.
+   */
+  takeBack: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/take-back', params: ID, reply: SHOWN }),
   /** A workspace's folder moved out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
   move: coreRoute({ method: 'POST', path: '/hub/api/workspaces/:id/move', params: ID, reply: SHOWN }),
   /** Why a workspace may not be deleted (0545), in words for people; null where it may. */

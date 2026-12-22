@@ -202,7 +202,8 @@ copy.
   (`libgitWorker.ts:21`). A pack's stream that fails is told to the worker as its end (`repositoryThreaded.ts:228`).
   A repository opened for each commit not on HEAD with no `collectSoon` (`repositoryLibgit.ts:1274`). *Done in part
   (r1221-hub-lows): all but the workspace deleted everywhere, which needs a design and the protocol raise (`## Not
-  decided`).*
+  decided`).* *Built for protocol 34 (p34-settings), not merged until its release: that one, said apart from the entry
+  (`deleted:<id>`), so that no later writer of the entry undoes it; opened again on purpose, it is deleted no longer.*
 
 ### 1c. The page
 
@@ -429,7 +430,10 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   `keep-settings` and `claim`. The fixed keys wait for the protocol's next raise: a device before reads the old key alone.
   Only `formatBar` has a feature that reads it.* *Done in part (r1221-contracts-out): the shapes' language in Shapes'
   contract (`shapes.definitions` 1.2), its old name served until 0.39 for Khaani 0.1.1; a tablet's marks in References'
-  contract, given by Devices' too, as Devices depends on References and not the other way.*
+  contract, given by Devices' too, as Devices depends on References and not the other way.* *Built for protocol 34
+  (p34-settings), not merged until its release: `formatBar`, the text editor's setting for you. Its command and its line
+  in the document's menu stay the shell's: a component's command cannot say a place in the menu bar, nor a line there its
+  tick. `theme` and `shortcuts` stay the core's.*
 
 **Into the core:**
 
@@ -557,7 +561,9 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   offline that rewrites the entry later (a rename, its servers, the hourly `heldHere`) offers it again everywhere. A
   key of its own (`deleted:<id>`, never overwritten by a writer of the entry), or a rule that a deletion wins the merge
   (which the merge cannot see without the keys, the values being sealed). Either has two versions judge one store
-  apart: with the protocol raise.
+  apart: with the protocol raise. *Settled (owner, 2026-12-22): a key of its own. Built for protocol 34 (p34-settings),
+  not merged until its release: sealed as the entry is and signed by the computer that says it, kept for good; a carry says
+  those from before so.*
 
 - When a server's entry in your settings is split into a key for each field (R5's rest). An older computer of yours
   reads the fields in the entry and writes it whole, a newer one reads the keys: what one writes the other does not see

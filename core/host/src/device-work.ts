@@ -10,9 +10,9 @@ import { hashing } from './base/crypto.js';
 import { paced, SAVING_BATTERY } from './base/paces.js';
 import type { HostPorts } from './host-ports.js';
 import { chunkHolding, whoCould } from './offers.js';
-import { offersForMe, type Asker, type OfferedWork, type OfferingDevice, type RenderAnswer, type RenderAsk, type WorkAnswer, type WorkElsewhere, type WorkGiven, type WorkKind } from './peers/index.js';
+import { offersForMe, type Asker, type OfferingDevice, type WorkAnswer, type WorkElsewhere, type WorkGiven, type WorkKind, type WorkMade } from './peers/index.js';
 import type { PersonScope } from './person-scope.js';
-import { formatsFor, readRenderOffer, RENDER, renderOffers, rendersTo } from './render-work.js';
+import { formatsFor, RENDER, type RenderAsk, renderKind, rendersTo } from './render-work.js';
 import { Comments, type RemoteRenders } from './renders.js';
 import { extensionOf } from './run-environment.js';
 import { runsMessage } from './run-messages.js';
@@ -50,12 +50,8 @@ export class DeviceWork implements WorkGiven {
   /** Chunk runs (run-work.ts). */
   private readonly runKind = runKind({ runner: () => this.runner, run: (asker, run, anyPart) => this.runFor(asker, run, anyPart) });
 
-  /** Renders (render-work.ts): offered here, and asked as the peer layer carries them. */
-  private readonly renderKind: OfferedWork = {
-    kind: RENDER,
-    offers: async () => (this.runner ? renderOffers(this.runner, { render: this.runner.renderFor, run: this.runner.runFor }) : []),
-    readOffer: readRenderOffer,
-  };
+  /** Renders (render-work.ts). */
+  private readonly renderKind = renderKind({ runner: () => this.runner, render: (asker, ask, mayRunCode, progress, signal) => this.renderFor(asker, ask, mayRunCode, progress, signal) });
 
   /** What this host does for the workspace's other devices, and asks of them. */
   readonly kinds: readonly WorkKind[] = [this.renderKind, this.runKind];
@@ -155,7 +151,7 @@ export class DeviceWork implements WorkGiven {
       if (!this.host.peers) return { why: null };
       const text = await this.host.readPathBytes(path);
       const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
-      const got = await this.host.peers.elsewhere.renderElsewhere(ask, (o) => rendersTo([o], extensionOf(path), format), progress, signal);
+      const got = await this.host.peers.elsewhere.askStream(RENDER, ask, (o) => rendersTo([o], extensionOf(path), format), { asking: (device) => progress(`Rendering on ${device}…`), progress, signal });
       return 'why' in got ? got : { device: got.device, ...got.answer };
     },
   };
@@ -265,7 +261,7 @@ export class DeviceWork implements WorkGiven {
    * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
    * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
    */
-  async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+  private async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<WorkMade> {
     let abs: string;
     try {
       abs = this.host.resolvePath(ask.path);

@@ -3,9 +3,10 @@
 // what this device offers, said in its hello. Of whatever kinds its host gives (WorkGiven; 1000 M4: Kuraa's runs and
 // renders, device-work.ts). Peers' (peers.ts), which hands on the work its links bring.
 import type { SyncHost } from './sync-host.js';
+import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import { offersForMe, readOffers, type Offer } from './offers.js';
-import { Work, type RenderAnswer, type RenderAsk, type WorkAsk, type WorkKind } from './work.js';
+import { Work, type WorkAsk, type WorkKind, type WorkMade } from './work.js';
 import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 
 /** The kinds of work a host gives the peer layer, to offer to the other devices, do for them and ask of them (0368; 1000 M4). */
@@ -27,7 +28,7 @@ export interface WorkWaiting {
   stop(): void;
 }
 
-/** A device that offers some work (0368, Peers.offering): who it is, whether it is connected now, and what it offers. */
+/** A device that offers some work (0368, WorkElsewhere.offering): who it is, whether it is connected now, and what it offers. */
 export interface OfferingDevice {
   key: string;
   name: string;
@@ -58,7 +59,6 @@ export class WorkElsewhere {
   ) {
     this.work = new Work({
       kinds: given?.kinds ?? [],
-      runFor: () => this.host.runner?.runFor ?? 'nobody',
       myPerson: () => this.node.personOfDevice(this.node.myKey),
       asker: async (key) => {
         if (!(await this.node.identity.members()).some((m) => m.key === key)) return null;
@@ -67,8 +67,6 @@ export class WorkElsewhere {
       },
       mayRead: (key, path) => this.node.mayReadSpace(key, this.host.spaceOf(path)),
       mayWrite: (key, path) => this.node.mayWrite(key, path),
-      renderFor: () => this.host.runner?.renderFor ?? 'nobody',
-      render: (asker, ask, mayRunCode, progress, signal) => this.host.renderFor(asker, ask, mayRunCode, progress, signal),
       log: (m) => this.host.log(m),
     });
   }
@@ -76,21 +74,43 @@ export class WorkElsewhere {
   /** Work asked of other devices, and asked of this one (0368, work.ts). */
   readonly work: Work;
 
+  /** The devices online that would do it for this one, each with its link, as it stands when its turn comes. */
+  private async *inTurn(kind: string, ask: WorkAsk, test: (offer: Offer) => boolean, first?: string): AsyncGenerator<{ device: OfferingDevice; link: PeerLink }> {
+    const devices = (await this.offeredForMe(kind, test, ask.path)).filter((d) => d.online);
+    devices.sort((a, b) => Number(b.key === first) - Number(a.key === first));
+    for (const device of devices) {
+      const link = this.node.links.get(device.key);
+      if (link?.accepted && !link.closed) yield { device, link };
+    }
+  }
+
   /**
    * Work asked of another device by message (0368): of those connected that offer it for this one (their offers as
    * `test` asks: a server, then this person's own, then others'; `first` before them, where it is one), each in turn
    * until one takes it. The record of it there, and which device; or why none did.
    */
   async ask(kind: string, ask: WorkAsk, test: (offer: Offer) => boolean, first?: string): Promise<{ device: OfferingDevice; record: Record<string, unknown> } | { why: string | null }> {
-    const devices = (await this.offeredForMe(kind, test, ask.path)).filter((d) => d.online);
-    devices.sort((a, b) => Number(b.key === first) - Number(a.key === first));
     let why: string | null = null;
-    for (const d of devices) {
-      const link = this.node.links.get(d.key);
-      if (!link?.accepted || link.closed) continue;
+    for await (const { device, link } of this.inTurn(kind, ask, test, first)) {
       const answer = await this.work.ask(link, kind, ask);
-      if (answer.ok) return { device: d, record: answer.record };
-      why = `${d.name}: ${answer.why}`;
+      if (answer.ok) return { device, record: answer.record };
+      why = `${device.name}: ${answer.why}`;
+    }
+    return { why };
+  }
+
+  /**
+   * Work asked of another device over a stream (0368, step 4), as `ask`, until one does not refuse: each named as it is
+   * asked (`asking`). What it made (or why it could not), and which device; or why none would.
+   */
+  async askStream(kind: string, ask: WorkAsk, test: (offer: Offer) => boolean, o: { asking: (device: string) => void; progress: (m: string) => void; signal: AbortSignal }): Promise<{ device: string; answer: Exclude<WorkMade, { refused: string }> } | { why: string | null }> {
+    let why: string | null = null;
+    for await (const { device, link } of this.inTurn(kind, ask, test)) {
+      if (o.signal.aborted) break;
+      o.asking(device.name);
+      const answer = await this.work.askStream(link, kind, ask, o.progress, o.signal);
+      if (!('refused' in answer)) return { device: device.name, answer };
+      why = `${device.name}: ${answer.refused}`;
     }
     return { why };
   }
@@ -116,24 +136,6 @@ export class WorkElsewhere {
     if (path === undefined) return devices;
     const space = this.host.spaceOf(path);
     return devices.filter((d) => this.node.mayReadSpace(d.key, space));
-  }
-
-  /**
-   * A render asked of another device (0368, step 4): of those online that would render it for this one, each in turn
-   * until one does not refuse. What it made (or why it could not), and which device; or why none would.
-   */
-  async renderElsewhere(ask: RenderAsk, test: (offer: Offer) => boolean, progress: (m: string) => void, signal: AbortSignal): Promise<{ device: string; answer: Exclude<RenderAnswer, { refused: string }> } | { why: string | null }> {
-    const devices = (await this.offeredForMe('render', test, ask.path)).filter((d) => d.online);
-    let why: string | null = null;
-    for (const d of devices) {
-      const link = this.node.links.get(d.key);
-      if (!link?.accepted || link.closed || signal.aborted) continue;
-      progress(`Rendering on ${d.name}…`);
-      const answer = await this.work.askRender(link, ask, progress, signal);
-      if (!('refused' in answer)) return { device: d.name, answer };
-      why = `${d.name}: ${answer.refused}`;
-    }
-    return { why };
   }
 
   /** Stop what is done for a document on the devices this one asked (0368). */

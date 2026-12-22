@@ -48,7 +48,7 @@ export type { SyncHost } from './sync-host.js';
 export { compareVersions, heardNewerData, isVersion, kuraaVersion } from './versions.js';
 export { identitiesOf, personOfKey, whoOf } from './who.js';
 export { SIGN_IN_WORDS, formatWords, isPairCode, parseWords, randomWords } from './words.js';
-export { MOST_PATH, type Asker, type MessageWork, type OfferedWork, type RenderAnswer, type RenderAsk, type WorkAnswer, type WorkKind } from './work.js';
+export { MOST_PATH, type Asker, type MessageWork, type StreamWork, type WorkAnswer, type WorkKind, type WorkMade } from './work.js';
 export type { OfferingDevice, WorkElsewhere, WorkGiven } from './workElsewhere.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './xwingNamed.js';
 export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yoursAsk.js';

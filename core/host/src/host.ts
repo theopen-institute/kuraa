@@ -38,7 +38,7 @@ import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
-import { type Asker, type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RenderAnswer, type RenderAsk, type RoomsAcross, type RoomsHost } from './peers/index.js';
+import { type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RoomsAcross, type RoomsHost } from './peers/index.js';
 import type { WorkRun } from './run-work.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -1373,11 +1373,6 @@ export class Host implements HostPorts, HostServed {
   /** A chunk run on another device of the workspace, where this host cannot run it (0368: device-work.ts). */
   runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }> {
     return this.work.runElsewhere(run, by);
-  }
-
-  /** A render asked of this host by another device of the workspace (0368, step 4: device-work.ts). */
-  renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
-    return this.work.renderFor(asker, ask, mayRunCode, progress, signal);
   }
 
   /** Whether it will sync but has not started to yet (as it opens): what the workspace's policy says is not known. */

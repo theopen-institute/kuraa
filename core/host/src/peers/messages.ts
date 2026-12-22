@@ -11,7 +11,7 @@
 // Some fields are read by readers of their own, which take what they can of them and leave the rest, and are only
 // typed loosely here, so that a hello is never dropped for them: branches (link.ts, readHeads, readData), what a device
 // offers (offers.ts), where it is woken (wake.ts), the records it sends or shows (records.ts, each a signed record
-// checked as it is taken), a run or a render asked for (work.ts), a server device's ask (yoursAsk.ts), a view of a session
+// checked as it is taken), work asked for (work.ts, read by its kind), a server device's ask (yoursAsk.ts), a view of a session
 // (leadership.ts).
 import * as z from 'zod';
 import { commit, hexKey, signature } from './shapes.js';

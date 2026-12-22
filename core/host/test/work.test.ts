@@ -1,27 +1,32 @@
 // Work sent to a device that can do it (0368): a chunk run asked of another device, and answered there, as the work
 // module says, with two Works joined by links that hand each message across.
+import { duplexPair } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
 import type { OfferedFor } from '../src/peers/offers.js';
-import { answerReader, readRenderAsk, Work, type Asker, type RenderAnswer, type WorkAnswer, type WorkContext } from '../src/peers/work.js';
+import { answerReader, Work, type Asker, type WorkAnswer, type WorkContext, type WorkMade } from '../src/peers/work.js';
+import { readRenderAsk, renderKind, type RendersHere } from '../src/render-work.js';
 import { readWorkRun, runKind, type WorkRun } from '../src/run-work.js';
 
 const ADA = 'a'.repeat(64);
 const BO = 'b'.repeat(64);
 const RUN: WorkRun = { path: 'notes.Rmd', language: 'r', code: 'x + 1', chunk: { label: 'count', index: 0, codeHash: 'h' }, color: '#33d' };
 
-/** What a device's Work is given in these tests, chunk runs its one kind asked by message (run-work.ts). */
+/** What a device's Work is given in these tests: chunk runs (run-work.ts) and renders (render-work.ts). */
 interface Doer extends Partial<Omit<WorkContext, 'kinds'>> {
   forWhom?: OfferedFor;
   run?: (asker: Asker, run: WorkRun, anyPart: boolean) => Promise<WorkAnswer>;
   stop?: (path: string) => void;
+  renderFor?: OfferedFor;
+  render?: RendersHere['render'];
 }
 
-function workOf({ forWhom = 'nobody', run = async () => ({ ok: false, why: 'no' }), stop = () => undefined, ...ctx }: Doer = {}, o?: { backWithinMs?: number }): Work {
+function workOf({ forWhom = 'nobody', run = async () => ({ ok: false, why: 'no' }), stop = () => undefined, renderFor = 'nobody', render = async () => ({ refused: 'no' }), ...ctx }: Doer = {}, o?: { backWithinMs?: number }): Work {
+  const runner = { enabled: true, runFor: forWhom, renderFor, interrupt: stop, describe: () => Promise.reject(new Error('not asked')), standaloneRenderers: [], engineRenderers: [] };
   return new Work({
-    kinds: [runKind({ runner: () => ({ enabled: true, runFor: forWhom, interrupt: stop, describe: () => Promise.reject(new Error('not asked')) }), run })],
-    runFor: () => forWhom, myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true,
-    log: () => undefined, renderFor: () => 'nobody', render: async () => ({ refused: 'no' }),
+    kinds: [renderKind({ runner: () => runner, render }), runKind({ runner: () => runner, run })],
+    myPerson: () => null, asker: async () => null, mayRead: () => true, mayWrite: () => true,
+    log: () => undefined,
     ...ctx,
   }, o);
 }
@@ -232,7 +237,7 @@ describe('a render asked of another device', () => {
 
   it('has its answer read as it comes, in any pieces: progress, then what was made', () => {
     const told: string[] = [];
-    let answer: RenderAnswer | null = null;
+    let answer: WorkMade | null = null;
     const r = answerReader((m) => told.push(m), (a) => (answer = a));
     const file = Buffer.from('%PDF-1.7 made');
     const all = Buffer.concat([Buffer.from(`${JSON.stringify({ progress: 'Building…' })}\n${JSON.stringify({ done: true, ok: true, message: 'Rendered.', log: 'ok', size: file.length })}\n`), file]);
@@ -242,7 +247,7 @@ describe('a render asked of another device', () => {
   });
 
   it('is refused, or lost, as the doer says or stops', () => {
-    let answer: RenderAnswer | null = null;
+    let answer: WorkMade | null = null;
     answerReader(() => undefined, (a) => (answer = a)).take(Buffer.from(`${JSON.stringify({ refused: 'Not yet synced.' })}\n`));
     expect(answer).toEqual({ refused: 'Not yet synced.' });
     // A file shorter than said: the stream ended first.
@@ -262,14 +267,38 @@ describe('a render asked of another device', () => {
     const asked: boolean[] = [];
     const serve = async (o: { renderFor: 'nobody' | 'own' | 'members'; runFor: 'nobody' | 'own' | 'members'; person: string }) => {
       const work = workOf({
-        forWhom: o.runFor, renderFor: () => o.renderFor, myPerson: () => 'p-ada', asker: async (key) => ({ key, person: o.person, name: 'Bo' }),
+        forWhom: o.runFor, renderFor: o.renderFor, myPerson: () => 'p-ada', asker: async (key) => ({ key, person: o.person, name: 'Bo' }),
         render: async (_a, _ask, mayRunCode) => (asked.push(mayRunCode), { ok: true, message: 'Rendered.', log: '', output: Buffer.from('x') }),
       });
-      return (work as unknown as { serveRender: (l: PeerLink, v: object, p: () => void, s: AbortSignal) => Promise<RenderAnswer> }).serveRender({ key: ADA } as PeerLink, ASK, () => undefined, new AbortController().signal);
+      return (work as unknown as { serveStream: (l: PeerLink, v: object, p: () => void, s: AbortSignal) => Promise<WorkMade> }).serveStream({ key: ADA } as PeerLink, ASK, () => undefined, new AbortController().signal);
     };
     expect(await serve({ renderFor: 'own', runFor: 'nobody', person: 'p-ada' })).toMatchObject({ ok: true });
     expect(await serve({ renderFor: 'own', runFor: 'nobody', person: 'p-bo' })).toEqual({ refused: 'This device does not render for other devices.' });
     expect(await serve({ renderFor: 'own', runFor: 'members', person: 'p-bo' })).toMatchObject({ ok: true });
     expect(asked).toEqual([false, true]);
+  });
+
+  it('goes as it always has: the ask with its kind, the doer’s lines, then the file (1000 M4)', async () => {
+    const doing = workOf({
+      renderFor: 'members', asker: async (key) => ({ key, person: 'p-bo', name: 'Bo' }),
+      render: async (_a, ask, _code, progress) => (progress('Building…'), { ok: true, message: `Rendered ${ask.path}.`, log: 'ok', output: Buffer.from('%PDF') }),
+    });
+    const opened: object[] = [];
+    let wire = '';
+    const link = { key: BO, openWork: (ask: Record<string, unknown>) => {
+      opened.push(ask);
+      const [here, there] = duplexPair();
+      here.on('data', (b: Buffer) => (wire += b.toString()));
+      doing.receivedStream({ key: ADA } as PeerLink, ask, there);
+      return here;
+    } } as unknown as PeerLink;
+    const told: string[] = [];
+    const { kind: _kind, ...ask } = ASK;
+    expect(await workOf().askStream(link, 'render', ask, (m) => told.push(m), new AbortController().signal)).toEqual({ ok: true, message: 'Rendered notes.Rmd.', log: 'ok', output: Buffer.from('%PDF') });
+    expect(told).toEqual(['Building…']);
+    expect(opened).toEqual([ASK]);
+    expect(wire).toBe('{"progress":"Building…"}\n{"done":true,"ok":true,"message":"Rendered notes.Rmd.","log":"ok","size":4}\n%PDF');
+    // Of a kind the device does not know: refused.
+    expect(await workOf().askStream(link, 'transcribe', ask, () => undefined, new AbortController().signal)).toEqual({ refused: 'That is not work this device understands.' });
   });
 });

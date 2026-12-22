@@ -14,13 +14,6 @@ import type { GateResult } from './gate.js';
 import type { PastVersionsFacts, PastVersionsSetting } from './letGo.js';
 import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';
-import type { Asker, RenderAnswer, RenderAsk } from './work.js';
-
-/** What the peer layer asks of a host's runner (0368: work offered to the other devices, and done for them). */
-export type SyncRunner = Pick<
-  Runner,
-  'runFor' | 'renderFor' | 'standaloneFor'
->;
 
 export interface SyncHost {
   /** The working tree's folder. */
@@ -90,8 +83,6 @@ export interface SyncHost {
   /** The device's setting for past versions (0756), as its hub keeps it for its person: its node follows it. None: kept. */
   readonly pastVersions?: PastVersionsSetting;
 
-  /** Its runner, where it runs anything (0368). */
-  readonly runner?: SyncRunner;
-  /** Render a file for another device (0368). */
-  renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer>;
+  /** Its renderers, where it has any: whether a document published is made a page (pathRules.ts). */
+  readonly runner?: Pick<Runner, 'standaloneFor'>;
 }

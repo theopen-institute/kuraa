@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AddAnswer } from '../src/peers/serverAdd.js';
+import type { AddAnswer } from '../src/serverAdmin.js';
 import type { Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 

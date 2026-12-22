@@ -20,7 +20,8 @@
 //   so one whose owner took it out is not handed again.
 import type { ActSaid } from './signerActs.js';
 import { HttpError } from './base/errors.js';
-import { type AddAnswer, type AddRequest, checkLine, checkName, type ComponentSet, type IdentitySigner, isHexKey, loadPerson, loadServerAdd, type Person, type PersonKeys, readServerLine, type RefusalCode, type ServerAbout, type ServerAccountsShown, type ServerForPeopleShown, type ServerGivenShown, type ServerInvitationShown, type ServerLine, type ServerPeopleRole, type ServerPerson, type ServerSettingsChange, type ServerSettingsShown, type Vouched } from './peers/index.js';
+import { checkLine, checkName, type IdentitySigner, isHexKey, loadPerson, type Person, type PersonKeys, readServerLine, type RefusalCode, type ServerLine, type ServerPeopleRole, type Vouched } from './peers/index.js';
+import { type AddAnswer, type AddRequest, type ComponentSet, loadServerTalk, type ServerAbout, type ServerAccountsShown, type ServerForPeopleShown, type ServerGivenShown, type ServerInvitationShown, type ServerPerson, type ServerSettingsChange, type ServerSettingsShown } from './serverAdmin.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { setsOf, setsOnServerDevice, type SetForYou } from './serverSets.js';
@@ -28,7 +29,7 @@ import { reportsOrigin } from './reports.js';
 import type { SigningKey } from './signer.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
-const talk = () => loadServerAdd();
+const talk = () => loadServerTalk();
 
 /** An act you started, in which your identity's key may be read, asking for your presence (0578: person.ts, identityAct). */
 const asYou = async <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => (await loadPerson()).identityAct(reason, act, said);
@@ -123,7 +124,7 @@ export interface ServerStatusShown {
 
 /**
  * How long a server is given to download and put a release in place (0951), answering an update: as long as it holds the
- * connection for it (serverAdd.ts's UPDATE_HELD_MS), and a moment to answer.
+ * connection for it (serverAdmin.ts's UPDATE_HELD_MS), and a moment to answer.
  */
 const UPDATE_MS = 5 * 60_000 + 20_000;
 

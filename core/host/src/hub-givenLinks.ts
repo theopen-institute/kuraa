@@ -7,7 +7,8 @@
 // (`watch`), which it holds until its workspaces given change (a link handed to someone), then answers. Not while this
 // computer saves its battery or data (the hourly run is left for then); after a failure, asked again later.
 import type { YourServers } from './yourServers.js';
-import { decodeLink, type ServerGivenShown } from './peers/index.js';
+import { decodeLink } from './peers/index.js';
+import type { ServerGivenShown } from './serverAdmin.js';
 
 /** How many links a workspace given is handed at a time; handed more once fewer than half are left. */
 export const GIVEN_LINKS = 10;

@@ -3,7 +3,8 @@
 // back (0698), the server keeping your identity handed the workspaces you own and asked what it gives you (0697), and,
 // on a server device, the server it is on as its person's page is told it (0539).
 import { HttpError } from './base/errors.js';
-import { decodeLink, type PersonKeys, type ServerGivenShown } from './peers/index.js';
+import { decodeLink, type PersonKeys } from './peers/index.js';
+import type { ServerGivenShown } from './serverAdmin.js';
 import { givenFrom } from './serverAccount.js';
 import { AccountServer, type GivenToYou } from './hub-accountServer.js';
 import { GIVEN_LINK_HOURS, GivenLinks } from './hub-givenLinks.js';

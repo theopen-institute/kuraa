@@ -601,6 +601,8 @@ describe('several people signed in at once (0479, step 2)', () => {
       expect(g.token).toBe(`tok-${grace}`);
       expect(started.at(-1)).toMatchObject({ folder: grace, alongside: true, file: people.personFileOf(grace) });
       expect([...device.alongside.keys()]).toEqual([grace]);
+      // Whose each page is, as the device's services are told it: the first person's word, then hers.
+      expect(device.pages()).toEqual([{ url: ada.url, person: 'first' }, { url: g.url, person: grace }]);
       const graceSays = (await (await api(g.url, g.token, '/hub/api/people')).json()) as { signedIn: string; alongside?: boolean; people: { name: string; signedIn: boolean }[] };
       expect(graceSays).toMatchObject({ signedIn: grace, alongside: true });
       expect(graceSays.people.map((p) => [p.name, p.signedIn])).toEqual([['Ada', true], ['Grace', true]]);

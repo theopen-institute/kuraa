@@ -4,12 +4,13 @@
 // their own hosts read them) and the platform's `searchIndex` (given to the host's side by the device's app; none on a
 // server, nor where the device has no such search). Kept in step on its own clock: first a minute after it starts, then
 // every five minutes, hourly while the device saves its battery (online or not: nothing here needs the network); a
-// workspace taken off the list taken out at once; everything taken out of its keeping as its person leaves the device.
+// workspace taken off the list taken out at once; everything taken out of its keeping as its person leaves the device,
+// and out of the system's search as they switch it off (1000 R7), but not as Kuraa only stops or is updated.
 //
 // Sealed (0426 §3): it imports only what the host shares (host-kit, platform-kit's types) and its own files.
 import { defineHost, servicePoint, WORKSPACES_SERVICE, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import type { SearchIndexService } from '@kuraa-writer/platform-kit';
-import { SystemSearch } from './system-search.js';
+import { SystemSearch, takeOut } from './system-search.js';
 
 /** The system's search, as the platform's service for the host's side (platform-kit's `searchIndex`). */
 const SEARCH_INDEX = servicePoint<SearchIndexService>('platform.searchIndex', 1);
@@ -45,12 +46,15 @@ export function systemSearchPart(ctx: PersonContext): PersonPart {
       await search.end();
     }
   });
-  return {};
+  // A round under way gives and keeps nothing more; what was given stays, as the app may only be stopping.
+  return { close: () => search.stop() };
 }
 
 export const systemSearchFeature = defineHost({
   id: 'system-search',
   person: systemSearchPart,
+  // Switched off for its person (1000 R7): what was given of theirs taken out.
+  offForPerson: (ctx) => takeOut(ctx.service(SEARCH_INDEX), ctx.kept('given')),
 });
 
 export default systemSearchFeature;

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 478 left for later, in 381 records.
+322 not decided and 478 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -19,7 +19,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 102
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 69
+- [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
@@ -2454,7 +2454,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](0629-the-persons-workspaces-a-service.md#not-decided)):
 
-- System search's switch: As a component it has a switch (Settings › Components, the You tab), where 0391 said the system's own setting decides whether Kuraa is found.
 - Person part or the hub's point: 0628 (notices out of the core, on `main` beside this) moved notices out as a device's feature contributing to a point the hub reads; this moves system search out as a person's part…
 
 ### [0632](0632-the-workspaces-files-a-port-of-their-own.md) The workspace's files, a port of their own

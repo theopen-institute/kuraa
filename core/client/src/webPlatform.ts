@@ -210,24 +210,42 @@ export function webNotify(win: { Notification?: unknown; focus?(): void; documen
   const opened = new Set<(open: { workspace: string; path?: string }) => void>();
   /** Those shown with a tag, by it, until closed: taken away by `withdraw` (0651). */
   const tagged = new Map<string, { close(): void }>();
+  /** Every one shown and not clicked: taken away by `clear` (0402). One closed by the person is closed again for nothing. */
+  const all = new Set<{ close(): void }>();
   return {
     show: async (n) => {
       if (win.document?.hasFocus()) return false;
       if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');
       if (N.permission !== 'granted') return false;
       const shown = new N(String(n.title), { ...(n.body ? { body: n.body } : {}), ...(n.tag ? { tag: n.tag } : {}) });
-      if (n.tag) tagged.set(n.tag, shown);
+      if (n.tag) {
+        // Another of the same tag has its place.
+        const last = tagged.get(n.tag);
+        if (last) all.delete(last);
+        tagged.set(n.tag, shown);
+      }
+      all.add(shown);
       shown.onclick = () => {
         win.focus?.();
         if (n.open) for (const fn of opened) fn(n.open);
         shown.close();
+        all.delete(shown);
         if (n.tag && tagged.get(n.tag) === shown) tagged.delete(n.tag);
       };
       return true;
     },
     withdraw: async (tag) => {
-      tagged.get(tag)?.close();
+      const shown = tagged.get(tag);
+      if (!shown) return;
+      shown.close();
+      all.delete(shown);
       tagged.delete(tag);
+    },
+    // Those this page showed: its person's.
+    clear: async () => {
+      for (const shown of all) shown.close();
+      all.clear();
+      tagged.clear();
     },
     allow: async () => {
       if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');

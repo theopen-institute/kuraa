@@ -494,6 +494,12 @@ A broker and its providers are features, and what they share is the person's, so
   "kuraa.host.person": "1.0" }`), or the host leaves your `person` out, saying so in its log. So are credentials
   (`kuraa.host.credentials`) and downloads (`kuraa.host.downloads`), below: each declared without its point is left out,
   and `ctx.credential`, `ctx.onCredentialsChange` and `ctx.download` refuse, saying so.
+- **What it gave the device is taken back once it is off**: a person's feature that gives the device something to keep
+  (documents to the system's search, `platform.searchIndex`) declares `offForPerson(ctx)` beside `person`
+  (`kuraa.host.person` 1.1). It is asked once the part has closed, as the person switches the feature off, and each
+  time Kuraa starts with it off, so it must do nothing where all is taken back; one that throws is asked again at the
+  next start. It is never asked as Kuraa only stops or is updated. Its `ctx` has `kept`, `log` and that service alone,
+  which only takes out ([decision 1000](../decisions/1000-what-the-review-of-21-december-found.md), R7).
 - **The provider** contributes from its person part, as a workspace part does: `person(ctx) { return { contributes:
   [contribute(BROKER_POINT, { … })] }; }`, its manifest naming the point (`requires`, so that it is off while its broker
   is).

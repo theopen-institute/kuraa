@@ -27,6 +27,13 @@
     { "id": "kuraa-tag:0123456789abcdef:sync:w1", "person": "first", "theirs": false },
     { "id": "other:first:5", "person": "first", "theirs": false }
   ],
+  "pagesPerson": [
+    { "page": "first", "said": null, "person": "first" },
+    { "page": "first", "said": "first", "person": "first" },
+    { "page": "first", "said": "0123456789abcdef", "refused": true },
+    { "page": null, "said": "first", "person": "first" },
+    { "page": null, "said": null, "person": null }
+  ],
   "searchId": [
     { "workspace": "w1", "path": "a/b c+d.md", "person": null, "id": "kuraa://open?workspace=w1&path=a%2Fb%20c%2Bd.md" },
     { "workspace": "w-1", "path": "é.md", "person": null, "id": "kuraa://open?workspace=w-1&path=%C3%A9.md" },

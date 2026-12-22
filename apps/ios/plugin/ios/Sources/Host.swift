@@ -56,6 +56,8 @@ final class KuraaHost {
    * theirs is chosen, and each is answered as the app's own page is.
    */
   private(set) var pagePorts: Set<Int> = []
+  /** Whose each of those pages is, by its port: the word the system is told whose a thing is by (0479). */
+  private(set) var pagePeople: [Int: String] = [:]
   private var suspended = false
   /** Whether the app is in the background, as the plugin last said. */
   private var inBackground = false
@@ -293,6 +295,10 @@ final class KuraaHost {
       say(.failed(why))
     } else if let pages = told["pages"] as? [String] {
       pagePorts = Set(pages.compactMap { URL(string: $0)?.port })
+      let people = told["people"] as? [Any] ?? []
+      pagePeople = Dictionary(zip(pages, people).compactMap { page, said in
+        URL(string: page)?.port.flatMap { port in personOf(said).map { (port, $0) } }
+      }, uniquingKeysWith: { first, _ in first })
     } else if let url = told["url"] as? String, let token = told["token"] as? String {
       let took = Int((ProcessInfo.processInfo.systemUptime - startedAt) * 1000)
       appLog.info("host serving in \(took) ms, \(Self.sinceAppBegan) ms after the app began: \(Memory.said, privacy: .public)")

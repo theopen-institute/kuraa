@@ -137,12 +137,13 @@ export class DeviceServices {
    * search, its person's alone (each document given as theirs, 0479); models run by the app (0812: Kokoro's on an
    * iPhone), as the app offers them. To a feature loaded here and on for its person (1000 R7); null where it is off for
    * them, where the device's app offers none, on a server, or for any other. The search given while it was on takes
-   * nothing more once it is off (what was given may still be taken out).
+   * nothing more once it is off (what was given may still be taken out). `takeOut`: to one that is off, the search
+   * alone, giving nothing, for taking out what it gave (host-kit's `offForPerson`).
    */
-  devicePlatform(name: string, feature: string): SearchIndexService | OnnxService | null {
-    const on = () => this.p.runsHere(feature) && this.p.onForYou(feature);
-    if (!this.p.profile.usesDeviceServices || !on()) return null;
-    if (name === 'onnx') return this.p.platform.get('onnx');
+  devicePlatform(name: string, feature: string, o: { takeOut?: boolean } = {}): SearchIndexService | OnnxService | null {
+    const on = () => !o.takeOut && this.p.runsHere(feature) && this.p.onForYou(feature);
+    if (!this.p.profile.usesDeviceServices || !(o.takeOut || on())) return null;
+    if (name === 'onnx') return o.takeOut ? null : this.p.platform.get('onnx');
     const index = name === 'searchIndex' ? this.p.platform.get('searchIndex') : null;
     if (!index) return null;
     const person = this.personWord;

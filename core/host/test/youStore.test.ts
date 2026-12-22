@@ -43,6 +43,8 @@ afterEach(async ({ task }) => {
   for (const d of ours) rmSync(d, { recursive: true, force: true });
 });
 
+/** What is sealed of each server's setting, by name. */
+const sealedServers = (s: Awaited<ReturnType<YouKeeper['servers']>>) => s && Object.fromEntries(Object.entries(s).map(([name, e]) => [name, e.sealed]));
 const temp = (prefix: string) => {
   const d = mkdtempSync(join(tmpdir(), prefix));
   dirs.push(d);
@@ -423,7 +425,7 @@ describe('your settings’ workspace (0205)', () => {
     await k.changeSealed({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' } });
     await k.changeServers({ ['ab'.repeat(32)]: 'sealed-server' });
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your settings themselves (0673): signed by this computer as it changes them.
     expect(await k.change({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' })).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     expect(JSON.parse(readFileSync(file, 'utf8')).name).toMatchObject({ value: 'Ada', by: mine.publicKey.toString('hex') });
@@ -441,13 +443,13 @@ describe('your settings’ workspace (0205)', () => {
     write('name', 'Mallory', later);
     write('color', null, later);
     expect(await k.sealed()).toMatchObject({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' }, out: [] });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your servers changed as they are now (1000 R5): given them as judged (the server device's removal not taken), and
     // what it gives written in the same turn, signed by this computer.
-    let given: Record<string, string> | null = null;
+    let given: Awaited<ReturnType<typeof k.servers>> = null;
     await k.changeServersBy((now) => ((given = now), { ['cd'.repeat(32)]: 'sealed-other' }));
-    expect(given).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
-    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server', ['cd'.repeat(32)]: 'sealed-other' });
+    expect(sealedServers(given)).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(sealedServers(await k.servers())).toEqual({ ['ab'.repeat(32)]: 'sealed-server', ['cd'.repeat(32)]: 'sealed-other' });
     expect(JSON.parse(readFileSync(file, 'utf8'))[`server:${'cd'.repeat(32)}`].value).toMatchObject({ sealed: 'sealed-other', by: mine.publicKey.toString('hex') });
     expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     // A server device's new entries, unsigned, dated before the time, under names not yet used (0673): neither taken, nor signed

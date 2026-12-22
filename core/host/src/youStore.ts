@@ -25,7 +25,7 @@ import { copyFromDevice, deviceFor, isHexKey, type PastVersionsSetting, type Pee
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
 import { keyId, readSealKey, sealKeys } from './sealing.js';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
@@ -527,10 +527,13 @@ export class YouKeeper {
     await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of', 'workspaces');
   }
 
-  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
-  async servers(): Promise<Record<string, string> | null> {
+  /**
+   * The servers paired with you (0442) and their fields (1000 R5), sealed, by name, null where taken away; null where this
+   * host does not keep your settings. Only those a computer of yours said (0661).
+   */
+  async servers(): Promise<Record<string, SealedEntry> | null> {
     if (!this.running || this.o.serverDevice) return null;
-    return readServers((await this.judged()).text);
+    return readServerEntries((await this.judged()).text);
   }
 
   /**
@@ -585,7 +588,7 @@ export class YouKeeper {
   async seen(): Promise<{ credentials: string[]; servers: string[] } | null> {
     if (!this.running) return null;
     const text = await readIfThere(join(this.o.dir, YOU_FILE)).then((t) => t ?? '');
-    return { credentials: Object.keys(readSealed(text).sealed), servers: Object.keys(readServers(text)) };
+    return { credentials: Object.keys(readSealed(text).sealed), servers: readServers(text) };
   }
 
   /**
@@ -629,33 +632,23 @@ export class YouKeeper {
   }
 
   /** Servers sealed (added, or changed) or removed (null) in your store (0442), committed at once. */
-  async changeServers(change: Record<string, string | null>): Promise<void> {
-    const r = this.running;
-    if (!r || this.o.serverDevice) throw this.notKept();
-    const sign = (await this.saying())?.sign;
-    await r.host.serial(async (turn) => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await this.textToChange(file);
-      const after = changeServers(before, change, Date.now(), sign);
-      if (after === before) return;
-      await this.commitFile(r, turn, after, 'Change which servers your computers know of');
-    });
+  async changeServers(change: Record<string, ServerWrite>): Promise<void> {
+    await this.changeServersBy(() => change);
   }
 
   /**
-   * Your servers changed as `fn` says of them as they are now (1000 R5), read and written in one turn of the store's:
-   * a server's entry is one value of many fields, written whole, so two changes made at once (the hub's hourly work and
-   * a page's) each find the other's field there, where read apart the later would put back what the earlier changed.
-   * `fn` is given them as `servers` gives them (only what a computer of yours said), and gives what to seal or remove.
+   * Your servers changed as `fn` says of them as they are now (1000 R5), read and written in one turn of the store's, so
+   * that what is written follows from what is there (which pairing a field is of, whether it says so already). `fn` is
+   * given them as `servers` gives them (only what a computer of yours said), and gives what to seal or take away.
    */
-  async changeServersBy(fn: (servers: Record<string, string>) => Record<string, string | null>): Promise<void> {
+  async changeServersBy(fn: (servers: Record<string, SealedEntry>) => Record<string, ServerWrite>): Promise<void> {
     const r = this.running;
     if (!r || this.o.serverDevice) throw this.notKept();
     const sign = (await this.saying())?.sign;
     await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
-      const change = fn(readServers((await this.judged()).text));
+      const change = fn(readServerEntries((await this.judged()).text));
       if (!Object.keys(change).length) return;
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;

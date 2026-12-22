@@ -1,7 +1,8 @@
 // Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
 // computer of yours knows it, sealed with your settings key (0454, sealing.ts: each computer of yours holds it, and no
 // server device, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
-// where to reach it), your role there, and whether new workspaces go to it.
+// where to reach it), your role there, and whether new workspaces go to it, each field under a key of its own
+// (serverEntry.ts, 1000 R5): what is read, changed and written here of one is one field, never the whole entry.
 //
 // - Paired by the words `kuraa server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
 //   honoured, as your identity, making you its owner where it has none, else an admin (0456); the line kept.
@@ -20,11 +21,12 @@
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
 import { HttpError } from './base/errors.js';
-import { checkLine, checkName, type IdentitySigner, loadPerson, type Person, type PersonKeys, readServerLine, type RefusalCode, type ServerLine, type ServerPeopleRole, type Vouched } from './peers/index.js';
+import { checkName, type IdentitySigner, loadPerson, type Person, type PersonKeys, readServerLine, type RefusalCode, type ServerLine, type ServerPeopleRole, type Vouched } from './peers/index.js';
 import { type AddAnswer, type AddRequest, loadServerTalk, type ServerPerson } from './serverAdmin.js';
-import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
-import { SERVER_KEY, serverSetting } from './you.js';
-import { setsOf, setsOnServerDevice, type SetForYou } from './serverSets.js';
+import { readSealKey, sealKeys } from './sealing.js';
+import { changing, openServers, pairing, readServer, removing, resealing, serverOf, type ServerFields, type ServerKeys, type YourServer } from './serverEntry.js';
+import { SERVER_KEY, type ServerWrite } from './you.js';
+import { setsOnServerDevice, type SetForYou } from './serverSets.js';
 import { reportsOrigin } from './reports.js';
 import type { SigningKey } from './signer.js';
 import { asYou, ServerAdmin } from './yourServersAdmin.js';
@@ -35,41 +37,7 @@ const talk = () => loadServerTalk();
 /** A server kept only as one of your devices (0073, step 4b): no role there, keeping nothing of yours. Not shown among your servers. */
 const deviceOnly = (s: YourServer): boolean => !!s.device && !s.role && !s.account;
 
-/** A server's entry, as sealed. */
-export interface YourServer extends ServerLine {
-  /** Whether a new workspace made on a computer of yours is offered to it, ticked (on when paired). */
-  newWorkspaces: boolean;
-  /** When it was paired, in ms since 1970. */
-  paired: number;
-  /** Your role there (0451), as it last said: none where it said you have none (or it was paired before 0456). */
-  role?: ServerPeopleRole;
-  /**
-   * When your identity was recovered, until you next look at its owner and admins (0473 M9): whoever had your key
-   * before may have changed them, which the recovery does not undo.
-   */
-  recovered?: number;
-  /** It keeps your identity and the workspaces you own (0697): handed them without a role there. */
-  account?: true;
-  /** The workspaces (their own ids) handed to it as it keeps your identity (0697): each once. */
-  handed?: string[];
-  /** It keeps the workspaces you own too (0697); marked `account` without it, it keeps only your identity. */
-  keeps?: true;
-  /** The workspaces (their own ids) it gives you (0698) that you were in or joined: each joined once. */
-  joined?: string[];
-  /** The workspaces it gives you to keep (0698), as it last said: not left from your app. */
-  kept?: string[];
-  /**
-   * It is one of your devices (0702): kept so that each computer of yours can ask it to open while you are away (0073,
-   * step 4b). One you have no role on and that keeps nothing of yours is not shown among your servers.
-   */
-  device?: true;
-  /** What it sets for you (0699), as it last said: laid over your settings while it keeps your identity. */
-  sets?: SetForYou;
-}
-
-/** The most workspaces an entry says it was handed (0697), or joined (0698): past it, the earliest let go of. */
-const HANDED_MOST = 2000;
-const ids = (v: unknown[]): string[] => v.filter((x): x is string => typeof x === 'string').slice(-HANDED_MOST);
+export type { YourServer } from './serverEntry.js';
 
 /** A server as a page is shown it. */
 export interface ServerShown {
@@ -151,32 +119,10 @@ const sealingKey = (o: { key: Buffer | null }): Buffer => {
 
 /** Your settings' store, as far as servers go: null where it is not open here. */
 export interface ServerStore {
-  servers(): Promise<Record<string, string> | null>;
-  changeServers(change: Record<string, string | null>): Promise<void>;
-  /**
-   * Changed as `fn` says of the servers as they are now, read and written in one turn of the store's (1000 R5): what a
-   * change of one field of an entry is made by, so that another's change made meanwhile is not written over.
-   */
-  changeServersBy(fn: (servers: Record<string, string>) => Record<string, string | null>): Promise<void>;
+  servers(): Promise<ServerKeys | null>;
+  /** Changed as `fn` says of the servers as they are now, read and written in one turn of the store's (1000 R5). */
+  changeServersBy(fn: (servers: ServerKeys) => Record<string, ServerWrite>): Promise<void>;
 }
-
-/**
- * An entry opened, or null where it opens with none of the keys (another identity's, or changed); `stale` where it opened
- * only with a key before the first, to be sealed again.
- */
-export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, sealed: string): (YourServer & { stale?: true }) | null {
-  const o = unsealAny(Buffer.isBuffer(keys) ? [keys] : keys, sealed, serverSetting(serverKey));
-  const v = (o?.value ?? null) as Partial<YourServer> | null;
-  if (!v || typeof v !== 'object' || v.key !== serverKey) return null;
-  const line = checkLine(v);
-  if (!line) return null;
-  // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
-  const { claim, ...kept } = line;
-  void claim;
-  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(v.account === true ? { account: true as const } : {}), ...(v.keeps === true ? { keeps: true as const } : {}), ...(v.device === true ? { device: true as const } : {}), ...(Array.isArray(v.handed) ? { handed: ids(v.handed) } : {}), ...(Array.isArray(v.joined) ? { joined: ids(v.joined) } : {}), ...(Array.isArray(v.kept) ? { kept: ids(v.kept) } : {}), ...(setsOf(v.sets) ? { sets: setsOf(v.sets)! } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
-}
-
-export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
 
 const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWorkspaces: s.newWorkspaces, role: s.role ?? null, recovered: !!s.recovered, account: !!s.account, keeps: !!s.keeps });
 
@@ -313,19 +259,10 @@ export class YourServers {
     // this computer has: what opens only with one but the first is sealed again with it, where there is one to seal with.
     const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
     const keys = await this.openingKeys(key);
-    const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
-    const stale = opened.filter((s) => s.stale);
-    const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
-    if (stale.length && key) {
-      // Each sealed again as it is when the store's turn comes (1000 R5), where it is still sealed with an older key.
-      const again = (now: Record<string, string>) => Object.fromEntries(stale.flatMap(({ key: k }) => {
-        const e = now[k] === undefined ? null : openServer(keys, k, now[k]!);
-        if (!e?.stale) return [];
-        const { stale: _, ...s } = e;
-        void _;
-        return [[k, sealServer(key, s)]];
-      }));
-      await store.changeServersBy(again).catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
+    const servers = openServers(keys, stored);
+    // Each sealed again as it is when the store's turn comes (1000 R5), where it is still sealed with an older key.
+    if (key && Object.keys(resealing(keys, stored)).length) {
+      await store.changeServersBy((now) => resealing(keys, now)).catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
     }
     return { store, key, person, servers: servers.sort((a, b) => a.name.localeCompare(b.name) || (a.key < b.key ? -1 : 1)) };
   }
@@ -336,25 +273,41 @@ export class YourServers {
   }
 
   /**
-   * A server's entry changed as `f` says of it as it is now (1000 R5): opened, changed and sealed again in one turn of
-   * your store's, so a change of one field (a role, a workspace handed, a name) made while another is made keeps the
-   * other's. `f` is given the entry (null where there is none) and gives it changed, or null to leave it as it is.
-   * Whether it changed it.
+   * Fields of a server of yours changed as `f` says of it as it is now (1000 R5), in one turn of your store's: each
+   * written under a key of its own, so that what another computer of yours changes of it meanwhile stays. `f` gives the
+   * fields to change, or null to leave it as it is. Not where it is not (or no longer) on your list. Whether it changed it.
    */
-  private async changeOne(o: { store: ServerStore; key: Buffer | null }, serverKey: string, f: (s: YourServer | null) => YourServer | null): Promise<boolean> {
+  private async change(o: { store: ServerStore; key: Buffer | null }, serverKey: string, f: (s: YourServer) => ServerFields | null): Promise<boolean> {
     const key = sealingKey(o);
     const keys = await this.openingKeys(key);
     let changed = false;
     await o.store.changeServersBy((stored) => {
-      const sealed = stored[serverKey];
-      const opened = sealed === undefined ? null : openServer(keys, serverKey, sealed);
-      const { stale: _, ...was } = opened ?? { stale: undefined };
-      void _;
-      const now = f(opened ? (was as YourServer) : null);
-      changed = !!now;
-      return now ? { [serverKey]: sealServer(key, now) } : {};
+      const state = readServer(keys, stored, serverKey);
+      const s = serverOf(state);
+      const fields = s && f(s);
+      changed = !!fields;
+      return fields ? changing(key, state, fields) : {};
     });
     return changed;
+  }
+
+  /**
+   * A server put on your list: `f` given it as it is now (null: not on it) gives the fields it is paired with, and it is
+   * paired so (serverEntry.ts, pairing), or null to leave it. Unless `anew`, one on the list has only those fields
+   * changed, as `change` does. It as it is after; null where it is not on your list.
+   */
+  private async keep(o: { store: ServerStore; key: Buffer | null }, line: ServerLine, f: (s: YourServer | null) => ServerFields | null, { anew = false } = {}): Promise<YourServer | null> {
+    const key = sealingKey(o);
+    const keys = await this.openingKeys(key);
+    await o.store.changeServersBy((stored) => {
+      const state = readServer(keys, stored, line.key);
+      const s = serverOf(state);
+      const fields = f(s);
+      if (!fields) return {};
+      return s && !anew ? changing(key, state, fields) : pairing(key, state, line, fields, Date.now());
+    });
+    const now = await o.store.servers();
+    return now && serverOf(readServer(keys, now, line.key));
   }
 
   /** What opens only with a settings key before the one now sealed again with it (0454). */
@@ -441,7 +394,7 @@ export class YourServers {
     try {
       const o = await this.open();
       if (!o?.servers.some((x) => x.key === s.key && x.name !== name)) return;
-      if (await this.changeOne(o, s.key, (kept) => (kept && kept.name !== name ? { ...kept, name } : null))) this.o.log(`your servers: ${was} is now called ${name}, as it says`);
+      if (await this.change(o, s.key, (kept) => (kept.name !== name ? { name } : null))) this.o.log(`your servers: ${was} is now called ${name}, as it says`);
     } catch (e) {
       this.o.log(`your servers: ${was}’s new name, ${name}, not kept: ${(e as Error).message}`);
     }
@@ -478,17 +431,16 @@ export class YourServers {
    * (`recovered`: a time, marked; null, looked at; left out, as it was).
    */
   private async keepRole(o: { store: ServerStore; key: Buffer | null }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<void> {
-    const changed = (k: YourServer) => {
-      const mark = recovered === undefined ? k.recovered : recovered ?? undefined;
-      if ((k.role ?? null) === role && mark === k.recovered) return null;
-      const { role: before, recovered: was, ...rest } = k;
-      void before;
-      void was;
-      return { ...rest, ...(role ? { role } : {}), ...(mark ? { recovered: mark } : {}) };
+    const changed = (k: YourServer): ServerFields | null => {
+      const fields: ServerFields = {
+        ...((k.role ?? null) !== role ? { role } : {}),
+        ...(recovered !== undefined && (k.recovered ?? null) !== recovered ? { recovered } : {}),
+      };
+      return Object.keys(fields).length ? fields : null;
     };
     // As it was read, nothing to change: not asked of the store.
     if (!changed(s)) return;
-    await this.changeOne(o, s.key, (k) => k && changed(k));
+    await this.change(o, s.key, changed);
   }
 
   /** Your servers, as a page is shown them; null where your settings are not kept here. */
@@ -519,9 +471,9 @@ export class YourServers {
     void claim;
     if (a.t !== 'claimed') throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
     const role = a.role;
-    const r: { now: YourServer } = { now: { ...rest, newWorkspaces: true, paired: Date.now(), role } };
-    await this.changeOne(o, line.key, (before) => (r.now = { ...rest, newWorkspaces: before?.newWorkspaces ?? true, paired: before?.paired ?? r.now.paired, role }));
-    const s = r.now;
+    // Paired anew where it is on your list already: another computer may have removed it, not heard of here yet. What is
+    // said of it stays (serverEntry.ts, pairing); its owner and admins no longer to be looked at, as it says your role now.
+    const s = (await this.keep(o, line, (before) => ({ role, ...(before ? {} : { new: true }), ...(before?.recovered ? { recovered: null } : {}) }), { anew: true })) ?? { ...rest, newWorkspaces: true, paired: Date.now(), role };
     // Your settings carried by it too, sealed (0830): asked again, as it may have refused before you had a role there.
     this.settingsRefused.delete(s.key);
     void this.keepSettings().catch((e: Error) => this.o.log(`your settings: ${e.message}`));
@@ -538,20 +490,17 @@ export class YourServers {
     if (!o?.key) return null;
     const kept = o.servers.find((x) => x.key === line.key);
     if (kept?.account && kept.at === line.at && !!kept.keeps === keeps) return kept;
-    const r: { before: YourServer | null; now: YourServer | null } = { before: null, now: null };
-    await this.changeOne(o, line.key, (before) => {
-      r.before = before;
+    const now = await this.keep(o, line, (before) => {
       if (before?.account && before.at === line.at && !!before.keeps === keeps) return null;
-      const { keeps: _, ...rest } = before ?? ({} as Partial<YourServer>);
-      void _;
-      // New workspaces go to it where it keeps them, as you made them; where it keeps only your identity, none do.
-      return (r.now = before
-        ? { ...(rest as YourServer), at: line.at, account: true, ...(keeps ? { keeps: true as const } : {}) }
-        : { name: line.name, key: line.key, at: line.at, newWorkspaces: keeps, paired: Date.now(), account: true, ...(keeps ? { keeps: true as const } : {}) });
+      return {
+        account: keeps ? 'workspaces' : 'identity',
+        ...(before && before.at !== line.at ? { at: line.at } : {}),
+        // New workspaces go to it where it keeps them, as you made them; where it keeps only your identity, none do.
+        ...(!before && keeps ? { new: true } : {}),
+      };
     });
-    if (!r.now) return r.before;
-    if (!r.before?.account || !!r.before.keeps !== keeps) this.o.log(`your servers: ${r.now.name} keeps your identity${keeps ? ' and your workspaces (0697)' : ''}`);
-    return r.now;
+    if (now && (!kept?.account || !!kept.keeps !== keeps)) this.o.log(`your servers: ${now.name} keeps your identity${keeps ? ' and your workspaces (0697)' : ''}`);
+    return now;
   }
 
   /**
@@ -564,15 +513,9 @@ export class YourServers {
     if (!o?.key) return null;
     const kept = o.servers.find((x) => x.key === line.key);
     if (kept?.device && kept.at === line.at) return kept;
-    const r: { before: YourServer | null; now: YourServer | null } = { before: null, now: null };
-    await this.changeOne(o, line.key, (before) => {
-      r.before = before;
-      if (before?.device && before.at === line.at) return null;
-      return (r.now = before ? { ...before, at: line.at, device: true } : { name: line.name, key: line.key, at: line.at, newWorkspaces: false, paired: Date.now(), device: true });
-    });
-    if (!r.now) return r.before;
-    this.o.log(`your servers: ${r.now.name} is one of your devices, asked to open while you are away (0073)`);
-    return r.now;
+    const now = await this.keep(o, line, (before) => (before?.device && before.at === line.at ? null : { device: true, ...(before && before.at !== line.at ? { at: line.at } : {}) }));
+    if (now) this.o.log(`your servers: ${now.name} is one of your devices, asked to open while you are away (0073)`);
+    return now;
   }
 
   /**
@@ -600,7 +543,7 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || s.joined?.includes(workspace)) return;
-    await this.changeOne(o, s.key, (k) => (k && !k.joined?.includes(workspace) ? { ...k, joined: [...(k.joined ?? []), workspace].slice(-HANDED_MOST) } : null));
+    await this.change(o, s.key, (k) => (k.joined?.includes(workspace) ? null : { joined: [workspace] }));
   }
 
   /** The workspaces it gives you to keep (0698), as it says now. */
@@ -608,12 +551,7 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || JSON.stringify(s.kept ?? []) === JSON.stringify(kept)) return;
-    await this.changeOne(o, s.key, (k) => {
-      if (!k || JSON.stringify(k.kept ?? []) === JSON.stringify(kept)) return null;
-      const { kept: _, ...rest } = k;
-      void _;
-      return kept.length ? { ...rest, kept } : rest;
-    });
+    await this.change(o, s.key, (k) => (JSON.stringify(k.kept ?? []) === JSON.stringify(kept) ? null : { kept }));
   }
 
   /** What it sets for you (0699), as it says now; whether that changed. */
@@ -622,12 +560,7 @@ export class YourServers {
     const s = o?.servers.find((x) => x.key === serverKey);
     const now = sets && (Object.keys(sets.components).length || sets.reportsTo) ? sets : null;
     if (!o?.key || !s || JSON.stringify(s.sets ?? null) === JSON.stringify(now)) return false;
-    return this.changeOne(o, s.key, (k) => {
-      if (!k || JSON.stringify(k.sets ?? null) === JSON.stringify(now)) return null;
-      const { sets: _, ...rest } = k;
-      void _;
-      return now ? { ...rest, sets: now } : rest;
-    });
+    return this.change(o, s.key, (k) => (JSON.stringify(k.sets ?? null) === JSON.stringify(now) ? null : { sets: now }));
   }
 
   /** What the server keeping your identity sets for you (0699), with its name; null where none does, or it sets nothing. */
@@ -643,17 +576,9 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s?.account) return;
-    await this.changeOne(o, s.key, (k) => {
-      if (!k?.account) return null;
-      // What it gave you to keep (0698) is yours to leave once it no longer keeps your identity.
-      // And what it set for you (0699).
-      const { account: _, keeps: _k, kept: _kept, sets: _sets, ...rest } = k;
-      void _;
-      void _k;
-      void _kept;
-      void _sets;
-      return rest;
-    });
+    // What it gave you to keep (0698) is yours to leave once it no longer keeps your identity; and what it set for you
+    // (0699) is no longer set.
+    await this.change(o, s.key, (k) => (k.account ? { account: null, ...(k.kept ? { kept: [] } : {}), ...(k.sets ? { sets: null } : {}) } : null));
   }
 
   /** A workspace (its own id) handed to the server keeping your identity (0697), not to be handed again. */
@@ -661,7 +586,7 @@ export class YourServers {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s || s.handed?.includes(workspace)) return;
-    await this.changeOne(o, s.key, (k) => (k && !k.handed?.includes(workspace) ? { ...k, handed: [...(k.handed ?? []), workspace].slice(-HANDED_MOST) } : null));
+    await this.change(o, s.key, (k) => (k.handed?.includes(workspace) ? null : { handed: [workspace] }));
   }
 
   /** The server keeping your identity, as kept (0697): null where none is kept so. */
@@ -672,9 +597,9 @@ export class YourServers {
   /** Whether new workspaces go to it. */
   async set(serverKey: string, change: { newWorkspaces?: boolean }): Promise<ServerShown> {
     const o = await this.one(serverKey);
-    const r = { now: o.s };
-    await this.changeOne(o, o.s.key, (k) => (k ? (r.now = { ...k, ...(typeof change.newWorkspaces === 'boolean' ? { newWorkspaces: change.newWorkspaces } : {}) }) : null));
-    return shown(r.now);
+    const now = change.newWorkspaces;
+    if (typeof now === 'boolean') await this.change(o, o.s.key, (k) => (k.newWorkspaces === now ? null : { new: now }));
+    return (await this.shown(serverKey)) ?? shown(o.s);
   }
 
   /**
@@ -682,7 +607,7 @@ export class YourServers {
    * its admins), said whether; off every computer of yours; and taken out of your settings' store, which it carried (0963).
    */
   async remove(serverKey: string): Promise<{ left: boolean }> {
-    const { store, s, person } = await this.one(serverKey);
+    const { store, key, s, person } = await this.one(serverKey);
     // The server keeping your identity (0697): kept while it does, as it would be kept again.
     if (s.account && !s.role) throw new HttpError(409, 'It has your identity key, so it stays on your list. Untick New workspaces to give it no more.');
     const { askServer } = await talk();
@@ -696,7 +621,9 @@ export class YourServers {
         this.o.log(`your servers: ${s.name} not told you leave it: ${(e as Error).message}`);
       }
     }
-    await store.changeServers({ [s.key]: null });
+    // All its keys with it, and its pairing ended: nothing another computer writes of it late brings it back (1000 R5).
+    const keys = await this.openingKeys(key);
+    await store.changeServersBy((now) => removing(key, readServer(keys, now, s.key), Date.now()));
     // Your settings no longer carried by it (0963): off your list, it would carry them, sealed, for good.
     await this.stopCarrying(s.key).catch((e: Error) => this.o.log(`your settings: ${s.name} still carries them: ${e.message}`));
     return { left };

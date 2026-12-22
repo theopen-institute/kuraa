@@ -74,7 +74,7 @@ export function sealedSaid(text: string, s: Said): ReturnType<typeof readSealed>
   return { ...all, sealed: Object.fromEntries(Object.entries(all.sealed).filter(([name]) => taken(name))), out: all.out.filter(taken) };
 }
 
-/** The servers in your store, sealed, by key: only what a computer of yours said (0661). */
+/** The servers in your store, sealed, by key, and their fields: only what a computer of yours said (0661). */
 export function serversSaid(text: string, s: Said): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, e] of Object.entries(readServerEntries(text))) if (e.sealed !== null && entrySaid(serverSetting(key), e, s)) out[key] = e.sealed;

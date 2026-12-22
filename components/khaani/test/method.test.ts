@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { freeName } from '../src/arrange.js';
 import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, dateFields, datedBy, datedIn, datesSaid, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
-import { checkShape } from '@kuraa-writer/format-kit/shapes';
+import { checkShape } from '@kuraa-writer/shapes/contract';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 import { SHAPES, starterBody } from '../src/shapes.js';
 

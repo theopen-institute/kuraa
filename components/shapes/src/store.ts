@@ -2,8 +2,7 @@
 // documents a link may name, each with its shapes: asked of the host, and again whenever it says something changed.
 import { shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import type { Shape } from '@kuraa-writer/format-kit/shapes';
-import { readShapes, type ShapeGiven, type ShapeProblem } from './contract.js';
+import { readShapes, type Shape, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { SHAPES } from './routes.js';
 
 /** A document a link may name, as the host lists it. */

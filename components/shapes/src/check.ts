@@ -1,12 +1,11 @@
 // A document checked against the shapes that apply to it, on the page (0586 §5): its header's fields read through its
-// type, the shapes known (./store.ts) chosen by them, and format-kit's checker run over its tree, a link followed to
+// type, the shapes known (./store.ts) chosen by them, and the checker (./shape.ts) run over its tree, a link followed to
 // the document it names among those known. Shared by the line under the title (./ShapeLine.vue) and the editor's
 // guard, cues and fields (./editor.ts).
 import type { Node } from 'prosemirror-model';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import { checkShape, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
-import { shapesOf } from './contract.js';
+import { checkShape, shapesOf, type Shape, type ShapeResult } from './contract.js';
 import { known, type ShapesKnown } from './store.js';
 
 export interface Checked {

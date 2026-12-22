@@ -3,7 +3,7 @@
 // (./ShapeLine.vue) and in place (./editor.ts), done only when pressed.
 import type { EditorState, Transaction } from 'prosemirror-state';
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import type { Shape, ShapeRepair } from '@kuraa-writer/format-kit/shapes';
+import type { Shape, ShapeRepair } from './contract.js';
 
 /** The edit a repair makes in the document as it is now, or null where the type cannot make it (or it is a field's). */
 export function repairEdit(state: EditorState, type: DocumentType, shape: Shape, r: ShapeRepair): Transaction | null {

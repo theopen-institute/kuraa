@@ -11,9 +11,8 @@
 import { offer, routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route, WORKSPACE_INDEX_SERVICE, type IndexedDocument, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentIdFields, documentIdIn, newDocumentId } from '@kuraa-writer/feature-kit/workspace';
-import { SHAPE_ID, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { basesOf, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPE_ID, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type Shape, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { parse } from 'yaml';
-import { basesOf, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { fieldOf, starterFor } from './start.js';
 import { DOCUMENT_ID, MAKE_SHAPE, SHAPES } from './routes.js';
 

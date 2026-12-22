@@ -21,7 +21,7 @@
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
 //                     code: urn:uuid:…          a concept map's: the code it explains (its id; its name, as step 1 wrote it, read too)
 import { isMap, parseDocument, stringify } from 'yaml';
-import { dateIn, matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { dateIn, matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/shapes/contract';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
 /**

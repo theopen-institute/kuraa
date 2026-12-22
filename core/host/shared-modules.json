@@ -65,7 +65,9 @@
     {
       "name": "@kuraa-writer/format-kit/shapes",
       "host": true,
-      "page": true
+      "page": true,
+      "published": false,
+      "why": "The shapes' language under the name it had until it became @kuraa-writer/shapes/contract's (1000 M5), for a component built before: one written now imports that. TRANSITION(1000, until 0.39)."
     },
     {
       "name": "@kuraa-writer/prosemirror-kit",

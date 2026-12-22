@@ -5,7 +5,7 @@
 // is changed for this workspace by a new file extending it; and a new one is begun from nothing.
 import { computed, ref } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import type { Shape, ShapeApplies } from '@kuraa-writer/format-kit/shapes';
+import type { Shape, ShapeApplies } from './contract.js';
 import { basesOf, type ShapeGiven, type ShapeProblem } from './contract.js';
 import { MAKE_SHAPE } from './routes.js';
 import { known } from './store.js';

@@ -1,9 +1,9 @@
-// Shapes (0586) read over Pandoc's Markdown: format-kit's checker (`@kuraa-writer/format-kit/shapes`) given Pandoc's
+// Shapes (0586) read over Pandoc's Markdown: the checker given Pandoc's
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';
-import { appliesTo, checkShape, dateIn, guardRefuses, matchesOf, readExpr, readShape, SHAPE_VERSION_FIELD, starterBlocks, starterFields, versionWritten, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
-import { pandocMarkdown as md } from '../src/index.js';
+import { appliesTo, checkShape, dateIn, guardRefuses, matchesOf, readExpr, readShape, SHAPE_VERSION_FIELD, starterBlocks, starterFields, versionWritten, type Shape, type ShapeResult } from '../src/contract.js';
+import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
 
 const shapeOf = (value: unknown): Shape => {
   const { shape, problems } = readShape(value);

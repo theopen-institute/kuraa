@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Node } from 'prosemirror-model';
 import { fakeEditorDocument, fakePageContext, FAKE_REMOTE } from '@kuraa-writer/component-fakes';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { readShape, type Shape } from '@kuraa-writer/shapes/contract';
 import { shapesEditor } from '../src/editor.js';
 import { forget, known } from '../src/store.js';
 

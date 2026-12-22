@@ -1,5 +1,4 @@
 import { Acknowledgment, Format } from './index.js';
-import './shared-index.d.js';
 import 'prosemirror-model';
 
 /**

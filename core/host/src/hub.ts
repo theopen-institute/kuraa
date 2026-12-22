@@ -349,7 +349,7 @@ export class Hub implements HubServed, HubParts {
     if (this.profile.hasPerson) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
       o, profile: this.profile, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
-      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
+      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), onForYou: (id) => this.device.onForYou(id, this.o.you ? this.choices : null), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
       yourServers: () => this.giving.yourServers(),
     });
     this.notices = this.services.notices;
@@ -1362,6 +1362,9 @@ export class Hub implements HubServed, HubParts {
   /** Your servers and what is given to them (hub-servers.ts): the routes'. */
   readonly giving: HubServers;
 
+  /** What you switched for yourself, no workspace's exceptions, as last read (yourChoices): what a part for you runs by. */
+  private choices: PersonChoices | null = null;
+
   /**
    * What you switched for yourself (0657: your default, a workspace's exceptions and this device's) and what the server
    * keeping your identity sets for you (0699), as feature-kit's
@@ -1375,7 +1378,8 @@ export class Hub implements HubServed, HubParts {
     const exceptions = key === null ? undefined : yours?.personFeaturesIn?.[key];
     // This device's own (0657), kept with its settings.
     const here = this.device.personHere();
-    return { person: yours?.personFeatures ?? {}, ...(exceptions ? { workspace: exceptions } : {}), ...(here && Object.keys(here).length ? { here } : {}), ...(server ? { server } : {}) };
+    this.choices = { person: yours?.personFeatures ?? {}, ...(here && Object.keys(here).length ? { here } : {}), ...(server ? { server } : {}) };
+    return { ...this.choices, ...(exceptions ? { workspace: exceptions } : {}) };
   }
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */

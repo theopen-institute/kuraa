@@ -10,9 +10,9 @@ import { standardTypes } from '@kuraa-writer/own-components/formats';
 import { createPerson, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
 import { PersonKeys } from '../src/peers/personKeys.js';
 import { bootedAt } from '../src/processLock.js';
-import { readSignedSince } from '../src/settingsSigned.js';
+import { readSignedSince, signer } from '../src/settingsSigned.js';
 import { YouKeeper } from '../src/youStore.js';
-import { YOU_FILE } from '../src/you.js';
+import { changeServers, YOU_FILE } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
 
@@ -388,6 +388,34 @@ describe('your settings’ workspace (0205)', () => {
     hubs.push(h);
     const r = await fetch(`${h.url}/hub/api/you`, { headers: { authorization: `Bearer ${h.token}` } });
     expect(r.status).toBe(404);
+  });
+
+  it('keeps your servers as a computer of yours that paired them is removed: signed again by this one (1000 R5)', async () => {
+    const folder = temp('kuraa-you-person-');
+    const ada = await createPerson('Ada', join(folder, 'person.json'));
+    const [mine, old] = [crypto.keyPair(), crypto.keyPair()];
+    const hexOf = (p: { publicKey: Buffer }) => p.publicKey.toString('hex');
+    const cut = new Set<string>();
+    const k = new YouKeeper({
+      keys: new PersonKeys(personFile()), dir: join(temp('kuraa-you-signed-'), 'you'),
+      peers: () => ({ person: ada, signing: mine, bootstrap: testnet.bootstrap as never, lan: false }),
+      types: standardTypes, timings: FAST, log: (m) => logged.push(m),
+      said: { signing: async () => mine, mine: async () => new Set([hexOf(mine), hexOf(old)].filter((x) => !cut.has(x))), cut: async () => cut, person: join(folder, 'person.json') },
+    });
+    keepers.push(k);
+    await k.start();
+    await k.change({ name: 'Ada' });
+    const file = join(k.host!.host.dir, 'settings.json');
+    // As the old computer's comes: a server paired there, and a workspace handed to it.
+    const names = ['ab'.repeat(32), `${'ab'.repeat(32)}/500/handed/${'01'.repeat(16)}`];
+    writeFileSync(file, changeServers(readFileSync(file, 'utf8'), Object.fromEntries(names.map((n) => [n, `sealed-${n.length}`])), Date.now(), signer(old)));
+    await k.signAgain();
+    cut.add(hexOf(old));
+    expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
+    await k.signAgain();
+    const kept = JSON.parse(readFileSync(file, 'utf8')) as Record<string, { value: { by: string } }>;
+    expect(names.map((n) => kept[`server:${n}`]!.value.by)).toEqual([hexOf(mine), hexOf(mine)]);
+    expect(Object.keys((await k.servers())!).sort()).toEqual([...names].sort());
   });
 
   // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.

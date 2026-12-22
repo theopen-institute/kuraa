@@ -663,6 +663,9 @@ const serverEntry = (name: string, x: Kept): SealedEntry | undefined => {
 /** The setting name a server's entry, or one of its fields', is kept as (by its name less `server:`): what it is sealed bound to. */
 export const serverSetting = (name: string) => `${SERVER_PREFIX}${name}`;
 
+/** Whether a setting is a server's: its entry, or one of its fields. */
+export const isServerSetting = (setting: string) => setting.startsWith(SERVER_PREFIX);
+
 /** The keys of the servers your store lists (none removed), as kept: neither judged (0661: readServerEntries) nor opened. */
 export function readServers(textOf: string): string[] {
   return Object.entries(readServerEntries(textOf)).flatMap(([name, e]) => (e.sealed !== null && SERVER_KEY.test(name) ? [name] : []));

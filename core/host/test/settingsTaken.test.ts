@@ -9,7 +9,7 @@ import crypto from 'hypercore-crypto';
 import { boxMessage } from '../src/settingsKeys.js';
 import { signer } from '../src/settingsSigned.js';
 import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, type Judge } from '../src/settingsTaken.js';
-import { changeKeys, changeSealed, changeWorkspaces, changeYou, entriesText, readEntries, readSealed, readWorkspaces, readYou, type Kept } from '../src/you.js';
+import { changeKeys, changeSealed, changeServers, changeWorkspaces, changeYou, entriesText, readEntries, readSealed, readServerEntries, readWorkspaces, readYou, type Kept } from '../src/you.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -131,6 +131,26 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     expect(readYou(entriesText(again.entries)).name).toBe('Ada');
     expect([...again.signs]).toEqual(['name']);
     expect(again.back.name!.at).toBeGreaterThan(readEntries(t).name!.at);
+  });
+
+  it('keeps a server a computer of yours since removed paired, and what it said of it, signed again by this one (1000 R5); not a credential (0661)', () => {
+    const SERVER = 'cd'.repeat(32);
+    const by = signer(removed);
+    let t = changeServers('', { [SERVER]: 'v2.line', [`${SERVER}/500/handed/${'ab'.repeat(16)}`]: 'v2.handed', [`${SERVER}/500/role`]: 'v2.role' }, 1000, by);
+    t = changeServers(t, { [`${SERVER}/500/role`]: null }, 1500, by);
+    t = changeSealed(t, { sealed: { 'online/github.com': 'sealed-token' } }, 1000, by);
+    const before: Judge = { ...judge, mine: new Set([...judge.mine!, hex(removed)]) };
+    const kept = take(t, {}, before).kept;
+    // Not kept here while the key was yours: not taken.
+    expect(readServerEntries(entriesText(taken(t).entries))).toEqual({});
+    const again = taken(t, kept);
+    const got = readServerEntries(entriesText(again.entries));
+    expect(Object.fromEntries(Object.entries(got).map(([name, e]) => [name, e.sealed]))).toEqual({ [SERVER]: 'v2.line', [`${SERVER}/500/handed/${'ab'.repeat(16)}`]: 'v2.handed', [`${SERVER}/500/role`]: null });
+    expect([...again.signs].sort()).toEqual(Object.keys(got).map((name) => `server:${name}`).sort());
+    expect(readSealed(entriesText(again.entries)).sealed).toEqual({});
+    // Written since by that key, after it was removed: not taken, and what was kept is not said over it.
+    const since = changeServers(t, { [SERVER]: 'v2.theirs' }, 2000, by);
+    expect(readServerEntries(entriesText(taken(since, kept).entries))[SERVER]).toBeUndefined();
   });
 
   it('keeps what it took beside your keys, for your identity alone', async () => {

@@ -169,6 +169,12 @@ const testRenderer: Renderer = {
   },
 };
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('devices on a host', () => {
   let dir: string;
   let running: RunningHost;
@@ -293,7 +299,7 @@ describe('devices on a host', () => {
     // Nothing rendered yet.
     const early = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
     expect(early.status).toBe(422);
-    expect(((await early.json()) as { error: { message: string } }).error.message).toMatch(/Render it as a PDF first/);
+    expect(((await early.json()) as { error: string }).error).toMatch(/Render it as a PDF first/);
 
     expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
     for (let i = 0; i < 100; i++) {
@@ -450,7 +456,7 @@ describe('devices on a host', () => {
     expect(nb.pages[0]!.map((b) => b.kind)).toEqual(['text', 'drawing']);
     const gone = await api('/api/devices/document?device=tablet&id=nothing');
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in your tablet’s library/);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in your tablet’s library/);
     expect((await api('/api/devices/library?device=nothing')).status).toBe(404);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
@@ -465,7 +471,7 @@ describe('devices on a host', () => {
     const r = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: 'notes', by });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ path: 'notes/field-notebook.md', files: 1 });
-    expect(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8')).toBe('---\ntitle: "Field Notebook"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
+    expect(idAside(readFileSync(join(dir, 'notes/field-notebook.md'), 'utf8'))).toBe('---\ntitle: "Field Notebook"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(readFileSync(join(dir, 'notes/field-notebook.md.files/page-1-1.svg'), 'utf8')).toBe(INK);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Copy Field Notebook from Tablet');
     expect(git(dir, 'log', '-1', '--format=%b')).toContain('Ana Lima <ana@example.org>');
@@ -478,7 +484,7 @@ describe('devices on a host', () => {
     // One no longer there: said in words.
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-2', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in the Kuraa folder/);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
 
   it('links a notebook (0191): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
@@ -495,7 +501,7 @@ describe('devices on a host', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ path: 'field-notebook.md' });
     // Who linked it by identity too where this computer has one (another test may have made it).
-    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\nkuraa-tablet-notebook: "nb-1"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
+    expect(idAside(doc()).replace(/kuraa-linked-by-id: .*\n/, '')).toBe('---\ntitle: "Field Notebook"\nkuraa-tablet-notebook: "nb-1"\nkuraa-linked-by: "Ana Lima"\n---\n\n# Thursday\n\n1. The bridge\n2. The school\n\n![Handwriting](<field-notebook.md.files/page-1-1.svg>)\n');
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link Field Notebook from Tablet');
     expect(await link()).toMatchObject({ field: 'kuraa-tablet-notebook', source: 'Tablet', label: 'Linked to your Tablet', about: 'The notebook Field Notebook on your Tablet', name: 'Field Notebook', both: false, by: { name: 'Ana Lima', you: true }, keptHere: true, state: 'in-step' });
     // Linked again: the document linked to it, not another; and the overview says which.
@@ -569,7 +575,7 @@ describe('devices on a host', () => {
     expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toBe('That is no longer on your Tablet.');
+    expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
   }, 60_000);
 
   it('names what is sent by when', () => {

@@ -105,7 +105,10 @@ numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved s
 
 **Links between documents**: type `[[` and a title, or **Link to document…** (⇧⌘L) with words selected. A link
 names the document by an id in its header (`[words](doc:k7f3q2)`), so it still works after the document is renamed or
-moved ([decision 0182](../decisions/0182-links-between-documents.md)). To see which documents link to the one open,
+moved ([decision 0182](../decisions/0182-links-between-documents.md)). Every document made in Kuraa is given its id as
+it is made, Links on or off (`kuraa-document-id:` in its header), and a copy one of its own, made in Kuraa or outside it
+(in Finder, say); a notes workspace, whose notes are named by their files, gives none
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6). To see which documents link to the one open,
 choose **Linked from** in its ⋯ menu: a panel beside it lists them, each opened by a click, and keeps up as
 documents change. Where your computer holds other workspaces,
 Link to document… lets you choose one and link to a document of it: the document is **imported**, a copy of it

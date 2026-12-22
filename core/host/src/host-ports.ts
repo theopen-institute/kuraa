@@ -22,6 +22,7 @@ import type { Runner } from './runner.js';
 import type { DeletedFiles } from './deleted-files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import type { WorkspaceIndex } from './workspace-index.js';
+import type { DocumentIds } from './document-ids.js';
 import type { PersonKeys } from './peers/person.js';
 import type { ChangeFeed } from './changes.js';
 import type { DeviceBudget } from './budget.js';
@@ -306,6 +307,8 @@ export interface HostFiles {
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;
   readonly workspaceIndex: WorkspaceIndex;
+  /** Documents' ids given and kept unique (document-ids.ts, 1000 M6). */
+  readonly documentIds: DocumentIds;
 }
 
 /** What the host serves its parts beside the files: runs, renders, the device's budget and memory, notices. */

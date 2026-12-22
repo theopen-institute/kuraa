@@ -87,6 +87,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 | `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` | page-kit | A page part's files (`ctx.files`), window (`ctx.window`) and drags (`ctx.drag`) |
 | `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
 | `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
+| `kuraa.running` | page-kit | What the host runs and where (`info()`, `onInfo`), and its run routes: a document's runs, running chunks, a session interrupted or restarted, outputs cleared, packages (each run said to the room as the word `kuraa.runs`) |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
 | `kuraa.workspaces` | host-kit | The person's workspaces on this device, to a person part: the list, told as one opens, closes, is renamed or taken off it, or the person leaves; read and changed through each one's own host, as `may` says |
@@ -157,6 +158,7 @@ component that names it.
 | Contract | What it gives | Where |
 |---|---|---|
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
+| `@kuraa-writer/code/contract` | The service point `code.runner` (`CODE_RUNNER`: a document's runner for a room, the session of a document, the chunks' drawers), and `lateRunner`, a runner held before Running code is in use and become its as it comes | page |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
@@ -177,7 +179,10 @@ component that names it.
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
-the rest of what two components must do alike.
+the rest of what two components must do alike. The core gives a document made in the app its id, and a copy one of its
+own; `kuraa.new-document` gives a new document's other fields (an id a component gives there is passed over). A
+component that writes files of its own (an import's documents) makes their ids with `newDocumentId()`
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6).
 
 Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
 DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.
@@ -396,7 +401,7 @@ behind or failing, and why (`now()`, and `onChange` as it changes). The warning 
 and so may any surface of yours.
 
 `kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
-who is here, a component's `state(feature)`, `fileText()`, whether the person may change it (`mayChange()`, and
+who is here, a component's `state(feature)`, a word the host says to the room for a service (`onWord`, 2.1: heard by whoever has the room), `fileText()`, whether the person may change it (`mayChange()`, and
 `onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
 opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
@@ -412,9 +417,12 @@ which renderer `claims` a fenced block (and whether it `edits` it), the block dr
 for renders, and `onChange` as the theme or the renderers change; 1.1 adds what a renderer `needs` downloaded first
 (`needs(claim)`, each with why it can't be here) and fetching it (`fetch(claim)`), and the block changed in its drawing
 (`edit(claim, el, text, width, change)`: the renderer's editor in `el`, each change given back as the block's new text,
-`update(text)` as the text changes elsewhere, `destroy()`). `kuraa.code`'s `runner(room)` (1.1) gives a document's
-runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
-through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
+`update(text)` as the text changes elsewhere, `destroy()`). Running code's `code.runner` (`@kuraa-writer/code/contract`) gives a
+document's runner (`runner(room)`): you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`),
+run them, and draw each through the component that draws chunks (`drawer()`); `lateRunner` holds them, drawn and
+running nothing, until Running code is in use. What the host runs and where is the core's `kuraa.running`, which
+Running code asks; `kuraa.code`'s `runner(room)` (1.1) is still served, asking Running code's
+([1000](../decisions/1000-what-the-review-of-21-december-found.md) M2).
 
 A surface that draws documents contributes to `shell.document-surface` (`opens(type)` says which; none, every one) and
 is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
@@ -821,8 +829,8 @@ there, it is listed as any other.
 shared, its class names, the versions its sources use), starts a real host with it (`startTestHost`),
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
-with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
-`fakeBlocks` and `fakeCode`, and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+with `fakeRooms` (its `say` says a word to a room), `services` for `kuraa.formats`, `kuraa.blocks`, `kuraa.code` and `kuraa.running`, made with `fakeFormats`,
+`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in

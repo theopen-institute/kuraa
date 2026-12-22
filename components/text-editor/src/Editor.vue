@@ -8,7 +8,7 @@
 // step 4, text-editor's client.ts): its room is the core's (`kuraa.rooms`), bound with its ProseMirror adapter, how the
 // room stands, what the host says in it, and what was typed and carried across a replaced room or a rename being the
 // core's (rooms.ts); its format's editor module and the languages formats give (`kuraa.formats`), the blocks drawn in
-// it (`kuraa.blocks`), its runner (`kuraa.code` 1.1), the spell checker (`platform.spelling`); its files
+// it (`kuraa.blocks`), its runner (Running code's `code.runner`, 1000 M2), the spell checker (`platform.spelling`); its files
 // (`ctx.files.of`), a file dropped on it (`files.dropTarget`), the layer over it, links followed and the components'
 // commands (`ctx.window`), citing (`ctx.provider`); and what components add to it, its own points, read as a part reads
 // the points it provides (`ctx.contributions`).
@@ -19,7 +19,7 @@
 // with its title, icon and conflicts ahead of the host. Who may change the document is its room's (`mayChange`).
 import { computed, markRaw, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { documentIcon, iconValue, ICON_FIELD, sourceMapOf } from '@kuraa-writer/format-kit';
-import { KURAA_BLOCKS, KURAA_CODE, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
+import { KURAA_BLOCKS, KURAA_FORMATS, KURAA_ROOMS, type DocumentFiles, type DocumentTabFrame, type FeatureMenuEntry, type FeatureMenuItem, type FeatureState, type Json, type OpenDocument, type PageContext, type Reveal, type Room, type WindowMenuItem, splicedText } from '@kuraa-writer/page-kit';
 import { type Command, EditorState, Selection, TextSelection } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { keymap } from 'prosemirror-keymap';
@@ -55,6 +55,7 @@ import OverTitle from './OverTitle.vue';
 import { marginLayout } from './margin.js';
 import { openRoomFeatures, type RoomFeatureEditor } from './roomFeatures.js';
 import { EDITOR_OVER_TITLE, EDITOR_PLUGINS, EDITOR_UNDER_TITLE, type FeatureAtCursor, type MarginItem, type MarginRoom } from '@kuraa-writer/editor/contract';
+import { CODE_RUNNER, lateRunner } from '@kuraa-writer/code/contract';
 import { readOnlyGuard } from './readOnly.js';
 import { blackClipboard } from './clipboard.js';
 import { escapeUntaken } from './escape.js';
@@ -601,9 +602,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
 
   // Its chunks as its type reads them (0428 §3: `semantics.code`).
   const code = type.semantics?.code;
-  // The document's runner, where it may have code to run (`kuraa.code` 1.1): the room's, told what the host runs as that
-  // changes, so it shows its chunks as they then stand without the document opened again (0134).
-  const runner = ctx.service(KURAA_CODE).runner(live);
+  // The document's runner, where its type runs code (Running code's `code.runner`, 1000 M2): the room's, told what the
+  // host runs as that changes, so it shows its chunks as they then stand without the document opened again (0134). Asked
+  // again as the components in use change: as the page starts the document may open before Running code is in use, and
+  // its chunks are drawn as it comes (lateRunner); let go of as the room is closed.
+  const runner = code ? lateRunner(() => ctx.service(CODE_RUNNER)?.runner(live) ?? null) : null;
+  const stopRunner = runner ? ctx.onContributions(() => runner.refresh()) : () => undefined;
   let chunkTimer: ReturnType<typeof setTimeout> | undefined;
 
   (async () => {
@@ -867,6 +871,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     stopMay();
     clearTimeout(slowTimer);
     clearTimeout(chunkTimer);
+    stopRunner();
+    runner?.close();
     clearTimeout(conflictTimer);
     clearTimeout(languageTimer);
     // Typed in the preview, and closed before the room was there (0653): made in the room once it is, then closed.

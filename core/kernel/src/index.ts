@@ -17,6 +17,7 @@ export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, place
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
 export { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from './shared.js';
+export type { ChunkOutput, ChunkRef, DocumentRuns, MadeFrom, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep } from './shared.js';
 export { runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';

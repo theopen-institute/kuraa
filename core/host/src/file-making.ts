@@ -19,7 +19,7 @@ import { imageAsKept } from './image-check.js';
 
 /** The files the app makes. */
 export class FileMaking {
-  constructor(private readonly host: Pick<HostPorts, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'spaceForNewFile' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew' | 'shown'>) {}
+  constructor(private readonly host: Pick<HostPorts, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'spaceForNewFile' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew' | 'shown' | 'documentIds'>) {}
 
   /**
    * New files, all or none, in one commit for each space they go into (0116:
@@ -188,8 +188,12 @@ export class FileMaking {
       const done = new Set(paths.map((p) => this.host.resolvePath(p)));
       written = written.filter((abs) => !done.has(abs));
     };
-    // A new document's header as the features in use would have it (0182: its id), in its first version.
-    files = files.map((f) => (typeof f.data === 'string' ? { ...f, data: this.withNewFields(f.path, f.data) } : f));
+    // A new document's header as the features in use would have it, with its id (0182, 1000 M6), in its first version:
+    // two made together that come with one id each given their own.
+    const taken = new Set<string>();
+    const given: typeof files = [];
+    for (const f of files) given.push(typeof f.data === 'string' ? { ...f, data: await this.withNewFields(f.path, f.data, taken) } : f);
+    files = given;
     try {
       for (const f of files) {
         // Asked again here, in the queue: two asked for at once are not both made.
@@ -213,16 +217,17 @@ export class FileMaking {
   }
 
   /**
-   * A new file's text with the header fields features give a document as it is made (0182); as it was for a
-   * file of a type without header fields, where none are given, or where its header cannot be read as fields.
+   * A new file's text with the header fields a document is given as it is made (0182: its id, the core's, and the
+   * features'); as it was for a file of a type without header fields, where none are given, or where its header cannot
+   * be read as fields.
    */
-  private withNewFields(path: string, text: string): string {
+  private async withNewFields(path: string, text: string, taken: Set<string>): Promise<string> {
     const header = this.host.typeFor(path)?.header;
     // Only into a header there is (a document made with its title, say): a plain Markdown file (a README) is never
     // given a header for them, which other places show (GitHub, as a table).
     const has = header?.read(text);
     if (!header || !has || !Object.keys(has).length) return text;
-    const fields = this.host.features.newDocumentFields(path, text);
+    const fields = await this.host.documentIds.newDocumentFields(path, text, taken);
     if (!Object.keys(fields).length) return text;
     try {
       return header.write(text, fields);

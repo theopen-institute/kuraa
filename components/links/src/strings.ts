@@ -30,8 +30,6 @@ export const S = {
   noHeading: (anchor: string, title: string) => `No heading #${anchor} in ${q(title)}.`,
   /** A link to a heading of the document it is in (`#the-harbour`) that names none there now (0250). */
   noHeadingHere: (anchor: string) => `No heading #${anchor} in this document.`,
-  /** A copy made outside the app, given an id of its own (the commit's message). */
-  copyGiven: (path: string, of: string) => `Give ${path} an id of its own: it was a copy of ${of}`,
   /** Settings: rendering outside Kuraa. */
   outside: 'Outside Kuraa',
   outsideAbout: 'Makes links between documents work in Pandoc or Quarto: pandoc --lua-filter=kuraa-links.lua',

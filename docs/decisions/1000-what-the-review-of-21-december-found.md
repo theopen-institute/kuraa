@@ -357,7 +357,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   an entry made on what it is in the store's turn (`changeServersBy`), so this device's writers no longer write over each
   other. Left: a key for each field, for two computers of yours writing one entry at once: its keys sealed and signed
   as the entry is (0661), the carry given the settings key, and two versions reading the store apart, so with the
-  protocol raise (`## Not decided`).*
+  protocol raise (`## Not decided`).* *Built for protocol 34 (p34-server-entry), not merged until its release: that one too
+  (`serverEntry.ts`), as said there.*
 - **R6. What is the open workspace's, owned by one thing made again as the workspace changes.** It is reset by hand in
   `leaveWorkspace`, which misses `lastClosed`, held reveals, carried edits and the live maps, and `chosen` can change
   without it (`workspaces.ts:126,143`). This ends A14, C1 and their kind, and goes on with `ShellState` (0635): the
@@ -579,7 +580,14 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   paired, account, keeps, device); `server:<key>/role` (with `recovered`), `/handed`, `/joined`, `/kept`, `/sets`,
   `/new`, `/name` apart, each sealed and signed as the entry is (`sealedEntryOf`, `serversSaid`, settingsTaken.ts read
   them); read from its key where there is one, else from the entry (a TRANSITION), `handed` and `joined` as the union of
-  both; a carry splitting old entries, its `settings` context given the settings key and the signer.
+  both; a carry splitting old entries, its `settings` context given the settings key and the signer. *Built for
+  protocol 34 (p34-server-entry), not merged until its release, but for this: each field is under the pairing it was
+  written for (`server:<key>/<when paired>/<field>`; where it is reached, `recovered`, what it keeps of yours and
+  whether it is your device apart too), and a removal is said under a key of its own (`server:<key>/off`), so that what
+  a computer that was off writes late of a server removed neither brings it back, nor counts once it is paired again. A
+  workspace handed or joined is a key of its own, only ever added, so two at once both stay. Old entries are read, not
+  carried: nothing waits for the settings key, and at no moment is what was handed not known yet. A server written by a
+  computer of yours since removed stays (0673, point 6), signed again by one that had taken it.*
 
 ## Later
 

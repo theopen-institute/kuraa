@@ -54,8 +54,11 @@ export interface Opened {
   program: boolean;
 }
 
-/** The calls that may take long (seconds, on a large workspace): made on a worker of their own. */
-const LONG = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'takePack', 'tidy', 'dropVersions', 'keepOnly', 'zip', 'unpack']);
+/**
+ * The calls that may take long (seconds, on a large workspace): made on a worker of their own. A quarantine is made there,
+ * so that the pack taken into it, its check and its keeping are there too (1000 S5).
+ */
+const LONG = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'quarantine', 'takePack', 'tidy', 'dropVersions', 'keepOnly', 'zip', 'unpack']);
 
 // —— The workers ——
 
@@ -354,7 +357,9 @@ export class ThreadedRepository {
 
   /** Opened on `thread` too, where a call made there is given it (one folder's repository passed to another's). */
   openOn(thread: Thread): void {
-    if (thread === this.thread || !this.own) return;
+    if (thread === this.thread) return;
+    // What a worker made is that worker's alone, and its number may be another's on `thread`.
+    if (!this.own) throw new Error('A repository made on one of libgit2’s threads cannot be given to another');
     thread.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own.env, program: this.program !== null });
   }
 
@@ -387,7 +392,8 @@ export class ThreadedRepository {
   private call(method: string, args: unknown[]): Promise<unknown> {
     const long = LONG.has(method) && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
-    const done = (long ? threads.long : this.thread).call(this.handle, method, args, (v) => this.wrap(v));
+    const thread = long ? threads.long : this.thread;
+    const done = thread.call(this.handle, method, args, (v) => this.wrap(v, thread));
     // Packs housekeeping took away on the long calls' thread are let go of on the other too, which holds them open
     // till its next reopening, some 5,000 calls on (0613 L21).
     if (!long || (method !== 'tidy' && method !== 'dropVersions' && method !== 'keepOnly')) return done;
@@ -398,17 +404,17 @@ export class ThreadedRepository {
     });
   }
 
-  /** A worker's repositories and quarantines, as the host's. */
-  private wrap(v: unknown): unknown {
-    if (v && typeof v === 'object' && '__repo' in v) return ThreadedRepository.made(v as Opened, this.program, this.thread);
+  /** A worker's repositories and quarantines, as the host's: every call of them made on the worker that made them. */
+  private wrap(v: unknown, thread: Thread): unknown {
+    if (v && typeof v === 'object' && '__repo' in v) return ThreadedRepository.made(v as Opened, this.program, thread);
     if (v && typeof v === 'object' && '__quarantine' in v) {
       const q = v as { __quarantine: number; repo: Opened };
       const h = q.__quarantine;
       return {
-        repo: ThreadedRepository.made(q.repo, this.program, this.thread),
-        ids: async () => (await this.thread.call(h, 'ids', [], (x) => x)) as string[],
-        keep: async () => void (await this.thread.call(h, 'keep', [], (x) => x)),
-        drop: async () => void (await this.thread.call(h, 'drop', [], (x) => x)),
+        repo: ThreadedRepository.made(q.repo, this.program, thread),
+        ids: async () => (await thread.call(h, 'ids', [], (x) => x)) as string[],
+        keep: async () => void (await thread.call(h, 'keep', [], (x) => x)),
+        drop: async () => void (await thread.call(h, 'drop', [], (x) => x)),
       } satisfies Quarantine;
     }
     return v;
@@ -421,7 +427,8 @@ export class ThreadedRepository {
 
   close(): void {
     this.thread.close(this.handle);
-    threads.long.close(this.handle);
+    // Only what the host opened is on both: a number a worker gave is another's on the other worker (1000 S5).
+    if (this.own) threads.long.close(this.handle);
     this.program?.close();
   }
 

@@ -53,6 +53,11 @@ copy.
   person's earlier, rightful edits undone at the tip for everyone. *Plausible*: not settled whether a sync can merge
   before it holds every cutoff head. First the test that tries to make that state; if it can be made, an absent head is
   `'waits'`, as a space with no reader's cutoff is. See `## Not decided` 2 (the protocol). *Done (r1221-cutoff-held).*
+  *Built for protocol 34 (p34-cutoffs), not merged until its release: a removal (`revoke`, `drop`, `revoke-key`) says
+  the spaces' commits apart from the workspace's own (`inSpaces` beside `cutoff`, `heads`), so work in the workspace's
+  history never waits for a tip of a space the device does not read; one from before says one list and is read as it
+  was. In a space, a tip of another space not read here is still waited for (`## Not decided`, the last), and a new
+  genesis's state still says its cutoffs in one list.*
 - **A2. The Notes app's host runs no carries.** They are called from `hub.ts:533`, `:1081` and `youStore.ts:190` alone;
   `notes-host.ts` starts `Peers` without them, though the three workspace carries change what the peer layer reads, and
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
@@ -588,6 +593,11 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   workspace handed or joined is a key of its own, only ever added, so two at once both stay. Old entries are read, not
   carried: nothing waits for the settings key, and at no moment is what was handed not known yet. A server written by a
   computer of yours since removed stays (0673, point 6), signed again by one that had taken it.*
+- Whether a removal says which space each tip is of (A1). `inSpaces` is one list for all of them, so someone who reads
+  one space may wait up to an hour on a tip of another they do not read, before a removed person's work there is
+  refused. Said per space there is no such wait, but every member, and a server carrying the workspace, is told which
+  space each tip is of; 0959's `cutoff` tells that already, of the spaces a removal leaves open alone. It changes what
+  is signed: with protocol 34 or at a later raise.
 
 ## Later
 

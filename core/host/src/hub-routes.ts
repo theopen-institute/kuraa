@@ -612,63 +612,63 @@ const serverRoutes: HubRoute[] = [
   }),
   served(HUB_SERVERS.adminWords, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? withStatus(201, await servers.adminWords(c.params.key)) : SENT;
+    return servers ? withStatus(201, await servers.admin.adminWords(c.params.key)) : SENT;
   }),
   served(HUB_SERVERS.removeAdmin, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
-    await servers.removeAdmin(c.params.key, c.params.id);
+    await servers.admin.removeAdmin(c.params.key, c.params.id);
     return { ok: true as const };
   }),
   served(HUB_SERVERS.makeOwner, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
-    await servers.makeOwner(c.params.key, c.params.id);
+    await servers.admin.makeOwner(c.params.key, c.params.id);
     return { ok: true as const };
   }),
   // Its settings and how it stands (0638): seen by its owner and admins; changed, tried, restarted and left by its owner
   // (the server says which may, and checks the change: refused, 400, with why).
   served(HUB_SERVERS.settings, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? { settings: await servers.settings(c.params.key) } : SENT;
+    return servers ? { settings: await servers.admin.settings(c.params.key) } : SENT;
   }),
   served(HUB_SERVERS.setSettings, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
     const b = await c.body(body({ change: z.record(z.string(), z.unknown()) }));
-    return { settings: await servers.setSettings(c.params.key, b.change as ServerSettingsChange) };
+    return { settings: await servers.admin.setSettings(c.params.key, b.change as ServerSettingsChange) };
   }),
   served(HUB_SERVERS.testMail, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
     const b = await c.body(body({ to: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
-    await servers.testMail(c.params.key, b.to);
+    await servers.admin.testMail(c.params.key, b.to);
     return { ok: true as const };
   }),
   served(HUB_SERVERS.restart, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
-    await servers.restart(c.params.key);
+    await servers.admin.restart(c.params.key);
     return { ok: true as const };
   }),
   served(HUB_SERVERS.update, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? await servers.update(c.params.key) : SENT;
+    return servers ? await servers.admin.update(c.params.key) : SENT;
   }),
   served(HUB_SERVERS.about, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? { about: await servers.about(c.params.key) } : SENT;
+    return servers ? { about: await servers.admin.about(c.params.key) } : SENT;
   }),
   served(HUB_SERVERS.leave, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return SENT;
-    await servers.leave(c.params.key, c.params.workspace);
+    await servers.admin.leave(c.params.key, c.params.workspace);
     return { ok: true as const };
   }),
   // Its accounts and invitations (0642): listed for its owner and admins; someone invited, again, or not, by its owner.
   served(HUB_SERVERS.accounts, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? { accounts: await servers.accounts(c.params.key) } : SENT;
+    return servers ? { accounts: await servers.admin.accounts(c.params.key) } : SENT;
   }),
   served(HUB_SERVERS.invite, 'owner', async (c) => {
     const servers = serversOr404(c);
@@ -677,18 +677,18 @@ const serverRoutes: HubRoute[] = [
       email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional(),
       workspaces: z.array(z.string().max(100)).max(50).optional(),
     }));
-    return withStatus(201, { invitation: await servers.invite(c.params.key, b.email, b.name ?? '', b.workspaces ?? []) });
+    return withStatus(201, { invitation: await servers.admin.invite(c.params.key, b.email, b.name ?? '', b.workspaces ?? []) });
   }),
   // The workspaces it gives its accounts' people (0698): listed for its owner and admins; given, from a workspace here
   // whose admin you are; no longer given.
   served(HUB_SERVERS.given, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? { given: await servers.given(c.params.key) } : SENT;
+    return servers ? { given: await servers.admin.given(c.params.key) } : SENT;
   }),
   // What it sets for its people (0699): shown its owner and admins; changed by its owner.
   served(HUB_SERVERS.forPeople, 'owner', async (c) => {
     const servers = serversOr404(c);
-    return servers ? { forPeople: await servers.forPeople(c.params.key) } : SENT;
+    return servers ? { forPeople: await servers.admin.forPeople(c.params.key) } : SENT;
   }),
   served(HUB_SERVERS.setForPeople, 'owner', async (c) => {
     const servers = serversOr404(c);
@@ -698,7 +698,7 @@ const serverRoutes: HubRoute[] = [
       limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
       reports: z.boolean().optional(),
     }));
-    return { forPeople: await servers.setForPeople(c.params.key, b) };
+    return { forPeople: await servers.admin.setForPeople(c.params.key, b) };
   }),
   served(HUB_SERVERS.giveWorkspace, 'owner', async (c) => {
     if (!serversOr404(c)) return SENT;
@@ -715,8 +715,8 @@ const serverRoutes: HubRoute[] = [
     const servers = serversOr404(c);
     if (!servers) return SENT;
     const b = await c.body(body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
-    if (c.params.act === 'resend') return { invitation: await servers.resendInvitation(c.params.key, b.email) };
-    await servers.cancelInvitation(c.params.key, b.email);
+    if (c.params.act === 'resend') return { invitation: await servers.admin.resendInvitation(c.params.key, b.email) };
+    await servers.admin.cancelInvitation(c.params.key, b.email);
     return { ok: true as const };
   }),
   route('*', /^\/hub\/api\/servers(\/.*)?$/, 'owner', (c) => void (serversOr404(c) && send(c.res, 404, { error: 'No such route' }))),

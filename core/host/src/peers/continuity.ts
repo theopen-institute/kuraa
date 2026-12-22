@@ -4,6 +4,9 @@
 // policy's own operations, as an admin could one by one; and says so (`continues`, records.ts), for People to show the
 // new identity as continuing the old. The policy knows nothing of it: nothing is given that the operations did not give.
 // For people other than the owner: an owner who lost theirs founds the workspace again.
+//
+// And an identity that is not lost, its person going on as another of theirs (1010): it says so itself (`goes-on`), an
+// admin gives the other its place in the same way, and it leaves by itself once the other has everything.
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import { continuesMessage, sign, type MemberRecord } from './records.js';
@@ -27,6 +30,8 @@ export interface ContinuityWork {
   /** A continues record (0686). */
   decide(subject: string, extra: Pick<MemberRecord, 'person' | 'signer' | 'proof'>): Promise<void>;
   records(): Promise<MemberRecord[]>;
+  /** The key an identity has now, as the records say; null where it is not known here, or in dispute. */
+  identityKey(id: string): Promise<string | null>;
 }
 
 /** What recognising someone could not carry over: spaces whose readers only their maker or the owner changes. */
@@ -53,11 +58,11 @@ export function everAdmin(policy: Policy, entries: Map<string, PolicyEntry>, per
   return false;
 }
 
-/** Why `me` may not recognise `next` as `lost`; null where they may. */
-export function mayRecognise(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, lost: string, next: string): string | null {
+/** Why `me` may not recognise `next` as `lost`; null where they may. `said`: `lost` said so itself (1010), and `next` need not be in yet. */
+export function mayRecognise(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, lost: string, next: string, said = false): string | null {
   if (!policy.founded || !me || !policy.isAdmin(me)) return mayGivePlace(policy, entries, me, lost);
   if (lost === next) return 'Choose someone else: they cannot take their own place';
-  if (!policy.role(next)) return 'Invite them to the workspace first.';
+  if (!said && !policy.role(next)) return 'Invite them to the workspace first.';
   return mayGivePlace(policy, entries, me, lost);
 }
 
@@ -76,35 +81,17 @@ export function mayGivePlace(policy: Policy, entries: Map<string, PolicyEntry>, 
  * Give `next` the place `lost` had, and take `lost` out (0686): `next` put in each group `lost` was in, with the same role
  * (never less than its own), named wherever a permission or space you may change names `lost`; then `lost` taken out, and
  * the removal said to be `next`'s continuing (`continues`). In that order, so a step refused leaves `lost` still in.
+ * Where `lost` said itself that it goes on as `next` (1010: goingOn), no one is taken out, and `next` need not be in yet.
  */
 export async function recognise(w: ContinuityWork, lost: string, next: string): Promise<Recognised> {
   const { policy, me } = await w.policy();
-  const why = mayRecognise(policy, await w.entries(), me, lost, next);
+  const said = (await goingOn(w)).get(lost) === next;
+  const why = mayRecognise(policy, await w.entries(), me, lost, next, said);
   if (why) throw new Error(why);
-  const rank = (r: Role | undefined) => (r === 'admin' ? 2 : r === 'member' ? 1 : 0);
-  // The workspace first: another group takes only someone in it.
-  const groups = [...policy.groups].filter(([, g]) => g.has(lost)).sort(([a], [b]) => (a === WORKSPACE ? -1 : b === WORKSPACE ? 1 : a < b ? -1 : 1));
-  for (const [group, g] of groups) {
-    const role = g.get(lost)!;
-    if (rank(g.get(next)) >= rank(role)) continue;
-    await w.op({ t: 'grant', group, who: next, role });
-  }
-  const swap = (list: string[] | undefined) => (list?.includes(lost) ? [...new Set(list.map((x) => (x === lost ? next : x)))].sort() : list);
-  for (const [path, p] of policy.perms) {
-    if (!p.write?.includes(lost) && !p.read?.includes(lost)) continue;
-    const write = swap(p.write);
-    const read = swap(p.read);
-    await w.op({ t: 'perm', path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) });
-  }
-  let spacesLeft = 0;
-  for (const [id, s] of policy.spaces) {
-    if (!s.audience.includes(lost)) continue;
-    if (!policy.mayChangeSpace(me, id)) {
-      spacesLeft++;
-      continue;
-    }
-    await w.space(id, swap(s.audience)!);
-  }
+  const spacesLeft = await givePlace(w, lost, next, { beside: said });
+  // By their own word (1010): the old one stays until it leaves by itself, and it is said here who goes on as whom.
+  if (said) await sayContinues(w, lost, next);
+  if (said) return { spacesLeft };
   await w.remove(lost);
   // The removal just made: the latest that counted taking `lost` out of the workspace, made by you.
   const now = await w.policy();
@@ -113,31 +100,105 @@ export async function recognise(w: ContinuityWork, lost: string, next: string): 
     const op = entries.get(id)?.op;
     return op?.t === 'revoke' && op.group === WORKSPACE && op.who === lost;
   });
-  if (removal) {
-    const key = await w.signingKey();
-    await w.decide(removal, { person: next, signer: key.publicKey.toString('hex'), proof: sign(continuesMessage(await w.workspace(), removal, next), key, 'device') });
-  }
+  if (removal) await sayContinues(w, removal, next);
   return { spacesLeft };
+}
+
+const rank = (r: Role | undefined) => (r === 'admin' ? 2 : r === 'member' ? 1 : 0);
+
+/** Each role of `places` (a group, the role in it) given to `next`, never less than their own: the workspace's first, as another group takes only someone in it. */
+async function giveRoles(w: ContinuityWork, places: [string, Role][], next: string): Promise<void> {
+  for (const [group, role] of places.sort(([a], [b]) => (a === WORKSPACE ? -1 : b === WORKSPACE ? 1 : a < b ? -1 : 1))) {
+    if (rank((await w.policy()).policy.groups.get(group)?.get(next)) >= rank(role)) continue;
+    await w.op({ t: 'grant', group, who: next, role });
+  }
+}
+
+/**
+ * `next` named wherever a permission or space you may change names `was`: in its place, or `beside` it. How many spaces
+ * named `was` that you may not change.
+ */
+export async function nameIn(w: ContinuityWork, was: string, next: string, o: { beside: boolean }): Promise<number> {
+  const { policy, me } = await w.policy();
+  const named = (list: string[] | undefined) =>
+    !list?.includes(was) || (o.beside && list.includes(next)) ? list : [...new Set(o.beside ? [...list, next] : list.map((x) => (x === was ? next : x)))].sort();
+  for (const [path, p] of policy.isAdmin(me) ? policy.perms : []) {
+    const write = named(p.write);
+    const read = named(p.read);
+    if (write === p.write && read === p.read) continue;
+    await w.op({ t: 'perm', path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) });
+  }
+  let left = 0;
+  for (const [id, s] of policy.spaces) {
+    const audience = named(s.audience)!;
+    if (audience === s.audience) continue;
+    if (policy.mayChangeSpace(me, id)) await w.space(id, audience);
+    else left++;
+  }
+  return left;
+}
+
+/** The place `was` has given to `next`: their groups and roles, and what names them (nameIn). `was` is not taken out. */
+export async function givePlace(w: ContinuityWork, was: string, next: string, o: { beside: boolean }): Promise<number> {
+  const { policy } = await w.policy();
+  await giveRoles(w, [...policy.groups].flatMap(([group, g]) => (g.has(was) ? [[group, g.get(was)!] as [string, Role]] : [])), next);
+  return nameIn(w, was, next, o);
+}
+
+/** Whether `next` has the place `was` has (givePlace): each role, and named in each permission that names them. */
+export function hasPlace(policy: Policy, was: string, next: string): boolean {
+  if (!policy.role(next)) return false;
+  for (const g of policy.groups.values()) if (rank(g.get(next)) < rank(g.get(was))) return false;
+  for (const p of policy.perms.values()) for (const list of [p.write, p.read]) if (list?.includes(was) && !list.includes(next)) return false;
+  return true;
+}
+
+/** Said on record that `next` has the place of someone: `subject`, the removal that took them out, or (1010) their identity, who leaves by itself. */
+export async function sayContinues(w: ContinuityWork, subject: string, next: string): Promise<void> {
+  const key = await w.signingKey();
+  const signer = key.publicKey.toString('hex');
+  if ((await w.records()).some((r) => r.kind === 'continues' && r.subject === subject && r.person === next && r.signer === signer)) return;
+  await w.decide(subject, { person: next, signer, proof: sign(continuesMessage(await w.workspace(), subject, next), key, 'device') });
+}
+
+/**
+ * Whom each identity in the workspace says it goes on as (1010): by the word it signed last with the key it has now, one
+ * that goes on as itself after all left out.
+ */
+export async function goingOn(w: Pick<ContinuityWork, 'policy' | 'identityKey' | 'records'>): Promise<Map<string, string>> {
+  const said = (await w.records()).filter((r) => r.kind === 'goes-on');
+  const out = new Map<string, string>();
+  if (!said.length) return out;
+  const { policy } = await w.policy();
+  for (const r of said.sort((a, b) => a.n! - b.n!)) {
+    if (policy.role(r.subject) && r.personKey === (await w.identityKey(r.subject))) out.set(r.subject, r.person!);
+  }
+  for (const [was, next] of out) if (was === next) out.delete(was);
+  return out;
 }
 
 /**
  * Whom each person in the workspace continues (0686), as `continues` records say: a removal that counted, taking someone
- * out, made by the same person as whoever signed the record. New identity → the lost one, the latest said.
+ * out, made by the same person as whoever signed the record; or an identity that left by itself, given on by someone who
+ * was ever an admin (1010). New identity → the lost one, the latest said.
  */
-export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records'>): Promise<Map<string, string>> {
+export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'identityKey'>): Promise<Map<string, string>> {
   const records = (await w.records()).filter((r) => r.kind === 'continues');
   if (!records.length) return new Map();
   const { policy } = await w.policy();
   const entries = await w.entries();
   const out = new Map<string, { lost: string; at: number }>();
   for (const r of records) {
-    const e = entries.get(r.subject);
-    if (!e || e.op.t !== 'revoke' || e.op.group !== WORKSPACE || !policy.counted.has(e.id) || !r.person || !r.signer) continue;
-    if (!policy.role(r.person) || policy.role(e.op.who)) continue;
+    if (!r.person || !r.signer || !policy.role(r.person)) continue;
     const by = await w.personOfKey(r.signer);
-    if (!by || by !== (await w.personOfKey(e.signer))) continue;
+    if (!by) continue;
+    const e = entries.get(r.subject);
+    let lost: string | null = null;
+    if (e?.op.t === 'revoke') lost = e.op.group === WORKSPACE && policy.counted.has(e.id) && by === (await w.personOfKey(e.signer)) ? e.op.who : null;
+    else if (!e && everAdmin(policy, entries, by) && (await w.identityKey(r.subject))) lost = r.subject;
+    if (!lost || policy.role(lost)) continue;
     const had = out.get(r.person);
-    if (!had || had.at < r.at) out.set(r.person, { lost: e.op.who, at: r.at });
+    if (!had || had.at < r.at) out.set(r.person, { lost, at: r.at });
   }
   return new Map([...out].map(([next, v]) => [next, v.lost]));
 }
@@ -147,7 +208,7 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
  * change them: each lost identity in a space's readers given its new one's place. Proposed, never done by itself
  * (0702, H5): an admin's word that someone goes on as another would otherwise make them a reader of others' spaces.
  */
-export async function spacesToCarry(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records'>): Promise<{ id: string; audience: string[] }[]> {
+export async function spacesToCarry(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'identityKey'>): Promise<{ id: string; audience: string[] }[]> {
   const continues = await continuing(w);
   if (!continues.size) return [];
   const { policy, me } = await w.policy();
@@ -163,7 +224,7 @@ export async function spacesToCarry(w: Pick<ContinuityWork, 'policy' | 'entries'
 }
 
 /** The spaces to carry over (spacesToCarry) carried over, as this person chose to: their number. */
-export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'space'>): Promise<number> {
+export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'identityKey' | 'space'>): Promise<number> {
   const carry = await spacesToCarry(w);
   for (const s of carry) await w.space(s.id, s.audience);
   return carry.length;
@@ -194,30 +255,8 @@ export async function handBack(w: ContinuityWork, owner: (next: string) => Promi
   const lost = here.owner!;
   if (next === me || next === lost) throw new Error('Choose someone else: the claim is handed to the owner’s new identity');
   if (!policy.role(next)) throw new Error('Whoever takes it must be in the workspace: invite them first');
-  const rank = (r: Role | undefined) => (r === 'admin' ? 2 : r === 'member' ? 1 : 0);
-  // The workspace first: another group takes only someone in it.
-  const kept = here.roles.filter(([, who]) => who === lost).sort(([a], [b]) => (a === WORKSPACE ? -1 : b === WORKSPACE ? 1 : a < b ? -1 : 1));
-  for (const [group, , role] of kept) {
-    const now = await w.policy();
-    if (rank(now.policy.groups.get(group)?.get(next)) >= rank(role)) continue;
-    await w.op({ t: 'grant', group, who: next, role });
-  }
-  const swap = (list: string[] | undefined) => (list?.includes(lost) ? [...new Set(list.map((x) => (x === lost ? next : x)))].sort() : list);
-  for (const [path, p] of policy.perms) {
-    if (!p.write?.includes(lost) && !p.read?.includes(lost)) continue;
-    const write = swap(p.write);
-    const read = swap(p.read);
-    await w.op({ t: 'perm', path, ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) });
-  }
-  let spacesLeft = 0;
-  for (const [id, s] of policy.spaces) {
-    if (!s.audience.includes(lost)) continue;
-    if (!policy.mayChangeSpace(me, id)) {
-      spacesLeft++;
-      continue;
-    }
-    await w.space(id, swap(s.audience)!);
-  }
+  await giveRoles(w, here.roles.flatMap(([group, who, role]) => (who === lost ? [[group, role] as [string, Role]] : [])), next);
+  const spacesLeft = await nameIn(w, lost, next, { beside: false });
   await owner(next);
   return { spacesLeft };
 }

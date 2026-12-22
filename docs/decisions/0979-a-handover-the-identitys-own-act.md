@@ -5,10 +5,6 @@ changes: [0942, 0974, 0070, 0862]
 ---
 # 0979 · A handover the identity's own act
 
-<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1003](1003-an-identity-retired-into-another.md).
-<!-- /made -->
-
 **Status: asked for by the owner (2026-12-20), the first item left under *Not decided* in
 [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), after the security audit of that day.
 Built.**

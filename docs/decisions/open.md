@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-326 not decided and 480 left for later, in 384 records.
+324 not decided and 480 left for later, in 383 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 103
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2181,13 +2181,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
-### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
-
-*Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
-
-- Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
-- Retiring into an identity on no device of yours (someone else's): the four words would let it.
-
 ### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
 
 *Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
@@ -2206,9 +2199,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1010-an-identity-retired-without-a-new-rule.md#not-decided)):
 
-- Whether waiting for an admin is acceptable: If a member's place must pass without anyone's yes, that takes an operation of its own, and most of what 1003 ran into with it.
 - Whether an admin's place should pass in two parts: as a member at once, by themselves, with the owner asked for the admin's role alone.
 - Whether the old identity should say of itself that it is retired, as a note that decides nothing, so that someone who invites it by mistake is told who to invite instead.
+- A handover undone by its giver's identity moving afterwards (1011, 2) is so for a workspace passed on here too, for a device that reads it anew.
 
 ## Hosts, hubs and servers
 

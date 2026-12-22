@@ -14,6 +14,7 @@
 //   link this device joined by: .git/kuraa/joined-link.
 // - Every record, signed by the device that made it: .git/kuraa/records.json
 //   (records.ts). The config above is what the records this device took say, applied.
+import type { Successor } from './successor.js';
 import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
 import { hashing } from '../base/crypto.js';
@@ -737,6 +738,11 @@ export class Identity {
   /** Say, in this workspace, that a signing key is a person's whose identity is on another computer (0170: keyRecords.ts). */
   vouchFrom(v: Vouched, key: KeyPair): Promise<void> {
     return this.keyRecords.vouchFrom(v, key);
+  }
+
+  /** Whoever this device's person goes on as put on record here, before they are in (1010: keyRecords.ts). */
+  introduce(s: Successor): Promise<void> {
+    return this.keyRecords.introduce(s);
   }
 
   /** Say, in this workspace, a device's X-Wing key as its identity named it (0755: keyRecords.ts). */

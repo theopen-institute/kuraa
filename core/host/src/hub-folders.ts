@@ -562,10 +562,15 @@ export class HubFolders {
    * and committed) and opened again, its opening calling its folder by its new name (followName). In the list's turn once
    * it is not opening, as a move out of a cloud is.
    */
-  async reopenForName(id: string): Promise<void> {
+  reopenForName(id: string): Promise<void> {
+    return this.reopen(id, (e) => !!this.folderForName(e, e.name));
+  }
+
+  /** A workspace closed (its edits written and committed) and opened again, in the list's turn; only where it still `is` to be. */
+  async reopen(id: string, is: (e: Entry) => boolean = () => true): Promise<void> {
     await this.p.table.inTurnOnceOpen(this.p.serial, id, async () => {
       const e = this.p.table.get(id);
-      if (!e || this.p.closing() || !this.p.table.hostOf(id) || !this.folderForName(e, e.name)) return;
+      if (!e || this.p.closing() || !this.p.table.hostOf(id) || !is(e)) return;
       const reopened = this.p.reopening([id]);
       try {
         await this.p.table.closeHost(id);

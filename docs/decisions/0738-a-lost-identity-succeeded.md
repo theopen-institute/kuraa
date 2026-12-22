@@ -6,7 +6,7 @@ changes: [0686, 0688, 0689, 0696, 0736]
 # 0738 · A lost identity succeeded by a new one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md) and [1003](1003-an-identity-retired-into-another.md).
+> Changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) and [0919](0919-the-reactions-in-one-place.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-13); built.** It brings 0686, 0688 and 0689 together into one answer, and makes

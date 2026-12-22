@@ -15,7 +15,7 @@
 import { copyFile, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
+import { goesOnMessage, keyNameMessage, revokeKeyMessage, statementMessage, statementNumber, vouchMessage } from './records.js';
 import { handoverMessage } from './policyOps.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
@@ -1152,6 +1152,13 @@ export async function handoverWord(ask: { workspace: string; genesis: string; wh
   if (!p) throw new IdentityKeyNeeded();
   const m = handoverMessage(ask.workspace, ask.genesis, { who: ask.who, ...(ask.link ? { link: ask.link } : {}) }, ask.n, ask.signer);
   return { personKey: p.publicKey.toString('hex'), given: signHex('identity', await identityKey(p), m) };
+}
+
+/** An identity's word that it goes on in a workspace as `to` (1010), or as itself after all, signed by its key in the act in hand (handoverWord). */
+export async function goesOnWord(ask: { workspace: string; to: string; n: number }, file = personFile(), given?: Person | null): Promise<{ personKey: string; proof: string }> {
+  const p = given ?? (await readPerson(file));
+  if (!p) throw new IdentityKeyNeeded();
+  return { personKey: p.publicKey.toString('hex'), proof: signHex('identity', await identityKey(p), goesOnMessage(ask.workspace, p.id, ask.to, ask.n)) };
 }
 
 /** Delete the keys kept beside `file` (KEY_FILES, and their copies kept aside, and any half written). Their names. */

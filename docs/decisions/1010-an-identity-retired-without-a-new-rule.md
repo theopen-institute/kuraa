@@ -1,12 +1,14 @@
 ---
-status: proposed
+status: in progress
 area: people
+changes: [0686, 0752, 1002]
+replaces: [1003]
 ---
 # 1010 · An identity retired without a new rule
 
-**Status: proposed** (nothing decided, nothing built). [1003](1003-an-identity-retired-into-another.md) was built on a
-branch and paused by the owner (2026-12-22): it had become too much for what it is for. This is the simpler way,
-for the owner to choose or not. Chosen, it replaces 1003's points 2, 4 and 5; the rest of 1003 stays.
+**Status: in progress** (steps 1–6 built; not yet tried on real devices). Decided by the owner on 22 December 2026:
+*"waiting for an admin is fine"*. [1003](1003-an-identity-retired-into-another.md) was built on a branch and paused the
+same day: it had become too much for what it is for. This is the simpler way, in its place.
 
 ## Why not as 1003 has it
 
@@ -17,7 +19,7 @@ Four reviews found 31 problems, several of them in what mended earlier ones, and
 no review yet clean. An identity is retired once or twice in a person's life. The policy is read by every device,
 every time.
 
-## Proposed
+## Decided
 
 **The policy learns nothing new. A place passes by the operations there are, made by whoever may make them.**
 
@@ -77,27 +79,37 @@ an admin*.
 
 ## Steps
 
-Of what 1003's branch (`worktree-retire-identity-1003`) has, the dialog, the list, the four words, the carrying, the
-folders passed on, the servers' roles and the word a device says of its identity can be used again. The changes to
-the policy, the checkpoints and the identity's log are left out.
+1. The word *I go on as …*: signed by the identity's key, kept as a record, read by People. **Built.**
+2. A workspace you own, passed on by the operations there are. **Built.**
+3. **Give them the place…** from that word, for someone not in the workspace yet, taking no one out. **Built.**
+4. The waiting, and the leaving once nothing is held here alone. **Built.**
+5. The dialog, the servers and the carrying, from 1003's branch. **Built.**
+6. The wiki, and 1002's answer replaced. **Built.**
 
-1. The word *I go on as …*: signed by the identity's key, kept as a record, read by People.
-2. A workspace you own, passed on by the operations there are.
-3. **Give them the place…** from that word, for someone not in the workspace yet, taking no one out.
-4. The waiting, and the leaving once nothing is held here alone.
-5. The dialog, the servers and the carrying, from the branch.
-6. The wiki, and 1002's answer replaced, as 1003's point 7 has it.
+## As built
 
-**To be mended first**, on `main` whichever way is chosen: a handover counts by the giver's identity key as it is *now*
-(`identityKeyNow`, who.ts), so a giver who moves or recovers their identity afterwards could undo it for a device that
-reads the workspace anew. Found by 1003's reviews, by reading; not yet shown by a test on `main`
-([1011](1011-three-weaknesses-in-the-policys-reading.md), 2).
+- **The word is a record, `goes-on`**, of the identity's own key, for one workspace: the later one counts, and *I go on as
+  myself* takes it back. Who answered it is said by the `continues` record 0686 has. Neither gives anything by itself.
+- **Your identity's key is asked for once**, for all of it: the words, the handovers, your roles on servers, and this
+  device's key let go of as it signs out. So it is done on the device that keeps the key. A key a server keeps is moved
+  to a device first (*Move…*, 0611).
+- **It is a list of what is left** (`retiring.json`, beside your identity's file), looked at every few seconds, more
+  seldom while only an admin is waited for, and after a restart. Settings › You says what it waits for, with **Stop…**: you
+  stay in the workspaces still waiting; what has passed stays passed.
+- **An admin's place is the owner's to give**, as 0686 has it. An admin sees that they asked, not the button.
+- **On the same device** a folder passes whole, history and all, unless the other identity has the workspace already:
+  then its own copy syncs, and yours stays where it is. **On another device**, the one that stays shows four words
+  (*This one: retire another into it*), and copies each workspace; both are kept open until then.
+- **What cannot pass is ticked, one by one** (0723): a workspace not open, on another device alone, or that you are no
+  longer in; a server not reached.
+- **Your other devices** are out of each workspace as your identity leaves it. They are not signed out from afar.
 
 ## Not decided
 
-- **Whether waiting for an admin is acceptable.** If a member's place must pass without anyone's yes, that takes an
-  operation of its own, and most of what 1003 ran into with it.
 - **Whether an admin's place should pass in two parts**: as a member at once, by themselves, with the owner asked for
-  the admin's role alone. Quicker for them, and a second way to explain. Proposed: no.
+  the admin's role alone. Quicker for them, and a second way to explain. As built: no.
 - **Whether the old identity should say of itself that it is retired**, as a note that decides nothing, so that someone
   who invites it by mistake is told who to invite instead.
+- **A handover undone by its giver's identity moving afterwards** ([1011](1011-three-weaknesses-in-the-policys-reading.md),
+  2) is so for a workspace passed on here too, for a device that reads it anew. A retired identity is not moved by
+  anyone but whoever has its recovery key; to be mended with 1011.

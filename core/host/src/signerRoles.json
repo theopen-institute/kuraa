@@ -6,7 +6,7 @@
       "kuraa-vouch", "kuraa-vouch-held", "kuraa-device", "kuraa-device-2",
       "kuraa-key-name", "kuraa-xwing",
       "kuraa-revoke-key",
-      "kuraa-handover",
+      "kuraa-handover", "kuraa-goes-on",
       "kuraa-account-gone",
       "kuraa-server-add/1"
     ],

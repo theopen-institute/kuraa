@@ -67,6 +67,7 @@ import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
 import SettingsYou from './SettingsYou.vue';
+import RetireDialog from './RetireDialog.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { keyLabel } from './keys.js';
@@ -246,6 +247,8 @@ const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.s
 /** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0772). */
 const people = shallowRef<PeopleHere | null>(null);
 const signingOut = ref(false);
+/** Retire this identity… (1010), open. */
+const retiring = ref(false);
 /** The release the host runs, quietly at the foot of the list: null from the repository; undefined not said (an older hub). */
 const release = ref<string | null | undefined>(undefined);
 onMounted(async () => {
@@ -419,9 +422,12 @@ function onEscape() {
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
+              <!-- Retired into another identity of yours (1010): beside signing out, as it ends in it. -->
+              <button v-if="section === 'you' && people && !shell.signedIn" type="button" data-testid="device-retire" @click="retiring = true">{{ S.retire.open }}</button>
             </div>
           </header>
           <SignOutDialog v-if="signingOut && people" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
+          <RetireDialog v-if="retiring && people" :api="api" :hub="hub" :people="people.people" @cancel="retiring = false; you?.retired()" />
           <SettingsYou
             v-show="section === 'you'"
             ref="you"

@@ -174,6 +174,13 @@ export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key
 export const handoverText = (workspace: string, genesis: string, to: string, n: number, signer: string) => signedText('kuraa-handover', workspace, genesis, to, n, signer);
 
 /**
+ * What an identity signs to say, in one workspace, that it goes on as another of the same person's (1010): the workspace,
+ * itself, the other, and its number, of which the higher counts. As itself: that it goes on as no other after all. It
+ * gives nothing: who may give the other its place there is asked to.
+ */
+export const goesOnText = (workspace: string, person: string, to: string, n: number) => signedText('kuraa-goes-on', workspace, person, to, n);
+
+/**
  * What a computer's signing key signs to say its box key (X25519, hex) is where to seal to it (0454), and a browser's
  * present key, its own (0583).
  */

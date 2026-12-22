@@ -97,6 +97,20 @@ export class Checkpointing {
   }
 
   /**
+   * Everything held placed by this device, the owner's, now (1010): one who hands the workspace on writes the checkpoint
+   * their handover is in, as no other may. Whether no handover waits any more: one does where a record placed before it is
+   * not here yet, or this device may write none now.
+   */
+  async placeAll(): Promise<boolean> {
+    for (;;) {
+      const read = await this.ctx.identity.settled();
+      if (!read.tail.length) return true;
+      if (await this.writeNow()) continue;
+      return (await this.ctx.identity.settled()).tail.every((r) => r.op?.t !== 'owner');
+    }
+  }
+
+  /**
    * The first checkpoint from the base's order (0903, step 3; carries/checkpoint-from-base.ts): what the base had settled,
    * placed in its order, so what was settled stays settled. On the owner's device, where no checkpoint is on record;
    * of the base's records, those held here, in as many checkpoints as it takes. `written`; `nothing`, surely, to write

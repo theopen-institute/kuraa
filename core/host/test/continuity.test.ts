@@ -3,8 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import type { MemberRecord } from '../src/peers/records.js';
-import { spacesToCarry } from '../src/peers/continuity.js';
+import { goesOnMessage, readRecord, sign, signRecord, type MemberRecord } from '../src/peers/records.js';
+import { saidKey, saidLater } from '../src/peers/recordIndex.js';
+import { goingOn, spacesToCarry } from '../src/peers/continuity.js';
 import { evaluate, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
@@ -35,10 +36,38 @@ describe('spaces of someone who goes on as a new identity (0702, H5)', () => {
     entries: async () => new Map(entries.map((e) => [e.id, e])),
     personOfKey: async (k: string) => personOf(k),
     records: async () => [continues],
+    identityKey: async (id: string) => id,
   });
 
   it('are proposed to their maker, Cy in Bo’s place; to no one else who may not change them', async () => {
     expect(await spacesToCarry(work(dee))).toEqual([{ id: SPACE, audience: [cy.id, dee.id].sort() }]);
     expect(await spacesToCarry(work(cy))).toEqual([]);
+  });
+});
+
+describe('an identity that says it goes on as another (1010)', () => {
+  const pub = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+  const [ada, next, thief] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+  const device = crypto.keyPair();
+  const [id, to, other] = [pub(ada), pub(next), 'ef'.repeat(32)];
+  const said = (as: string, n: number, by = ada) =>
+    signRecord({ kind: 'goes-on', workspace: WS, subject: id, person: as, personKey: pub(by), n, proof: sign(goesOnMessage(WS, id, as, n), by, 'identity') }, device);
+  const work = (records: MemberRecord[]) => ({
+    policy: async () => ({ policy: { role: (p: string) => (p === id ? 'member' : null) } as never, me: id }),
+    records: async () => records, identityKey: async () => pub(ada),
+  });
+
+  it('by the word it signed last with the key it has now; as itself, not after all', async () => {
+    expect(await goingOn(work([said(to, 2), said(other, 1)]))).toEqual(new Map([[id, to]]));
+    expect(await goingOn(work([said(to, 2), said(other, 3, thief)]))).toEqual(new Map([[id, to]]));
+    expect(await goingOn(work([said(to, 2), said(id, 3)]))).toEqual(new Map());
+  });
+
+  it('is read only as its key signed it, and one word of each identity’s is kept, the later', () => {
+    const [first, second] = [said(to, 1), said(other, 2)];
+    expect(readRecord(JSON.parse(JSON.stringify(first)))).toEqual(first);
+    const { sig: _, by: _b, v: _v, ...body } = first;
+    expect(readRecord(signRecord({ ...body, person: other }, device))).toBeNull();
+    expect([saidKey(first) === saidKey(second), saidKey(first) === saidKey(said(to, 1, thief)), saidLater(second, first)]).toEqual([true, false, true]);
   });
 });

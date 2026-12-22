@@ -81,6 +81,8 @@ export { FoundedAgainHere } from './hub-joins.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace } from './workspace.js';
 import { bringRepositoryIn, defaultRepositories } from './repositoryHome.js';
+import { HubRetire } from './hub-retire.js';
+import { TakenOver } from './takenOver.js';
 import { backupNamed, backupXwingHere, decodeLink, heardNewerData, identityUnderApp, kuraaHome, kuraaVersion, type OpaqueRunner, type PeerNode, type PeerOptions, personFile, personHere, PersonKeys, personOf, whileIdentityHeld } from './peers/index.js';
 import { startHost, type KeptHost } from './host-start.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
@@ -297,6 +299,26 @@ export class Hub implements HubServed, HubParts {
         return s?.kept?.includes(workspace) ? s.name : null;
       },
       foundYours: (list) => this.yourWorkspaces.foundAt(list),
+      retire: () => this.retire, takenOver: () => this.takenOver,
+    });
+    // This identity retired into another of theirs, and another into it (1010).
+    this.retire = new HubRetire({
+      personFile: this.personFile, keys: this.keys, people: () => o.people, hosts: this.hosts, remove: (id) => this.remove(id), reopen: (id) => this.places.reopen(id), entries: () => this.table.entries(), opened: () => this.opened(), sourceOf: (e) => this.nodes.sourceOf(e),
+      elsewhere: async () => (await this.yourWorkspaces.offered()) ?? [],
+      servers: async () => (await this.servers?.withRole()) ?? [],
+      reached: async (key) => !!(await this.servers?.people(key, { fresh: true }).then(() => true, () => false)),
+      passServer: async (s, to) => this.servers?.passOn(s.line.key, { id: to.vouched.id, name: to.vouched.name, events: to.vouched.events }),
+      knownKeys: (id) => this.person.personScope.knownKeys(id), closing: () => this.closing, log: (m) => this.log(m),
+    });
+    this.takenOver = new TakenOver({
+      personFile: this.personFile, said: async () => this.keys.successorSaid((await this.device.deviceName()).name),
+      into: () => {
+        const you = this.you;
+        return you?.host ? { fill: (from) => you.fillFrom(from), host: you.host.host } : null;
+      },
+      keepServer: async ({ line, role }) => this.servers?.keepGiven(line, role),
+      entries: () => this.table.entries(), heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(), repositoryBeside: (dir) => this.places.repositoryBeside(dir), addFolder: (dir, name) => this.places.addFolder(dir, false, name),
+      copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy), copyFromDevices: (...a) => this.joining.copyFromDevices(...a), closing: () => this.closing, log: (m) => this.log(m),
     });
     // Your servers and what is given to them (0442, 0697, 0698), once the budget is known.
     this.giving = new HubServers({
@@ -751,6 +773,11 @@ export class Hub implements HubServed, HubParts {
     this.log(`hub serving ${listed} workspace${listed === 1 ? '' : 's'} from ${this.root} on http://${this.address.address}:${this.address.port}`);
     const serving = startLine('the hub serving');
     if (serving) this.log(serving);
+    // A retirement gone on with (1010): this identity's, or what passed on from one retired into it.
+    if (this.owner && this.profile.managesPerson && !this.newerData) {
+      void this.opened().then(() => this.takenOver.start());
+      void this.opened().then(() => this.retire.start()).catch((e: Error) => this.log(`retiring your identity: ${e.message}`));
+    }
     // What it put away itself (0545), deleted once kept thirty days.
     void sweepKept(keptFolderOf(this.registry), { log: (m) => this.log(m) });
     return this.address;
@@ -1690,6 +1717,9 @@ export class Hub implements HubServed, HubParts {
 
   /** No longer naming your devices' X-Wing keys in acts (constructor). */
   private readonly stopNamingXwings: () => void;
+  /** Its person's identity retired into another of theirs, and others into it (1010). */
+  private readonly retire: HubRetire;
+  readonly takenOver: TakenOver;
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
@@ -1719,6 +1749,8 @@ export class Hub implements HubServed, HubParts {
     this.giving.givenLinks.stop();
     this.settingsKeys?.close();
     this.person.close();
+    this.retire.close();
+    this.takenOver.close();
     await this.meeting?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();

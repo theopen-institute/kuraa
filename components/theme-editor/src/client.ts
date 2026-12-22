@@ -1,4 +1,5 @@
-// The theme editor's page part (0212; 0417 §3): a theme made or changed, in Settings › You › Theme. The core keeps the
+// The theme editor's page part (0212; 0417 §3): a theme made or changed, in a window the
+// core opens from Settings › You › Theme (1008). The core keeps the
 // themes and shows the page in one; this only edits it, through the themes' context (ThemeEditorContext), a provider's
 // (`shell.theme-editor`). A person's feature (0417 §10): on for you in every workspace and with none open,
 // so its part runs wherever you are, and the core reads its editor from the running part.

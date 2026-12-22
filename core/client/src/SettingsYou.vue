@@ -24,7 +24,7 @@ import YourKeys from './YourKeys.vue';
 import StyleChooser from './StyleChooser.vue';
 import LanguageChooser from './LanguageChooser.vue';
 import ThemeChooser from './ThemeChooser.vue';
-import ThemeEditorMount from './ThemeEditorMount.vue';
+import ThemeEditorDialog from './ThemeEditorDialog.vue';
 import WorkspaceKeysSetting from './WorkspaceKeysSetting.vue';
 import YourWorkspacesSetting from './YourWorkspacesSetting.vue';
 import YourServersSetting from './YourServersSetting.vue';
@@ -40,7 +40,7 @@ defineProps<{
   hub?: HubApi;
   shell: Shell;
   settings: Settings;
-  /** Components' theme editors (0212): a theme made or changed, in the chooser's place. */
+  /** Components' theme editors (0212): a theme made or changed, in a window of its own (1008). */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
   /** Your settings set differently on this device (0241), where they are kept in step (0205); else none. */
   here?: DeviceOverrides | null;
@@ -50,18 +50,10 @@ defineProps<{
   at?: YouPlace | null;
 }>();
 
-/** A theme being made or changed (0212), by a component's editor, in place of the rest of You; the chooser drawn anew after. */
+/** A theme being made or changed (0212), by a component's editor, in a window of its own over Settings (1008). */
 const editing = shallowRef<{ editor: { id: string; panel: ThemeEditorPanel }; start: EditStart } | null>(null);
-const chooserKey = ref(0);
 function editTheme(editor: { id: string; panel: ThemeEditorPanel }, start: EditStart) {
   editing.value = { editor, start };
-}
-/** Changes the theme editor cannot keep, and why (0557): Settings' Done says so, and offers to leave without them. */
-const themeUnsaved = ref<string | null>(null);
-function themeDone() {
-  editing.value = null;
-  themeUnsaved.value = null;
-  chooserKey.value++;
 }
 
 /** Your settings changed: those given (the host and access code, or your name, email and colour), the rest as they are. */
@@ -81,23 +73,13 @@ const deviceName = ref<string | null>(null);
 const connection = useTemplateRef<InstanceType<typeof SettingsForm>>('connection');
 /** The host and access code changed here, to use as the window closes (SettingsForm.pending). */
 const pending = () => connection.value?.pending() ?? null;
-defineExpose({ pending, themeUnsaved });
+defineExpose({ pending });
 </script>
 
 <template>
   <div data-testid="settings-you">
-    <!-- A theme made or changed (0212): the rest of You hidden meanwhile, not gone, so nothing typed there is lost. -->
-    <template v-if="editing">
-      <div class="subpanel-head">
-        <button type="button" class="subpanel-back" data-testid="subpanel-back" @click="themeDone">{{ S.person.back(S.sections.you) }}</button>
-        <h4 data-testid="subpanel-title">{{ editing.editor.panel.label }}</h4>
-      </div>
-      <!-- Not in a card of the core's: the editor draws its parts as cards of their own (0560, feature-ui's pref-card). -->
-      <section class="settings-theme-editor">
-        <ThemeEditorMount :editor="editing.editor" :start="editing.start" @done="themeDone" @unsaved="(why) => (themeUnsaved = why)" />
-      </section>
-    </template>
-    <div v-show="!editing" class="settings-you-rest">
+    <!-- A theme made or changed (0212), in a window of its own over Settings (1008). -->
+    <ThemeEditorDialog v-if="editing" :editor="editing.editor" :start="editing.start" @done="editing = null" />
     <section v-show="!sub" class="settings-part">
       <SettingsForm :initial="settings" :shell="shell" part="profile" autosave :here="here ?? null" @change="(s) => emit('saveSettings', s)" />
       <!-- This device's name (0332), where this device runs the host: what your devices and workspaces call it. -->
@@ -110,7 +92,7 @@ defineExpose({ pending, themeUnsaved });
     <!-- The app's colours and fonts, and light or dark, chosen here for this person alone (0196, step 4; 0302). A document's
          fonts are its theme's: changed in the theme editor, not here (0302). -->
     <section v-show="!sub" class="settings-part">
-      <ThemeChooser :key="chooserKey" :api="api" :editors="themeEditors" @edit="editTheme" />
+      <ThemeChooser :api="api" :editors="themeEditors" @edit="editTheme" />
       <!-- A style the host's owner added (0212, step 4), where it offers one: CSS, full access. -->
       <StyleChooser :api="api" />
     </section>
@@ -142,6 +124,5 @@ defineExpose({ pending, themeUnsaved });
         <SettingsForm ref="connection" :initial="settings" :shell="shell" part="connection" deferred />
       </fieldset>
     </section>
-    </div>
   </div>
 </template>

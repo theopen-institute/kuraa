@@ -110,6 +110,8 @@ test('an R Markdown document’s header form and Source view are Pandoc’s, wit
     // Its form is drawn by format-pandoc's page service (0426 step 6), its own fields offered after Pandoc's.
     await openHeader(page, 'analysis.Rmd');
     const dialog = page.getByTestId('header');
+    // In Pandoc's words (1008): the type's, the form the core's.
+    await expect(dialog).toContainText('what Pandoc reads from the top of the file');
     await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Analysis');
     await dialog.getByTestId('header-add').click();
     await dialog.getByLabel('Search fields', { exact: true }).fill('allow');

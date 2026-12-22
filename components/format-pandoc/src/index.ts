@@ -13,7 +13,7 @@ export { DOC_SCHEME, documentIdOf, documentLinkOf, pandocMarks, pandocNodes, saf
 export { parseFragment, type MdNode, type ParseContext, type ParseHooks } from './parse.js';
 export { pandocTitle } from './title.js';
 export { pandocReferences } from './references.js';
-export { headerBody, headerFieldsWith, pandocHeader, pandocHeaderBlock, pandocHeaderFields, pandocHeaderOf, withHeaderBody, withHeaderFields } from './header.js';
+export { headerBody, headerFieldsWith, pandocHeader, pandocHeaderBlock, pandocHeaderFields, pandocHeaderOf, pandocHeaderWords, withHeaderBody, withHeaderFields } from './header.js';
 export { fenceLanguage, pandocLinks, pandocSemantics } from './semantics.js';
 export { markdownProse, markdownWords } from './prose.js';
 export { conflictBlock, countConflicts, createMerge, isConflictAttrs, isOriginalAttrs, isVersionAttrs } from './merge.js';

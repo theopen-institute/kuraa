@@ -146,7 +146,7 @@ const yours = makeYourSettings({ settings, changed: (some) => you.change(some) }
 const { editorsOff, editingIn, formatBar, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -755,13 +755,13 @@ watch(() => settingsOpen.value || editingSettings.value, (open, was) => {
 
 
 /**
- * The open document's header, for Document settings to edit: its format's page half draws the form (0428 §1, whether or
- * not its editing is on), the editor gives it the header, through its view (docHeader.ts), where its header is a block.
+ * The open document's header, for Document settings to edit, whether or not its format's editing is on: the form is the
+ * core's, of the type's fields and in its words (1008); the editor gives it the header, through its view (docHeader.ts),
+ * where its header is a block.
  */
 const header = computed(() => {
   const t = type.value;
-  const form = t ? formatsService.format(t.id)?.headerForm : undefined;
-  return t && form && t.header?.block && activeView.value ? { type: t, form, service: formatContext.service, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
+  return t?.header?.block && activeView.value ? { type: t, version: docVersion.value, hidden: fh.ownHeaderFields() } : null;
 });
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));

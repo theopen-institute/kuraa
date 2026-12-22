@@ -663,6 +663,32 @@ interface DocumentHeader extends DocumentHeaderFields {
      * Fields every document has: always shown, first if missing, and never left empty or removed ('title').
      */
     required?: string[];
+    /**
+     * What Document settings says of the header, in the format's own words. The form is the core's for every format: a
+     * format gives its fields and these, never a form of its own (1008). Without one, what is said of any file's fields.
+     * @since kuraa.format 4.14
+     */
+    words?: HeaderWords;
+}
+/** What Document settings' form says of a format's header (`DocumentHeader.words`), each one left out as for any file's fields. @since kuraa.format 4.14 */
+interface HeaderWords {
+    /** The form's heading: 'Header'. */
+    title?: string;
+    /** After the file's name, under the heading: what the fields are ('what Pandoc reads from the top of the file'). */
+    about?: string;
+    /** Where there are none yet, and what they would hold. */
+    empty?: string;
+    emptyAbout?: string;
+    /** Of a field named by the person, not one of `fields`. */
+    customAbout?: string;
+    /** The YAML box, to a screen reader. */
+    yamlLabel?: string;
+    /** Asked where what was changed cannot be written. */
+    discardAsk?: string;
+    /** Said where someone else changed them while the form was open. */
+    changedMeanwhile?: string;
+    /** Asked before writing them whole over someone else's change. */
+    overwriteAsk?: string;
 }
 /**
  * The block that holds a header in a document (`DocumentHeader.block`): what tells it, and its fields read and written
@@ -757,7 +783,7 @@ declare function versionParts(version: PointVersion): {
 
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.13";
+    readonly 'kuraa.format': "4.14";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -1049,7 +1075,7 @@ interface OpenDocumentHeader {
     write(text: string | null): void;
 }
 /**
- * What the page gives a format's page half's members as they are used (`headerForm`'s context, `source`'s), as it gives
+ * What the page gives a format's page half's members as they are used (`source`'s context), as it gives
  * an editor module its `EditorContext`. @since 4.0 (0426 step 6, no release carrying 4.0)
  */
 interface FormatPageContext {
@@ -1089,7 +1115,7 @@ interface ServiceOffer<T extends object = object> {
     readonly point: ServiceToken<T>;
     readonly service: T;
 }
-/** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
+/** What the header form is given (feature-ui's `mountHeaderForm`): the page's context, and the open document's header. */
 interface HeaderFormContext extends FormatPageContext {
     /** The document's path in the workspace. */
     path: string;
@@ -1104,7 +1130,7 @@ interface HeaderFormContext extends FormatPageContext {
     hidden: string[];
     ui: EditorUi;
 }
-/** A header form, as drawn (`Format.headerForm`). */
+/** The header form, as drawn (feature-ui's `mountHeaderForm`). */
 interface HeaderForm {
     /** Write what was changed, as the window closes: true to let it close, false to keep it open on what needs fixing. */
     commit(): Promise<boolean>;
@@ -1354,11 +1380,9 @@ declare const FORMAT_API_MINOR: number;
  */
 interface FormatPage {
     /**
-     * The form Document settings shows for the open document's header (0064), drawn into `element`, against the open
-     * document's header (`ctx.header()`), not a ProseMirror view, so it works for a document shown by any engine's
-     * surface. What it returns writes what was changed as the window closes (`commit`: false keeps the window open),
-     * steps out of what Escape leaves (`escape`: true where it did), and takes the form down. Without it, Document
-     * settings draws the fields the type's header offers (`header.fields`).
+     * @deprecated Since kuraa.format 4.14 (1008): not drawn. Document settings' form is the core's for every format, of
+     * the fields the type's header offers (`header.fields`) in its words (`header.words`). Taken, and left unused, until
+     * the next major.
      */
     headerForm?(element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
     /**
@@ -1379,8 +1403,8 @@ interface FormatPage {
      */
     source?(ctx: FormatPageContext): unknown;
     /**
-     * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
-     * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
+     * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which gives R
+     * Markdown its Source view's look), each by a name under its component's id that its manifest
      * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
      * it in its manifest's `uses`. Given as offers since 4.1 (0468), `[offer(PANDOC_PAGE, page)]`; a map of names is taken
      * until format-kit's next planned major (0434 §2). @since 4.0 (no release carrying 4.0)
@@ -1417,4 +1441,4 @@ declare function defineFormat<F extends Format>(format: F): F;
 declare function isFormat(v: unknown): v is Format;
 
 export { BLOCK_API_MINOR, BLOCK_API_VERSION, BLOCK_LANGUAGE, DOC_SCHEME, FORMAT_API_MINOR, FORMAT_API_VERSION, ICON_FIELD, IMAGE_DETAILS, IMAGE_MIME, MAX_IMAGE_BYTES, ORIGINAL, POINTS, SERVED, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, bibliographyPaths, blockLanguage, charWidth, countWords, defineBlockRenderer, defineFormat, diff3, displayWidth, documentIcon, documentIdOf, documentLinkOf, drawingText, formerFieldName, hunksBy, iconValue, interchangeOf, isBlockRenderer, isFormat, matches, matchesBy, mergeWords, relativeTarget, serviceToken, sniffImage, sourceMapOf, untitledName, versionParts, wordTokens, workspacePath };
-export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };
+export type { Acknowledgment, AcknowledgmentGroup, BlockDrawing, BlockEditOptions, BlockEditing, BlockRenderOptions, BlockRenderer, CleanedImage, CleanedType, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentIcon, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, EditorUi, FileIcon, FileMenuItem, FilePlaces, FileSelection, Format, FormatMenuItem, FormatPage, FormatPageContext, FormatType, FormatView, FormatViewContext, HeaderField, HeaderForm, HeaderFormContext, HeaderWords, HighlightLanguage, HighlightStream, ImageDetail, ImageToAdd, ImageType, MergeResult, MergeSide, NodeAttributes, OpenDocumentHeader, PageLayer, ParsedDocument, PassageMark, PointVersion, Reference, ServiceOffer, ServiceToken, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap, Spelling, WorkspaceFiles };

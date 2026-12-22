@@ -471,6 +471,33 @@ export interface DocumentHeader extends DocumentHeaderFields {
    * Fields every document has: always shown, first if missing, and never left empty or removed ('title').
    */
   required?: string[];
+  /**
+   * What Document settings says of the header, in the format's own words. The form is the core's for every format: a
+   * format gives its fields and these, never a form of its own (1008). Without one, what is said of any file's fields.
+   * @since kuraa.format 4.14
+   */
+  words?: HeaderWords;
+}
+
+/** What Document settings' form says of a format's header (`DocumentHeader.words`), each one left out as for any file's fields. @since kuraa.format 4.14 */
+export interface HeaderWords {
+  /** The form's heading: 'Header'. */
+  title?: string;
+  /** After the file's name, under the heading: what the fields are ('what Pandoc reads from the top of the file'). */
+  about?: string;
+  /** Where there are none yet, and what they would hold. */
+  empty?: string;
+  emptyAbout?: string;
+  /** Of a field named by the person, not one of `fields`. */
+  customAbout?: string;
+  /** The YAML box, to a screen reader. */
+  yamlLabel?: string;
+  /** Asked where what was changed cannot be written. */
+  discardAsk?: string;
+  /** Said where someone else changed them while the form was open. */
+  changedMeanwhile?: string;
+  /** Asked before writing them whole over someone else's change. */
+  overwriteAsk?: string;
 }
 
 /**

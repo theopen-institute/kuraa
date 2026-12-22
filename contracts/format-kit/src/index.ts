@@ -4,7 +4,7 @@
 //
 //   @kuraa-writer/format-kit              the type and what it is made of (the kernel's, given here by name), a format
 //                                         as a component gives it (`defineFormat`), the page half's neutral members
-//                                         (its header's form, languages, its source's look, `styles`, a shown type's
+//                                         (its languages, its source's look, `styles`, a shown type's
 //                                         view), the block renderer (`kuraa.block`), the points, and the kernel's
 //                                         functions a format needs
 //   @kuraa-writer/prosemirror-kit         ProseMirror's editor module (`FormatEditor`, `EditorContext`, its views'
@@ -167,7 +167,7 @@ export interface OpenDocumentHeader {
 }
 
 /**
- * What the page gives a format's page half's members as they are used (`headerForm`'s context, `source`'s), as it gives
+ * What the page gives a format's page half's members as they are used (`source`'s context), as it gives
  * an editor module its `EditorContext`. @since 4.0 (0426 step 6, no release carrying 4.0)
  */
 export interface FormatPageContext {
@@ -215,7 +215,7 @@ export interface ServiceOffer<T extends object = object> {
   readonly service: T;
 }
 
-/** What a header form is given (`Format.headerForm`): the page's context, and the open document's header. */
+/** What the header form is given (feature-ui's `mountHeaderForm`): the page's context, and the open document's header. */
 export interface HeaderFormContext extends FormatPageContext {
   /** The document's path in the workspace. */
   path: string;
@@ -231,7 +231,7 @@ export interface HeaderFormContext extends FormatPageContext {
   ui: EditorUi;
 }
 
-/** A header form, as drawn (`Format.headerForm`). */
+/** The header form, as drawn (feature-ui's `mountHeaderForm`). */
 export interface HeaderForm {
   /** Write what was changed, as the window closes: true to let it close, false to keep it open on what needs fixing. */
   commit(): Promise<boolean>;
@@ -440,7 +440,7 @@ export interface PassageMark {
 // ── A format as one component (0196, step 7; 0428 §1) ────────────────────────────────────────────────────────────────
 //
 // A format from a package is its type and, in its host half, the host's service for a shown type (`/host`); in its page
-// half, what any surface showing its files may use (its header's form, languages, its source's look, `styles`) and, for
+// half, what any surface showing its files may use (languages, its source's look, `styles`) and, for
 // a document type, ProseMirror's editor module (@kuraa-writer/prosemirror-kit, 0434), for a shown type its view. Each is made with
 // defineFormat: the same type on both sides, as a type's version is part of the room's key. Its id is its publisher's
 // (`acme.asciidoc`), as any component's (0196, step 2).
@@ -467,11 +467,9 @@ export const FORMAT_API_MINOR = versionParts(POINTS['kuraa.format']).minor;
  */
 export interface FormatPage {
   /**
-   * The form Document settings shows for the open document's header (0064), drawn into `element`, against the open
-   * document's header (`ctx.header()`), not a ProseMirror view, so it works for a document shown by any engine's
-   * surface. What it returns writes what was changed as the window closes (`commit`: false keeps the window open),
-   * steps out of what Escape leaves (`escape`: true where it did), and takes the form down. Without it, Document
-   * settings draws the fields the type's header offers (`header.fields`).
+   * @deprecated Since kuraa.format 4.14 (1008): not drawn. Document settings' form is the core's for every format, of
+   * the fields the type's header offers (`header.fields`) in its words (`header.words`). Taken, and left unused, until
+   * the next major.
    */
   headerForm?(element: HTMLElement, ctx: HeaderFormContext): HeaderForm;
   /**
@@ -492,8 +490,8 @@ export interface FormatPage {
    */
   source?(ctx: FormatPageContext): unknown;
   /**
-   * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which draws R
-   * Markdown's header form and gives its Source view's look), each by a name under its component's id that its manifest
+   * Services it offers other formats' page halves (0426 step 6: format-pandoc's `format-pandoc.page`, which gives R
+   * Markdown its Source view's look), each by a name under its component's id that its manifest
    * provides, its type published from its contract. Another format has one with its context's `service(name)`, naming
    * it in its manifest's `uses`. Given as offers since 4.1 (0468), `[offer(PANDOC_PAGE, page)]`; a map of names is taken
    * until format-kit's next planned major (0434 §2). @since 4.0 (no release carrying 4.0)
@@ -541,7 +539,7 @@ export function isFormat(v: unknown): v is Format {
  */
 export type {
   DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, FileIcon, FormatType,
-  HeaderField, MergeResult, MergeSide, NodeAttributes, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap,
+  HeaderField, HeaderWords, MergeResult, MergeSide, NodeAttributes, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownProperties, ShownText, ShownType, SourceMap,
 } from '@kuraa-writer/kernel';
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 

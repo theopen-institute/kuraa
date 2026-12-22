@@ -79,13 +79,13 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     const got = entriesText(taken(t).entries);
     expect(readEntries(got)[`box:${hex(browser)}`]).toBeDefined();
     expect(readEntries(got)['settings-key-anew']).toBeDefined();
-    expect(readWorkspaces(got)).toEqual({ [WS]: { sealed: 'v2.sealed.by.browser', holders: [{ key: hex(serverDevice), sealed: 'v2.device.name.x', at: 3000 }] } });
+    expect(readWorkspaces(got)).toEqual({ [WS]: { sealed: 'v2.sealed.by.browser', at: 3000, holders: [{ key: hex(serverDevice), sealed: 'v2.device.name.x', at: 3000 }] } });
     // But none taken out by it: neither a workspace (you out of it) nor a holder.
     const signedHere = entriesText(signChanged('', changeWorkspaces('', { workspaces: { [WS]: 'v2.sealed.by.laptop' }, holders: [{ id: WS, key: hex(laptop), sealed: 'v2.laptop.name.x' }] }, 2000), laptop));
     let out = write(signedHere, `workspace:${WS}`, { value: null, at: 4000 });
     out = write(out, `holder:${WS}/${hex(laptop)}`, { value: null, at: 4000 });
     expect(readWorkspaces(entriesText(taken(out).entries))[WS]).toBeUndefined();
-    expect(readWorkspaces(entriesText(taken(out, taken(signedHere).kept).entries))).toEqual({ [WS]: { sealed: 'v2.sealed.by.laptop', holders: [{ key: hex(laptop), sealed: 'v2.laptop.name.x', at: 2000 }] } });
+    expect(readWorkspaces(entriesText(taken(out, taken(signedHere).kept).entries))).toEqual({ [WS]: { sealed: 'v2.sealed.by.laptop', at: 2000, holders: [{ key: hex(laptop), sealed: 'v2.laptop.name.x', at: 2000 }] } });
   });
 
   it('no longer lets a server device hide a credential, or a setting, by writing over it later or taking it out', () => {

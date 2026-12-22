@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { changeWorkspaces, mergeYouFile, readWorkspaces } from '../src/you.js';
-import { copySource, deletedHeld, deleting, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
+import { seal, readSealKey } from '../src/sealing.js';
+import { changeWorkspaces, mergeYouFile, readWorkspaces, withLater, holderSetting, workspaceSetting } from '../src/you.js';
+import { copySource, deletedHeld, deleting, deletionsBefore, entryOf, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
@@ -135,6 +136,51 @@ describe('the entries (0376)', () => {
     expect(deletedHeld(key, stored, [ID, 'e5'.repeat(16)])).toEqual([ID]);
     // Only for your keys: another identity's reads nothing deleted.
     expect(deletedHeld(other, stored, [ID])).toEqual([]);
+  });
+
+  it('stays deleted where a computer that was off writes its entry later (1000 B10): offered by none, put away there too', () => {
+    const phone = held({ key: PHONE, device: 'Phone' });
+    const two = mergeYouFile('', apply('', noting(key, readWorkspaces(''), [held()]), 1000), apply('', noting(key, readWorkspaces(''), [phone]), 1001)).text;
+    const gone = changeWorkspaces(two, deleting(key, ID, 2000), 2000);
+    // The phone, off meanwhile: renamed there, its entry and itself written later than the deletion, which it has not heard of.
+    const renamed = apply(two, noting(key, readWorkspaces(two), [{ ...phone, name: 'My thesis' }], { now: 2000 + HOLDER_REFRESH_MS }), 2000 + HOLDER_REFRESH_MS);
+    for (const merged of [mergeYouFile(two, gone, renamed).text, mergeYouFile(two, renamed, gone).text]) {
+      const stored = readWorkspaces(merged);
+      expect(offered(key, stored, new Set(), new Map([[ID, ['github.com/ada/thesis']]]))).toEqual([]);
+      expect(entryOf(key, stored, ID)).toBeNull();
+      expect(copySource(key, stored, ID)).toBeNull();
+      expect(deletedHeld(key, stored, [ID])).toEqual([ID]);
+      // Written of no more, by any.
+      expect(noting(key, stored, [{ ...phone, name: 'My thesis' }], { now: 3000 + 2 * HOLDER_REFRESH_MS })).toBeNull();
+    }
+    // Deleted on both at once: deleted, the same on each.
+    const both = [mergeYouFile(two, gone, changeWorkspaces(two, deleting(key, ID, 2001), 2001)).text, mergeYouFile(two, changeWorkspaces(two, deleting(key, ID, 2001), 2001), gone).text];
+    expect(deletedHeld(key, readWorkspaces(both[0]!), [ID])).toEqual([ID]);
+  });
+
+  it('say a deletion again with a new settings key (1000 B10), once, dated just after it', () => {
+    const gone = changeWorkspaces(apply('', noting(key, readWorkspaces(''), [held()]), 1000), deleting(key, ID, 2000), 2000);
+    const change = noting([other, key], readWorkspaces(gone), [], { now: 9000 })!;
+    expect(change).toMatchObject({ workspaces: {}, holders: [] });
+    const again = apply(gone, change, 9000);
+    expect(deletedHeld(other, readWorkspaces(again), [ID])).toEqual([ID]);
+    expect((JSON.parse(again) as Record<string, { at: number }>)[`deleted:${ID}`]!.at).toBe(2001);
+    expect(noting([other, key], readWorkspaces(again), [], { now: 9001 })).toBeNull();
+  });
+
+  it('read a deletion as before 0.37, in its entry, until it is said apart, dated as it was (1000 B10)', () => {
+    const before = changeWorkspaces(apply('', noting(key, readWorkspaces(''), [held()]), 1000), { workspaces: { [ID]: seal(key, { deleted: 2000 }, workspaceSetting(ID)) } }, 2000);
+    expect(deletedHeld(key, readWorkspaces(before), [ID])).toEqual([ID]);
+    expect(noting(key, readWorkspaces(before), [held()], { now: 3000 })).toBeNull();
+    const said = deletionsBefore(key, readWorkspaces(before));
+    expect(Object.entries(said).map(([k, x]) => [k, x.at])).toEqual([[`deleted:${ID}`, 2000]]);
+    const apart = withLater(before, said);
+    expect(deletionsBefore(key, readWorkspaces(apart))).toEqual({});
+    // Its entry written later by a computer that was off: deleted still.
+    const late = changeWorkspaces(apart, { workspaces: { [ID]: noting(key, {}, [held()])!.workspaces![ID]! } }, 5000);
+    expect(deletedHeld(key, readWorkspaces(late), [ID])).toEqual([ID]);
+    // Another identity's keys: nothing to say.
+    expect(deletionsBefore(other, readWorkspaces(before))).toEqual({});
   });
 });
 
@@ -444,6 +490,20 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     await until(() => existsSync(join(desktop.home, 'Deleted workspaces')) && readdirSync(join(desktop.home, 'Deleted workspaces')).length === 1, 10_000, 'the desktop’s copy kept');
     expect((await desktop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
     expect((await laptop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
+
+    // The desktop's entry of it, as it would have written it had it been off meanwhile (1000 B10): offered on neither.
+    const file = (laptop.h.hub as unknown as { keys: { file: string } }).keys.file;
+    const id = offered[0]!.id;
+    const sealKey = (await readSealKey(file))!;
+    const late = { workspace: { id, secret: 'c3'.repeat(32), forkedFrom: null, genesis: null, branch: 'main', records: [] }, name: 'Grant, renamed' };
+    await laptop.you.changeWorkspaces({ workspaces: { [id]: seal(sealKey, late, workspaceSetting(id)) }, holders: [{ id, key: PHONE, sealed: seal(sealKey, { name: 'Desktop' }, holderSetting(id, PHONE)) }] });
+    expect((await laptop.you.workspaces())![id]!.sealed).toBeTruthy();
+    expect((await laptop.call<{ workspaces: unknown[] }>('/hub/api/yours')).body.workspaces).toEqual([]);
+
+    // One deleted by a Kuraa before 0.37, its entry saying so: said apart by the laptop, which has the settings key.
+    const old = 'e7'.repeat(16);
+    await laptop.you.changeWorkspaces({ workspaces: { [old]: seal(sealKey, { deleted: 1000 }, workspaceSetting(old)) } });
+    await until(async () => !!(await laptop.you.workspaces())?.[old]?.deleted, 20_000, 'the laptop to say the old deletion apart');
   });
 
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {

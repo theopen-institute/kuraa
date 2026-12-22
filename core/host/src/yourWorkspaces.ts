@@ -7,6 +7,7 @@
 // - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and every
 //   few minutes (a new secret, a new name, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
+// - Deleted (0545): said apart from the entry, which no later writer of it undoes (1000 B10).
 // - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
 //   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
 //   in, nor find their devices. The key made anew: what opens only with a key before it is sealed again with it by each
@@ -23,7 +24,7 @@
 import type { DeviceSource } from './hub-types.js';
 import { isHexKey, type Person, type PersonKeys } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
-import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
+import { deletedSetting, holderSetting, workspaceSetting, type Kept, type StoredBackup, type StoredWorkspace, type WorkspacesChange } from './you.js';
 
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
 type Keys = Buffer | readonly Buffer[];
@@ -127,11 +128,6 @@ export interface WorkspaceStore {
   readonly readOnly?: boolean;
 }
 
-export interface WorkspacesChange {
-  workspaces?: Record<string, string | null>;
-  holders?: { id: string; key: string; sealed: string | null }[];
-}
-
 /** How often a holder says again that it holds a workspace, while it is on (0464). */
 export const HOLDER_REFRESH_MS = 24 * 60 * 60 * 1000;
 /** How long since a holder was last heard from before it is passed over, where another holder has been heard from since (0464). */
@@ -163,27 +159,55 @@ function openedBy(keys: Keys, id: string, s: StoredWorkspace | undefined): { ent
   const o = unsealAny(ring(keys), s.sealed, workspaceSetting(id));
   return o && isYourWorkspace(o.value) && o.value.workspace.id === id ? { entry: o.value, now: o.by === 0 } : null;
 }
-const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => openedBy(keys, id, s)?.entry ?? null;
+/** The entry of a workspace of yours, opened; null too where it was deleted, whatever its entry says (1000 B10). */
+const opened = (keys: Keys, id: string, s: StoredWorkspace | undefined): YourWorkspace | null => (isDeleted(keys, id, s) ? null : (openedBy(keys, id, s)?.entry ?? null));
 
 /**
- * A workspace deleted (0545: Delete this workspace…, by you alone in it): its entry sealed as `{ deleted }` (when, ms),
- * in place of what a copy is made by. Offered nowhere (it opens as no entry), and each computer of yours that holds it
- * puts its copy away as it reads this (deletedHeld).
+ * A workspace deleted (0545: Delete this workspace…, by you alone in it), as said under a key of its own (`deleted:<id>`,
+ * 1000 B10) and sealed as its entry is, so that no server device says it: when (ms). It is offered nowhere, whatever
+ * its entry says (a computer that was off may write that later), no computer writes its entry again, and each of yours
+ * that holds it puts its copy away as it reads this (deletedHeld). Two computers deleting it at once say the same.
  */
 interface Deleted {
   deleted: number;
 }
 
-/** Whether a workspace's entry says it was deleted. */
-function isDeleted(keys: Keys, id: string, s: StoredWorkspace | undefined): boolean {
-  if (!s?.sealed) return false;
-  const v = unsealAny(ring(keys), s.sealed, workspaceSetting(id))?.value as Partial<Deleted> | null | undefined;
-  return !!v && typeof v === 'object' && typeof v.deleted === 'number';
+/** What is said of a workspace's deletion, and whether it opened by the key sealed with now; null where nothing is, or it does not open. */
+function deletionSaid(keys: Keys, id: string, s: StoredWorkspace | undefined): { says: Partial<Deleted>; now: boolean } | null {
+  const o = s?.deleted ? unsealAny(ring(keys), s.deleted, deletedSetting(id)) : null;
+  return o && typeof o.value === 'object' ? { says: o.value as Partial<Deleted>, now: o.by === 0 } : null;
 }
 
-/** What to change in the store for it to say a workspace was deleted (0545), at `now`: sealed with the first of `keys`. */
+// TRANSITION(1000, until 0.39): a deletion said in the entry itself, as before 0.37, until a computer of yours has said it apart (carries/deletions-apart.ts)
+/** When a workspace was deleted, where its entry is a deletion of the old form (`{ deleted }` in its place); null where it is not. */
+function deletedBefore(keys: Keys, id: string, s: StoredWorkspace): number | null {
+  const v = s.sealed ? (unsealAny(ring(keys), s.sealed, workspaceSetting(id))?.value as Partial<Deleted> | null | undefined) : null;
+  return v && typeof v === 'object' && typeof v.deleted === 'number' ? v.deleted : null;
+}
+
+/** The deletions of the old form with nothing said apart yet, said so (`deleted:<id>`): sealed with the first of `keys`, dated as they were. */
+export function deletionsBefore(keys: Keys, stored: Record<string, StoredWorkspace>): Record<string, Pick<Kept, 'value' | 'at'>> {
+  const out: Record<string, Pick<Kept, 'value' | 'at'>> = {};
+  for (const [id, s] of Object.entries(stored)) {
+    const deleted = s.deleted ? null : deletedBefore(keys, id, s);
+    if (deleted !== null) out[deletedSetting(id)] = { value: seal(ring(keys)[0]!, { deleted } satisfies Deleted, deletedSetting(id)), at: s.at };
+  }
+  return out;
+}
+
+/** Whether your store says a workspace was deleted. */
+function isDeleted(keys: Keys, id: string, s: StoredWorkspace | undefined): boolean {
+  if (!s) return false;
+  const d = deletionSaid(keys, id, s);
+  return d ? typeof d.says.deleted === 'number' : deletedBefore(keys, id, s) !== null;
+}
+
+/**
+ * What to change in the store for it to say a workspace was deleted (0545), at `now`: sealed with the first of `keys`;
+ * and its entry marked out, what a copy is made by kept no longer.
+ */
 export function deleting(keys: Keys, id: string, now: number): WorkspacesChange {
-  return { workspaces: { [id]: seal(ring(keys)[0]!, { deleted: now } satisfies Deleted, workspaceSetting(id)) } };
+  return { deleted: { [id]: { sealed: seal(ring(keys)[0]!, { deleted: now } satisfies Deleted, deletedSetting(id)) } }, workspaces: { [id]: null } };
 }
 
 /** Of the workspaces this computer holds (by workspace id), those your store says were deleted. */
@@ -244,6 +268,13 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
   const at = o.now ?? Date.now();
   const workspaces: Record<string, string | null> = {};
   const holders: NonNullable<WorkspacesChange['holders']> = [];
+  // Deletions sealed with a key before the one now, said again with it: no computer holds those workspaces to do so as
+  // it does the entries (0454), and a computer with the key now alone could not read them.
+  const deleted: NonNullable<WorkspacesChange['deleted']> = {};
+  for (const [id, s] of Object.entries(stored)) {
+    const d = deletionSaid(keys, id, s);
+    if (d && !d.now) deleted[id] = { sealed: seal(ring(keys)[0]!, d.says, deletedSetting(id)), again: true };
+  }
   if (o.cut?.size) {
     // This computer's own holders never by `cut`, but by whether it is in each workspace it holds (below): a workspace
     // here you are out of may count this computer's key cut, and the two took it off and put it back by turns, a write
@@ -294,7 +325,8 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
       holders.push({ id, key: h.key, sealed: seal(key, { name: h.device, ...(h.signer ? { signer: h.signer } : {}) } satisfies HolderSays, holderSetting(id, h.key)) });
     }
   }
-  return Object.keys(workspaces).length || holders.length ? { workspaces, holders } : null;
+  const again = Object.keys(deleted).length > 0;
+  return Object.keys(workspaces).length || holders.length || again ? { workspaces, holders, ...(again ? { deleted } : {}) } : null;
 }
 
 /**
@@ -338,7 +370,7 @@ export function offered(key: Keys, stored: Record<string, StoredWorkspace>, held
   return out.sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
 }
 
-/** A workspace's entry in your store, where it opens and is not marked out. */
+/** A workspace's entry in your store, where it opens, is not marked out and was not deleted. */
 export function entryOf(key: Keys, stored: Record<string, StoredWorkspace>, id: string): YourWorkspace | null {
   return opened(key, id, stored[id]);
 }
@@ -464,7 +496,7 @@ export class YourWorkspaces {
   }
 
   /**
-   * A workspace deleted (0545): its entry said so in your store, for your other computers to put their copies away and
+   * A workspace deleted (0545): said so in your store, for your other computers to put their copies away and
    * offer it no more. Thrown where your store is not kept here, as then they would never hear of it.
    */
   async deleted(id: string, now = Date.now()): Promise<void> {
@@ -493,6 +525,13 @@ export class YourWorkspaces {
     const backups = new Map<string, string[]>();
     for (const b of await this.backups(store)) backups.set(b.workspace, [...(backups.get(b.workspace) ?? []), shownBackup(b.url)]);
     return offered(key, stored, await this.o.heldIds(), backups, await this.known());
+  }
+
+  /** Those your store says were deleted (0545), by id: offered from nowhere else either (hub-yours.ts, foundOffered). */
+  async deletedIds(): Promise<Set<string>> {
+    const key = await this.key();
+    const stored = (await this.o.store()?.workspaces()) ?? {};
+    return new Set(key ? deletedHeld(key, stored, Object.keys(stored)) : []);
   }
 
   /**

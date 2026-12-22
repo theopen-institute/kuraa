@@ -643,6 +643,7 @@ export class Hub implements HubServed, HubParts {
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
           await Promise.all([...this.hosts.values()].map((h) => takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`))));
+          you.carry();
           await this.yours?.note();
           await this.servers?.reseal().catch((e: Error) => this.log(`your servers: ${e.message}`));
         },

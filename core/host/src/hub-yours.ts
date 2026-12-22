@@ -106,14 +106,15 @@ export class HubYours {
     for (const w of list) this.found.set(w.src.workspace.id, w);
   }
 
-  /** Those found at the meeting point that are not here, nor listed by your settings (`listed`), nor on their way. */
-  private foundOffered(listed: ReadonlySet<string>): Offered[] {
+  /** Those found at the meeting point that are not here, nor listed by your settings (`listed`) or deleted (0545), nor on their way. */
+  private async foundOffered(listed: ReadonlySet<string>): Promise<Offered[]> {
+    const deleted = (await this.p.yours()?.deletedIds()) ?? new Set<string>();
     const held = new Set([...this.p.hosts.values()].flatMap((h) => {
       const id = h.host.peers?.node.ws.id;
       return id ? [id] : [];
     }));
     return [...this.found.entries()]
-      .filter(([id]) => !held.has(id) && !listed.has(id) && !this.p.joiningWorkspaces.has(id))
+      .filter(([id]) => !held.has(id) && !listed.has(id) && !deleted.has(id) && !this.p.joiningWorkspaces.has(id))
       .map(([id, w]) => ({ id, name: w.src.name, on: [w.src.from.name, ...w.also.map((d) => d.name)] }));
   }
 
@@ -153,7 +154,7 @@ export class HubYours {
     const all = (await this.p.yours()?.offered()) ?? null;
     const listed = all?.filter((w) => !this.p.joiningWorkspaces.has(w.id)) ?? null;
     // And those the meeting point found (0806, step 3), which your settings may not list yet, or ever (none reached).
-    const found = this.found.size ? this.foundOffered(new Set(all?.map((w) => w.id) ?? [])) : [];
+    const found = this.found.size ? await this.foundOffered(new Set(all?.map((w) => w.id) ?? [])) : [];
     return listed || found.length ? [...(listed ?? []), ...found] : null;
   }
 
@@ -343,7 +344,7 @@ export class HubYours {
     this.p.mayAdd();
     await this.p.opened();
     const found = await this.p.yours()?.source(workspace);
-    const met = found ? null : this.found.get(workspace);
+    const met = found || (await this.p.yours()?.deletedIds())?.has(workspace) ? null : this.found.get(workspace);
     if (met) return this.copyFound(met);
     if (!found) throw new HttpError(404, 'That workspace is not on another computer or backup of yours, or is here already');
     const { entry, devices, backups } = found;

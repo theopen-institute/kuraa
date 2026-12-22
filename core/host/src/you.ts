@@ -534,34 +534,55 @@ export function changeSealed(textOf: string, change: { sealed?: Record<string, s
  * computer of yours copies it by, and its name), or null where you are out of it; and each computer of yours that
  * holds it one more, `holder:<id>/<device key>`, its value sealed (that device's name), or null where it was taken
  * off that computer. Apart, so that two computers adding themselves at once both stay: merged as every setting is,
- * the later winning. Never given to a page: read apart from your settings (`readWorkspaces`).
+ * the later winning. That it was deleted (0545) is one more, `deleted:<id>`, sealed too (yourWorkspaces.ts): never
+ * written with the entry, so that a computer that was off and writes the entry later (a new name, a new secret) does
+ * not bring it back (1000 B10). It is kept for good, a few hundred bytes for each workspace deleted, as no computer can
+ * tell that no other is still to write the entry. Never given to a page: read apart from your settings
+ * (`readWorkspaces`).
  */
 const WORKSPACE_PREFIX = 'workspace:';
 const HOLDER_PREFIX = 'holder:';
+const DELETED_PREFIX = 'deleted:';
 /** A workspace's id as the peer layer has it: hex. */
 export const WORKSPACE_ID = /^[0-9a-f]{16,128}$/;
 /** The most a workspace's sealed entry may take (its records with it). */
 const MOST_WORKSPACE = 1024 * 1024;
 const MOST_HOLDER = 4 * 1024;
+/** The most what is said of its deletion may take, sealed. */
+const MOST_DELETED = 1024;
 
-/** A workspace in the store as kept: sealed (null: you are out of it), and each holder, sealed (null: taken off it), with when. */
+/**
+ * A workspace in the store as kept: sealed (null: you are out of it), with when; each holder, sealed (null: taken off
+ * it), with when; and what is said of its deletion, sealed (absent: nothing).
+ */
 export interface StoredWorkspace {
   sealed: string | null;
+  at: number;
   holders: { key: string; sealed: string | null; at: number }[];
+  deleted?: string;
 }
 
-/** The setting names a workspace's entry and a holder are kept as: what each is sealed bound to. */
+/** The setting names a workspace's entry, a holder and its deletion are kept as: what each is sealed bound to. */
 export const workspaceSetting = (id: string) => `${WORKSPACE_PREFIX}${id}`;
 export const holderSetting = (id: string, key: string) => `${HOLDER_PREFIX}${id}/${key}`;
+export const deletedSetting = (id: string) => `${DELETED_PREFIX}${id}`;
 
-/** The workspaces your store lists, by id, as kept: each sealed (or null), with its holders. A holder with no entry is passed over. */
+/**
+ * The workspaces your store lists, by id, as kept: each sealed (or null), with its holders and what is said of its
+ * deletion (one with no entry beside it: as an entry marked out). A holder with neither is passed over.
+ */
 export function readWorkspaces(textOf: string): Record<string, StoredWorkspace> {
   const kept = entries(textOf);
   const out: Record<string, StoredWorkspace> = {};
   for (const [k, x] of Object.entries(kept)) {
     if (!k.startsWith(WORKSPACE_PREFIX)) continue;
     const id = k.slice(WORKSPACE_PREFIX.length);
-    if (WORKSPACE_ID.test(id) && (x.value === null || (typeof x.value === 'string' && x.value.length <= MOST_WORKSPACE))) out[id] = { sealed: x.value, holders: [] };
+    if (WORKSPACE_ID.test(id) && (x.value === null || (typeof x.value === 'string' && x.value.length <= MOST_WORKSPACE))) out[id] = { sealed: x.value, at: x.at, holders: [] };
+  }
+  for (const [k, x] of Object.entries(kept)) {
+    if (!k.startsWith(DELETED_PREFIX)) continue;
+    const id = k.slice(DELETED_PREFIX.length);
+    if (WORKSPACE_ID.test(id) && typeof x.value === 'string' && x.value.length <= MOST_DELETED) (out[id] ??= { sealed: null, at: 0, holders: [] }).deleted = x.value;
   }
   for (const [k, x] of Object.entries(kept)) {
     if (!k.startsWith(HOLDER_PREFIX)) continue;
@@ -572,11 +593,22 @@ export function readWorkspaces(textOf: string): Record<string, StoredWorkspace> 
   return out;
 }
 
+/** What changes in the store of the workspaces it lists. */
+export interface WorkspacesChange {
+  workspaces?: Record<string, string | null>;
+  holders?: { id: string; key: string; sealed: string | null }[];
+  /**
+   * What is said of a workspace's deletion, sealed; `again`: the same said again, with the key now, so dated just after
+   * what it says again and not now, or it would win over what another computer said since (that you opened it again).
+   */
+  deleted?: Record<string, { sealed: string; again?: true }>;
+}
+
 /**
- * The file with workspaces' entries sealed (a value) or marked out (null), and holders sealed or taken off (null), at
- * `at`. A null for one the file does not have is passed over: there is nothing to take out.
+ * The file with workspaces' entries sealed (a value) or marked out (null), holders sealed or taken off (null), and what
+ * is said of a deletion, at `at`. A null for one the file does not have is passed over: there is nothing to take out.
  */
-export function changeWorkspaces(textOf: string, change: { workspaces?: Record<string, string | null>; holders?: { id: string; key: string; sealed: string | null }[] }, at: number): string {
+export function changeWorkspaces(textOf: string, change: WorkspacesChange, at: number): string {
   const e = entries(textOf);
   const set = (k: string, value: string | null, most: number) => {
     if (value !== null && (typeof value !== 'string' || value.length > most)) return;
@@ -585,6 +617,21 @@ export function changeWorkspaces(textOf: string, change: { workspaces?: Record<s
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
   for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && isHexKey(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
+  for (const [id, d] of Object.entries(change.deleted ?? {})) {
+    if (!WORKSPACE_ID.test(id) || d.sealed.length > MOST_DELETED) continue;
+    const k = deletedSetting(id);
+    e[k] = { value: d.sealed, at: d.again && e[k] ? e[k].at + 1 : Math.max(at, (e[k]?.at ?? 0) + 1) };
+  }
+  return stable(e);
+}
+
+/**
+ * The file with these settings, each dated as given, where it has none as late: what a carry moves to another name
+ * (0754), said as it was set, so that what was set there since stands, and two computers carrying it say the same.
+ */
+export function withLater(textOf: string, given: Record<string, Pick<Kept, 'value' | 'at'>>): string {
+  const e = entries(textOf);
+  for (const [name, k] of Object.entries(given)) if (!e[name] || e[name].at < k.at) e[name] = { value: k.value, at: k.at };
   return stable(e);
 }
 
@@ -968,7 +1015,8 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
  *   (0702, written no longer: 0727), signed by your identity;
  * - `sealed`: a credential or a server, signed in its value by the computer that sealed it (0661);
  * - `held`: a workspace of yours and who holds it (0376), which a server device says of the workspaces it holds (0583);
- * - `said`: every other, your settings themselves and any kind a newer Kuraa adds: taken only as a key of yours signed it.
+ * - `said`: every other, your settings themselves, that a workspace of yours was deleted (1000 B10), and any kind a newer
+ *   Kuraa adds: taken only as a key of yours signed it.
  */
 export type SettingKind = 'proof' | 'sealed' | 'held' | 'said';
 

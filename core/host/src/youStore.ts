@@ -24,14 +24,15 @@ import type { Device } from './device.js';
 import { copyFromDevice, deviceFor, isHexKey, type PastVersionsSetting, type PeerOptions, type Peers, type PersonKeys, personOf } from './peers/index.js';
 import { startHost, type KeptHost } from './host-start.js';
 import type { Turn } from './base/serial.js';
-import { readSealKey } from './sealing.js';
-import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { keyId, readSealKey, sealKeys } from './sealing.js';
+import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
 import type { YouSource } from './you-source.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
+import type { SettingsStore } from './carries/carry.js';
 
 /**
  * A setting signed again by this computer (0673, 0830): a sealed one unopened, its sealed text signed with its name and
@@ -178,11 +179,33 @@ export class YouKeeper {
     this.carry();
   }
 
-  /** Your settings' carries (0754), as they open here and as they change: each asks its own whether it is needed. */
-  private carry(): void {
+  /**
+   * Your settings' carries (0754), as they open here, as they change, and as your settings key reaches this computer (the
+   * hub's, SettingsKeys `changed`: a carry that reads what is sealed waits for it): each asks its own whether it is needed.
+   */
+  carry(): void {
     const r = this.running;
     if (!r || this.closed) return;
-    void carrySettings({ dir: this.o.dir, host: r.host, log: (m) => this.o.log(`[${this.logAs}] ${m}`), server: false });
+    void carrySettings({ dir: this.o.dir, host: r.host, log: (m) => this.o.log(`[${this.logAs}] ${m}`), server: false, store: this.toCarry(r) });
+  }
+
+  /** Your settings as a carry reads and changes them (SettingsStore). */
+  private toCarry(r: KeptHost): SettingsStore {
+    return {
+      file: () => this.fileText(),
+      taken: async () => (await this.judged()).text,
+      keys: async () => {
+        if (this.o.serverDevice) return null;
+        const now = await readSealKey(this.o.keys.file);
+        if (!now || readKeys(await this.fileText()).current?.id !== keyId(now)) return null;
+        return [now, ...(await sealKeys(this.o.keys.file)).filter((k) => !k.equals(now))];
+      },
+      set: async (settings, message) => {
+        const fn = (before: string) => withLater(before, settings);
+        if (this.o.serverDevice) await this.changeOnServerDevice(r, fn, message);
+        else await this.write(r, fn, message);
+      },
+    };
   }
 
   private get lockFile(): string {
@@ -315,6 +338,7 @@ export class YouKeeper {
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
     this.o.changed?.();
     if (aside) await this.fillFrom(aside);
+    this.carry();
   }
 
   /**

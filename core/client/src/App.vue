@@ -1467,7 +1467,7 @@ const { shownTabs, treeViews, peekView } = usePaneViews({
 });
 
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
-const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
   shell: () => props.shell,
   pageAlone,
   compact,
@@ -1545,6 +1545,7 @@ const paneApp = makePaneApp(shellState, {
   docMenu,
   openSync,
   narrow: oneAtATime,
+  othersHere: () => bandOthers.value,
   fh,
   docs,
   openSettingsAt,

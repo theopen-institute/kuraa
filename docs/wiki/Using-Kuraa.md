@@ -886,7 +886,8 @@ the right of its foot; put away, the button that brings it back is at the window
 buttons at the page's top left, before ‹ and › ([0728](../decisions/0728-the-sidebars-button-back-at-its-foot.md)). At the window's lower right, **Update ready** while an update waits,
 which says it again, else **Save recovery key** while your recovery key is on this computer only, which opens its **Save
 it…** in Settings › You ([0947](../decisions/0949-a-recovery-key-not-saved-waits-for-you.md)), and who else has the open
-document open, by their monograms. Where several people are signed in on
+document open, by their monograms; in a window as narrow as a phone, that is before **⋯** instead, as one monogram and
+how many more, which lists their names when pressed. Where several people are signed in on
 the computer, whose window it is is at the page's top right, in the place of **⋯**: their monogram, opening the
 document's menu as ⋯ does (Settings › You where no document is shown).
 

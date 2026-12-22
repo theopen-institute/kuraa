@@ -2,7 +2,7 @@
 // process of its own with libgit2 alone, and asked from here, as a phone's page and its other devices ask it. What the
 // host's own tests ask of it under Node, these ask of it under Bare, where a difference of the runtime's would show.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -241,7 +241,10 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
       execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(dir, 'copy.git')]);
       // Under Node, libgit2's module named (the bundle is not beside it); under Bare, its own addon, as the app's.
       const native = cmd === BARE ? {} : { KURAA_GIT_NATIVE: libgitPath()! };
-      const out = execFileSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${dir}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: dir, ...native } });
+      const ran = spawnSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${dir}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: dir, ...native } });
+      // How it ended, and what it had said: a crash says nothing of itself (Bare on Windows, in CI alone).
+      if (ran.status !== 0) throw new Error(`${file} ended with ${ran.status ?? ran.signal ?? ran.error?.message} (0x${((ran.status ?? 0) >>> 0).toString(16)}), having said: ${ran.stdout || 'nothing'}${ran.stderr ? `; ${ran.stderr}` : ''}`);
+      const out = ran.stdout;
       return { saw: JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>, there: git(join(dir, 'copy.git'), 'for-each-ref', '--format=%(refname)') };
     };
     const underNode = probe(process.execPath, 'git-push-probe.cjs');

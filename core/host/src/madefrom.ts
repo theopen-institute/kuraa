@@ -63,7 +63,7 @@ export async function missingFrom(git: Repository, made: MadeFrom): Promise<stri
  * space's at its own (a path the workspace has stays the workspace's, as the folder shows it: spaces.ts).
  * The tree is never put on a ref: it holds every space it was made from.
  */
-export async function putTogether(git: Repository, made: MadeFrom, tmpDir: string): Promise<string> {
+export async function putTogether(git: Repository, made: MadeFrom): Promise<string> {
   const base = made.commit ? await git.treeAt(made.commit) : null;
   if (made.commit && !base) throw new Error(`git has no commit ${made.commit}`);
   const present = new Set(base ? (await git.list(base, { recursive: true })).map((e) => e.path) : []);
@@ -75,7 +75,7 @@ export async function putTogether(git: Repository, made: MadeFrom, tmpDir: strin
       present.add(e.path);
     }
   }
-  return git.writeTree(base, edits, tmpDir);
+  return git.writeTree(base, edits);
 }
 
 /** A tree as a zip, its files under one folder (`name/`). */

@@ -66,7 +66,7 @@ describe('what outputs were made from', () => {
     // Changed since: what is put together is what was.
     writeFileSync(join(dir, 'paper.md'), '# Paper, later\n');
     git(dir, 'commit', '-q', '-am', 'Later');
-    const tree = await putTogether(g, made, join(dir, '.git', 'kuraa', 'tmp'));
+    const tree = await putTogether(g, made);
     expect(git(dir, 'ls-tree', '-r', '--name-only', tree).split('\n')).toEqual(['clash.md', 'data/survey.csv', 'paper.md']);
     expect(git(dir, 'show', `${tree}:paper.md`)).toBe('# Paper');
     expect(git(dir, 'show', `${tree}:clash.md`)).toBe('the workspace’s');

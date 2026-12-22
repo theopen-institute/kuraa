@@ -255,6 +255,72 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     }
   });
 
+  it('refuses a folder another computer works in, synced here by a cloud storage service, and says so where that computer took it; never one of this computer’s own (1000 B8)', async () => {
+    const base = temp();
+    const was = process.env.HOME;
+    process.env.HOME = base;
+    try {
+      // Two computers of one person, their home folders called the same: each its own folder of theirs, named at random.
+      const mine = join(base, '.kuraa', 'people', '0123456789abcdef', 'repositories');
+      const theirs = join(base, '.kuraa', 'people', 'fedcba9876543210', 'repositories');
+      const h = await startHub({ root: join(base, 'Dropbox', 'Workspaces'), registry: join(base, 'data', 'workspaces.json'), repositories: mine, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Novel' }) })).json()) as { workspace: { id: string; path: string } };
+      const { id, path: dir } = made.workspace;
+      const history = pointer(dir);
+      expect(dirname(history)).toBe(mine);
+
+      // Another computer's workspace, brought here by the service: refused, asked to be made one or not, and left as it is.
+      const synced = join(base, 'Dropbox', 'Essays');
+      mkdirSync(synced);
+      writeFileSync(join(synced, 'a.md'), '# A\n');
+      const pointing = `gitdir: ${join(theirs, 'essays-3f9a2c.git')}\n`;
+      writeFileSync(join(synced, '.git'), pointing);
+      for (const init of [false, true]) {
+        const refused = await open(h, synced, { init });
+        expect(refused.status).toBe(409);
+        const said = (await refused.json()) as { error: string; notRepository?: unknown };
+        expect(said.notRepository).toBeUndefined();
+        expect(said.error).toMatch(/another computer, and Dropbox syncs it here.*share it from that computer through Kuraa/);
+        expect(readFileSync(join(synced, '.git'), 'utf8')).toBe(pointing);
+      }
+      // Taken out of the service's folder, as a copy sent is: its files, made a workspace once asked.
+      const out = join(base, 'Essays');
+      renameSync(synced, out);
+      expect(await (await open(h, out)).json()).toHaveProperty('notRepository');
+      expect((await open(h, out, { init: true })).status).toBe(201);
+
+      // One of this computer's, in the service's folder: moved, it is followed; restored after its history went, its files.
+      const again = join(base, 'Dropbox', 'Letters');
+      mkdirSync(again);
+      writeFileSync(join(again, 'b.md'), '# B\n');
+      writeFileSync(join(again, '.git'), `gitdir: ${join(mine, 'letters-aaaaaa.git')}\n`);
+      expect(await (await open(h, again)).json()).toHaveProperty('notRepository');
+      expect((await open(h, again, { init: true })).status).toBe(201);
+      const moved = join(base, 'Dropbox', 'Novel, moved');
+      await h.hub.close();
+      running.splice(running.indexOf(h), 1);
+      renameSync(dir, moved);
+      const later = await startHub({ root: join(base, 'Dropbox', 'Workspaces'), registry: join(base, 'data', 'workspaces.json'), repositories: mine, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(later);
+      expect((await open(later, moved)).status).toBe(201);
+      expect((await call(later, `/w/${id}/api/tree`)).status).toBe(200);
+      await later.close();
+      running.splice(running.indexOf(later), 1);
+
+      // The other computer (an older Kuraa) took it: its pointer brought here by the service. Said, the history here kept.
+      writeFileSync(join(moved, '.git'), `gitdir: ${join(theirs, 'novel-bbbbbb.git')}\n`);
+      const last = await startHub({ root: join(base, 'Dropbox', 'Workspaces'), registry: join(base, 'data', 'workspaces.json'), repositories: mine, token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(last);
+      const error = async () => ((await (await call(last, '/hub/api/workspaces')).json()) as { workspaces: { id: string; error?: string }[] }).workspaces.find((w) => w.id === id)?.error;
+      await until(async () => !!(await error()), 15_000, 'why it is not open');
+      expect(await error()).toMatch(/^Its folder was opened on another computer, synced there by Dropbox/);
+      expect(existsSync(join(history, 'HEAD'))).toBe(true);
+    } finally {
+      process.env.HOME = was;
+    }
+  }, 90_000);
+
   it('asks where a gone folder went: found by its bookmark, or where the person says, and its history put away once it is taken off', async () => {
     const base = temp();
     const root = join(base, 'Workspaces');

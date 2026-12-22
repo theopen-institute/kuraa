@@ -39,6 +39,12 @@ Decided:
    dropped): it had joined by one in November, kept the link, and showed it in every hello to a device it knows, so
    each hello failed as it was made. The others were online to it, and it to none of them. A kept link that cannot be
    read is now not shown (`Hellos.linkToShow`); the device's records show that it is in. *Built.*
+5. **A device signed in again makes its sealed refs whole.** Signed in again, the iPhone went on writing onto its chain
+   of sealed refs ([0868](0868-sealed-packs-on-refs-of-their-own.md)), which its removed key had begun; the others take a chain only where every commit new to
+   them is signed by its device's key now, so the Mac refused all of it, over and over. A device whose chain begins with
+   a commit by another key than its own now writes it whole at once, by its key now, though nothing in the space moved
+   (`SealedRefs.append`), as its pack log already went to a new one (0859). What the others ask of a chain is as it was:
+   nothing a removed key signed is taken. *Built.*
 
 ## Later
 

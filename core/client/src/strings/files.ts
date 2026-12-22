@@ -18,6 +18,7 @@ export const filesStrings = {
     notYours: 'Not available to you.',
     outsideMerged: 'A change made outside Kuraa was merged into this document.',
     outsideApplied: 'This document was changed outside Kuraa.',
+    outsideRestored: 'This document was deleted, but had unsaved edits, so it was saved again.',
     outsideConflict: (name: string) => `This file was also changed outside Kuraa. That version is beside it, as ${name}.`,
     joinedOther: 'Joined the people editing this on another device.',
     /** Who made each side of edits carried into a joined room, should they clash: these edits, and the room's. */

@@ -152,15 +152,17 @@ export class RoomClosing {
 
   /**
    * A room's file gone with its folder (renamed or deleted in another program, or by a commit), which the watcher may
-   * not have said of the file: as a file renamed or deleted (closeGone), never a save failing again and again, nor its
+   * not have said of the file, or deleted alone (outside.ts, fileGone): as a file renamed or deleted (closeGone), never a save failing again and again, nor its
    * folder made again. Where it went, where that is known (a commit's rename, or the file as last written under its name
    * in a folder no commit has: movedOutside), its people go, and what the room held is written there; else what it held
-   * is kept in the nearest folder of it still there (keepBeside).
+   * is kept in the nearest folder of it still there (keepBeside). What is typed meanwhile is kept with it.
    */
   async folderGone(turn: Turn, rec: RoomRecord): Promise<void> {
-    const text = rec.type.serialize(this.port.current(rec), rec.previous);
+    const now = () => rec.type.serialize(this.port.current(rec), rec.previous);
     let to = (await this.port.takenByCommit(rec.path)) ?? (await this.movedOutside(rec));
-    if (rec.dirty || rec.uncommitted || text !== rec.previous.text) {
+    let text = now();
+    const keeps = rec.dirty || rec.uncommitted || text !== rec.previous.text;
+    if (keeps) {
       let there: Buffer | null = null;
       try {
         there = to ? await readNoFollow(this.host.resolvePath(to)) : null;
@@ -171,11 +173,27 @@ export class RoomClosing {
       } else to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
     }
     // Nothing of it left to keep for the next start: it is where it went, or beside.
-    rec.nothingToKeep();
     await this.port.unmarkWritten(rec);
     await this.port.removeUnsaved(rec.key);
-    this.host.log(`${rec.path} is gone (moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
-    this.closeGone(rec, to);
+    // Typed while it was kept: kept too, nothing waited for between the last look and the room's closing. Its people
+    // are let go of first where they go on typing, so that it ends (as dropRoom does).
+    let told = false;
+    for (let tries = 1; !told && now() !== text; tries++) {
+      if (tries >= CLOSING_TRIES) {
+        this.tellGone(rec, to);
+        told = true;
+      }
+      text = now();
+      if (!keeps && tries === 1) to = await this.keepBeside(turn, rec.openedIn, text, to ?? rec.path, 'unsaved');
+      else {
+        const abs = this.host.resolvePath(to!);
+        await writeAtomic(abs, text);
+        if (rec.openedIn) await this.host.commitIntoSpace(turn, rec.openedIn, [to!], `Keep what was being written in ${basename(rec.path)}`);
+      }
+    }
+    rec.nothingToKeep();
+    this.host.log(`${rec.path} is gone (deleted, moved, or with its folder): its room is closed${to ? `, what it held at ${to}` : ''}`);
+    this.closeGone(rec, to, told);
   }
 
   /**

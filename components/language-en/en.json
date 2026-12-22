@@ -553,6 +553,7 @@
       "editor.notYours": "Not available to you.",
       "editor.outsideApplied": "This document was changed outside Kuraa.",
       "editor.outsideMerged": "A change made outside Kuraa was merged into this document.",
+      "editor.outsideRestored": "This document was deleted, but had unsaved edits, so it was saved again.",
       "editor.yourEdits": "Your edits",
       "elsewhere.about": "Not part of Kuraa. Each can read every document and act as you, so add only what you trust.",
       "elsewhere.add": "Add from a folder…",

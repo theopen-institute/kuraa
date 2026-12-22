@@ -1,10 +1,10 @@
-// The app's own keys (App.vue's), a mouse's back and forward buttons, and what the desktop app's own menu asks of the
+// The app's own keys (App.vue's), registered with the page's (pageKeys.ts), a mouse's back and forward buttons, and what the desktop app's own menu asks of the
 // page. While a dialog is open, what would act on the page beneath it waits.
-import { onBeforeUnmount, onMounted, type Ref } from 'vue';
-import { dialogOpen, dialogsOpen } from './focus.js';
-import { APP_KEYS, backspaceGoesBack, keyMatches, onlyTypes, tabKeyOf, typesText } from './keys.js';
+import { computed, onBeforeUnmount, onMounted, type Ref } from 'vue';
+import type { KeyOwner } from './commands.js';
+import { dialogOpen } from './focus.js';
+import { APP_KEYS, backspaceGoesBack, keyMatches, RESERVED_KEYS, specOnlyTypes, TAB_KEYS, tabKeyOf, tabNumberSpec, typesText, WORKSPACE_NUMBERS, type AppKeyName } from './keys.js';
 import { useShellState } from './shellState.js';
-import { handedOn } from './shortcuts.js';
 import type { ReleaseNotes, Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
@@ -52,51 +52,50 @@ export interface AppKeysContext {
   stepTab: (step: -1 | 1) => void;
   showTabAt: (n: number) => void;
   stepPane: (step: -1 | 1) => void;
-  /** A workspace's key (0532): that workspace opened; true where it was one. Settings too, open alone (0552). */
-  workspaceKey: (e: KeyboardEvent) => boolean;
-  /** One of the app's commands without keys at first, by the keys you gave it (0526): whether it was one. */
-  coreKey: (e: KeyboardEvent) => boolean;
-  /** A feature's command or panel, by its keys. */
-  commandKey: (e: KeyboardEvent) => void;
-  /** Whether any keys the page answers to only type (`specOnlyTypes`): none of the app's; a component's command's may. */
-  typedKeys: () => boolean;
+  /** A feature's command or panel, by its keys; and whether any of theirs only types (`specOnlyTypes`). */
+  commandKey: (e: KeyboardEvent) => boolean;
+  commandsTyped: () => boolean;
 }
 
 /** Redo as the editors also take it (editing.ts), beside ⇧⌘Z. */
 const REDO_ELSEWHERE = 'Mod-y';
 
+/** APP_KEYS a place of their own answers: Back and Forward; Source, one of the core's commands; a code chunk's, a component's. */
+const NOT_THE_APPS: readonly AppKeyName[] = ['back', 'forward', 'source', 'runChunk', 'runLine'];
+/** Some of APP_KEYS as claimed: each as it is now, and whose. */
+const ofApp = (names: readonly AppKeyName[]): KeyOwner[] => names.map((n) => ({ keys: APP_KEYS[n], by: `the app (${n})` }));
+
 export function useAppKeys(ctx: AppKeysContext) {
   const state = useShellState();
   const { ready, layout, notice } = state;
   const { helpOpen, pageAlone } = ctx;
+  const { register } = state.keys;
 
   // Backspace where no text is typed never takes the window back a page (the desktop app's WebKit would,
   // to its starting page): once everything on the page has had the key.
-  function onBackspace(e: KeyboardEvent) {
-    if (backspaceGoesBack(e)) e.preventDefault();
-  }
+  register('backspace', {
+    typed: () => true,
+    inDialog: () => true,
+    hear: (e) => {
+      if (!backspaceGoesBack(e)) return false;
+      e.preventDefault();
+      return true;
+    },
+  });
 
   // ⌘, (Ctrl+,) opens Settings, at You (0483), as ⌥⌘, does; ⌘/ the Markdown and shortcuts sheet; ⇧⌘F
   // searches every file; ⇧⌘R renders the document to preview it; ⌥⌘N is a new document (0156). While another dialog is open they wait,
-  // but for the workspaces' keys in Settings (0552).
-  const onKey = (e: KeyboardEvent) => {
-    // A key handed to an editor as its module's own (0526) is the editor's alone.
-    if (e.defaultPrevented || handedOn(e)) return;
-    // A key that only types, at each character typed (0831 R5): none of the page's, unless a command was given such keys.
-    if (onlyTypes(e) && !ctx.typedKeys()) return;
+  // but for the sheet's own, which closes it.
+  const appKeyNames = (Object.keys(APP_KEYS) as AppKeyName[]).filter((n) => !NOT_THE_APPS.includes(n));
+  const appTyped = computed(() => appKeyNames.some((n) => specOnlyTypes(APP_KEYS[n])));
+  const onAppKey = (e: KeyboardEvent): boolean => {
     const k = (spec: string) => keyMatches(e, spec);
-    if (k(APP_KEYS.menu) && !dialogOpen()) {
-      e.preventDefault();
-      ctx.openSettings();
-    } else if (k(APP_KEYS.help) && (helpOpen.value || !dialogOpen())) {
+    if (k(APP_KEYS.help)) {
       e.preventDefault();
       ctx.toggleHelp();
-    } else if (ctx.settingsOpen.value && dialogsOpen() === 1 && ctx.workspaceKey(e)) {
-      // A workspace's key in Settings, nothing over it (0552): that workspace opened, Settings staying open on it, so
-      // several workspaces' settings are changed one after another.
     } else if (dialogOpen()) {
-      // Keys for the page wait while a dialog is open.
-    } else if (k(APP_KEYS.preferences)) {
+      return false;
+    } else if (k(APP_KEYS.menu) || k(APP_KEYS.preferences)) {
       e.preventDefault();
       ctx.openSettings();
     } else if (k(APP_KEYS.newDocument)) {
@@ -112,42 +111,60 @@ export function useAppKeys(ctx: AppKeysContext) {
     } else if ((k(APP_KEYS.undo) || k(APP_KEYS.redo) || k(REDO_ELSEWHERE)) && ready.value && !typesText(e.target) && state.fileOps().undo(!k(APP_KEYS.undo))) {
       // Where no text is typed (the file list, nothing focused), the last change to files undone or done again (0397).
       e.preventDefault();
-    } else if (ctx.workspaceKey(e)) {
-      // One of the first nine workspaces, by its key (0532), opened.
-    } else if (ctx.coreKey(e)) {
-      // One of the app's commands you gave keys to (0526), done.
-      e.preventDefault();
     } else {
-      // A feature's command or panel, by its keys (0082, 0089, 0091).
-      ctx.commandKey(e);
+      return false;
     }
+    return true;
   };
+  register('app', {
+    keys: () => [...ofApp(appKeyNames), { keys: REDO_ELSEWHERE, by: 'the app (redo)' }],
+    typed: () => appTyped.value,
+    inDialog: () => helpOpen.value,
+    hear: onAppKey,
+  });
+  // A feature's command or panel, by its keys (0082, 0089, 0091): claimed after every key above (featureCommands.ts).
+  register('components', { typed: ctx.commandsTyped, hear: ctx.commandKey });
+  // Kept, though heard here by nothing: the desktop app's menu's, the browser's, editing's (0189).
+  register('kept', { keys: () => Object.entries(RESERVED_KEYS).map(([what, keys]) => ({ keys, by: `the app or the browser (${what})` })) });
 
   // Back and forward in the active pane's tab (0192), before anything in the page has the keys: they are never a
   // component's, and an editor took ⌃⌘← for a step left (ProseMirror selected a horizontal line just before the
   // cursor, and the tab stayed where it was). While a dialog is open they wait, as the page's keys do.
-  const onGoKey = (e: KeyboardEvent) => {
-    if (handedOn(e) || !ready.value || dialogOpen()) return;
-    const back = keyMatches(e, APP_KEYS.back);
-    if (!back && !keyMatches(e, APP_KEYS.forward)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    ctx.goTab(back ? -1 : 1);
-  };
+  register('history', {
+    keys: () => ofApp(['back', 'forward']),
+    hear: (e) => {
+      if (!ready.value) return false;
+      const back = keyMatches(e, APP_KEYS.back);
+      if (!back && !keyMatches(e, APP_KEYS.forward)) return false;
+      e.preventDefault();
+      e.stopPropagation();
+      ctx.goTab(back ? -1 : 1);
+      return true;
+    },
+  });
 
   // Among the tabs and the panes (0993): ⌃Tab and ⌃⇧Tab, a tab by its place (⌃1–⌃9; Alt+1–9 elsewhere), ⌃` and ⌃⇧`.
   // In the app alone, before anything in the page has them (an editor's Tab is never one of them); they wait while a
   // dialog is open, and a pane is not gone to while the page is shown alone.
-  const onTabKey = (e: KeyboardEvent) => {
-    if (!ctx.tabKeys || handedOn(e) || !ready.value || dialogOpen()) return;
-    const key = tabKeyOf(e);
-    if (!key || ('pane' in key && pageAlone.value)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if ('tab' in key) ctx.stepTab(key.tab);
-    else if ('pane' in key) ctx.stepPane(key.pane);
-    else ctx.showTabAt(key.at);
-  };
+  register('tabs', {
+    // Kept in a browser too; a tab's by its place (⌃1–⌃9 on a Mac, Alt+1–9 elsewhere) both, as a component's keys are
+    // the same on each.
+    keys: () => [
+      ...Object.entries(TAB_KEYS).map(([what, keys]) => ({ keys, by: `the app or the browser (${what})` })),
+      ...WORKSPACE_NUMBERS.flatMap((n) => [tabNumberSpec(n, true), tabNumberSpec(n, false)].map((keys) => ({ keys, by: `the app (tab ${n})` }))),
+    ],
+    hear: (e) => {
+      if (!ctx.tabKeys || !ready.value) return false;
+      const key = tabKeyOf(e);
+      if (!key || ('pane' in key && pageAlone.value)) return false;
+      e.preventDefault();
+      e.stopPropagation();
+      if ('tab' in key) ctx.stepTab(key.tab);
+      else if ('pane' in key) ctx.stepPane(key.pane);
+      else ctx.showTabAt(key.at);
+      return true;
+    },
+  });
 
   /** A mouse's own back and forward buttons (0192): in the tab of the pane under it, as a browser's tab goes. */
   function onMouseBack(e: MouseEvent) {
@@ -158,10 +175,6 @@ export function useAppKeys(ctx: AppKeysContext) {
   }
 
   onMounted(() => {
-    window.addEventListener('keydown', onBackspace);
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keydown', onGoKey, true);
-    window.addEventListener('keydown', onTabKey, true);
     window.addEventListener('mouseup', onMouseBack);
     const shell = ctx.shell();
     // The desktop app's own menus: Settings… (its menu bar icon's, 0244) is the page's, as in a browser. New Document,
@@ -212,12 +225,6 @@ export function useAppKeys(ctx: AppKeysContext) {
     });
   });
   onBeforeUnmount(() => {
-    window.removeEventListener('keydown', onBackspace);
-    window.removeEventListener('keydown', onKey);
-    window.removeEventListener('keydown', onGoKey, true);
-    window.removeEventListener('keydown', onTabKey, true);
     window.removeEventListener('mouseup', onMouseBack);
   });
-  /** The page's keys, for a key that reaches them another way (0526: one an editor gave away, kept from it). */
-  return { onKey };
 }

@@ -4,7 +4,7 @@
 // Each kept at once in the hub's settings, in the list's turn; none where the hub keeps no settings of its own.
 import { z } from 'zod';
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
-import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, isDeviceSlot, type FeatureStatus, type SaveChoices } from '@kuraa-writer/feature-kit';
+import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, isDeviceSlot, onForYou, type FeatureStatus, type PersonChoices, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { HttpError } from './base/errors.js';
 import { HostFeatures } from './features.js';
 import { knownFeatures, type KnownFeature } from './feature-shape.js';
@@ -270,6 +270,15 @@ export class DeviceSettings {
   runsHere(id: string): boolean {
     const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id);
     return !!f && (f.scope !== 'device' || this.deviceFeatureOn(id));
+  }
+
+  /**
+   * Whether a feature is on for the person this hub serves, as far as they choose it (1000 R7): a person's, as they
+   * switched it (`choices`; null where the hub keeps no settings of theirs, and nothing is off for them); any other's.
+   */
+  onForYou(id: string, choices: PersonChoices | null): boolean {
+    const f = knownFeatures(this.p.o.hosts?.features, this.p.o.hosts?.manifests).find((x) => x.id === id);
+    return !!f && (f.scope !== 'person' || !choices || onForYou(f, choices));
   }
 
   /**

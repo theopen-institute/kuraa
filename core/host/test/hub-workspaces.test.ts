@@ -54,6 +54,7 @@ describe('a hub’s table of workspaces', () => {
     expect(t.errorKind('thesis')).toBe(NEWER_DATA_SAID);
     expect(errorKindOf('Its folder is gone: /Users/ada/Thesis')).toBe('Its folder is gone');
     expect(errorKindOf('Its history is not on this computer (it was kept in /Volumes/Disk/.kuraa/ada)')).toBe('Its history is not on this computer');
+    expect(errorKindOf('Its folder was opened on another computer. (Its history here is whole, in /Users/ada/.kuraa/x)')).toBe('Its folder was opened on another computer');
     expect(errorKindOf('Its folder is a copy of /Users/ada/Thesis, on the same history: open it with Open a folder…')).not.toContain('/Users');
     expect(errorKindOf("ENOENT: no such file or directory, open '/Users/ada/Thesis/.kuraa/x'")).toBe('It could not be opened');
     let closed = 0;

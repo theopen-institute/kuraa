@@ -44,7 +44,7 @@ export const baseToCheckpoint = {
     const read = await readOrder(order);
     // On the owner's device: what the base settled, placed as it was. Elsewhere, or where the base settled nothing, nothing to carry.
     if (read) {
-      // Not syncing now, or closed meanwhile: whether it is the owner's device, to write the checkpoint, cannot be told
+      // Not syncing now, closed meanwhile, or no owner named yet: whether it is the owner's device, to write the checkpoint, cannot be told
       // now. The base and its order kept, so the carry is still needed, and carries the next time (1000 A2).
       const came = host.peers ? await host.peers.node.checkpointing.fromBase(read) : 'not now';
       if (came === 'not now') return;

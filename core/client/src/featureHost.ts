@@ -27,6 +27,7 @@ import { showHost } from '@kuraa-writer/feature-ui/queries';
 import type { QueryClient } from '@tanstack/vue-query';
 import { keyLabel } from './keys.js';
 import { S } from './strings.js';
+import type { YourSettings } from './yourSettings.js';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
 import { useComponentClients } from './componentClients.js';
@@ -78,6 +79,8 @@ export interface FeatureHostOptions {
   author?(): string | null;
   /** Whether that name is put in (0458), shown and changed where you export (0484); none (a test's): never, unchanged. */
   nameInFiles?: NameInFiles;
+  /** Your settings (1000 S8): the features for you switched on or off, and for which workspaces otherwise. */
+  yours?: Pick<YourSettings, 'value'>;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
   /** The window's primitives (0417): a menu, a popover, a dialog, a choice, the questions. */
   window: ShellWindow;
@@ -187,7 +190,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const messages = new FeatureMessages();
   const momentListeners = new Set<(m: Moment) => void>();
   const { clients, stop: stopClients } = useComponentClients(o);
-  const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
+  const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
   // `kuraa.code` asks Running code's service of runners while it is in use (1000 M2), as other parts would.
   const { coreHost, toolsChanged, codeChanged, codeServiceChanged, historyChanged } = useCoreHost(o, { codeRunner: () => contexts.service(CODE_RUNNER) as CodeRunnerLike | null });
@@ -640,7 +643,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const documentSurfaceOffered = computed(() => surfaceToTurnOn(statusNow.value, new Set(features.value.map((f) => f.feature.id)), [...manifestPoints.value.keys()], (s) => s.points ?? ownPoints(s.id)));
 
   return {
-    status, known, personChosen, setPersonChoices, personIn, setPersonExceptions, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
+    status, known, personChosen, personIn, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     slotOffers, setSlot, citing,
     features, forSettings, relations, formatContributions, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,

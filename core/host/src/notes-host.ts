@@ -115,7 +115,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.mergeSignature = mergeSignature(o.types);
     this.timings = { outsideCommitMs: o.commitMs ?? 2000 };
     this.paths = new WorkspacePaths(this.dir);
-    this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
+    this.spaces = new Spaces(this.git, this.dir);
     this.commits = new Committer(this);
     // No room holds a file here: the app writes them all.
     this.outside = new OutsideFiles(this, { held: () => false });
@@ -145,10 +145,6 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     name: () => basename(this.dir),
     log: (m) => this.log(m),
   });
-
-  get tmpDir(): string {
-    return join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'tmp');
-  }
 
   /** A path in the notes: never outside them, in .git, or through a link (workspace-paths.ts, 0037). */
   resolvePath(path: string, o: { link?: 'self' } = {}): string {
@@ -208,7 +204,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     const { reads } = parametersOf(WORKSPACE_KINDS[NOTES]?.parameters, (await readWorkspaceInfo(this.dir)).parameters);
     this.registry.readAs(reads);
     this.mergeSignature = mergeSignature(this.o.types, this.registry.readsInForce());
-    await mkdir(this.tmpDir, { recursive: true });
+    await mkdir(join(this.gitDirPath, 'kuraa'), { recursive: true });
     await this.spaces.refresh(await this.branchName());
     const { Peers } = await import('./peers/peers.js');
     const peers = new Peers(this, this.o.peers, join(this.gitDirPath, 'kuraa'));
@@ -391,7 +387,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   }
 
   private judged(): JudgedMerge {
-    return { git: this.git, gate: this.gate, typeFor: (path, head) => this.registry.resolve(path, head), tmpDir: this.tmpDir, signature: this.mergeSignature };
+    return { git: this.git, gate: this.gate, typeFor: (path, head) => this.registry.resolve(path, head), signature: this.mergeSignature };
   }
 
   remakeMergeTree(a: string, b: string): Promise<string> {

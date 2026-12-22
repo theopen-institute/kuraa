@@ -13,7 +13,7 @@ import type { ImageToAdd } from '@kuraa-writer/format-kit';
 import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 import type { ContextItem } from './ContextMenu.vue';
 import { focusables, focusBack, focusPlace, openModal } from './focus.js';
-import { COMPACT_QUERY } from './navColumn.js';
+import { narrowNow, PHONE_QUERY } from './widths.js';
 import { sheetSwipe } from './sheetSwipe.js';
 import type { ShellWindow } from './features.js';
 
@@ -32,7 +32,7 @@ export interface FeatureWindowOptions {
   chooseImages(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
   /** What a sheet's handle is called, to a screen reader: its press closes the sheet. */
   closeLabel?: string;
-  /** Whether the window is a phone's width (0294), where a popover is a sheet; as COMPACT_QUERY says, where not given. */
+  /** Whether the window is a phone's width (0294), where a popover is a sheet; as PHONE_QUERY says, where not given. */
   narrow?(): boolean;
 }
 
@@ -58,7 +58,7 @@ interface Shown {
  * among them and the surfaces of the dialog layer, 0417 §2, which close them as they open).
  */
 export function featureWindow(o: FeatureWindowOptions): ShellWindow {
-  const narrow = o.narrow ?? (() => typeof matchMedia === 'function' && matchMedia(COMPACT_QUERY).matches);
+  const narrow = o.narrow ?? (() => narrowNow(PHONE_QUERY));
   /** The popovers and dialogs open, the last on top: one, but for one opened from inside another. */
   const open: Shown[] = [];
   /** The element whose menu a press on it just closed: its click that follows does not open it again. */

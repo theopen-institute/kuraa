@@ -60,7 +60,8 @@ Every kind of component is meant to be addable from elsewhere (0196); a server i
 1. The server part, its context and scope: host-kit (a minor), the manifest's schema, loading in `core/server`, on and
    off in the server's settings; a fixture component that only logs. *Built (r1221-server-parts): `kuraa.server` 1.0,
    `"scope": "server"`, core/server's `serverParts.ts`; on and off in its `settings.json` (`components`), else the
-   manifest's `onByDefault`, not yet from the app nor `kuraa server`.*
+   manifest's `onByDefault`, not yet from the app nor `kuraa server`.* *Settled (owner, 2026-12-21): where its settings
+   say nothing, the manifest's `onByDefault` is followed, not off as 2 above has it: as built.*
 2. `server.web`: the point, the table made from the core's own and the contributions, pacing and bounds in the core;
    the fixture answers a route. *Built (r1221-server-parts): `ServerPart.routes`, `serverRoute`, `serverWeb.ts`; each
    component's tries counted apart by its pace; a body read whole or given as it comes (`stream`); nothing else under
@@ -103,10 +104,13 @@ Every kind of component is meant to be addable from elsewhere (0196); a server i
   server, or the reports' stay the core's command over the component's store. For now the latter (step 5).
 - Where a server component's settings are drawn in the app. Your server's page has its parts (0722, no new sections):
   whether a server component's options are drawn there from its schema alone, or its page part may contribute a panel.
+  *Settled (owner, 2026-12-21): on that server's page in the app, for its owner alone; a later step.*
 - Whether a component from elsewhere may ever name a path at the top, or only under `/c/<id>/`.
 
 ## Later
 
+- A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item,
+  settled). Until then, `kuraa server components`.
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the
   meeting point (`meeting.ts`). Accounts and the sign-in pages stay the core's (they share one store with the server
   devices, 0713).

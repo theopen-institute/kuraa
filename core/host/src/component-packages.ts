@@ -31,6 +31,7 @@ import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLang
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { isFormat, type Format } from '@kuraa-writer/format-kit';
 import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/host';
+import { versionParts, type PointVersion } from '@kuraa-writer/kernel/points';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
 import { broughtBy, manifestProblem, manifestSchema, scopeOf, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
@@ -246,13 +247,31 @@ const downloadIds = (list: unknown): string[] => listOf(list).flatMap((d) => (is
  * (1000 K10: a feature's, a renderer's, a shown type's service's), one namespace for the computer.
  */
 function idsOf(item: Record<string, unknown>): string[] {
-  if (isFormat(item)) return [item.type.id, ...(isObject(item.service) ? downloadIds(item.service.downloads) : [])];
+  if (isFormat(item)) return [item.type.id, ...fetchedOf(item)];
   if (typeof item.id !== 'string') return [];
   // The formats its renderers describe (0196, step 9) are its publisher's too.
   const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
   const described = renderers.flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
-  const fetched = [...downloadIds(item.downloads), ...renderers.flatMap((x) => (isObject(x) ? downloadIds(x.downloads) : []))];
-  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : '')), ...fetched];
+  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : '')), ...fetchedOf(item)];
+}
+
+/** The ids of what a component's item downloads: a feature's and its renderers', a shown type's service's. */
+function fetchedOf(item: Record<string, unknown>): string[] {
+  if (isFormat(item)) return isObject(item.service) ? downloadIds(item.service.downloads) : [];
+  const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
+  return [...downloadIds(item.downloads), ...renderers.flatMap((x) => (isObject(x) ? downloadIds(x.downloads) : []))];
+}
+
+/**
+ * Whether a component from elsewhere was built before a download's id took its publisher's name (kuraa.host.downloads
+ * 1.3, 1000 K10): it names an older version of the point, or none. Its plain ids (`model`) are taken still, as the
+ * version it was built against works on (0434), but none that Kuraa's own or another loaded has.
+ */
+function plainDownloads(requires: { [point: string]: string } | undefined): boolean {
+  const named = requires?.['kuraa.host.downloads'];
+  if (!named) return true;
+  const { major, minor } = versionParts(named as PointVersion);
+  return major < 1 || (major === 1 && minor < 3);
 }
 
 /**
@@ -285,15 +304,19 @@ function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
 }
 
 /**
- * The ids a host's options have loaded already: their features (and those features' file types, and what they give to
- * run code), their formats (the types given), the components named,
+ * The ids a host's options have loaded already: their features (and those features' file types, what they give to
+ * run code and what they download), their formats (the types given), the components named,
  * and the themes, styles and client halves.
  */
 export function loadedIds(o: ComponentOptions): LoadedIds {
   const ids: LoadedIds = new Map();
   const here = 'this host';
   for (const t of o.types ?? []) claim(ids, 'format', t.id, here);
-  for (const f of o.features ?? []) for (const [kind, id] of claimsOf(f as unknown as Record<string, unknown>)) claim(ids, kind, id, here);
+  for (const f of o.features ?? []) {
+    const item = f as unknown as Record<string, unknown>;
+    for (const [kind, id] of claimsOf(item)) claim(ids, kind, id, here);
+    for (const id of fetchedOf(item)) claim(ids, 'download', id, here);
+  }
   // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
   for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
   // Kuraa's own, by their manifests (0944 §4): one of their ids from elsewhere is refused, as a feature of theirs is.
@@ -544,7 +567,8 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
       if (!isObject(item)) throw new Error(`The component ${entry} gives something that is not a component.`);
       // From elsewhere: each id its publisher's, as its manifest's is (the formats its renderers describe among them).
       if (publisher !== null) {
-        const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher);
+        const plain = plainDownloads(m.requires) ? new Set(fetchedOf(item).filter((id) => !id.includes('.') && !ids.get('download')?.has(id))) : null;
+        const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher && !plain?.has(id));
         if (theirs.length) throw new Error(`The component ${entry} (${m.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…).`);
       }
       // A feature's own shape, as the contract says it (1000 K2): checked here, so that a faulty one is this component's
@@ -560,6 +584,7 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
         claimNew(ids, mine, entry, kind, id);
         if (BRINGS_OF[kind]) given.add(`${BRINGS_OF[kind]} ${id}`);
       }
+      for (const id of fetchedOf(item)) claim(mine, 'download', id, `the component ${entry}`);
       // A feature's host part as its scope allows (0417 §10): a device's none, a person's no room or companions (0592).
       const scoped = !isFormat(item) && typeof item.id === 'string' ? scopeProblem(item as Partial<HostFeature>, scopeOf(m.scope, item as Partial<HostFeature>)) : null;
       if (scoped) throw new Error(`The component ${entry}: the feature "${String(item.id)}"${scoped}`);
@@ -608,7 +633,10 @@ export async function loadComponents(entries: readonly (HostFeature | string)[] 
   for (const entry of entries) {
     if (typeof entry !== 'string') {
       take(entry, 'a component', out);
-      if (isObject(entry)) for (const [kind, id] of claimsOf(entry)) claim(ids, kind, id, 'this host');
+      if (isObject(entry)) {
+        for (const [kind, id] of claimsOf(entry)) claim(ids, kind, id, 'this host');
+        for (const id of fetchedOf(entry)) claim(ids, 'download', id, 'this host');
+      }
       continue;
     }
     const found = await locate(entry);

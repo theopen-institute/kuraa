@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 475 left for later, in 380 records.
+324 not decided and 476 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -2552,11 +2552,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1001-a-server-takes-components.md#not-decided)):
 
 - A component's commands.
-- Where a server component's settings are drawn in the app.
 - Whether a component from elsewhere may ever name a path at the top, or only under `/c/<id>/`.
 
 *Later* ([Later](1001-a-server-takes-components.md#later)):
 
+- A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the meeting point (`meeting.ts`).
 - A server part's contributions to what a person's server device does (none today: the two are apart by design).
 

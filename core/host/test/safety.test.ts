@@ -797,6 +797,67 @@ describe('host safety', () => {
     expect(existsSync(join(dir, 'old'))).toBe(false);
   });
 
+  // 1000 A3, settled 2026-12-21: a file deleted in the file browser, its folder still there, with edits in its room.
+  it('a file deleted outside the app while its room holds edits not yet written is written again with them, and its people told', async () => {
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000 });
+    const a = await connect('notes.md');
+    const rec = record();
+    a.write(insertAt(a.read(), 'Light rain', 'Not yet written: '));
+    await until(() => rec.dirty, 15_000, 'the edit at the host');
+    rmSync(join(dir, 'notes.md'));
+    await until(() => a.messages.some((m) => m.type === 'outside-change' && m.restored === true), 15_000, 'the file said written again');
+    expect(file()).toContain('Not yet written: Light rain');
+    expect(a.messages.some((m) => m.type === 'gone')).toBe(false);
+    await running.host.commitRoom(rec);
+    expect(git(dir, 'show', 'HEAD:notes.md')).toContain('Not yet written: Light rain');
+  });
+
+  it('a file deleted outside the app while its room’s edits are written but in no commit: they are kept beside, its people sent there, and the deletion committed', async () => {
+    await start({ ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000, outsideCommitMs: 200 });
+    const a = await connect('notes.md');
+    a.write(insertAt(a.read(), 'Light rain', 'In no commit: '));
+    await until(() => file().includes('In no commit: ') && !record().dirty, 15_000, 'the edit written');
+    rmSync(join(dir, 'notes.md'));
+    await until(() => a.messages.some((m) => m.type === 'gone' && m.to === 'notes.unsaved.md'), 15_000, 'its people sent to what it held');
+    expect(file('notes.unsaved.md')).toContain('In no commit: Light rain');
+    expect(running.host.openRooms().some((r) => r.path === 'notes.md')).toBe(false);
+    const committed = () => git(dir, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n');
+    await until(() => !committed().includes('notes.md') && committed().includes('notes.unsaved.md'), 15_000, 'both committed');
+    expect(git(dir, 'show', 'HEAD:notes.unsaved.md')).toContain('In no commit: Light rain');
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+  });
+
+  it('a commit due as its file is found deleted keeps the edits beside, never the deletion committed as an edit', async () => {
+    await start({ ...FAST, idleCommitMs: 600_000, maxCommitMs: 600_000 });
+    const a = await connect('notes.md');
+    a.write(insertAt(a.read(), 'Light rain', 'In no commit: '));
+    await until(() => file().includes('In no commit: ') && !record().dirty, 15_000, 'the edit written');
+    const rec = record();
+    // Before the watcher says so.
+    rmSync(join(dir, 'notes.md'));
+    expect(await running.host.commitRoom(rec)).toBeNull();
+    expect(rec.gone).toBe(true);
+    expect(file('notes.unsaved.md')).toContain('In no commit: Light rain');
+    expect(git(dir, 'show', 'HEAD:notes.md')).toBe(NOTES.trim());
+  });
+
+  it('a file deleted outside the app while its room’s edits came to nothing is deleted: the room closed, nothing kept', async () => {
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000, outsideCommitMs: 200 });
+    const a = await connect('notes.md');
+    const rec = record();
+    const before = a.read();
+    a.write(insertAt(before, 'Light rain', 'Typed and taken away: '));
+    await until(() => rec.dirty, 15_000, 'the edit at the host');
+    a.write(before);
+    await sleep(300);
+    expect(rec.dirty).toBe(true);
+    rmSync(join(dir, 'notes.md'));
+    await until(() => a.messages.some((m) => m.type === 'gone' && m.to === null), 15_000, 'its people told it is gone');
+    await until(() => !git(dir, 'ls-tree', '-r', '--name-only', 'HEAD').split('\n').includes('notes.md'), 15_000, 'the deletion committed');
+    expect(existsSync(join(dir, 'notes.md'))).toBe(false);
+    expect(existsSync(join(dir, 'notes.unsaved.md'))).toBe(false);
+  });
+
   it('sets nothing going once it is stopping: an edit coming as it stops writes and commits nothing after, nor keeps the process alive', async () => {
     await start({ ...FAST, flushMs: 50, idleCommitMs: 100, maxCommitMs: 200 });
     const a = await connect('notes.md');

@@ -145,11 +145,11 @@ class ObjectReader {
 
 export class ProgramRepository implements Repository {
   private readonly reader: ObjectReader;
-  /** The repositories merges use (forMerging), one for each folder they keep: each keeps a reader running. */
-  private readonly merging = new Map<string, ProgramRepository>();
+  /** The repository merges use (forMerging), made once: it keeps a reader running. */
+  private merging: ProgramRepository | null = null;
 
   /** What the host's program does (fetching, pushing, serving, tidying), as it does it. */
-  private readonly program: GitProgram;
+  readonly program: GitProgram;
 
   constructor(readonly git: TestGit) {
     this.reader = new ObjectReader(git);
@@ -196,21 +196,26 @@ export class ProgramRepository implements Repository {
     this.git.setEnv({ GIT_AUTHOR_NAME: who.name, GIT_AUTHOR_EMAIL: who.email, GIT_COMMITTER_NAME: who.name, GIT_COMMITTER_EMAIL: who.email });
   }
 
-  async forMerging(tmpDir: string): Promise<Repository> {
+  /** Where the program keeps what it is given by files: a temporary index, blobs to store, the git folder merges use. */
+  private async tmpDir(): Promise<string> {
+    return join(await this.gitDir(), 'kuraa', 'tmp');
+  }
+
+  async forMerging(): Promise<Repository> {
     // Made each time (it copies the repository's shallow list as it is now), kept once.
-    const git = await this.git.forMerging(tmpDir);
-    let repo = this.merging.get(tmpDir);
+    const git = await this.git.forMerging(await this.tmpDir());
+    let repo = this.merging;
     if (!repo) {
       repo = new ProgramRepository(git);
-      this.merging.set(tmpDir, repo);
+      this.merging = repo;
     }
     return repo;
   }
 
   close(): void {
     this.reader.close();
-    for (const r of this.merging.values()) r.close();
-    this.merging.clear();
+    this.merging?.close();
+    this.merging = null;
   }
 
   // —— Settings ——
@@ -474,8 +479,9 @@ export class ProgramRepository implements Repository {
     return this.git.out(['hash-object', '-w', '--literally', '-t', type, '--stdin'], { input: data });
   }
 
-  async writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]> {
+  async writeBlobs(contents: (Buffer | string)[]): Promise<string[]> {
     if (!contents.length) return [];
+    const tmpDir = await this.tmpDir();
     await mkdir(tmpDir, { recursive: true });
     const dir = join(tmpDir, `blobs-${process.pid}-${randomBytes(4).toString('hex')}`);
     await mkdir(dir);
@@ -498,7 +504,7 @@ export class ProgramRepository implements Repository {
     return paths.map((_, i) => (ID.test(ids[i]?.trim() ?? '') ? ids[i]!.trim() : null));
   }
 
-  async writeTree(from: string | null, edits: Map<string, Entry | null>, tmpDir: string): Promise<string> {
+  async writeTree(from: string | null, edits: Map<string, Entry | null>): Promise<string> {
     if (from && !edits.size) return from;
     const sorted = [...edits].sort(([a], [b]) => byCodeUnit(a, b));
     const zero = '0'.repeat(from?.length ?? (await this.emptyTree()).length);
@@ -507,6 +513,7 @@ export class ProgramRepository implements Repository {
       ...sorted.filter(([, e]) => !e).map(([path]) => `0 ${zero}\t${path}`),
       ...sorted.filter(([, e]) => e).map(([path, e]) => `${e!.mode} ${e!.oid} 0\t${path}`),
     ];
+    const tmpDir = await this.tmpDir();
     await mkdir(tmpDir, { recursive: true });
     const index = join(tmpDir, `index-${process.pid}-${randomBytes(4).toString('hex')}`);
     const env = { GIT_INDEX_FILE: index };
@@ -544,12 +551,11 @@ export class ProgramRepository implements Repository {
   }
 
   async commitFiles(o: CommitFiles): Promise<{ commit: string; tree: string } | null> {
-    const tmpDir = o.tmpDir ?? join(await this.gitDir(), 'kuraa', 'tmp');
-    return commitFiles(this, (paths, s) => this.stagedFiles(paths, { ...s, tmpDir }), { ...o, tmpDir });
+    return commitFiles(this, (paths, s) => this.stagedFiles(paths, s), o);
   }
 
   /** commitFiles' staging (commit-files.ts, Stager), by git's own: `add -A` into the index, or into one of its own read from `base` (forced, where ignored). */
-  private async stagedFiles(paths: string[], o: { own: boolean; base: string | null; tmpDir: string }): Promise<Map<string, Entry>> {
+  private async stagedFiles(paths: string[], o: { own: boolean; base: string | null }): Promise<Map<string, Entry>> {
     const listed = async (env: Record<string, string>) => {
       const out = new Map<string, Entry>();
       const whole = paths.some((p) => !p || p === '.');
@@ -564,8 +570,9 @@ export class ProgramRepository implements Repository {
       await this.git.stage(paths);
       return listed({});
     }
-    await mkdir(o.tmpDir, { recursive: true });
-    const index = join(o.tmpDir, `files-index-${process.pid}-${randomBytes(4).toString('hex')}`);
+    const tmpDir = await this.tmpDir();
+    await mkdir(tmpDir, { recursive: true });
+    const index = join(tmpDir, `files-index-${process.pid}-${randomBytes(4).toString('hex')}`);
     const env = { GIT_INDEX_FILE: index };
     try {
       await this.git.run(o.base ? ['read-tree', o.base] : ['read-tree', '--empty'], { env });
@@ -714,10 +721,6 @@ export class ProgramRepository implements Repository {
   async unstage(paths: string[]): Promise<void> {
     if (!paths.length) return;
     await this.git.run(['rm', '--cached', '-r', '-q', '--ignore-unmatch', '--', ...paths], { allowFail: true, env: LITERAL_PATHS });
-  }
-
-  async staged(paths: string[]): Promise<boolean> {
-    return (await this.git.run(['diff', '--cached', '--quiet', '--', ...paths], { allowFail: true, env: LITERAL_PATHS })).code !== 0;
   }
 
   async ignoredOf(paths: string[]): Promise<string[]> {

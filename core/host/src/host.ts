@@ -2,7 +2,7 @@
 import type { HistoryWait, ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { ComponentInfo } from './component-packages.js';
 import { realpathSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -33,16 +33,13 @@ import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
 import { WORKSPACE_KINDS } from './workspaceFormat.js';
 import { Runner } from './runner.js';
-import { newRunId } from './run-sessions.js';
-import { extensionOf, type RunOptions } from './run-environment.js';
+import type { RunOptions } from './run-environment.js';
 import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceData, DeviceShelves } from './deviceData.js';
-import { Comments, Renders, type CompiledBook, type RenderFormat } from './renders.js';
-import { chunkHolding, whoCould } from './offers.js';
+import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { DeviceWork } from './device-work.js';
 import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peers/work.js';
-import { hashing } from './base/crypto.js';
-import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { personFile } from './peers/person.js';
@@ -94,7 +91,7 @@ import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { PastVersionsSetting } from './peers/letGo.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
-import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
 import { Backups, type BackupStore } from './backups.js';
 
@@ -104,12 +101,6 @@ const HISTORY_EVERY_MS = 24 * 60 * 60_000;
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
-/** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
-const RUN_SYNC_MS = 20_000;
-/** How long a render made for another device is kept for it, to give again from that version (0368, step 5). */
-const SERVED_RENDER_MS = 3600_000;
-/** How many of a document's runs asked of other devices are remembered as this host's (0368): the latest. */
-const ASKED_KEPT = 200;
 /** How long a file heard changing on the disk is remembered: longer than a run waits on one (namesKeptMs). */
 const HEARD_KEPT_MS = 30_000;
 
@@ -475,6 +466,8 @@ export class Host implements HostPorts, HostServed {
     current: (rec) => this.desk.life.current(rec),
     notSynced: (path) => this.outsideFiles.notSynced.get(path),
   });
+  /** Runs and renders asked of the workspace's other devices, and done for them (device-work.ts). */
+  private readonly work: DeviceWork = new DeviceWork(this, { writeForRender: (path) => this.writeForRender(path) });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
   /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
@@ -834,24 +827,11 @@ export class Host implements HostPorts, HostServed {
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
       formatContributions: (point) => this.features.toFormat(point),
-      elsewhere: async (extension, format) => {
-        const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
-        return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
-      },
+      elsewhere: (extension, format) => this.work.whoRenders(extension, format),
       // Sent first to one that would while the device saves its battery (0389), made here if none does.
       savingBattery: () => this.budget.budget().battery === 'save',
       // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
-      remote: {
-        can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
-        formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path), path) : []),
-        render: async (path, format, comments, progress, signal) => {
-          if (!this.peers) return { why: null };
-          const text = await this.readPathBytes(path);
-          const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
-          const got = await this.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
-          return 'why' in got ? got : { device: got.device, ...got.answer };
-        },
-      },
+      remote: this.work.rendering,
       log: (m) => this.log(m),
     });
   }
@@ -1439,169 +1419,29 @@ export class Host implements HostPorts, HostServed {
     });
   }
 
-  /**
-   * Which other device of the workspace runs code of these languages, where this one cannot (0368), in words; null:
-   * none, or not syncing.
-   */
-  async whoRuns(languages: string[]): Promise<string | null> {
-    if (!this.peers) return null;
-    const devices = await this.peers.offering((o) => !languages.length ? o.some((x) => x.work === 'run') : languages.some((l) => runs(o, l)));
-    const label = devices[0]?.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
-    return whoCould(devices, label ? `run ${label}` : 'run this code');
-  }
-
-  /**
-   * The runs this host asked other devices for (0368), by document: its pages' to stop, as their own are, told with a
-   * document's runs (`askedOf`), so that a page loaded again still shows Stop for them. Kept while the host runs, as
-   * its means of stopping them are; the latest few hundred of each document.
-   */
-  private readonly asked = new Map<string, Set<string>>();
-
-  private askedHere(path: string, record: RunRecord): RunRecord {
-    let ids = this.asked.get(path);
-    if (!ids) this.asked.set(path, (ids = new Set()));
-    ids.add(record.id);
-    if (ids.size > ASKED_KEPT) ids.delete(ids.values().next().value!);
-    return record;
-  }
-
-  /**
-   * Your server device opened for work waiting for it (0073, step 4b; its Decided, 7), where `device` is one: by this
-   * device, as yours, for a while; it then takes what waits as it comes online. Said where it is not opened.
-   */
-  private async openServerDeviceFor(device: string): Promise<void> {
-    const server = await this.peers?.node.identity.serverOfDevice(device).catch(() => null);
-    if (!server || !this.person.openServerDevice) return;
-    try {
-      const { until } = await this.person.openServerDevice(server);
-      this.log(`your server device opened for a run that waits for it, until ${new Date(until).toISOString()}`);
-    } catch (e) {
-      this.log(`your server device not opened for a run that waits for it: ${(e as Error).message}`);
-    }
+  /** Which other device of the workspace runs code of these languages, where this one cannot (0368), in words (device-work.ts). */
+  whoRuns(languages: string[]): Promise<string | null> {
+    return this.work.whoRuns(languages);
   }
 
   /** The ids of a document's runs this host asked other devices for (0368), as its pages are told them. */
   askedOf(path: string): string[] {
-    return [...(this.asked.get(path) ?? [])];
+    return this.work.askedOf(path);
   }
 
-  /**
-   * A chunk run where this host cannot run it (0368): asked of a device of the workspace that offers to run its
-   * language for this one, the document first written and committed here so that device can have it. The run as it
-   * was queued there (that device's, named), or why not, and who could once online.
-   */
-  async runElsewhere(run: WorkRun, by: { name: string; color: string } = { name: 'Anonymous', color: '#888888' }): Promise<{ record: RunRecord } | { why: string | null }> {
-    if (!this.peers) return { why: null };
-    await this.writeForRender(run.path).catch((e: Error) => this.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
-    // Under an id of its own from the start: one that waits keeps it once taken (0368, step 5).
-    const asked = await this.peers.runElsewhere({ ...run, id: run.id ?? newRunId() });
-    if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
-    if (asked.why) return asked;
-    // None online that would run it for this one: it waits here for the first that would, once online (step 5).
-    const later = (await this.peers.runningFor(run.language, run.path))[0];
-    if (later && this.peers.waitingRuns) {
-      const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
-      const record = await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name);
-      // Your server device, shut while you are away (0073, step 4b): asked to open for it, which it does for this device.
-      if (later.own) void this.openServerDeviceFor(later.key);
-      return { record: this.askedHere(run.path, record) };
-    }
-    // None ever said it would: who could (one that runs it for others only), or that none does.
-    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer that runs code can.` };
+  /** A chunk run on another device of the workspace, where this host cannot run it (0368: device-work.ts). */
+  runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }> {
+    return this.work.runElsewhere(run, by);
   }
 
-  /**
-   * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
-   * host works for it and that its person may read the document): run as a person here would run it, but only where
-   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
-   * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
-   * (the asking device committed it just before).
-   */
-  async runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
-    let abs: string;
-    try {
-      abs = this.resolvePath(run.path);
-    } catch {
-      return { ok: false, why: 'There is no such document.' };
-    }
-    if (!this.runner.enabled) return { ok: false, why: 'Running code is off on this device.' };
-    const engine = this.runner.engineFor(run.language);
-    if (!engine) return { ok: false, why: `Nothing on this device runs ${run.language} chunks.` };
-    const { environment } = await this.runner.describe();
-    if (!environment?.available) return { ok: false, why: environment?.message ?? 'Code cannot run on this device now.' };
-    if (!environment.sandboxed) return { ok: false, why: 'This device runs code for other devices only sandboxed.' };
-    const end = Date.now() + RUN_SYNC_MS;
-    let header: string | null = null;
-    for (;;) {
-      await this.writeForRender(run.path).catch(() => undefined);
-      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
-      const text = await readFile(abs, 'utf8').catch(() => null);
-      const type = this.typeFor(run.path);
-      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial, anyPart);
-      if (header !== null || Date.now() > end) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    if (header === null) return { ok: false, why: `${run.path} has not synced that code to this device yet. Try again soon.` };
-    const record = this.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, ...(run.id ? { id: run.id } : {}) });
-    return { ok: true, record: { ...record } };
+  /** A chunk run asked of this host by another device of the workspace (0368: device-work.ts). */
+  runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
+    return this.work.runFor(asker, run, anyPart);
   }
 
-  /**
-   * A render asked of this host by another device of the workspace (0368, step 4; peers/work.ts has checked that this
-   * host renders for it and that its person may read the document): made as a person here would have it made, by this
-   * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
-   * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
-   */
-  /** Renders made for other devices in the last hour (0368, step 5), by what was asked: what was said, and the file's hash. */
-  private readonly servedRenders = new Map<string, { at: number; message: string; log: string; output: string }>();
-
-  async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
-    let abs: string;
-    try {
-      abs = this.resolvePath(ask.path);
-    } catch {
-      return { refused: 'There is no such document.' };
-    }
-    if (!this.typeFor(ask.path)) return { refused: 'There is no such document.' };
-    const comments = Comments.safeParse(ask.comments);
-    if (!comments.success) return { refused: 'Those comments could not be read.' };
-    const end = Date.now() + RUN_SYNC_MS;
-    for (;;) {
-      if (signal.aborted) return { refused: 'No longer wanted.' };
-      await this.writeForRender(ask.path).catch(() => undefined);
-      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
-      const text = await readFile(abs).catch(() => null);
-      if (text && hashing('sha256').update(text).digest('hex') === ask.hash) break;
-      if (Date.now() > end) return { refused: `${ask.path} has not finished syncing to this device. Try again soon.` };
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    // Made for a device already, from this very version, within the hour (0368, step 5: an asker that went away asks
-    // again on its return): given as it was, where what this host keeps of it is still that.
-    const key = `${ask.path}\0${ask.format}\0${ask.hash}\0${comments.data?.length ? hashing('sha256').update(JSON.stringify(comments.data)).digest('hex') : ''}`;
-    const kept = this.servedRenders.get(key);
-    if (kept && Date.now() - kept.at < SERVED_RENDER_MS) {
-      const output = await this.renders.output(ask.path, ask.format);
-      if (output && hashing('sha256').update(output).digest('hex') === kept.output) return { ok: true, message: kept.message, log: kept.log, output };
-    }
-    const { state, done } = await this.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode });
-    // Its progress, as it goes, to the device that asked.
-    let said = '';
-    const tell = setInterval(() => {
-      const now = state.progress ?? state.message;
-      if (now && now !== said) progress((said = now));
-    }, 500);
-    try {
-      const final = await done;
-      if (final.state !== 'done') return { ok: false, message: final.message, log: final.log, output: null };
-      const output = await this.renders.output(ask.path, ask.format);
-      if (output) {
-        for (const [k, v] of this.servedRenders) if (Date.now() - v.at >= SERVED_RENDER_MS) this.servedRenders.delete(k);
-        this.servedRenders.set(key, { at: Date.now(), message: final.message, log: final.log, output: hashing('sha256').update(output).digest('hex') });
-      }
-      return { ok: true, message: final.message, log: final.log, output };
-    } finally {
-      clearInterval(tell);
-    }
+  /** A render asked of this host by another device of the workspace (0368, step 4: device-work.ts). */
+  renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+    return this.work.renderFor(asker, ask, mayRunCode, progress, signal);
   }
 
   /** Whether it will sync but has not started to yet (as it opens): what the workspace's policy says is not known. */

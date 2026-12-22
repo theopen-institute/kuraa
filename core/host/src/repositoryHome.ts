@@ -357,6 +357,16 @@ export async function separateRepository(folder: string, home: string, turn?: (c
   return to;
 }
 
+/** Whether the history `gitDir` records this folder as the one it belongs to: asked of the git folder itself, whatever the folder points to. */
+export async function recordsFolder(gitDir: string, folder: string): Promise<boolean> {
+  return (await repositoryAt(gitDir).setting(FOLDER_SETTING).catch(() => null)) === (await real(folder));
+}
+
+/** A folder's pointer written again to its own history (1000 B8), which records it already (recordsFolder): nothing else of either touched. */
+export async function pointBack(folder: string, gitDir: string): Promise<void> {
+  await writePointer(folder, gitDir);
+}
+
 /** A pointer that leads nowhere, taken away: the folder is its files, to be made a workspace as any. */
 export async function dropPointer(folder: string, home?: string): Promise<void> {
   if ((await repositoryState(folder, home)).kind === 'nowhere') await rm(join(folder, '.git'), { force: true });

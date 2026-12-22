@@ -170,7 +170,9 @@ copy.
   *Settled (owner, 2026-12-21): refused plainly, saying to share it through Kuraa. A pointer is another computer's where
   the person's folder it names (random for each device, 0705) is unknown here; a folder moved or put back on the
   computer it is of is followed as before. Done (r1221-settled-host), where a service known to Kuraa syncs the folder,
-  or this computer's list has it.*
+  or this computer's list has it. A computer whose folder was taken all the same may take it back (owner, 2026-12-22):
+  only as its person asks, twice, and only where its own history of the folder is here and whole. Done
+  (r1221-take-back).*
 - **B9. Switching person**: `deviceHub.ts:217-240` sets `running = null` and awaits before signing in; `ensure()`
   (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.* *Done (r1221-hub-lows).*
 - **B10. Low.** `hub-joins.ts:216,225`: `hostOf(…)!` after its turn (a TypeError). `hub-workspaces.ts:205-209`: a

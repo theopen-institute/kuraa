@@ -321,6 +321,101 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     }
   }, 90_000);
 
+  it('takes back a folder another computer took, once asked: its pointer alone written, what changed in it taken in as changes made outside; refused where its history is not here, whole, and its own (1000 B8)', async () => {
+    const base = temp();
+    const was = process.env.HOME;
+    process.env.HOME = base;
+    try {
+      const mine = join(base, '.kuraa', 'people', '0123456789abcdef', 'repositories');
+      const theirs = `gitdir: ${join(base, '.kuraa', 'people', 'fedcba9876543210', 'repositories', 'novel-bbbbbb.git')}\n`;
+      const registry = join(base, 'data', 'workspaces.json');
+      const said: string[] = [];
+      const start = async () => {
+        const h = await startHub({ root: join(base, 'Dropbox', 'Workspaces'), registry, repositories: mine, token: 'tok', log: (m) => void said.push(m), hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+        running.push(h);
+        return h;
+      };
+      const stop = async (h: RunningHub) => {
+        await h.close();
+        running.splice(running.indexOf(h), 1);
+      };
+      const add = async (h: RunningHub, name: string) => ((await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).json()) as { workspace: { id: string; path: string } }).workspace;
+      type Row = { id: string; error?: string; takeBack?: true; opening?: boolean };
+      const row = async (h: RunningHub, id: string) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: Row[] }).workspaces.find((w) => w.id === id)!;
+      const tried = async (h: RunningHub, id: string) => {
+        await until(async () => !(await row(h, id)).opening, 15_000, `${id} tried`);
+        return row(h, id);
+      };
+      const takeBack = (h: RunningHub, id: string) => call(h, `/hub/api/workspaces/${id}/take-back`, { method: 'POST' });
+
+      let h = await start();
+      const novel = await add(h, 'Novel');
+      const essay = await add(h, 'Essay');
+      const history = pointer(novel.path);
+      await until(() => (JSON.parse(readFileSync(registry, 'utf8')) as { repository?: string }[]).every((e) => e.repository), 10_000, 'their places noted');
+      // One no other computer took, and open: nothing to take back, and nothing changed.
+      expect((await takeBack(h, novel.id)).status).toBe(200);
+      expect(pointer(novel.path)).toBe(history);
+      await stop(h);
+      const names = Array.from({ length: 6 }, (_, i) => `chapter-${i}.md`);
+      for (const n of names) writeFileSync(join(novel.path, n), `# ${n}\n`);
+      git(novel.path, 'add', '-A');
+      git(novel.path, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-qm', 'Chapters');
+      const whole = git(novel.path, 'rev-parse', 'HEAD');
+
+      // Another computer took it, and worked in it: a file written, another changed, most of the chapters gone.
+      writeFileSync(join(novel.path, '.git'), theirs);
+      writeFileSync(join(novel.path, 'theirs.md'), '# Theirs\n');
+      writeFileSync(join(novel.path, names[0]!), '# Changed there\n');
+      for (const n of names.slice(1)) rmSync(join(novel.path, n));
+
+      // Never by itself: said at the start, offered, the folder left as it is.
+      h = await start();
+      expect(await tried(h, novel.id)).toMatchObject({ takeBack: true, error: expect.stringMatching(/^Its folder was opened on another computer/) as string });
+      expect((await tried(h, essay.id)).takeBack).toBeUndefined();
+      expect(readFileSync(join(novel.path, '.git'), 'utf8')).toBe(theirs);
+
+      const back = await takeBack(h, novel.id);
+      expect(back.status).toBe(200);
+      expect(((await back.json()) as { workspace: Row }).workspace.error).toBeUndefined();
+      expect((await row(h, novel.id)).takeBack).toBeUndefined();
+      expect(pointer(novel.path)).toBe(history);
+      // Its files as the other left them, taken in as changes made outside the app: those gone held, not deleted (0821).
+      await until(() => git(novel.path, 'ls-tree', '--name-only', 'HEAD').includes('theirs.md'), 30_000, 'the other computer’s file taken in');
+      await until(() => said.some((m) => /5 files deleted outside the app: held/.test(m)), 30_000, 'those gone held');
+      expect(readFileSync(join(novel.path, names[0]!), 'utf8')).toBe('# Changed there\n');
+      expect(git(novel.path, 'ls-tree', '--name-only', 'HEAD').split('\n')).toEqual(expect.arrayContaining(names));
+      expect(git(novel.path, 'merge-base', '--is-ancestor', whole, 'HEAD')).toBe('');
+      await stop(h);
+
+      const taken = async (id: string, dir: string, why: RegExp) => {
+        writeFileSync(join(dir, '.git'), theirs);
+        const now = await start();
+        expect((await tried(now, id)).takeBack).toBeUndefined();
+        const refused = await takeBack(now, id);
+        expect(refused.status).toBe(409);
+        expect(((await refused.json()) as { error: string }).error).toMatch(why);
+        expect(readFileSync(join(dir, '.git'), 'utf8')).toBe(theirs);
+        await stop(now);
+      };
+      // The history noted is another folder's.
+      git(novel.path, 'config', 'kuraa.folder', essay.path);
+      await taken(novel.id, novel.path, /is not this folder’s/);
+      execFileSync('git', ['--git-dir', history, 'config', 'kuraa.folder', novel.path]);
+      // A file of it not here: not whole.
+      const blob = execFileSync('git', ['--git-dir', history, 'rev-parse', `${whole}:${names[1]!}`], { encoding: 'utf8' }).trim();
+      const object = join(history, 'objects', blob.slice(0, 2), blob.slice(2));
+      renameSync(object, `${object}.away`);
+      await taken(novel.id, novel.path, /is not whole/);
+      renameSync(`${object}.away`, object);
+      // Not here at all.
+      renameSync(history, `${history}.away`);
+      await taken(novel.id, novel.path, /history is not on this computer/);
+    } finally {
+      process.env.HOME = was;
+    }
+  }, 120_000);
+
   it('asks where a gone folder went: found by its bookmark, or where the person says, and its history put away once it is taken off', async () => {
     const base = temp();
     const root = join(base, 'Workspaces');

@@ -14,7 +14,7 @@ changes: [0073, 0110, 0914]
 > [0914](0914-a-workspace-unsealed-by-its-owners-choice.md), whose unsealed workspace would keep its private files
 > sealed.
 
-**Status: steps 1 to 3 built (2026-12-19); 4 and 5 proposed.** The owner, the same day: *"yes, merge it, and begin working on the remaining parts of this feature"*. Asked by the owner, on 0914's step 2 leaving the spaces no reader
+**Status: steps 1 to 3 built (2026-12-19), step 4 (2026-12-22); 5 proposed.** The owner, the same day: *"yes, merge it, and begin working on the remaining parts of this feature"*. Asked by the owner, on 0914's step 2 leaving the spaces no reader
 unsealed still sealed in an unsealed workspace: *"Is it possible to give users the ability to seal just some of their
 spaces on otherwise unsealed workspaces? Could mixed sealed/unsealed spaces be the default, and is this a reasonable
 idea? I'd want to think about the UI, but from a technical standpoint what costs does this come with?"* Then: *"This
@@ -145,7 +145,19 @@ could, for example, be a general setting: base workspace unsealed, but private d
      reader is away, and read by them from the server alone.
 4. **The setting and what is said**: *Private files sealed* in Privacy (0914), the owner's; New private file sealed
    from its first commit; Permissions… saying a file is sealed and what narrowing leaves behind; Privacy saying how
-   many files are sealed. *Not built.*
+   many files are sealed. *Built (2026-12-22), untried on two people's real devices*, in the app's words (0954), as:
+   - **Encrypt private files end to end (experimental)**, a box in Privacy, off, the owner's
+     (`POST /api/workspace/private-sealed`), asked about as it is turned on: what is sealed stays so when it is off again,
+     and what a server read before is read. Everyone sees how it stands: *Only private files are end-to-end encrypted.
+     The servers can read everything else.* (*Only some private files*, where the setting is off and some still are), and
+     how many of them they can read, as their device holds them (`PeopleInfo.privateSealed`), what is kept beside a
+     document not counted apart.
+   - **Permissions…** says a file or folder is, or as chosen would be, end-to-end encrypted; and, of one everyone read
+     until now, that its name and earlier versions stay where everyone and the servers read them. A document's
+     settings say it is encrypted (`PermissionsInfo.sealed`).
+   - **New private file**'s notice says whether the servers can read it, which it never had.
+   - **A server's own line** (adding one, and its page in People) says it reads everything but encrypted private files.
+   - No mark in the file list: the lock says it is read by fewer, and Permissions… the rest.
 5. **0914's step 2 on this**: Unseal… unseals the base and the spaces the owner reads, and leaves the workspace with
    private files sealed; asking each private space's readers is then theirs to take up or not. *Not built.*
 
@@ -179,19 +191,25 @@ What lands on the base, which a server reads in a workspace not sealed, though t
 ## Not decided
 
 - **The UI**, which the owner would think about: where the setting is, what it is called, whether a file's own choice
-  (3) is offered beside it, and how a sealed file is shown in the tree and in Permissions….
+  (3) is offered beside it, and how a sealed file is shown in the tree and in Permissions…. *Settled (owner,
+  2026-12-22): as step 4 is built; a file's own choice (3) is left out for now, as it needs a rule of its own.*
 - **When it is the default.** On for new workspaces at once, as the owner proposes, or offered as experimental first
   and made the default once sealing's ways have been used by a second person's devices for a while: the caution 0914
-  gave for making unsealed the default.
+  gave for making unsealed the default. *Settled (owner, 2026-12-22): experimental and off first; on for new workspaces
+  once a second person's devices have used it for a while.*
 - **Files for some people only, or for one person too.** Whether *private* means every audience narrower than
-  everyone, or only files for their maker alone.
+  everyone, or only files for their maker alone. *Settled (owner, 2026-12-22): every audience narrower than everyone, as
+  the rule is built.*
 - **The owner's reading**, (5): on by default in an unsealed workspace, as proposed, or off, so that private means
-  private from the owner as well.
+  private from the owner as well. *Settled (owner, 2026-12-22): the owner reads them, as built.*
 - **Sealed workspaces after this.** Whether a workspace sealed as a whole (0073, 0778) stays a choice of its own, or
   becomes this setting with the base sealed too.
 
 ## Later
 
+- **On for new workspaces**, once it has been used by a second person's devices, with a server, for a while.
+- **An invite link saying it**: pasted, a link for such a workspace still says its owner and its servers can read
+  everything in it, which says more than they can, as the link has no word for it.
 - **A private file's place in an arranged folder everyone reads**, kept where only its readers read it (1b: it shows
   at the folder's top).
 - **Commit messages on the workspace's own branch naming a path in a space**: a rename's references rewritten in base

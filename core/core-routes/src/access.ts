@@ -35,6 +35,8 @@ export interface PermissionsInfo {
   canWrite: boolean;
   /** Its readers are a space's that someone else chose, which only they or the owner change (0110). */
   readersLocked?: boolean;
+  /** In a space sealed for its readers (0938, 0073): kept from the workspace's servers. A folder's: what is made in it. */
+  sealed?: true;
 }
 
 /** The workspace's write rules and groups (0066). */
@@ -136,6 +138,8 @@ export const ACCESS = {
   ownerReads: coreRoute({ method: 'POST', path: '/api/workspace/owner-reads', body: wire<{ on: boolean }>(), reply: wire<{ ownerReads: boolean }>() }),
   /** An unsealed workspace (0914) sealed, by its owner: for good. */
   seal: coreRoute({ method: 'POST', path: '/api/workspace/seal', reply: wire<{ sealed: true }>() }),
+  /** Whether private files are sealed, in a workspace not sealed (0938): the owner's. Off, those sealed stay so. */
+  privateSealed: coreRoute({ method: 'POST', path: '/api/workspace/private-sealed', body: wire<{ on: boolean }>(), reply: wire<{ privateSealed: boolean }>() }),
   /** The workspace switched to sealed refs (0868), by its owner: once, for good. */
   sealedRefs: coreRoute({ method: 'POST', path: '/api/workspace/sealed-refs', reply: wire<{ sealedRefs: true }>() }),
   /** A file's pages published (0268). */

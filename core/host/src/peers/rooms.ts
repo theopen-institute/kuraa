@@ -95,6 +95,10 @@ export interface RoomsHost {
   log(msg: string): void;
   /** The space a path is in, or null (the workspace's own). */
   spaceOf(path: string): string | null;
+  /** The move that put a file into the space it is in, where it was made or seen here lately (1000 A17); null: none known. */
+  movedInto?(path: string): { space: string; branch: string; commit: string } | null;
+  /** Every such move. */
+  movedLately?(): { space: string; branch: string; commit: string }[];
   /** A file's text at a commit; null if it has none. */
   textAt(rev: string, path: string): Promise<string | null>;
 
@@ -355,6 +359,10 @@ export interface RoomsAcross extends PeerRooms {
   handedOver(name: string): void;
   /** A named version made by the device leading a room: its commit, or null. */
   askVersion(name: string, message: string): Promise<string | null>;
+  /** A room's file is for other readers now than those of the space it `was` in (null: the workspace's own) (1000 A17). */
+  readersChanged(name: string, was: string | null): void;
+  /** Where other devices' spaces are, or this one's, moved (1000 A17). */
+  spacesMoved(): void;
   /** Git here busy, or done (0865). */
   gitPausedChanged(paused: boolean): void;
 }
@@ -484,7 +492,59 @@ export class Rooms implements RoomsAcross {
 
   /** Whether a device's person may read a document: one in a space, only its audience (0066); nothing of it is said to anyone else. */
   private reads(link: PeerLink, path: string): boolean {
-    return this.node.mayReadSpace(link.key, this.host.spaceOf(path));
+    if (!this.node.mayReadSpace(link.key, this.host.spaceOf(path))) return false;
+    // A file just moved into its space (1000 A17): only a device that has the move, as it said. To one that has not, the
+    // file is everyone's: it would pass what is written here on to those the file was taken from, and commit it for them.
+    const moved = this.host.movedInto?.(path);
+    return !moved || !!this.hasMove.get(link)?.has(moved.commit);
+  }
+
+  /** The moves into spaces each device is known to have, by the commit that made them (reads). */
+  private readonly hasMove = new WeakMap<PeerLink, Set<string>>();
+
+  /** Which devices have the moves of files into spaces now: each that came to have one told the rooms of its files open here. */
+  spacesMoved(): void {
+    const all = this.closed ? [] : this.host.movedLately?.() ?? [];
+    for (const moved of new Map(all.map((m) => [m.commit, m])).values()) {
+      for (const link of this.node.links.values()) {
+        const tip = link.spaces?.[`${moved.space}/${moved.branch}`];
+        if (!tip || this.hasMove.get(link)?.has(moved.commit)) continue;
+        void (async () => {
+          // One it says that is not here yet (its own later work): looked at again once it is.
+          if (tip !== moved.commit && !(await this.host.git.isAncestor(moved.commit, tip))) return;
+          const has = this.hasMove.get(link) ?? new Set<string>();
+          if (has.has(moved.commit)) return;
+          this.hasMove.set(link, has.add(moved.commit));
+          for (const room of this.closed ? [] : this.host.liveRooms()) {
+            if (this.host.movedInto?.(room.path)?.commit !== moved.commit || !this.linksFor(room.path).includes(link)) continue;
+            this.send(link, this.openMessage(room));
+            this.review(room.key);
+          }
+        })().catch((e: Error) => this.log(`could not look whether ${link.remote} has a file's move into its space: ${e.message}`));
+      }
+    }
+  }
+
+  /**
+   * A room's file is for other readers now (1000 A17: moved into a space, or out of one): each device that may not have it
+   * live any more is told the room is closed here, and is out of its session, so that its people go on without this one's;
+   * and who leads is worked out again among those left. Nothing is said to a device that could not read it before.
+   */
+  readersChanged(name: string, was: string | null): void {
+    const room = this.host.roomView(name);
+    if (!room?.session) return;
+    const l = this.localOf(room.key);
+    for (const link of this.linksFor(null)) {
+      if (this.reads(link, room.path) || !this.node.mayReadSpace(link.key, was)) continue;
+      this.send(link, { type: 'room', op: 'close', key: room.key, base: null });
+      this.remote.get(link.key)?.delete(room.key);
+      this.host.sessionRelay.removePeerAwareness(link.key, room.name);
+      this.forgetClients(link.key, room.name);
+      const v = l.views.get(link.key);
+      if (v) l.views.set(link.key, { ...v, sees: [], holds: false });
+    }
+    this.review(room.key);
+    this.spacesMoved();
   }
 
   /**

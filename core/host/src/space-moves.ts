@@ -11,7 +11,8 @@ import { absent, present, readNoFollow, TREE_READ_MOST, writeAtomic } from './ba
 import { blobId } from './git.js';
 import type { HostPorts } from './host-ports.js';
 import { DATA } from './peers/index.js';
-import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { limitedTrailer } from './limited.js';
+import { besideName, mergeFile, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
 import type { Turn } from './base/serial.js';
@@ -26,6 +27,8 @@ export interface SpaceMovesPort {
   roomAt(branch: string, path: string): RoomRecord | undefined;
   current(rec: RoomRecord): ReturnType<RoomRecord['type']['parse']>['doc'];
   closeGone(rec: RoomRecord, to: string | null): void;
+  /** A room's file is for other readers now: the devices that may no longer read it let go of it (peers/rooms.ts). */
+  readersChanged(rec: RoomRecord, was: string | null): void;
   checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   unmarkWritten(rec: RoomRecord): Promise<void>;
   trailersHere(): Promise<string[]>;
@@ -35,9 +38,20 @@ export interface SpaceMovesPort {
   keepAside(paths: readonly string[]): Promise<KeptAside | null>;
 }
 
+/** The workspace's own branch moved under files of spaces it has too (makeWayForOwn): what is left once git is done. */
+export interface OwnMoved {
+  /** The paths git was given the workspace's own version of, to move on from. */
+  readonly paths: ReadonlySet<string>;
+  /** The spaces' files put back; `moved`: git moved on, what the workspace's own branch had new in them merged in. */
+  after(moved: boolean): Promise<void>;
+}
+
 /** Spaces' files moved, carried and brought in. */
 export class SpaceMoves {
   constructor(private readonly host: Pick<HostPorts, 'git' | 'spaces' | 'peers' | 'features' | 'gate' | 'resolvePath' | 'branchName' | 'requireWritable' | 'commitAll' | 'checkAll' | 'refsChanged' | 'filesChanged' | 'log' | 'serial' | 'merge' | 'typeFor' | 'filesOfDocument' | 'commitPaths' | 'commitIntoSpace' | 'flushNow' | 'commitNow'>, private readonly port: SpaceMovesPort) {}
+
+  /** Files whose move into their space is under way (1000 A17) that the folder has as the space's already (settleLimited). */
+  private readonly laidOut = new Set<string>();
 
   /**
    * Bring another device's history of a space in (0066): onto this device's
@@ -77,9 +91,11 @@ export class SpaceMoves {
     // does not have yet, taken for edits made here and merged with what comes again (the same, so nothing), never its
     // ref ahead of the files, whose old bytes the next sweep would commit as edits made here, undoing what came.
     const deleting: string[] = [];
+    const wereLimited = new Map(this.host.spaces.stillInOwn());
     for (const c of await this.host.spaces.changes(readNow || null, outcome.commit)) {
-      // A file the workspace's own branch has stays the workspace's (spaces.ts).
-      if (await this.host.git.has(`HEAD:${c.path}`)) continue;
+      // A file the workspace's own branch has stays the workspace's (spaces.ts), but one being moved here (1000 A17). One
+      // whose move is first seen now is written once the space has it (settleLimited).
+      if (!wereLimited.has(c.path) && (await this.host.git.has(`HEAD:${c.path}`))) continue;
       const abs = this.host.resolvePath(c.path);
       if (c.blob) {
         await mkdir(dirname(abs), { recursive: true });
@@ -90,16 +106,90 @@ export class SpaceMoves {
     if (deleting.length) {
       const aside = await this.port.keepAside(deleting);
       for (const p of deleting) await rm(this.host.resolvePath(p), { force: true });
+      // One the workspace's own branch still has, taken out of the space before its removal came (given back to everyone,
+      // say): everyone's again, as they have it, never taken for deleted here.
+      await this.host.git.checkoutFiles('HEAD', deleting.filter((p) => wereLimited.has(p)));
       const by = mine ? await this.host.git.log({ from: [outcome.commit], not: [mine], merges: 'none', max: 20 }).catch(() => []) : [];
       await aside?.done({ by: [...new Set(by.map((c) => c.author.name).filter(Boolean))], files: deleting.length >= 3 && deleting.length <= 10 ? (await this.host.git.list(outcome.commit, { recursive: true, mayFail: true })).filter((e) => e.type === 'blob').length + deleting.length : 0, from: readNow, space: id })
         .catch((e) => this.host.log(`could not put away what another device deleted of a space: ${(e as Error).message}`));
     }
     await point();
     await this.host.spaces.reread();
+    await this.settleLimited(turn);
     await this.host.checkAll(turn);
     this.host.filesChanged(null, { rooms: true });
     this.host.refsChanged();
     return outcome;
+  }
+
+  /**
+   * Files whose move into a space is under way (1000 A17), first seen so now (not yet `laidOut`): the folder's made the
+   * space's, with what was written here while they were everyone's (committed to everyone's history or not yet) merged in,
+   * from the version this history and the one it was moved from last had in common; and their rooms for the space's readers. Where that version is not here, or they
+   * cannot be merged, the space's as it is: what was committed stays in the workspace's own history, and what was not is
+   * kept beside, in the space.
+   */
+  async settleLimited(turn: Turn): Promise<void> {
+    for (const p of this.laidOut) if (!this.host.spaces.stillInOwn().has(p)) this.laidOut.delete(p);
+    const branch = (await this.host.branchName()) ?? 'HEAD';
+    for (const [path, m] of [...this.host.spaces.stillInOwn()]) {
+      if (this.laidOut.has(path)) continue;
+      this.laidOut.add(path);
+      const space = this.host.spaces.spaceOf(path)!;
+      const ref = this.host.spaces.refOf(space)!;
+      const [entry] = await this.host.git.list(ref, { paths: [path], mayFail: true });
+      if (!entry || (entry.mode !== '100644' && entry.mode !== '100755')) continue;
+      const theirs = await this.host.git.read(entry.oid);
+      const abs = this.host.resolvePath(path);
+      const here = (await lstat(abs).catch((e) => absent(e, null)))?.isFile() ? await readNoFollow(abs) : null;
+      const base = await this.metAt('HEAD', m.from, path);
+      const merged = here ? mergeFile(path, base, here, theirs, (p) => this.host.typeFor(p), [{ by: 'Written here' }, { by: 'As it was moved', commit: m.commit }]) : theirs;
+      const uncommitted = !merged && here && blobId(here) !== (await this.host.git.objectAt('HEAD', path)) ? here : null;
+      await mkdir(dirname(abs), { recursive: true });
+      await writeAtomic(abs, merged ?? theirs, { executable: entry.mode === '100755' });
+      const rec = this.port.roomAt(branch, path);
+      if (rec) {
+        rec.openedFor(space);
+        this.port.readersChanged(rec, null);
+      }
+      this.host.log(`${path} was given to fewer readers, and the workspace's own history has it still: what is written in it here is for them from now`);
+      if (merged && !merged.equals(theirs)) await this.host.commitIntoSpace(turn, space, [path], `Take what was written in ${path} before it was moved here`);
+      if (uncommitted) await this.keepBesideInSpace(path, space, uncommitted, m.commit);
+    }
+  }
+
+  /** A file as it was where the workspace's own history here (`own`) and the commit it was moved from last met; null where that is not here. */
+  private async metAt(own: string, from: string, path: string): Promise<Buffer | null> {
+    const met = await this.host.git.mergeBase(own, from);
+    return met ? this.host.git.fileAt(met, path) : null;
+  }
+
+  /** Bytes of a space's file that could not be merged into it, kept beside it, in the space. */
+  private async keepBesideInSpace(path: string, space: string, bytes: Buffer, by: string): Promise<void> {
+    const first = besideName(path, by);
+    let aside = first;
+    for (let n = 2; present(this.host.resolvePath(aside, { link: 'self' })) || !!this.host.spaces.spaceOf(aside) || (await this.host.git.has(`HEAD:${aside}`)); n++) aside = first.replace(/(\.conflict-[0-9a-z]+)/, `$1-${n}`);
+    const abs = this.host.resolvePath(aside);
+    // Into the space first, by its bytes: never in the folder in no history, where the next sweep would take it for everyone's.
+    const branch = await this.host.branchName();
+    if (!branch) throw new Error('No branch is checked out');
+    await this.host.spaces.commit(space, branch, [{ path: aside, content: bytes }], withTrailers(`Keep the other version of ${path} as ${aside.slice(aside.lastIndexOf('/') + 1)}`, [], await this.port.trailersHere()), (raw) => this.port.signRaw(raw));
+    await writeAtomic(abs, bytes);
+  }
+
+  /**
+   * As a host starts: a file whose move into a space is under way (1000 A17), in the folder as the workspace's own branch
+   * has it where the space has another version, was not laid out before the host stopped (settleLimited, OwnMoved): written
+   * as the space has it, never taken for an edit that undoes the space's.
+   */
+  async layOutLimited(): Promise<void> {
+    for (const [path] of this.host.spaces.stillInOwn()) {
+      this.laidOut.add(path);
+      const ref = this.host.spaces.refOf(this.host.spaces.spaceOf(path)!)!;
+      const [[entry], own, [here]] = [await this.host.git.list(ref, { paths: [path], mayFail: true }), await this.host.git.objectAt('HEAD', path), await this.host.git.hashFiles([path])];
+      if (!entry || entry.oid === own || here !== own) continue;
+      await writeAtomic(this.host.resolvePath(path), await this.host.git.read(entry.oid), { executable: entry.mode === '100755' });
+    }
   }
 
   /**
@@ -115,6 +205,8 @@ export class SpaceMoves {
     for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)).filter((r) => ofOnly(r.name)));
     if (!refs.length) return 0;
     const ids = new Set(own.map((r) => r.name.slice(SPACES.length, SPACES.length + 32)));
+    // Being moved here, and the workspace's own still (1000 A17): as its own branch has them, once the space is let go of.
+    const limited = [...this.host.spaces.stillInOwn().keys()].filter((p) => !only || only.has(this.host.spaces.spaceOf(p)!));
     for (const id of this.host.spaces.ids()) {
       if (only && !only.has(id)) continue;
       const ref = this.host.spaces.refOf(id);
@@ -125,6 +217,7 @@ export class SpaceMoves {
         await rm(this.host.resolvePath(f.path), { force: true });
       }
     }
+    await this.host.git.checkoutFiles('HEAD', limited);
     await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
     await this.host.spaces.reread();
     await this.host.checkAll(turn);
@@ -201,8 +294,9 @@ export class SpaceMoves {
     const coming = await this.host.git.changes(met ?? base, theirs).catch(() => null);
     if (!coming) return;
     for (const { path } of coming) {
-      // A path the workspace's own branch has stays the workspace's, and is not written from the space (bringSpace).
-      if (await this.host.git.has(`HEAD:${path}`)) continue;
+      // A path the workspace's own branch has stays the workspace's, and is not written from the space (bringSpace); but
+      // one being moved here, written from it (1000 A17).
+      if (!this.host.spaces.stillInOwn().has(path) && (await this.host.git.has(`HEAD:${path}`))) continue;
       let abs: string;
       try {
         abs = this.host.resolvePath(path);
@@ -252,24 +346,53 @@ export class SpaceMoves {
       const branch = await this.host.branchName();
       if (!branch) throw new Error('No branch is checked out');
       const from = this.host.spaces.spaceOf(path);
-      if (from === target) return;
+      // In the workspace's own history too: its own file, or one whose move into a space never ended (its mover's device
+      // stopped between the two, 1000 A17), which moving it there again ends.
+      const own = target && (await this.host.git.has(`HEAD:${path}`)) ? await this.host.git.head() : null;
+      if (from === target && !own) return;
       // A plain file: into the space as the working tree has it (its mode too), never through a link (spaces.ts).
       if (!(await lstat(this.host.resolvePath(path))).isFile()) throw new HttpError(409, `${path} is not a plain file`);
       const trailers = await this.port.trailersHere();
-      const message = (what: string) => withTrailers(what, [], trailers);
+      const message = (what: string, more: string[] = []) => withTrailers(what, [], [...more, ...trailers]);
       // Into the space first, then out of where it was: a move that fails half-way leaves the file where it was, or in
       // both (the wider shows, as before the move), never in neither, where its next commit would be everyone's.
-      if (target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.port.signRaw(raw), { keepIndex: true });
-      if (from) await this.host.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.port.signRaw(raw), { keepIndex: true });
-      else await this.port.commitRemoval(path, message(`Move ${path} to a narrower audience`));
+      // Where the workspace's own history has it, the commit says which commit it was moved from (limited.ts), so that a
+      // device the space reaches first knows the file for the space's (1000 A17): made even where the space has it already.
+      if (target && from !== target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`, own ? [limitedTrailer(own, path, branch)] : []), (raw) => this.port.signRaw(raw), { keepIndex: true, ...(own ? { always: true } : {}) });
+      const moved = target ? await this.host.git.commitAt(spaceRef(target, branch)) : null;
+      if (from && from !== target) await this.host.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.port.signRaw(raw), { keepIndex: true });
+      if (own) await this.port.commitRemoval(path, message(`Move ${path} to a narrower audience`));
       await this.host.spaces.reread();
+      if (target && moved) this.host.spaces.noteMoved(path, { space: target, branch, commit: moved });
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
-      if (rec) rec.openedFor(target);
+      if (rec) {
+        rec.openedFor(target);
+        this.port.readersChanged(rec, from);
+      }
       if (!target) await this.host.commitPaths(turn, [path], message(`Move ${path} to everyone in the workspace`));
       this.host.refsChanged();
       this.host.filesChanged([path], { rooms: true });
     });
+  }
+
+  /**
+   * A person's own file beside a document in a space (0082), as the folder has it now, committed into that space: where it
+   * was in the workspace's own history (written before the document was moved there by someone else, who leaves others'
+   * files theirs to move), moved out of it with this change, which is for the document's readers (1000 A17).
+   */
+  async commitBeside(turn: Turn, space: string, path: string, message: string): Promise<void> {
+    const branch = await this.host.branchName();
+    const own = (await this.host.git.has(`HEAD:${path}`)) ? await this.host.git.head() : null;
+    if (!own || !branch) return void (await this.host.commitIntoSpace(turn, space, [path], message));
+    const trailers = await this.port.trailersHere();
+    await this.host.requireWritable();
+    const moved = await this.host.spaces.commit(space, branch, [{ path }], withTrailers(message, [], [limitedTrailer(own, path, branch), ...trailers]), (raw) => this.port.signRaw(raw), { keepIndex: true, always: true });
+    await this.port.commitRemoval(path, withTrailers(`Move ${path} to a narrower audience`, [], trailers));
+    await this.host.spaces.reread();
+    if (moved) this.host.spaces.noteMoved(path, { space, branch, commit: moved });
+    this.host.refsChanged();
+    this.host.filesChanged([path], { rooms: true });
   }
 
   /**
@@ -331,19 +454,40 @@ export class SpaceMoves {
     if (shown) this.host.filesChanged(null, { rooms: true });
   }
 
-  async makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<void> {
-    if (!this.host.spaces?.entries().length) return;
+  /**
+   * `makeWayForOwn`, for files whose move into their space is under way (1000 A17): where `next` has the removal, or more
+   * written in everyone's, the file stays the space's: kept while git moves on from the workspace's own version, then put
+   * back (OwnMoved). Where `next` has the move whole and the path all the same (given back to everyone, or changed by
+   * someone who had not the removal), it is everyone's, and the space's is set aside as any.
+   */
+  async makeWayForOwn(turn: Turn, head: string | null, next: string): Promise<OwnMoved> {
+    const kept: { path: string; bytes: Buffer | null; executable: boolean; was: string | null; will: string | null; from: string }[] = [];
+    const moved: OwnMoved = { paths: new Set(), after: (did) => this.putBack(turn, kept, did) };
+    if (!this.host.spaces?.entries().length) return moved;
+    const limited = this.host.spaces.stillInOwn();
     const from = head ? await this.host.git.treeAt(head) : null;
     const to = await this.host.git.treeAt(next);
     const added = to ? await this.host.git.changes(from, to).catch(() => []) : [];
     const coming = new Set(added.filter((c) => !c.old).map((c) => c.path));
     const branch = (await this.host.branchName()) ?? 'HEAD';
     for (const [path, space] of this.host.spaces.entries()) {
-      if (!coming.has(path)) continue;
+      const under = limited.get(path);
+      if (!coming.has(path) && !under) continue;
+      const [was, will] = [head ? await this.host.git.objectAt(head, path) : null, await this.host.git.objectAt(next, path)];
+      // Nothing of it changes in the workspace's own branch: git leaves it, unless the move is whole there now.
+      const still = will ? await this.host.spaces.underWay(space, path, next) : under;
       const rec = this.port.roomAt(branch, path);
       const abs = this.host.resolvePath(path, { link: 'self' });
       // As it is here, where it is (0832): one that could not be looked at stops the change, never taken for none.
       const st = await lstat(abs).catch((e) => absent(e, null));
+      if (still) {
+        if (was === will) continue;
+        kept.push({ path, bytes: st?.isFile() ? await readNoFollow(abs) : null, executable: st?.isFile() ? (st.mode & 0o100) !== 0 : false, was, will, from: still.from });
+        (moved.paths as Set<string>).add(path);
+        if (st?.isFile()) await rm(abs, { force: true });
+        if (was) await this.host.git.checkoutFiles('HEAD', [path]);
+        continue;
+      }
       let bytes: Buffer;
       if (rec && leads(rec)) bytes = Buffer.from(rec.type.serialize(this.port.current(rec), rec.previous), 'utf8');
       else if (st?.isFile()) bytes = await readNoFollow(abs);
@@ -357,12 +501,46 @@ export class SpaceMoves {
       const aside = await this.setAsideInSpace(turn, path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
       // Where the workspace's file goes, nothing of the space's is left for git to write over.
       if (st && !st.isDirectory()) await rm(abs, { force: true });
+      // Where the branch had it all along, as it had it, for git to go on from.
+      if (was) await this.host.git.checkoutFiles('HEAD', [path]);
       if (rec) {
         await this.port.unmarkWritten(rec);
         this.port.closeGone(rec, aside);
       }
       this.host.log(`${path} came on the workspace's own branch: the file of that name fewer read kept for them as ${aside}`);
     }
+    return moved;
+  }
+
+  /** Files of spaces put back over the workspace's own once git has moved on (OwnMoved), or has not. */
+  private async putBack(turn: Turn, kept: { path: string; bytes: Buffer | null; executable: boolean; was: string | null; will: string | null; from: string }[], moved: boolean): Promise<void> {
+    if (!kept.length) return;
+    const more: string[] = [];
+    for (const f of kept) {
+      const abs = this.host.resolvePath(f.path);
+      if (!f.bytes) {
+        await rm(abs, { force: true });
+        continue;
+      }
+      let bytes = f.bytes;
+      if (moved && f.will) {
+        // Written in everyone's by someone who has not the move yet: into the space's too, or no one here would see it.
+        const base = f.was ? await this.host.git.read(f.was) : await this.metAt('HEAD', f.from, f.path);
+        const merged = mergeFile(f.path, base, f.bytes, await this.host.git.read(f.will), (p) => this.host.typeFor(p), [{ by: 'As fewer read it' }, { by: 'As everyone reads it' }]);
+        if (!merged) this.host.log(`${f.path} was changed for everyone too, and could not be merged: that version stays in the workspace's own history`);
+        else if (!merged.equals(f.bytes)) {
+          bytes = merged;
+          more.push(f.path);
+        }
+      }
+      await mkdir(dirname(abs), { recursive: true });
+      await writeAtomic(abs, bytes, { executable: f.executable });
+    }
+    await this.host.spaces.reread();
+    // Those the workspace's own had not until now, the space's since before: laid out as they are.
+    for (const f of kept) this.laidOut.add(f.path);
+    await this.settleLimited(turn);
+    for (const path of more) await this.host.commitPaths(turn, [path], `Take what was written in ${path} for everyone`);
   }
 
   /**

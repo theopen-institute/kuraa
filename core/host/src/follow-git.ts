@@ -252,11 +252,16 @@ export class FollowGit {
       inRooms.add(rec.path);
       for (const c of rec.companions) keptByRooms.add(c);
     }
-    const was = [...before.keys()].filter((p) => !own.has(p) && !inRooms.has(p) && !keptByRooms.has(p));
+    // But one whose move into its space was under way on the old branch (1000 A17), which the folder has as the space's:
+    // the space's to commit, unless git put the new branch's own there; then the workspace's own on the new branch.
+    const limited = new Set([...before].filter(([p, f]) => f.limited && own.has(p)).map(([p]) => p));
+    const ownBlobs = new Map(limited.size ? (await this.host.git.list('HEAD', { recursive: true, paths: [...limited], mayFail: true })).map((e) => [e.path, e.oid]) : []);
+    const was = [...before.keys()].filter((p) => (!own.has(p) || limited.has(p)) && !inRooms.has(p) && !keptByRooms.has(p));
     const hashes = await this.host.git.hashFiles(was);
     const changed = new Map<string, string[]>();
     was.forEach((p, i) => {
       const f = before.get(p)!;
+      if (limited.has(p) && (hashes[i] === null || hashes[i] === ownBlobs.get(p))) return;
       if (hashes[i] !== f.oid && !theSwitchs(p, hashes[i] ?? null)) changed.set(f.space, [...(changed.get(f.space) ?? []), p]);
     });
     const carried = new Set<string>();
@@ -290,6 +295,7 @@ export class FollowGit {
         this.host.log(`could not take ${p} away, which its space has not on ${to}: ${(e as Error).message}`);
       }
     }
+    await this.host.git.checkoutFiles('HEAD', [...limited].filter((p) => !after.has(p) && !carried.has(p)));
     await spaces.refresh(to);
     // Its mark kept where a file could not be written or taken away: the switch is finished at the next start.
     if (whole) await this.laidOut();

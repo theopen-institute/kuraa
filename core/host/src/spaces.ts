@@ -18,6 +18,7 @@ import { dirname, join } from 'node:path';
 import type { Repository } from './repository.js';
 import { readIfThere, writeAtomic } from './base/files.js';
 import { SPACES, spaceRef } from './base/spaceRefs.js';
+import { LimitedMoves, type Limited } from './limited.js';
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 
 /** A space's refs, named in the sync core's leaf (0792 R2). */
@@ -45,6 +46,16 @@ export interface SpaceFile {
   space: string;
   oid: string;
   executable: boolean;
+  /** Its move here, where the workspace's own branch still has the path too (1000 A17: limited.ts). */
+  limited?: Limited;
+}
+
+/** A file moved into a space, for what only a device that has the move too is told of it live (peers/rooms.ts). */
+export interface MovedInto {
+  space: string;
+  branch: string;
+  /** The commit that put it there. */
+  commit: string;
 }
 
 export interface SpaceChange {
@@ -63,7 +74,47 @@ export class Spaces {
   /** The branch the index is for: the one the folder's files of spaces are laid out for (refresh). */
   private branch: string | null = null;
 
-  constructor(private readonly git: Repository, private readonly dir: string) {}
+  /** Files being moved here whose removal from the workspace's own branch has not come (1000 A17): the space's all the same. */
+  private limited = new Map<string, Limited>();
+  /** Files moved into a space since this host started, or under way as it did: each with the move. */
+  private readonly movedHere = new Map<string, MovedInto>();
+  private readonly moves: LimitedMoves;
+
+  /** `mayTakeOut`: whether whoever signed a commit may change a file in the workspace's own history (limited.ts). */
+  constructor(private readonly git: Repository, private readonly dir: string, mayTakeOut: (commit: string, path: string) => Promise<boolean> = async () => true) {
+    this.moves = new LimitedMoves(git, mayTakeOut);
+  }
+
+  /** The files of spaces the workspace's own branch still has too, their move under way (1000 A17), each with it. */
+  stillInOwn(): ReadonlyMap<string, Limited> {
+    return this.limited;
+  }
+
+  /** The move that put a file into the space it is in, where it was made or seen since this host started. */
+  movedInto(path: string): MovedInto | null {
+    const m = this.movedHere.get(path);
+    return m && this.index.get(path) === m.space ? m : null;
+  }
+
+  /** Every such move, of a file still in the space it was moved into. */
+  movedLately(): MovedInto[] {
+    return [...this.movedHere.keys()].flatMap((p) => this.movedInto(p) ?? []);
+  }
+
+  /** A file moved into a space by this device. */
+  noteMoved(path: string, moved: MovedInto): void {
+    this.movedHere.set(path, moved);
+  }
+
+  /**
+   * The move of a file into the space it is read from here, still under way where the workspace's own branch is at `own`
+   * (1000 A17); null: complete there, or none (the path in both by collision). Only of the same branch of both.
+   */
+  async underWay(id: string, path: string, own: string, tip?: string): Promise<Limited | null> {
+    const ref = this.branch ? spaceRef(id, this.branch) : null;
+    const [at, ownAt] = [tip ?? (ref && this.readFrom.get(id) === ref ? await this.git.commitAt(ref) : null), await this.git.commitAt(own)];
+    return at && ownAt && this.branch ? this.moves.underWay(at, ownAt, this.branch, path) : null;
+  }
 
   /** The space a file is in (for the branch checked out); null: the workspace's own. */
   spaceOf(path: string): string | null {
@@ -98,10 +149,15 @@ export class Spaces {
   async refresh(branch: string | null): Promise<Map<string, SpaceFile>> {
     const { files, readFrom, at } = await this.filesAt(branch);
     this.index = new Map([...files].map(([path, f]) => [path, f.space]));
+    this.limited = new Map([...files].flatMap(([path, f]) => (f.limited ? [[path, f.limited] as const] : [])));
+    for (const [path, m] of this.limited) this.movedHere.set(path, { space: this.index.get(path)!, branch: m.branch, commit: m.commit });
     this.readFrom = readFrom;
     this.readAt = at;
     this.branch = branch;
     await this.writeExclude();
+    // Out of git's index, where the workspace's own branch still has them: plain git, asked to commit everything, never
+    // takes what they hold now for everyone.
+    if (this.limited.size) await this.git.unstage([...this.limited.keys()]).catch(() => undefined);
     return files;
   }
 
@@ -131,8 +187,10 @@ export class Spaces {
    */
   async filesAt(branch: string | null): Promise<{ files: Map<string, SpaceFile>; readFrom: Map<string, string>; at: Map<string, string> }> {
     const readFrom = await this.readRefs(branch);
-    // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows).
+    // A path the workspace's own branch has stays the workspace's (two with one path: the wider one shows), but one whose
+    // move here is under way (1000 A17: limited.ts), the space's from the moment the space has it.
     const own = new Set((await this.git.list(ownRef(branch), { recursive: true, mayFail: true })).map((e) => e.path));
+    const ownAt = readFrom.size && branch ? await this.git.commitAt(ownRef(branch)) : null;
     const files = new Map<string, SpaceFile>();
     const at = new Map<string, string>();
     for (const [id, ref] of readFrom) {
@@ -140,7 +198,10 @@ export class Spaces {
       if (!commit) continue;
       at.set(id, commit);
       for (const e of await this.git.list(commit, { recursive: true, mayFail: true })) {
-        if (!own.has(e.path) && !files.has(e.path)) files.set(e.path, { space: id, oid: e.oid, executable: e.mode === '100755' });
+        if (files.has(e.path)) continue;
+        const limited = own.has(e.path) && ownAt && branch && ref === spaceRef(id, branch) ? await this.moves.underWay(commit, ownAt, branch, e.path) : null;
+        if (own.has(e.path) && !limited) continue;
+        files.set(e.path, { space: id, oid: e.oid, executable: e.mode === '100755', ...(limited ? { limited } : {}) });
       }
     }
     return { files, readFrom, at };
@@ -176,12 +237,15 @@ export class Spaces {
     const gone: string[] = [];
     for (const c of changes) {
       const holder = this.index.get(c.path);
+      // One whose move here is under way stays the space's while the space has it (1000 A17).
+      if (c.new && holder === id && this.limited.has(c.path)) continue;
       if (c.new && own.has(c.path)) {
         if (holder === id) this.index.delete(c.path);
       } else if (c.new) {
         if (!holder || id < holder) this.index.set(c.path, id);
       } else if (holder === id) {
         this.index.delete(c.path);
+        this.limited.delete(c.path);
         gone.push(c.path);
       }
     }
@@ -212,8 +276,13 @@ export class Spaces {
       const space = this.index.get(path);
       return space ? { ref: this.readFrom.get(space)!, space } : ((await this.besideItsDocument(path, own, branch)) ?? { ref: own, space: null });
     }
-    if (await this.git.objectAt(own, path)) return { ref: own, space: null };
-    for (const [id, ref] of await this.readRefs(branch)) if (await this.git.objectAt(ref, path)) return { ref, space: id };
+    const ownAt = (await this.git.objectAt(own, path)) ? await this.git.commitAt(own) : null;
+    for (const [id, ref] of await this.readRefs(branch)) {
+      if (!(await this.git.objectAt(ref, path))) continue;
+      const tip = ownAt && branch && ref === spaceRef(id, branch) ? await this.git.commitAt(ref) : null;
+      if (!ownAt || (tip && (await this.moves.underWay(tip, ownAt, branch!, path)))) return { ref, space: id };
+    }
+    if (ownAt) return { ref: own, space: null };
     return (await this.besideItsDocument(path, own, branch)) ?? { ref: own, space: null };
   }
 

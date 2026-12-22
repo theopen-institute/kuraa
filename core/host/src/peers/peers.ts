@@ -41,6 +41,7 @@ import { Bringing } from './bringing.js';
 import { PerDevice } from './perDevice.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
+import { commitSigner } from '../signing.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -257,6 +258,8 @@ const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL 
 export interface PeerRooms {
   connected(link: PeerLink): void;
   disconnected(link: PeerLink): void;
+  /** Where another device's spaces are, or this one's, moved (1000 A17: which devices have a file's move into a space). */
+  spacesMoved?(): void;
   message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void;
   /** The devices in a session of this path now. */
   devicesWith(path: string): PeerLink[];
@@ -300,6 +303,7 @@ export class Peers {
     accepted: (link) => {
       if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected${link.way ? ` (${link.way})` : ''}`);
       this.rooms?.connected(link);
+      this.rooms?.spacesMoved?.();
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
@@ -337,6 +341,7 @@ export class Peers {
       if (this.refsSaid.get(link) !== said || !link.heads) {
         this.refsSaid.set(link, said);
         this.syncFrom(link);
+        this.rooms?.spacesMoved?.();
         this.statusChanged();
         this.saidClear(link);
         // A carrier keeping plain history its carried packs were not known to hold (0832): asked again, by what is said now;
@@ -521,6 +526,17 @@ export class Peers {
     };
   }
 
+  /**
+   * Whether whoever signed a commit may change a file in the workspace's own history, by the policy as it is (1000 A17):
+   * someone in the workspace, or once in it (what counts of theirs was judged as it came in: gate.ts, cuts.ts).
+   */
+  async signerMayChange(commit: string, path: string): Promise<boolean> {
+    const signer = await commitSigner(this.host.git, commit);
+    const person = signer ? await this.node.identity.personOfKey(signer) : null;
+    const { policy } = await this.node.policy();
+    return !!person && (policy.role(person) !== null || policy.out.people.has(person)) && mayChangeAt(policy, person, path);
+  }
+
   async start(): Promise<void> {
     // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
     await this.host.git.setSetting('core.symlinks', 'false').catch(() => undefined);
@@ -528,7 +544,10 @@ export class Peers {
     else await this.node.start(true);
     // The policy as it stands reacted to (0919): what a stop left undone, and links expired meanwhile.
     void this.members.reacting.changed().catch((e: Error) => this.host.log(`reacting to the policy: ${e.message}`));
-    this.stopRefs = this.host.onRefsChanged(() => this.announce());
+    this.stopRefs = this.host.onRefsChanged(() => {
+      this.announce();
+      this.rooms?.spacesMoved?.();
+    });
     this.elsewhere.start();
     const identity = this.node.identity;
     this.data = this.makeData?.({

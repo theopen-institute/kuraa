@@ -181,9 +181,35 @@ interface Asked {
   author?: string;
 }
 
-/** A render made for another device (0368, step 4): whether it may run code for that device. */
+/** A render made for another device (0368, step 4): whether it may run code for that device, and when it no longer wants it. */
 export interface Served {
   mayRunCode: boolean;
+  /** Aborted once that device no longer wants it (1000 A11): stopped then, where no one else asked for it too. */
+  signal?: AbortSignal;
+}
+
+/** A render listed: waiting its turn, or under way. */
+interface Listed {
+  state: RenderState;
+  done: Promise<RenderState>;
+  begun?: boolean;
+  /** Aborted once no one wants it (1000 A11): it stops, and what it made, or that it stopped, is not kept. */
+  stop: AbortController;
+  /** How many want it: each device it is made for until it no longer does, a person here for good. */
+  wanted: number;
+}
+
+/** What a render stopped as no one wants it any more says. */
+const STOPPED = 'The render was stopped.';
+
+/** One more wants a render: for good, or until `signal` is aborted. The last gone, it stops. */
+function want(r: Listed, signal?: AbortSignal): void {
+  r.wanted++;
+  const gone = () => {
+    if (!--r.wanted) r.stop.abort();
+  };
+  if (signal?.aborted) gone();
+  else signal?.addEventListener('abort', gone, { once: true });
 }
 
 /**
@@ -200,7 +226,7 @@ export interface RemoteRenders {
 }
 
 export class Renders {
-  private readonly current = new Map<string, { state: RenderState; done: Promise<RenderState>; begun?: boolean }>();
+  private readonly current = new Map<string, Listed>();
   /** One render at a time per document. */
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly closing = new AbortController();
@@ -430,7 +456,10 @@ export class Renders {
     const under = this.current.get(key);
     // One waiting to run reads the document when it runs: joined. One that has begun may have read it before what was
     // asked for now was written (a style chosen as it renders): rendered again after it, in a render of its own.
-    if (under && !under.begun) return under;
+    if (under && !under.begun && !under.stop.signal.aborted) {
+      want(under, served?.signal);
+      return under;
+    }
     // Listed before anything is awaited: asked again meanwhile, it is this render that is joined, not a second one
     // started that would take the first's place (and the first, finishing, take away what the second was asked with).
     const now = new Date().toISOString();
@@ -439,7 +468,8 @@ export class Renders {
       startedAt: now, finishedAt: null, output: null,
     };
     let finish!: (s: RenderState) => void;
-    const entry: { state: RenderState; done: Promise<RenderState>; begun?: boolean } = { state, done: new Promise<RenderState>((r) => (finish = r)) };
+    const entry: Listed = { state, done: new Promise<RenderState>((r) => (finish = r)), stop: new AbortController(), wanted: 0 };
+    want(entry, served?.signal);
     this.current.set(key, entry);
     const over = () => {
       if (this.current.get(key) === entry) this.current.delete(key);
@@ -463,7 +493,7 @@ export class Renders {
     }
     const job = (this.queues.get(path) ?? Promise.resolve()).then(() => {
       entry.begun = true;
-      return this.run(state, person, asked);
+      return this.run(state, person, asked, AbortSignal.any([this.closing.signal, entry.stop.signal]));
     });
     const done = job.then(() => state, (e: Error) => {
       Object.assign(state, { state: 'failed', message: e.message, finishedAt: new Date().toISOString(), progress: null });
@@ -471,7 +501,8 @@ export class Renders {
     }).then(async (s) => {
       // Kept, then no longer live: else, between the two, it is neither, and what it made from (or that it is done at
       // all) is asked of a file not yet written.
-      await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
+      // Stopped, no one wanting it: not kept, over what the last one came to.
+      if (!entry.stop.signal.aborted) await this.keep(s).catch((e: Error) => this.o.log(`could not keep the render of ${path}: ${e.message}`));
       over();
       return s;
     });
@@ -480,7 +511,7 @@ export class Renders {
       if (this.queues.get(path) === done) this.queues.delete(path);
       finish(s);
       try {
-        this.o.finished?.(s);
+        if (!entry.stop.signal.aborted) this.o.finished?.(s);
       } catch (e) {
         this.o.log(`after the render of ${path}: ${(e as Error).message}`);
       }
@@ -515,8 +546,11 @@ export class Renders {
     return this.o.links({ text, path: joined ? null : path, anchors: joined?.anchors ?? {} });
   }
 
-  private async run(state: RenderState, person: PresenceUser | null, asked: Asked): Promise<void> {
+  private async run(state: RenderState, person: PresenceUser | null, asked: Asked, wanted: AbortSignal): Promise<void> {
     const { path, format } = state;
+    // No one wants it any more, rather than the host closing (which leaves what was made).
+    const unwanted = () => wanted.aborted && !this.closing.signal.aborted;
+    if (unwanted()) throw new Error(STOPPED);
     state.message = 'Rendering…';
     // A folder (0093): its documents joined, each as it is now, into one in scratch.
     const { compile } = asked;
@@ -588,7 +622,7 @@ export class Renders {
       // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {
-        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal, asked.author);
+        const got = await this.o.remote!.render(path, format, comments ?? [], progress, wanted, asked.author);
         if ('why' in got) {
           route = route.here;
           progress('Rendering here…');
@@ -607,13 +641,13 @@ export class Renders {
       if (!('why' in route) && !('remote' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
         // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
-        release = await ('alone' in route ? this.alone : this.engines).take(this.closing.signal, () => progress('Waiting for another render…'));
+        release = await ('alone' in route ? this.alone : this.engines).take(wanted, () => progress('Waiting for another render…'));
         state.progress = null;
       }
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
       else if ('remote' in route) {
         // Made on another device (0368, step 4), from what this one committed (flushed above).
-        const got = first ?? (await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal, asked.author));
+        const got = first ?? (await this.o.remote!.render(path, format, comments ?? [], progress, wanted, asked.author));
         if ('why' in got) {
           const who = await this.o.elsewhere?.(extensionOf(asRendered(path)), format).catch(() => null);
           result = { ok: false, message: [got.why ?? 'No other device would render it now.', who].filter(Boolean).join(' '), log: '' };
@@ -624,7 +658,7 @@ export class Renders {
       } else if ('alone' in route) {
         // Rendered with no environment (0107): given what it reads, as the host lets it have it.
         const r = route.alone;
-        result = await this.backstop(0, (signal) => r.render({
+        result = await this.backstop(0, wanted, (signal) => r.render({
           scratch,
           workspace: this.o.root,
           read: (file) => this.o.read(asRendered(path), file),
@@ -643,9 +677,9 @@ export class Renders {
         for (let round = 0; ; round++) {
           const from = round ? await prepare() : input;
           const used = tools;
-          const made = await this.backstop(BUILDING_MS, async (signal) => found.renderer.render(await this.o.runner.renderContext(found.engine, scratch, signal, progress, used, asRendered(path)), { input: from, format, ...extra }));
+          const made = await this.backstop(BUILDING_MS, wanted, async (signal) => found.renderer.render(await this.o.runner.renderContext(found.engine, scratch, signal, progress, used, asRendered(path)), { input: from, format, ...extra }));
           result = made;
-          if (made.ok || made.givenUp || round >= MAX_REPAIRS || this.closing.signal.aborted) break;
+          if (made.ok || made.givenUp || round >= MAX_REPAIRS || wanted.aborted) break;
           // Parts its tools lacked (LaTeX packages): added, then rendered again.
           const repair = await tools.repair(result.log);
           if (!repair) break;
@@ -671,6 +705,8 @@ export class Renders {
       const without = result.ok && comments?.length && !takes && !renderer?.takesComments?.length ? ' Without its comments: what rendered it puts none in.'
         : result.ok && joined?.comments && !joined.comments.length ? ' No comments to put in.' : '';
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
+      // Stopped, though it was made all the same: thrown away.
+      if (unwanted()) throw new Error(STOPPED);
       if (result.ok && (made || result.output)) {
         const bytes = made ?? (await readOutput(scratch, result.output!));
         if (!bytes) {
@@ -699,7 +735,7 @@ export class Renders {
    * ever. The signal it was given is aborted then, to end what it started. `beyond`: what may take longer besides
    * (building an environment and adding to tools, where code runs, which the limit does not count).
    */
-  private async backstop(beyond: number, render: (signal: AbortSignal) => Promise<RenderResult>): Promise<RenderResult & { givenUp?: true }> {
+  private async backstop(beyond: number, wanted: AbortSignal, render: (signal: AbortSignal) => Promise<RenderResult>): Promise<RenderResult & { givenUp?: true }> {
     const limit = this.o.runner.renderTimeLimitMs;
     const stop = new AbortController();
     let timer: NodeJS.Timeout | undefined;
@@ -711,7 +747,7 @@ export class Renders {
       timer.unref();
     });
     try {
-      return await Promise.race([render(AbortSignal.any([this.closing.signal, stop.signal])), givenUp]);
+      return await Promise.race([render(AbortSignal.any([wanted, stop.signal])), givenUp]);
     } finally {
       clearTimeout(timer);
     }

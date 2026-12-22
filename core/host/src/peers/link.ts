@@ -565,6 +565,8 @@ export type ControlMessage =
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
   /** Stop what is done for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
+  /** What this device asked for under an id is no longer wanted (1000 A11): it gave up waiting, and may ask another. Of any kind of work. */
+  | { type: 'work-unwanted'; id: string }
   /** A server device asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
   | { type: 'yours'; id: string; ask: unknown }
   /** The answer (0467): what was asked, or why not. */

@@ -424,6 +424,23 @@ describe('run outputs as they happen (0062)', () => {
     expect(await b.out.pending(DOC)).toEqual([]);
   });
 
+  it('still show a run asked of two devices under one id, once the first stops it or goes (1000 A11)', async () => {
+    const [b, a, c] = [device('b'), device('a'), device('c')];
+    await connect(b, a, c);
+    const running = (id: string) => run(id, 'x', { state: 'running', outputs: [], finishedAt: null });
+    for (const d of [a, c]) for (const id of ['r1', 'r2']) d.out.ran(running(id));
+    await deliver(a, b);
+    await deliver(c, b);
+    const said = b.changes.length;
+    a.out.ran({ ...running('r1'), state: 'cancelled' });
+    await deliver(a, b);
+    b.out.disconnected(a.key);
+    expect(b.changes).toHaveLength(said);
+    // The last to have it: gone with it.
+    b.out.disconnected(c.key);
+    expect(b.changes.at(-1)).toEqual({ path: DOC, added: [], removed: ['r1', 'r2'] });
+  });
+
   it('take runs only from a member, about its own, well formed; and send by git alone a run too large', async () => {
     const [a, b, stranger] = [device('a'), device('b'), device('s')];
     await connect(a, b);

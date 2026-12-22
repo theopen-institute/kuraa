@@ -87,13 +87,15 @@ export class WorkElsewhere {
   /**
    * Work asked of another device by message (0368): of those connected that offer it for this one (their offers as
    * `test` asks: a server, then this person's own, then others'; `first` before them, where it is one), each in turn
-   * until one takes it. The record of it there, and which device; or why none did.
+   * until one takes it. The record of it there, and which device; or why none did, `stopped` where a person stopped it
+   * (stopAsked), and no other is asked.
    */
-  async ask(kind: string, ask: WorkAsk, test: (offer: Offer) => boolean, first?: string): Promise<{ device: OfferingDevice; record: Record<string, unknown> } | { why: string | null }> {
+  async ask(kind: string, ask: WorkAsk, test: (offer: Offer) => boolean, first?: string): Promise<{ device: OfferingDevice; record: Record<string, unknown> } | { why: string | null; stopped?: true }> {
     let why: string | null = null;
     for await (const { device, link } of this.inTurn(kind, ask, test, first)) {
       const answer = await this.work.ask(link, kind, ask);
       if (answer.ok) return { device, record: answer.record };
+      if (answer.stopped) return { why: answer.why, stopped: true };
       why = `${device.name}: ${answer.why}`;
     }
     return { why };

@@ -3,7 +3,8 @@
 // run-work.ts and render-work.ts): this module says who may ask, about which document, and how much at once, hands what
 // is asked to its kind, and names none. Over the control channel, on links let in: `work` (asked: what is asked, under its
 // kind's name), `worked` (taken, with the record of it there, or not, and why), `work-stop` (stop what was asked for a
-// document).
+// document), `work-unwanted` (what was asked under this id is no longer wanted: its asker gave up waiting, and may have
+// asked another device; 1000 A11). Work asked over a stream is told so by its stream closing.
 //
 // What is asked is named, never code to run as such: the device doing it runs only what its own copy of the document
 // holds, after the workspace's rules have judged that copy (its kind's to see to). Whether this device works for the
@@ -36,7 +37,7 @@ export interface WorkAsk {
 }
 
 /** What asking came to: the record of it as it was taken there, or why not. */
-export type WorkAnswer = { ok: true; record: Record<string, unknown> } | { ok: false; why: string };
+export type WorkAnswer = { ok: true; record: Record<string, unknown> } | { ok: false; why: string; /** Its asker's person stopped it: no other device is asked. */ stopped?: true };
 
 /** Who asked, as this device knows them: their device's key, their person's (null: none, a server), their name. */
 export interface Asker {
@@ -83,8 +84,12 @@ export interface AskedWork<A extends WorkAsk = WorkAsk> extends OfferReader {
 /** A kind asked by a message, and answered by one: a record of it, small, what comes of it reaching the asker otherwise. */
 export interface MessageWork<A extends WorkAsk = WorkAsk> extends AskedWork<A> {
   readonly by: 'message';
-  /** Do it, for a device this one does it for, whose person may read the document. */
-  do(asker: Asker, ask: A, may: AskerMay): Promise<WorkAnswer>;
+  /**
+   * Do it, for a device this one does it for, whose person may read the document. `signal` is aborted once that device no
+   * longer wants it (1000 A11), as it is taken or after, its answer never having reached it: what can be stopped of it
+   * is, and what cannot leaves nothing behind, as another device may have been asked for the same.
+   */
+  do(asker: Asker, ask: A, may: AskerMay, signal: AbortSignal): Promise<WorkAnswer>;
   /** Stop what is done of it for a document. */
   stop?(path: string): void;
 }
@@ -133,43 +138,96 @@ export const MOST_PATH = 4096;
 /** What a device is told that asks what this one cannot read, or a kind of work it knows nothing of. */
 const NOT_UNDERSTOOD = 'That is not work this device understands.';
 
+/** Work this device was asked by message (1000 A11). */
+interface Taken {
+  /** Aborted once its asker no longer wants it. */
+  stop: AbortController;
+  /** The link it was last answered on, as taken; null until then. */
+  answeredOn: PeerLink | null;
+}
+
+/** Under what work asked of this device is kept: who asked, and the ask's id. */
+const askedBy = (link: PeerLink, id: string) => `${link.key} ${id}`;
+
 export class Work {
-  /** Asked of other devices, not yet answered: by id. */
-  private readonly asked = new Map<string, { key: string; kind: string; ask: WorkAsk; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
+  /** Asked of other devices, not yet answered: by id, with the link it was last asked on. */
+  private readonly asked = new Map<string, { key: string; link: PeerLink; kind: string; ask: WorkAsk; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
   /** Devices whose link closed with something asked of them, until they are back or BACK_WITHIN_MS is up (1000 A11). */
   private readonly away = new Map<string, NodeJS.Timeout>();
+  /**
+   * What this device gave up asking other devices for (1000 A11): by device, each ask's id, with when the device was told
+   * (null: not yet, there being no link to it). Told again as it is let in, where its link went soon after.
+   */
+  private readonly unwanted = new Map<string, Map<string, number | null>>();
   /** Work asked here under its asker's id, by device, kind and id (1000 A11): what each came to, joined where asked again. */
-  private readonly known = new Map<string, { at: number; answer: Promise<WorkAnswer> }>();
-  /** What this device asked other devices for by message, by document: whom to tell when it is to stop. */
-  private readonly askedFor = new Map<string, Set<string>>();
+  private readonly known = new Map<string, { at: number; answer: Promise<WorkAnswer>; taken: Taken }>();
+  /** Work asked here by message, by device and the ask's id (askedBy): to stop where its asker no longer wants it. */
+  private readonly taken = new Map<string, Taken>();
+  /** What this device asked other devices for by message, by document: whom to tell when it is to stop, and the asks' ids. */
+  private readonly askedFor = new Map<string, Map<string, Set<string>>>();
   /** How much other devices have asked here and is not yet answered, by device. */
   private readonly answering = new Map<string, number>();
 
   constructor(private readonly ctx: WorkContext, private readonly o: { backWithinMs?: number } = {}) {}
 
-  /** Ask `link`'s device to do some work of a kind; its answer, or why not (gone, or no answer in time). */
+  /** Ask `link`'s device to do some work of a kind; its answer, or why not (gone, or no answer in time: it is told to stop, 1000 A11). */
   ask(link: PeerLink, kind: string, ask: WorkAsk, ms = ANSWER_MS): Promise<WorkAnswer> {
     const id = randomBytes(12).toString('hex');
     return new Promise<WorkAnswer>((resolve) => {
-      const timer = setTimeout(() => this.answered(id, { ok: false, why: 'The other device did not answer in time.' }), ms);
+      const timer = setTimeout(() => this.giveUp(id, { ok: false, why: 'The other device did not answer in time.' }), ms);
       timer.unref();
-      this.asked.set(id, { key: link.key, kind, ask, done: resolve, timer });
-      if (!this.askedFor.has(ask.path)) this.askedFor.set(ask.path, new Set());
-      this.askedFor.get(ask.path)!.add(link.key);
+      this.asked.set(id, { key: link.key, link, kind, ask, done: resolve, timer });
+      let devices = this.askedFor.get(ask.path);
+      if (!devices) this.askedFor.set(ask.path, (devices = new Map()));
+      const ids = devices.get(link.key) ?? new Set();
+      devices.set(link.key, ids.add(id));
+      if (ids.size > MOST_KNOWN) ids.delete(ids.values().next().value!);
       link.send({ type: 'work', id, [kind]: ask });
     });
   }
 
-  /** Stop what is done for a document on every device this one asked for some of it. */
+  /**
+   * Stop what is done for a document on every device this one asked for some of it: what no device has taken yet too,
+   * which another would else be asked for next, or this one take a moment after (1000 A11). A device not connected now
+   * is told as it is let in again: of what it was asked, by id, never of the document, where others may run by then.
+   */
   stopAsked(path: string, links: (key: string) => PeerLink | undefined): void {
-    for (const key of this.askedFor.get(path) ?? []) links(key)?.send({ type: 'work-stop', path });
+    for (const [id, a] of this.asked) if (a.ask.path === path) this.giveUp(id, { ok: false, why: 'It was stopped.', stopped: true });
+    for (const [key, ids] of this.askedFor.get(path) ?? []) {
+      const link = links(key);
+      if (link) link.send({ type: 'work-stop', path });
+      else for (const id of ids) this.unwant(key, id);
+      ids.clear();
+    }
   }
 
-  /** A device went away: what was asked of it is answered, as not done. */
+  /** What was asked is waited for no more: answered here, as not done, and its device told, so that it does not go on with it (1000 A11). */
+  private giveUp(id: string, answer: WorkAnswer): void {
+    const a = this.asked.get(id);
+    if (!a) return;
+    this.answered(id, answer);
+    this.unwant(a.key, id, this.away.has(a.key) ? undefined : a.link);
+  }
+
+  /** Tell a device that what it was asked under an id is no longer wanted: on `link`, or, without one open, as it is let in again (back). */
+  private unwant(key: string, id: string, link?: PeerLink): void {
+    let ids = this.unwanted.get(key);
+    if (!ids) this.unwanted.set(key, (ids = new Map()));
+    const now = link && !link.closed;
+    ids.set(id, now ? Date.now() : null);
+    if (ids.size > MOST_KNOWN) ids.delete(ids.keys().next().value!);
+    if (now) link.send({ type: 'work-unwanted', id });
+  }
+
+  /** A device went away: what was asked of it is answered, as not done, and it is told so if it comes back. */
   gone(key: string): void {
+    for (const [id, a] of this.asked) {
+      if (a.key !== key) continue;
+      this.answered(id, { ok: false, why: 'The other device went offline.' });
+      this.unwant(key, id);
+    }
     clearTimeout(this.away.get(key));
     this.away.delete(key);
-    for (const [id, a] of this.asked) if (a.key === key) this.answered(id, { ok: false, why: 'The other device went offline.' });
   }
 
   /**
@@ -186,14 +244,23 @@ export class Work {
 
   /**
    * A device let in again (1000 A11): what was asked of it while its link closed is asked again on the new one, under
-   * the same ids (the work's own, made by this device), so the doer joins what it has rather than starting another.
+   * the same ids (the work's own, made by this device), so the doer joins what it has rather than starting another. And
+   * told first what is no longer wanted of what it was asked before, which it may not have heard.
    */
   back(link: PeerLink): void {
+    const ids = this.unwanted.get(link.key);
+    this.unwanted.delete(link.key);
+    // Told longer ago, on a link that has stood since: it heard.
+    for (const [id, at] of ids ?? []) if (at === null || Date.now() - at < KNOWN_MS) this.unwant(link.key, id, link);
     const timer = this.away.get(link.key);
     if (!timer) return;
     clearTimeout(timer);
     this.away.delete(link.key);
-    for (const [id, a] of this.asked) if (a.key === link.key) link.send({ type: 'work', id, [a.kind]: a.ask });
+    for (const [id, a] of this.asked) {
+      if (a.key !== link.key) continue;
+      a.link = link;
+      link.send({ type: 'work', id, [a.kind]: a.ask });
+    }
   }
 
   private answered(id: string, answer: WorkAnswer): void {
@@ -205,7 +272,7 @@ export class Work {
   }
 
   /** A message about work, from a device of this workspace let in (node.ts). */
-  received(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void {
+  received(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' | 'work-unwanted' }>): void {
     // Of its shape (messages.ts, as it came): what it says is checked here for what it may ask.
     if (m.type === 'worked') {
       const a = this.asked.get(m.id);
@@ -219,10 +286,34 @@ export class Work {
       if (this.ctx.mayRead(link.key, m.path)) for (const k of this.ctx.kinds) if (k.by === 'message') k.stop?.(m.path);
       return;
     }
-    void this.serveOnce(link, m).then(
-      (answer) => link.send({ type: 'worked', id: m.id, ...answer }),
-      (e: Error) => link.send({ type: 'worked', id: m.id, ok: false, why: e.message }),
-    );
+    if (m.type === 'work-unwanted') return this.noLongerWanted(link, m.id);
+    const key = askedBy(link, m.id);
+    const taken: Taken = this.taken.get(key) ?? { stop: new AbortController(), answeredOn: null };
+    this.taken.set(key, taken);
+    if (this.taken.size > MOST_KNOWN) this.taken.delete(this.taken.keys().next().value!);
+    const answer = (a: WorkAnswer) => {
+      // No longer wanted: thrown away, whatever it came to.
+      if (taken.stop.signal.aborted) return;
+      if (!a.ok) this.taken.delete(key);
+      else if (!link.closed) taken.answeredOn = link;
+      link.send({ type: 'worked', id: m.id, ...a });
+    };
+    void this.serveOnce(link, m, taken).then(answer, (e: Error) => answer({ ok: false, why: e.message }));
+  }
+
+  /**
+   * What this device was asked under an id is no longer wanted by the device that asked it (1000 A11), which alone may
+   * say so (ids are kept by who asked): stopped, by its kind. Not where the answer went on this same link: the two
+   * crossed, and the asker had it. An answer that went on a link closed since may never have come: stopped.
+   */
+  private noLongerWanted(link: PeerLink, id: string): void {
+    const taken = this.taken.get(askedBy(link, id));
+    this.taken.delete(askedBy(link, id));
+    if (!taken || taken.answeredOn === link) return;
+    this.ctx.log(`peers: what ${link.key.slice(0, 8)}… asked (${id.slice(0, 8)}) is no longer wanted: stopped`);
+    // Asked again under the work's own id, it is done anew, not joined to what stops.
+    for (const [k, r] of this.known) if (r.taken === taken) this.known.delete(k);
+    taken.stop.abort();
   }
 
   /**
@@ -230,11 +321,11 @@ export class Work {
    * again under its id (its link replaced while this device took it) is joined to what it came to, not done again; what
    * was refused may be asked again. Without an id (a run of a release before 0368's step 5) it is served each time.
    */
-  private serveOnce(link: PeerLink, m: Extract<ControlMessage, { type: 'work' }>): Promise<WorkAnswer> {
+  private serveOnce(link: PeerLink, m: Extract<ControlMessage, { type: 'work' }>, taken: Taken): Promise<WorkAnswer> {
     const kind = this.ctx.kinds.find((k): k is MessageWork => k.by === 'message' && Object.hasOwn(m, k.kind));
     const ask = kind?.read(m[kind.kind]);
     if (!kind || !ask) return Promise.resolve({ ok: false, why: NOT_UNDERSTOOD });
-    const serve = () => this.serve<WorkAnswer>(link, kind, ask, `, asked ${m.id.slice(0, 8)}`, (why) => ({ ok: false, why }), (asker, may) => kind.do(asker, ask, may));
+    const serve = () => this.serve<WorkAnswer>(link, kind, ask, `, asked ${m.id.slice(0, 8)}`, (why) => ({ ok: false, why }), (asker, may) => kind.do(asker, ask, may, taken.stop.signal));
     if (!ask.id) return serve();
     const key = `${link.key} ${kind.kind} ${ask.id}`;
     const now = Date.now();
@@ -245,10 +336,17 @@ export class Work {
     const was = this.known.get(key);
     if (was) {
       this.ctx.log(`peers: ${kind.kind} ${ask.id} asked again by ${link.key.slice(0, 8)}…: joined to the one it has here`);
+      // Asked under another id than before (its asker started again, say): that one's to stop from now on.
+      const before = was.taken;
+      if (before !== taken) {
+        for (const [k, t] of this.taken) if (t === before) this.taken.delete(k);
+        taken.stop.signal.addEventListener('abort', () => before.stop.abort(), { once: true });
+        was.taken = taken;
+      }
       return was.answer;
     }
     const answer = serve();
-    const entry = { at: now, answer };
+    const entry = { at: now, answer, taken };
     this.known.set(key, entry);
     // Refused, or failed: asked again, served again.
     const forget = () => {

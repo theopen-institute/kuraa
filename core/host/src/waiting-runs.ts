@@ -20,8 +20,8 @@ interface Waiting {
 }
 
 export interface WaitingContext {
-  /** Ask the devices online that would run it: the run as it was queued there; or why one refused; or none online (null). */
-  send(run: WorkRun): Promise<{ record: RunRecord } | { why: string | null }>;
+  /** Ask the devices online that would run it: the run as it was queued there; or why one refused; or none online (null); `stopped`: by a person here meanwhile. */
+  send(run: WorkRun): Promise<{ record: RunRecord } | { why: string | null; stopped?: true }>;
   /** Tell the document's open pages how a run stands. */
   tell(path: string, record: RunRecord): void;
   log(m: string): void;
@@ -114,12 +114,16 @@ export class WaitingRuns {
     await this.load();
     let changed = false;
     for (const w of [...this.list]) {
+      // Stopped (drop) while one before it was sent.
+      if (!this.list.includes(w)) continue;
       if (this.now() > w.until) {
         this.fail(w, `Waited a day for ${w.record.device} to be online, and was not run.`);
         changed = true;
         continue;
       }
-      const sent = await this.ctx.send(w.run).catch((e: Error) => ({ why: e.message }));
+      const sent = await this.ctx.send(w.run).catch((e: Error): Awaited<ReturnType<WaitingContext['send']>> => ({ why: e.message }));
+      // Stopped as it was sent (drop, which says so): not failed too.
+      if ('stopped' in sent || !this.list.includes(w)) continue;
       if ('record' in sent) {
         this.list = this.list.filter((x) => x !== w);
         changed = true;

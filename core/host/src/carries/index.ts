@@ -7,6 +7,7 @@ import backupXwingNamed from './backup-xwing-named.js';
 import checkpointFromBase from './checkpoint-from-base.js';
 import checkpointsSigned from './checkpoints-signed.js';
 import genesisFromStart from './genesis-from-start.js';
+import podmanBuildMinutes from './podman-build-minutes.js';
 import rImagesAnOption from './r-images-an-option.js';
 import serverPushMoved from './server-push-moved.js';
 import serverReportsMoved from './server-reports-moved.js';
@@ -38,6 +39,7 @@ export const CARRIES: readonly AnyCarry[] = [
   serverReportsMoved,
   serverPushMoved,
   rImagesAnOption,
+  podmanBuildMinutes,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

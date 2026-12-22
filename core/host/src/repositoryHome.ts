@@ -381,6 +381,33 @@ async function foundOnDisk(folder: string, pointer: string): Promise<string | nu
   return there;
 }
 
+/** The Kuraa homes a history may be under: the one `home` (the repositories folder a hub keeps them in) is in, and this one. */
+function kuraaHomes(home?: string): string[] {
+  const homes = [kuraaHome()];
+  if (home) {
+    const h = resolve(home).split(sep);
+    // `<Kuraa home>/people/<folder>/repositories` (0705), or `<Kuraa home>/repositories`.
+    if (h.at(-1) === REPOSITORIES) homes.unshift(h.at(-3) === 'people' ? h.slice(0, -3).join(sep) : h.slice(0, -1).join(sep));
+  }
+  return homes;
+}
+
+/**
+ * Whether a pointer that leads nowhere was written on another computer (1000 B8), as far as can be told: it names the
+ * folder of a person (`people/<folder>/repositories`, 0705) no one here has. A person's folder is named at random as it
+ * is made on each device, so the same person's on another computer has another name, though both computers' home
+ * folders may be called the same. Not so (this computer's) where the folder it was kept in is here, wherever the Kuraa
+ * home has moved, or where it names no such folder: its history is lost, not elsewhere.
+ */
+export async function pointerFromElsewhere(pointer: string, home?: string): Promise<boolean> {
+  const parts = pointer.split(/[\\/]/).filter(Boolean);
+  const at = parts.length - 2;
+  if (at < 2 || parts[at] !== REPOSITORIES || parts[at - 2] !== 'people') return false;
+  if (await isDir(dirname(pointer))) return false;
+  for (const k of kuraaHomes(home)) if (await isDir(join(k, 'people', parts[at - 1]!))) return false;
+  return true;
+}
+
 /**
  * A pointer that leads nowhere, found again where the Kuraa home it named has moved (0716): an iPhone app is given a new
  * container at each install and update, and its path with it; a computer's home folder may be renamed. Looked for in
@@ -394,12 +421,7 @@ async function foundInHome(folder: string, pointer: string, home?: string): Prom
   if (at < 0 || parts[at] !== REPOSITORIES) return null;
   const name = parts[at + 1]!;
   const tail = parts.slice(at >= 2 && parts[at - 2] === 'people' ? at - 2 : at);
-  const homes = [kuraaHome()];
-  if (home) {
-    const h = resolve(home).split(sep);
-    // `<Kuraa home>/people/<folder>/repositories` (0705), or `<Kuraa home>/repositories`.
-    if (h.at(-1) === REPOSITORIES) homes.unshift(h.at(-3) === 'people' ? h.slice(0, -3).join(sep) : h.slice(0, -1).join(sep));
-  }
+  const homes = kuraaHomes(home);
   const places = [...(home ? [join(home, name)] : []), ...homes.map((k) => join(k, ...tail)), ...(process.env.KURAA_REPOSITORIES ? [join(process.env.KURAA_REPOSITORIES, name)] : [])];
   for (const there of new Set(places)) {
     if (resolve(there) === resolve(pointer) || !(await isDir(there))) continue;

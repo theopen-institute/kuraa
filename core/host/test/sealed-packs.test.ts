@@ -47,6 +47,10 @@ describe('sealed pack logs (0073, step 3a)', () => {
     // Plain git brought the same.
     await until(() => refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device by plain git');
 
+    // And that it left the workspace's own history: changed before, Bo's would be a change to everyone's plan.md still, which
+    // stays at its path, the space's kept beside it, so that the space's last commit has no plan.md.
+    await until(() => git(dirB, 'log', '--format=%s', 'HEAD').includes('Move plan.md to a narrower audience') && existsSync(join(dirB, 'plan.md')), 30_000, 'the plan no longer everyone’s on Bo’s device');
+
     // Bo changes it: his device seals it in a log of its own, which Ada's takes in, thin, on the commits it builds on.
     const friday = refOr(dirB, spaceRef);
     writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Bo brings cake.\n');

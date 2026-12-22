@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 173 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 174 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 67 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 49 records proposed, decided or in progress
+- [Open](#open): 50 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -877,6 +877,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 | [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md) | Unsent work put back by a device signed in again | done |
 | [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | proposed |
+| [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | proposed |
 
 ## Hosts, hubs and servers
 
@@ -1246,3 +1247,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
 | [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | in progress |
 | [1010](1010-an-identity-retired-without-a-new-rule.md) | An identity retired without a new rule | proposed |
+| [1011](1011-three-weaknesses-in-the-policys-reading.md) | Three weaknesses in the policy's reading | proposed |

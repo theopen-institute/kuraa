@@ -90,7 +90,8 @@ the policy, the checkpoints and the identity's log are left out.
 
 **To be mended first**, on `main` whichever way is chosen: a handover counts by the giver's identity key as it is *now*
 (`identityKeyNow`, who.ts), so a giver who moves or recovers their identity afterwards could undo it for a device that
-reads the workspace anew. Found by 1003's reviews, by reading; not yet shown by a test on `main`.
+reads the workspace anew. Found by 1003's reviews, by reading; not yet shown by a test on `main`
+([1011](1011-three-weaknesses-in-the-policys-reading.md), 2).
 
 ## Not decided
 

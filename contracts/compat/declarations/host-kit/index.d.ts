@@ -929,6 +929,13 @@ interface PersonContext extends BaseContext {
     onContributions(fn: () => void): () => void;
 }
 /**
+ * What a feature is given to take back what it gave, once it is off for its person (`HostFeature.offForPerson`): what
+ * its part keeps, the log, and of the services the device's `platform.searchIndex` alone, which gives nothing more and
+ * only takes out (`remove`, `forget`, `clear`: its person's); any other is null.
+ * @since kuraa.host.person 1.1
+ */
+type PersonOffContext = Pick<PersonContext, 'id' | 'log' | 'kept' | 'service'>;
+/**
  * A feature's person part, as made (0298, step 1).
  * @since kuraa.host.person 1.0
  */
@@ -1293,6 +1300,16 @@ interface HostFeature<Settings = FeatureSettings> {
      * @since kuraa.host.person 1.0
      */
     person?(ctx: PersonContext): PersonPart;
+    /**
+     * What its part for the person takes back once it is off for them (1000 R7): what it gave the device to keep, which
+     * would else outlast it (the documents given to the system's search). Asked once its part has closed as they switch
+     * it off, for themselves or on this device; and each time the host starts with it off, as it may have been switched
+     * off while the app was closed, or not have finished: so what is taken back already it leaves, and one that throws is
+     * logged and asked again then. Never as the host merely stops, nor as the app is updated. Off, it has only what this
+     * takes (`PersonOffContext`).
+     * @since kuraa.host.person 1.1
+     */
+    offForPerson?(ctx: PersonOffContext): void | Promise<void>;
     /**
      * Its part for a server (1001 §1): made once in a server's own process as it starts, where whoever runs it has the
      * feature on, and closed as it stops; never in a person's server device, nor on any other host. Its manifest says
@@ -2829,7 +2846,7 @@ interface WorkspacesService {
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.7";
-    readonly 'kuraa.host.person': "1.0";
+    readonly 'kuraa.host.person': "1.1";
     readonly 'kuraa.server': "1.0";
     readonly 'server.web': "1.1";
     readonly 'server.requests': "1.0";
@@ -2869,4 +2886,4 @@ declare const SERVED: Readonly<{
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
 export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
-export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonOffContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

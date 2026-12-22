@@ -43,6 +43,14 @@ export interface PersonContext extends BaseContext {
 }
 
 /**
+ * What a feature is given to take back what it gave, once it is off for its person (`HostFeature.offForPerson`): what
+ * its part keeps, the log, and of the services the device's `platform.searchIndex` alone, which gives nothing more and
+ * only takes out (`remove`, `forget`, `clear`: its person's); any other is null.
+ * @since kuraa.host.person 1.1
+ */
+export type PersonOffContext = Pick<PersonContext, 'id' | 'log' | 'kept' | 'service'>;
+
+/**
  * A feature's person part, as made (0298, step 1).
  * @since kuraa.host.person 1.0
  */

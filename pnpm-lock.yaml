@@ -2019,6 +2019,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.15
         version: 6.43.15
+      '@kuraa-writer/code':
+        specifier: workspace:*
+        version: link:../code
       '@kuraa-writer/editor':
         specifier: workspace:*
         version: link:../../core/editor

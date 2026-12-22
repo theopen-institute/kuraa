@@ -3,7 +3,8 @@
 // for the runner of the document's room (`ctx.service(CODE_RUNNER)`, while Running code is in use), tells it the chunks
 // it finds, and draws each through what draws chunks. Which run is which chunk's, how each stands and running them are
 // this component's (the core's until 1000 M2, `kuraa.code` 1.1's `runner`, which the core still serves by asking this);
-// what the host runs, and its routes, are the core's `kuraa.running`.
+// what the host runs, and its routes, are the core's `kuraa.running`. With it, how an editor holds a runner that may come
+// later (`lateRunner`): the editor opens a document as the page starts, before Running code is in use.
 import { servicePoint } from '@kuraa-writer/feature-kit';
 import type { CodeChunkDrawer, CodeSession, DocumentRunner, Room } from '@kuraa-writer/page-kit';
 
@@ -39,4 +40,75 @@ export interface CodeRunnerService {
 export interface CodeRunner extends DocumentRunner {
   /** Let go of it: its room closed. What it was told after is passed over. */
   close(): void;
+}
+
+/** A runner whose runner may come later (`lateRunner`): asked again as `refresh` says it may be another. */
+export interface LateRunner extends CodeRunner {
+  /** Ask again: Running code may have come or gone (the components in use changed). */
+  refresh(): void;
+}
+
+/**
+ * The runner of a document's room as an editor holds it while Running code may not be in use yet (1000 M2: the editor
+ * opens a document as the page starts, before the host has said how features stand): `get` asks for it
+ * (`ctx.service(CODE_RUNNER)?.runner(room) ?? null`), again at each `refresh` (as the components in use change). Until
+ * there is one it runs and draws nothing; as one comes it is told the chunks this was told, and those listening here
+ * are told; `close` lets go of the one there is.
+ */
+export function lateRunner(get: () => CodeRunner | null): LateRunner {
+  let current = get();
+  let chunks: Parameters<DocumentRunner['setChunks']>[0] | null = null;
+  let closed = false;
+  const changed = new Set<() => void>();
+  const drawers = new Set<() => void>();
+  const tell = (fns: Set<() => void>) => {
+    for (const fn of [...fns]) fn();
+  };
+  let stops: (() => void)[] = [];
+  const follow = () => {
+    for (const stop of stops) stop();
+    stops = current ? [current.onChange(() => tell(changed)), current.onDrawer(() => tell(drawers))] : [];
+  };
+  follow();
+  return {
+    refresh() {
+      if (closed) return;
+      const now = get();
+      if (now === current) return;
+      current = now;
+      // Told the chunks before it is followed: those listening here told once, below.
+      if (now && chunks) now.setChunks(chunks);
+      follow();
+      tell(changed);
+      tell(drawers);
+    },
+    close() {
+      closed = true;
+      for (const stop of stops) stop();
+      stops = [];
+      current?.close();
+      current = null;
+    },
+    setChunks: (found) => {
+      chunks = found;
+      current?.setChunks(found);
+    },
+    indexAt: (pos) => current?.indexAt(pos),
+    canRun: (engine) => current?.canRun(engine) ?? false,
+    unavailable: () => current?.unavailable() ?? null,
+    stands: (pos, found) => current?.stands(pos, found) ?? null,
+    run: async (chunk, part) => current?.run(chunk, part),
+    runFirst: async (pos, list) => current?.runFirst(pos, list),
+    interrupt: async () => current?.interrupt(),
+    clear: async (pos) => current?.clear(pos),
+    onChange: (fn) => {
+      changed.add(fn);
+      return () => void changed.delete(fn);
+    },
+    drawer: () => current?.drawer() ?? null,
+    onDrawer: (fn) => {
+      drawers.add(fn);
+      return () => void drawers.delete(fn);
+    },
+  };
 }

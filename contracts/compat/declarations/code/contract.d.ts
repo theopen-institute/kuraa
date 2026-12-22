@@ -32,6 +32,19 @@ interface CodeRunner extends DocumentRunner {
     /** Let go of it: its room closed. What it was told after is passed over. */
     close(): void;
 }
+/** A runner whose runner may come later (`lateRunner`): asked again as `refresh` says it may be another. */
+interface LateRunner extends CodeRunner {
+    /** Ask again: Running code may have come or gone (the components in use changed). */
+    refresh(): void;
+}
+/**
+ * The runner of a document's room as an editor holds it while Running code may not be in use yet (1000 M2: the editor
+ * opens a document as the page starts, before the host has said how features stand): `get` asks for it
+ * (`ctx.service(CODE_RUNNER)?.runner(room) ?? null`), again at each `refresh` (as the components in use change). Until
+ * there is one it runs and draws nothing; as one comes it is told the chunks this was told, and those listening here
+ * are told; `close` lets go of the one there is.
+ */
+declare function lateRunner(get: () => CodeRunner | null): LateRunner;
 
-export { CODE_RUNNER };
-export type { CodeRunner, CodeRunnerService };
+export { CODE_RUNNER, lateRunner };
+export type { CodeRunner, CodeRunnerService, LateRunner };

@@ -44,8 +44,9 @@ export function lateRunner(get: () => DocumentRunner | null): DocumentRunner & {
       const now = get();
       if (now === current) return;
       current = now;
-      follow();
+      // Told the chunks before it is followed: those listening here told once, below.
       if (now && chunks) now.setChunks(chunks);
+      follow();
       tell(changed);
       tell(drawers);
     },

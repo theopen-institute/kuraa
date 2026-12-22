@@ -141,12 +141,24 @@ export class SpaceMoves {
       if (!entry || (entry.mode !== '100644' && entry.mode !== '100755')) continue;
       const theirs = await this.host.git.read(entry.oid);
       const abs = this.host.resolvePath(path);
-      const here = (await lstat(abs).catch((e) => absent(e, null)))?.isFile() ? await readNoFollow(abs) : null;
+      const now = async () => ((await lstat(abs).catch((e) => absent(e, null)))?.isFile() ? await readNoFollow(abs) : null);
       const base = await this.metAt('HEAD', m.from, path);
-      const merged = here ? mergeFile(path, base, here, theirs, (p) => this.host.typeFor(p), [{ by: 'Written here' }, { by: 'As it was moved', commit: m.commit }]) : theirs;
+      const mergedWith = (bytes: Buffer | null) => (bytes ? mergeFile(path, base, bytes, theirs, (p) => this.host.typeFor(p), [{ by: 'Written here' }, { by: 'As it was moved', commit: m.commit }]) : theirs);
+      let here = await now();
+      let merged = mergedWith(here);
+      // Looked at again as it is to be written: what another program saved meanwhile is merged too, never written over.
+      for (let n = 0; n < 5; n++) {
+        const again = await now();
+        if (again === here || (again && here?.equals(again))) break;
+        here = again;
+        merged = mergedWith(here);
+      }
+      // Nothing written where the file is as it is to be: a program saving it now has its change taken as any.
+      if (!here?.equals(merged ?? theirs)) {
+        await mkdir(dirname(abs), { recursive: true });
+        await writeAtomic(abs, merged ?? theirs, { executable: entry.mode === '100755' });
+      }
       const uncommitted = !merged && here && blobId(here) !== (await this.host.git.objectAt('HEAD', path)) ? here : null;
-      await mkdir(dirname(abs), { recursive: true });
-      await writeAtomic(abs, merged ?? theirs, { executable: entry.mode === '100755' });
       const rec = this.port.roomAt(branch, path);
       if (rec) {
         rec.openedFor(space);
@@ -470,44 +482,51 @@ export class SpaceMoves {
     const added = to ? await this.host.git.changes(from, to).catch(() => []) : [];
     const coming = new Set(added.filter((c) => !c.old).map((c) => c.path));
     const branch = (await this.host.branchName()) ?? 'HEAD';
-    for (const [path, space] of this.host.spaces.entries()) {
-      const under = limited.get(path);
-      if (!coming.has(path) && !under) continue;
-      const [was, will] = [head ? await this.host.git.objectAt(head, path) : null, await this.host.git.objectAt(next, path)];
-      // Nothing of it changes in the workspace's own branch: git leaves it, unless the move is whole there now.
-      const still = will ? await this.host.spaces.underWay(space, path, next) : under;
-      const rec = this.port.roomAt(branch, path);
-      const abs = this.host.resolvePath(path, { link: 'self' });
-      // As it is here, where it is (0832): one that could not be looked at stops the change, never taken for none.
-      const st = await lstat(abs).catch((e) => absent(e, null));
-      if (still) {
-        if (was === will) continue;
-        kept.push({ path, bytes: st?.isFile() ? await readNoFollow(abs) : null, executable: st?.isFile() ? (st.mode & 0o100) !== 0 : false, was, will, from: still.from });
-        (moved.paths as Set<string>).add(path);
-        if (st?.isFile()) await rm(abs, { force: true });
+    try {
+      for (const [path, space] of this.host.spaces.entries()) {
+        const under = limited.get(path);
+        if (!coming.has(path) && !under) continue;
+        const [was, will] = [head ? await this.host.git.objectAt(head, path) : null, await this.host.git.objectAt(next, path)];
+        // Nothing of it changes in the workspace's own branch: git leaves it, unless the move is whole there now.
+        const still = will ? await this.host.spaces.underWay(space, path, next) : under;
+        const rec = this.port.roomAt(branch, path);
+        const abs = this.host.resolvePath(path, { link: 'self' });
+        // As it is here, where it is (0832): one that could not be looked at stops the change, never taken for none.
+        const st = await lstat(abs).catch((e) => absent(e, null));
+        if (still) {
+          if (was === will) continue;
+          kept.push({ path, bytes: st?.isFile() ? await readNoFollow(abs) : null, executable: st?.isFile() ? (st.mode & 0o100) !== 0 : false, was, will, from: still.from });
+          (moved.paths as Set<string>).add(path);
+          // Written over where the branch has it, never first taken away: a host stopped between the two would find it deleted.
+          if (was) await this.host.git.checkoutFiles('HEAD', [path]);
+          else if (st?.isFile()) await rm(abs, { force: true });
+          continue;
+        }
+        let bytes: Buffer;
+        if (rec && leads(rec)) bytes = Buffer.from(rec.type.serialize(this.port.current(rec), rec.previous), 'utf8');
+        else if (st?.isFile()) bytes = await readNoFollow(abs);
+        else {
+          const ref = this.host.spaces.refOf(space);
+          const was = ref ? await this.host.git.fileAt(ref, path) : null;
+          if (!was) throw new Error(`git has no ${path} in its space ${space}`);
+          bytes = was;
+        }
+        const by = (await this.addedBy(next, path)) ?? next;
+        const aside = await this.setAsideInSpace(turn, path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
+        // Where the workspace's file goes, nothing of the space's is left for git to write over.
+        if (st && !st.isDirectory()) await rm(abs, { force: true });
+        // Where the branch had it all along, as it had it, for git to go on from.
         if (was) await this.host.git.checkoutFiles('HEAD', [path]);
-        continue;
+        if (rec) {
+          await this.port.unmarkWritten(rec);
+          this.port.closeGone(rec, aside);
+        }
+        this.host.log(`${path} came on the workspace's own branch: the file of that name fewer read kept for them as ${aside}`);
       }
-      let bytes: Buffer;
-      if (rec && leads(rec)) bytes = Buffer.from(rec.type.serialize(this.port.current(rec), rec.previous), 'utf8');
-      else if (st?.isFile()) bytes = await readNoFollow(abs);
-      else {
-        const ref = this.host.spaces.refOf(space);
-        const was = ref ? await this.host.git.fileAt(ref, path) : null;
-        if (!was) throw new Error(`git has no ${path} in its space ${space}`);
-        bytes = was;
-      }
-      const by = (await this.addedBy(next, path)) ?? next;
-      const aside = await this.setAsideInSpace(turn, path, space, bytes, by, { executable: st?.isFile() ? (st.mode & 0o100) !== 0 : undefined, next });
-      // Where the workspace's file goes, nothing of the space's is left for git to write over.
-      if (st && !st.isDirectory()) await rm(abs, { force: true });
-      // Where the branch had it all along, as it had it, for git to go on from.
-      if (was) await this.host.git.checkoutFiles('HEAD', [path]);
-      if (rec) {
-        await this.port.unmarkWritten(rec);
-        this.port.closeGone(rec, aside);
-      }
-      this.host.log(`${path} came on the workspace's own branch: the file of that name fewer read kept for them as ${aside}`);
+    } catch (e) {
+      // Stopped part way: those taken out of git's way so far put back, never left as everyone has them for the space to take.
+      await moved.after(false).catch((err) => this.host.log(`could not put files being moved into spaces back: ${(err as Error).message}`));
+      throw e;
     }
     return moved;
   }

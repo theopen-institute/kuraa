@@ -142,36 +142,9 @@ export class Integrator {
       const branch = await this.host.branchName();
       const here = [...this.port.rooms().values()].filter((r) => r.branch === branch);
       const members = here.filter((r) => !leads(r));
-      // Rooms with edits not committed (their commit failed): the file put back as committed for the move, and the
-      // edits merged with what comes, as an outside change.
-      // (Not those of a file kept for its space over the workspace's own: put back with them, ownMoved.)
-      const kept = here.filter((r) => leads(r) && r.uncommitted && !ownMoved.paths.has(r.path));
-      for (const rec of kept) {
-        // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
-        // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
-        if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
-        const before = await this.host.textAt('HEAD', rec.path);
-        // And on the disk, before the file that holds them is put back (0832): a stop before they are written again
-        // finds them kept for the room, merged with what came when it opens; never only in the memory of a host gone.
-        // Where they cannot be kept, nothing comes in now: tried again.
-        rec.fileRestored(before ?? '');
-        await this.port.saveUnsaved(rec);
-        if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
-        else await rm(this.host.resolvePath(rec.path), { force: true });
-      }
-      // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
-      // they were where they could not be. A file moved is not deleted (renames).
-      const deleting = head ? (await this.host.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new && !ownMoved.paths.has(c.path)).map((c) => c.path) : [];
-      const aside = deleting.length ? await this.port.keepAside(deleting) : null;
-      // Files git ignores here, at a name what comes adds (0832): put away as what another device deletes is, never
-      // written over (git's checkout writes over them, and fastForward now refuses to). Put away whether or not the
-      // files are updated: taken out of the folder, they are kept so.
-      const ignored = head ? await this.ignoredInTheWay(head, outcome.commit) : [];
-      const ignoredAside = ignored.length ? await this.port.keepAside(ignored, { why: 'ignored here, in the way of a file of that name' }) : null;
-      for (const p of ignoredAside?.paths ?? []) await rm(this.host.resolvePath(p), { force: true });
-      const putIgnoredAway = () => ignoredAside?.done({ by: [], files: 0, from: head ?? '' }).catch((e) => this.host.log(`could not put away files ignored here: ${(e as Error).message}`));
-      const r = await this.host.git.fastForward(outcome.commit).catch(async (e: Error) => {
-        await ownMoved.after(false);
+      const { kept, aside, ignoredAside, putIgnoredAway, r } = await this.moveOn(head, outcome, here, ownMoved.paths).catch(async (e: unknown) => {
+        // Whatever stopped it, the files of spaces taken out of git's way go back first.
+        await ownMoved.after(false).catch((err) => this.host.log(`could not put files being moved into spaces back: ${(err as Error).message}`));
         throw e;
       });
       await ownMoved.after(r.ok);
@@ -226,6 +199,44 @@ export class Integrator {
       this.host.filesChanged(diff?.length ? diff : null, { rooms: true });
     }
     return outcome;
+  }
+
+  /**
+   * The files made ready for the branch to move on to a merge's outcome, and moved (`r`, git's answer): rooms with edits
+   * not committed (`kept`) put back as committed, and what goes, or is in the way, linked aside. `ownMoved`: files of
+   * spaces taken out of the way already (1000 A17), which the caller puts back, also where this throws.
+   */
+  private async moveOn(head: string | null, outcome: MergeOutcome, here: RoomRecord[], ownMoved: ReadonlySet<string>) {
+    // Rooms with edits not committed (their commit failed): the file put back as committed for the move, and the
+    // edits merged with what comes, as an outside change.
+    // (Not those of a file kept for its space over the workspace's own: put back with them, ownMoved.)
+    const kept = here.filter((r) => leads(r) && r.uncommitted && !ownMoved.has(r.path));
+    for (const rec of kept) {
+      // Its edits are in its file, and in nothing else where it is out of its session (its state let go of once
+      // written): kept as its state before the file is put back, so they are merged with what comes, not lost (0809).
+      if (!rec.session && !rec.state) rec.stateKept(encodeDoc(rec.previous.doc));
+      const before = await this.host.textAt('HEAD', rec.path);
+      // And on the disk, before the file that holds them is put back (0832): a stop before they are written again
+      // finds them kept for the room, merged with what came when it opens; never only in the memory of a host gone.
+      // Where they cannot be kept, nothing comes in now: tried again.
+      rec.fileRestored(before ?? '');
+      await this.port.saveUnsaved(rec);
+      if (before !== null) await writeAtomic(this.host.resolvePath(rec.path), before);
+      else await rm(this.host.resolvePath(rec.path), { force: true });
+    }
+    // What it deletes, linked aside first (0822): put away once the files are updated, never removed outright; as
+    // they were where they could not be. A file moved is not deleted (renames).
+    const deleting = head ? (await this.host.git.changes(head, outcome.commit, { renames: true }).catch(() => [])).filter((c) => c.old && !c.new && !ownMoved.has(c.path)).map((c) => c.path) : [];
+    const aside = deleting.length ? await this.port.keepAside(deleting) : null;
+    // Files git ignores here, at a name what comes adds (0832): put away as what another device deletes is, never
+    // written over (git's checkout writes over them, and fastForward now refuses to). Put away whether or not the
+    // files are updated: taken out of the folder, they are kept so.
+    const ignored = head ? await this.ignoredInTheWay(head, outcome.commit) : [];
+    const ignoredAside = ignored.length ? await this.port.keepAside(ignored, { why: 'ignored here, in the way of a file of that name' }) : null;
+    for (const p of ignoredAside?.paths ?? []) await rm(this.host.resolvePath(p), { force: true });
+    const putIgnoredAway = () => ignoredAside?.done({ by: [], files: 0, from: head ?? '' }).catch((e) => this.host.log(`could not put away files ignored here: ${(e as Error).message}`));
+    const r = await this.host.git.fastForward(outcome.commit);
+    return { kept, aside, ignoredAside, putIgnoredAway, r };
   }
 
   /** Files here that git ignores at names `next` adds to `head` (each a plain file: what git's checkout would write over). */

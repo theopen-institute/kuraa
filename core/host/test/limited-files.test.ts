@@ -288,6 +288,54 @@ describe('a file just given to fewer people', () => {
     expect(git(dirB, 'status', '--porcelain')).toBe('');
   }, 120_000 * SLOW);
 
+  it('everyone’s history stopped part way as it moves on: the space’s file is put back, and nothing of it undone', async () => {
+    const { b, dirB, own } = await justLimited();
+    writeFileSync(join(dirB, 'notes.md'), file(dirB).replace('It rained.', 'It rained cake.'));
+    await until(() => (inSpace(dirB) ?? '').includes('cake'), 20_000, 'the change in the space');
+    // A step between the space's file taken out of git's way and git moving on fails, until let.
+    const integrator = (b.host as unknown as { integrator: { ignoredInTheWay: (...a: unknown[]) => Promise<string[]> } }).integrator;
+    const real = integrator.ignoredInTheWay.bind(integrator);
+    let stopped = 0;
+    let meanwhile = '';
+    integrator.ignoredInTheWay = () => {
+      stopped++;
+      meanwhile = file(dirB);
+      return Promise.reject(new Error('stopped by the test'));
+    };
+    await own.release().catch(() => undefined);
+    await until(() => stopped > 0, 20_000, 'the removal stopped part way');
+    // Out of git's way at that moment, as everyone has it; then back.
+    expect(meanwhile).not.toContain('cake');
+    await until(() => file(dirB).includes('cake'), 5000, 'the space’s file put back');
+    await b.host.serial((turn) => b.host.commitAll(turn));
+    expect(inSpace(dirB)).toContain('It rained cake.');
+    integrator.ignoredInTheWay = real;
+    await b.host.syncNow();
+    await until(() => inOwn(dirB) === null, 20_000, 'the removal on Bo’s device');
+    expect(file(dirB)).toContain('It rained cake.');
+    expect(inSpace(dirB)).toContain('It rained cake.');
+    expect(ownEver(dirB)).not.toContain('cake');
+  }, 90_000 * SLOW);
+
+  it('saved by another program just as its space comes: that is kept, the space’s', async () => {
+    let saved = 0;
+    const { dirB } = await justLimited({
+      before: async ({ b, dirB: dir }) => {
+        // As the host works out which version the two histories last had in common.
+        const moves = (b.host as unknown as { spaceMoves: { metAt: (...x: unknown[]) => Promise<unknown> } }).spaceMoves;
+        const real = moves.metAt.bind(moves);
+        moves.metAt = (...x) => {
+          if (!saved++) writeFileSync(join(dir, 'notes.md'), file(dir).replace('It rained.', 'It rained cake.'));
+          return real(...x);
+        };
+      },
+    });
+    await until(() => saved > 0, 10_000, 'the file saved meanwhile');
+    await until(() => (inSpace(dirB) ?? '').includes('cake'), 20_000, 'the change in the space');
+    expect(file(dirB)).toContain('It rained cake.');
+    expect(ownEver(dirB)).not.toContain('cake');
+  }, 90_000 * SLOW);
+
   it('its removal first, then its space: the space’s, as before', async () => {
     const d = await pair();
     const [ada, bo] = [await personFor(d.dirA), await personFor(d.dirB)];

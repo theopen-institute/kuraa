@@ -16,7 +16,7 @@
 // - A link the workspace refused (used or revoked: LinkRefused), said to the server as it is next asked, which drops it
 //   and hands another (a few times at most); that link not tried again (0702, low).
 import { accountServerInfo, readAccount } from './serverAccount.js';
-import { isHexKey } from './peers/shapes.js';
+import { isHexKey } from './peers/index.js';
 import { LinkRefused } from './base/errors.js';
 import type { YourServer, YourServers } from './yourServers.js';
 import type { SetForYou } from './serverSets.js';

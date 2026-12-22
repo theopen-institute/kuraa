@@ -6,7 +6,7 @@
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { keptDeviceKey } from './storedKeys.js';
-import { Identity } from './peers/identity.js';
+import { Identity } from './peers/index.js';
 import { repositoryAt } from './repositoryAt.js';
 import { readWorkspaceName } from './workspace.js';
 

@@ -6,7 +6,7 @@ import { release, type as osType } from 'node:os';
 import { dirname, join } from 'node:path';
 import { JsonStore } from './json-store.js';
 import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type LogApart, type Report, type ReportWhy } from './reports.js';
-import { failedJoins } from './peers/joinReport.js';
+import { failedJoins } from './peers/index.js';
 import type { YouSettings } from './you.js';
 import type { HubWorkspace } from './hub-types.js';
 

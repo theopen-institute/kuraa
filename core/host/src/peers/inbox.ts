@@ -51,26 +51,42 @@ export interface InboxContext {
 export class Inbox {
   constructor(private readonly ctx: InboxContext) {}
 
-  /** A message from a device, taken: one at a time, in the order sent (link.ts, serve), once this device's hello went. */
+  /**
+   * A message from a device, taken: one at a time, in the order sent (link.ts, serve), once this device's hello went. By
+   * where the link stands (linkState.ts):
+   * - told to go: its own bye alone, in the moment before the link closes;
+   * - closed while this device's hello was made (a message still waiting then is not taken at all: link.ts, queue): its
+   *   bye, which says why, and its hello, for what it says of itself (hearing.ts);
+   * - not let in: its hello, its bye, and, this device joining, its welcome with the records of its parts (welcomes.ts);
+   * - in: everything.
+   */
   async take(link: PeerLink, m: ControlMessage): Promise<void> {
     await link.said;
-    // Told to go (bye): nothing more it says is taken, in the moment before its link closes, but its own bye.
-    if (this.ctx.hearing.turnedAway.has(link) && m.type !== 'bye') return;
+    const at = link.state.at;
+    // Turned away by it, whether this device took it in or not: a device joining has not yet (0072).
+    if (m.type === 'bye' && (at === 'turned-away' || at === 'closed')) return this.bye(link, m);
+    if (at === 'turned-away') return;
     // A hello: what the device says of itself, and whether it is let in (hearing.ts).
     if (m.type === 'hello') return this.ctx.hearing.take(link, m);
-    // A welcome, joining, and the records of its parts after it (welcomes.ts).
-    if (await this.ctx.welcomes.take(link, m)) return;
-    // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
-    if (m.type === 'bye') {
-      // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
-      // Its "this device" and "the other" turned to this side (byeHeardHere).
-      const reason = byeHeardHere(saidByPeer(m.reason));
-      if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} left: ${reason}`);
-      this.ctx.events().refused?.(link, reason);
-      link.close();
-      return;
-    }
-    if (!link.accepted) return;
+    if (at === 'closed') return;
+    // Whatever comes once a welcome's parts are being taken: one of them, or what ends them, the device in then.
+    if ((at === 'joining' || at === 'in') && (await this.ctx.welcomes.take(link, m))) return;
+    if (m.type === 'bye') return this.bye(link, m);
+    if (link.state.at === 'in') await this.fromOneIn(link, m);
+  }
+
+  /** The other end turns this device away, or leaves: said to the node's events, and the link closed. */
+  private bye(link: PeerLink, m: Extract<ControlMessage, { type: 'bye' }>): void {
+    // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
+    // Its "this device" and "the other" turned to this side (byeHeardHere).
+    const reason = byeHeardHere(saidByPeer(m.reason));
+    if (link.accepted || this.ctx.joining()) this.ctx.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} left: ${reason}`);
+    this.ctx.events().refused?.(link, reason);
+    link.close();
+  }
+
+  /** What a device let in says, but its hello, its welcome and its bye. */
+  private async fromOneIn(link: PeerLink, m: ControlMessage): Promise<void> {
     // Out of the workspace since it was let in, and being let go of: only its asking for the records it lacks
     // answered, so it learns it is out (answerWant: never the secret); nothing else it says is taken.
     if (this.ctx.isOut(link.key) && m.type !== 'want') return;
@@ -83,7 +99,7 @@ export class Inbox {
     else if (m.type === 'room') this.ctx.events().room?.(link, m);
     else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
       // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
-      if (link.accepted && link.hello?.workspace === this.ctx.ws().id) this.ctx.events().work?.(link, m);
+      if (link.hello?.workspace === this.ctx.ws().id) this.ctx.events().work?.(link, m);
     }
     else if (m.type === 'yours' || m.type === 'yours-answer') {
       // A server device asking a computer of its person's for their workspaces, or answered (0467): only between devices of this workspace (your settings'), let in.
@@ -130,7 +146,7 @@ export class Inbox {
     else if (m.type === 'present') {
       link.present = new Set(m.keys);
       await this.ctx.reach();
-      this.ctx.events().shown?.(link);
+      if (!link.closed) this.ctx.events().shown?.(link);
     }
   }
 }

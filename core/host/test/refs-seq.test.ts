@@ -14,7 +14,7 @@ const H2 = '2'.repeat(40);
 function link(): PeerLink {
   const [x] = duplexPair();
   const l = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
-  l.accepted = true;
+  l.letIn();
   return l;
 }
 
@@ -22,7 +22,6 @@ function link(): PeerLink {
 function inbox() {
   const heard: (Record<string, string> | null)[] = [];
   const ctx = {
-    hearing: { turnedAway: new Set() },
     welcomes: { take: async () => false },
     saying: { wakes: { refs: () => undefined } },
     isOut: () => false,

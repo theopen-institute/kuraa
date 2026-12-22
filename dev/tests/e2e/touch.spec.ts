@@ -14,6 +14,10 @@ const api = (path: string, init: RequestInit = {}) =>
 
 /** A finger on `at`, held `ms`, moved `by` pixels on the way, then let go: and the click a platform makes of a press that did not move. */
 async function press(page: Page, at: Locator, ms: number, by = 0) {
+  // On the screen, as a finger needs it: late in a long run the shared workspace's files put a row below its foot, where
+  // the menu it opened closed again. The scroll told of before the press, which one under it would end.
+  await at.scrollIntoViewIfNeeded();
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
   const box = (await at.boundingBox())!;
   const x = box.x + Math.min(box.width / 2, 60);
   const y = box.y + box.height / 2;

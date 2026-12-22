@@ -8,7 +8,7 @@
 // reading it then names it (person.ts, recoveryLine). Needed where the half is not named and the key is here; carried
 // once. The statement then goes to the workspaces as they open (self.ts), and sealing for your backup moves to it.
 import { join } from 'node:path';
-import { backupXwingNameable, nameBackupXwingHere } from '../peers/person.js';
+import { backupXwingNameable, nameBackupXwingHere } from '../peers/index.js';
 import { carry } from './carry.js';
 
 const fileOf = (ctx: { person: string; personFile?: string }) => ctx.personFile ?? join(ctx.person, 'person.json');

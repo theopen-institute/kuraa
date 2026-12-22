@@ -31,9 +31,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { readIfThereSync, writeAtomic, isThereFollowing } from './base/files.js';
-import { readPerson } from './peers/person.js';
-import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
-import { readEvent, type KeyEvent } from './peers/kel.js';
+import { keepRevoked, type KeyEvent, readEvent, readPerson, type Revoked, revokedFile } from './peers/index.js';
 
 /**
  * The first person's folder before 0705, where the one person of a device always was: the device's folder itself. Still

@@ -12,7 +12,7 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { unnameable, writeAtomic } from './base/files.js';
 import { WORKSPACE_BIBLIOGRAPHY, isFormerLibraryChoice } from '@kuraa-writer/kernel';
 import type { HostPorts } from './host-ports.js';
-import { hashedPath, type Publication } from './peers/policy.js';
+import { hashedPath, type Publication } from './peers/index.js';
 import { readOutput } from './renders.js';
 
 /** What a publication is made from (0792 R1: its port). */

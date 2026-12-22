@@ -1,6 +1,6 @@
 // Changes to a file that were not kept (0072): made by someone who may not change it, kept out by a merge, which says so
 // (`Kuraa-Refused: <commit> <path>`). Read from the history by every host (space-reads.ts, the notes host: 0601).
-import { REFUSED_TRAILER, trailers } from './peers/gate.js';
+import { REFUSED_TRAILER, trailers } from './peers/index.js';
 import type { Repository } from './repository.js';
 
 /** Each the commit proposing the file's text, and the merge that kept it out, in the history up to `tip`; newest first. */

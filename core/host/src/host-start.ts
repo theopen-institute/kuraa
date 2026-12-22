@@ -7,22 +7,23 @@ import { withComponents } from './component-packages.js';
 import { localUrl } from './http-core.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 import { workspaceKindOf } from './workspaceFormat.js';
+import { type CopyOptions, type JoinOptions, loadJoin, loadPerson, loadPersonKeys, type PersonKeys } from './peers/index.js';
 
 /** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0719). */
-type KeysOrOne<T extends { keys: import('./peers/personKeys.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
-const keysOrOne = async <T extends { keys?: import('./peers/personKeys.js').PersonKeys }>(o: T) => {
-  const [{ personFile }, { PersonKeys }] = await Promise.all([import('./peers/person.js'), import('./peers/personKeys.js')]);
+type KeysOrOne<T extends { keys: PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
+const keysOrOne = async <T extends { keys?: PersonKeys }>(o: T) => {
+  const [{ personFile }, { PersonKeys }] = await Promise.all([loadPerson(), loadPersonKeys()]);
   return { ...o, keys: o.keys ?? new PersonKeys(personFile()) };
 };
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
-export async function joinWorkspace(o: KeysOrOne<import('./peers/join.js').JoinOptions>) {
-  return (await import('./peers/join.js')).joinWorkspace(await keysOrOne(o));
+export async function joinWorkspace(o: KeysOrOne<JoinOptions>) {
+  return (await loadJoin()).joinWorkspace(await keysOrOne(o));
 }
 
 /** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a server device). */
-export async function copyFromDevice(o: KeysOrOne<import('./peers/join.js').CopyOptions>) {
-  return (await import('./peers/join.js')).copyFromDevice(await keysOrOne(o));
+export async function copyFromDevice(o: KeysOrOne<CopyOptions>) {
+  return (await loadJoin()).copyFromDevice(await keysOrOne(o));
 }
 
 /** A host a hub keeps (0497): in the hub's process, handed what is asked of it (`host.answer`, `host.take`), on no port. */

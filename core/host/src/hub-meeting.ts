@@ -4,8 +4,7 @@
 // its people at their key's topic (0806, step 2). So someone with nothing but their recovery key and a link from you
 // finds their workspaces here, and a link alone finds no device. Started only once the hub syncs a workspace, on the
 // network its workspaces use; a server answers at its own meeting point (its meeting.ts).
-import type { MeetingAnswer, MeetingPoint } from './peers/meeting.js';
-import type { KeyEvent } from './peers/kel.js';
+import { type KeyEvent, loadMeeting, type MeetingAnswer, type MeetingPoint } from './peers/index.js';
 import type { DeviceSource } from './hub-types.js';
 
 /** What the hub's meeting places reach of the hub (hub.ts builds it). */
@@ -56,7 +55,7 @@ export class HubMeeting {
   }
 
   private async start(): Promise<void> {
-    const { listenAtMeeting, meetKeyPair } = await import('./peers/meeting.js');
+    const { listenAtMeeting, meetKeyPair } = await loadMeeting();
     const { randomBytes } = await import('node:crypto');
     // A key pair of its own each time it starts: found by the places it announces, tied to nothing else of this device.
     const point = await listenAtMeeting({

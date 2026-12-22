@@ -10,7 +10,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import { pausedBecause, type GitState } from './git-state.js';
 import { exists, MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unnameable, unportablePath, writeAtomic } from './base/files.js';
 import { describeEdit } from './messages.js';
-import type { Peers } from './peers/peers.js';
+import type { Peers } from './peers/index.js';
 import type { OutsideMove } from './outside-moves.js';
 import type { Repository } from './repository.js';
 import type { Turn } from './base/serial.js';

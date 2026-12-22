@@ -41,8 +41,6 @@ export interface NavAppParts {
   prefetcher: Prefetcher;
   savingData: () => boolean;
   addFiles: NavigationApp['addFiles'];
-  /** A move shown at once while the host makes it (workspaceTree.ts). */
-  movedAtOnce: (from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined) => Promise<boolean>;
   icon: NavigationApp['icon'];
   /** A folder's view, or files chosen together, shown in the main area (folderViews.ts), and which is. */
   showFolder: (folder: string, view?: string, how?: OpenIn) => boolean;
@@ -121,9 +119,9 @@ export function makeNavApp(state: ShellState, parts: NavAppParts): NavigationApp
     rename: (p) => (draft(p) ? undefined : files().rename(p)),
     renameInPlace: async (p, name) => (draft(p) ? null : files().renameInPlace(p, name)),
     remove: (p) => void (draft(p) ? undefined : files().removeChosen(p)),
-    move: (p, folder) => void (draft(p) ? undefined : parts.movedAtOnce(p, folder, null, () => files().move(p, folder))),
+    move: (p, folder) => void (draft(p) ? undefined : state.movedAtOnce(p, folder, null, () => files().move(p, folder))),
     order: (folder) => parts.orders()[folder.replace(/\/+$/, '')] ?? null,
-    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : parts.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),
+    place: (p, folder, names) => (draft(p) ? Promise.resolve(false) : state.movedAtOnce(p, folder, names, () => files().place(p, folder, names))),
     sortByName: (folder) => void files().sortByName(folder),
     marks: (p) => fh.fileMarks(p),
     fileMenu: (p, at) => (draft(p) ? undefined : files().fileMenu(p, at)),

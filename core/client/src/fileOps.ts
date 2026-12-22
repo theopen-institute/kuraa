@@ -93,8 +93,6 @@ export interface FileOpsOptions {
   side: (path: string) => void;
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: (path: string) => void;
-  /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
-  removing: (path: string) => void;
   /** A new document opened with no file yet (0097): made when there is first something in it. */
   draft: (path: string) => void;
   /** This folder's permissions: who can read it, and who can change it (0066, 0067; a file's are in its settings, 0766). */
@@ -233,7 +231,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     /** Opened in a peek over the page (0490): at its right, or in its middle. */
     peek: told((path: string, how: 'side-peek' | 'center-peek') => state.select(path, { in: how })),
     created: told(o.created),
-    removing: told(o.removing),
+    /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
+    removing: told((path: string) => state.removedAtOnce(path)),
     draft: told(o.draft),
     permissions: told(o.permissions),
     addFiles: told(o.addFiles),

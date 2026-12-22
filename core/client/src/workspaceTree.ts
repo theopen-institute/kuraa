@@ -248,6 +248,6 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     treeShown = ++treeAsked;
   }
 
-  state.give({ refreshTree, layoutRestored });
+  state.give({ refreshTree, layoutRestored, treeSoon, movedAtOnce, removedAtOnce, shownDrawn: () => shownDrawn.value });
   return { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce, removedAtOnce };
 }

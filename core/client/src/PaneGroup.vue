@@ -71,7 +71,7 @@ export interface PaneGroupApp {
   readonly settings: Settings;
   readonly workspace: WorkspaceInfo | null;
   readonly shell: Shell;
-  readonly shownDrawn: Map<string, number>;
+  readonly shownDrawn: ReadonlyMap<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
   readonly features: FeatureHost['features']['value'];
   readonly overPanels: FeatureHost['overPanels']['value'];

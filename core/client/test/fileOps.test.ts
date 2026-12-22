@@ -62,7 +62,6 @@ function twoWorkspaces() {
     documentSettings: () => undefined,
     side: () => undefined,
     created: () => undefined,
-    removing: () => undefined,
     draft: () => undefined,
     permissions: () => undefined,
     addFiles: () => undefined,

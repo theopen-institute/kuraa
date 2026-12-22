@@ -616,7 +616,6 @@ const navApp = makeNavApp(shellState, {
   prefetcher,
   savingData: () => deviceBudget.budget().data === 'save',
   addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
-  movedAtOnce: (from, folder, names, done) => movedAtOnce(from, folder, names, done),
   icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
   showFolder: (folder, key, how) => showFolder(folder, key, how),
   showFiles: (paths, key, how) => showFiles(paths, key, how),
@@ -729,7 +728,6 @@ const fileOps = useFileOps({
   documentSettings: (p) => openDocumentSettings(p),
   side: (p) => openToSide(p),
   created: (p) => created(p),
-  removing: (p) => removedAtOnce(p),
   draft: (p) => openDraftIn(p),
   permissions: (p) => openPermissions(p),
   addFiles: (folder) => pickFiles(folder),
@@ -1068,7 +1066,7 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWorkspaceTree({
+const { refreshTree } = useWorkspaceTree({
   folderMarks,
   orders,
   openPaths: () => openPaths(),
@@ -1112,7 +1110,6 @@ const rooms = useRooms({
   typeOf: (p) => typeAt(p) ?? registry.value.get(fileByPath.value.get(p)?.type ?? ''),
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
-  filesChanged: () => treeSoon(),
   // Where the change feed says it to every page (0622), not again from the room.
   toolsChanged: () => void (fedBy(api.value, 'downloads') || toolsKey.value++),
   featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
@@ -1547,7 +1544,6 @@ function paneStyle(group: string) {
 /** What a pane reads of the app, and does to it (PaneGroup.vue; paneApp.ts). */
 const paneApp = makePaneApp(shellState, {
   shell: () => props.shell,
-  shownDrawn,
   docMenu,
   openSync,
   narrow: oneAtATime,

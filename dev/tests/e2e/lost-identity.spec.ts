@@ -128,8 +128,11 @@ test('an admin gives the place of someone who says they go on as another identit
     // No one is taken out by it: Bo stays until he leaves by himself.
     await expect(ada.getByTestId('member-goes-on')).toHaveCount(0, { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
-    await expect(ada.getByTestId('continues:Bo B.')).toBeVisible({ timeout: 20_000 });
+    await expect(ada.getByTestId('person:Bo B.')).toBeVisible({ timeout: 20_000 });
     await expect(ada.getByTestId('person:Bo')).toBeVisible();
+    await b!.host.peers!.leave();
+    await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });
+    await expect(ada.getByTestId('continues:Bo B.')).toBeVisible();
   } finally {
     await w.close();
   }

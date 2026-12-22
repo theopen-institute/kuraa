@@ -89,7 +89,8 @@ an admin*.
 ## As built
 
 - **The word is a record, `goes-on`**, of the identity's own key, for one workspace: the later one counts, and *I go on as
-  myself* takes it back. Who answered it is said by the `continues` record 0686 has. Neither gives anything by itself.
+  myself* takes it back. Who answered it is said by the `continues` record 0686 has, which counts only
+  for someone who said so themselves. Neither gives anything by itself.
 - **Your identity's key is asked for once**, for all of it: the words, the handovers, your roles on servers, and this
   device's key let go of as it signs out. So it is done on the device that keeps the key. A key a server keeps is moved
   to a device first (*Move…*, 0611).

@@ -44,6 +44,7 @@ test('retires an identity into another signed in on the device', async ({ page }
     await page.getByTestId('device-retire').click();
     const dialog = page.getByTestId('retire-dialog');
     await expect(dialog.getByTestId('retire-into:Grace')).toBeChecked();
+    await expect(dialog.getByTestId('retire-next')).toBeFocused();
     if (process.env.KURAA_SHOTS) await page.screenshot({ path: join(process.env.KURAA_SHOTS, 'which.png') });
     await dialog.getByTestId('retire-next').click();
     // Said first, workspace by workspace.

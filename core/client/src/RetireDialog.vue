@@ -158,7 +158,7 @@ const showing: PairingSource = { start: () => props.api.offerPairing('succeed'),
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="retire-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" :disabled="busy" @click="cancel">{{ S.common.cancel }}</button>
-        <button type="submit" class="primary" :disabled="busy" data-testid="retire-next">{{ S.retire.next }}</button>
+        <button type="submit" class="primary" :disabled="busy" autofocus data-testid="retire-next">{{ S.retire.next }}</button>
       </div>
     </form>
 

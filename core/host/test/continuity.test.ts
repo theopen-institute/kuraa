@@ -3,9 +3,9 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { goesOnMessage, readRecord, sign, signRecord, type MemberRecord } from '../src/peers/records.js';
+import { continuesMessage, goesOnMessage, readRecord, sign, signRecord, type MemberRecord } from '../src/peers/records.js';
 import { saidKey, saidLater } from '../src/peers/recordIndex.js';
-import { goingOn, spacesToCarry } from '../src/peers/continuity.js';
+import { continuing, goingOn, spacesToCarry } from '../src/peers/continuity.js';
 import { evaluate, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
@@ -61,6 +61,24 @@ describe('an identity that says it goes on as another (1010)', () => {
     expect(await goingOn(work([said(to, 2), said(other, 1)]))).toEqual(new Map([[id, to]]));
     expect(await goingOn(work([said(to, 2), said(other, 3, thief)]))).toEqual(new Map([[id, to]]));
     expect(await goingOn(work([said(to, 2), said(id, 3)]))).toEqual(new Map());
+  });
+
+  it('is continued by the other once it has left: by its own device’s word, or by its word and an admin’s', async () => {
+    const continues = (as: string, by: { publicKey: Buffer; secretKey: Buffer }) =>
+      signRecord({ kind: 'continues', workspace: WS, subject: id, person: as, signer: pub(by), proof: sign(continuesMessage(WS, id, as), by, 'device') }, by);
+    const [adas, admins, members] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const persons = new Map([[pub(adas), id], [pub(admins), 'admin'], [pub(members), 'member']]);
+    const left = (records: MemberRecord[]) => ({
+      policy: async () => ({ policy: { role: (p: string) => (p === to || p === other ? 'member' : null), isAdmin: (p: string) => p === 'admin', isOwner: () => false, geneses: new Set(), counted: new Set() } as never, me: to }),
+      entries: async () => new Map(), personOfKey: async (k: string) => persons.get(k) ?? null, records: async () => records, identityKey: async () => pub(ada),
+    });
+    const theirs = new Map([[to, id]]);
+    expect(await continuing(left([continues(to, adas)]))).toEqual(theirs);
+    expect(await continuing(left([said(to, 1), continues(to, admins)]))).toEqual(theirs);
+    // An admin's word alone, of someone it said nothing of; a word signed with another key; and a member's.
+    expect(await continuing(left([said(to, 1), continues(other, admins)]))).toEqual(new Map());
+    expect(await continuing(left([said(to, 1, thief), continues(to, admins)]))).toEqual(new Map());
+    expect(await continuing(left([said(to, 1), continues(to, members)]))).toEqual(new Map());
   });
 
   it('is read only as its key signed it, and one word of each identity’s is kept, the later', () => {

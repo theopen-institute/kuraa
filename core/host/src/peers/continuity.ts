@@ -179,12 +179,18 @@ export async function goingOn(w: Pick<ContinuityWork, 'policy' | 'identityKey' |
 
 /**
  * Whom each person in the workspace continues (0686), as `continues` records say: a removal that counted, taking someone
- * out, made by the same person as whoever signed the record; or an identity that left by itself, given on by someone who
- * was ever an admin (1010). New identity → the lost one, the latest said.
+ * out, made by the same person as whoever signed the record; or an identity that left by itself, going on as another by
+ * its own word (1010): its device's that signed the record, or its `goes-on`, the place given by someone who was ever an
+ * admin. New identity → the lost one, the latest said.
  */
 export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'identityKey'>): Promise<Map<string, string>> {
-  const records = (await w.records()).filter((r) => r.kind === 'continues');
+  const all = await w.records();
+  const records = all.filter((r) => r.kind === 'continues');
   if (!records.length) return new Map();
+  const saidSo = async (was: string, next: string) => {
+    const key = await w.identityKey(was);
+    return !!key && all.some((r) => r.kind === 'goes-on' && r.subject === was && r.person === next && r.personKey === key);
+  };
   const { policy } = await w.policy();
   const entries = await w.entries();
   const out = new Map<string, { lost: string; at: number }>();
@@ -195,7 +201,7 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
     const e = entries.get(r.subject);
     let lost: string | null = null;
     if (e?.op.t === 'revoke') lost = e.op.group === WORKSPACE && policy.counted.has(e.id) && by === (await w.personOfKey(e.signer)) ? e.op.who : null;
-    else if (!e && everAdmin(policy, entries, by) && (await w.identityKey(r.subject))) lost = r.subject;
+    else if (!e && (by === r.subject || (everAdmin(policy, entries, by) && (await saidSo(r.subject, r.person))))) lost = r.subject;
     if (!lost || policy.role(lost)) continue;
     const had = out.get(r.person);
     if (!had || had.at < r.at) out.set(r.person, { lost, at: r.at });

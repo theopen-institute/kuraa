@@ -155,8 +155,10 @@ copy.
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
   *Done in part (r1221-server-process): each call bounded, the sweep four at a time.* *Settled (owner, 2026-12-21): four
   run at once at most, the rest in line, one not in use giving its place to one waiting. Built and taken out again
-  (r1221-settled-server): a fifth person working would wait until one of the four stops; the owner to say whether only
-  how many start at once is held to four.*
+  (r1221-settled-server): a fifth person working would wait until one of the four stops.* *Settled again (owner,
+  2026-12-22): only how many start at once is held to four, the rest in turn, first come first served; how many run is
+  not bounded, for that fifth person's sake. A start not ready within ten minutes is given up on, freeing its turn.
+  Done (r1221-four-starting).*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*

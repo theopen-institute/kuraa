@@ -54,11 +54,11 @@
 // It brings no git program of its own (0288).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, optionFlags, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, onNewerRelease, optionFlags, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -111,10 +111,16 @@ function tell(message: object): void {
 }
 
 /**
- * What the console says, kept in the log file too (as the Electron app's log.ts: deviceEntry.ts's keepConsole): where the shell
- * says (KURAA_LOGS: on a Mac, where the system keeps apps' logs, as Electron's app.getPath('logs')), else with the data.
+ * The start every device's host passes through (deviceStart.ts, 1000 S1). What the console says, kept in the log file too
+ * (as the Electron app's log.ts): where the shell says (KURAA_LOGS: on a Mac, where the system keeps apps' logs, as
+ * Electron's app.getPath('logs')), else with the data. An error nothing caught, from here: said, every workspace's
+ * edits saved that can be, and the app goes on; errors coming too fast quit, saving first.
  */
-const logFile = keepConsole({ file: join(process.env.KURAA_LOGS || join(DATA, 'logs'), 'kuraa.log') });
+const begun = deviceStart({
+  log: { file: join(process.env.KURAA_LOGS || join(DATA, 'logs'), 'kuraa.log') },
+  errors: { say: (m) => console.error(`[kuraa] ${m}`), stop: () => void quit() },
+});
+const { logFile } = begun;
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
 // How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
@@ -171,24 +177,11 @@ const windowOf = (folder: string) => personWindow(folder, PEOPLE ? PEOPLE.isFirs
  * person's workspaces at once. One still there well after it should have gone is started beside, as before, and said.
  */
 let dataHeld: Promise<void> | null = null;
-/** How to let the data folder go, once held. */
-let releaseData: (() => Promise<void>) | null = null;
 function holdData(): Promise<void> {
-  dataHeld ??= (async () => {
-    const file = join(DATA, 'hub.lock');
-    mkdirSync(DATA, { recursive: true });
-    const until = Date.now() + SHELL_GONE_MS + 15_000;
-    for (let said = false; ; said = true) {
-      const took = await lockForProcess(file);
-      if ('release' in took) {
-        releaseData = took.release;
-        return;
-      }
-      if (Date.now() > until) return console.error(`[desktop] the hub of process ${took.heldBy} has still not closed: started beside it`);
-      if (!said) console.log(`[desktop] waiting for the hub of process ${took.heldBy} to finish closing`);
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  })().catch((e: Error) => console.error(`[desktop] the data folder could not be held: ${e.message}`));
+  dataHeld ??= begun.hold(join(DATA, 'hub.lock'), { waitMs: SHELL_GONE_MS + 15_000, say: (m) => console.log(`[desktop] ${m}`) }).then(
+    (heldBy) => void (heldBy && console.error(`[desktop] the hub of process ${heldBy} has still not closed: started beside it`)),
+    (e: Error) => console.error(`[desktop] the data folder could not be held: ${e.message}`),
+  );
   return dataHeld;
 }
 
@@ -252,6 +245,7 @@ async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
  * for them (0391), each call a line to the shell, answered on stdin.
  */
 const entry = deviceEntry({
+  begun,
   people: PEOPLE,
   data: DATA,
   tell,
@@ -315,7 +309,7 @@ const SHELL_GONE_MS = 60_000;
 async function leave(code: number): Promise<never> {
   const ended = endChildGroups();
   if (ended) console.log(`[desktop] ended ${ended} program${ended === 1 ? '' : 's'} still running`);
-  await releaseData?.().catch(() => undefined);
+  await begun.letGo();
   process.exit(code);
 }
 
@@ -503,8 +497,6 @@ await setKuraaVersion(VERSION);
 void onNewerVersion(() => tell({ event: 'newer' }));
 // One runs a newer release, speaking the same protocol (0099): looked for now too, as installed apps would later.
 void onNewerRelease(() => tell({ event: 'newer' }));
-// An error nothing caught: said, every workspace's edits saved that can be, and the app goes on; errors coming too fast quit, saving first.
-entry.bearErrors({ log: (m) => console.error(`[kuraa] ${m}`), stop: () => void quit() });
 // Signals stop it as quitting does (a terminal's Ctrl+C, the system shutting down).
 process.on('SIGINT', () => void quit());
 process.on('SIGTERM', () => void quit());

@@ -109,7 +109,9 @@ copy.
   made; a chunk run asked at once has no id, so it runs twice. An id on every run; the guard on the device, not the link.
   *Done (r1221-wire-fields): every run had its id already (`host.ts` `runElsewhere`, since 0368's step 5); the doer
   joins a run asked again under its id; the asker waits ten seconds for the device to connect again, and asks it again
-  there.*
+  there.* The first device told to stop, where the asker gives it up for the next, and a person's Stop said to one still
+  being asked:
+  *Built for protocol 34 (p34-peers), not merged until its release.*
 - **A12. A room opened while the peers start is not said to devices let in already.** `host.peerRooms` is set after
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
@@ -133,6 +135,9 @@ copy.
   transfer's thin-pack retry (and a stream asked of a closed link), bringing's and sealedRefs' newest link, downloads'
   fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.* *Done (r1221-git-bare): the tree's
   names carried as bytes (two that read the same were one entry, the rest lost), and the history's way out resumable.*
+  A tree's order judged by its names' own bytes, and one refused whose mode git reads as a folder's or a link's and the
+  checks as a file's:
+  *Built for protocol 34 (p34-peers), not merged until its release.*
 - **A17. A file just given to fewer people could still be written for everyone.** The move is two commits, one in each
   history: into the space, then out of the workspace's own. A reader's device that had the first and not the second kept
   the file as everyone's (0066: of two at one path, the wider shows), so what was written there meanwhile went into
@@ -323,7 +328,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   gates keep theirs, the maker's file goes back when the merge returns), but the person learns after, by `notKept`,
   not as they save. One `mayChangeHere`, on every local way to a commit. *Done in part (r1221-may-change-here): the
   live sessions' `Access.mayWrite`, which edits a device takes from another, left as it is: made `mayChange`, it
-  needs the protocol raise.*
+  needs the protocol raise.* That too, and the rooms brought to one text once every device has heard of a changed rule:
+  *Built for protocol 34 (p34-peers), not merged until its release.*
 - **R2. The host's routes gated by their declaration**, as the hub's are: `managePerson` for credentials, invites,
   running code, "a shared workspace" and "owner or admin" are lines in handlers. Six handlers read a body with no
   schema (a `null` body is a 500); `Taking` lets a schema ask more than the declaration; path parameters decoded once.

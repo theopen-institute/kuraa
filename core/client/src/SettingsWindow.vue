@@ -5,11 +5,10 @@
 // - You (SettingsYou): yours alone, in this browser.
 // - Document (SettingsDocument): the open document's, in its file.
 // - Workspace (SettingsWorkspace): the open workspace's, in the workspace.
-// - Host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
-//   0417 §10); then the host's (SettingsHost), for everyone using it, changed by whoever runs it. One section, on a
-//   computer running its own host and in a browser on a server alike.
+// - Host (SettingsHost): the host's, for everyone using it, changed by whoever runs it.
 // - Components (SettingsComponents, 0095): every component, a tab for each level
-//   it is switched at (0614): You, Workspace, Device.
+//   it is switched at (0614): You, Workspace, Device; and every setting that is
+//   a component's, on its page (1007). You, Workspace and Host are the core's alone.
 // - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
 //   Kuraa is built on. Nothing to set there.
 //
@@ -23,7 +22,9 @@
 // phone's own settings are: opened plainly (no section asked for), it shows the
 // list, each section a row with what it is about beneath; a row tapped shows the
 // section, ‹ Settings at its head going back to the list. Opened at a section, it
-// shows that section at once, the list behind ‹ Settings.
+// shows that section at once, the list behind ‹ Settings. There a bar at the top
+// has the way back and a ×, and Done's bar at the foot is there only while
+// something waits on it (1007).
 //
 // Nothing changed here is lost by closing it (Done, Escape, a click outside, all
 // the same; 0063): you, and the workspace's things, as each is changed; the
@@ -54,7 +55,6 @@ import HelpTip from './HelpTip.vue';
 import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
 import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
-import SettingsDevice from './SettingsDevice.vue';
 import type { SlotOffer } from './featureHost.js';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
@@ -65,7 +65,7 @@ import SignOutDialog from './SignOutDialog.vue';
 import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { keyLabel } from './keys.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
-import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
+import type { ActiveFeature, FeatureChoices, FeatureRelations } from './features.js';
 import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { PersonExceptionsView } from './features.js';
 import type { PeopleHere, YourWorkspace } from './hubApi.js';
@@ -138,7 +138,7 @@ const props = defineProps<{
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
-  /** The slots (0417 §7): what may fill each, and choosing (the workspace's in Workspace, this device's in This device). */
+  /** The slots (0417 §7): what may fill each, and choosing (at the head of Components' Workspace and Device tabs). */
   slotOffers?: SlotOffer[];
   setSlot?: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
@@ -168,17 +168,20 @@ const emit = defineEmits<{
   openFile: [path: string];
 }>();
 
-/** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
-const sectionOf = (s: SettingsSection | null): SettingsSection => (s === 'device' ? 'host' : s ?? 'you');
+/** This device's features are Components' Device tab's (1007; Host's from 0485): a place asking for them (a component's) opens it there. */
+const sectionOf = (s: SettingsSection | null): SettingsSection => (s === 'device' ? 'components' : s ?? 'you');
 const section = ref<SettingsSection>(sectionOf(props.section));
 /**
  * On a phone (0879), the list of sections is a screen of its own: shown first where no section was asked for, and
  * again by ‹ Settings at a section's head. Above a phone's width the list is beside the section, whatever this says.
  */
 const listShown = ref(props.section === null && narrowNow(PHONE_QUERY));
+/** Where in Components it is opened at: as asked, or where a setting refused as the window closes is. */
+const componentsAt = shallowRef<ComponentsPlace | null>(props.at ?? null);
 // A place asked for while open (0502: a link from another app): there, as it would have opened.
 watch(() => props.asked, () => {
   section.value = sectionOf(props.section);
+  componentsAt.value = props.at ?? null;
   listShown.value = false;
 });
 /** A section chosen in the list: shown, on a phone in the list's place. */
@@ -198,7 +201,6 @@ const documentPart = useTemplateRef<InstanceType<typeof SettingsDocument>>('docu
 watch(section, (now, was) => {
   if (was === 'document' && now !== 'document') documentPart.value?.escape();
 });
-const host = useTemplateRef<InstanceType<typeof SettingsHost>>('host');
 /** The host's settings as its owner changes them: one form for Host and Components, applied as the window closes. */
 const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit('saved'));
 
@@ -206,9 +208,6 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 const available = ref<ComponentsAvailable | null>(null);
 /** Whether Components shows its whole list (0592, step 3): components from elsewhere beneath it only then, not under a page or Needs attention. */
 const componentsListed = ref(true);
-/** This device's features (0417 §10), and how many are on. */
-const deviceFeatures = computed(() => (props.scopedFeatures ?? []).filter((x) => x.scope === 'device'));
-const devicesOn = computed(() => deviceFeatures.value.filter((x) => chosenOn(x, props.featureChoices ?? { person: {}, device: {} })).length);
 /** What each section is called in the list, with what it is about now beneath. */
 const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   id,
@@ -216,13 +215,13 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
   about: id === 'you' ? props.settings.name
     : id === 'document' ? props.docName ?? S.sections.noDocumentOpen
     : id === 'workspace' ? props.workspace?.name ?? ''
-    : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
+    : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
-  idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
+  idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings),
 })));
 
 /** The people this device keeps (0402), where it keeps them: Sign out… beside You's name then (0772). */
@@ -284,7 +283,13 @@ async function close(then?: () => void): Promise<boolean> {
     return false;
   }
   if (hostChanged.value && !(await hostForm.save())) {
-    section.value = 'host';
+    // Why is said by Done, wherever one is; where only one place's settings were changed, that place is shown (1007).
+    const [whose, ...others] = hostForm.changedOf();
+    if (whose !== undefined && !others.length) {
+      section.value = whose === null ? 'host' : 'components';
+      if (whose !== null) componentsAt.value = { kind: 'features', id: whose };
+      listShown.value = false;
+    }
     stuck.value = true;
     return false;
   }
@@ -294,6 +299,12 @@ async function close(then?: () => void): Promise<boolean> {
   emit('close');
   return true;
 }
+
+/**
+ * Something waits on Done, or says why it cannot close: on a phone its bar is there only then, the × at the top closing
+ * the window otherwise (1007).
+ */
+const waiting = computed(() => hostChanged.value || busy.value || stuck.value);
 
 /** Things done in another dialog (inviting people, removing the workspace): this one closes as it starts, if it can. */
 function thenClose(then: () => void) {
@@ -341,7 +352,7 @@ defineExpose({ beforeSwitch });
 
 function onEscape() {
   if (section.value === 'document' && documentPart.value?.escape()) return;
-  if (host.value?.picking) return;
+  if (hostForm.pickingFolder.value) return;
   void close();
 }
 </script>
@@ -349,6 +360,10 @@ function onEscape() {
 <template>
   <ModalDialog labelledby="settings-title" @escape="onEscape" @backdrop="close()">
     <div :class="['modal', 'preferences', 'settings', { 'list-shown': listShown }]" data-testid="settings-window">
+      <!-- On a phone (0879, 1007), a bar over a section with the way back to the list. Not drawn wider. -->
+      <div class="settings-bar">
+        <button type="button" class="settings-back subpanel-back" data-testid="settings-back" @click="listShown = true">{{ S.person.back(S.sections.label) }}</button>
+      </div>
       <div class="settings-layout">
         <nav class="settings-nav" :aria-label="S.sections.label">
           <!-- The heading, and beside it, small and faint, the release this device's host runs. -->
@@ -380,8 +395,6 @@ function onEscape() {
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">
-            <!-- On a phone (0879), where the section is a screen of its own: back to the list of them. Not drawn wider. -->
-            <button type="button" class="settings-back subpanel-back" data-testid="settings-back" @click="listShown = true">{{ S.person.back(S.sections.label) }}</button>
             <div class="settings-head-title">
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
@@ -432,9 +445,6 @@ function onEscape() {
             :hub-workspace="hubWorkspace ?? null"
             :workspace="workspace"
             :can-remove="canRemoveWorkspace"
-            :slot-offers="slotOffers ?? []"
-            :may-choose-slots="(features ?? []).some((x) => x.mayChange)"
-            :set-slot="setSlot ?? (async () => undefined)"
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
@@ -443,21 +453,9 @@ function onEscape() {
             @permissions="(p) => thenClose(() => emit('permissions', p))"
             @open="(p) => thenClose(() => emit('openFile', p))"
           />
-          <!-- Host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
-          <SettingsDevice
-            v-show="section === 'host'"
-            :features="deviceFeatures"
-            :feature-parts="featureParts ?? []"
-            :feature-relations="featureRelations ?? new Map()"
-            :choices="featureChoices ?? { person: {}, device: {} }"
-            :kept-by-hub="deviceKeptByHub ?? false"
-            :set-feature="setDeviceFeature ?? (async () => undefined)"
-            :slot-offers="slotOffers ?? []"
-            :set-slot="setSlot ?? (async () => undefined)"
-          />
+          <!-- The core's settings for this computer (1007): a component's are on its page. -->
           <SettingsHost
             v-show="section === 'host'"
-            ref="host"
             :hub="hub"
             :api="api"
             :shell="shell"
@@ -467,9 +465,11 @@ function onEscape() {
           />
           <SettingsComponents
             v-show="section === 'components'"
-            :at="at ?? null"
+            :at="componentsAt"
             :here="youHere ?? null"
             :api="api"
+            :hub="hub"
+            :shell="shell"
             :form="hostForm"
             :can-change-settings="canChangeSettings"
             :tools-key="toolsKey"
@@ -485,13 +485,15 @@ function onEscape() {
             :format-exceptions="formatExceptions ?? null"
             :you-places="youPlaces ?? null"
             :set-device-feature="setDeviceFeature"
+            :device-kept-by-hub="deviceKeptByHub ?? false"
+            :slot-offers="slotOffers ?? []"
+            :set-slot="setSlot ?? (async () => undefined)"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"
             :editors-off="editorsOff"
             @editors-off="(ids) => emit('editorsOff', ids)"
             @available="(a) => (available = a)"
             @listed="(l) => (componentsListed = l)"
-            @host="section = 'host'"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
           <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->
@@ -499,9 +501,13 @@ function onEscape() {
         </div>
       </div>
 
-      <div class="modal-actions settings-done">
+      <!-- And closing, at the top right of both its screens; after them here, so the window opens with the focus where it was. -->
+      <button type="button" class="settings-x" :title="S.common.close" :aria-label="S.common.close" :disabled="busy" data-testid="settings-x" @click="close()">×</button>
+
+      <div :class="['modal-actions', 'settings-done', { waiting }]">
         <!-- Changed: said once, here by Done, where it happens. -->
-        <p v-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>
+        <p v-if="hostForm.error.value" class="components-error" role="alert" data-testid="pref-error">{{ hostForm.error.value }}</p>
+        <p v-else-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>
         <!-- The theme's last changes not kept (0557): why, beside the way to leave without them. -->
         <p v-if="themeWhy" class="pref-note theme-unsaved" role="alert" data-testid="settings-theme-unsaved">{{ S.preferences.themeUnsaved(themeWhy) }}</p>
         <button v-if="stuck && !busy" type="button" data-testid="settings-discard" @click="emit('close')">{{ S.preferences.discard }}</button>

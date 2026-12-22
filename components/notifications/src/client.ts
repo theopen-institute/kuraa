@@ -1,5 +1,5 @@
-// System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › Host;
-// under its switch there, your switches, one for each kind (yours: kept with your settings, `ctx.you`, so the kinds you
+// System notifications' page part (0391; 0417 §3): a device's feature (0417 §10), on or off in Settings › Components;
+// on its page there, your switches, one for each kind (yours: kept with your settings, `ctx.you`, so the kinds you
 // turned off are off on every device of yours that has it on), and asking you once,
 // while Kuraa is in front, whether the system may show them (a phone asks only then; a browser only from a click, so
 // its panel has a button for it). Where the host has no app of its own (a server, a browser's), it tells the pages of

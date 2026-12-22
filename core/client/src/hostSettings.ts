@@ -1,11 +1,12 @@
 // The host's settings as its owner changes them in Settings (decisions 0047,
 // 0063, 0084): one copy, made by the window and shared by its Host and
-// Components sections, so a choice of where code runs in one and a limit changed
-// in the other are applied together, once, as the window closes. No format or
+// Components sections (the core's in one, running code's and rendering's on
+// their pages in the other, 1007), all applied together, once, as the window closes. No format or
 // feature is turned off here (0201): every one the host has is on.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { HubApi, HubSettings, SettingsView } from './api.js';
 import type { ComponentOptionsView, ComponentOptionValue } from './hubDevice.js';
+import type { FolderPurpose } from './shell.js';
 import { S } from './strings.js';
 
 /** The flag that sets each setting, said where a flag overrides it. */
@@ -14,6 +15,12 @@ export const FLAGS: Partial<Record<keyof HubSettings, string>> = {
   allowInstalls: '--allow-installs', memory: '--memory', cpus: '--cpus', disk: '--disk', allowWrite: '--allow-write',
   allowNetwork: '--allow-network', renderWhereCodeRuns: '--render-where-code-runs', runFor: '--run-for', renderFor: '--render-for', dataDir: '--data-dir', workspaces: '--workspaces',
   saveSeconds: '--flush-ms', versionSeconds: '--commit-ms', gitProgram: 'KURAA_GIT',
+};
+
+/** Those on a component's page in Settings › Components (1007), by whose: the rest are the core's, in Settings › Host. */
+const COMPONENTS_OWN: Partial<Record<keyof HubSettings, string>> = {
+  runCode: 'code', environment: 'code', allowInstalls: 'code', runFor: 'code', memory: 'code', cpus: 'code', disk: 'code', allowWrite: 'code', allowNetwork: 'code', dataDir: 'code',
+  renderFor: 'render-pandoc', renderWhereCodeRuns: 'render-pandoc',
 };
 
 const lines = (s: string) => s.split('\n').map((x) => x.trim()).filter(Boolean);
@@ -65,6 +72,15 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     }
   }
 
+  /** The folder being chosen in the page's own picker, if one is: Escape is then the picker's. */
+  const pickingFolder = shallowRef<FolderPurpose | null>(null);
+
+  /** Whose the settings changed are, a component by its id, null the core's: where to look for one refused. */
+  function changedOf(): Set<string | null> {
+    const was = (loaded ? JSON.parse(loaded) : {}) as Record<string, unknown>;
+    return new Set((Object.keys(f) as (keyof typeof f)[]).filter((k) => JSON.stringify(f[k]) !== JSON.stringify(was[k])).map((k) => COMPONENTS_OWN[k] ?? null));
+  }
+
   const changed = computed(() => !!view.value && JSON.stringify(f) !== loaded);
   /** Loaded, and its owner's to change here. */
   const editable = computed(() => canChange && !!view.value);
@@ -106,7 +122,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     }
   }
 
-  return { view, loadError, error, busy, f, changed, editable, flagged, save, options, setOption };
+  return { view, loadError, error, busy, f, changed, editable, flagged, save, options, setOption, pickingFolder, changedOf };
 }
 
 export type HostSettingsForm = ReturnType<typeof useHostSettings>;

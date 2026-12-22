@@ -197,14 +197,14 @@ export class DeviceSettings {
   private scoped: { key: readonly [unknown, unknown]; list: FeatureStatus[] } | undefined;
 
   /**
-   * The device's features as switched on or off here (0417 §10: Settings › Host), by id; null where the hub
+   * The device's features as switched on or off here (0417 §10: Settings › Components), by id; null where the hub
    * keeps no settings of its own (the page then keeps them).
    */
   deviceFeatures(): Record<string, boolean> | null {
     return this.p.o.settings ? { ...this.p.o.settings.current.deviceFeatures } : null;
   }
 
-  /** What the device chose for its slots here (0417 §7: Settings › Host); null where the hub keeps no settings of its own. */
+  /** What the device chose for its slots here (0417 §7: Settings › Components); null where the hub keeps no settings of its own. */
   deviceSlots(): Record<string, string> | null {
     return this.p.o.settings ? { ...this.p.o.settings.current.deviceSlots } : null;
   }

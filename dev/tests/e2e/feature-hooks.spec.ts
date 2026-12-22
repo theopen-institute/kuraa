@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
-import { openComponents } from './settings.js';
+import { componentsTab, openComponents } from './settings.js';
 import { openYourSettings, showView } from './sidebar.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -69,7 +69,7 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
   await page.getByTestId('context:example-hello').click();
   await expect(page.getByTestId('notice')).toContainText('Hello from Marks (example).');
 
-  // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › Host):
+  // Its navigation surface, chosen for this device (0417 §7: the navigation region a slot, in Settings › Components' Device tab):
   // not the workspace's navigation, so the core's menu at the upper left; kept on the device, after a reload too.
   const chooseNavigation = async (which: { label: string } | { index: number }) => {
     // Settings: at the foot of the sidebar's header menu (0429), else (the bar in its place) the core's menu at the upper left.
@@ -78,8 +78,9 @@ test('a feature’s commands, view, item in ＋ and layout', async ({ page }) =>
       await page.getByTestId('fallback-menu').click();
       await page.getByTestId('fallback-settings').click();
     }
-    await page.getByTestId('settings-tab-host').click();
-    await page.getByTestId('settings-device').getByTestId('slot-navigation').selectOption(which);
+    await page.getByTestId('settings-tab-components').click();
+    await componentsTab(page, 'device');
+    await page.getByTestId('components-device').getByTestId('slot-navigation').selectOption(which);
     await page.getByTestId('settings-close').click();
   };
   await chooseNavigation({ label: 'Bar (example)' });

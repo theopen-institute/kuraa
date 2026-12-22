@@ -2738,8 +2738,7 @@ type ShellMenus1 = ShellMenus;
 declare const SHELL_MENUS: _kuraa_writer_feature_kit.ContributionPoint<ShellMenus>;
 /**
  * Where a settings panel is drawn (0417 §1): Settings › Components, the workspace's tier (its settings, while it is on
- * there), or yours; or Settings › Host (`device`, 0417 §10), under its feature's switch there, for a setting
- * this device keeps. @since shell.settings 1.0
+ * there), or yours; or this device's (`device`, 0417 §10), for a setting this device keeps: all on its feature's page there (1007). @since shell.settings 1.0
  */
 type SettingsPanelPlace = 'workspace' | 'you' | 'device';
 /** What a settings panel is given as it is drawn: which credential it is drawn below, where it is. @since shell.settings 1.0 */

@@ -110,7 +110,7 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
    * workspace, as both list them.
    */
   const statusNow = computed(() => (settled.value ? status.value : scopedStatus.value));
-  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components and Settings › Host. */
+  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components. */
   const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** Turn a feature on or off for the workspace (Settings › Components), and follow it once it is. */
   async function turn(id: string, on: boolean) {

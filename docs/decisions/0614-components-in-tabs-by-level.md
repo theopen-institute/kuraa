@@ -5,6 +5,10 @@ changes: [0592, 0610]
 ---
 # 0614 · Settings › Components in tabs by level, each group a card
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1007](1007-a-components-settings-on-its-page.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-10): *"The components settings are still a mess. Let's go back to You, Workspace, and
 > Device tabs, and then within that each sub-section should be broken into bounded sections. Make the hierarchies more
 > clear."*

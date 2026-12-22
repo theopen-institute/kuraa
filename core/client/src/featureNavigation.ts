@@ -68,8 +68,8 @@ export function useFeatureNavigation(from: NavigationFrom) {
       .map((x) => ({ active: f, key: `surface:${x.surface.id}`, id: x.surface.id, surface: x.surface })));
   });
   /**
-   * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the surface this device chose (Settings › This
-   * device), else the first, among the features' surfaces in the navigation region. Its key: `surface:<id>`.
+   * Navigation in use (0087; 0417 §2, §7: the navigation region, a slot): the surface this device chose (Settings › Components,
+   * the Device tab), else the first, among the features' surfaces in the navigation region. Its key: `surface:<id>`.
    */
   const navigation = computed((): NavigationSlot | null => {
     const slots = navigationSurfaces.value;

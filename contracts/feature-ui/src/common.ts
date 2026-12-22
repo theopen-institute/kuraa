@@ -125,7 +125,7 @@ button.primary.danger:hover:not(:disabled) { background: var(--warn); }
 /* The box and its words, one label: a finger's height on a touch screen (0318). */
 @media (pointer: coarse) { .pref-check { min-height: 44px; } }
 /* Rows of them, and the button after them, apart where nothing else spaces them (a panel's own block, not a group's
-   grid): each hint ran into the next row's box (System notifications' kinds, Settings › Host). */
+   grid): each hint ran into the next row's box (System notifications' kinds). */
 :not(.pref-group, .pref-card) > .pref-check + .pref-check { margin-top: var(--sp-10); }
 :not(.pref-group, .pref-card) > .pref-check + :is(button, .pref-row) { margin-top: var(--sp-12); }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: var(--fs-12_5); }

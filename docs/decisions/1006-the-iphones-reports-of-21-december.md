@@ -47,8 +47,10 @@ recommended. Tried by tests on a Mac and, for step 1, in a WebKit view on a Mac;
 ## Not decided
 
 - *Done* in Settings on a phone: a × at its head in place of the bar at its foot, the bar shown only while something
-  waits on it (a restart, a value refused). Recommended.
+  waits on it (a restart, a value refused). Recommended. *Settled by [1007](1007-a-components-settings-on-its-page.md).*
 - *Running code* in Settings › Host: on a phone, where no code runs, most of it says nothing. Recommended: moved to
-  Running code's own page in Components, beside *Run code* and *Where* (0585), leaving Host none of it.
+  Running code's own page in Components, beside *Run code* and *Where* (0585), leaving Host none of it. *Settled by
+  [1007](1007-a-components-settings-on-its-page.md).*
 - Components' cards: some fold and some do not (the formats, the blocks, what is missing), and three start folded.
   Recommended: every group folds, all start open but those this device cannot use, and how each was left is kept.
+  *Settled by [1007](1007-a-components-settings-on-its-page.md).*

@@ -19,12 +19,9 @@ const LAST_CLOSED = scopeKind('the pane last closed', () => ({ group: null as L.
  * asked for by a key or by name has no room, 0489). Gives it `select`, a file opened.
  */
 export interface PaneCommandsContext {
-  tabOf: (group: string) => L.Tab | null;
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
-  /** What a renamed file's room left for the room at its new name (0136) let go of, but what is carried to `path`. */
-  letGoOfCarried: (path: string) => void;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -38,7 +35,8 @@ export interface PaneCommandsContext {
 export function usePaneCommands(ctx: PaneCommandsContext) {
   const state = useShellState();
   const { layout, files } = state;
-  const { tabOf, coreMenu } = ctx;
+  const { tabOf } = state.panes;
+  const { coreMenu } = ctx;
   /** Said where a split asked for by a key or by name has no room (0489). */
   const noRoom = () => state.notify(S.panes.noRoom);
 
@@ -63,7 +61,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function select(next: string | null, o: { in?: OpenIn; group?: string } = {}) {
     if (next === null) return;
     // What a renamed file's room left for the room at its new name (0136) is for that file alone.
-    ctx.letGoOfCarried(next);
+    state.rooms.value?.letGoOfCarried(next);
     openTarget({ kind: 'file', path: next }, o);
   }
   /**

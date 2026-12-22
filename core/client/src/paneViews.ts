@@ -15,14 +15,12 @@ import * as L from './layout.js';
 import type { useListedFiles } from './listedFiles.js';
 import type { usePaneAccess } from './paneAccess.js';
 import type { usePaneCommands } from './paneCommands.js';
-import type { usePanes } from './panes.js';
 import type { useShownFiles } from './shownFiles.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
 import type { ShownTab } from './TabStrip.vue';
 import type { useVersions, Viewing } from './versions.js';
 
-type Panes = ReturnType<typeof usePanes>;
 type Formats = ReturnType<typeof useFormats>;
 type ShownFiles = ReturnType<typeof useShownFiles>;
 type ListedFiles = ReturnType<typeof useListedFiles>;
@@ -36,9 +34,6 @@ type Versions = ReturnType<typeof useVersions>;
 export interface PaneViewsOptions {
   /** The panes in the order they are drawn. */
   groupIds: Readonly<Ref<string[]>>;
-  tabOf: Panes['tabOf'];
-  paneOf: Panes['paneOf'];
-  placeKeyOf: Panes['placeKeyOf'];
   typeAt: Formats['typeAt'];
   mismatchAt: Formats['mismatchAt'];
   shownAt: ShownFiles['shownAt'];
@@ -62,7 +57,8 @@ export interface PaneViewsOptions {
 export function usePaneViews(o: PaneViewsOptions) {
   const state = useShellState();
   const { layout, api, workspace } = state;
-  const { groupIds, tabOf, paneOf, placeKeyOf, typeAt, mismatchAt, shownAt, shownMountOf, docs, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
+  const { tabOf, paneOf, placeKeyOf } = state.panes;
+  const { groupIds, typeAt, mismatchAt, shownAt, shownMountOf, docs, readOnlyIn, accessOf, view, restoreVersion, fh, fileAt, nameOf, liveTitles, crumbsOf, stillThere, folderMountOf, pageMountOf } = o;
   /** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
   function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
     const { commit } = seen;

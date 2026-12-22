@@ -175,6 +175,7 @@ copy.
   (`workspaceActions.ts:366-372`; `invite()` the same). Other late answers put into the layout with no look at the
   workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6. *Done (r1221-workspace-owned): the
   scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
+  *Done (r1221-scope-next): fileOps' late answers, with R6.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
   information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Not built
   (r1221-page-lows): where it is drawn at that width is the owner's choice (`## Not decided`).*
@@ -312,7 +313,12 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   first step, `WorkspaceScope` (workspaceScope.ts) in ShellState, made anew as the workspace chosen or its address
   changes, holding the pane last closed, held reveals, carried edits, the live maps and the renames on their way, the
   leaving done by it; the late members made its own, and the rest per workspace (`joined`, the tree's timers, the drafts
-  and documents made here, `shownDrawn`), are the next steps.*
+  and documents made here, `shownDrawn`), are the next steps.* *Done (r1221-scope-next): the panes joined where one is
+  seen at a time (joinedPanes.ts, kept unjoined for their workspace), the file list's timer, `shownDrawn`, the drafts and
+  documents made here, and fileOps' names given by hand, the open workspace's scope's (a kind may say its `leave`); a
+  file action answered after another was chosen does nothing in it; the panes, the file list's parts and the rooms
+  members of ShellState (select was), App.vue's lambdas and `roomsLate` gone. Undo's stack is as it was (`## Not
+  decided`).*
 - **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
   decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
@@ -456,6 +462,11 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
   the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
   lifted above the formatting bar and hidden while the keyboard is up.
+- Whether a file action of a workspace left can be undone on coming back to it (R6). Undo's stack is the window's,
+  let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
+  had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are
+  (its steps holding their host), would let ⌘Z undo there what was done before leaving it; or as it is, undo reaching
+  only what was done since the workspace was last opened.
 
 - How a workspace deleted everywhere stays deleted (B10). The deletion is a sealed value of `workspace:<id>` like any
   other (`yourWorkspaces.ts` `deleting`), and the later entry wins whole (`you.ts` `mergeYouFile`), so a computer

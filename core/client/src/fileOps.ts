@@ -21,6 +21,7 @@ import { createdStamp, noteFileName, pathForTitle, slugify } from './filenames.j
 import { S } from './strings.js';
 import { showInLabel } from './openIn.js';
 import { useShellState, type ShellState } from './shellState.js';
+import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 import type { ContextItem } from './ContextMenu.vue';
 
 /** The host's other workspaces, which Move to… offers too (0393), and this one's name. */
@@ -92,8 +93,6 @@ export interface FileOpsOptions {
   side: (path: string) => void;
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: (path: string) => void;
-  /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
-  removing: (path: string) => void;
   /** A new document opened with no file yet (0097): made when there is first something in it. */
   draft: (path: string) => void;
   /** This folder's permissions: who can read it, and who can change it (0066, 0067; a file's are in its settings, 0766). */
@@ -130,6 +129,12 @@ export interface FileDialogs {
   /** The workspace's documents are named by their files (0878, 0877): made and renamed by the title as typed, which is the file's name. */
   namedByFile: ComputedRef<boolean>;
 }
+
+/**
+ * The open workspace's documents given their name by hand, and the names new documents are being given (1000 R6): held by
+ * its scope, so that a name given in one is never taken for another's file of the same path.
+ */
+const NAMES = scopeKind('the names given here', () => ({ byHand: new Set<string>(), naming: new Set<string>() }));
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
@@ -226,7 +231,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     /** Opened in a peek over the page (0490): at its right, or in its middle. */
     peek: told((path: string, how: 'side-peek' | 'center-peek') => state.select(path, { in: how })),
     created: told(o.created),
-    removing: told(o.removing),
+    /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
+    removing: told((path: string) => state.removedAtOnce(path)),
     draft: told(o.draft),
     permissions: told(o.permissions),
     addFiles: told(o.addFiles),
@@ -240,21 +246,31 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    */
   const changed = (was: string | null, select?: string | null) => tell.changed(selected() === was ? select : undefined);
 
-  /** Do something to files, then refresh (opening `select`, if given); whether it was done. */
+  /**
+   * Do something to files, then refresh (opening `select`, if given); whether it was done, in the workspace it was asked
+   * in while that is still the one open (1000 R6): answered after another was chosen, nothing more is done of it here,
+   * nothing said, opened, or kept to undo on the next one's stack (its steps act on the host open when they are made).
+   */
   async function act(fn: () => Promise<unknown>, select?: string | null): Promise<boolean> {
     const was = selected();
+    const here = state.scope.value;
     try {
       const result = await fn();
+      if (!here.isOpen()) return false;
       // A move whose references in others' documents were not this person's to write again (0109).
       const left = (result as { left?: unknown } | undefined)?.left;
       if (Array.isArray(left) && left.length) tell.notice(S.tree.referencesLeft(left as string[]));
       changed(was, select);
       return true;
     } catch (e) {
-      tell.error(e);
+      if (here.isOpen()) tell.error(e);
       return false;
     }
   }
+  /** `changed`, only while `here` is still the open workspace's scope: an answer come after another was chosen does nothing there. */
+  const changedIn = (here: WorkspaceScope, was: string | null, select?: string | null) => {
+    if (here.isOpen()) changed(was, select);
+  };
 
   /** A file or folder as people know it: a document's title, else its name. */
   const labelOf = (p: string) => o.files().find((f) => f.path === p)?.title || nameOf(p);
@@ -264,6 +280,15 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   const undoing = new FileUndo();
   // Another workspace, another stack: this one's steps would act on the wrong host.
   watch(o.api, () => undoing.clear());
+  // Another workspace chosen: a menu or a dialog of the one left (its New file…, Rename…, Move to…) closed, and a menu
+  // still being opened for it not opened, so that none is answered on the next one's files (1000 R6).
+  watch(state.scope, () => {
+    menuAsked++;
+    menu.value = null;
+    creating.value = null;
+    renaming.value = null;
+    moving.value = null;
+  });
 
   type Orders = Map<string, string[] | null>;
   /** The orders of these folders ('' the top) as they are now: null where one is not arranged. */
@@ -293,13 +318,14 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       back: async () => {
         const now = ordersOf([...before.keys()]);
         const was = selected();
+        const here = state.scope.value;
         // Named by hand, as before: not named after its title again when it is left.
-        byHand.add(from);
+        byHand().add(from);
         try {
           await api.renameFile(to, from, titles[0]);
           await putOrders(api, before, now);
         } finally {
-          changed(was, following(to, from));
+          changedIn(here, was, following(to, from));
         }
         return renameStep(said, to, from, [titles[1], titles[0]], now);
       },
@@ -313,10 +339,11 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       said,
       back: async () => {
         const now = ordersOf([folder]);
+        const here = state.scope.value;
         try {
           await putOrders(api, before, now);
         } finally {
-          changed(selected());
+          changedIn(here, selected());
         }
         return orderStep(said, folder, now);
       },
@@ -331,24 +358,25 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       back: async () => {
         const was = selected();
         const gone = isIn(path);
+        const here = state.scope.value;
         const r = await api.deleteFile(path);
-        changed(was, gone ? null : undefined);
+        changedIn(here, was, gone ? null : undefined);
         return r.undo ? deletedStep(said, path, folder, r.undo) : null;
       },
     };
   }
 
   /** A file or folder deleted, undone by putting back what the host held of it (`undo`); done again by deleting it. */
-  function deletedStep(said: string, path: string, folder: boolean, undo: string): FileStep {
-    const api = o.api();
+  function deletedStep(said: string, path: string, folder: boolean, undo: string, api = o.api()): FileStep {
     return {
       said,
       back: async () => {
         const was = selected();
+        const here = state.scope.value;
         await api.restoreDeleted(undo);
         // Shown where it is again; a file opened, as it was likely open when it went.
-        tell.reveal(folder ? `${path}/` : path);
-        changed(was, folder ? undefined : path);
+        if (here.isOpen()) tell.reveal(folder ? `${path}/` : path);
+        changedIn(here, was, folder ? undefined : path);
         return madeStep(said, path, folder);
       },
     };
@@ -360,8 +388,10 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    */
   function undo(redo = false): boolean {
     if (!undoing.can(redo)) return false;
+    // Said in the workspace it was done in only (1000 R6): its stack is let go of as another is chosen.
+    const here = state.scope.value;
     undoing.step(redo).then((r) => {
-      if (!r) return;
+      if (!r || !here.isOpen()) return;
       const again = r.undone;
       tell.say({
         kind: 'info',
@@ -369,12 +399,14 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
         fades: true,
         actions: [{ label: again ? S.fileUndo.redo : S.fileUndo.undo, run: () => void undo(again), testid: again ? 'notice-redo' : 'notice-undo' }],
       });
-    }, (e: unknown) => tell.error(e));
+    }, (e: unknown) => {
+      if (here.isOpen()) tell.error(e);
+    });
     return true;
   }
 
   /** The folder of the open file: where a new folder goes unless one is named. */
-  const here = () => {
+  const folderHere = () => {
     const s = selected();
     return s?.includes('/') ? s.slice(0, s.lastIndexOf('/') + 1) : '';
   };
@@ -393,7 +425,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   /** The document open, while it has a name New file gave it: its title as last seen, and the workspace it is in. */
   let open: { path: string; title: string | null; api: HostApi } | null = null;
   /** Documents given their name by hand (Rename…), in this window: kept as named, even a name New file would give. */
-  const byHand = new Set<string>();
+  const byHand = () => state.scope.value.of(NAMES).byHand;
   /**
    * New documents left before the file list had them with their title (left at once after typing it, the host not yet
    * having said so): named after it once the list has it, as if left then. A draft never written is never listed: let
@@ -461,7 +493,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   watch(() => [selected(), o.listed(), o.shown(), selected() ? o.fileOf(selected()!) : undefined] as const, ([selected, , shownNow, file]) => {
     const shown = new Set([...(shownNow ?? []), ...(selected ? [selected] : [])]);
     const left = open && open.path !== selected ? open : null;
-    if (selected && (!file || 'title' in file) && named(selected) && !byHand.has(selected)) {
+    if (selected && (!file || 'title' in file) && named(selected) && !byHand().has(selected)) {
       open = open?.path === selected && open.api === o.api() ? open : { path: selected, title: null, api: o.api() };
       if (file) open.title = file.title ?? null;
     } else if (left || selected !== open?.path) open = null;
@@ -472,7 +504,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     }
     // Those still shown in another pane: followed again if worked in, left once no pane shows them.
     for (const [path, api] of aside) {
-      if (path === selected || byHand.has(path) || api !== o.api()) aside.delete(path);
+      if (path === selected || byHand().has(path) || api !== o.api()) aside.delete(path);
       else if (!shown.has(path)) {
         aside.delete(path);
         const listed = o.fileOf(path);
@@ -486,7 +518,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     for (const [path, w] of waiting) {
       const listed = o.fileOf(path);
       const title = listed && 'title' in listed ? listed.title : null;
-      if (path === selected || byHand.has(path) || w.api !== o.api() || Date.now() - w.at > WAIT_MS) waiting.delete(path);
+      if (path === selected || byHand().has(path) || w.api !== o.api() || Date.now() - w.at > WAIT_MS) waiting.delete(path);
       else if (title) {
         waiting.delete(path);
         void nameAfterTitle({ path, title, api: w.api });
@@ -512,20 +544,21 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    * (one waiting for the list, the other left just then) would otherwise both be given the first name free in a list
    * that has neither yet, and the second refused as taken, left untitled.
    */
-  const naming = new Set<string>();
+  const naming = () => state.scope.value.of(NAMES).naming;
 
   async function nameAfterTitle(made: { path: string; title: string | null; api: HostApi }) {
     const { path, title } = made;
     // Left for another workspace: it keeps its name for now (this list is the other workspace's), until it is left there.
-    if (!title || made.api !== o.api() || byHand.has(path)) return;
+    if (!title || made.api !== o.api() || byHand().has(path)) return;
     const folder = path.slice(0, path.lastIndexOf('/') + 1);
     const name = path.slice(folder.length);
     const extension = name.slice(name.lastIndexOf('.'));
-    for (const p of naming) if (paths.value.includes(p)) naming.delete(p);
-    const to = pathForTitle(title, extension, folder, [...paths.value, ...naming], path);
+    const names = naming();
+    for (const p of names) if (paths.value.includes(p)) names.delete(p);
+    const to = pathForTitle(title, extension, folder, [...paths.value, ...names], path);
     if (to === path || !paths.value.includes(path)) return;
-    naming.add(to);
-    if (!(await act(() => o.api().renameFile(path, to), selected()))) naming.delete(to);
+    names.add(to);
+    if (!(await act(() => o.api().renameFile(path, to), selected()))) names.delete(to);
   }
 
   // New file…, from a menu: the kind chosen, and a document's title or a file's name (NewFileDialog).
@@ -576,10 +609,12 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   async function newFolder(inside?: string) {
     const at = inside?.replace(/\/+$/, '');
-    const base = at !== undefined ? (at ? `${at}/` : '') : here();
+    const base = at !== undefined ? (at ? `${at}/` : '') : folderHere();
+    const here = state.scope.value;
     if (!(await mayMake(base.replace(/\/+$/, '')))) return;
     const path = (await askText(S.tree.newFolder, `${base}new-folder`, S.common.create))?.trim().replace(/\/+$/, '');
-    if (!path) return;
+    // Answered where it was asked only (1000 R6): not made in another workspace chosen meanwhile.
+    if (!path || !here.isOpen()) return;
     tell.reveal(`${path}/`);
     if (await act(() => o.api().createFolder(path), selected())) undoing.push(madeStep(S.fileUndo.newFolder(nameOf(path)), path, true));
   }
@@ -592,8 +627,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       renaming.value = file;
       return;
     }
+    const here = state.scope.value;
     const to = (await askText(S.tree.renameTo, from, S.common.rename))?.trim();
-    if (!to || to === from) return;
+    if (!to || to === from || !here.isOpen()) return;
     const said = renameSaid(from, to);
     const before = ordersOf([folderOf(from), folderOf(to)]);
     if (await act(() => o.api().renameFile(from, to), selected() === from ? to : selected())) undoing.push(renameStep(said, from, to, [], before));
@@ -603,7 +639,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const file = renaming.value!;
     renaming.value = null;
     // Named by hand: no longer named after its title when it is left.
-    byHand.add(change.to);
+    byHand().add(change.to);
     if (open?.path === file.path) open = null;
     const title = change.title !== undefined && change.title !== file.title ? change.title : undefined;
     if (change.to === file.path && title === undefined) return;
@@ -646,7 +682,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       const to = folder + noteFileName(title, name.slice(name.lastIndexOf('.')));
       if (to === path) return path;
       if (paths.value.some((p) => p !== path && p.toLowerCase() === to.toLowerCase())) return fail(S.rename.exists(to));
-      byHand.add(to);
+      byHand().add(to);
       if (open?.path === path) open = null;
       return renamed(to);
     }
@@ -657,7 +693,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       const extension = name.slice(name.lastIndexOf('.'));
       const follows = named(path) || (!!file.title && pathForTitle(file.title, extension, folder, paths.value, path) === path);
       const to = follows ? pathForTitle(title, extension, folder, paths.value, path) : path;
-      byHand.add(to);
+      byHand().add(to);
       if (open?.path === path) open = null;
       return renamed(to, title);
     }
@@ -672,8 +708,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
 
   /** Rename (or move, if the path's folder changes) a folder with everything in it. */
   async function renameFolder(from: string) {
+    const here = state.scope.value;
     const to = (await askText(S.tree.renameFolderTo, from, S.common.rename))?.trim().replace(/\/+$/, '');
-    if (!to || to === from) return;
+    if (!to || to === from || !here.isOpen()) return;
     // The open file follows if it is inside.
     const was = selected();
     const follow = was?.startsWith(`${from}/`) ? to + was.slice(from.length) : was;
@@ -681,11 +718,12 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const before = ordersOf([folderOf(from), folderOf(to)]);
     try {
       await o.api().renameFile(from, to);
+      if (!here.isOpen()) return;
       tell.reveal(`${to}/`, `${from}/`);
       changed(was, follow);
       undoing.push(renameStep(said, from, to, [], before));
     } catch (e) {
-      tell.error(e);
+      if (here.isOpen()) tell.error(e);
     }
   }
 
@@ -707,7 +745,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
    */
   async function removeFolder(folder: string) {
     const inside = o.files().filter((f) => f.path.startsWith(`${folder}/`)).length;
-    if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true)) await deleted(folder, nameOf(folder), true);
+    const here = state.scope.value;
+    if (await askConfirm(S.tree.deleteFolderAsk(nameOf(folder), inside), S.common.delete, true) && here.isOpen()) await deleted(folder, nameOf(folder), true);
   }
 
   /**
@@ -721,24 +760,30 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (outer.length === 1) return remove(paths.find((p) => p.replace(/\/+$/, '') === outer[0])!);
     const folders = new Set(outer.filter((p) => paths.includes(`${p}/`) || o.files().some((f) => f.path.startsWith(`${p}/`))));
     const files = outer.reduce((n, p) => n + (folders.has(p) ? o.files().filter((f) => f.path.startsWith(`${p}/`)).length : 1), 0);
+    const here = state.scope.value;
     if ((folders.size || files > MANY_AT_ONCE) && !(await askConfirm(S.tree.deleteSeveralAsk(outer.length, files), S.common.delete, true))) return;
+    // Each deleted in the workspace it was asked in, though another is chosen meanwhile; said, and kept to undo, only
+    // while it is still the one open (1000 R6).
+    if (!here.isOpen()) return;
+    const api = o.api();
     const was = selected();
     const gone = outer.some(isIn);
     const steps: FileStep[] = [];
     let done = 0;
     let failed = false;
     for (const path of outer) {
-      tell.removing(path);
+      if (here.isOpen()) tell.removing(path);
       try {
-        const held = (await o.api().deleteFile(path)).undo;
+        const held = (await api.deleteFile(path)).undo;
         done++;
-        if (held) steps.push(deletedStep(S.fileUndo.delete(nameOf(path)), path, folders.has(path), held));
+        if (held) steps.push(deletedStep(S.fileUndo.delete(nameOf(path)), path, folders.has(path), held, api));
       } catch (e) {
-        tell.error(e);
+        if (here.isOpen()) tell.error(e);
         failed = true;
         break;
       }
     }
+    if (!here.isOpen()) return;
     changed(was, gone ? null : undefined);
     if (failed) tell.changed();
     if (!done) return;
@@ -765,16 +810,20 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   async function deleted(path: string, name: string, folder: boolean): Promise<void> {
     const was = selected();
     const gone = isIn(path);
+    const here = state.scope.value;
     let held: string | null | undefined;
     // Gone from the list at once, while the host deletes it (a large folder takes a while); back where that fails.
     tell.removing(path);
     try {
       held = (await o.api().deleteFile(path)).undo;
     } catch (e) {
+      if (!here.isOpen()) return;
       tell.error(e);
       tell.changed();
       return;
     }
+    // Answered after another workspace was chosen: deleted there, nothing said or kept to undo here (1000 R6).
+    if (!here.isOpen()) return;
     changed(was, gone ? null : undefined);
     // Not held (the repository's folder on another disk): gone, as before undo, and only in the history now.
     if (!held) return tell.say({ kind: 'info', text: S.fileUndo.deleted(name) });
@@ -804,17 +853,22 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (moving && folder) tell.reveal(`${folder}/`);
     const said = moving ? renameSaid(from, to) : S.fileUndo.arrange(folder && nameOf(folder));
     const before = ordersOf([folderOf(from), folder]);
+    // Both asked of the workspace it was asked in; what follows done only while it is still the one open (1000 R6).
+    const api = o.api();
+    const here = state.scope.value;
     let moved = false;
     try {
       if (moving) {
-        await o.api().renameFile(from, to);
+        await api.renameFile(from, to);
         moved = true;
       }
-      await o.api().setOrder(folder, names);
+      await api.setOrder(folder, names);
+      if (!here.isOpen()) return false;
       changed(was, follow);
       undoing.push(moving ? renameStep(said, from, to, [], before) : orderStep(said, folder, before));
       return true;
     } catch (e) {
+      if (!here.isOpen()) return false;
       if (moved) {
         changed(was, follow);
         undoing.push(renameStep(said, from, to, [], before));
@@ -874,12 +928,15 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!elsewhere) return;
     const was = selected();
     const went = from.some((f) => was === f || !!was?.startsWith(`${f}/`));
+    const here = state.scope.value;
     try {
       const r = await elsewhere.moveAll(from, id, folder);
+      if (!here.isOpen()) return;
       const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
       tell.notice(S.moveTo.movedSeveral(r.paths.length, where) + (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '') + arrived(r.notes));
       changed(was, went ? null : undefined);
     } catch (e) {
+      if (!here.isOpen()) return;
       tell.error(e);
       // Cut off part way, some may have gone: the list as it is now.
       changed(was);
@@ -911,17 +968,22 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const before = ordersOf([...going.map(folderOf), folder]);
     const done: FileStep[] = [];
     const left: string[] = [];
+    // Each moved in the workspace it was asked in, though another is chosen meanwhile; said, and kept to undo, only while
+    // it is still the one open (1000 R6).
+    const api = o.api();
+    const here = state.scope.value;
     try {
       for (const f of going) {
         // References in others' documents not this person's to write again (0109), as for one.
-        const r = (await o.api().renameFile(f, to(f))) as { left?: unknown } | undefined;
+        const r = (await api.renameFile(f, to(f))) as { left?: unknown } | undefined;
         if (Array.isArray(r?.left)) left.push(...(r.left as string[]));
         if (follow === f || follow?.startsWith(`${f}/`)) follow = to(f) + follow.slice(f.length);
         done.push(renameStep(renameSaid(f, to(f)), f, to(f), [], before));
       }
     } catch (e) {
-      tell.error(e);
+      if (here.isOpen()) tell.error(e);
     }
+    if (!here.isOpen()) return;
     if (left.length) tell.notice(S.tree.referencesLeft([...new Set(left)]));
     changed(was, follow);
     if (done.length) undoing.push(together(S.fileUndo.moveSeveral, done));
@@ -939,15 +1001,17 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     if (!elsewhere) return;
     const was = selected();
     const went = was === from || !!was?.startsWith(`${from}/`);
+    const here = state.scope.value;
     try {
       const r = await elsewhere.move(from, id, folder);
+      if (!here.isOpen()) return;
       const where = elsewhere.workspaces.find((w) => w.id === id)?.name ?? '';
       // Said in passing, and fading, when nothing was left behind; kept until dismissed when something was.
       const behind = (r.left.length ? S.moveTo.linksLeft(r.left) : '') + (r.stayed.length ? S.moveTo.othersStayed(r.stayed.length) : '');
       tell.say({ kind: behind ? 'warn' : 'info', text: S.moveTo.moved(name, where) + behind + arrived(r.notes) });
       changed(was, went ? null : undefined);
     } catch (e) {
-      tell.error(e);
+      if (here.isOpen()) tell.error(e);
     }
   }
 

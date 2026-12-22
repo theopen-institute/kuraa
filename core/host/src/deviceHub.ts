@@ -485,14 +485,6 @@ export class DeviceHub {
             else if (to === null && o?.succeed) await this.succession(folder, (await this.signInNew()).folder);
           }
         : async (to, o) => void (await this.switchTo(to, o)),
-      signInAlso: async (to) => {
-        const h = await this.signInAlso(to);
-        return { url: h.url, token: h.token };
-      },
-      signInNew: async () => {
-        const { folder: f, hub: h } = await this.signInNew();
-        return { folder: f, url: h.url, token: h.token };
-      },
       ...(this.o.show ? { show: this.o.show } : {}),
       named: () => this.tellChanged(),
       ...(this.o.oneWindow ? { pageOf: (f?: string) => this.pageOf(f) } : {}),

@@ -595,10 +595,8 @@ describe('several people signed in at once (0479, step 2)', () => {
     try {
       const ada = await device.ensure();
       const adaF = people.signedIn();
-      // Grace signed in beside Ada from Ada's page: a hub of her own, on its own address and code.
-      const also = await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) });
-      expect(also.status).toBe(201);
-      const g = (await also.json()) as { url: string; token: string };
+      // Grace signed in beside Ada, as the app asks it (its channel to the host): a hub of her own, on its own address and code.
+      const g = await device.signInAlso(grace);
       expect(g.url).not.toBe(ada.url);
       expect(g.token).toBe(`tok-${grace}`);
       expect(started.at(-1)).toMatchObject({ folder: grace, alongside: true, file: people.personFileOf(grace) });
@@ -607,7 +605,7 @@ describe('several people signed in at once (0479, step 2)', () => {
       expect(graceSays).toMatchObject({ signedIn: grace, alongside: true });
       expect(graceSays.people.map((p) => [p.name, p.signedIn])).toEqual([['Ada', true], ['Grace', true]]);
       expect(((await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { alongside?: boolean }).alongside).toBeUndefined();
-      expect((await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(400);
+      await expect(device.signInAlso(grace)).rejects.toThrow(/signed in already/);
 
       // One hub to a folder: Ada's workspace refused in Grace's hub, saying whose.
       expect((await api(ada.url, 'tok', '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).status).toBe(201);
@@ -787,25 +785,20 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       const ada = await device.ensure();
       const adaF = people.signedIn();
       await device.settled();
-      // The app has a window for each: the page says so, and asks for one of someone signed in alone.
+      // The app has a window for each: the page says so. Grace signed in beside Ada, as the app asks it (its channel).
       expect(((await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean }).windows).toBe(true);
-      expect((await api(ada.url, 'tok', '/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(404);
-      expect((await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(201);
-      expect((await api(ada.url, 'tok', '/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder: grace }) })).status).toBe(200);
-      expect(shown).toEqual([grace]);
+      await device.signInAlso(grace);
+      expect(shown).toEqual([]);
 
       // Someone new: a folder of no one's, signed in beside, their hub started for its welcome; the app told.
       const before = told;
-      const made = await api(ada.url, 'tok', '/hub/api/people/new', { method: 'POST' });
-      expect(made.status).toBe(201);
-      const n = (await made.json()) as { folder: string; url: string; token: string };
+      const n = await device.signInNew();
       expect([adaF, grace]).not.toContain(n.folder);
       expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
       expect(device.alongside.has(n.folder)).toBe(true);
       expect(told).toBeGreaterThan(before);
       // Asked again before they said who they are: theirs again, their window shown, never a second.
-      const again = await api(ada.url, 'tok', '/hub/api/people/new', { method: 'POST' });
-      expect(((await again.json()) as { folder: string }).folder).toBe(n.folder);
+      expect((await device.signInNew()).folder).toBe(n.folder);
       expect(shown.at(-1)).toBe(n.folder);
       expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
       // Their folder is not given to anyone else meanwhile.
@@ -920,8 +913,8 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       const says = (await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean; switches?: boolean };
       expect([says.windows, says.switches]).toEqual([undefined, true]);
       expect((await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).status).toBe(404);
-      const g = (await (await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) })).json()) as { url: string; token: string };
-      expect(await (await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).json()).toEqual(g);
+      const g = await device.signInAlso(grace);
+      expect(await (await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).json()).toEqual({ url: g.url, token: g.token });
       // From Grace's page: the window's person's, none named; Ada's by her folder too.
       expect(await (await api(g.url, g.token, '/hub/api/people/page')).json()).toEqual({ url: ada.url, token: 'tok' });
       expect(await (await api(g.url, g.token, `/hub/api/people/page?folder=${adaF}`)).json()).toEqual({ url: ada.url, token: 'tok' });

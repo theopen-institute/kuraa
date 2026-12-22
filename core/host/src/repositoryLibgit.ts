@@ -1497,7 +1497,7 @@ export class LibgitRepository implements Repository {
     // What the commits sent have now: never left out.
     const current = new Set<string>();
     await this.eachInTrees(await roots(want), new Set(), (e) => {
-      if (!e.mode.startsWith('40')) current.add(e.oid);
+      if (!isTree(e.mode)) current.add(e.oid);
       return true;
     });
     const pb = repo.packBuilder();
@@ -1511,7 +1511,7 @@ export class LibgitRepository implements Repository {
       pb.insert(root);
       await this.eachInTrees([root], seen, (e, path) => {
         if (e.mode === '160000') return false;
-        if (e.mode.startsWith('40')) {
+        if (isTree(e.mode)) {
           pb.insert(e.oid, path);
           return true;
         }
@@ -1546,7 +1546,7 @@ export class LibgitRepository implements Repository {
       if (!root || seen.has(root)) continue;
       await this.eachInTrees([root], seen, (e, path) => {
         if (e.mode === '160000') return false;
-        if (e.mode.startsWith('40')) return true;
+        if (isTree(e.mode)) return true;
         if (odb.exists(e.oid)) {
           const size = Number(odb.readHeader(e.oid).size);
           if (size >= minBytes) large.push({ oid: e.oid, path, size });
@@ -1586,7 +1586,7 @@ export class LibgitRepository implements Repository {
           if (seen.has(e.oid)) continue;
           seen.add(e.oid);
           const path = t.path ? `${t.path}/${e.name}` : e.name;
-          if (into(e, path) && e.mode.startsWith('40')) next.push({ oid: e.oid, path });
+          if (into(e, path) && isTree(e.mode)) next.push({ oid: e.oid, path });
         }
       }
       level = next;

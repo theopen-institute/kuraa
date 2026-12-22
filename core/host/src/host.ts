@@ -352,6 +352,7 @@ export class Host implements HostPorts, HostServed {
     roomAt: (branch, path) => this.desk.records.at(branch, path),
     current: (rec) => this.desk.life.current(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
+    readersChanged: (rec, was) => this.peerRooms?.readersChanged(rec.room, was),
     checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     unmarkWritten: (rec) => this.desk.roomCache.unmarkWritten(rec),
     trailersHere: () => this.commits.trailersHere(),
@@ -661,12 +662,21 @@ export class Host implements HostPorts, HostServed {
 
   /** Its spaces read: the branch their files in the folder are laid out for, where none is under way (followed once it can commit). */
   private async readSpaces(): Promise<string | undefined> {
-    this.spaces = new Spaces(this.git, this.dir);
+    this.spaces = new Spaces(this.git, this.dir, (commit, path) => this.mayTakeOut(commit, path));
     // Read for the branch their files in the folder are laid out for: one switched from while no host ran is followed
     // once this host can commit (commitLeftFromBefore, 0613 H2).
     const laidOut = pausedBecause(this.following.gitState) ? undefined : await this.spaces.laidOutFor();
     await this.spaces.refresh(laidOut ?? this.following.onBranch);
     return laidOut;
+  }
+
+  /**
+   * Whether whoever signed a commit may change a file in the workspace's own history, so take it out of it (1000 A17:
+   * limited.ts), by the policy as it is. While syncing has not started the policy is not read yet: taken so until it is
+   * (the spaces are read again then, commitLeftFromBefore), never an edit for a few committed for everyone meanwhile.
+   */
+  private async mayTakeOut(commit: string, path: string): Promise<boolean> {
+    return this.peers ? this.peers.signerMayChange(commit, path) : true;
   }
 
   /**
@@ -910,6 +920,13 @@ export class Host implements HostPorts, HostServed {
 
   /** What was left from before committed: files of spaces laid out for another branch, rooms written, changes outside the app. */
   private async commitLeftFromBefore(laidOut: string | undefined): Promise<void> {
+    // The files being moved into spaces, by the policy now read, and in the folder as their spaces have them (1000 A17).
+    if (this.spaces.stillInOwn().size) {
+      await this.serial(async () => {
+        await this.spaces.reread();
+        await this.spaceMoves.layOutLimited();
+      }).catch((e) => this.log(`could not lay out files being moved into spaces: ${(e as Error).message}`));
+    }
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
     // Or where a switch of them was cut short (0832), finished.
     if (laidOut !== undefined || (!pausedBecause(this.following.gitState) && (await this.following.switchCutShort()))) await this.serial((turn) => this.following.followSpacesLaidOutFor(turn, laidOut ?? this.following.onBranch));
@@ -1584,6 +1601,8 @@ export class Host implements HostPorts, HostServed {
       timings: this.timings,
       log: (msg) => this.log(msg),
       spaceOf: (path) => this.spaceOf(path),
+      movedInto: (path) => this.spaces?.movedInto(path) ?? null,
+      movedLately: () => this.spaces?.movedLately() ?? [],
       textAt: (rev, path) => this.textAt(rev, path),
       roomView: (name) => s.roomView(name),
       liveRooms: () => s.liveRooms(),
@@ -2118,6 +2137,7 @@ export class Host implements HostPorts, HostServed {
       },
       commitPaths: (turn, paths, message, by) => this.commitPaths(turn, paths, message, by ?? []),
       commitIntoSpace: (turn, id, paths, message) => this.commitIntoSpace(turn, id, paths, message),
+      commitBeside: (turn, space, path, message) => this.spaceMoves.commitBeside(turn, space, path, message),
       spaceForNewFile: (path) => this.spaceForNewFile(path),
       spaceOf: (p) => this.spaceOf(p),
       canWrite: async (p) => (this.peers ? (await this.peers.access(p)).canWrite : true),

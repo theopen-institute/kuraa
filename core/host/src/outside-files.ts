@@ -354,6 +354,8 @@ export class OutsideFiles {
     for (const { code, path } of await this.host.git.status(scope ? { paths: scope } : {})) {
       // A repository inside the workspace is said as its folder: never committed (0136).
       if (!path || path.endsWith('/') || !inScope(path)) continue;
+      // A space's, which the workspace's own branch has still (1000 A17): looked at with the spaces', below.
+      if (this.host.spaces?.spaceOf(path)) continue;
       out.push({ path, kind: code === '??' || code.startsWith('A') ? 'new' : code.includes('D') ? 'gone' : 'changed' });
     }
     const bySpace = new Map<string, string[]>();

@@ -1232,6 +1232,8 @@ export class SealedPacks {
     let core = this.cores.get(coreKey);
     if (!core) {
       core = (await this.core(entry.binding, false)).core;
+      // Closed meanwhile: not read, as close let go of the others' logs open then (close).
+      if (this.closed) return void (await core.close().catch(() => undefined));
       this.cores.set(coreKey, core);
       core.on('append', () => this.read(coreKey));
     }
@@ -1731,6 +1733,13 @@ export class SealedPacks {
   async close(): Promise<void> {
     this.closed = true;
     if (this.carriedCameTimer) clearTimeout(this.carriedCameTimer);
+    // Others' logs being read let go of first, their blocks asked for no longer waited for: a block waits for a device
+    // that holds it as long as its get's timeout (30 s), an update as long as UPDATE_WAIT, and the device that held it
+    // may just have gone (a stop held up 30 s and more, then the next device's too: 0670's test, its devices stopped one
+    // after another, on CI and here). Their reads end with them (readLog).
+    const reading = [...this.cores.values()];
+    this.cores.clear();
+    await Promise.allSettled(reading.map((c) => c.close()));
     // A pack being appended finished first (those after it do nothing, closed), and the logs being read.
     await Promise.allSettled([this.writing(async () => undefined), ...this.reading.values(), this.opening]);
     const store = this.store;

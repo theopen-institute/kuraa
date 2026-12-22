@@ -368,3 +368,103 @@ describe('a server device removed', () => {
     }
   });
 });
+
+describe('server devices starting at once (1000 B5)', () => {
+  const ids = [1, 2, 3, 4, 5, 6, 7].map((n) => String(n).repeat(16));
+  const nameOf = (id: string) => `P${id[0]}`;
+  type Held = { id: string; ready: () => void; fail: (e: Error) => void };
+  /** Seven people's server devices, each start held open by the test: those begun, and their names (sorted: four begin together). */
+  async function held(): Promise<{ s: ServerDevices; data: string; begun: Held[]; start: (i: number) => Held; stopped: string[]; names: () => string[] }> {
+    const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));
+    dirs.push(data);
+    for (const id of ids) mkdirSync(join(data, 'server-devices', id), { recursive: true });
+    writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify(ids.map((id) => ({ id, person: `p${id[0]}`, name: nameOf(id), kind: 'vouched', created: Date.now() }))));
+    const begun: Held[] = [];
+    const stopped: string[] = [];
+    vi.spyOn(ServerDeviceProcess, 'start').mockImplementation(({ id }) => new Promise((resolve, reject) => {
+      const proc = { unwell: null, said: null, exit: () => undefined, stop: async () => void stopped.push(nameOf(id)) } as unknown as ServerDeviceProcess;
+      begun.push({ id, ready: () => resolve(proc), fail: reject });
+    }));
+    const s = new ServerDevices({ data, server: { workspacesOf: async () => [] } as never, name: 'Test server', peers: {} });
+    await s.start();
+    return { s, data, begun, start: (i) => begun.find((b) => b.id === ids[i])!, stopped, names: () => begun.map((b) => nameOf(b.id)).sort() };
+  }
+  /** What is under way given the time to go on, had it been going to. */
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+  const said = (p: Promise<unknown>) => p.then(() => 'opened', (e: Error) => e.message);
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('are four, the rest in turn; one frees its turn as it is ready, or fails; one running or starting waits for none', async () => {
+    const { s, begun, start, names } = await held();
+    const keys: string[] = [];
+    const ask = (i: number) => s.open(ids[i]!, async () => {
+      keys.push(nameOf(ids[i]!));
+      return null;
+    });
+    const asks = ids.map((_, i) => ask(i));
+    const results = asks.map(said);
+    await vi.waitFor(() => expect(names()).toEqual(['P1', 'P2', 'P3', 'P4']));
+    // Asked again, one starting and one waiting: the same start each, no second.
+    const again = [ask(0), ask(4)];
+    await settle();
+    expect(names()).toHaveLength(4);
+    // What opens one's keys is not asked for while it waits.
+    expect(keys.sort()).toEqual(['P1', 'P2', 'P3', 'P4']);
+
+    start(1).ready();
+    await asks[1];
+    await vi.waitFor(() => expect(names()).toEqual(['P1', 'P2', 'P3', 'P4', 'P5']));
+    // One running is given at once, with four starting and two waiting.
+    expect(await ask(1)).toBe(await asks[1]);
+    start(2).fail(new Error('no hub'));
+    expect(await results[2]).toBe('no hub');
+    await vi.waitFor(() => expect(names()).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6']));
+    start(0).ready();
+    await vi.waitFor(() => expect(names()).toHaveLength(7));
+    for (const b of begun) b.ready();
+    expect(await Promise.all(results)).toEqual(['opened', 'opened', 'no hub', 'opened', 'opened', 'opened', 'opened']);
+    expect(await again[0]).toBe(await asks[0]);
+    expect(await again[1]).toBe(await asks[4]);
+    expect(names()).toHaveLength(7);
+    await s.close();
+  });
+
+  it('one waiting is not started after it is stopped or removed, nor any once the server closes', async () => {
+    const { s, data, begun, stopped, names } = await held();
+    const results = ids.map((id) => said(s.open(id)));
+    await vi.waitFor(() => expect(names()).toHaveLength(4));
+    // Neither waits for a turn that may be long in coming.
+    await s.stop(ids[4]!);
+    expect(await results[4]).toBe('This server device was stopped before it started: try again');
+    await s.remove(ids[5]!);
+    expect(await results[5]).toBe('No such server device');
+    expect(existsSync(join(data, 'server-devices', ids[5]!))).toBe(false);
+
+    const closed = s.close();
+    expect(await results[6]).toBe('This server is stopping');
+    const late = said(s.open(ids[4]!));
+    for (const b of begun) b.ready();
+    await closed;
+    expect(await late).toBe('This server is stopping');
+    await settle();
+    expect(names()).toEqual(['P1', 'P2', 'P3', 'P4']);
+    expect(stopped.sort()).toEqual(['P1', 'P2', 'P3', 'P4']);
+  });
+
+  it('one asked for twice as it waits, the first ask’s session ended meanwhile, starts by the second’s', async () => {
+    const { s, data, begun, start, names } = await held();
+    const { file, vault } = newServerDeviceVault(ids[4]!);
+    await writeServerDeviceVault(join(data, 'server-devices', ids[4]!), file);
+    const others = ids.slice(0, 4).map((id) => said(s.open(id)));
+    await vi.waitFor(() => expect(names()).toHaveLength(4));
+    const first = said(s.open(ids[4]!, async () => null));
+    const second = said(s.open(ids[4]!, async () => vault));
+    start(0).ready();
+    expect(await first).toBe('Sign in again with a passkey to open your keys here');
+    await vi.waitFor(() => expect(names()).toHaveLength(5));
+    for (const b of begun) b.ready();
+    expect(await second).toBe('opened');
+    await Promise.all(others);
+    await s.close();
+  });
+});

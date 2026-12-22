@@ -121,6 +121,12 @@ const LOOK_MS = 5 * 60_000;
  * stop (its copy sealed), holds up only its own turn, and no more seals run together than this.
  */
 const SWEEP_AT_ONCE = 4;
+/**
+ * How many server devices start at once (1000 B5; the owner, 2026-12-22), the rest in turn, first come first served: a
+ * start is what costs (a process, a copy unsealed, a hub opened), and many people coming at once are each only a little
+ * slower. How many run is not bounded: a fifth person at work would wait until one of four stopped.
+ */
+const STARTS_AT_ONCE = 4;
 
 export interface ServerDevicesOptions {
   /** The server's folder: server devices go in `server-devices/` there. */
@@ -152,10 +158,11 @@ export interface ServerDevicesOptions {
    * defaultDeviceMemory): one person's work never takes all the server's.
    */
   deviceMemory?: number;
-  /** Tests: how soon a server device's hub stops, and its hosts' timings; how long a call to its process may go unanswered. */
+  /** Tests: how soon a server device's hub stops, and its hosts' timings; how long a call to its process may go unanswered, and its start may take. */
   idleMs?: number;
   timings?: Record<string, number>;
   callMs?: number;
+  startMs?: number;
   log?: (m: string) => void;
 }
 
@@ -172,10 +179,19 @@ const COOKIE = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/;
 /** How long a key for a server device not yet made is kept for its person's word (0702). */
 const DEVICE_KEY_MS = 10 * 60_000;
 
+/** Why one is not started: it is gone, or being removed; or the server is closing. */
+const NONE_SUCH = 'No such server device';
+const CLOSING = 'This server is stopping';
+
 export class ServerDevices {
   private entries: ServerDeviceEntry[] = [];
   private readonly running = new Map<string, { proc: ServerDeviceProcess; seen: number; sockets: number; looked: number }>();
   private readonly starting = new Map<string, Promise<ServerDeviceProcess>>();
+  /** The turns to start (STARTS_AT_ONCE); and of those `starting`, the ones waiting for theirs, each with what gives it up. */
+  private readonly starts = pLimit(STARTS_AT_ONCE);
+  private readonly waiting = new Map<string, (why: Error) => void>();
+  /** Closing, or closed: none started any more. */
+  private closed = false;
   /** Server devices' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
   private readonly stopping = new Map<string, Promise<void>>();
   /** Those being removed: started by no request meanwhile, in a folder being deleted (1000 B10). */
@@ -239,7 +255,9 @@ export class ServerDevices {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     if (this.sweep) clearInterval(this.sweep);
+    for (const giveUp of [...this.waiting.values()]) giveUp(new Error(CLOSING));
     await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
     await Promise.all([...this.stopping.values()]);
     // Each stopped as one unused is: its copy sealed (0073, step 4b), its keys closed.
@@ -941,7 +959,7 @@ export class ServerDevices {
 
   /**
    * A server device's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. `vault`:
-   * what opens its keys (0709: a session's cookie, `sessionVault`), asked for only where it is to start.
+   * what opens its keys (0709: a session's cookie, `sessionVault`), asked for only where it is to start, in its turn.
    */
   async open(id: string, vault: () => Promise<Buffer | null> = async () => null): Promise<ServerDeviceProcess> {
     const stopping = this.stopping.get(id);
@@ -962,10 +980,38 @@ export class ServerDevices {
       return r.proc;
     }
     const starting = this.starting.get(id);
-    if (starting) return starting;
-    const p = vault().then((v) => this.startProcess(id, v)).finally(() => this.starting.delete(id));
+    if (starting) {
+      return starting.catch((e: unknown) => {
+        // By what another ask brought, which no longer opened its keys in its turn (its session ended as it waited): by this one's.
+        if (e instanceof ServerDeviceLocked) return this.open(id, vault);
+        throw e;
+      });
+    }
+    const p = this.startInTurn(id, vault).then((proc) => this.copiedIn(id, proc)).finally(() => this.starting.delete(id));
     this.starting.set(id, p);
     return p;
+  }
+
+  /**
+   * Its process started in its turn (STARTS_AT_ONCE), held until it is ready, fails or is given up on (START_MS). While it
+   * waits, only `vault` is kept, what its key is asked of; and `stop`, `remove` and `close` give it up at once, never
+   * started after.
+   */
+  private startInTurn(id: string, vault: () => Promise<Buffer | null>): Promise<ServerDeviceProcess> {
+    return new Promise((resolve, reject) => {
+      let ask: typeof vault | null = vault;
+      this.waiting.set(id, (why) => {
+        ask = null;
+        this.waiting.delete(id);
+        reject(why);
+      });
+      if (this.starts.activeCount + this.starts.pendingCount >= STARTS_AT_ONCE) this.log(`${this.get(id)?.name ?? id}'s server device waits its turn to start`);
+      void this.starts(async () => {
+        if (!ask) return;
+        this.waiting.delete(id);
+        await ask().then((v) => this.startProcess(id, v)).then(resolve, reject);
+      });
+    });
   }
 
   /**
@@ -1024,8 +1070,9 @@ export class ServerDevices {
    * that key is shown to be its own; this process keeps nothing of it once handed over.
    */
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
+    if (this.closed) throw new Error(CLOSING);
     const e = this.removing.has(id) ? null : this.get(id);
-    if (!e) throw new Error('No such server device');
+    if (!e) throw new Error(NONE_SUCH);
     if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
     const dir = this.dir(id);
     const sealed = await readServerDeviceVault(dir);
@@ -1043,11 +1090,18 @@ export class ServerDevices {
       log: (m) => this.o.log?.(`[server device ${e.name}] ${m}`),
       said: (m) => this.log(m),
       ...(this.o.callMs !== undefined ? { callMs: this.o.callMs } : {}),
+      ...(this.o.startMs !== undefined ? { startMs: this.o.startMs } : {}),
     });
     this.running.set(id, { proc, seen: Date.now(), sockets: 0, looked: 0 });
     proc.exit((why) => void this.exited(id, proc, why));
-    // Its person's workspaces copied in: a moment waited for, so the first list the app asks for has them, here or
-    // under way (listed as opening, the app asking again until they are here).
+    return proc;
+  }
+
+  /**
+   * Its person's workspaces copied in as it has started: a moment waited for, so the first list the app asks for has them,
+   * here or under way (listed as opening, the app asking again until they are here).
+   */
+  private async copiedIn(id: string, proc: ServerDeviceProcess): Promise<ServerDeviceProcess> {
     const copying = this.copyIn(id);
     await Promise.race([copying, new Promise((r) => setTimeout(r, 3000))]);
     return proc;
@@ -1117,9 +1171,10 @@ export class ServerDevices {
    * (`open`) waits for it, then starts it again, so that a caller may answer before it is done, and the next request
    * finds the server device as it is now (a key it was given, taken), never the hub closing nor a second on its folder.
    * Its process seals its vault key for its person's devices and its copy as it stops (0073, step 4b), but where `seal`
-   * is false (a server device being removed, whose folder goes), then ends (0795).
+   * is false (a server device being removed, whose folder goes), then ends (0795). One waiting its turn to start is not started.
    */
   stop(id: string, o: { seal?: boolean } = {}): Promise<void> {
+    this.waiting.get(id)?.(new Error(this.removing.has(id) ? NONE_SUCH : 'This server device was stopped before it started: try again'));
     const before = this.stopping.get(id);
     const stopping: Promise<void> = (async () => {
       await before;

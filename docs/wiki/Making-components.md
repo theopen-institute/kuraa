@@ -179,7 +179,10 @@ component that names it.
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
-the rest of what two components must do alike.
+the rest of what two components must do alike. The core gives a document made in the app its id, and a copy one of its
+own; `kuraa.new-document` gives a new document's other fields (an id a component gives there is passed over). A
+component that writes files of its own (an import's documents) makes their ids with `newDocumentId()`
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6).
 
 Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
 DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.
@@ -538,9 +541,19 @@ Its manifest says `"scope": "device"` (what runs code is the computer's: each tu
 device), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
-code runs at all, and which languages, stays the host's operator's (on Running code's page in Settings › Components,
-and the flags `--engine` and `--env`). Settings › Components lists it, on or off for this device, and its page says what
-it gives.
+code runs at all stays the host's operator's (on Running code's page in Settings › Components, and the flags `--engine`
+and `--env`): with it on, every engine on for the device runs. Settings › Components lists it, on or off for this
+device, and its page says what it gives.
+
+What its owner may choose of it (an engine's base images, an environment's program) are its options, declared in its
+manifest's `"options"` as a server's part declares its own ([A server's part](#a-servers-part): a JSON Schema of an
+object, each a string, number, integer or boolean), and a list of words besides (`{ "type": "array", "items": { "type":
+"string", "pattern": "…" } }`). The device's owner sets them on its page in Settings › Components, under This computer,
+or where Kuraa starts, `--option <id>.<option>=<value>`, which wins; each is checked by its manifest, its defaults
+filled in, and its engine or environment given them (its context's `options`, an environment's start's `options`). A
+program it runs with the owner's rights is `"program": true`: given only where Kuraa starts, never from a page
+([1000](../decisions/1000-what-the-review-of-21-december-found.md) M1). What a workspace asks (`.kuraa/run.json`) is never
+an option: an image, a program is code, and its owner's alone.
 
 A workspace file it reads itself (a lock file, its package manifest) is read with `readWorkspaceFile` (or
 `readWorkspaceFileSync`) from `@kuraa-writer/run-kit/node`, confined as the host confines every workspace path: never

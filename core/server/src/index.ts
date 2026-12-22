@@ -26,7 +26,7 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { nodeFeatures, nodeManifests, serverFeatures as ownServerFeatures, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { carryServer, isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { carryServer, isLoopback, optionFlags, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -58,7 +58,7 @@ export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDevicePro
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
 export { ServerParts, serverPartFolder, type ServerComponents, type ServerFeature } from './serverParts.js';
 export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
-export { optionProblem, optionsFor, optionTyped, type OptionValue } from './serverOptions.js';
+export { optionProblem, optionsFor, optionTyped, type OptionValue } from '@kuraa-writer/host';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -75,17 +75,24 @@ export const PEER_PORT = 5872;
 
 /**
  * Code run on a server (0221 step 9, 0368): the engines turned on (`r`), where code runs (`podman`; the only one loaded
- * if none), whom for (`members` by default once on), the longest a run may take, in minutes, and folders of more
- * components (engines among them). Its server devices run their own person's code with the same (0073, step 4b).
+ * if none), whom for (`members` by default once on), the longest a run may take, in minutes, folders of more
+ * components (engines among them), and their options (1000 M1: `--option <component>.<option>=<value>`, as
+ * `env-podman.podman=/opt/podman/bin/podman`). Its server devices run their own person's code with the same (0073, step 4b).
  */
 export interface RunCode {
   engines: string[];
   environment?: string;
   for?: 'own' | 'members';
   maxRunMinutes?: number;
+  /** The Podman program: the same as `options` naming `env-podman.podman=…`. */
   podman?: string;
   components?: string[];
+  /** The options of the components that run code (1000 M1), each `<component>.<option>=<value>`, checked as its hub starts. */
+  options?: string[];
 }
+
+/** A server's code components' options (1000 M1), from what runs code there: `podman` one of them. */
+export const runCodeOptions = (r: RunCode | undefined): string[] => (r ? optionFlags({ option: r.options, podman: r.podman }) : []);
 
 export interface ServerOptions {
   /** Its folder (default ~/.kuraa/server-data). */
@@ -356,6 +363,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // No backup either: backups are a person's, kept in their settings with their credentials (0059, 0115, 0422); a
     // server has no person, so the hub keeps none here (manageOnline). (A server device is a person's, and keeps theirs: 0382,
     // serverDevices.ts.)
+    // What runs code given its components' options (1000 M1), where its operator turned it on.
+    componentOptions: runCodeOptions(o.runCode),
     hosts: {
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,
@@ -372,7 +381,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           ...(o.runCode.environment ? { environment: o.runCode.environment } : {}),
           runFor: o.runCode.for ?? 'members',
           ...(o.runCode.maxRunMinutes !== undefined ? { maxRunMs: o.runCode.maxRunMinutes * 60_000 } : {}),
-          ...(o.runCode.podman ? { options: { podman: { podman: o.runCode.podman } } } : {}),
           ...(o.runCode.components ? { components: o.runCode.components } : {}),
         } : {}),
       },

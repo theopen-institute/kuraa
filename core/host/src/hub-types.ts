@@ -38,6 +38,12 @@ export interface HubCommonOptions {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
+  /**
+   * The device's components' options given where it starts (1000 M1): `--option <component>.<option>=<value>`, each as
+   * typed (`env-podman.podman=/opt/podman/bin/podman`; a list's given once for each word), checked by its manifest as the
+   * hub starts (one that is not refuses the start, saying which). They win over those its owner set in Settings.
+   */
+  componentOptions?: string[];
   /** Syncing with other devices, for the workspaces that are shared: joined from an invite link, or that invited someone. */
   peers?: PeerOptions;
   log?: (m: string) => void;
@@ -92,8 +98,8 @@ export interface AppHubOptions extends HubCommonOptions {
    * The owner's settings (settings.ts), with the flags given at start winning.
    * With them, what runs, the formats, timings, syncing and where new workspaces
    * go come from the settings, and `hosts` gives only what flags alone set
-   * (components, --allow-unsandboxed, the Podman program, engines named with
-   * --engine; timings in `hosts` still win, for tests). Without them, `hosts` and
+   * (components, --allow-unsandboxed, engines named with --engine; timings in
+   * `hosts` still win, for tests); the components' options given are `componentOptions`. Without them, `hosts` and
    * `peers` are all, and there is nothing to change from the app.
    */
   settings?: SettingsStore;

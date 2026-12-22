@@ -29,7 +29,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { forServerDevice, forgetHeld, lastResort, lockForProcess, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { forServerDevice, forgetHeld, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -563,6 +563,8 @@ class DeviceSide {
       // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
       // credentials (0385: a tablet's pairing, 0427 §4), each on as its person and the server's owner set it (0950). The
       // personal backup (0382) is the core's since 0422, with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
+      // Its code components' options (1000 M1), as the server's.
+      componentOptions: run ? optionFlags({ option: run.options, podman: run.podman }) : [],
       hosts: {
         // Kuraa's formats (0634: the host has none of its own), their services and manifests.
         types: standardTypes,
@@ -578,7 +580,6 @@ class DeviceSide {
           runFor: 'own',
           ...(run.environment ? { environment: run.environment } : {}),
           ...(run.maxRunMinutes !== undefined ? { maxRunMs: run.maxRunMinutes * 60_000 } : {}),
-          ...(run.podman ? { options: { podman: { podman: run.podman } } } : {}),
           ...(run.components ? { components: run.components } : {}),
         } : { engines: [] },
       },

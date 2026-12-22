@@ -1,8 +1,9 @@
 // Links between documents (docs/decisions/0182-links-between-documents.md) on a
 // host: a document made here is given its id as it is made, in the commit that
-// adds it (New file, a component's new files); one that comes with an id keeps
-// it, unless another document has it already; and where each id is, followed as
-// documents are renamed, moved outside the app and retitled.
+// adds it (New file, a component's new files: the core gives it, 1000 M6,
+// document-ids.test.ts); one that comes with an id keeps it, unless another
+// document has it already; and where each id is, followed as documents are
+// renamed, moved outside the app and retitled.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -196,12 +197,12 @@ describe('Links: ids', () => {
     expect((await until(lookup, (l) => Object.keys(l.ids).length === 2, 'both in the lookup')).twice).toEqual({});
   });
 
-  it('leaves what is not a document as it is, and gives nothing while it is off', async () => {
+  it('leaves what is not a document as it is; while it is off, a document is given its id all the same (the core’s, 1000 M6)', async () => {
     await make('notes.txt', 'plain\n');
     expect(read('notes.txt')).toBe('plain\n');
     await api('/api/features/links', { method: 'PATCH', body: JSON.stringify({ on: false, by: ANA }) });
     await make('off.md', '---\ntitle: Off\n---\n');
-    expect(read('off.md')).toBe('---\ntitle: Off\n---\n');
+    expect(read('off.md')).toMatch(ID_LINE);
   });
 
   it('gives a copy made outside the app an id of its own, the original keeping its; a move gives none', async () => {

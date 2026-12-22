@@ -1,6 +1,6 @@
 // A hub's own device (0831 R10e, L8; 0332, 0389, 0417, 0742, 0756, 0964): its name and the release it runs, what it
 // saves and takes on the disk, past versions of large files, whether it looks for updates on its own, the features for
-// you and for it with no workspace open, and its own features and slots. The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
+// you and for it with no workspace open, its own features and slots, and its components' options (1000 M1). The host's hub-routes.ts answers them (changed by the owner alone), the page's hubDevice.ts
 // asks them.
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
 import { BYTES, coreRoute, wire } from './route.js';
@@ -44,6 +44,29 @@ export interface UpdateLooks {
   components: boolean;
 }
 
+/** A value an option of a component may have (1000 M1): words, a number, true or false, or a list of words. */
+export type ComponentOptionValue = string | number | boolean | string[];
+
+/** An option of a device's component (1000 M1), as its manifest says it: what Settings › Components draws it as. */
+export interface ComponentOption {
+  type: 'string' | 'number' | 'integer' | 'boolean' | 'array';
+  title?: string;
+  description?: string;
+  default?: ComponentOptionValue;
+  enum?: (string | number)[];
+  minimum?: number;
+  maximum?: number;
+}
+
+/**
+ * The device's components' options (1000 M1), each component that has some (an engine's images): its options as its
+ * manifest says them (but a program's, given only where Kuraa starts), those its owner set, and those given where it
+ * started, which win (shown, not changed here).
+ */
+export interface ComponentOptionsView {
+  components: { id: string; options: { [name: string]: ComponentOption }; set: { [name: string]: ComponentOptionValue }; given: { [name: string]: ComponentOptionValue } }[];
+}
+
 /** This device's features as switched here (0417 §10), by id. */
 const FEATURES = wire<{ features: Record<string, boolean> }>();
 /** What this device chose for its slots (0417 §7), by slot. */
@@ -83,6 +106,13 @@ export const HUB_DEVICE = {
   personHere: coreRoute({ method: 'GET', path: '/hub/api/person-here', reply: FEATURES }),
   /** A person's feature set otherwise on this device, on or off, or (null) as elsewhere: kept at once; the choices as they are then. */
   setPersonHere: coreRoute({ method: 'PUT', path: '/hub/api/person-here', body: wire<{ id: string; on: boolean | null }>(), reply: FEATURES }),
+  /** The device's components' options (1000 M1); 404 where the hub keeps no settings of its own. */
+  componentOptions: coreRoute({ method: 'GET', path: '/hub/api/component-options', reply: wire<ComponentOptionsView>() }),
+  /**
+   * A device's component's options set (1000 M1), each to a value or (null) unset: kept at once, every workspace opened
+   * again where it gives what runs code; the options as they are then. 400 with why where one may not be so.
+   */
+  setComponentOptions: coreRoute({ method: 'PUT', path: '/hub/api/component-options', body: wire<{ id: string; options: { [name: string]: ComponentOptionValue | null } }>(), reply: wire<ComponentOptionsView>() }),
   /** What this device chose for its slots (0417 §7); 404 where the hub keeps no settings of its own. */
   deviceSlots: coreRoute({ method: 'GET', path: '/hub/api/device-slots', reply: SLOTS }),
   /** What one of this device's slots takes chosen (0417 §7), or (null) Kuraa's own: kept at once; the choices as they are then. */

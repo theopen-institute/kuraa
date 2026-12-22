@@ -13,7 +13,7 @@ import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What imports need of each host (0792 R1: its port). */
-type ImportsHost = Pick<HostPorts, 'belongsTo' | 'commitOpenRoom' | 'commitPaths' | 'createFiles' | 'editFile' | 'features' | 'git' | 'listFiles' | 'liveTextOf' | 'peers' | 'personId' | 'readPlainPath' | 'refFor' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'setHeader' | 'typeFor'>;
+type ImportsHost = Pick<HostPorts, 'belongsTo' | 'commitOpenRoom' | 'commitPaths' | 'createFiles' | 'documentIds' | 'editFile' | 'features' | 'git' | 'listFiles' | 'liveTextOf' | 'peers' | 'personId' | 'readPlainPath' | 'refFor' | 'relPath' | 'requireWritable' | 'resolvePath' | 'serial' | 'setHeader' | 'typeFor'>;
 /** What a workspace's key is read from: its history. */
 type KeyedHost = Pick<HostPorts, 'git'>;
 
@@ -118,9 +118,9 @@ export async function importDocument(
   // may change it.
   if (!id) {
     if (from.peers && !(await from.peers.access(rel)).canWrite) throw new HttpError(403, `${rel} has no id yet, and you can’t give it one in ${o.names.from}. Ask someone who can change it to link to it.`);
-    // The id the links component gives a new document: a core without it gives none.
-    const fields = from.features.newDocumentFields(rel, now.text);
-    if (!documentIdIn(fields)) throw new HttpError(409, `${rel} has no id yet. Turn Links on in ${o.names.from}.`);
+    // The id the core gives a new document (1000 M6); none in a workspace whose documents are named by their files.
+    const fields = await from.documentIds.fieldsFor(rel, now.text);
+    if (!documentIdIn(fields)) throw new HttpError(409, `${rel} can’t be imported: documents in ${o.names.from} are named by their files, and carry no id to link to.`);
     await from.serial(async (turn) => {
       await from.requireWritable();
       if (await from.setHeader(turn, rel, fields)) await from.commitPaths(turn, [rel], `Give ${rel.slice(rel.lastIndexOf('/') + 1)} an id, to import it into ${o.names.to}`);

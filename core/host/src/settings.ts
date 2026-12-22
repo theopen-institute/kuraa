@@ -6,7 +6,8 @@
 // is reported as such.
 //
 // What is never a setting, because it decides what code runs with the owner's
-// rights: --component, --allow-unsandboxed and --podman. Those stay flags.
+// rights: --component, --allow-unsandboxed and a program a component runs (Podman's:
+// an option with "program": true, --option env-podman.podman=…). Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
 import type { CatalogueStanding } from '@kuraa-writer/core-routes';
 import { readFileSync } from 'node:fs';
@@ -20,6 +21,7 @@ import { writeAtomic, isThereFollowing } from './base/files.js';
 import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
+import { OPTION_LIST_MOST, OPTION_NAME, type OptionValue } from './manifest-schema.js';
 import { isHexKey } from './peers/shapes.js';
 
 export { DATA_MARKER };
@@ -29,12 +31,10 @@ export interface Settings {
   bootstrap: string[];
   /** Relays to connect to other computers through when they cannot be reached directly, by key (--relay; peers/relay.ts). */
   relays: string[];
-  /** Run code in documents: the R engine (--engine r; --engine none turns it off). */
+  /** Run code in documents, with every engine on for this device (--engine names those it runs; --engine none turns it off). */
   runCode: boolean;
   /** Where code runs, by environment id (--env); null for the only one loaded. */
   environment: string | null;
-  /** Base images a workspace may name for R, besides the default (--r-image). */
-  rImages: string[];
   /** The most memory a code session may use, as '4g' (--memory); null for the default. */
   memory: string | null;
   /** How many CPUs a code session may use (--cpus); null for the default. */
@@ -102,6 +102,13 @@ export interface Settings {
    */
   deviceSlots: Record<string, string>;
   /**
+   * The device's components' options as its owner set them (1000 M1: an engine's images), by component id, each as its
+   * manifest's `options` says (component-options.ts): checked as they are set, and again as they are given. Those given
+   * where Kuraa starts (`--option`) win over them; a program's path is never kept here (keptOptions). Kept as
+   * `deviceFeatures` is (PUT /hub/api/component-options); absent, none.
+   */
+  componentOptions?: Record<string, Record<string, OptionValue>>;
+  /**
    * Past versions of large files (0756), the device's mode (0073, step 6): kept on this device (full history: a whole
    * copy of what it reads, a carrier of what it does not), or fetched when opened (current content: let go of where a
    * whole copy proves it holds them, nothing carried for others). Unset, kept, on every device, phones too (the owner,
@@ -152,7 +159,7 @@ export interface SettingsView {
 export const DEFAULT_SETTINGS: Settings = {
   bootstrap: [],
   relays: [],
-  runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
+  runCode: true, environment: null, memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
   saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {},
@@ -173,6 +180,10 @@ export const isHostPort = (s: string) => /^[^\s:/]+:\d{1,5}$/.test(s) && Number(
 // that is there but wrong is refused in plain words; and leniently (a file on disk), where it is the default, and a
 // list's wrong items are passed over. Either way, what is not of the right kind at all (a word for a flag, a number
 // for a folder) is as if not said, and empty text or an empty field is none.
+
+/** A value an option may have (1000 M1): words, a number, true or false, or a list of words. */
+const isOptionValue = (x: unknown): x is OptionValue =>
+  typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)) || (Array.isArray(x) && x.length <= OPTION_LIST_MOST && x.every((w) => typeof w === 'string'));
 
 /** Text, trimmed: none if empty, or not text. */
 const text = z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : null), z.string().nullable());
@@ -208,7 +219,6 @@ function settingsSchema(strict: boolean) {
     relays: list(valid((k) => isHexKey(k), (k) => `“${k}” is not a relay's key: it is 64 letters and digits, as kuraa relay prints it.`), (k) => k.toLowerCase()),
     runCode: flag(DEFAULT_SETTINGS.runCode),
     environment: text,
-    rImages: strings.transform((xs) => xs ?? DEFAULT_SETTINGS.rImages),
     memory: field(text.pipe(size('memory', '4g or 512m').nullable()), null),
     cpus: field(number.pipe(z.number().min(0.1, 'The number of CPUs should be at least 0.1.').nullable()), null),
     disk: field(text.pipe(size('disk', '2g or 500m').nullable()), null),
@@ -239,6 +249,16 @@ function settingsSchema(strict: boolean) {
     ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
+    // Each a component's id and its options, each a value an option may have; anything else passed over (checked by its
+    // manifest where it is given: component-options.ts).
+    componentOptions: z.preprocess(
+      (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).flatMap(([id, set]) => {
+        if (!FEATURE_ID.test(id) || !set || typeof set !== 'object' || Array.isArray(set)) return [];
+        const kept = Object.entries(set as Record<string, unknown>).filter(([name, x]) => OPTION_NAME.test(name) && isOptionValue(x));
+        return kept.length ? [[id, Object.fromEntries(kept)]] : [];
+      })) : undefined),
+      z.record(z.string(), z.record(z.string(), z.custom<OptionValue>(isOptionValue))).optional(),
+    ),
     pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
     lookForUpdates: field(z.boolean().optional(), undefined),
   }));
@@ -339,6 +359,11 @@ export class SettingsStore {
     ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(file));
   }
 
+  /** The file read again, as a carry changed it while the hub started (0754): what applies is then what it holds. */
+  reread(): void {
+    ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(this.file));
+  }
+
   /** What is saved, without the flags. */
   get saved(): Settings {
     return this.stored;
@@ -391,9 +416,12 @@ export interface FromSettings {
 
 /**
  * Host options from settings. `fixed` is what only flags set (the components,
- * --allow-unsandboxed, the Podman program, engines named with --engine) and
- * timings that win over the settings (tests). An engine or environment the host
- * does not have is passed over, not an error at every start.
+ * --allow-unsandboxed, engines named with --engine) and timings that win over the
+ * settings (tests), and the engines and environments the host has (`engines`,
+ * `environments`): with running code on, every engine on for the device runs
+ * (1000 M1: the core names none). An environment the host does not have is passed
+ * over, not an error at every start. The components' options are the hub's to give
+ * (component-options.ts, runOptionsOf).
  */
 export function fromSettings(
   s: Settings,
@@ -404,7 +432,7 @@ export function fromSettings(
   return {
     run: {
       ...r,
-      engines: (r.engines ?? (s.runCode ? ['r'] : []).filter((e) => !fixed.engines || fixed.engines.includes(e))).filter((e) => e !== 'none'),
+      engines: (r.engines ?? (s.runCode ? [...(fixed.engines ?? [])] : [])).filter((e) => e !== 'none'),
       environment,
       allowInstalls: s.allowInstalls,
       renderWhereCodeRuns: s.renderWhereCodeRuns,
@@ -416,7 +444,7 @@ export function fromSettings(
       memory: s.memory ?? undefined,
       cpus: s.cpus ?? undefined,
       disk: s.disk ?? undefined,
-      options: { ...r.options, r: { ...(r.options?.r as object | undefined), images: s.rImages } },
+      ...(r.options ? { options: r.options } : {}),
     },
     timings: {
       ...(s.saveSeconds !== null ? { flushMs: Math.round(s.saveSeconds * 1000) } : {}),

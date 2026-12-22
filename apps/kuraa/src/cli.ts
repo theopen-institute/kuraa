@@ -36,7 +36,9 @@
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
-//                                      in minutes (0: none); [--podman <path>] the Podman to use
+//                                      in minutes (0: none); [--option <component>.<option>=<value>]...
+//                                      what runs code's options (1000 M1: engine-r.images=…,
+//                                      env-podman.podman=<path>; --podman <path> the same, until 0.39)
 //   [--render-for members]             render for the members' devices what needs no code run (0368)
 //   [--auto-update]                    a release, installed, updates itself (0052), to each release as
 //                                      it comes out, whatever protocol it speaks (0284; --auto-update-all
@@ -531,6 +533,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['run-for'] ? { for: values['run-for'] === 'own' ? 'own' as const : values['run-for'] === 'members' ? 'members' as const : fail(`--run-for takes members or own, not "${values['run-for']}"`) } : {}),
         ...(values['max-run'] !== undefined ? { maxRunMinutes: Number(values['max-run']) >= 0 ? Number(values['max-run']) : fail(`--max-run takes a number of minutes, not "${values['max-run']}"`) } : {}),
         ...(values.podman ? { podman: values.podman } : {}),
+        ...(values.option?.length ? { options: values.option } : {}),
       },
     } : {}),
   });
@@ -636,6 +639,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'run-for': { type: 'string' },
       'max-run': { type: 'string' },
       'render-for': { type: 'string' },
+      option: { type: 'string', multiple: true },
       podman: { type: 'string' },
     },
   }, { program: name, command, topics, say: (m) => { for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`); } });

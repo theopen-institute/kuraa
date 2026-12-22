@@ -219,8 +219,6 @@ export const settingsStrings = {
     allowWriteHint: 'Code could then rewrite or delete anything in the workspace. Your history keeps earlier versions.',
     allowNetwork: 'Let code use the network',
     allowNetworkHint: 'Code could then send what it can read anywhere.',
-    images: 'Other base images for R (one per line)',
-    imagesHelp: 'Images a workspace can name for running R, besides the default.',
     dataDir: 'Packages and tools folder',
     dataDirHint: 'For all workspaces. Choose an empty folder. What’s installed isn’t moved, but installed again as needed.',
     workspaces: 'New workspaces',

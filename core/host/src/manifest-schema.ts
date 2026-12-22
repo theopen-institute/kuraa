@@ -100,15 +100,20 @@ const fieldList = (name: string) => {
   return z.array(z.string({ error: say }).min(1, { error: say }), { error: say }).optional();
 };
 
-/** What an option may be (1001 §4): a JSON Schema's simple types. */
-export const OPTION_TYPES = ['string', 'number', 'integer', 'boolean'] as const;
+/** What an option may be (1001 §4): a JSON Schema's simple types, and a list of words (1000 M1: an engine's images). */
+export const OPTION_TYPES = ['string', 'number', 'integer', 'boolean', 'array'] as const;
 /** An option's name: a word in camel case (keyFile). */
 export const OPTION_NAME = /^[a-z][A-Za-z0-9]{0,39}$/;
-const OPTIONS = 'its "options" are a JSON Schema of an object, each option a string, number, integer or boolean: { "type": "object", "properties": { "keyId": { "type": "string", "description": "…" } }, "required": ["keyId"] }';
-const OPTION = 'each of its "options" › "properties" is named in camel case (keyFile) and is { "type": "string" | "number" | "integer" | "boolean" }, with a "description", and where it is one a "default" of its type, "enum", "minimum", "maximum", "minLength", "maxLength" or "pattern"; a secret is a string, the path of a file holding it ("secret": "file"), with no default';
+/** The most items a list option holds, and the most characters each. */
+export const OPTION_LIST_MOST = 100;
+const OPTIONS = 'its "options" are a JSON Schema of an object, each option a string, number, integer, boolean or list of strings: { "type": "object", "properties": { "keyId": { "type": "string", "description": "…" } }, "required": ["keyId"] }';
+const OPTION = 'each of its "options" › "properties" is named in camel case (keyFile) and is { "type": "string" | "number" | "integer" | "boolean" }, or a list of strings ({ "type": "array", "items": { "type": "string" } }), with a "description", and where it is one a "default" of its type, "enum", "minimum", "maximum", "minLength", "maxLength" or "pattern" (a list\'s "items" may say the last three); a secret is a string, the path of a file holding it ("secret": "file"), with no default; a program run with the device\'s owner\'s rights is a string, its path ("program": true), with no default';
+/** What a value set for an option may be: a string, a number, true or false, or a list of strings. */
+export type OptionValue = string | number | boolean | string[];
 /** Whether a value is of an option's type (1001 §4). */
 export const ofOptionType = (type: (typeof OPTION_TYPES)[number], v: unknown): boolean =>
-  type === 'string' ? typeof v === 'string' : type === 'boolean' ? typeof v === 'boolean' : typeof v === 'number' && Number.isFinite(v) && (type === 'number' || Number.isInteger(v));
+  type === 'array' ? Array.isArray(v) && v.length <= OPTION_LIST_MOST && v.every((x) => typeof x === 'string')
+    : type === 'string' ? typeof v === 'string' : type === 'boolean' ? typeof v === 'boolean' : typeof v === 'number' && Number.isFinite(v) && (type === 'number' || Number.isInteger(v));
 const isPattern = (p: string) => {
   try {
     new RegExp(p, 'u');
@@ -117,25 +122,40 @@ const isPattern = (p: string) => {
     return false;
   }
 };
+/** What a list option's items are: strings, as a string option may say them. */
+const itemsSchema = z.strictObject(
+  {
+    type: z.literal('string', { error: OPTION }),
+    minLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+    maxLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+    pattern: z.string({ error: OPTION }).refine(isPattern, { error: OPTION }).optional(),
+  },
+  { error: OPTION },
+);
 const optionSchema = z
   .strictObject(
     {
       type: z.enum(OPTION_TYPES, { error: OPTION }),
       title: z.string({ error: OPTION }).min(1, { error: OPTION }).max(80, { error: OPTION }).optional(),
       description: z.string({ error: OPTION }).min(1, { error: OPTION }).max(300, { error: OPTION }).optional(),
-      default: z.union([z.string(), z.number(), z.boolean()], { error: OPTION }).optional(),
+      default: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())], { error: OPTION }).optional(),
       enum: z.array(z.union([z.string(), z.number()]), { error: OPTION }).min(1, { error: OPTION }).optional(),
       minimum: z.number({ error: OPTION }).optional(),
       maximum: z.number({ error: OPTION }).optional(),
       minLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
       maxLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
       pattern: z.string({ error: OPTION }).refine(isPattern, { error: OPTION }).optional(),
+      items: itemsSchema.optional(),
       secret: z.enum(['file'], { error: OPTION }).optional().describe('Kuraa’s own word: its value is the path of a file holding the secret (a key), read by the part; never the secret itself, which no setting holds.'),
+      program: z.literal(true, { error: OPTION }).optional().describe('Kuraa’s own word (1000 M1): its value is the path of a program run with the device’s owner’s rights (an environment’s container runner): given where Kuraa starts (`--option`), never set from a page nor kept from one.'),
     },
     { error: OPTION },
   )
   .refine((o) => o.default === undefined || ofOptionType(o.type, o.default), { error: OPTION })
-  .refine((o) => !o.secret || (o.type === 'string' && o.default === undefined), { error: OPTION });
+  .refine((o) => (o.type === 'array') === (o.items !== undefined), { error: OPTION })
+  .refine((o) => o.type !== 'array' || (o.enum === undefined && o.pattern === undefined && o.minLength === undefined && o.maxLength === undefined && o.minimum === undefined && o.maximum === undefined), { error: OPTION })
+  .refine((o) => !o.secret || (o.type === 'string' && o.default === undefined), { error: OPTION })
+  .refine((o) => !o.program || (o.type === 'string' && o.default === undefined && !o.secret), { error: OPTION });
 /** A manifest's options (1001 §4): a JSON Schema of an object, each option of a simple type. */
 export const optionsSchema = z
   .strictObject(
@@ -229,7 +249,7 @@ export const manifestSchema = z
         .describe('What the feature it brings does with documents’ header fields (0182): read without running anything.'),
       options: optionsSchema
         .optional()
-        .describe('Its options (1001 §4), a server’s feature’s alone for now: a JSON Schema of an object, each option a string, number, integer or boolean, set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`. A secret is the path of a file holding it ("secret": "file"), never its value.'),
+        .describe('Its options (1001 §4, 1000 M1), a server’s feature’s or a device’s: a JSON Schema of an object, each option a string, number, integer, boolean or list of strings. A server’s are set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`; a device’s (an engine’s, an environment’s) by the device’s owner, on its page in Settings › Components or `--option <id>.<option>=<value>` where Kuraa starts, and given to what it contributes to running code. A secret is the path of a file holding it ("secret": "file"), never its value; a program run with the owner’s rights its path ("program": true), given only where Kuraa starts.'),
     },
     { error: 'its "kuraa" field in package.json is not an object' },
   )
@@ -284,8 +304,9 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
   if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith") but brings none ("brings": { "features": [...] })';
-  // Options (1001 §4) are set by whoever runs a server, for its own features: an engine's and an environment's to come (1000 M1).
-  if (v.options !== undefined && v.scope !== 'server') return 'it has "options", which only a server\'s feature has for now ("scope": "server")';
+  // Options (1001 §4) are set by whoever runs a server, for its own features; a device's by its owner (1000 M1: an
+  // engine's, an environment's). Never a workspace's nor a person's: what they say (an image, a program) is code.
+  if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device') return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device")';
   if (v.listedWith !== undefined && v.brings?.features?.includes(v.listedWith)) return `its "listedWith" names a feature it brings itself ("${v.listedWith}"): it is the feature it is listed with in Settings, another's`;
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));

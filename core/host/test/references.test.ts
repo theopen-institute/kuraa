@@ -178,6 +178,12 @@ const KEY_NAME = 'features.test-refs/key';
  */
 const forgetChoices = () => rmSync(join(dirname(personFile()), 'features', 'references'), { recursive: true, force: true });
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('reference libraries on a host', () => {
   let dir: string;
   let running: RunningHost;
@@ -416,7 +422,7 @@ describe('reference libraries on a host', () => {
     // which names no bibliography: the workspace's own is read with every document (0195).
     const r = await (await post('/api/references/note/copy', { id: NOTE, folder: 'notes', by: ANA })).json() as { path: string; lost: string[] };
     expect(r).toEqual({ path: 'notes/reading-notes.md', lost: [] });
-    expect(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8')).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
+    expect(idAside(readFileSync(join(dir, 'notes/reading-notes.md'), 'utf8'))).toBe('---\ntitle: "Reading notes"\n---\n\nAs argued [@okafor2020].\n');
     expect((JSON.parse(readFileSync(join(dir, '.kuraa/references.json'), 'utf8')) as CslItem[]).map((e) => e.id)).toEqual(['okafor2020']);
     expect(git(dir, 'log', '-1', '--format=%s%n%b')).toMatch(/Copy a note from Refs: Reading notes[\s\S]*Co-authored-by: Ana Lima/);
     // What it cites put in the bibliography first, then the note copied: a commit each (0196, step 10: the Library's).
@@ -452,7 +458,7 @@ describe('reference libraries on a host', () => {
     const r = await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json() as { path: string };
     expect(r.path).toBe('reading-notes.md');
     // Who linked it named (0191): by name, and by identity where this computer has one (another test may have made it).
-    expect(doc().replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
+    expect(idAside(doc()).replace(/kuraa-linked-by-id: .*\n/, '')).toBe(`---\ntitle: "Reading notes"\nkuraa-reference-note: ${NOTE}\nkuraa-linked-by: "Ana Lima"\n---\n\nAs argued [@okafor2020].\n`);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Link a note from Refs: Reading notes');
     // Linked again: the document it is linked to, not another.
     expect(((await (await post('/api/references/note/link', { id: NOTE, folder: '', by: ANA })).json()) as { path: string; already?: boolean })).toEqual({ path: 'reading-notes.md', already: true });
@@ -681,7 +687,7 @@ describe('reference libraries on a host', () => {
     // banner above the document, which asks every feature's links: 0298).
     const differs = await post('/api/references/links/take-over', { path: 'paper.md', by: ANA });
     expect(differs.status).toBe(409);
-    expect(((await differs.json()) as { error: { message: string } }).error.message).toMatch(/differ/);
+    expect(((await differs.json()) as { error: string }).error).toMatch(/differ/);
     const fromBanner = await post('/api/outside-links/take-over', { path: 'paper.md', by: ANA });
     expect(fromBanner.status).toBe(409);
     expect(((await fromBanner.json()) as { error: string }).error).toMatch(/differ/);
@@ -731,7 +737,7 @@ describe('reference libraries on a host', () => {
       expect(NOTE_NOW.sent).toEqual([]);
       const taken = await post('/api/references/links/take-over', { path: 'reading-notes.md', by: ANA });
       expect(taken.status).toBe(403);
-      expect(((await taken.json()) as { error: { message: string } }).error.message).toMatch(/Only Bo Chen, who linked it/);
+      expect(((await taken.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
       const banner = await post('/api/outside-links/take-over', { path: 'reading-notes.md', by: ANA });
       expect(banner.status).toBe(409);
       expect(((await banner.json()) as { error: string }).error).toMatch(/Only Bo Chen, who linked it/);
@@ -782,17 +788,17 @@ describe('reference libraries on a host', () => {
     // A group the key may not write in: refused, saying how to allow it.
     const group = await post('/api/references/note/new', { item: GROUP[0]!.id, file: 'paper.md', by: ANA });
     expect(group.status).toBe(403);
-    expect(((await group.json()) as { error: { message: string } }).error.message).toMatch(/can’t add notes to Refuge group/);
+    expect(((await group.json()) as { error: string }).error).toMatch(/can’t add notes to Refuge group/);
     // What a note cannot hold: nothing sent, and why.
     writeFileSync(join(dir, 'paper.md'), '---\ntitle: Paper\n---\n\nA footnote.[^1]\n\n[^1]: Here.\n');
     const cannot = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
     expect(cannot.status).toBe(422);
-    expect(((await cannot.json()) as { error: { message: string } }).error.message).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
+    expect(((await cannot.json()) as { error: string }).error).toMatch(/Not sent to Refs: the document holds what a note cannot: a footnote/);
     // A document of nothing: nothing sent (an empty note is started from the item, 0239).
     writeFileSync(join(dir, 'paper.md'), '---\nbibliography: references.json\n---\n\n');
     const empty = await post('/api/references/note/new', { item: ITEMS[0]!.id, file: 'paper.md', by: ANA });
     expect(empty.status).toBe(422);
-    expect(((await empty.json()) as { error: { message: string } }).error.message).toBe('Not sent to Refs: the document has no text.');
+    expect(((await empty.json()) as { error: string }).error).toBe('Not sent to Refs: the document has no text.');
     expect(ADDED).toHaveLength(1);
   }, 30_000);
 
@@ -803,7 +809,7 @@ describe('reference libraries on a host', () => {
     // Editing My Library's notes from Kuraa off: refused, saying how to switch it on.
     const off = await post('/api/references/note/start', { item: ITEMS[0]!.id });
     expect(off.status).toBe(409);
-    expect(((await off.json()) as { error: { message: string } }).error.message).toMatch(/Editing My Library’s notes is off/);
+    expect(((await off.json()) as { error: string }).error).toMatch(/Editing My Library’s notes is off/);
     // A group the key may not write in.
     const group = await post('/api/references/note/start', { item: GROUP[0]!.id });
     expect(group.status).toBe(403);

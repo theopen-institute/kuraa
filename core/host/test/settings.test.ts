@@ -11,6 +11,9 @@ import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from './kuraa-host.js';
 import { hasGitProgram } from '../src/repositoryLibgit.js';
 import { libgitHere, repositoryAt } from '../src/repositoryAt.js';
+import { contribute, defineHost } from '@kuraa-writer/host-kit';
+import { ENGINES, type Engine } from '@kuraa-writer/run-kit';
+import { manifestOf } from './manifest-of.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 60_000, maxCommitMs: 120_000, dropMs: 300 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -42,8 +45,9 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 10_000, what =
 
 describe('settings', () => {
   it('fill in what an older file lacks with the defaults, and pass over what is no longer a setting', () => {
+    // rImages since 1000 M1 too: engine-r's option, carried there (carries/r-images-an-option.ts).
     expect(settingsFrom({ syncDevices: true, runCode: false, rImages: ['a'], workspaces: '/w', podman: '/opt/podman' })).toEqual({
-      ...DEFAULT_SETTINGS, runCode: false, rImages: ['a'], workspaces: '/w',
+      ...DEFAULT_SETTINGS, runCode: false, workspaces: '/w',
     });
     expect(settingsFrom(null)).toEqual(DEFAULT_SETTINGS);
     // Installs are allowed unless turned off, everywhere.
@@ -116,7 +120,9 @@ describe('settings', () => {
     [{ runCode: 'no' }, { runCode: true }],
     [{ allowInstalls: 0 }, { allowInstalls: true }],
     [{ environment: 3 }, { environment: null }],
-    [{ rImages: 'x' }, { rImages: [] }],
+    // A component's options (1000 M1): only a component's id, an option's name, and a value an option may have.
+    [{ componentOptions: { 'engine-r': { images: ['a'], count: 2, odd: {}, '9x': 1 }, 'Not an id': { x: 1 }, empty: { odd: null } } }, { componentOptions: { 'engine-r': { images: ['a'], count: 2 } } }],
+    [{ componentOptions: [] }, {}],
     [{ cpus: 'many' }, { cpus: null }],
     [{ memory: ['4g'] }, { memory: null }],
     [{ relays: ['AB'.repeat(32), 'ab'.repeat(32)] }, { relays: ['ab'.repeat(32)] }],
@@ -220,9 +226,12 @@ describe('settings', () => {
     const o = fromSettings({ ...DEFAULT_SETTINGS, runCode: true, environment: 'gone', memory: '2g', saveSeconds: 0.5, bootstrap: ['a.b:1'] }, {
       run: { components: ['x'], allowUnsandboxed: true, options: { podman: { podman: '/p' } } },
       timings: { flushMs: 50 },
+      engines: ['r', 'acme.julia'],
       environments: ['podman'],
     });
-    expect(o.run).toMatchObject({ engines: ['r'], environment: undefined, memory: '2g', allowInstalls: true, components: ['x'], allowUnsandboxed: true, options: { podman: { podman: '/p' }, r: { images: [] } } });
+    // Every engine on for the device runs (1000 M1): the core names none.
+    expect(o.run).toEqual(expect.objectContaining({ engines: ['r', 'acme.julia'], environment: undefined, memory: '2g', allowInstalls: true, components: ['x'], allowUnsandboxed: true, options: { podman: { podman: '/p' } } }));
+    expect(fromSettings({ ...DEFAULT_SETTINGS, runCode: true }).run.engines).toEqual([]);
     expect(o).not.toHaveProperty('formats');
     expect(o.timings).toEqual({ flushMs: 50 });
     expect(o.peers).toEqual({ bootstrap: ['a.b:1'] });
@@ -264,6 +273,55 @@ describe('a hub’s settings', () => {
     expect(good.status).toBe(200);
     expect(((await good.json()) as { settings: { memory: string } }).settings.memory).toBe('3g');
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ memory: '3g' });
+  });
+
+  // A device's components' options (1000 M1): an engine's, set by the owner on its page, given where Kuraa starts too.
+  it('keep a device’s component’s options as its manifest says them, those given where it started winning, and give them to what runs code', async () => {
+    const base = temp('kuraa-hub-options-');
+    const file = join(base, 'app', 'settings.json');
+    const engine: Engine = { id: 'acme.e', label: 'E', handles: ['acme-e'], open: () => { throw new Error('not run here'); } };
+    const feature = defineHost({ id: 'acme.engine', contributes: [contribute(ENGINES, engine)] });
+    const manifest = {
+      ...manifestOf('acme.engine', { requires: { 'kuraa.run.engines': '1.0' }, scope: 'device', onByDefault: true, label: 'E' }),
+      options: { type: 'object', properties: {
+        images: { type: 'array', items: { type: 'string' }, title: 'Images' },
+        limit: { type: 'integer', minimum: 1, default: 5 },
+        program: { type: 'string', program: true },
+      } },
+    };
+    const h = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(base, 'app', 'workspaces.json'), settings: new SettingsStore(file, {}, join(base, 'app')),
+      hosts: { timings: FAST, features: [feature], manifests: [manifest] }, componentOptions: ['acme.engine.limit=7', 'acme.engine.program=/opt/e'],
+    });
+    running.push(h);
+    const opts = async (init?: RequestInit) => {
+      const r = await call(h, '/hub/api/component-options', init);
+      return { status: r.status, body: (await r.json()) as Record<string, unknown> };
+    };
+    // Its options but a program's, none set yet, those given shown.
+    expect((await opts()).body).toEqual({ components: [{ id: 'acme.engine', options: { images: { type: 'array', title: 'Images' }, limit: { type: 'integer', minimum: 1, default: 5 } }, set: {}, given: { limit: 7 } }] });
+    const put = (options: Record<string, unknown>) => opts({ method: 'PUT', body: JSON.stringify({ id: 'acme.engine', options }) });
+    expect(await put({ images: 'one' })).toEqual({ status: 400, body: expect.objectContaining({ error: 'images is a list of words, not "one"' }) });
+    expect(await put({ program: '/bin/sh' })).toEqual({ status: 409, body: expect.objectContaining({ error: 'program is given only where Kuraa starts (--option acme.engine.program=…)' }) });
+    expect(await put({ nothing: 1 })).toMatchObject({ status: 400 });
+    expect((await opts({ method: 'PUT', body: JSON.stringify({ id: 'acme.other', options: {} }) })).status).toBe(404);
+    expect(await put({ images: ['docker.io/a:1'], limit: 3 })).toMatchObject({ status: 200, body: { components: [{ set: { images: ['docker.io/a:1'], limit: 3 }, given: { limit: 7 } }] } });
+    expect(JSON.parse(readFileSync(file, 'utf8')).componentOptions).toEqual({ 'acme.engine': { images: ['docker.io/a:1'], limit: 3 } });
+    // Preferences saved whole never undoes them.
+    await call(h, '/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...DEFAULT_SETTINGS, memory: '3g' }) });
+    expect(JSON.parse(readFileSync(file, 'utf8')).componentOptions).toEqual({ 'acme.engine': { images: ['docker.io/a:1'], limit: 3 } });
+    // What runs code is given them, by the engine's id: those given where it started winning, the program given there alone.
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    expect(h.hub.hostOf('notes')!.host.options.run).toMatchObject({ engines: ['acme.e'], options: { 'acme.e': { images: ['docker.io/a:1'], limit: 7, program: '/opt/e' } } });
+    // Unset: none said for it.
+    await put({ images: null, limit: null });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('componentOptions');
+  });
+
+  it('refuse to start with an option given that is not one its component takes', async () => {
+    const base = temp('kuraa-hub-options-bad-');
+    await expect(startHub({ defaultRoot: join(base, 'w'), registry: join(base, 'app', 'workspaces.json'), settings: new SettingsStore(join(base, 'app', 'settings.json'), {}, join(base, 'app')), hosts: { timings: FAST }, componentOptions: ['engine-r.images=a'] }))
+      .rejects.toThrow('--option engine-r.images: engine-r is no component with options here');
   });
 
   it('keep, as Preferences saves them, none of what flags set at start (0047)', async () => {

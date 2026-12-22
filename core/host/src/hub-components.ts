@@ -92,8 +92,11 @@ function fromOf(raw: unknown): From {
 export class HubComponents {
   constructor(private readonly p: HubComponentsPort) {}
 
-  /** The engines and environments loaded: a setting naming another is passed over. */
-  loaded: { engines: string[]; environments: string[] } | undefined;
+  /**
+   * The engines and environments loaded: a setting naming another is passed over. And the component each is from, by
+   * its id (`owners`): its options are its component's (1000 M1).
+   */
+  loaded: { engines: string[]; environments: string[]; owners: Map<string, string> } | undefined;
   /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
   renderPages: RendererPage[] = [];
 
@@ -106,7 +109,12 @@ export class HubComponents {
     this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
     try {
       const c = runProviders(this.p.o.hosts?.features, this.p.o.hosts?.manifests, { on: (id) => this.p.runsHere(id) });
-      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
+      const owners = new Map<string, string>();
+      for (const [key, feature] of c.featureOf) {
+        const [what, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+        if (what === 'engine' || what === 'environment') owners.set(id, feature);
+      }
+      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()], owners };
       this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;
     } catch (e) {

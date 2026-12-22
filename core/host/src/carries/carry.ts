@@ -45,6 +45,8 @@ export interface DeviceContext extends Place {
   root: string;
   /** Their identity's file, where not `person.json` in their folder (a hub given its own). */
   personFile?: string;
+  /** The hub's own settings' file (settings.ts: `pnpm host`'s settings.json, the desktop's preferences.json), where it keeps one. */
+  settings?: string;
 }
 
 /** A workspace open, its host started. */

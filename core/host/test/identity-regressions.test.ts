@@ -106,11 +106,14 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
 
 describe('a key a recovery left behind, not revoked (0830; 1000 A1)', () => {
   it('is cut with its person as they are taken out, and counts whole again once they are back', () => {
-    const ada = person(), bo = person();
+    const ada = person();
+    const key = crypto.keyPair(), recovery = crypto.keyPair();
+    const icp = incept(key, recovery);
+    const bo: Person = { id: identityId(icp), key, events: [icp] };
     const adas = crypto.keyPair(), bos = crypto.keyPair();
     const [mine, inSpace] = ['aa'.repeat(20), 'cc'.repeat(20)];
     // Bo recovers, keeping no key: the one his device signed with is his past word, all of it, until a cutoff is said.
-    const recovered = signRecord({ kind: 'key-event', workspace: WS, subject: bo.id, event: rotate(bo.events, bo.recovery, crypto.keyPair(), []) }, relay);
+    const recovered = signRecord({ kind: 'key-event', workspace: WS, subject: bo.id, event: rotate(bo.events, recovery, crypto.keyPair(), []) }, relay);
     const who = [...events(ada), ...events(bo), stated(adas, ada, 'Ada'), stated(bos, bo, 'Bo'), recovered];
     const entries = [makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], adas)];
     const add = (op: PolicyOp) => void entries.push(makeOp(WS, op, [entries.at(-1)!.id], adas));

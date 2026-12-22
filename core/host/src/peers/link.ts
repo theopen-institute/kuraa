@@ -149,9 +149,10 @@ export const CONTROL = 'kuraa/control/1';
  * servers every space plain: SPACES_SEALED_PROTOCOL, there alone, which the floor everywhere has reached); 33: 0959
  * (a removal saying which spaces its cutoff leaves to their readers, `open`, and a reader's `cutoff` of one: an older
  * device reads such a removal as signed wrongly, and the cutoff as no known operation, so it would read another policy
- * from the same records: MIN_PROTOCOL).
+ * from the same records: MIN_PROTOCOL); 34: 1000, A1 (a removal saying the spaces' commits apart from the workspace's own,
+ * `inSpaces`: an older device reads one as signed wrongly, and would keep whoever was taken out in: MIN_PROTOCOL).
  */
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -175,13 +176,15 @@ export const PROTOCOL = 33;
  * (0931, 0939 to 0942): a device from before reads another policy from the
  * same records, a handover undone among it. 33 since 0959: a device from before
  * would not read a removal that leaves spaces to their readers, nor their cutoffs.
+ * 34 since 1000 (A1): a device from before would not read a removal at all, as
+ * it says the spaces' commits apart.
  *
  * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
  * syncs, a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered into
  * one release. Syncing with the one before, as above, is the rule for when it is lowered again; until then the floors
  * below (each workspace's, minProtocolFor, and Hearing.turnAwayOlder) are reached by nothing.
  */
-export const MIN_PROTOCOL = 33;
+export const MIN_PROTOCOL = 34;
 
 /**
  * The oldest protocol synced in within a sealed workspace (0073, *Decided* 15): one that knows the marker, and judges by

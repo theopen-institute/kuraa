@@ -13,14 +13,12 @@ import type { HostPorts } from './host-ports.js';
 import type { RequestGate } from './origins.js';
 import type { RoomRecord } from './room-records.js';
 import { fileTree, type TreeEntry } from './file-list.js';
-import type { WorkRun } from './peers/work.js';
-import type { Peers } from './peers/peers.js';
+import { hexKey, loadInvite, type Peers, type WorkRun } from './peers/index.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './run-environment.js';
 import { documentHistory } from './history.js';
 import { z } from 'zod';
-import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf } from './input.js';
 import { readFileFields, writeFileFields } from './file-fields.js';
 import { creditFor } from './committer.js';
@@ -651,7 +649,7 @@ const peerRoutes: Route[] = [
     // keeping it, where one does (the request's grant).
     const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}), ...(b.owner ? { owner: true } : {}) }, req.headers));
     // Whether it goes through a server of the workspace (0850): it names one that takes TCP, so the dialog offers it first.
-    const throughServer = !!(await import('./peers/invite.js')).decodeLink(link).hints?.tcp.length;
+    const throughServer = !!(await loadInvite()).decodeLink(link).hints?.tcp.length;
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
   }),
 

@@ -33,7 +33,7 @@ import { dirname, join } from 'node:path';
 import { settingsAllSignedText, settingsSaidText, settingText } from '@kuraa-writer/kernel/signed';
 import { stable } from './featureFiles.js';
 import { writePrivate } from './base/keys.js';
-import { personFile } from './peers/person.js';
+import { personFile } from './peers/index.js';
 import { entrySaid, type Said } from './settingsSigned.js';
 import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
 import { signHex, type SigningKey } from './signer.js';

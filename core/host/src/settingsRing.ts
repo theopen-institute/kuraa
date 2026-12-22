@@ -14,7 +14,7 @@ import { readFile, rm } from 'node:fs/promises';
 import { inTurn, readIfThere, writeAtomic } from './base/files.js';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './base/keys.js';
-import { personFile } from './peers/person.js';
+import { personFile } from './peers/index.js';
 import { digestOf, goesInStore, keepInStore, outOfStore, secretInStore, storeName } from './storedKeys.js';
 import { systemKeyStore } from './credentials.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './base/newerData.js';

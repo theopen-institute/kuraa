@@ -1,7 +1,7 @@
 // Pairing words standing for one person (0171, 0473 W4; 0792 R4): the offers made here and how they ended, and the
 // devices' requests waiting for their person's answer. Kept by who acts for the person (PersonScope.pairings): the hub,
 // for every workspace it holds and its own routes, or a host on its own, in place of maps the whole process shared.
-import type { OfferEnd, PairOffer } from './peers/pairing.js';
+import { loadPairing, type OfferEnd, type PairOffer } from './peers/index.js';
 
 /**
  * A device's request, opened by the words typed here, waiting for its person to say it is theirs (0473 W4), by id: what
@@ -24,6 +24,6 @@ export class Pairings {
   async close(): Promise<void> {
     if (!this.ahead) return;
     this.ahead = false;
-    await (await import('./peers/pairing.js')).dropAhead();
+    await (await loadPairing()).dropAhead();
   }
 }

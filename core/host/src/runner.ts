@@ -17,7 +17,7 @@ import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
 import type { RunSessionInfo } from './run-messages.js';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
-import type { OfferedFor } from './peers/offers.js';
+import type { OfferedFor } from './peers/index.js';
 import { RunCache } from './run-cache.js';
 import { RunEnvironment, type HostAllows, type RunDescription, type RunOptions } from './run-environment.js';
 import type { ToolInfo, ToolResult, ToolStores } from './tools.js';

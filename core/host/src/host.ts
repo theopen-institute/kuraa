@@ -38,11 +38,9 @@ import { HostRuns } from './runs-service.js';
 import { DeviceShelves } from './deviceData.js';
 import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { DeviceWork } from './device-work.js';
-import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peers/work.js';
+import { type Asker, type GateResult, PastVersionsSetting, type PeerOptions, type Peers, personFile, PersonKeys, type RenderAnswer, type RenderAsk, type RoomsAcross, type RoomsHost, type WorkAnswer, type WorkRun } from './peers/index.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { personFile } from './peers/person.js';
-import { PersonKeys } from './peers/personKeys.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
@@ -58,10 +56,7 @@ import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type Mer
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
-import type { Peers, PeerOptions } from './peers/peers.js';
 import type { Carried } from './carries/index.js';
-import type { Rooms, RoomsHost } from './peers/rooms.js';
-import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
@@ -89,7 +84,6 @@ import { RoomDesk } from './room-desk.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
-import { PastVersionsSetting } from './peers/letGo.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
@@ -487,7 +481,7 @@ export class Host implements HostPorts, HostServed {
     return this.syncing.carried;
   }
   /** Live editing across those devices (peers/rooms.ts, 0077): there while they are (0601). */
-  get peerRooms(): Rooms | null {
+  get peerRooms(): RoomsAcross | null {
     return this.syncing.peerRooms;
   }
   private closed = false;

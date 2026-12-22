@@ -23,7 +23,7 @@ import { runsMessage } from './run-messages.js';
 import { absent } from './base/files.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
-import type { OfferedFor } from './peers/offers.js';
+import type { OfferedFor } from './peers/index.js';
 
 export interface RunOptions {
   /** Engines to turn on, by id: ['r']. None: running is off. */

@@ -2,7 +2,7 @@
 // own switch above it), or always (no switch while it keeps your identity). Told your app with the workspaces it gives
 // you (0698), kept with it among your servers, and laid over your settings where they are read here; the page lays it
 // over them as it draws them (features.ts, chosenOn), so what it writes back of your choices is yours alone.
-import type { ComponentSet } from './peers/serverAdd.js';
+import type { ComponentSet } from './peers/index.js';
 import type { YouSettings } from './you.js';
 import { reportsOrigin } from './reports.js';
 

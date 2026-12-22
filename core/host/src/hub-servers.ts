@@ -3,15 +3,13 @@
 // back (0698), the server keeping your identity handed the workspaces you own and asked what it gives you (0697), and,
 // on a server device, the server it is on as its person's page is told it (0539).
 import { HttpError } from './base/errors.js';
-import { decodeLink } from './peers/invite.js';
+import { decodeLink, type PersonKeys, type ServerGivenShown } from './peers/index.js';
 import { givenFrom } from './serverAccount.js';
 import { AccountServer, type GivenToYou } from './hub-accountServer.js';
 import { GIVEN_LINK_HOURS, GivenLinks } from './hub-givenLinks.js';
 import type { SetForYou } from './serverSets.js';
-import type { ServerGivenShown } from './peers/serverAdd.js';
 import type { DeviceBudget } from './budget.js';
 import type { KeptHost } from './host-start.js';
-import type { PersonKeys } from './peers/person.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers, ServerShown } from './yourServers.js';
 import type { HubNodes } from './hub-nodes.js';

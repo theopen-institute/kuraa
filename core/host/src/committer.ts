@@ -4,8 +4,7 @@
 // 2B); what follows it the same for every one (committed).
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { HostFeatures } from './features.js';
-import type { Peers } from './peers/peers.js';
-import { POLICY_TRAILER, WORKSPACE_TRAILER } from './peers/gate.js';
+import { type Peers, POLICY_TRAILER, WORKSPACE_TRAILER } from './peers/index.js';
 import type { Repository } from './repository.js';
 import { signCommitObject } from './signing.js';
 import { isThereAsync } from './base/files.js';

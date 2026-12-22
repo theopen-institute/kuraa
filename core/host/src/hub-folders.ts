@@ -15,8 +15,7 @@ import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js'
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import { dropPointer, followMove, moveRepositoryOut, pointerFromElsewhere, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
-import type { PersonKeys } from './peers/person.js';
-import type { PeerOptions } from './peers/peers.js';
+import type { PeerOptions, PersonKeys } from './peers/index.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
 import { DUPLICATE, ELSEWHERE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';

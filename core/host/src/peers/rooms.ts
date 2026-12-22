@@ -62,6 +62,7 @@ import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import { isHexKey } from './shapes.js';
 import { PerDevice } from './perDevice.js';
 import type { PeerNode } from './node.js';
+import type { PeerRooms } from './peers.js';
 
 /** A room as other devices know it. */
 export interface RoomView {
@@ -334,7 +335,31 @@ export function writeAwareness(entries: AwarenessEntry[]): Uint8Array {
   return encoding.toUint8Array(e);
 }
 
-export class Rooms {
+/**
+ * What the host asks of live editing across devices (Host.peerRooms), beside what the peer layer does (PeerRooms): each
+ * said as it happens to a room here, the rest answered. Rooms is what its host makes.
+ */
+export interface RoomsAcross extends PeerRooms {
+  /** Whether this device may lead a room's session now; a room in no session is its own. */
+  mayLead(name: string): boolean;
+  /** Another device's session of a file joined, if there is one: its state, from a device in it. */
+  join(key: string): Promise<{ session: string; state: Uint8Array; base: string | null } | null>;
+  /** A room's document opened here, its session started, joined or moved to. */
+  opened(name: string): void;
+  /** A room's session left, its last commit `base` where this device led it; `at`, the room's state vector as it left. */
+  left(key: string, base: string | null, at?: Uint8Array | null): void;
+  /** A room's text committed here, or a commit brought into it. */
+  committed(name: string): void;
+  /** The lead of a session taken over here, or handed on by this device, which stays in it. */
+  tookLead(name: string): void;
+  handedOver(name: string): void;
+  /** A named version made by the device leading a room: its commit, or null. */
+  askVersion(name: string, message: string): Promise<string | null>;
+  /** Git here busy, or done (0865). */
+  gitPausedChanged(paused: boolean): void;
+}
+
+export class Rooms implements RoomsAcross {
   /** What each device has open: device key → room key → what it said. */
   private readonly remote = new Map<string, Map<string, Said>>();
   /** This device's view of the rooms it is in, by room key. */

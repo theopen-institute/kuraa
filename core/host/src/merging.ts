@@ -17,7 +17,7 @@ import { hashing } from './base/crypto.js';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, countMarkers, type MergeResult, type MergeSide } from '@kuraa-writer/kernel/merge';
 import type { Entry, Repository } from './repository.js';
-import type { GateResult } from './peers/gate.js';
+import type { GateResult } from './peers/index.js';
 import { mergeFeatureFile } from './featureFiles.js';
 import { FORMAT_FILE, mergeFormatFile } from './workspaceFormat.js';
 

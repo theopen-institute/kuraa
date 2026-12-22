@@ -4,7 +4,7 @@
 // what is sent (a credential kept here or not, a tool that is a download, a pairing code's kind) can only be known by
 // reading it, and stays its handler's; the host's own methods keep their checks, for the callers that are not routes
 // (peersForInvites).
-import type { Peers } from './peers/peers.js';
+import type { Peers } from './peers/index.js';
 import { HttpError } from './base/errors.js';
 import type { HostPorts } from './host-ports.js';
 import { personGate, type PersonGate } from './person-acts.js';

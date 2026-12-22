@@ -3,8 +3,8 @@
 // changes, and the runs the host's broker says in the room (its word, `kuraa.runs`). Its outputs are loaded once the room
 // is ready and code runs here, or on a device that would run it for this one; the session of a document is that of the
 // runner asked of last for it and not let go of.
-import { KURAA_RUNNING, RUNS_WORD, type CodeChunkDrawer, type CodeSession, type PageContext, type Room, type RunningService, type RunsWord } from '@kuraa-writer/page-kit';
-import type { CodeRunner, CodeRunnerService } from './contract.js';
+import { KURAA_RUNNING, RUNS_WORD, type CodeSession, type PageContext, type Room, type RunningService, type RunsWord } from '@kuraa-writer/page-kit';
+import type { CodeChunkDrawer, CodeRunner, CodeRunnerService } from './contract.js';
 import { ChunkRunner, documentRunner } from './runner.js';
 import { addChunkDrawer, codeSessionOf } from './session.js';
 import { S } from './strings.js';

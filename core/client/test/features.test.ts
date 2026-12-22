@@ -343,7 +343,7 @@ describe('features in the client', () => {
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
     for (const f of [nest, old]) f.start(contexts.of(f, all.find((s) => s.id === f.id)!).ctx);
     const r = featureRelations(all, { files, nest, old });
-    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [], unprovided: [] });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [], couldNotStart: null, unprovided: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
     expect(r.get('old')!.addsTo).toEqual(['Nesting']);
     expect(r.get('old')!.passedOver).toEqual([

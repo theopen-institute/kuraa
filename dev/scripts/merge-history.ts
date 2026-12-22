@@ -49,12 +49,11 @@ try {
   const merges = git(copy, 'rev-list', '--merges', '--parents', o.ref!).split('\n').filter(Boolean).map((l) => l.split(' ')).filter((p) => p.length === 3);
   const todo = o.limit ? merges.slice(0, Number(o.limit)) : merges;
   const repo = repositoryAt(copy);
-  const tmpDir = join(work, 'tmp');
   const typeFor = (p: string, h: string) => registry.resolve(p, h);
   const run: Run = { mergeVersion: MERGE_VERSION, ref: o.ref!, merges: [] };
   for (const [merge, p1, p2] of todo as [string, string, string][]) {
     const t0 = performance.now();
-    const made = await mergeCommits(repo, p1, p2, { typeFor, tmpDir });
+    const made = await mergeCommits(repo, p1, p2, { typeFor });
     const ms = performance.now() - t0;
     const base = (await repo.mergeBases(p1, [p2]))[0];
     const files: FileResult[] = [];

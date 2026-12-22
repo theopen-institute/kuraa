@@ -673,6 +673,8 @@ const featurePage = computed(() => {
   if (rel && rel.otherVersion !== null) problems.push({ text: S.components.otherVersion(rel.otherVersion, POINTS['kuraa.page']), testid: `feature-other-version-${x.id}` });
   for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
   if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
+  // Its page part could not start (1000 K2), and why.
+  if (rel && rel.couldNotStart !== null) problems.push({ text: S.components.couldNotStart(rel.couldNotStart), testid: `feature-could-not-start-${x.id}` });
   for (const r of rel?.refused ?? []) problems.push({ text: S.components.refused(r), testid: `feature-refused-${x.id}` });
   for (const e of unavailableOf(x)) problems.push({ text: S.components.unavailable(e.message), testid: `environment-unavailable:${e.id}` });
   // Running code with no environment loaded (0427 §6): none of it runs here.

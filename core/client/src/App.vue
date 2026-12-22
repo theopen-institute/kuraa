@@ -15,12 +15,13 @@ import { workspacePath } from '@kuraa-writer/kernel';
 import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
-import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
+import { isComplete, loadSettings, type Settings } from './settings.js';
 import { useNameInFiles } from './nameInFiles.js';
 import { makeYourSettings } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
+import { useHeldDeletions } from './heldDeletions.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
@@ -54,10 +55,10 @@ import { useSettingsWindow } from './settingsWindow.js';
 import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
-import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
+import { useElsewhere } from './elsewhere.js';
 import { useYou, walked, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
-import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
+import { useWhoYouAre } from './whoYouAre.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, type AppKeyName } from './keys.js';
 import { APP_SLOTS, useShortcuts } from './shortcuts.js';
 import { dialogOpen, dialogsOpen } from './focus.js';
@@ -178,27 +179,6 @@ const startQueries = useQueryClient();
 tellStart(() => (ready.value ? api.value : null), () => startQueries.isFetching() + startQueries.isMutating());
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
-// Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the
-// app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
-// port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
-// identity's name, so the welcome is not asked again, nor shown while the hub is asked.
-const askingWho = ref(editingSettings.value && !settings.value.name && !!settings.value.hostUrl && !!settings.value.token);
-if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
-
-/** A name kept here that the host has no identity for (0637): let go of, with what was kept with it, and the welcome shown. */
-function askWhoAgain() {
-  const s = { ...settings.value, name: '', email: '', color: defaultSettings().color };
-  saveSettings(s);
-  settings.value = s;
-  editingSettings.value = true;
-}
-
-async function whoFromHub() {
-  const who = await askHubWho(hubApi.value);
-  if (!who || !editingSettings.value || settings.value.name) return;
-  useSettings({ ...settings.value, ...who });
-  editingSettings.value = false;
-}
 // The other workspaces open, as Move to… offers them (0393) and a link may import from them (0415), and how an import
 // stands against its source: asked of the hub (elsewhere.ts, 0629).
 const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhere({
@@ -208,59 +188,15 @@ const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhe
   chosen: () => chosen.value,
   person: () => person(),
 });
-// What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
-// page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
-/**
- * Signed in as someone whose keys were deleted from this device as they signed out (0402, step 3): their name, while
- * they sign in again, before anything else; null otherwise (or where the hub keeps no people).
- */
-const awayName = ref<string | null>(null);
 // The servers this person runs (0995): whether a server on an older Kuraa is theirs to update, as the light says it.
 // Asked again as a workspace is chosen, so one paired or left meanwhile is counted.
 watch([hubApi, chosen], () => void loadServersYouRun(hubApi.value), { immediate: true });
-watch(hubApi, (h) => {
-  void h.peopleHere.people().then((p) => {
-    // An answer from the hub asked before another was: not this one's.
-    if (h !== hubApi.value) return;
-    // The window's person, not another signed in beside them (0479).
-    const me = p?.people.find((x) => x.folder === p.signedIn);
-    awayName.value = me?.name && !me.keys ? me.name : null;
-  }, () => undefined);
-}, { immediate: true });
+// What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
+// page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
 const deviceBudget = useDeviceBudget({ platform: () => props.shell.platform ?? NO_PLATFORM, hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
 const savingBattery = () => deviceBudget.budget().battery === 'save';
-
-// You on this computer: an identity made for you from your name, the first time there is one (0038). Once the hub is
-// known, a workspace open or not (0637): someone new has none, and their welcome made no identity until Settings › You
-// was opened, or a workspace joined made one named as git names whoever runs the computer (0066).
-// Made from the name as it is once the host answers, not as it was when asked: a kept name let go of meanwhile (below,
-// askWhoAgain, which then lets go of its hold too) made an identity of it all the same, someone else's name, unasked.
-watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
-  if (!isKnown || !name.trim()) return;
-  void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined).then(askRecovery);
-}, { immediate: true });
-// Your recovery key on this device only (0577, 0949): said in the window's row, with what else waits for you, until it is
-// saved elsewhere. Asked once there is an identity, and again as Settings closes, where it is saved.
-const recoveryHere = ref(false);
-function askRecovery() {
-  if (!hubKnown.value) return;
-  void personShellFor(api.value)
-    .then((p) => p?.get())
-    .then((i) => (recoveryHere.value = i?.identity?.recovery === 'here'), () => undefined);
-}
-// Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
-// folder or an address that is now another person's (someone new who left before saying who they are). Held back from
-// the start (no identity made from it here or in Settings › You), the host asked, with a workspace open or not; and
-// where it has none, asked again: the welcome, with nothing of theirs in it.
-if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
-  nameUnconfirmed(settings.value.name);
-  void personShellFor(api.value).then(async (p) => {
-    if (p && !(await p.get()).identity) askWhoAgain();
-    nameUnconfirmed(null);
-  }).catch(() => undefined);
-}
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
@@ -422,6 +358,14 @@ const shellState = provideShellState(makeShellState({
   savingBattery,
   keys: pageKeys,
 }));
+// Who you are as the page starts (whoYouAre.ts): known from the hub where this browser kept no name (0402), a name it
+// kept alone held back (0637), your identity made (0038), signing in again (0402), your recovery key's sign (0949).
+const { askingWho, awayName, recoveryHere, askRecovery, useSettings } = useWhoYouAre({
+  settings,
+  given: { overrides: props.overrides, defaults: props.defaults },
+  hubKnown,
+  changed: (who) => you.change(who),
+});
 /** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
 const commandListeners = new Set<() => void>();
 /**
@@ -1213,37 +1157,11 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
+// Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
+// 0822, 0824; heldDeletions.ts).
+const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-/** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
-async function answerHeld(answer: 'delete' | 'restore') {
-  try {
-    await api.value.answerHeldDeletions(answer);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** Files deleted on another device put back for everyone (0824): those you may change. */
-async function putBackDeletedElsewhere(id: string) {
-  try {
-    await api.value.putBackDeletedElsewhere(id);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** A notice of files deleted on another device, put away here (0822), seen. */
-async function seenDeletedElsewhere(id: string) {
-  try {
-    await api.value.seenDeletedElsewhere(id);
-    await loadLink();
-  } catch (e) {
-    fail(e);
-  }
-}
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
@@ -1280,12 +1198,6 @@ function showVersion(v: DocumentVersion | null) {
 }
 // The history has a version more (a save, a version saved, a merge): components listening are told (0317).
 watch(historyKey, () => fh.historyChanged());
-
-function useSettings(s: Settings) {
-  saveSettings(s);
-  settings.value = s;
-  you.change({ name: s.name, email: s.email, color: s.color });
-}
 
 /**
  * This device named as Kuraa first starts on it (0332): given to the hub, which names it so in every workspace. Not

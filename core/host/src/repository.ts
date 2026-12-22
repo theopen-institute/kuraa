@@ -10,6 +10,7 @@
 import type { AddressOrigin } from './sites.js';
 import type { Readable, Writable } from 'node:stream';
 import type { KeptOnly } from './housekeeping.js';
+import type { GitProgram } from './gitProgram.js';
 
 /** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
 export interface Entry { mode: string; oid: string }
@@ -51,7 +52,7 @@ export interface Ref { name: string; oid: string }
 /** A file as the working tree's status says it: its two letters (index, working tree), as git's short status. */
 export interface Status { path: string; code: string }
 
-/** A change to a ref, made with others at once (setRefs). */
+/** A change to a ref, made with others (setRefs). */
 export interface RefUpdate { name: string; oid: string | null; /** What it must be now; null: not there. Left out: whatever it is. */ expect?: string | null }
 
 /** What asking the network said. */
@@ -156,8 +157,6 @@ export interface CommitFiles {
   always?: boolean;
   /** Asked of its tree before it is made: false, none is made (null). */
   accept?: (tree: string) => boolean | Promise<boolean>;
-  /** Where a git that needs one keeps a temporary index. */
-  tmpDir?: string;
 }
 
 /** A process the repository started that something talks to (http-backend). */
@@ -174,6 +173,8 @@ export interface Served {
 export interface Repository {
   /** The working tree's folder. */
   readonly dir: string;
+  /** The git program beside it, where this computer has one and it is wanted (0283); null where not, as on a phone (0260). */
+  readonly program: GitProgram | null;
 
   // —— Where it is, and making one ——
 
@@ -193,7 +194,7 @@ export interface Repository {
    * The same objects, asked as every device asks when merging (0025): none of
    * this computer's or this repository's settings or attributes.
    */
-  forMerging(tmpDir: string): Promise<Repository>;
+  forMerging(): Promise<Repository>;
   /** Anything it keeps running (a reader of objects), stopped. */
   close(): void;
   /**
@@ -244,7 +245,12 @@ export interface Repository {
    */
   setRef(name: string, oid: string, o?: { expect?: string | null; reason?: string; mayFail?: boolean }): Promise<boolean>;
   deleteRef(name: string, o?: { mayFail?: boolean }): Promise<boolean>;
-  /** Several refs changed at once, each where it is what it is expected to be. */
+  /**
+   * Several refs changed, each named once: all locked and looked at first, so that where one is not what it is expected
+   * to be, is held by another, or would name what is not here, none is changed. Then written one after another, as git's
+   * own files are: a write that fails (or a stop) part way leaves those before it changed and the rest as they were,
+   * each ref whole. So whoever asks works out again what is left to change, from the refs as they are (1000 S5).
+   */
   setRefs(updates: RefUpdate[], o?: { mayFail?: boolean }): Promise<boolean>;
 
   // —— Objects ——
@@ -278,11 +284,11 @@ export interface Repository {
   /** An object of any kind written as these bytes (0860: a damaged commit or tree written again): its id. */
   writeObject(type: 'blob' | 'tree' | 'commit' | 'tag', data: Buffer): Promise<string>;
   /** Blobs stored, their ids in order (one write for all). */
-  writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]>;
+  writeBlobs(contents: (Buffer | string)[]): Promise<string[]>;
   /** What files' ids would be, as they are on disk (`paths` from the working tree), byte for byte. */
   hashFiles(paths: string[]): Promise<(string | null)[]>;
   /** A tree: `from`'s (null: an empty one) with these files set (null: taken out). */
-  writeTree(from: string | null, edits: Map<string, Entry | null>, tmpDir: string): Promise<string>;
+  writeTree(from: string | null, edits: Map<string, Entry | null>): Promise<string>;
   /** The empty tree's id. */
   emptyTree(): Promise<string>;
   /**
@@ -361,8 +367,6 @@ export interface Repository {
   stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */
   unstage(paths: string[]): Promise<void>;
-  /** Whether the index differs from HEAD at these paths. */
-  staged(paths: string[]): Promise<boolean>;
   /** The index written as a tree. */
   indexTree(): Promise<string>;
   /** These paths as they are in a commit, written in the working tree and index. */

@@ -268,7 +268,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
   contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
   declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
-  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended. *And
+  (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
+  not at all) keeps its plain download ids (0434), but for one that a component loaded already has.*
 
 ## 3. One rule where there are two
 

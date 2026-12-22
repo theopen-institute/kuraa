@@ -431,7 +431,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.setRef('HEAD', parent, { expect: head })).toBe(true);
     expect(git(dir, 'symbolic-ref', 'HEAD')).toBe('refs/heads/main');
     expect(git(dir, 'rev-parse', 'main')).toBe(parent);
-    // Several at once: all, or none where one is not as expected.
+    // Several: all, or none where one is not as expected.
     expect(await n.setRefs([{ name: 'refs/heads/a', oid: head, expect: null }, { name: 'refs/heads/new', oid: null, expect: parent }])).toBe(true);
     expect(git(dir, 'rev-parse', 'refs/heads/a')).toBe(head);
     expect(git(dir, 'for-each-ref', 'refs/heads/new')).toBe('');
@@ -1048,6 +1048,27 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       site.release();
       await site.close();
     }
+  });
+
+  it('says a ref of several that could not be written, those before it changed, each whole, and the rest done when asked again (1000 S5)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    // Its lock is had, its write fails: something in the way of its reflog.
+    const inTheWay = join(dir, '.git', 'logs', 'refs', 'heads', 'q');
+    mkdirSync(inTheWay, { recursive: true });
+    writeFileSync(join(inTheWay, 'kept'), '');
+    const names = ['refs/heads/p', 'refs/heads/q', 'refs/heads/r'];
+    const updates = names.map((name) => ({ name, oid: head }));
+    await expect(n.setRefs(updates)).rejects.toThrow(/Could not change/);
+    expect(await n.setRefs(updates, { mayFail: true })).toBe(false);
+    const had = (await n.refs(...names)).map((r) => r.name);
+    expect(had).not.toContain('refs/heads/q');
+    // No lock left: what is left to change, changed.
+    rmSync(inTheWay, { recursive: true });
+    expect(await n.setRefs(updates.filter((u) => !had.includes(u.name)).map((u) => ({ ...u, expect: null })))).toBe(true);
+    expect((await n.refs(...names)).map((r) => r.oid)).toEqual([head, head, head]);
   });
 
   it('stops the git program’s fetch past its time where its progress is asked for too (1000 S5)', async () => {

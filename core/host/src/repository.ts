@@ -51,7 +51,7 @@ export interface Ref { name: string; oid: string }
 /** A file as the working tree's status says it: its two letters (index, working tree), as git's short status. */
 export interface Status { path: string; code: string }
 
-/** A change to a ref, made with others at once (setRefs). */
+/** A change to a ref, made with others (setRefs). */
 export interface RefUpdate { name: string; oid: string | null; /** What it must be now; null: not there. Left out: whatever it is. */ expect?: string | null }
 
 /** What asking the network said. */
@@ -244,7 +244,12 @@ export interface Repository {
    */
   setRef(name: string, oid: string, o?: { expect?: string | null; reason?: string; mayFail?: boolean }): Promise<boolean>;
   deleteRef(name: string, o?: { mayFail?: boolean }): Promise<boolean>;
-  /** Several refs changed at once, each where it is what it is expected to be. */
+  /**
+   * Several refs changed, each named once: all locked and looked at first, so that where one is not what it is expected
+   * to be, is held by another, or would name what is not here, none is changed. Then written one after another, as git's
+   * own files are: a write that fails (or a stop) part way leaves those before it changed and the rest as they were,
+   * each ref whole. So whoever asks works out again what is left to change, from the refs as they are (1000 S5).
+   */
   setRefs(updates: RefUpdate[], o?: { mayFail?: boolean }): Promise<boolean>;
 
   // —— Objects ——

@@ -21,6 +21,7 @@ import { makeYourSettings } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
+import { useHeldDeletions } from './heldDeletions.js';
 import { NAV_MIN, useNavColumn } from './navColumn.js';
 import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
@@ -1156,37 +1157,11 @@ const openSyncNow = () => openSync.value;
 /** The open document's saving held up, for its banner: the window drawn again as that changes, not at each standing. */
 const saving = computed(() => status.value?.saving ?? null);
 
+// Files deleted many at once, outside the app or on another device: your answers, from the bars over the page (0821,
+// 0822, 0824; heldDeletions.ts).
+const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-/** Your answer to files deleted outside the app, many at once, held (0821): they go for everyone, or are put back. */
-async function answerHeld(answer: 'delete' | 'restore') {
-  try {
-    await api.value.answerHeldDeletions(answer);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** Files deleted on another device put back for everyone (0824): those you may change. */
-async function putBackDeletedElsewhere(id: string) {
-  try {
-    await api.value.putBackDeletedElsewhere(id);
-    await loadLink();
-    await refreshTree();
-  } catch (e) {
-    fail(e);
-  }
-}
-/** A notice of files deleted on another device, put away here (0822), seen. */
-async function seenDeletedElsewhere(id: string) {
-  try {
-    await api.value.seenDeletedElsewhere(id);
-    await loadLink();
-  } catch (e) {
-    fail(e);
-  }
-}
 const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.

@@ -149,7 +149,7 @@ export class ProgramRepository implements Repository {
   private merging: ProgramRepository | null = null;
 
   /** What the host's program does (fetching, pushing, serving, tidying), as it does it. */
-  private readonly program: GitProgram;
+  readonly program: GitProgram;
 
   constructor(readonly git: TestGit) {
     this.reader = new ObjectReader(git);

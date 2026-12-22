@@ -10,6 +10,7 @@
 import type { AddressOrigin } from './sites.js';
 import type { Readable, Writable } from 'node:stream';
 import type { KeptOnly } from './housekeeping.js';
+import type { GitProgram } from './gitProgram.js';
 
 /** A file in a tree: its mode (100644, 100755, a link's 120000, a submodule's 160000) and object. */
 export interface Entry { mode: string; oid: string }
@@ -172,6 +173,8 @@ export interface Served {
 export interface Repository {
   /** The working tree's folder. */
   readonly dir: string;
+  /** The git program beside it, where this computer has one and it is wanted (0283); null where not, as on a phone (0260). */
+  readonly program: GitProgram | null;
 
   // —— Where it is, and making one ——
 

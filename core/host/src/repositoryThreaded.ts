@@ -55,10 +55,38 @@ export interface Opened {
 }
 
 /**
- * The calls that may take long (seconds, on a large workspace): made on a worker of their own. A quarantine is made there,
- * so that the pack taken into it, its check and its keeping are there too (1000 S5).
+ * Where each thing the host asks of a repository is done: `here` (on the host's thread: what is had without libgit2, or
+ * streams), on the `folder`'s worker, or on the worker for what may take `long` (seconds, on a large workspace). Every
+ * member of the contract has its line, checked by the types: one added to Repository is said here too, and nothing else
+ * of LibgitRepository's can be asked for across the threads (1000 S5). A quarantine is made on the long calls' worker,
+ * so that the pack taken into it, its check and its keeping are there too.
+ *
+ * What stands for a repository, each by a Proxy, and why each: `fetchingFirst` (peers/letGo.ts), over whichever is
+ * beneath, has a few calls first fetch past versions this device let go of, from devices only the host's thread reaches;
+ * beneath it, by how git is run here (repositoryAt.ts), one of ThreadedRepository (every call sent by its name, with
+ * nothing of libgit2 here to have methods), `longOnThread` (a LibgitRepository here, its long calls sent) or
+ * LibgitRepository itself. The two that send are never one over the other.
  */
-const LONG = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'quarantine', 'takePack', 'tidy', 'dropVersions', 'keepOnly', 'zip', 'unpack']);
+const WHERE = {
+  dir: 'here', program: 'here', setAuthor: 'here', close: 'here', serveHttp: 'here',
+  gitDir: 'folder', isRepo: 'folder', isRepoTop: 'folder', topLevel: 'folder', init: 'folder', forMerging: 'folder', letGo: 'folder',
+  setting: 'folder', settings: 'folder', settingsMatching: 'folder', ownSettings: 'folder', setSetting: 'folder', addSetting: 'folder',
+  unsetSetting: 'folder', remotes: 'folder', addRemote: 'folder', removeRemote: 'folder',
+  resolve: 'folder', commitAt: 'folder', treeAt: 'folder', objectAt: 'folder', commitsAt: 'folder', branch: 'folder', head: 'folder',
+  refs: 'folder', setRef: 'folder', deleteRef: 'folder', setRefs: 'folder',
+  has: 'folder', missing: 'folder', fileAt: 'folder', read: 'folder', readMany: 'folder', typesOf: 'folder', commit: 'folder',
+  rawCommit: 'folder', commits: 'folder', list: 'folder', writeBlob: 'folder', writeObject: 'folder', writeBlobs: 'folder', hashFiles: 'folder',
+  writeTree: 'folder', emptyTree: 'folder', writeCommit: 'folder', writeRawCommit: 'folder', commitFiles: 'folder', size: 'folder',
+  isAncestor: 'folder', mergeBases: 'folder', mergeBase: 'folder', log: 'folder', fileLog: 'folder', walk: 'folder', count: 'folder',
+  roots: 'folder', changes: 'folder', changesOf: 'folder',
+  files: 'folder', status: 'folder', ignoredOf: 'folder', stage: 'folder', unstage: 'folder', indexTree: 'folder', checkoutFiles: 'folder',
+  checkoutBranch: 'folder', fastForward: 'folder', commitAll: 'folder',
+  fetch: 'folder', push: 'folder',
+  writePack: 'long', writePackLeaving: 'long', binaryFiles: 'long', quarantine: 'long', takePack: 'long', unpack: 'long', tidy: 'long',
+  dropVersions: 'long', keepOnly: 'long', zip: 'long',
+} as const satisfies Record<keyof Repository, 'here' | 'folder' | 'long'>;
+/** Where `key` is done; null where the contract has no such member (`then`, `toJSON` and the like). */
+const whereOf = (key: PropertyKey) => (typeof key === 'string' && Object.hasOwn(WHERE, key) ? WHERE[key as keyof Repository] : null);
 
 // —— The workers ——
 
@@ -328,12 +356,6 @@ const unheld = new FinalizationRegistry<{ h: number; thread: Thread }>(({ h, thr
   thread.close(h);
   threads.long.close(h);
 });
-let methods: Set<string> | null = null;
-/** The methods a repository on libgit2's thread has: LibgitRepository's (never `then`, `toJSON` and the like). */
-function libgitMethods(): Set<string> {
-  methods ??= new Set(Object.getOwnPropertyNames(LibgitRepository.prototype).filter((n) => n !== 'constructor'));
-  return methods;
-}
 /** The host's numbers for what it opens (a worker's own are from 2^30). */
 let nextHandle = 1;
 
@@ -383,14 +405,15 @@ export class ThreadedRepository {
   private proxy(): Repository {
     return new Proxy(this, {
       get: (target, key, receiver) => {
-        if (typeof key !== 'string' || key in target || !libgitMethods().has(key)) return Reflect.get(target, key, receiver);
-        return (...args: unknown[]) => target.call(key, args);
+        const where = whereOf(key);
+        if (where === null || where === 'here') return Reflect.get(target, key, receiver);
+        return (...args: unknown[]) => target.call(key as keyof Repository, args);
       },
     }) as unknown as Repository;
   }
 
-  private call(method: string, args: unknown[]): Promise<unknown> {
-    const long = LONG.has(method) && this.own !== null;
+  private call(method: keyof Repository, args: unknown[]): Promise<unknown> {
+    const long = WHERE[method] === 'long' && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
     const thread = long ? threads.long : this.thread;
     const done = thread.call(this.handle, method, args, (v) => this.wrap(v, thread));
@@ -452,11 +475,11 @@ let longFailed = false;
 export function longOnThread(repo: LibgitRepository, env: Record<string, string>): Repository {
   const h = nextHandle++;
   const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
-  const onThread = new Set(['writePack', 'writePackLeaving', 'binaryFiles', 'tidy', 'dropVersions', 'keepOnly', 'zip']);
+  const onThread = (key: PropertyKey) => whereOf(key) === 'long' && key !== 'quarantine' && key !== 'takePack' && key !== 'unpack';
   const wrapped = new Proxy(repo, {
     get: (target, key, receiver) => {
       if (key === 'close') return () => (threads.long.close(h), target.close());
-      if (typeof key !== 'string' || !onThread.has(key)) return Reflect.get(target, key, receiver);
+      if (typeof key !== 'string' || !onThread(key)) return Reflect.get(target, key, receiver);
       const here = (Reflect.get(target, key, receiver) as (...a: unknown[]) => Promise<unknown>).bind(target);
       return async (...args: unknown[]) => {
         if (longFailed) return here(...args);

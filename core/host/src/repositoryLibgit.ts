@@ -116,14 +116,12 @@ function under(name: string, prefixes: string[]): boolean {
 }
 
 /**
- * Whether a repository has the git program to hand (it is the program's, or libgit2 has it beside it): so it serves git
+ * Whether a repository has the git program to hand (beside libgit2, here or on its thread): so it serves git
  * itself at `/git`, and fetches from online copies with the person's own credentials. libgit2 alone, as on a phone
  * (0260), does neither.
  */
 export function hasGitProgram(repo: Repository): boolean {
-  // libgit2's, here or on its thread (repositoryThreaded.ts), says whether it has one beside it; the program's is it.
-  const program = (repo as { program?: unknown }).program;
-  return program === undefined || program !== null;
+  return repo.program !== null;
 }
 
 /**

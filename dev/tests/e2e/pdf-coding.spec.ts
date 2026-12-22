@@ -67,7 +67,13 @@ test('a PDF coded: passages from the bar above them, the PDF as a whole from its
   writeFileSync(join(E2E.dir, path), pagesPdf([['After the flood the council', 'never came back'], ['Kelp on the tidal flats']]));
   for (const id of ['annotations', 'coding']) expect((await api(`/api/features/${id}`, { method: 'PATCH', body: JSON.stringify({ on: true, by: BY }) })).status).toBe(200);
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  // While the page is loaded anew, a fetch it cuts short is not an error of the page's: WebKit logs it to the console as
+  // one ("… due to access control checks."), which Playwright reports as a page error, though the page caught it
+  // (pdf-annotations.spec too).
+  let reloading = false;
+  page.on('pageerror', (e) => {
+    if (!(reloading && /due to access control checks\.$/.test(e.message))) errors.push(e.message);
+  });
   // Codes of their own, so another run's (or spec's) in the codebook are never the ones found.
   const shore = `Shore ${stamp}`;
   const place = `Place ${stamp}`;
@@ -99,7 +105,9 @@ test('a PDF coded: passages from the bar above them, the PDF as a whole from its
     await code(page, 'pdf-code', shore);
 
     // Drawn again once the page is loaded anew, from the files (the same code not given twice meanwhile).
+    reloading = true;
     await page.reload();
+    reloading = false;
     await page.getByTestId(`file:${path}`).click();
     await expect(marks.first()).toBeVisible();
     expect(codings(path).length).toBe(2);

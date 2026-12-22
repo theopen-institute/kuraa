@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 197 records, 4 replaced
+- [The window](#the-window): 198 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
@@ -53,7 +53,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 67 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 47 records proposed, decided or in progress
+- [Open](#open): 48 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -466,6 +466,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | proposed |
 
 ## Rendering, export and publishing
 
@@ -1242,3 +1243,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | proposed |

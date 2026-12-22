@@ -2,13 +2,13 @@
 // shell's stdin and stdout) and a phone's (host-bare's phone.ts, over Bare's channel to the app). Each entry keeps its
 // transport and what is its own alone (a computer's flags, Components folder and data folder held; a phone's folders in
 // and out of the Files app's sight, its rounds in the background); here: what the device's hubs share (what it saves,
-// 0389; its memory, 0401; the app's platform, 0391), each person's hub started with what every device gives it, where
-// it listens kept from one start to the next (0244), what is said on the console kept in the log, and errors nothing
-// caught borne (lastresort.ts). Node's and Bare's alike: only Node's modules Bare's runtime maps.
-import { chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
+// 0389; its memory, 0401; the app's platform, 0391), each person's hub started with what every device gives it, and
+// where it listens kept from one start to the next (0244). What every device's host does alike before (its log kept,
+// errors nothing caught borne, its memory and network heard, its data folder held) is its start's, which the entry is
+// given (deviceStart.ts, 1000 S1). Node's and Bare's alike: only Node's modules Bare's runtime maps.
+import { chmodSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname } from 'node:path';
-import { format } from 'node:util';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
 import { randomBytes } from './base/crypto.js';
@@ -16,8 +16,8 @@ import { readIfThereSync } from './base/files.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
 import { FIRST } from './devicePeople.js';
 import { startHub, type AppHubOptions, type RunningHub } from './hub.js';
-import { lastResort } from './lastresort.js';
-import { DeviceMemory } from './memory.js';
+import type { DeviceStart } from './deviceStart.js';
+import type { DeviceMemory } from './memory.js';
 import { Device } from './device.js';
 import { youDir } from './youStore.js';
 
@@ -108,70 +108,8 @@ function keepAddress(file: string, address: { port: number | undefined; token: s
 
 // ---- The log ----
 
-/** The console's levels, each of which is kept. */
-export type ConsoleLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
-const LEVELS: ConsoleLevel[] = ['log', 'info', 'warn', 'error', 'debug'];
-
-/** How large a log grows before it is put aside (`<name>.old.log`) as the next start begins, and the most one start writes. */
-export const LOG_MAX = 5 * 1024 * 1024;
-
-/**
- * A line of the console as it is written out and kept (0966): a control character but a tab and a new line written as an
- * escape (`\x1b`), a line break of any other kind (`\r`, U+0085, U+2028, U+2029) made a new line, and each line after the
- * first indented, the first never beginning `@kuraa`: so that no line of it begins as one an app reading the host's
- * output takes for its own (the desktop app's), whatever it holds (a name of a file another device sent).
- */
-export function consoleLine(text: string): string {
-  const out = text
-    .replace(/\r\n?|[\u0085\u2028\u2029]/g, '\n')
-    .replace(/[\x00-\x08\x0b-\x1f\x7f]/g, (c) => `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}`)
-    .replace(/\n/g, '\n  ');
-  return out.startsWith('@kuraa') ? ` ${out}` : out;
-}
-
-/**
- * What the console says, from now on, also in a log file (`file`: put aside at its start where it has grown past
- * LOG_MAX, at most that written by this process, each line with its time) and to `also` (a phone's app, whose worklet
- * has no console anyone sees); and on, as consoleLine writes it. Returns the log file, or null where it could not be
- * opened (the console is then teed to `also` alone).
- */
-export function keepConsole(o: { file?: string; also?: (line: string, level: ConsoleLevel) => void; max?: number }): string | null {
-  const max = o.max ?? LOG_MAX;
-  let out: WriteStream | null = null;
-  if (o.file) {
-    try {
-      mkdirSync(dirname(o.file), { recursive: true });
-      // eslint-disable-next-line kuraa/read-not-absent -- a log not turned over this once
-      if (existsSync(o.file) && statSync(o.file).size > max) renameSync(o.file, o.file.replace(/(\.log)?$/, '.old.log'));
-      out = createWriteStream(o.file, { flags: 'a' });
-      out.on('error', () => undefined);
-      // eslint-disable-next-line kuraa/read-not-absent -- the log file only
-    } catch {
-      out = null;
-    }
-  }
-  if (!out && !o.also) return null;
-  let written = 0;
-  for (const level of LEVELS) {
-    const was = console[level].bind(console);
-    console[level] = (...args: unknown[]) => {
-      // As one text, made safe (consoleLine), whatever it was given.
-      const line = consoleLine(format(...args));
-      was(line);
-      if (out && written <= max) {
-        const kept = `${new Date().toISOString()} ${line}\n`;
-        written += kept.length;
-        out.write(kept);
-      }
-      try {
-        o.also?.(line, level);
-      } catch {
-        // The app's channel closed: the app is ending.
-      }
-    };
-  }
-  return out ? o.file! : null;
-}
+// Kept by the start every device's host passes through (deviceStart.ts, 1000 S1).
+export { consoleLine, keepConsole, LOG_MAX, type ConsoleLevel } from './deviceStart.js';
 
 // ---- Each person's hub ----
 
@@ -234,6 +172,11 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
 // ---- The device's hubs together ----
 
 export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'memory' | 'device'> {
+  /**
+   * The device's host as it started (deviceStart): its memory the hubs', errors nothing caught saving every hub's edits,
+   * the network changing told each hub.
+   */
+  begun: DeviceStart;
   /** A line to the app, by the entry's transport: the platform's calls to it. */
   tell(call: AppCall): void;
   /** What the app offers its host of the platform (its report, KURAA_PLATFORM); none where no app is there to ask. */
@@ -247,17 +190,12 @@ export interface DeviceEntryOptions extends Omit<DeviceHubOptions, 'start' | 'me
 /** A device's app's hubs (DeviceHub), with what they share and how the app tells them of it. */
 export interface DeviceEntry extends DeviceShared {
   device: DeviceHub;
-  /**
-   * Errors nothing caught, from now on (lastresort.ts): said, every hub's edits saved that can be, and the app goes on;
-   * errors coming too fast `stop` it, saving first.
-   */
-  bearErrors(o: { log(m: string): void; stop(): void }): () => void;
 }
 
 /** The device's hubs, each person's started by `startDeviceHub` with what the app says of it. */
 export function deviceEntry(o: DeviceEntryOptions): DeviceEntry {
-  const { tell, platform: report, hubFor, started, ...rest } = o;
-  const shared: DeviceShared = { budget: new DeviceBudget(), memory: new DeviceMemory(), platform: appPlatform(report, tell), state: new Device() };
+  const { begun, tell, platform: report, hubFor, started, ...rest } = o;
+  const shared: DeviceShared = { budget: new DeviceBudget(), memory: begun.memory, platform: appPlatform(report, tell), state: new Device() };
   const device = new DeviceHub({
     ...rest,
     memory: shared.memory,
@@ -268,9 +206,11 @@ export function deviceEntry(o: DeviceEntryOptions): DeviceEntry {
       return h;
     },
   });
-  return {
-    ...shared,
-    device,
-    bearErrors: ({ log, stop }) => lastResort({ log, save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop }),
-  };
+  // An error nothing caught: every hub's edits saved that can be (deviceStart's errors).
+  begun.saves(async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))));
+  // The network changed under the device (0985): each hub's workspaces' devices looked up in a moment.
+  begun.onNetwork(() => {
+    for (const h of device.all()) h.hub.networkChanged();
+  });
+  return { ...shared, device };
 }

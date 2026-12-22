@@ -25,7 +25,10 @@ option typed wrong is answered with the nearest one, or the command whose option
 The host says each step as it starts (each workspace as it opens), then prints its URL, the access token, a link that
 opens the client with the token filled in, and for `--dir` a `git clone` command, and says *ready*; while it runs, it
 says each device of a workspace as it connects and goes. `--dir` with `--init` makes the folder if it is not there. Run as a service (`kuraa install --service`), it
-leaves the token out, as its output is a log file.
+leaves the token out, as its output is a log file. What it says is also kept in a log beside its settings
+(`logs/host.log`, put aside as `host.old.log` once it passes 5 MB), which a report sends with it; and one host at a time
+serves from that folder: a second is refused, saying which process holds it (give it a folder of its own with
+`--settings`), as the desktop app holds its own ([1000](../decisions/1000-what-the-review-of-21-december-found.md) S1).
 
 **Whoever has the access code of a host listening only on this computer is its owner**, as the
 person using the desktop app is ([decision 0047](../decisions/0047-browser-equals-desktop.md)):

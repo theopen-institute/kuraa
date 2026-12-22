@@ -123,7 +123,9 @@ export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { personTag } from './person-word.js';
-export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
+export { deviceEntry, hubAddress, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
+/** The start every device's host passes through (1000 S1): its log, errors borne, memory and network heard, its data folder held. */
+export { deviceStart, keepConsole, type DeviceStart, type DeviceStartOptions } from './deviceStart.js';
 export { forServerDevice, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, lockHolder, processAlive } from './processLock.js';
 export { endChildGroups, runProgram, runProgramSync } from './programs.js';

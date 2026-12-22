@@ -199,7 +199,8 @@ function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | n
     case 'join': return op.group === WORKSPACE && op.role === 'admin' ? policy.mayAssignAdmins(me) : !!by && policy.isAdmin(me, op.group);
     case 'revoke': return op.who === me || (op.group === WORKSPACE && policy.role(op.who) === 'admin' ? policy.mayAssignAdmins(me) : policy.isAdmin(me, op.group));
     case 'unlink': return policy.isAdmin(me, op.group);
-    case 'space': return admin || policy.spaces.get(op.id)?.by === me;
+    // Its maker's to make, and its maker's or the owner's to change (0110): an admin's would be refused again.
+    case 'space': return policy.spaces.has(op.id) ? policy.mayChangeSpace(me, op.id) : by === me;
     case 'drop': case 'rule': case 'perm': return admin;
     default: return false;
   }

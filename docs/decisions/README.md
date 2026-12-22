@@ -48,12 +48,12 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 172 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 173 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 67 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
-- [Open](#open): 48 records proposed, decided or in progress
+- [Open](#open): 49 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -785,7 +785,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0753](0753-recovery-made-simple.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0801](0801-the-identity-played-on-several-devices.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0918](0918-an-operation-names-its-person.md), [0942](0942-a-handover-is-final.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0743](0743-the-keys-in-a-signer-of-their-own.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0805](0805-a-passkey-added-by-mail-waits.md), [0870](0870-a-server-you-sign-in-to-is-trusted-as-your-device.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0969](0969-the-servers-limits-against-strangers.md) |
-| [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0883](0883-a-device-in-already-let-in-by-a-link.md) |
+| [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0883](0883-a-device-in-already-let-in-by-a-link.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) |
 | [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | done; changed by [0740](0740-lost-identity-tidied.md), [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md), [0750](0750-your-settings-started-late-in-place.md), [0753](0753-recovery-made-simple.md), [0819](0819-a-start-held-whole-by-its-genesis.md), [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md), [0915](0915-the-genesis-carries-its-state.md) |
 | [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) | A device stated once and bound by number; server devices, one store each | done; changed by [0918](0918-an-operation-names-its-person.md) |
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
@@ -856,12 +856,12 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0929](0929-the-policy-read-checked.md) | The policy's reading checked | done; changed by [0931](0931-three-holes-in-the-policys-reading-mended.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md) |
 | [0931](0931-three-holes-in-the-policys-reading-mended.md) | Three holes in the policy's reading mended | done |
 | [0932](0932-a-space-made-only-with-a-nonce.md) | A space made only with a nonce | done |
-| [0937](0937-a-testers-seventh-round.md) | A tester's seventh round: a server's name, and changes that had no effect | done; changed by [0953](0953-a-testers-reports-of-20-december.md) |
+| [0937](0937-a-testers-seventh-round.md) | A tester's seventh round: a server's name, and changes that had no effect | done; changed by [0953](0953-a-testers-reports-of-20-december.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) |
 | [0938](0938-private-files-sealed-in-an-unsealed-workspace.md) | Private files sealed in an unsealed workspace: sealing a space's, not the workspace's | in progress; changed by [0960](0960-links-to-private-files.md) |
 | [0939](0939-a-keys-first-claim-stands.md) | A key's first claim stands | done |
 | [0940](0940-a-checkpoint-is-its-signing-keys.md) | A checkpoint is its signing key's | done |
 | [0941](0941-junk-kept-out-of-the-heads-and-the-members-share.md) | Junk kept out of the heads and of the members' share | done |
-| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [0979](0979-a-handover-the-identitys-own-act.md) |
+| [0942](0942-a-handover-is-final.md) | A handover is final | done; changed by [0945](0945-a-handover-placed-with-its-keys-revocation.md), [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) |
 | [0945](0945-a-handover-placed-with-its-keys-revocation.md) | A handover placed with its key's revocation, and a lost one said | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
 | [0948](0948-sign-in-by-situation.md) | Signing in by the situation you're in, and no word passkey | done |
 | [0949](0949-a-recovery-key-not-saved-waits-for-you.md) | A recovery key not saved waits for you, in the window | done |
@@ -871,11 +871,12 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0963](0963-a-server-removed-stops-keeping-your-settings.md) | A server removed stops keeping your settings | done |
 | [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
 | [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done |
-| [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md) |
-| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md) |
+| [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) |
+| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
 | [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 | [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md) | Unsent work put back by a device signed in again | done |
+| [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed |
 
 ## Hosts, hubs and servers
 
@@ -1244,3 +1245,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | in progress; changed by [1001](1001-a-server-takes-components.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
 | [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | in progress |
+| [1012](1012-the-policy-reviewed-settled-work-judged-once.md) | The policy reviewed: mends, and settled work judged once | proposed |

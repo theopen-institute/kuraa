@@ -7,7 +7,7 @@ import { claimOf, policyEntry, type MemberRecord } from './records.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
-import { keyNow, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
+import { keyUntilRecovered, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { together, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
@@ -422,9 +422,10 @@ export function statementsOn(list: readonly MemberRecord[], ids: Map<string, Ide
  * and nothing before it; where its revocation by a device of its own person reaches back (0708), what the revoker had
  * not seen counts for nothing wherever it fell. A revocation from before 0903, which said no `policyHeads`, falls last
  * in the order (policyOrder.ts) and so cuts nothing. `final`: the handovers the order's chain made final (0942;
- * recordOrder's `final`), which count whatever is said since of the keys that signed them.
+ * recordOrder's `final`), which count whatever is said since of the keys that signed them. `followed`: how many handovers
+ * this device knows to have counted, having followed the last of them (1012): theirs may be by a key recovered from since.
  */
-export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = []): Policy {
+export function policyInOrder(order: readonly MemberRecord[], workspace: string, pin: string | null, final: readonly string[] = [], followed = 0): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   const list = order.filter((r) => r.workspace === workspace);
@@ -474,9 +475,16 @@ export function policyInOrder(order: readonly MemberRecord[], workspace: string,
     workspace,
     pin,
     ...(final.length ? { final: new Set(final) } : {}),
-    identityKeyNow: (person, key) => {
+    identityKey: (person, key, n) => {
       const state = ids.get(person);
-      return !!state && keyNow(state, key);
+      return !!state && keyUntilRecovered(state, key, n <= followed);
+    },
+    ended: (key, e) => {
+      const c = w.personOf.has(key) ? undefined : w.cut.get(key);
+      const here = place.get(e.id);
+      if (!c || here === undefined) return false;
+      const end = ends.get(`${c.person}\0${key}`);
+      return (end !== undefined && end < here) || (off.get(`${c.person}\0${key}`) ?? []).filter((m) => m < here).length % 2 === 1;
     },
     personOf: (key, e) => {
       if (e?.person === undefined) return personOfKey(w, key);

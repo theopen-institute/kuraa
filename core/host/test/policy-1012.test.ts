@@ -1,0 +1,234 @@
+// What the review of the policy for 0.36.3 found, mended (1012), read as every device reads its records: a handover stands
+// after its giver moves their identity, and, on a device that followed it, after they recover it; a former owner's
+// longer chain with the same handover in it loses to the one the new owner went on from; a link granted by a key its
+// person revoked lets no one in, whoever admits by it; and a genesis pinned and not held is not the same as no policy.
+import { describe, expect, it } from 'vitest';
+import crypto from 'hypercore-crypto';
+import { checkpointMessage, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { WORKSPACE } from '../src/peers/policy.js';
+import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
+import { joinOp } from './policyOf.js';
+
+/**
+ * A handover by its giver's identity's own act (0979): to `who` (or, with `link`, whoever joins by it), the `n`th of the
+ * workspace's, signed by `by`'s identity key for the operation `d`'s signing key makes.
+ */
+const handedBy = (genesis: string, by: Person, who: Person, d: Device, n = 1, link?: string): PolicyOp => ({
+  t: 'owner', who: who.id, n, ...(link ? { link } : {}), personKey: hex(by.key),
+  given: sign(handoverMessage(WS, genesis, { who: who.id, ...(link ? { link } : {}) }, n, hex(d.signing)), by.key, 'identity'),
+});
+
+type Key = ReturnType<typeof crypto.keyPair>;
+interface Person { id: string; key: Key; events: KeyEvent[]; recovery: Key }
+/** A device: its own key and the key it signs operations with. */
+interface Device { device: Key; signing: Key }
+
+const WS = 'ab'.repeat(16);
+const hex = (k: Key) => k.publicKey.toString('hex');
+let clock = 1000;
+const at = () => ++clock;
+
+function person(): Person {
+  const key = crypto.keyPair();
+  const recovery = crypto.keyPair();
+  const icp = incept(key, recovery);
+  return { id: identityId(icp), key, events: [icp], recovery };
+}
+const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
+const events = (p: Person, d: Device) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: at() }, d.device));
+/** A person's statement for a device's signing key (0702). */
+function statement(d: Device, p: Person) {
+  const m = vouchMessage(hex(d.signing), p.id, 'X', false, 'cd'.repeat(32));
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, d.signing, 'device'), box: 'cd'.repeat(32), at: at() }, d.device);
+}
+const signs = (d: Device) => signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device);
+const who = (p: Person, d: Device) => [...events(p, d), statement(d, p), signs(d)];
+const record = (e: PolicyEntry, d: Device) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, at: at() }, d.device);
+const member = (p: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: p.id, role: 'member' });
+
+/** A workspace of Ada's as its records, read as every device reads them (recordOrder, its own judge of the chain). */
+function workspace() {
+  const ada = person();
+  const laptop = device();
+  const records: MemberRecord[] = [...who(ada, laptop)];
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+  records.push(record(genesis, laptop));
+  let tip = genesis.id;
+  /** `parents`: made beside the others, after these alone; else after the last. */
+  const op = (o: PolicyOp, d: Device, parents?: string[]) => {
+    const e = makeOp(WS, o, parents ?? [tip], d.signing);
+    if (!parents) tip = e.id;
+    records.push(record(e, d));
+    return e;
+  };
+  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0942).
+  let followed: string | null = null;
+  const read = () => {
+    const r = recordOrder(records, WS, genesis.id, undefined, followed);
+    followed = r.final.at(-1) ?? followed;
+    return r;
+  };
+  const policy = () => policyRead(read(), WS, genesis.id);
+  /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0940, naming no signing key. */
+  const settle = (d: Device, before = false) => {
+    const said = nextCheckpoint(read());
+    if (!said) return null;
+    const c = checkpoint(said, d, before);
+    records.push(c);
+    return c;
+  };
+  return { ada, laptop, records, genesis, op, read, policy, settle, tip: () => tip };
+}
+
+/** A checkpoint by `d`, named and signed by the key it signs with (0940); `before`: naming none, as before. */
+function checkpoint(said: { previous: string | null; placed: string[] }, d: Device, before = false, signing = d.signing): MemberRecord {
+  const id = checkpointId(said.previous, said.placed);
+  const signed = before ? {} : { signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device') };
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), ...signed, at: at() }, d.device);
+}
+
+/** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
+const revocation = (w: ReturnType<typeof workspace>, key: Key, by: Device, heads: string[]) =>
+  signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: w.ada.id, personKey: hex(w.ada.key), proof: sign(revokeKeyMessage(hex(key)), w.ada.key, 'identity'), policyHeads: heads, at: at() }, by.device);
+
+
+const local = (k: Key) => ({ publicKey: hex(k), sign: async (t: Uint8Array) => crypto.sign(Buffer.from(t), k.secretKey) });
+/** `w`'s records as a device reads them that followed `followed` (null: none, one new to the workspace). */
+const as = (w: ReturnType<typeof workspace>, followed: string | null) => {
+  const read = recordOrder(w.records, WS, w.genesis.id, undefined, followed);
+  return { read, policy: policyRead(read, WS, w.genesis.id) };
+};
+
+/** Ada's workspace handed to Bo by her identity's own act (0979), placed by her laptop, Bo's device settling after it. */
+function handed(settled = true) {
+  const w = workspace();
+  const bo = person();
+  const bos = device();
+  w.records.push(...who(bo, bos));
+  const grant = w.op(member(bo), w.laptop);
+  const first = w.settle(w.laptop)!;
+  const handover = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+  if (settled) {
+    w.settle(w.laptop);
+    w.op(member(person()), bos);
+    w.settle(bos);
+  }
+  expect(w.policy().owner).toBe(bo.id);
+  const event = (e: KeyEvent) => w.records.push(signRecord({ kind: 'key-event', workspace: WS, subject: w.ada.id, event: e, at: at() }, w.laptop.device));
+  const move_ = async () => event(await move(w.ada.events, local(w.ada.key), local(crypto.keyPair()), [hex(w.laptop.signing)]));
+  const recover = (keep: string[]) => event(rotate(w.ada.events, w.ada.recovery, crypto.keyPair(), keep));
+  return { w, bo, bos, grant, first, handover, move: move_, recover };
+}
+
+describe('a handover, and what its giver’s identity does after (1012)', () => {
+  it('stands after they move it to another device, settled or not, on every device', async () => {
+    const h = handed();
+    await h.move();
+    for (const followed of [h.handover.id, null]) {
+      const { read, policy } = as(h.w, followed);
+      expect(policy.owner).toBe(h.bo.id);
+      expect(read.final).toEqual([h.handover.id]);
+      expect(read.chain.length).toBe(3);
+    }
+    const tail = handed(false);
+    await tail.move();
+    expect(as(tail.w, null).policy.owner).toBe(tail.bo.id);
+  });
+
+  it.each(['keeping the laptop', 'leaving the laptop behind'])('stands after they recover it, %s, where it was followed, and the new owner settles on', (how) => {
+    const h = handed();
+    h.recover(how === 'keeping the laptop' ? [hex(h.w.laptop.signing)] : []);
+    const { read, policy } = as(h.w, h.handover.id);
+    expect(policy.owner).toBe(h.bo.id);
+    expect(read.lacksHandover).toBe(false);
+    expect(read.chain.length).toBe(3);
+    const cy = person();
+    h.w.op(member(cy), h.bos);
+    h.w.settle(h.bos);
+    expect(as(h.w, h.handover.id).read.chain.length).toBe(4);
+    expect(as(h.w, h.handover.id).policy.role(cy.id)).toBe('member');
+  });
+
+  it('one not settled yet is undone by a recovery, as whoever took the identity could have made it', () => {
+    const h = handed(false);
+    h.recover([hex(h.w.laptop.signing)]);
+    expect(as(h.w, null).policy.owner).toBe(h.w.ada.id);
+  });
+});
+
+describe('a former owner’s longer chain with the same handover in it (1012)', () => {
+  it('loses to the one the new owner went on from, however the records came', () => {
+    const h = handed();
+    const cy = person();
+    h.w.records.push(...who(cy, device()));
+    h.w.op({ t: 'revoke', group: WORKSPACE, who: h.w.ada.id }, h.bos);
+    h.w.settle(h.bos);
+    const cyIn = h.w.op({ t: 'grant', group: WORKSPACE, who: cy.id, role: 'admin' }, h.w.laptop, [h.grant.id]);
+    const more = [1, 2, 3, 4].map((i) => h.w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, h.w.laptop, [cyIn.id]));
+    let previous = h.first.subject;
+    for (const e of [cyIn, ...more, h.handover]) {
+      const c = checkpoint({ previous, placed: [`p:${e.id}`] }, h.w.laptop);
+      h.w.records.push(c);
+      previous = c.subject;
+    }
+    for (const followed of [h.handover.id, null]) {
+      for (const list of [h.w.records, [...h.w.records].reverse()]) {
+        const p = policyRead(recordOrder(list, WS, h.w.genesis.id, undefined, followed), WS, h.w.genesis.id);
+        expect(p.owner).toBe(h.bo.id);
+        expect(p.role(cy.id)).toBeNull();
+        expect(p.role(h.w.ada.id)).toBeNull();
+      }
+    }
+  });
+});
+
+describe('a link granted by a key its person revoked (1012)', () => {
+  it('lets no one in, though a server admits by it; one who joined before the revocation stays', () => {
+    const w = workspace();
+    const [phone, server, mals, bos] = [device(), device(), device(), device()];
+    const [mal, bo] = [person(), person()];
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, mals), ...who(bo, bos));
+    const joins = (link: string, d: Device, role: 'member' | 'admin' | 'server', by: Device) => {
+      w.op({ t: 'admit', link, key: hex(d.signing) }, by);
+      return w.op(joinOp(WS, w.genesis.id, { signer: hex(d.signing), granter: w.laptop.signing, link, role, once: true, issuer: hex(w.laptop.signing) }), d);
+    };
+    joins('aa'.repeat(8), server, 'server', w.laptop);
+    joins('ab'.repeat(8), bos, 'member', server);
+    w.records.push(revocation(w, w.laptop.signing, phone, [w.tip()]));
+    w.settle(phone);
+    for (const [link, role] of [['bb', 'member'], ['cc', 'admin']] as const) {
+      const j = joins(link.repeat(8), mals, role, server);
+      expect(w.policy().clashes.find((c) => c.lost === j.id)?.refused).toBe('droppedKey');
+      expect(w.policy().role(mal.id)).toBeNull();
+    }
+    expect(w.policy().isServer(hex(server.signing))).toBe(true);
+    expect(w.policy().role(bo.id)).toBe('member');
+  });
+
+  it('one who joined as it was revoked, unseen by whoever revoked it, is refused and said, to be made again, as by a key dropped', () => {
+    const w = workspace();
+    const [phone, bos] = [device(), device()];
+    const bo = person();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    const seen = w.tip();
+    w.op({ t: 'admit', link: 'ab'.repeat(8), key: hex(bos.signing) }, phone);
+    const j = w.op(joinOp(WS, w.genesis.id, { signer: hex(bos.signing), granter: w.laptop.signing, link: 'ab'.repeat(8), role: 'member', once: true, issuer: hex(w.laptop.signing) }), bos);
+    expect(w.policy().role(bo.id)).toBe('member');
+    w.records.push(revocation(w, w.laptop.signing, phone, [seen]));
+    expect(w.policy().clashes.find((c) => c.lost === j.id)?.refused).toBe('droppedKey');
+  });
+});
+
+describe('a genesis pinned and not held (1012)', () => {
+  it('is said, unlike a workspace with no policy', () => {
+    const w = workspace();
+    expect(w.policy().awaits).toBeNull();
+    const without = w.records.filter((r) => r.subject !== w.genesis.id);
+    const p = policyRead(recordOrder(without, WS, w.genesis.id), WS, w.genesis.id);
+    expect([p.founded, p.awaits]).toEqual([false, w.genesis.id]);
+    expect(policyRead(recordOrder([], WS, null), WS, null).awaits).toBeNull();
+  });
+});

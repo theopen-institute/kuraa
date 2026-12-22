@@ -44,6 +44,9 @@ export const GRACE_MS = 3600_000;
  */
 export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
 
+/** Why no device lets anyone in while the policy it is pinned to is not here (1012: Policy.awaits). */
+const POLICY_AWAITED = 'it is still waiting for the workspace’s policy: try again in a moment';
+
 /**
  * What a server says to one joining by a link for anyone (0112): it lets people in only by a link for one person. Not a
  * refusal of the link either: a device of a person in the workspace may let it in by it, so the joining device waits.
@@ -188,6 +191,7 @@ export class Inviting {
    */
   async refuseGrant(l: InviteLink): Promise<string | null> {
     const policy = await this.ctx.policy();
+    if (policy.awaits) return POLICY_AWAITED;
     if (!policy.founded) return null;
     const g = l.grant;
     if (!g || !g.linkKey) return 'the link was made by an older kuraa: ask for a new one';
@@ -197,8 +201,8 @@ export class Inviting {
     if (!signed(boundGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key, g.linkKey, g.role === 'server' ? 'all' : ''))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinks(l.id, g.group)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
-    // Made on a computer removed since (0702, H7, M12): its links close with it.
-    if (policy.out.keys.has(g.granter) || policy.out.keys.has(l.issuer.key)) return 'the computer the link was made on was removed';
+    // Made on a computer removed since (0702, H7, M12): its links close with it (its maker's device out: checkLink).
+    if (policy.out.keys.has(g.granter)) return 'the computer the link was made on was removed';
     const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
     if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
     // A link for a server (0099): the owner's, for one.
@@ -215,6 +219,7 @@ export class Inviting {
   async refuseLetIn(l: InviteLink, signer: string): Promise<string | null> {
     const records = await this.ctx.records();
     const policy = await this.ctx.policy(records);
+    if (policy.awaits) return POLICY_AWAITED;
     if (!policy.founded) return null;
     const g = l.grant;
     if (!g) return null;

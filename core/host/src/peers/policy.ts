@@ -227,6 +227,8 @@ export interface PolicyParts {
   groups: Map<string, Map<string, Role>>;
   /** The genesis that counts (the pin), if any. */
   geneses: string[];
+  /** The genesis pinned and not held here (1012): a policy there is, but not to be read yet, unlike no policy at all. */
+  awaits?: string | null;
   /** The operations that counted and changed something, in the order they were applied. */
   applied: string[];
   /** The operations no other names as a parent: what a new one names. */
@@ -292,6 +294,8 @@ export interface PolicyParts {
 export class Policy {
   readonly groups: Map<string, Map<string, Role>>;
   readonly geneses: string[];
+  /** The genesis this device is pinned to and does not hold (its records damaged, or not come yet: 1012); null otherwise. */
+  readonly awaits: string | null;
   readonly applied: string[];
   readonly heads: string[];
   readonly usedLinks: Set<string>;
@@ -345,6 +349,7 @@ export class Policy {
   constructor(p: PolicyParts) {
     this.groups = p.groups;
     this.geneses = p.geneses;
+    this.awaits = p.awaits ?? null;
     this.applied = p.applied;
     this.heads = p.heads;
     this.usedLinks = p.usedLinks ?? new Set();
@@ -599,7 +604,7 @@ export class Policy {
     return rule.by.some((w) => this.holds(w, id));
   }
 
-  /** Whether there is a policy at all (a genesis that counts). */
+  /** Whether there is a policy at all (a genesis that counts). Where not, `awaits` says whether one is to come. */
   get founded(): boolean {
     return this.geneses.length > 0;
   }

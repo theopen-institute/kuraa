@@ -268,7 +268,22 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   };
   // Only the chains that make final the handover this device followed (0942); none held: no chain, until one comes.
   const following = handover === null ? ends : ends.filter((e) => finalOf(e.step).includes(handover));
-  following.sort((a, b) => compare(a.step, b.step));
+  /**
+   * Two branches may make the same handover final, from before which its giver can always write another, longer, placing
+   * what they like first (1012). Whoever it was given to knows which they took up: a branch ending at a handover with
+   * nothing settled after it loses to one where they wrote on after it. Those left, in any order: a function of the set.
+   */
+  const takenUp = new Set<string>();
+  const sinceHandover = new Map(following.map((e) => {
+    const steps = stepsOf(e.step);
+    let last = steps.length - 1;
+    while (last >= 0 && !steps[last]!.final.length) last--;
+    steps.slice(0, -1).forEach((st) => st.final.forEach((h) => takenUp.add(h)));
+    return [e, last >= 0 && last === steps.length - 1 ? steps[last]!.final.at(-1)! : null] as const;
+  }));
+  const left = following.filter((e) => !takenUp.has(sinceHandover.get(e) ?? ''));
+  const carriedOn = left.length ? left : [...following];
+  carriedOn.sort((a, b) => compare(a.step, b.step));
   /**
    * A handover is final, whoever reads (P-2 of the audit of 20 December, 0974): of two branches, the part of each after
    * what they share, one written by someone who gave the workspace away on the other (a checkpoint of it said by a key
@@ -318,7 +333,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const left = ends.filter((e) => !lose.has(e));
     return left.length ? left : ends;
   };
-  const best = givenAway(following)[0] ?? { step: root, waitingFor: handover === null ? null : `p:${handover}` };
+  const best = givenAway(carriedOn)[0] ?? { step: root, waitingFor: handover === null ? null : `p:${handover}` };
   return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, placed: placedOf(best.step), claims: claimsOf(best.step), final: finalOf(best.step), waitingFor: best.waitingFor };
 }
 

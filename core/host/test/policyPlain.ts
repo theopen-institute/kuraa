@@ -51,6 +51,11 @@ export function policyPlain(order: readonly MemberRecord[], workspace: string, p
       if (e?.person === undefined) return personOfKey(w, key);
       return (statements.get(`${e.person}\0${key}`) ?? 0) >= e.n! && personOfKey(w, key) === e.person ? e.person : null;
     },
+    ended: (key, e) => {
+      const c = w.personOf.has(key) ? undefined : w.cut.get(key);
+      const then = before.get(e.id);
+      return !!c && !!then && (then.revoked.has(`${c.person}\0${key}`) || (!then.who.personOf.has(key) && then.who.cut.has(key)));
+    },
     cutKey: (key, e) => {
       const c = w.personOf.has(key) ? undefined : w.cut.get(key);
       if (!c) return undefined;

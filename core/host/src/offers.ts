@@ -3,7 +3,7 @@
 // what this one cannot, in words.
 import type { DocumentType } from '@kuraa-writer/kernel';
 
-export { offersHere } from './peers/offersHere.js';
+export { offersHere } from './peers/index.js';
 
 /**
  * Whether a document's text holds this code as a chunk of `language` (0368): the whole chunk, or for a line or

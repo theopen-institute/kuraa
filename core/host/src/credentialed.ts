@@ -14,7 +14,7 @@ import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';
 import { plainKeeper, type CredentialKeeper, type KeptCredential } from './credentials.js';
 import type { HostPorts, PortOptions } from './host-ports.js';
-import type { PersonKeys } from './peers/person.js';
+import type { PersonKeys } from './peers/index.js';
 import type { HostFeatures } from './features.js';
 import { checkedFetch } from './network.js';
 import { featureFolder } from './credential-changes.js';

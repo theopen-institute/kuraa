@@ -3,9 +3,8 @@
 // by default those that count now and were vouched for by one of the identity's keys this device knew as the person's,
 // or that the log had when the recovery key was made (0761). The same choice for the preview the page shows, the recovery itself, and signing in
 // again with a recovery key, where no page asks.
-import type { KeyEvent } from './peers/kel.js';
+import type { KeyEvent, Person } from './peers/index.js';
 import type { PersonScope } from './person-scope.js';
-import type { Person } from './peers/person.js';
 
 /** A recovery's choice of keys: whose the recovery key is, the keys offered, and those kept unless told otherwise. */
 export interface RecoveryChoice {

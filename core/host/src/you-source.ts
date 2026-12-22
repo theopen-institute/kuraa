@@ -1,7 +1,7 @@
 // Your settings' store as one of its devices hands it on (0205, 0384), and as a server device is given it: a leaf
 // (0792 R4), so the routes that check what a device sends (http.ts's) need not import the store's keeper
 // (youStore.ts), which starts hosts.
-import { isHexKey } from './peers/shapes.js';
+import { isHexKey } from './peers/index.js';
 
 /**
  * The store as one of its devices knows it, for another computer of yours to copy (copyFromDevice): given with the

@@ -42,7 +42,14 @@ const PEERS_BOUNDARY = [
     message: 'The sync core takes of the host what it is given (SyncHost, RoomsHost) and its own leaf (src/base), not another of the host’s modules (0792 R2): ask it of SyncHost, or move what it needs into peers.',
   },
   { regex: `^\\.\\./(${PEERS_TYPES_OF.join('|')})\\.js$`, allowTypeImports: true, message: 'Of this module of the host the sync core takes the types alone (0601 §5, 0792 R2): what it does is asked of SyncHost.' },
+  { regex: '^\\./index\\.js$', message: 'peers/index.ts is the way in for the rest of the host (1000 S2): the peer layer’s modules import each other by name, or the whole would go round.' },
 ];
+// The way into the peer layer (1000 S2): the rest of the host takes of it what peers/index.ts gives. But those the layer
+// is itself built on, by value, which the way in would bring back round: the sync core's leaf (src/base, of shapes.ts
+// alone: its own rule), and these. libgit2's thread (libgitWorker.ts) loads the second alone, without the peers.
+const PEERS_PAST_THE_FACE = ['core/host/src/repositoryAt.ts', 'core/host/src/repositoryLibgit.ts', 'core/host/src/recovery.ts'];
+const FACE_MESSAGE = 'The peer layer is taken through its way in, peers/index.js (1000 S2): name there what is needed of it (a module loaded late by a function of its own, as loadPeers), or ask it of Peers.';
+const PEERS_BY_THE_FACE = { regex: '^\\.{1,2}/(\\.\\./)*peers/(?!index\\.js$)', message: FACE_MESSAGE };
 // A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
@@ -560,6 +567,12 @@ export default tseslint.config(
     },
   },
   {
+    // The peer layer's way in (1000 S2). The notes host's, and what the sync core merges by, with their own rules below.
+    files: ['core/host/src/**'],
+    ignores: ['core/host/src/peers/**', 'core/host/src/base/**', ...PEERS_PAST_THE_FACE],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { patterns: [PEERS_BY_THE_FACE] }] },
+  },
+  {
     // What the sync core merges by (0601 §2), taken from the kernel by part, as the peer layer takes it, and the
     // workspace's own files' names from the feature kit, where they are made, not the host kit, which brings its
     // credentials and the kernel's entry (0601 §5 step 4).
@@ -567,7 +580,7 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: [
       KERNEL_BY_PART,
       { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'Merging takes the workspace’s names from the feature kit, where they are made (0601 §5 step 4): the host kit brings its credentials and the kernel’s entry.' },
-    ] }] },
+    ], patterns: [PEERS_BY_THE_FACE] }] },
   },
   {
     // The notes app's host (0601): the sync core and its own few parts, none of Kuraa's host but what it shares.
@@ -584,7 +597,7 @@ export default tseslint.config(
       { name: '@kuraa-writer/run-kit', allowTypeImports: true, message: 'The notes host runs nothing (0601).' },
       { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The notes host loads no components (0601): their kit’s types alone.' },
       KERNEL_BY_PART,
-    ] }] },
+    ], patterns: [PEERS_BY_THE_FACE] }] },
   },
   {
     files: ['core/host/src/peers/rooms.ts'],
@@ -665,6 +678,15 @@ export default tseslint.config(
     files: ['{core,contracts,components}/*/src/**', 'dev/tools/*/src/**', 'dev/tests/fixtures/*/src/**', 'apps/*/src/**'],
     ignores: ['contracts/feature-kit/src/extensions.ts'],
     rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX] },
+  },
+  {
+    // The peer layer's way in (1000 S2) for what is imported as it is asked for, too, and for a type named in place. With
+    // the rules above for everything.
+    files: ['core/host/src/**'],
+    ignores: ['core/host/src/peers/**', ...PEERS_PAST_THE_FACE],
+    rules: { 'no-restricted-syntax': ['error', ...POINTS_SYNTAX,
+      { selector: ':matches(ImportExpression, TSImportType) Literal[value=/^[.].*[^a-zA-Z]peers[^a-zA-Z](?!index[.]js$)/]', message: FACE_MESSAGE },
+    ] },
   },
   {
     // The peer layer, the sync core (0601 §4): of a library whose entry holds the whole of it in one object, only what

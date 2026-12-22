@@ -634,7 +634,7 @@ describe('a stream between devices', () => {
     const [x, y] = duplexPair();
     const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
     // Let in (node.ts, at its hello): a stream is opened for no other (0136).
-    a.accepted = true;
+    a.letIn();
     let served: Duplex | null = null;
     a.onGit((_service, _protocol, stream) => (served = stream));
     // The other end, by hand: it asks for a stream, then sends 4 MiB without waiting for what it is told was taken.

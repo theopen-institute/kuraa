@@ -14,7 +14,7 @@ function linked(letIn = true): [PeerLink, PeerLink] {
   const [x, y] = duplexPair();
   const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
   const ends: [PeerLink, PeerLink] = [new PeerLink(conn(x, 1), () => undefined), new PeerLink(conn(y, 2), () => undefined)];
-  if (letIn) for (const l of ends) l.accepted = true;
+  if (letIn) for (const l of ends) l.letIn();
   return ends;
 }
 
@@ -131,7 +131,7 @@ describe('git streams between devices', () => {
   // ("the stream ended before its frame"): every fetch at a link's start, where the other end was the slower.
   it('wait until the other end has let this one in, and are served then (0901)', async () => {
     const [a, b] = linked(false);
-    a.accepted = true;
+    a.letIn();
     const served: string[] = [];
     b.onGit((service, _protocol, stream) => {
       served.push(service);
@@ -145,7 +145,7 @@ describe('git streams between devices', () => {
     expect(a.letInThere).toBe(false);
     expect(served).toEqual([]);
     // Let in there: opened, asked, and answered.
-    b.accepted = true;
+    b.letIn();
     await new Promise((r) => asking.once('end', r));
     expect(a.letInThere).toBe(true);
     expect(served).toEqual(['kuraa-pack']);
@@ -156,7 +156,7 @@ describe('git streams between devices', () => {
 
   it('waiting, end as their link closes, never opened (0901)', async () => {
     const [a, b] = linked(false);
-    a.accepted = true;
+    a.letIn();
     const asking = a.openGit('kuraa-pack', '1');
     asking.write(Buffer.from('ask'));
     const closed = new Promise((r) => asking.once('close', r));
@@ -210,7 +210,7 @@ describe('git streams between devices', () => {
       expect(streams.map((s) => s.state.acked)).toEqual([0, 0, 0]);
       expect(served).toBe(0);
       // Let in, a stream is opened and its request served.
-      a.accepted = true;
+      a.letIn();
       const later = open(4);
       later.request.send(protocol === 'kuraa/git/1' ? { service: 'git-upload-pack', protocol: '' } : { to: 'a'.repeat(64), from: 'b'.repeat(64) });
       for (let i = 0; i < 200 && !served; i++) await new Promise((r) => setTimeout(r, 10));
@@ -227,7 +227,7 @@ describe('git streams between devices', () => {
     for (const protocol of ['kuraa/git/1', 'kuraa/tunnel/1']) {
       const [x, y] = duplexPair();
       const a = new PeerLink(Object.assign(x, { remotePublicKey: Buffer.alloc(32, 1), publicKey: Buffer.alloc(32, 2) }) as unknown as SwarmConnection, () => undefined);
-      a.accepted = true;
+      a.letIn();
       const served: import('node:stream').Duplex[] = [];
       a.onGit((_service, _protocol, stream) => served.push(stream));
       a.onTunnel((_ask, stream) => served.push(stream));
@@ -361,8 +361,8 @@ describe('what a node’s links hold together', () => {
       const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
       const here = new PeerLink(conn(x, 10 + i), () => undefined, { budget });
       const there = new PeerLink(conn(y, 20 + i), () => undefined);
-      here.accepted = true;
-      there.accepted = true;
+      here.letIn();
+      there.letIn();
       return { here, there };
     });
     let release!: () => void;
@@ -407,8 +407,8 @@ describe('what a node’s links hold together', () => {
       const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
       const here = new PeerLink(conn(x, 30 + i), () => undefined, { budget });
       const there = new PeerLink(conn(y, 40 + i), () => undefined);
-      here.accepted = true;
-      there.accepted = true;
+      here.letIn();
+      there.letIn();
       here.serve(() => new Promise<void>(() => undefined), () => undefined);
       return { here, there };
     });
@@ -514,7 +514,8 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     for (const how of ['accepted', 'belongs'] as const) {
       const [x, y] = duplexPair();
       const a = raw(x, 1);
-      a[how] = true;
+      if (how === 'accepted') a.letIn();
+      else a.belongs = true;
       const got: ControlMessage[] = [];
       a.onMessage((m) => got.push(m));
       const { send } = other(y);
@@ -532,13 +533,13 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     const got: ControlMessage[] = [];
     b.onMessage((m) => got.push(m));
     // b has let a in (a release before 0615 opened its rooms at once, as this one does once it lets the other in).
-    a.accepted = true;
+    a.letIn();
     for (let i = 0; i < 5; i++) a.sendRoom({ type: 'room', op: 'update', key: 'k', n: i, update: new Uint8Array([i]), by: null });
     await new Promise((r) => setTimeout(r, 100));
     expect(got).toEqual([]);
     expect(a.takesData).toBe(false);
     // Let in: all five, in the order sent, and device data both ways.
-    b.accepted = true;
+    b.letIn();
     for (let i = 0; i < 100 && got.length < 5; i++) await new Promise((r) => setTimeout(r, 10));
     expect(got.map((m) => (m as { n?: number }).n)).toEqual([0, 1, 2, 3, 4]);
     for (let i = 0; i < 100 && !(a.takesData && b.takesData); i++) await new Promise((r) => setTimeout(r, 10));
@@ -570,7 +571,7 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     const said: string[] = [];
     const a = new PeerLink(nx as unknown as SwarmConnection, () => undefined, { log: (m) => said.push(m) });
     const b = new PeerLink(ny as unknown as SwarmConnection, () => undefined);
-    b.accepted = true;
+    b.letIn();
     const got: ControlMessage[] = [];
     b.onMessage((m) => got.push(m));
     a.send({ type: 'records', records: ['x'.repeat(17 * 1024 * 1024)] });
@@ -594,7 +595,7 @@ describe('a message checked as it comes, and what may wait to be taken', () => {
     const [x, y] = duplexPair();
     const said: string[] = [];
     const a = raw(x, 1, { log: (m) => said.push(m) });
-    a.accepted = true;
+    a.letIn();
     const got: ControlMessage[] = [];
     a.onMessage((m) => got.push(m));
     const mux = Protomux.from(y);
@@ -619,8 +620,8 @@ describe('a message checked as it comes, and what may wait to be taken', () => {
     const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
     const a = new PeerLink(conn(x, 1), () => undefined);
     const b = new PeerLink(conn(y, 2), () => undefined, { log: (m) => said.push(m) });
-    a.accepted = true;
-    b.accepted = true;
+    a.letIn();
+    b.letIn();
     const got: ControlMessage[] = [];
     b.onMessage((m) => got.push(m));
     // Bytes said as text (not bytes on the channel): not an update.
@@ -638,7 +639,7 @@ describe('a message checked as it comes, and what may wait to be taken', () => {
     const [x, y] = duplexPair();
     const said: string[] = [];
     const a = raw(x, 1, { log: (m) => said.push(m) });
-    a.accepted = true;
+    a.letIn();
     const got: ControlMessage[] = [];
     a.onMessage((m) => got.push(m));
     const mux = Protomux.from(y);

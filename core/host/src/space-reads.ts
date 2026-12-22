@@ -4,7 +4,7 @@ import { lstat, readFile } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
-import type { Peers } from './peers/peers.js';
+import type { Peers } from './peers/index.js';
 import { notKeptAt } from './not-kept.js';
 import type { Repository } from './repository.js';
 import type { RoomRecord } from './room-records.js';

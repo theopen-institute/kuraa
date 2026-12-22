@@ -11,6 +11,7 @@ import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js'
 import type { PersonHere } from './person-scope.js';
 import { keepSealKey } from './sealing.js';
 import type { Offered } from './pairings.js';
+import { loadInvite, loadPairing, type PairKind, type PairOptions } from './peers/index.js';
 
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere>();
@@ -18,7 +19,7 @@ const served = servedBy<PersonHere>();
 // Pairing words (0171): a line shown as a code of four words for another computer to type, while both are online,
 // instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
 // taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, on the identity's holder).
-const pairing = () => import('./peers/pairing.js');
+const pairing = () => loadPairing();
 /** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
 export const bootstrapOf = (host: Pick<PersonHere, 'options'>) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
 
@@ -82,7 +83,7 @@ const OFFER_KEPT_MS = 15 * 60_000;
 const OFFER_READY_MS = 60_000;
 
 /** The line a pairing code carries, fetched: refused if it is not of the kind wanted (the code is spent then). */
-export async function redeemed(host: Pick<PersonHere, 'options'> | import('./peers/pairing.js').PairOptions, typed: string, kind: import('./peers/pairing.js').PairKind): Promise<string> {
+export async function redeemed(host: Pick<PersonHere, 'options'> | PairOptions, typed: string, kind: PairKind): Promise<string> {
   const { PairError, redeemPairing } = await pairing();
   let got;
   try {
@@ -97,7 +98,7 @@ export async function redeemed(host: Pick<PersonHere, 'options'> | import('./pee
 /** The relays an invite link names (0053, 0850), none where it cannot be read. */
 async function linkRelays(link: string): Promise<string[]> {
   try {
-    return (await import('./peers/invite.js')).decodeLink(link).hints?.relays ?? [];
+    return (await loadInvite()).decodeLink(link).hints?.relays ?? [];
   } catch {
     return [];
   }
@@ -112,7 +113,7 @@ export async function ownRelays(host: Pick<PersonHere, 'person'>): Promise<strin
 export const WORDS_SHOWN_HERE = 'Words are shown here now. Type them on the device with your identity key, under Add a device…';
 
 /** Words typed where another kind of code was wanted (the code is spent then): where to type them instead. */
-export function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('./peers/pairing.js').PairKind): string {
+export function wrongPlace(got: PairKind, wanted: PairKind): string {
   if (got === 'server') return 'Those words are a server’s. Type them under Settings › You › Your servers › Pair a server…';
   if (wanted === 'server') return 'Those words are not a server’s. On the server, run kuraa server pair, and type its words.';
   if (got === 'device') return 'Those words are from a device asking to be yours. Type them under Add a device…, on the device with your identity key.';

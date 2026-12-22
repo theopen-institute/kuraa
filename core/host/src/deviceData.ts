@@ -20,8 +20,7 @@
 import { FEATURE_ID, type DataMessage, type DeviceDataFile, type DeviceDataShelf, type PublishedData } from '@kuraa-writer/host-kit';
 import type { Repository } from './repository.js';
 import { signCommitObject, splitSignature, sshSigner } from './signing.js';
-import { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './peers/data.js';
-import { isHexKey } from './peers/shapes.js';
+import { DATA, type DataChannel, dataRefs, fetchedFrom, isHexKey, type PeerData } from './peers/index.js';
 
 /** The most a shelf may hold, on any device, in bytes. */
 export const MAX_SHELF_BYTES = 65 * 1024 * 1024;

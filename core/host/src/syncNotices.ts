@@ -8,7 +8,7 @@
 // Said in the page's words (0995 step 8: core-routes' table, the light's), a server's to whoever runs it as theirs.
 import { syncTroubleWords as W } from '@kuraa-writer/core-routes';
 import type { SyncTrouble } from '@kuraa-writer/host-kit';
-import type { PeersStatus } from './peers/peers.js';
+import type { PeersStatus } from './peers/index.js';
 
 /** What keeps it from syncing, and since when where that is known; null where nothing does. */
 export type Trouble = SyncTrouble;

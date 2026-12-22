@@ -7,7 +7,7 @@ import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
 import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
-import { isHexKey, isSignature } from './peers/shapes.js';
+import { isHexKey, isSignature } from './peers/index.js';
 
 /** The store's one file. */
 export const YOU_FILE = 'settings.json';

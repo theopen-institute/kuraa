@@ -6,10 +6,7 @@ import { HttpError } from './base/errors.js';
 import type { Carried } from './carries/index.js';
 import { DeviceData, type DeviceShelves } from './deviceData.js';
 import type { HostPorts } from './host-ports.js';
-import type { PeerOptions, Peers } from './peers/peers.js';
-import { deviceFor } from './peers/personKeys.js';
-import type { Rooms, RoomsHost } from './peers/rooms.js';
-import type { SyncHost } from './peers/sync-host.js';
+import { deviceFor, loadInvite, loadJoin, loadPeers, loadRooms, type PeerOptions, type Peers, type RoomsAcross, type RoomsHost, type SyncHost } from './peers/index.js';
 
 /** What the host gives of its own beside its ports. */
 export interface SyncingPort {
@@ -25,7 +22,7 @@ export class Syncing {
   /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
   carried: Promise<Carried[]> = Promise.resolve([]);
   /** Live editing across those devices (peers/rooms.ts, 0077): made for its peers, there while they are (0601). */
-  peerRooms: Rooms | null = null;
+  peerRooms: RoomsAcross | null = null;
 
   constructor(
     private readonly host: SyncHost & Pick<HostPorts, 'options' | 'changes' | 'peers'>,
@@ -45,8 +42,8 @@ export class Syncing {
       // Loaded only when on: it brings Hyperswarm and its native parts. Live editing across devices, and the data each
       // device keeps for components, are this host's, given to the peer layer, which brings neither itself (0601 §5
       // steps 2 and 5): its components' shelves joined to the device data while syncing runs.
-      const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
-      let rooms: Rooms | null = null;
+      const [{ Peers }, { Rooms }] = await Promise.all([loadPeers(), loadRooms()]);
+      let rooms: RoomsAcross | null = null;
       const peers = new Peers(this.host, options, join(await this.host.git.gitDir(), 'kuraa'), {
         rooms: (node) => (rooms = new Rooms(this.port.roomsHost(), node)),
         data: (channel) => {
@@ -137,7 +134,7 @@ export class Syncing {
   async goOnIn(invitation: string): Promise<void> {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on first.');
-    const { decodeLink } = await import('./peers/invite.js');
+    const { decodeLink } = await loadInvite();
     const link = decodeLink(invitation.trim());
     const genesis = link.grant?.genesis ?? null;
     const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
@@ -153,7 +150,7 @@ export class Syncing {
     await peers.close();
     try {
       await peers.leaveFor(genesis!);
-      const { joinWorkspace } = await import('./peers/join.js');
+      const { joinWorkspace } = await loadJoin();
       const o = this.peerOptions;
       await joinWorkspace({
         dir: this.host.dir, invitation, inPlace: true, log: (m) => this.host.log(m),
@@ -175,13 +172,13 @@ export class Syncing {
   async joinInPlace(invitation: string): Promise<void> {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on, and the link lets this copy in');
-    const { decodeLink } = await import('./peers/invite.js');
+    const { decodeLink } = await loadInvite();
     decodeLink(invitation.trim());
     this.peers = null;
     this.peerRooms = null;
     await peers.close();
     try {
-      const { joinWorkspace } = await import('./peers/join.js');
+      const { joinWorkspace } = await loadJoin();
       const o = this.peerOptions;
       await joinWorkspace({
         dir: this.host.dir, invitation, inPlace: true, log: (m) => this.host.log(m),

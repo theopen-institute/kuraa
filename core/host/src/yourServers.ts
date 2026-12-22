@@ -20,21 +20,18 @@
 //   so one whose owner took it out is not handed again.
 import type { ActSaid } from './signerActs.js';
 import { HttpError } from './base/errors.js';
-import type { Person, PersonKeys, Vouched } from './peers/person.js';
-import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, RefusalCode, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
-import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
+import { type AddAnswer, type AddRequest, checkLine, checkName, type ComponentSet, type IdentitySigner, isHexKey, loadPerson, loadServerAdd, type Person, type PersonKeys, readServerLine, type RefusalCode, type ServerAbout, type ServerAccountsShown, type ServerForPeopleShown, type ServerGivenShown, type ServerInvitationShown, type ServerLine, type ServerPeopleRole, type ServerPerson, type ServerSettingsChange, type ServerSettingsShown, type Vouched } from './peers/index.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
-import { isHexKey } from './peers/shapes.js';
 import { setsOf, setsOnServerDevice, type SetForYou } from './serverSets.js';
 import { reportsOrigin } from './reports.js';
 import type { SigningKey } from './signer.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
-const talk = () => import('./peers/serverAdd.js');
+const talk = () => loadServerAdd();
 
 /** An act you started, in which your identity's key may be read, asking for your presence (0578: person.ts, identityAct). */
-const asYou = async <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => (await import('./peers/person.js')).identityAct(reason, act, said);
+const asYou = async <T>(reason: string, act: () => Promise<T>, said?: ActSaid): Promise<T> => (await loadPerson()).identityAct(reason, act, said);
 /** A request to one of your servers, as you (0743, step 5): the dialog names the server. */
 const toServer = (server: string, what: string): ActSaid => ({ t: 'server', server, what });
 
@@ -460,7 +457,7 @@ export class YourServers {
       // On the computer holding your identity, which keeps no vouch for itself: its word for this device's key and box
       // key, said here (the server counts it while that key is your identity's).
       if ((!d || !d.vouched.box) && person.secretKey) {
-        const { vouchFor } = await import('./peers/person.js');
+        const { vouchFor } = await loadPerson();
         const { boxKeys } = await import('./boxKey.js');
         const signing = await this.o.keys.signingKey();
         const box = (await boxKeys(this.o.keys.file)).publicKey.toString('hex');
@@ -470,7 +467,7 @@ export class YourServers {
       return { ...person, secretKey: null, device: d };
     }
     if (person.secretKey) return person;
-    if (identity && person.inStore) return (await import('./peers/person.js')).unlocked(person);
+    if (identity && person.inStore) return (await loadPerson()).unlocked(person);
     const d = await this.o.device?.().catch(() => null);
     return { ...person, device: d && d.vouched.id === person.id ? d : null };
   }
@@ -906,7 +903,7 @@ export class YourServers {
    */
   async makeDevice(serverKey: string): Promise<{ link: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
-    const { holdsIdentity } = await import('./peers/person.js');
+    const { holdsIdentity } = await loadPerson();
     if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity key is on another device of yours. Add the server there.');
     const you = (await this.o.youSource?.()) ?? null;
     // The same two asks as a server made one by its address (serverDevice.ts), over its pairing.

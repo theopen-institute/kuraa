@@ -12,13 +12,12 @@ import { optionProblem } from './component-options.js';
 import type { OptionsSchema, OptionValue } from './manifest-schema.js';
 import type { ComponentOption, ComponentOptionsView } from '@kuraa-writer/core-routes';
 import type { FeatureSettings } from '@kuraa-writer/feature-kit';
-import { deviceLabel, unnamedDevice } from './peers/config.js';
+import { deviceLabel, letGoListFor, openedListFor, PastVersionsSetting, unnamedDevice } from './peers/index.js';
 import type { DeviceBudget } from './budget.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubOptions } from './hub-types.js';
 import type { KeptHost } from './host-start.js';
 import type { YouKeeper } from './youStore.js';
-import { letGoListFor, openedListFor, PastVersionsSetting } from './peers/letGo.js';
 
 /** Past versions of large files on this device (0756), as Settings › Host shows them. */
 export interface PastVersions {

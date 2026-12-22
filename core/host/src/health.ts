@@ -4,15 +4,11 @@
 // written, how many); its history's versions (since when, lately, by whom); its
 // folder's files by kind, and the largest; what was carried in it to this version (0754). Facts alone: what is wrong among them is the page's to say, as the sync
 // light's warnings are (syncTrouble.ts). Read as asked, never kept.
-import type { Reread } from './peers/reading.js';
+import { type ApartDevice, type MemberRecord, type PastVersionsFacts, pastVersionsHealth, type PastVersionsHealth, type RecordKind, type Reread, type SettledRecords } from './peers/index.js';
 import { lstat, opendir } from 'node:fs/promises';
 import { extname, join, relative } from 'node:path';
-import type { MemberRecord, RecordKind } from './peers/records.js';
-import type { SettledRecords } from './peers/policyOrder.js';
-import type { ApartDevice } from './peers/peers.js';
 import type { Repository } from './repository.js';
 import { carriedIn, type Carried } from './carries/index.js';
-import { pastVersionsHealth, type PastVersionsFacts, type PastVersionsHealth } from './peers/letGo.js';
 
 const DAY_MS = 24 * 60 * 60_000;
 

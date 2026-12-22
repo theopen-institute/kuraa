@@ -44,6 +44,7 @@ import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { useJoinedPanes } from './joinedPanes.js';
 import { byPath, makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
@@ -1352,22 +1353,9 @@ onBeforeUnmount(() => fh.dispose());
 const placed = computed(() => L.place(layout.value));
 /** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
 const groupIds = computed(() => Object.keys(layout.value.groups));
-/**
- * Where one pane is seen at a time, there is one (0443, changes 0343): another, there when the window narrowed or made
- * while it is narrow, has its tabs joined into the one seen; with room for two again, they are in a pane beside again.
- */
-let joined: L.Joined[] = [];
-watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) => {
-  if (narrow && panes > 1) {
-    const r = L.join(layout.value);
-    joined = [...joined, r.joined];
-    layout.value = r.layout;
-  } else if (!narrow && joined.length) {
-    const was = joined;
-    joined = [];
-    layout.value = L.unjoin(layout.value, was);
-  }
-}, { immediate: true });
+// Where one pane is seen at a time, there is one (0443, changes 0343): the others' tabs joined into it, beside again with
+// room for two; what was joined the open workspace's (joinedPanes.ts).
+useJoinedPanes(() => oneAtATime.value);
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
 /** The main area, where the panes are: its size says what room each would have (0489). */

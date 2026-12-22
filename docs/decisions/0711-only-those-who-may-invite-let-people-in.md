@@ -6,7 +6,7 @@ changes: [0071, 0112, 0121]
 # 0711 · Only those who may invite let people in
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) and [0883](0883-a-device-in-already-let-in-by-a-link.md).
+> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0883](0883-a-device-in-already-let-in-by-a-link.md) and [1012](1012-the-policy-reviewed-settled-work-judged-once.md).
 <!-- /made -->
 
 > Changes [0071](0071-network-review.md) and [0121](0121-server-review.md), whose admit, by any

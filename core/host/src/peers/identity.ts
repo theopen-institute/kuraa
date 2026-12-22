@@ -1115,7 +1115,7 @@ export class Identity {
   /** Whether a device's person is an admin of the workspace (or of `group`); with no policy yet, every member is (0038). */
   async mayManage(device: string, group: string = WORKSPACE): Promise<boolean> {
     const policy = await this.policy();
-    if (!policy.founded) return true;
+    if (!policy.founded) return !policy.awaits;
     return policy.isAdmin(await this.personIdOf(device), group);
   }
 

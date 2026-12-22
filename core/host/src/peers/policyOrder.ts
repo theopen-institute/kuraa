@@ -5,6 +5,7 @@ import { claimants, identitiesOf, personOfKey, policyInOrder, revocationsCountin
 import type { Policy } from './policy.js';
 import { eventHash, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { linearOrder } from './judging.js';
+import { byIdentity } from './policyOps.js';
 import { MOST_PLACED, claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { latestEach } from './recordIndex.js';
@@ -92,7 +93,11 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const checkpoints = pin ? checkpointsOf(records, workspace, signingKeyOf(mine)) : [];
   const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
   const by = judge ?? judgeFor(mine, workspace, pin);
-  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, by, handover) : { chain: [], owner: null, placed: [], claims: [], final: [], waitingFor: null };
+  let read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, by, handover) : { chain: [], owner: null, placed: [], claims: [], final: [], waitingFor: null };
+  // The handover this device followed counted when it followed it, as did those before it: where its giver recovered their
+  // identity since, no chain would make it final, and nothing would settle here again. Read by what was known then (1012).
+  const followed = handover && !read.chain.length ? held.get(`p:${handover}`)?.op : undefined;
+  if (!judge && handover && followed?.t === 'owner' && byIdentity(followed)) read = readChain(held, checkpoints, judgeFor(mine, workspace, pin, followed.n), handover);
   const arranged = arrange(mine, read.placed, read.claims);
   return {
     ...arranged, settles: settlesWithRevocation(arranged.tail, arranged.settles, (r) => by.revokes(r)), chain: read.chain, owner: read.owner, placed: read.placed, claims: read.claims, final: read.final, waitingFor: read.waitingFor,
@@ -223,9 +228,10 @@ function arrange(all: MemberRecord[], placed: MemberRecord[], claims: readonly s
 /**
  * What the chain is read by (readChain): the policy over what a chain places as the order would have it with nothing
  * more (who is who first, then those places: arrange), judged as the whole order is (policyInOrder); whose a signing
- * key is, as `records` say; whether they say it is cut; whether a revocation is its key's own person's.
+ * key is, as `records` say; whether they say it is cut; whether a revocation is its key's own person's. `followed`: how
+ * many handovers this device knows counted (policyInOrder).
  */
-export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
+export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null, followed = 0): ChainJudge {
   let ids: Map<string, IdentityState> | undefined;
   let who: Who | undefined;
   let counting: Set<MemberRecord> | undefined;
@@ -249,7 +255,7 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
   let owners: string[] | undefined;
   return {
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
-    policy: (placed, claims, final) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin, final),
+    policy: (placed, claims, final) => policyInOrder(arrange([...unplaced, ...placed], placed, claims).order, workspace, pin, final, followed),
     holds,
     cut: (key) => [...(by(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
     contested: (claim) => (by(claimOf(claim)?.key ?? '')?.size ?? 0) > 1,

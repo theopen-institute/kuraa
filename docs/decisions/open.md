@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-322 not decided and 482 left for later, in 383 records.
+324 not decided and 482 left for later, in 384 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 100
+- [Identity, keys and permissions](#identity-keys-and-permissions): 102
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2201,6 +2201,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
+
+### [1012](1012-the-policy-reviewed-settled-work-judged-once.md) The policy reviewed: mends, and settled work judged once
+
+*Not decided* ([Not decided](1012-the-policy-reviewed-settled-work-judged-once.md#not-decided)):
+
+- Whether 2 is built before 0.37, whose protocol is raised anyway, or 0.37 goes out without it.
+- Whether a server may settle while the owner is away (0903, Later): it would choose the order, and nothing else.
 
 ## Hosts, hubs and servers
 

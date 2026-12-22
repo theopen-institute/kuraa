@@ -114,6 +114,14 @@ export class PolicyMaking {
     return e.id;
   }
 
+  /** Make an operation only where it counts (1012): refused with `why`, and nothing left on record, where it would not. */
+  private async makeOr(op: PolicyOp, key: KeyPair, why: Error): Promise<void> {
+    const id = await this.makePolicy(op, key, { mustCount: true }).catch((e: unknown) => {
+      throw e instanceof NotCounted ? why : e;
+    });
+    if (!(await this.ctx.policy()).applied.includes(id)) throw why;
+  }
+
   /**
    * The statement an operation signed with `key` names as its maker's (0918): the person whose the key is, as the
    * records say, and the highest-numbered statement of theirs for it as a device (0713); undefined where the key is no
@@ -261,8 +269,7 @@ export class PolicyMaking {
     if (policy.sealed) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner seals the workspace');
-    const id = await this.makePolicy({ t: 'sealed' }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be sealed');
+    await this.makeOr({ t: 'sealed' }, key, new Error('The workspace could not be sealed'));
   }
 
   /**
@@ -276,8 +283,7 @@ export class PolicyMaking {
     if (!policy.sealed) throw new Error('Only a sealed workspace carries its sealed work on refs of its own');
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner switches the workspace to sealed refs');
-    const id = await this.makePolicy({ t: 'sealed-refs' }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be switched to sealed refs');
+    await this.makeOr({ t: 'sealed-refs' }, key, new Error('The workspace could not be switched to sealed refs'));
   }
 
   /**
@@ -292,8 +298,7 @@ export class PolicyMaking {
     if (policy.ownerReads === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether the owner reads everything');
-    const id = await this.makePolicy({ t: 'owner-reads', on }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The rule could not be changed');
+    await this.makeOr({ t: 'owner-reads', on }, key, new Error('The rule could not be changed'));
   }
 
   /**
@@ -307,8 +312,7 @@ export class PolicyMaking {
     if (policy.privateSealed === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether private files are sealed');
-    const id = await this.makePolicy({ t: 'private-sealed', on }, key);
-    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The setting could not be changed');
+    await this.makeOr({ t: 'private-sealed', on }, key, new Error('The setting could not be changed'));
   }
 
   /**
@@ -339,8 +343,7 @@ export class PolicyMaking {
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const op: PolicyOp = { t: 'space', id, audience: [...new Set(audience)].sort(), ...(nonce ? { nonce } : {}) };
-    const made = await this.makePolicy(op, key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('That audience is not one you may make');
+    await this.makeOr(op, key, new Error('That audience is not one you may make'));
   }
 
   /**
@@ -374,7 +377,6 @@ export class PolicyMaking {
   async dropKey(target: string, cut: Cutoff | string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
-    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }), key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
+    await this.makeOr(await this.withSecret({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }), key, new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.'));
   }
 }

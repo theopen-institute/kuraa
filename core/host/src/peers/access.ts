@@ -54,6 +54,7 @@ export class Access {
    * (0112: the second was taken from anyone accepted).
    */
   hintsFrom(key: string): boolean {
+    if (this.now?.policy.awaits) return false;
     return !this.now?.policy.founded || this.now.personOf.has(key);
   }
 
@@ -70,6 +71,8 @@ export class Access {
     // A device that is no one yet (0099: let in by a link, its join not come; a server's before its join counts):
     // no edit of it is taken, nor does it lead a room, where there is a policy.
     if (a?.policy.founded && device !== this.ctx.myKey() && !a.personOf.get(device)) return false;
+    // The policy not here yet (1012): no one's edits but this device's own, until it is.
+    if (a?.policy.awaits) return device === this.ctx.myKey();
     if (!a?.policy.founded) return true;
     const by = beside ?? (ownerOf(path) ? documentsBeside(path).some((d) => this.ctx.isThere(d)) : undefined);
     return mayChangeHere(a.policy, a.personOf.get(device) ?? null, path, space, by);

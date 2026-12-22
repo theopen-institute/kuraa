@@ -154,7 +154,8 @@ export class Bringing {
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
   async gate(x: string | null, y: string, space: string | null = null, ours = false, fromKey?: string): Promise<GateResult> {
     const ctx = await this.gateContext();
-    if (!ctx) return { keeps: new Map(), refused: [], waitFor: [] };
+    // Its policy not here (its records damaged, or not come yet: 1012): not the same as none, so judged once it is.
+    if (!ctx) return { keeps: new Map(), refused: [], waitFor: ours ? [] : await this.policyAwaited() };
     // Who the device bringing them is (0099): what no one known signed is its. Not for this device's own commits.
     const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
@@ -326,7 +327,13 @@ export class Bringing {
   /** The policy operations the commits `theirs` brings to `ours` name and this device lacks (gate.ts, policyWaits). */
   private async lackedBy(ours: string | null, theirs: string, device: string): Promise<string[]> {
     const ctx = await this.gateContext();
-    return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device)) : [];
+    return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device)) : this.policyAwaited();
+  }
+
+  /** The genesis this device is pinned to, where it does not hold it (Policy.awaits). */
+  private async policyAwaited(): Promise<string[]> {
+    const { awaits } = await this.node.identity.policy();
+    return awaits ? [awaits] : [];
   }
 
   /** Try a device's sync again later, backing off (0071). */

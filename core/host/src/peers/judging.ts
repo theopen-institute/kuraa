@@ -34,10 +34,16 @@ export interface PolicyContext {
    */
   final?: ReadonlySet<string>;
   /**
-   * Whether `key` is the identity's key of `person` now, as the records say its log (kel.ts, keyNow): what a handover
-   * by their own act (0979) is signed with. None: no handover by an identity's act counts (a test's context).
+   * Whether `key` is the identity's key of `person`, or was until they moved it, as the records say its log (kel.ts,
+   * keyUntilRecovered): what their `n`th handover, by their own act (0979), is signed with. None: no handover by an
+   * identity's act counts (a test's context).
    */
-  identityKeyNow?(person: string, key: string): boolean;
+  identityKey?(person: string, key: string, n: number): boolean;
+  /**
+   * Whether a signing key's word had ended before operation `e` in the order, by its person (revoked, or left behind by
+   * a recovery): no link it granted lets anyone in from there on (1012), as none by a key dropped does.
+   */
+  ended?(signingKey: string, e: PolicyEntry): boolean;
 }
 
 /**
@@ -54,7 +60,7 @@ export interface PolicyContext {
 export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {
   // What it is judged from: the genesis it is pinned to, and the state it carries (0915).
   const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
-  if (!genesis || genesis.op.t !== 'genesis') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
+  if (!genesis || genesis.op.t !== 'genesis') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace, awaits: ctx.pin });
   // Each one's past: what a revoked key's revoker had seen is asked of it.
   const place = new Map<string, number>([[genesis.id, 0]]);
   const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
@@ -414,7 +420,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (s.unlinked.has(op.link) || s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
       if (!grantOf(e, env)) return 'badLink';
       // Granted by a key dropped before it (0072; 0702, M12): no link of its admits anyone now.
-      if (s.dropped.has(op.granter)) return 'droppedKey';
+      // Or by one its own person had revoked by then (1012): honest devices let no one in by it, a server's key could.
+      if (s.dropped.has(op.granter) || env.ctx.ended?.(op.granter, e)) return 'droppedKey';
       // Someone taken out comes back by a link for them alone, or an admin's adding them, not by any link for anyone
       // (0702, M13): their removal's cutoff stays until someone who may decides they are back.
       if (op.role !== 'server' && !op.once && s.takenOut.has(by)) return 'takenOut';
@@ -465,10 +472,10 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (by !== s.owner) return 'ownersOnly';
       if (op.who === by) return 'other';
       if (!ws.has(op.who)) return 'notMember';
-      // By the owner's identity's own act (0979): signed by its key now, for this workspace and genesis, the next
+      // By the owner's identity's own act (0979): signed by its key, for this workspace and genesis, the next
       // handover, made with this operation's signing key; by a link for one person, only to whom it let in.
       if (byIdentity(op)) {
-        if (op.n !== s.handed + 1 || !env.ctx.identityKeyNow?.(by, op.personKey) || !env.ctx.pin) return 'other';
+        if (op.n !== s.handed + 1 || !env.ctx.identityKey?.(by, op.personKey, op.n) || !env.ctx.pin) return 'other';
         if (op.link && s.usedLinks.get(op.link)?.by !== op.who) return 'other';
         return verifyHex(op.personKey, handoverMessage(env.ctx.workspace, env.ctx.pin, op, op.n, e.signer), op.given) ? null : 'other';
       }

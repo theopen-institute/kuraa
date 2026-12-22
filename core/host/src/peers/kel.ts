@@ -300,6 +300,17 @@ export function vouchCounts(state: IdentityState, signer: string, subject: strin
 export const keyNow = (state: IdentityState, key: string): boolean => !state.disputed && state.current === key;
 
 /**
+ * Whether `key` is the identity's, or was until the identity moved from it (1012): no recovery came after it. A move is
+ * made by the key it leaves, so says nothing against what that key signed; a recovery may be from whoever took it. In
+ * dispute, none is. `recovered`: one a recovery replaced too.
+ */
+export const keyUntilRecovered = (state: IdentityState, key: string, recovered = false): boolean => {
+  if (recovered) return state.events.some((e) => e.key === key);
+  const at = state.events.findIndex((e) => e.key === key);
+  return !state.disputed && at >= 0 && state.events.slice(at + 1).every((e) => e.t === 'mov');
+};
+
+/**
  * Whether a revocation of `subject` signed by `signer` counts: by the identity's
  * key now, always; by an earlier key, only for a key that it or a key before it
  * vouched for (`vouchedBy`: the identity's keys that vouched for the subject), and

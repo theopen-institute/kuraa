@@ -462,7 +462,7 @@ describe('run outputs between devices (0058)', () => {
     const info = (await (await api(b, '/api/renders?path=notes.md')).json()) as { formats: string[]; unavailable: string | null };
     expect(info.formats).toEqual(expect.arrayContaining(['html', 'docx']));
     expect(info.unavailable).toBeNull();
-    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO }) });
+    const asked = await api(b, '/api/renders', { method: 'POST', body: JSON.stringify({ path: 'notes.md', format: 'html', by: BO, author: 'Bo' }) });
     expect(asked.status).toBe(202);
     type State = { state: string; message: string; output: { size: number } | null };
     const state = async () => ((await (await api(b, '/api/renders?path=notes.md')).json()) as { renders: (State & { format: string })[] }).renders.find((r) => r.format === 'html');
@@ -472,7 +472,10 @@ describe('run outputs between devices (0058)', () => {
     // Kept on Bo's device as if made there.
     const file = await api(b, '/api/renders/file?path=notes.md&format=html');
     expect(file.status).toBe(200);
-    expect(await file.text()).toContain('The tide was out.');
+    const text = await file.text();
+    expect(text).toContain('The tide was out.');
+    // His name sent with it, for Ada's renderer to put in (0458, 1000 M5).
+    expect(text).toContain('By Bo');
   });
 
   it('keep a chunk run waiting for a device that runs code for this one while it is away, and send it once it is back (0368)', async () => {

@@ -154,7 +154,7 @@
       "kuraa.run.engines": "1.2",
       "kuraa.run.environments": "1.0",
       "kuraa.run.tools": "1.0",
-      "kuraa.run.renderers": "1.2"
+      "kuraa.run.renderers": "1.3"
     },
     "served": {}
   },

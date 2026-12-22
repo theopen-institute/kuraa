@@ -19,7 +19,7 @@
     "requires": {
       "kuraa.host": "6.0",
       "kuraa.host.downloads": "1.0",
-      "kuraa.run.renderers": "1.2"
+      "kuraa.run.renderers": "1.3"
     },
     "uses": {
       "format-pandoc.callouts": "1.0"

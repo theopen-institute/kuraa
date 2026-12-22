@@ -755,6 +755,12 @@ importers:
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../../contracts/run-kit
+      fflate:
+        specifier: ^0.8.3
+        version: 0.8.3
+      pdf-lib:
+        specifier: 1.17.1
+        version: 1.17.1
     devDependencies:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*

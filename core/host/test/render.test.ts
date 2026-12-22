@@ -318,10 +318,10 @@ describe('renders at once', () => {
   });
 
   /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
-  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments']; compile?: ConstructorParameters<typeof Renders>[0]['compile'] } = {}): Renders {
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments']; takesAuthor?: Renderer['takesAuthor']; compile?: ConstructorParameters<typeof Renders>[0]['compile'] } = {}): Renders {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
     for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
-    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}) };
+    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}), ...(o.takesAuthor ? { takesAuthor: o.takesAuthor } : {}) };
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
       root: dir, stateDir: join(dir, '.state'), runner, downloads: new Downloads(() => undefined, new DeviceDownloads()), flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
@@ -330,6 +330,23 @@ describe('renders at once', () => {
     closing.push(renders);
     return renders;
   }
+
+  it('gives the author to a renderer that names one in the format, and writes none itself in what another makes (0458, 1000 M5)', async () => {
+    const page = '<html><head><title>a</title></head><body>a</body></html>';
+    const asked: RenderRequest[] = [];
+    const renders = setup(async (ctx, req) => {
+      asked.push(req);
+      await writeFile(join(ctx.scratch, 'out.html'), page);
+      return { ok: true, output: 'out.html', message: 'Rendered.', log: '' };
+    }, { takesAuthor: ['docx'] });
+    const by = (format: string, author?: string) => renders.render('a.md', format, null, undefined, undefined, undefined, author).then((r) => r.done);
+    expect((await by('html', 'Ada')).state).toBe('done');
+    expect((await renders.output('a.md', 'html'))!.toString()).toBe(page);
+    await by('docx', ' Ada\n  Byron ');
+    await by('docx', ' \u0000 ');
+    await by('docx');
+    expect(asked.map((r) => r.author)).toEqual([undefined, 'Ada Byron', undefined, undefined]);
+  });
 
   it('asked for twice at once, render once, with the comments they were asked with (0216)', async () => {
     const asked: RenderRequest[] = [];

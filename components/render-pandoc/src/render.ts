@@ -35,6 +35,7 @@ import { chunksAsClasses, placeDrawings } from './drawings.js';
 import { numberCrossrefs } from './crossrefs.js';
 import { shapeBlocks } from './blocks.js';
 import { CALLOUT_KINDS, readCallouts } from '@kuraa-writer/format-pandoc/contract';
+import { epubAuthor, namesAuthor, typstAuthor, wordAuthor, xml } from './author.js';
 import { putComments, type CommentsPut } from './sent-comments.js';
 import { defaultStyle, fontFaces, NO_STYLE, readStyle, styleCss, stylePath, styleVariables, STYLE_FILE, STYLES_DIR, STYLES_FILE, type FontFace, type Style, type StyleSettings } from './style.js';
 import { fontFace, fontKind } from './fonts.js';
@@ -254,6 +255,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     const r = await programs.pandoc(['--print-default-data-file', 'epub.css'], { scratch: ctx.scratch, log: file, timeLimitMs: left(), signal: ctx.signal });
     return r.code === 0 && (await readFile(file, 'utf8')).includes('{') ? ['/work/style/epub-default.css'] : [];
   };
+  // The person exporting, where the document names no author itself (0458): in the file's details, never printed.
+  const author = req.author && !namesAuthor(meta) ? req.author : null;
   const stem = basename(input).replace(/\.[^.]*$/, '');
   const args = ['/out/tree.json', '-f', 'json', '--standalone', '--citeproc', `--resource-path=/work/${posix.dirname(key)}`];
   // The workspace's own bibliography first (0195), then the header's: a key both hold is the header's file's.
@@ -271,6 +274,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     // The header's stylesheets, else the style's; pandoc's own look under either.
     args.push('--embed-resources', '--math-method=mathml', ...(o.css.length ? await files('--css', o.css) : (styled?.css ?? []).map((c) => `--css=${c}`)));
     if (!o.titled) args.push(`--metadata=pagetitle:${stem}`);
+    // As a variable, which only the page's head says; not where the header puts one in the head itself.
+    if (author && !raws.some((n) => /<meta\s[^>]*name\s*=\s*["']?author\b/i.test((n.c as [string, string])[1]))) args.push(`--variable=author-meta:${xml(author)}`);
   }
   if (ext === 'docx') {
     if (o.referenceDoc) args.push(...await files('--reference-doc', [o.referenceDoc]));
@@ -299,8 +304,14 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
   // theirs (0439); the style's settings, where no Word template is named, the template's look being Word's own (0471).
   if (ext === 'docx') {
     const styledWord = style && !o.referenceDoc && !styled?.referenceDoc ? style.settings : null;
-    const left = await alignWordFile(join(out, 'document.docx'), styledWord);
+    const left = await alignWordFile(join(out, 'document.docx'), styledWord, author);
     if (left.length) notes.push(`Of the style, left out of Word: ${left.join('; ')}.`);
+  }
+
+  if (ext === 'epub' && author) {
+    const file = join(out, 'document.epub');
+    const named = epubAuthor(new Uint8Array(await readFile(file)), author);
+    if (named) await writeFile(file, named);
   }
 
   // 4. A PDF: Typst, on what pandoc wrote.
@@ -312,7 +323,8 @@ export async function renderMarkdown(ctx: RendererContext, req: RenderRequest, p
     const typ = join(out, 'document.typ');
     // Numbered as the other formats number them (0501), in words: Typst's own numbers for figures left out.
     const numbering = crossrefs.numbered ? '#set figure(numbering: none)\n' : '';
-    await writeFile(typ, `#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${await readFile(typ, 'utf8')}`);
+    // Its author first, so that one the style's template sets takes its place.
+    await writeFile(typ, `${author ? typstAuthor(author) : ''}#show figure.where(kind: table): set block(breakable: true)\n${numbering}\n${await readFile(typ, 'utf8')}`);
     ctx.status('Making the PDF…');
     const typst = await programs.typst({ scratch: ctx.scratch, timeLimitMs: left(), signal: ctx.signal });
     await writeFile(logFile, `${await readFile(logFile, 'utf8')}\n${typst.said}`);
@@ -429,11 +441,18 @@ async function styleInto(style: Style, format: RenderFormat, o: { work: string; 
 
 /**
  * A Word file with its placement styles aligned (layout.ts), its looks' styles given their look and its headings
- * their alignment (looks.ts), if pandoc made any, and its images cropped by Word's own crop (crop.ts).
+ * their alignment (looks.ts), if pandoc made any, its images cropped by Word's own crop (crop.ts), and
+ * `author` named in its properties where they name none (0458).
  */
-async function alignWordFile(file: string, styled: StyleSettings | null): Promise<string[]> {
+async function alignWordFile(file: string, styled: StyleSettings | null, author: string | null): Promise<string[]> {
   const files = unzipSync(new Uint8Array(await readFile(file)));
   let changed = false;
+  const core = files['docProps/core.xml'];
+  const named = author && core ? wordAuthor(strFromU8(core), author) : null;
+  if (named) {
+    files['docProps/core.xml'] = strToU8(named);
+    changed = true;
+  }
   let left: string[] = [];
   for (const [name, bytes] of Object.entries(files)) {
     if (!/^word\/(?:theme\/)?[^/]+\.xml$/.test(name)) continue;

@@ -15,6 +15,7 @@ import { basename, dirname, join } from 'node:path';
 import { type DocumentRenderer, type RenderContext, type RenderFormat, type RenderRequest, type RenderResult, type SandboxProcess } from '@kuraa-writer/run-kit';
 import { drawingsLuaFilter, linksLuaFilter } from './lua-filters.js';
 import { RENDER_PREFIX, RENDER_SCRIPT } from './render-script.js';
+import { namedOutput } from './author.js';
 import { imageRecipe } from './recipe.js';
 import { layout } from './packages.js';
 import { Capped, writeIfChanged } from './lines.js';
@@ -151,7 +152,10 @@ async function render(ctx: RenderContext, req: RenderRequest): Promise<RenderRes
   if (exit.reason) return { ok: false, message: `The render was stopped. ${exit.reason}`, log: text };
   if (r?.ok === true && exit.code === 0) {
     const notes = Array.isArray(r.notes) ? r.notes.filter((n): n is string => typeof n === 'string') : [];
-    return { ok: true, output: `out/document.${req.format}`, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text, ...(commented ? { comments: { placed: commented.placed, atStart: commented.atStart, ...(commented.leftOut !== undefined ? { leftOut: commented.leftOut } : {}) } } : {}) };
+    // The person exporting named as its author, where it names none (0458, 1000 M5).
+    const made = `out/document.${req.format}`;
+    const output = req.author ? await namedOutput(ctx.scratch, made, req.format, req.author) : made;
+    return { ok: true, output, message: [`Rendered to ${NAMES[req.format]}.`, ...notes, ...(withoutLatex ? [withoutLatex] : [])].join(' '), log: text, ...(commented ? { comments: { placed: commented.placed, atStart: commented.atStart, ...(commented.leftOut !== undefined ? { leftOut: commented.leftOut } : {}) } } : {}) };
   }
   const why = typeof r?.message === 'string' && r.message.trim() ? r.message.trim() : `Rendering stopped unexpectedly (${exit.signal ?? `status ${exit.code}`}).`;
   return { ok: false, message: `The document could not be rendered: ${why}`, log: text };
@@ -161,5 +165,6 @@ export const rRenderer: DocumentRenderer = {
   extensions: ['.rmd', '.md', '.markdown'],
   formats: ['html', 'docx', 'pdf', 'epub'],
   takesComments: ['docx'],
+  takesAuthor: ['html', 'docx', 'pdf', 'epub'],
   render,
 };

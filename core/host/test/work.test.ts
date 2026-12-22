@@ -200,7 +200,8 @@ describe('a render asked of another device', () => {
   it('is read bounded: a document (not a folder), a format, the content’s hash', () => {
     expect(readRenderAsk(ASK)).toEqual({ path: 'notes.Rmd', format: 'pdf', hash: 'c'.repeat(64) });
     expect(readRenderAsk({ ...ASK, comments: [{ by: 'Bo' }] })).toMatchObject({ comments: [{ by: 'Bo' }] });
-    for (const bad of [{ ...ASK, kind: 'run' }, { ...ASK, path: 'book/' }, { ...ASK, format: 'PDF!' }, { ...ASK, hash: 'abc' }, { ...ASK, comments: 'x' }]) expect(readRenderAsk(bad)).toBeNull();
+    expect(readRenderAsk({ ...ASK, author: 'Bo' })).toMatchObject({ author: 'Bo' });
+    for (const bad of [{ ...ASK, kind: 'run' }, { ...ASK, author: 7 }, { ...ASK, author: 'x'.repeat(401) }, { ...ASK, path: 'book/' }, { ...ASK, format: 'PDF!' }, { ...ASK, hash: 'abc' }, { ...ASK, comments: 'x' }]) expect(readRenderAsk(bad)).toBeNull();
   });
 
   it('has its answer read as it comes, in any pieces: progress, then what was made', () => {

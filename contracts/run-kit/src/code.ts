@@ -484,6 +484,14 @@ export interface RenderRequest {
    * @since kuraa.run.renderers 1.2
    */
   parts?: string[];
+  /**
+   * The person the file is to name as its author (0458), in its own details (a PDF's document information, Word's
+   * properties, a page's `<meta name="author">`, an EPUB's creator), printed nowhere on it: only where the document
+   * names none itself (its header's `author:`). A name as people write it, on one line, for the renderer to escape.
+   * Given only for a format the renderer names in `takesAuthor`.
+   * @since kuraa.run.renderers 1.3
+   */
+  author?: string;
 }
 
 export interface RenderResult {
@@ -550,6 +558,12 @@ export interface Renderer {
    * render-pandoc's and engine-r's each do it for Word).
    */
   takesComments?: RenderFormat[];
+  /**
+   * The formats whose files it names an author in (`RenderRequest.author`): ['docx', 'pdf']. To a renderer without, the
+   * host gives none, and what it makes is left as it made it.
+   * @since kuraa.run.renderers 1.3
+   */
+  takesAuthor?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
   /**
    * File extensions it converts into Markdown, lower case, with the dot
@@ -725,6 +739,8 @@ export interface DocumentRenderer {
   describes?: RenderFormatInfo[];
   /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. */
   takesComments?: RenderFormat[];
+  /** The formats whose files it names an author in (`RenderRequest.author`), as a Renderer's. @since kuraa.run.renderers 1.3 */
+  takesAuthor?: RenderFormat[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 

@@ -70,7 +70,8 @@ document information, a Word file's properties, an HTML page's `author` meta tag
 Settings › You has your name, where the document's header names no `author:` (a header's authors are the file's, and
 printed under its title). Nothing is added to the page. **Put my name in the file**, in Export beside its
 formats, turns it off, for every document and on all your computers, until ticked again
-([0484](../decisions/0484-your-name-chosen-where-you-export.md)).
+([0484](../decisions/0484-your-name-chosen-where-you-export.md)). Each renderer writes it, given the name for the
+formats it says it names an author in (`takesAuthor`); one that takes none leaves its files as it made them.
 
 **Markdown needs no Podman** ([decision 0107](../decisions/0107-rendering-without-podman.md)): the
 app's own pandoc (its WebAssembly build) renders it inside the host, seeing only copies of the

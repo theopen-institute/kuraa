@@ -28,6 +28,7 @@ export default {
     render: {
       extensions: ['.md'],
       formats: ['html', 'docx'],
+      takesAuthor: ['html'],
       async render(ctx, req) {
         const proc = await ctx.environment.start({
           name: 'render',
@@ -48,7 +49,7 @@ export default {
         await mkdir(join(ctx.scratch, 'out'), { recursive: true });
         const out = join(ctx.scratch, 'out', `document.${req.format}`);
         if (text.includes('LINK')) await symlink(req.input, out);
-        else await writeFile(out, `<p>${said}</p>\n<pre>${text}</pre>\n`);
+        else await writeFile(out, `<p>${said}</p>\n<pre>${text}</pre>\n${req.author ? `<p>By ${req.author}</p>\n` : ''}`);
         return { ok: true, output: `out/document.${req.format}`, message: `Rendered to ${req.format}.`, log: said };
       },
     },

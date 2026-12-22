@@ -53,10 +53,10 @@ export class DeviceWork {
   readonly rendering: RemoteRenders = {
     can: async (path, format) => !!this.host.peers && (await this.host.peers.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
     formats: async (path) => (this.host.peers ? this.host.peers.renderFormatsFor(extensionOf(path), path) : []),
-    render: async (path, format, comments, progress, signal) => {
+    render: async (path, format, comments, progress, signal, author) => {
       if (!this.host.peers) return { why: null };
       const text = await this.host.readPathBytes(path);
-      const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
+      const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}), ...(author ? { author } : {}) };
       const got = await this.host.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
       return 'why' in got ? got : { device: got.device, ...got.answer };
     },
@@ -189,13 +189,13 @@ export class DeviceWork {
     }
     // Made for a device already, from this very version, within the hour (0368, step 5: an asker that went away asks
     // again on its return): given as it was, where what this host keeps of it is still that.
-    const key = `${ask.path}\0${ask.format}\0${ask.hash}\0${comments.data?.length ? hashing('sha256').update(JSON.stringify(comments.data)).digest('hex') : ''}`;
+    const key = `${ask.path}\0${ask.format}\0${ask.hash}\0${comments.data?.length ? hashing('sha256').update(JSON.stringify(comments.data)).digest('hex') : ''}\0${ask.author ?? ''}`;
     const kept = this.servedRenders.get(key);
     if (kept && Date.now() - kept.at < SERVED_RENDER_MS) {
       const output = await this.host.renders.output(ask.path, ask.format);
       if (output && hashing('sha256').update(output).digest('hex') === kept.output) return { ok: true, message: kept.message, log: kept.log, output };
     }
-    const { state, done } = await this.host.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode });
+    const { state, done } = await this.host.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode }, ask.author);
     // Its progress, as it goes, to the device that asked.
     let said = '';
     const tell = setInterval(() => {

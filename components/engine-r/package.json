@@ -21,7 +21,7 @@
       "kuraa.run.engines": "1.2"
     },
     "uses": {
-      "kuraa.run.renderers": "1.2"
+      "kuraa.run.renderers": "1.3"
     },
     "options": {
       "type": "object",
@@ -45,7 +45,9 @@
   },
   "dependencies": {
     "@kuraa-writer/links": "workspace:*",
-    "@kuraa-writer/run-kit": "workspace:*"
+    "@kuraa-writer/run-kit": "workspace:*",
+    "fflate": "^0.8.3",
+    "pdf-lib": "1.17.1"
   },
   "peerDependencies": {
     "@kuraa-writer/feature-kit": ">=6.0.0",

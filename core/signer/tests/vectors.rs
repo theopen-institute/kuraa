@@ -172,7 +172,7 @@ fn opens_and_seals_a_lockbox_to_an_xwing_key() {
     let again = s.lockbox_seal(later, x).unwrap();
     let (mut t, _) = held();
     assert!(t.lockbox_open(x, &again, w, space, later));
-    // Sealed `xwing-1` before 0802: opened still (TRANSITION).
+    // Sealed `xwing-1` before 0802: opened still, for good.
     let (mut u, _) = held();
     assert!(u.lockbox_open(x, &bytes(&sp["later"]["xwingLockboxBefore"]), w, space, later));
 }

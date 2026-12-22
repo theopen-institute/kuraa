@@ -333,7 +333,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     const text = 'Written by both.\n';
     const blob = await p.writeBlob(text);
     expect(await n.writeBlob(text)).toBe(blob);
-    expect(await n.writeBlobs([text, Buffer.from([0, 1, 2])], dir)).toEqual(await p.writeBlobs([text, Buffer.from([0, 1, 2])], join(dir, '.git')));
+    expect(await n.writeBlobs([text, Buffer.from([0, 1, 2])])).toEqual(await p.writeBlobs([text, Buffer.from([0, 1, 2])]));
     expect(await n.emptyTree()).toBe(await p.emptyTree());
     expect(await n.hashFiles(['notes.md', 'run.sh', 'none.md'])).toEqual(await p.hashFiles(['notes.md', 'run.sh', 'none.md']));
     const edits: Map<string, Entry | null>[] = [
@@ -344,10 +344,9 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       new Map([['chapter one/scene.md', null]]),
       new Map([['script', { mode: '100755', oid: blob }], ['a-link', { mode: '120000', oid: blob }]]),
     ];
-    const tmp = join(dir, '.git', 'kuraa-tmp');
-    for (const e of edits) expect(await n.writeTree('HEAD', e, tmp), JSON.stringify([...e])).toBe(await p.writeTree((await p.treeAt('HEAD'))!, e, tmp));
-    expect(await n.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]), tmp)).toBe(await p.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]), tmp));
-    await expect(n.writeTree(null, new Map([['.git/config', { mode: '100644', oid: blob }]]), tmp)).rejects.toThrow();
+    for (const e of edits) expect(await n.writeTree('HEAD', e), JSON.stringify([...e])).toBe(await p.writeTree((await p.treeAt('HEAD'))!, e));
+    expect(await n.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]]))).toBe(await p.writeTree(null, new Map([['only.md', { mode: '100644', oid: blob }]])));
+    await expect(n.writeTree(null, new Map([['.git/config', { mode: '100644', oid: blob }]]))).rejects.toThrow();
     const tree = (await p.treeAt('HEAD'))!;
     const commit = { tree, parents: [(await p.head())!], message: 'Both\n\nThe same commit.\n', author: ada, committer: { ...ada, name: 'Bo', email: 'bo@example.org' } };
     expect(await n.writeCommit(commit)).toBe(await p.writeCommit(commit));
@@ -356,7 +355,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(await n.writeCommit({ ...commit, sign })).toBe(await p.writeCommit({ ...commit, sign }));
     // A commit of these files and nothing else, with no parent (device data's), its files given as bytes or objects.
     const who = { name: 'Kuraa', email: 'outputs@kuraa', time: 1700000000, zone: '+0000' };
-    const snap = { base: null, parents: [], changes: [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', entry: { mode: '100644', oid: blob } }], message: 'Outputs\n', author: who, committer: who, tmpDir: tmp };
+    const snap = { base: null, parents: [], changes: [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', entry: { mode: '100644', oid: blob } }], message: 'Outputs\n', author: who, committer: who };
     const made = await n.commitFiles(snap);
     expect(made).toEqual(await p.commitFiles(snap));
     expect(git(dir, 'ls-tree', '-r', made!.commit)).toBe(`100644 blob ${git(dir, 'rev-parse', `${made!.commit}:out/a.txt`)}\tout/a.txt\n100644 blob ${blob}\tout/b.txt`);
@@ -509,7 +508,6 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       git(d, 'init', '-q', 'drafts/inner');
       writeFileSync(join(d, 'drafts', 'inner', 'secret.md'), 'theirs\n');
     });
-    for (const r of [p, n]) expect(await r.staged(['notes.md'])).toBe(false);
     const steps: [string, string[]][] = [
       ['stage', ['notes.md', 'new [1].md', 'run.sh']],
       ['stage', ['#ideas.md', '!loud.md']],
@@ -526,9 +524,6 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
         const at = `${what} ${paths.join(', ')}`;
         expect(await n.indexTree(), at).toBe(await p.indexTree());
         expect(gitStatus(nd), at).toBe(gitStatus(pd));
-        for (const q of [['notes.md'], ['new1.md'], ['drafts'], ['chapter one'], ['run.sh', 'plot'], ['drafts/deeper'], ['drafts/skip.log'], ['notes.md', 'new [1].md']]) {
-          expect(await n.staged(q), `${at}: staged ${q.join(', ')}`).toBe(await p.staged(q));
-        }
       }
     };
     await take(steps);

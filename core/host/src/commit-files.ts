@@ -9,7 +9,7 @@ import type { CommitFiles, Entry, FileChange, Repository } from './repository.js
  * the repository's own (`own`), else one of its own read from `base` (null: an empty one), where a file named is taken
  * though ignored. A git's own part of commitFiles: hashed once, as staged.
  */
-export type Stager = (paths: string[], o: { own: boolean; base: string | null; tmpDir?: string }) => Promise<Map<string, Entry>>;
+export type Stager = (paths: string[], o: { own: boolean; base: string | null }) => Promise<Map<string, Entry>>;
 
 const LINK = '120000';
 const isFile = (mode: string) => mode === '100644' || mode === '100755';
@@ -64,7 +64,7 @@ export async function commitFiles(repo: Repository, stage: Stager, o: CommitFile
   const edits = new Map<string, Entry | null>();
   const worktree = [...new Set(changes.filter(fromWorkingTree).map((c) => c.path))];
   if (worktree.length) {
-    const staged = await stage(worktree, { own: o.ref === 'HEAD', base, ...(o.tmpDir ? { tmpDir: o.tmpDir } : {}) });
+    const staged = await stage(worktree, { own: o.ref === 'HEAD', base });
     const fromThere = within(worktree);
     for (const path of before.keys()) if (fromThere(path)) edits.set(path, null);
     const trust = await trustsMode(repo);
@@ -84,8 +84,7 @@ export async function commitFiles(repo: Repository, stage: Stager, o: CommitFile
     else if (c.content === null) edits.set(c.path, null);
     else edits.set(c.path, { mode: keptMode(c.path), oid: await repo.writeBlob(c.content!) });
   }
-  const tmpDir = o.tmpDir ?? '';
-  const tree = await repo.writeTree(base, edits, tmpDir);
+  const tree = await repo.writeTree(base, edits);
   if (!o.always && tree === (base ?? (await repo.emptyTree()))) return null;
   if (o.accept && !(await o.accept(tree))) return null;
   const commit = await repo.writeCommit({

@@ -136,11 +136,11 @@ export function splitSignature(raw: Buffer): { payload: Buffer; armored: string 
  * branch points at it, so no other device can fetch it unsigned. Git's hooks do not run, as for merges. Returns the
  * commit.
  */
-export async function commitSigned(git: Repository, paths: string[], message: string, key: KeyPair, tmpDir: string): Promise<string> {
+export async function commitSigned(git: Repository, paths: string[], message: string, key: KeyPair): Promise<string> {
   const head = await git.head();
   const made = await git.commitFiles({
     base: head, changes: paths.map((path) => ({ path })), message: `${message.trimEnd()}\n`, sign: (raw) => signCommitObject(raw, key),
-    ref: 'HEAD', expect: head, always: true, tmpDir,
+    ref: 'HEAD', expect: head, always: true,
   });
   return made!.commit;
 }

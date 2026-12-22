@@ -156,8 +156,6 @@ export interface CommitFiles {
   always?: boolean;
   /** Asked of its tree before it is made: false, none is made (null). */
   accept?: (tree: string) => boolean | Promise<boolean>;
-  /** Where a git that needs one keeps a temporary index. */
-  tmpDir?: string;
 }
 
 /** A process the repository started that something talks to (http-backend). */
@@ -193,7 +191,7 @@ export interface Repository {
    * The same objects, asked as every device asks when merging (0025): none of
    * this computer's or this repository's settings or attributes.
    */
-  forMerging(tmpDir: string): Promise<Repository>;
+  forMerging(): Promise<Repository>;
   /** Anything it keeps running (a reader of objects), stopped. */
   close(): void;
   /**
@@ -283,11 +281,11 @@ export interface Repository {
   /** An object of any kind written as these bytes (0860: a damaged commit or tree written again): its id. */
   writeObject(type: 'blob' | 'tree' | 'commit' | 'tag', data: Buffer): Promise<string>;
   /** Blobs stored, their ids in order (one write for all). */
-  writeBlobs(contents: (Buffer | string)[], tmpDir: string): Promise<string[]>;
+  writeBlobs(contents: (Buffer | string)[]): Promise<string[]>;
   /** What files' ids would be, as they are on disk (`paths` from the working tree), byte for byte. */
   hashFiles(paths: string[]): Promise<(string | null)[]>;
   /** A tree: `from`'s (null: an empty one) with these files set (null: taken out). */
-  writeTree(from: string | null, edits: Map<string, Entry | null>, tmpDir: string): Promise<string>;
+  writeTree(from: string | null, edits: Map<string, Entry | null>): Promise<string>;
   /** The empty tree's id. */
   emptyTree(): Promise<string>;
   /**
@@ -366,8 +364,6 @@ export interface Repository {
   stage(paths: string[]): Promise<void>;
   /** These paths taken out of the index, left in the working tree. */
   unstage(paths: string[]): Promise<void>;
-  /** Whether the index differs from HEAD at these paths. */
-  staged(paths: string[]): Promise<boolean>;
   /** The index written as a tree. */
   indexTree(): Promise<string>;
   /** These paths as they are in a commit, written in the working tree and index. */

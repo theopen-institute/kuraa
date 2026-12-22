@@ -109,7 +109,7 @@ describe('a pack taken in', () => {
     await to.init('main');
     const q = await to.quarantine();
     // Each worker numbers what it makes from the same first number: enough made on the folders' to pass the quarantine's.
-    for (let i = 0; i < 60; i++) (await ThreadedRepository.at(join(dir, `m${i}`), who, null).forMerging(join(dir, 'tmp'))).close();
+    for (let i = 0; i < 60; i++) (await ThreadedRepository.at(join(dir, `m${i}`), who, null).forMerging()).close();
     expect(await q.ids()).toEqual([]);
     await q.drop();
   });

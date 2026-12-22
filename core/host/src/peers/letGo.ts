@@ -590,8 +590,8 @@ export function fetchingFirst(repo: Repository, fetch: () => FetchVersions | nul
   }
 
   const over: Partial<Repository> = {
-    async forMerging(tmpDir) {
-      return fetchingFirst(await repo.forMerging(tmpDir), fetch, { list: theList, opened: theOpened, inflight });
+    async forMerging() {
+      return fetchingFirst(await repo.forMerging(), fetch, { list: theList, opened: theOpened, inflight });
     },
     async resolve(rev) {
       const id = await repo.resolve(rev);

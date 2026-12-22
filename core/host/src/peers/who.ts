@@ -265,7 +265,13 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
   // refused: a recovery on a computer with nothing of yours, whose history came from a carrier, lost what the devices it
   // let go of wrote. Its device is out meanwhile (devicesFrom): what it wrote comes only by
   // others, a carrier's copy of its packs or a member's history.
-  for (const [key, c] of w.cut) if (!out.has(key)) out.set(key, c);
+  // Its person out of the workspace: to their cutoff, where one is said, as what their other keys signed is, or whoever was
+  // taken out would go on writing with it (1000 A1).
+  for (const [key, c] of w.cut) {
+    if (out.has(key)) continue;
+    const gone = policy.out.people.get(c.person!);
+    out.set(key, gone?.commits ? { ...gone, ops: c.ops, why: c.why } : c);
+  }
   return out;
 }
 

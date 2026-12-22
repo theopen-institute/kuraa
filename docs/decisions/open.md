@@ -11,6 +11,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 323 not decided and 480 left for later, in 383 records.
 320 not decided and 478 left for later, in 381 records.
 325 not decided and 478 left for later, in 381 records.
+323 not decided and 480 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -2908,6 +2909,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](1000-what-the-review-of-21-december-found.md#later)):
 
+- A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such…
+- A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`, `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels,…
 - History synced by tips alone (0227's): the tracking refs of every remote said as haves, which mends two devices that each synced through a server and never with each other.
 - No check of a page's version against its host's: a browser tab kept open across a server's update.

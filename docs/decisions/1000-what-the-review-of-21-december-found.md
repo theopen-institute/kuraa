@@ -57,7 +57,8 @@ copy.
   the spaces' commits apart from the workspace's own (`inSpaces` beside `cutoff`, `heads`), so work in the workspace's
   history never waits for a tip of a space the device does not read; one from before says one list and is read as it
   was. In a space, a tip of another space not read here is still waited for (`## Not decided`, the last), and a new
-  genesis's state still says its cutoffs in one list.*
+  genesis's state still says its cutoffs in one list. A key a recovery left
+  behind, not revoked, counts to its person's cutoff too once they are out: before, all it signed went on counting.*
 - **A2. The Notes app's host runs no carries.** They are called from `hub.ts:533`, `:1081` and `youStore.ts:190` alone;
   `notes-host.ts` starts `Peers` without them, though the three workspace carries change what the peer layer reads, and
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
@@ -601,6 +602,10 @@ Each item a branch of its own with the test that shows it, merged one at a time,
 
 ## Later
 
+- A removal made on a device still waiting for the workspace's history names no commits, so nothing of the removed
+  person's counts by it (A1): made to wait, or refused there, without stopping someone from leaving such a copy.
+- A first copy refused for want of a commit that says whether a removed person's work still counts (A1) stays refused
+  if that commit never comes; it could be taken as its sender holds it.
 - What the readers did not reach: the identity's move (`peers/holder.ts`) and a space's keyring's epochs, `signerPipe.ts`,
   `sealing.ts`, `boxKey.ts` and most of `core/signer`; the transports (relay, TCP, LAN, tunnels, wake) and
   `peers/letGo.ts`; recovery, succession, spaces and the hub's server files; parts of `server/src/accounts.ts`; the

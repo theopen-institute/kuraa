@@ -8,6 +8,8 @@
 
 /* The editor's pane: the document's text, scrolled, or a past version's. */
 .editor-pane { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+/* A document that could not be opened, said below what is drawn over the page's top (Back and Forward, ⋯). */
+.editor-pane:not(.editor-embedded) > .banner { margin-top: var(--page-top-clear, 0px); }
 /* Navigation put away: a source file's numbered lines clear of the button that shows it again. */
 .panes.nav-hidden:not(.nav-drawer) .editor-pane:not(.editor-embedded) .editor-mount-lines { padding-left: var(--sp-34); }
 

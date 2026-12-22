@@ -3,7 +3,7 @@
 // clicks nor chooses. A press is a pointer's events as WebKit sends them for a touch (Playwright's touchscreen only
 // taps); a tap is a real one.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { E2E } from './env.js';
@@ -1191,4 +1191,47 @@ test('the page alone left on a touch screen (0349): Done at its upper right, whe
     return [...el.querySelectorAll('.help-row > *')].filter((c) => c.getBoundingClientRect().right > right + 1).map((c) => c.textContent);
   });
   expect(past).toEqual([]);
+});
+
+test('a document in a peek on a phone (1005): its bar\'s × under a finger, no way back drawn in it, and its top kept as its pictures come; in the file tree, a folder\'s name starts where a file\'s does', async ({ page }) => {
+  const folder = `peek-phone-${Date.now().toString(36)}`;
+  const make = async (path: string, content: string) => expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  // A tall picture, a grey PNG, put beside the document before it is made.
+  mkdirSync(join(E2E.dir, folder, 'a.md.files'), { recursive: true });
+  writeFileSync(join(E2E.dir, folder, 'a.md.files', 'tall.png'), png(600, 2600));
+  await make(`${folder}/a.md`, '---\ntitle: Alpha\n---\n\nSome text.\n\n![](a.md.files/tall.png)\n');
+  await make(`${folder}/.kuraa-set.yml`, 'properties: []\nviews:\n  - type: list\n    open: center-peek\n');
+  await make(`${folder}.md`, '---\ntitle: Beside\n---\n\nx\n');
+  // Its picture comes after its text is drawn, as it does over a slow line.
+  let send = () => {};
+  const held = new Promise<void>((r) => (send = r));
+  await page.route(/tall\.png/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  // As under an iPhone's clock and battery, which Playwright's phone has no room for.
+  await page.addStyleTag({ content: '@media (max-width: 700px) { .app { --reach-up: 59px !important; padding-top: 59px !important; } }' });
+  await page.getByTestId('show-navigation').tap();
+  const nameAt = async (row: string) => (await page.getByTestId(row).locator('.files-tree-name').boundingBox())!.x;
+  await expect(page.getByTestId(`file:${folder}.md`)).toBeVisible();
+  expect(Math.abs((await nameAt(`folder:${folder}`)) - (await nameAt(`file:${folder}.md`)))).toBeLessThanOrEqual(1);
+
+  await page.getByTestId(`folder:${folder}`).tap();
+  await page.getByTestId(`set-item-title:${folder}/a.md`).locator('..').tap();
+  const peek = page.getByTestId('peek');
+  await expect(peek.locator('h1.editor-title')).toHaveText('Alpha');
+  await expect(peek.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+  // The caret at the end of its text, as a document opens (0905), before its picture is there.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="peek"] [data-testid="editor"]'))).toBe(true);
+  send();
+  const scroller = peek.locator('.editor-scroll');
+  await expect.poll(() => scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(400);
+  // Two frames, for what the page does as it is laid out anew.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
+
+  await expect(peek.getByTestId('document-crumbs')).toHaveCount(0);
+  await page.getByTestId('peek-close').tap();
+  await expect(peek).toBeHidden();
 });

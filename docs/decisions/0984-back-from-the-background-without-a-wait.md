@@ -5,6 +5,10 @@ changes: [0717, 0943, 0804, 0327]
 ---
 # 0984 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1005](1005-the-iphones-reports-of-21-december.md).
+<!-- /made -->
+
 > Changes [0717](0717-the-phones-bar-keyboard-and-page.md) (the page looked at on coming back),
 > [0943](0943-the-page-reconnects-as-it-comes-back.md) (every return taken as a long one),
 > [0804](0804-git-audited.md) (the network's time limits, on a phone) and

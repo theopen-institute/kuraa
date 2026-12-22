@@ -430,7 +430,8 @@ export class Hub implements HubServed, HubParts {
 
   private rootFor(): string {
     const o = this.o;
-    return resolve(o.folder?.dir ?? o.root ?? o.settings?.current.workspaces ?? this.defaultRoot());
+    // On a phone the app's one folder, whatever was once chosen: the app's container moves with each update.
+    return resolve(o.folder?.dir ?? o.root ?? (o.filesShows ? undefined : o.settings?.current.workspaces) ?? this.defaultRoot());
   }
 
   /**

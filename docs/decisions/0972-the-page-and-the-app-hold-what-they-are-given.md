@@ -6,7 +6,7 @@ changes: [0196, 0446, 0613, 0683, 0792, 0811]
 # 0972 · The page and the app hold what they are given: books scrubbed, diagrams fetching nothing, the page never framed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md).
+> Changed by [0976](0976-a-browser-opened-by-a-code-good-once-and-phone-photos-cleaned.md) and [1005](1005-the-iphones-reports-of-21-december.md).
 <!-- /made -->
 
 > Changes how an EPUB's chapters are scrubbed ([0792](0792-what-the-architecture-review-of-15-december-found.md) A6),

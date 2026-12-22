@@ -19,6 +19,15 @@ window.__kuraaShell = {
 definePlatform(window.__kuraaPlatform ?? {});
 
 const KEY = 'kuraa:shell-config';
+/** Which start of the host this is (Host.swift): only so that its page is loaded, not kept; out of the address at once. */
+const START = 'start';
+{
+  const url = new URL(location.href);
+  if (url.searchParams.has(START)) {
+    url.searchParams.delete(START);
+    history.replaceState(history.state, '', url);
+  }
+}
 /** The app's own host's connection: the address the page is shown from and its access code, from the page's address. */
 function ownHost(): ShellConfig | null {
   const params = new URLSearchParams(location.search);

@@ -4,6 +4,10 @@ area: interface
 ---
 # 0318 · A finger's targets
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1005](1005-the-iphones-reports-of-21-december.md).
+<!-- /made -->
+
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0315](0315-a-formatting-bar-on-touch-screens.md):
 *what shows on hover is shown on a touch screen, with targets of 44px*. Apple and Google both ask for 44 points (48dp)
 for anything a finger must hit. [0309](0309-a-long-press-for-a-right-click.md) made the context menu's items that

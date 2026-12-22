@@ -6,7 +6,7 @@ changes: [0641]
 # 0905 · The cursor at the end on opening; folders a drag opened, shut again
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md).
+> Changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md) and [1005](1005-the-iphones-reports-of-21-december.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-18), from a tester's fifth round (0904's undecided item, and a report on

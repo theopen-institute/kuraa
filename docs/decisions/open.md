@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-324 not decided and 475 left for later, in 380 records.
+324 not decided and 474 left for later, in 379 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
-- [How Kuraa is made](#how-kuraa-is-made): 36
+- [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
 
@@ -2869,12 +2869,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The standard text for a package that carries no licence file, from SPDX's, where its licence is one of those.
 - Only what a copy holds: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's) would list the packages bundled, not all that are depended on.
 - What a copy fetches when asked (Mermaid, LibreOffice, Kokoro's model and ONNX Runtime on a computer, DAGitty; pandoc and Typst's fonts in the desktop app) is not in the copy, so not in its list: each comes with its…
-
-### [0980](0980-transitions-due-at-0-36-dropped.md) The transitions due at 0.36, dropped
-
-*Later* ([Later](0980-transitions-due-at-0-36-dropped.md#later)):
-
-- The first person's move (0705) split from the making of their folder, and dropped.
 
 ### [1000](1000-what-the-review-of-21-december-found.md) What the review of 21 December found
 

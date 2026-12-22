@@ -1,7 +1,7 @@
 // The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0705); signed out as on a
 // first run; one hub at a time, the signed-in person's, switched in place on the same address.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
@@ -206,80 +206,16 @@ describe('the people on a device', () => {
     expect(people.signedIn()).toBe(FIRST);
   });
 
-  it('moves the first person into a folder of their own as the app starts, once, the device’s own left where it is (0705)', async () => {
-    const base = temp();
-    const root = join(base, 'kuraa');
-    const data = join(base, 'data');
-    const people = new DevicePeople(join(root, 'people.json'), [data]);
-    const ada = await createPerson('Ada', people.personFileOf(FIRST));
-    mkdirSync(join(root, 'features.device-remarkable'), { recursive: true });
-    writeFileSync(join(root, 'features.device-remarkable', 'pairing.json'), '{}');
-    for (const f of ['format.json', 'dht-nodes.json', 'relay.json', '.format.json.kuraa-tmp-01ab']) writeFileSync(join(root, f), '{}');
-    for (const d of ['server', 'server-data', 'repositories']) mkdirSync(join(root, d));
-    // Grace, added since, beside Ada.
-    const grace = await people.signInNew();
-    await createPerson('Grace', people.personFileOf(grace));
-    mkdirSync(join(data, 'Deleted workspaces'), { recursive: true });
-    for (const f of ['workspaces.json', 'preferences.json', '.kuraa-system-search.json', 'hub-address.json']) writeFileSync(join(data, f), `"${f}"`);
-
-    const folder = (await people.settle())!;
-    expect(folder).toMatch(/^[0-9a-f]{16}$/);
-    expect(people.read()).toEqual({ v: 1, signedIn: folder, also: [grace], people: [{ folder, added: 0, first: true }, { folder: grace, added: expect.any(Number) }] });
-    expect(people.isFirst(folder)).toBe(true);
-    expect(people.isFirst(grace)).toBe(false);
-    // Hers in her folder; the device's where they were.
-    expect(JSON.parse(readFileSync(people.personFileOf(folder), 'utf8'))).toMatchObject({ name: 'Ada', id: ada.id });
-    expect(existsSync(join(people.folderOf(folder), 'features.device-remarkable', 'pairing.json'))).toBe(true);
-    expect(existsSync(join(root, 'person.json'))).toBe(false);
-    expect(existsSync(join(root, 'signing.json'))).toBe(false);
-    for (const f of ['format.json', 'dht-nodes.json', 'relay.json', '.format.json.kuraa-tmp-01ab', 'server', 'server-data', 'repositories', 'people.json']) expect(existsSync(join(root, f)), f).toBe(true);
-    expect(JSON.parse(readFileSync(people.personFileOf(grace), 'utf8'))).toMatchObject({ name: 'Grace' });
-    // Her data in hers: her list and what was put away moved, her preferences copied, the app's own left.
-    const theirs = DevicePeople.dataOf(data, folder);
-    expect(['workspaces.json', '.kuraa-system-search.json', 'Deleted workspaces', 'preferences.json'].filter((f) => existsSync(join(theirs, f)))).toHaveLength(4);
-    expect(['preferences.json', 'hub-address.json'].filter((f) => existsSync(join(data, f)))).toHaveLength(2);
-    expect(existsSync(join(data, 'workspaces.json'))).toBe(false);
-    // Once.
-    expect(await people.settle()).toBeNull();
-    expect(people.signedIn()).toBe(folder);
-  });
-
-  it('gives a device with no one yet its first person’s folder at once; goes on with a move cut short; undoes one that fails', async () => {
+  it('gives a device with no one yet its first person’s folder as the app first starts, once (0705)', async () => {
     const fresh = new DevicePeople(join(temp(), 'kuraa', 'people.json'));
     const made = (await fresh.settle())!;
+    expect(made).toMatch(/^[0-9a-f]{16}$/);
     expect(fresh.read()).toEqual({ v: 1, signedIn: made, people: [{ folder: made, added: 0, first: true }] });
     expect(existsSync(fresh.folderOf(made))).toBe(true);
-
-    // Cut short: listed as moving, her identity's file still in the device's folder.
-    const root = join(temp(), 'kuraa');
-    const people = new DevicePeople(join(root, 'people.json'));
-    await createPerson('Ada', people.personFileOf(FIRST));
-    const folder = '0123456789abcdef';
-    mkdirSync(people.folderOf(folder), { recursive: true });
-    writeFileSync(people.file, JSON.stringify({ v: 1, signedIn: folder, people: [{ folder, added: 0, first: true, moving: true }] }));
-    // Not let go of as empty meanwhile.
-    expect(await people.tidy()).toEqual([]);
-    expect(await people.settle()).toBe(folder);
-    expect(existsSync(people.personFileOf(folder))).toBe(true);
-    expect(people.read().people).toEqual([{ folder, added: 0, first: true }]);
-
-    // Failing: her data's folder not writable. Undone: hers back where they were, the list as it was.
-    if (process.getuid?.() === 0) return;
-    const base = temp();
-    const data = join(base, 'data');
-    mkdirSync(data);
-    writeFileSync(join(data, 'workspaces.json'), '[]');
-    const failing = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
-    await createPerson('Bo', failing.personFileOf(FIRST));
-    chmodSync(data, 0o500);
-    try {
-      await expect(failing.settle()).rejects.toThrow();
-    } finally {
-      chmodSync(data, 0o700);
-    }
-    expect(existsSync(join(base, 'kuraa', 'person.json'))).toBe(true);
-    expect(failing.read().people).toEqual([{ folder: FIRST, added: 0, first: true }]);
-    expect(readdirSync(join(base, 'kuraa', 'people'))).toEqual([]);
+    expect(fresh.isFirst(made)).toBe(true);
+    // Once.
+    expect(await fresh.settle()).toBeNull();
+    expect(fresh.signedIn()).toBe(made);
   });
 
   it('finds “the” person, where a process keeps one, by who is signed in (0705)', () => {
@@ -322,7 +258,9 @@ describe('one hub on a device', () => {
     mkdirSync(web);
     writeFileSync(join(web, 'index.html'), '<!doctype html><html><head><title>Kuraa</title></head><body></body></html>');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     let port = 0;
     const started: PersonStart[] = [];
     const device = new DeviceHub({
@@ -338,7 +276,7 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
-      // The first person given a folder of their own as the device started (0705): theirs alone, nothing of theirs left in the device's.
+      // The first person in a folder of their own (0705): theirs alone, nothing of theirs in the device's.
       const adaF = people.signedIn();
       expect(adaF).toMatch(/^[0-9a-f]{16}$/);
       expect(existsSync(join(root, 'person.json'))).toBe(false);
@@ -387,7 +325,9 @@ describe('one hub on a device', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const cleared: string[] = [];
     const services: { [name: string]: unknown } = {
       notify: { show: async () => false, allow: async () => false, clear: async (p?: string) => void cleared.push(`notifications ${p}`) },
@@ -446,11 +386,13 @@ describe('one hub on a device', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    const ada = await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    const ada = await createPerson('Ada', people.personFileOf(adaFolder));
     // A credential kept here alone, and one Ada's other devices share (0206).
-    mkdirSync(join(root, 'features.device-remarkable'), { recursive: true });
-    writeFileSync(join(root, 'features.device-remarkable', 'pairing.json'), JSON.stringify({ credential: 'k1', account: { name: 'ada@remarkable', libraries: [] } }));
-    writeFileSync(join(root, 'features.device-remarkable', 'other.json'), JSON.stringify({ credential: 'k2', account: { name: 'ada@other' }, fromStore: true }));
+    mkdirSync(join(people.folderOf(adaFolder), 'features.device-remarkable'), { recursive: true });
+    writeFileSync(join(people.folderOf(adaFolder), 'features.device-remarkable', 'pairing.json'), JSON.stringify({ credential: 'k1', account: { name: 'ada@remarkable', libraries: [] } }));
+    writeFileSync(join(people.folderOf(adaFolder), 'features.device-remarkable', 'other.json'), JSON.stringify({ credential: 'k2', account: { name: 'ada@other' }, fromStore: true }));
     let port = 0;
     const device = new DeviceHub({
       people,
@@ -520,7 +462,9 @@ describe('one hub on a device', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
     let port = 0;
@@ -624,10 +568,12 @@ describe('several people signed in at once (0479, step 2)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     const memory = new DeviceMemory();
     let port = 0;
     const started: PersonStart[] = [];
@@ -706,10 +652,12 @@ describe('several people signed in at once (0479, step 2)', () => {
     const base = temp();
     const root = join(base, 'kuraa');
     const people = new DevicePeople(join(root, 'people.json'), [join(base, 'data')]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     // Hubs that start at once and are let go of when told: the switch held in its letting go meanwhile.
     let leaving!: () => void;
     const left = new Promise<void>((r) => (leaving = r));
@@ -750,10 +698,12 @@ describe('a report on a device several people use (0998)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     // The device's one log, every hub's lines in it as the desktop app writes them.
     const log = join(base, 'logs', 'kuraa.log');
     mkdirSync(dirname(log), { recursive: true });
@@ -811,10 +761,12 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     let port = 0;
     const shown: string[] = [];
     let told = 0;
@@ -882,10 +834,12 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     // The device's clock moved on between one word of memory short and the next (a burst is said once).
     let clock = 0;
     const memory = new DeviceMemory(() => clock);
@@ -941,10 +895,12 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     let port = 0;
     const device = new DeviceHub({
       people,
@@ -981,10 +937,12 @@ describe('the device’s services by person (0479, step 3)', () => {
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    await createPerson('Ada', people.personFileOf(FIRST));
+    // The device's first person in a folder of their own, as the app first starts (settle, 0705).
+    const adaFolder = (await people.settle())!;
+    await createPerson('Ada', people.personFileOf(adaFolder));
     const grace = await people.signOut();
     await createPerson('Grace', people.personFileOf(grace));
-    await people.signIn(FIRST);
+    await people.signIn(adaFolder);
     await people.signInAlso(grace);
     let port = 0;
     const device = new DeviceHub({

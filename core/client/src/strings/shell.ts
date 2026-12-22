@@ -218,6 +218,8 @@ export const shellStrings = {
     recoverySign: 'Save recovery key',
     /** Who else has the open document open, in the window's row (0514). */
     hereNow: (names: string[]) => `Here now: ${names.join(', ')}`,
+    /** Over their names, listed at a phone's width (1000 C2). */
+    hereNowHeading: 'Here now',
     /** Whose window this is, where several people are signed in on this computer (0479), in its row (0514). */
     whoseWindow: (name: string) => `${name}’s window: Settings`,
     /** The same, in place of the document's ⋯ (0568), its menu. */

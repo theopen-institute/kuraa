@@ -147,7 +147,7 @@ describe.skipIf(!pandocWasm())('Import', () => {
   it('refuses what it cannot do, in words', async () => {
     expect((await post('run', { session: 'session-none-1', kind: 'word' })).status).toBe(404);
     await send('session-bad-1', { 'notes.txt': new Uint8Array([65]) });
-    expect((await post('run', { session: 'session-bad-1', kind: 'word', into: '' })).body.error).toMatchObject({ code: 'bad-request', message: expect.stringMatching(/can’t be imported\. Use Word, OpenDocument/) });
+    expect((await post('run', { session: 'session-bad-1', kind: 'word', into: '' })).body).toMatchObject({ code: 'bad-request', error: expect.stringMatching(/can’t be imported\. Use Word, OpenDocument/) });
     await send('session-bad-2', { 'x.docx': new Uint8Array([1, 2, 3]) });
     expect((await post('run', { session: 'session-bad-2', kind: 'word', into: 'nowhere' })).status).toBe(404);
     expect((await upload('session-bad-3', '../up.txt', new Uint8Array(0))).status).toBe(400);

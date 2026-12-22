@@ -1,33 +1,19 @@
-// A document's runner, the core's (0423 §4: `kuraa.code` 1.1, made with its room in rooms.ts): the runs the host
-// reports for a document, and which run belongs to which of the chunks its editor finds (chunks.ts, the editor's half;
-// how they are drawn is a component's: 0322).
+// A document's runner, Running code's (1000 M2: the core's until then, `kuraa.code` 1.1's, made with its room): the runs
+// the host reports for a document, and which run belongs to which of the chunks its editor finds (the editor's half;
+// how they are drawn is chunks.ts', 0322). Asked of the component by the editor (`code.runner`, runners.ts).
 //
 // Chunks have no ids in the file, so runs are matched to chunks in passes: by
 // label, then by code, then by position among unlabelled chunks. A run claimed
 // in an earlier pass is not offered to later ones, so a chunk inserted above
 // another does not take over its output.
 //
-// What the host's run broker says of a document's runs comes in its room, on the session's generic channel under the
-// runs service's name (RUNS_WORD, 0627: the host's run-messages.ts), read here as RunsMessage.
-import { hashText } from '@kuraa-writer/kernel';
-import type { ChunkRef, RunRecord, RunStep } from '@kuraa-writer/run-kit';
-import type { HostApi, RunInfo, RunSessionInfo } from './api.js';
-import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/page-kit';
-import { chunkDrawer, onChunkDrawers } from './code.js';
+// What the host's run broker says of a document's runs comes in its room, on the runs service's word (RUNS_WORD, 0627:
+// the host's run-messages.ts; `room.onWord`, kuraa.rooms 2.1), read here as RunsWord; what it runs, and its routes, are
+// the core's `kuraa.running`.
+import { hashText, type ChunkRef, type CodeChunkFound, type CodeChunkState, type DocumentRunner, type RunInfo, type RunningService, type RunRecord, type RunSessionInfo, type RunStep, type RunsWord } from '@kuraa-writer/page-kit';
+import { chunkDrawer, onChunkDrawers } from './session.js';
 import { S } from './strings.js';
 import { after, chainKey, FRESH, startFrom, upToDate, type SessionState } from './run-states.js';
-
-/** The channel the host's run broker speaks on in rooms: the runs service's name (run-kit's RUNS_SERVICE). */
-export const RUNS_WORD = 'kuraa.runs';
-
-/** What the run broker says in a room (the host's run-messages.ts). */
-export type RunsMessage =
-  | { type: 'run'; run: RunRecord }
-  /** These runs are gone: cleared here, or on another device of the workspace. */
-  | { type: 'runs-removed'; path: string; ids: string[] }
-  | { type: 'run-session'; session: RunSessionInfo }
-  /** A workspace's packages changed (installed, removed, restored). */
-  | { type: 'packages'; engine: string; message: string };
 
 /** A chunk as the editor found it, with its code's hash, which runs name it by; and its key and the one above it (0842). */
 export interface Chunk extends CodeChunkFound {
@@ -70,10 +56,9 @@ export class ChunkRunner {
   version = 0;
 
   constructor(
-    private readonly api: HostApi,
+    private readonly api: RunningService,
     readonly path: string,
     private current: RunInfo,
-    private readonly user: () => { name: string; email: string; color: string },
   ) {
     this.session = { path, engine: null, environment: null, state: 'none', message: null, id: null, steps: [] };
   }
@@ -129,7 +114,7 @@ export class ChunkRunner {
     if (env?.available) return null;
     if (this.info.runsFor?.length) return null;
     if (!env) return null;
-    return [env.message || S.code.cannotRun, this.info.elsewhere].filter(Boolean).join(' ');
+    return [env.message || S.cannotRun, this.info.elsewhere].filter(Boolean).join(' ');
   }
 
   /** The id of the engine that runs chunks of `engine` (a chunk's engine, e.g. `r`): this device's, or another's (0368). */
@@ -153,7 +138,7 @@ export class ChunkRunner {
     const engines = [...this.info.engines, ...this.elsewhereEngines];
     const byId = engines.find((e) => e.id === this.session.engine);
     const used = engines.find((e) => this.chunks.some((c) => e.handles.includes(c.engine)));
-    return (byId ?? used)?.label ?? S.code.engine;
+    return (byId ?? used)?.label ?? S.engine;
   }
 
   get hasRunnableChunks(): boolean {
@@ -198,7 +183,7 @@ export class ChunkRunner {
     this.emit();
   }
 
-  receive(m: RunsMessage): void {
+  receive(m: RunsWord): void {
     if (m.type === 'run' && m.run.path === this.path) {
       if (m.run.state === 'cancelled') this.runs.delete(m.run.id);
       else this.runs.set(m.run.id, m.run);
@@ -295,7 +280,7 @@ export class ChunkRunner {
   async run(found: CodeChunkFound, part?: string): Promise<void> {
     const c = hashed(found);
     const code = part ?? c.code;
-    const run = await this.api.run({ path: this.path, engine: c.engine, code, header: c.header, chunk: this.ref(c, code, part !== undefined), by: this.user() });
+    const run = await this.api.run({ path: this.path, engine: c.engine, code, header: c.header, chunk: this.ref(c, code, part !== undefined) });
     // Asked of another device (0368): this device's to stop. The host's broadcast may have arrived first, with a later
     // state, and drawn the run as that device's own (Run, not Stop): drawn again now it is known to be asked from here.
     const asked = !!run.device && !this.askedElsewhere.has(run.id);
@@ -415,11 +400,11 @@ export class ChunkRunner {
   }
 
   interrupt(): Promise<unknown> {
-    return this.api.interruptRuns(this.path);
+    return this.api.interrupt(this.path);
   }
 
   restart(): Promise<unknown> {
-    return this.api.restartRuns(this.path);
+    return this.api.restart(this.path);
   }
 
   /** The engine whose packages this document's chunks use, if it manages packages. */
@@ -433,11 +418,11 @@ export class ChunkRunner {
   }
 
   installPackages(engine: string, refs: string[]) {
-    return this.api.installPackages(engine, refs, this.user());
+    return this.api.install(engine, refs);
   }
 
   removePackages(engine: string, names: string[]) {
-    return this.api.removePackages(engine, names, this.user());
+    return this.api.remove(engine, names);
   }
 
   async clear(pos: number): Promise<void> {
@@ -445,13 +430,13 @@ export class ChunkRunner {
     if (!s.last) return;
     for (const [id, r] of this.runs) if (r.id === s.last.id || (r.chunk.codeHash === s.last.chunk.codeHash && FINISHED.has(r.state))) this.runs.delete(id);
     this.emit();
-    await this.api.clearRuns(this.path, s.last.chunk);
+    await this.api.clear(this.path, s.last.chunk);
   }
 }
 
 const runners = new WeakMap<ChunkRunner, DocumentRunner>();
 
-/** A runner as an editor is given it (`kuraa.code` 1.1's `runner`): the same object for the same runner. */
+/** A runner as an editor is given it (`code.runner`'s, `kuraa.code` 1.1's `runner`): the same object for the same runner. */
 export function documentRunner(r: ChunkRunner): DocumentRunner {
   let d = runners.get(r);
   if (!d) {

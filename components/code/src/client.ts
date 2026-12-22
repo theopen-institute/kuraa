@@ -1,17 +1,22 @@
 // Running code's page part (0092; 0417 §3): the open document's code session in its ⋯ menu (how it stands, Run all,
 // Interrupt, Restart, Packages…) (`shell.menus`), the Packages dialog (`shell.surfaces`, the dialog layer), a way to it
 // in Settings › Components, in its row (`shell.settings`), and each chunk's run controls and output (0322, chunks.ts),
-// with what is said beside one whose output or session misses the code above (0320, behind.ts). All through the core's
-// code service (`kuraa.code`), the session the core follows for the open document.
+// with what is said beside one whose output or session misses the code above (0320, behind.ts). Since 1000 M2 the
+// documents' runners are its own too (runners.ts, runner.ts), offered to the editor that finds a document's chunks
+// (`code.runner`, contract.ts), asking the core's `kuraa.running`; the open document's session, for Settings and the
+// Packages dialog, is asked of the core (`kuraa.code`), which knows which document is open, and asks this for it.
 //
 // Sealed (0426): it imports only what the page shares (the kit, Vue) and its own files; its look is its own (`styles`,
 // from styles.css, every class it draws starting "code-", beside feature-ui's common ones), the chunks' controls and
 // output it draws in the editor's code blocks among it. Its host half imports the kit and run-kit, which the host
 // shares. dev/tools/component-test/test/sealed.test.ts builds and checks it as a component from elsewhere.
 import { createApp } from 'vue';
-import { KURAA_CODE, CODE_RUN_KEYS, contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
+import { KURAA_CODE, CODE_RUN_KEYS, contribute, definePage, offer, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type CodeSession, type FeatureMenuEntry, type PageContext } from '@kuraa-writer/page-kit';
 import PackagesPanel from './PackagesPanel.vue';
 import { drawChunk } from './chunks.js';
+import { CODE_RUNNER } from './contract.js';
+import { codeRunners } from './runners.js';
+import { addChunkDrawer } from './session.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -74,11 +79,13 @@ function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
 }
 
 export const codeClient = definePage('code', (ctx) => {
-  const code = ctx.service(KURAA_CODE);
-  // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322).
-  const stopChunks = code.drawChunks((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys)));
+  // Each chunk's run controls and output, and whether they miss the code above as it reads (0320, 0322): its own, first.
+  const stopChunks = addChunkDrawer((chunk) => drawChunk(chunk, (keys) => ctx.keyLabel(keys)));
+  // Documents' runners (1000 M2), for the editor.
+  const runners = codeRunners(ctx);
   return {
     styles: STYLES,
+    services: [offer(CODE_RUNNER, runners.service)],
     contributes: [
       contribute(SHELL_SURFACES_2, {
         id: PACKAGES,
@@ -98,8 +105,8 @@ export const codeClient = definePage('code', (ctx) => {
           { group: S.help.group, does: S.help.runChunk, keys: [CODE_RUN_KEYS.chunk] },
           { group: S.help.group, does: S.help.runLine, keys: [CODE_RUN_KEYS.line] },
         ],
-        documentMenu() {
-          const session = code.session();
+        documentMenu(document) {
+          const session = runners.service.session(document.path);
           const st = session?.status();
           if (!session || !st?.runnable) return [];
           const lines: FeatureMenuEntry[] = [stateLine(session)];
@@ -116,7 +123,10 @@ export const codeClient = definePage('code', (ctx) => {
       }),
       contribute(SHELL_SETTINGS, { place: 'workspace', label: S.settings.label, inline: true, mount: (element) => mountSettings(element, ctx) }),
     ],
-    close: stopChunks,
+    close: () => {
+      stopChunks();
+      runners.stop();
+    },
   };
 });
 

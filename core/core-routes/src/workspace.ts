@@ -1,8 +1,12 @@
 // The workspace as a whole (0831 R10e): what it is and runs, its name, a copy to send, its components, a document's
 // room, files deleted outside the app or on other devices, its history as last checked, and syncing now. The host's
 // http.ts answers them (its workspaceRoutes), the page's hostApi.ts asks them.
+import type { RunInfo } from '@kuraa-writer/kernel';
 import { coreRoute, wire } from './route.js';
 import type { Asker } from './files.js';
+
+// What a host runs (0368), the page's service too (`kuraa.running`, 1000 M2): the kernel's.
+export type { RunInfo };
 
 /**
  * How a workspace behaves (0878): parameters it sets, each with a default, by its kind (a notes workspace's preset,
@@ -30,23 +34,6 @@ export const DEFAULT_PARAMETERS: Readonly<WorkspaceParameters> = Object.freeze({
 
 /** The parameters as a kind or a workspace's file sets them: each may be left to its default. */
 export type ParametersSet = Partial<WorkspaceParameters>;
-
-/** What this host runs, for the page. */
-export interface RunInfo {
-  enabled: boolean;
-  engines: { id: string; label: string; handles: string[]; packages: boolean }[];
-  /** Whether people may install packages here. */
-  allowInstalls: boolean;
-  /** Where this workspace's code runs, and whether that is available. */
-  environment: { id: string; label: string; sandboxed: boolean; available: boolean; message: string } | null;
-  /** Where code cannot run here: which other device of the workspace could (0368), in words. */
-  elsewhere?: string;
-  /**
-   * The devices that would run code for this one (0368), the first to be asked first: what they run, and whether they
-   * are online. A chunk none here runs is sent to them.
-   */
-  runsFor?: { device: string; online: boolean; engines: { id: string; label: string; handles: string[] }[] }[];
-}
 
 export interface WorkspaceInfo {
   /** What the workspace is called: its own name, the same on every device (0061), else what this device calls it. */

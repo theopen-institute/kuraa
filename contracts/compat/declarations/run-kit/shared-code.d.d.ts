@@ -72,17 +72,6 @@ type ResolvedLinks = {
         text: string | null;
     };
 };
-
-/**
- * A shell command updating apt's package lists, trying up to three times while
- * any could not be fetched (a mirror not reached, a mirror in the middle of a
- * sync), with a pause between that grows. After the third it goes on with what
- * it has, as a single `apt-get update` would: what fails then says why.
- * POSIX sh, for a Containerfile's RUN (`&&` after it) and for scripts run with
- * `set -eu`. apt before 2.1.16 does not know the option and ignores it.
- */
-declare const APT_UPDATE: string;
-
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 type ChunkOutput = {
     type: 'text';
@@ -136,10 +125,6 @@ interface ChunkRef {
     /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0842). @since kuraa.run.engines 1.1 */
     from?: string;
 }
-/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
-declare const FRESH_STATE = "fresh";
-/** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
-declare const STATE_KEY: RegExp;
 type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
 /**
  * A chunk's run as a session remembers it. A session's steps, in the order they
@@ -204,6 +189,21 @@ interface RunRecord {
     finishedAt: string | null;
     ms: number | null;
 }
+
+/**
+ * A shell command updating apt's package lists, trying up to three times while
+ * any could not be fetched (a mirror not reached, a mirror in the middle of a
+ * sync), with a pause between that grows. After the third it goes on with what
+ * it has, as a single `apt-get update` would: what fails then says why.
+ * POSIX sh, for a Containerfile's RUN (`&&` after it) and for scripts run with
+ * `set -eu`. apt before 2.1.16 does not know the option and ignores it.
+ */
+declare const APT_UPDATE: string;
+
+/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
+declare const FRESH_STATE = "fresh";
+/** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
+declare const STATE_KEY: RegExp;
 /** The most files with changes not yet committed that a record names (MadeFrom.uncommitted). */
 declare const MADE_FROM_NAMED = 50;
 /** What an output was made from (0081), read back from a file or another device: its shape checked, or null. */

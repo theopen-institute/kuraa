@@ -1,5 +1,7 @@
 // `kuraa.code` (0011, 0092, 0322, 0368, 0423 §4): the open document's code session, its chunks' runner and runs, and
-// the workspace's packages, as the core's service to page parts gives them. Apart from index.ts since 0792 R7.
+// the workspace's packages, as the core's service to page parts gives them. Apart from index.ts since 0792 R7. Since
+// 1000 M2 the runners and their sessions are Running code's (`@kuraa-writer/code/contract`'s `code.runner`, which an
+// editor asks), and the core serves this by asking it; what the host runs, and its routes, are `kuraa.running`'s.
 import type { PackageInfo, PackageResult } from '@kuraa-writer/kernel';
 import type { Room } from './rooms.js';
 import { coreServicePoint } from './services.js';
@@ -27,9 +29,10 @@ export interface CodeService {
    */
   drawChunks(draw: (chunk: CodeChunkView) => () => void): () => void;
   /**
-   * A document's runner, for the editor that finds and draws its chunks (0423 §4): its room's (`kuraa.rooms`), made by
-   * the core with the room, told what the host runs and where (0368) and the runs it reports. Null where the room is not
-   * open here, or its document's type runs no code.
+   * A document's runner, for the editor that finds and draws its chunks (0423 §4): its room's (`kuraa.rooms`), told what
+   * the host runs and where (0368) and the runs it reports. Running code's since 1000 M2 (`code.runner`, which an editor
+   * asks now), asked by the core for this: until Running code is in use, one that runs and draws nothing, becoming its
+   * runner as it comes. Null where its document's type runs no code.
    * @since kuraa.code 1.1
    */
   runner(room: Room): DocumentRunner | null;

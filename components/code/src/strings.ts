@@ -4,6 +4,10 @@ const rules = new Intl.PluralRules('en');
 const count = (n: number, one: string, other: string): string => `${n.toLocaleString()} ${rules.select(n) === 'one' ? one : other}`;
 
 export const S = {
+  /** What runs the code, where no engine's own name is known (the core's until 1000 M2). */
+  engine: 'Code',
+  cannotRun: 'Code cannot run here now.',
+  outputsFailed: 'Could not load the outputs of the code chunks.',
   session: { none: 'not started', starting: 'starting…', ready: 'ready', busy: 'running', stopped: 'stopped', failed: 'failed' } as Record<string, string>,
   notAvailable: (label: string) => `${label}: not available`,
   runAll: 'Run all',

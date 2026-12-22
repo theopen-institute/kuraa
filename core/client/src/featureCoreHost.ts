@@ -1,11 +1,13 @@
 // The host's own services offered to the page parts in use (0089, 0091, 0092, 0196, 0268, 0317, 0422; CoreHost), out of
-// featureHost.ts (0792 R8): renders, documents' headers and history, code sessions, pages published, tools, your
-// personal backups, always the open workspace's; and those told when tools, the code session or the history change.
+// featureHost.ts (0792 R8): renders, documents' headers and history, code sessions, running code (1000 M2), pages
+// published, tools, your personal backups, always the open workspace's; and those told when tools, the code session, what
+// the host runs or the history change.
 import { watch, type Ref } from 'vue';
-import type { CodeSession, CoreHost, DocumentRunner, NameInFiles, Person, Room } from '@kuraa-writer/page-kit';
+import type { CoreHost, NameInFiles, Person, RunInfo } from '@kuraa-writer/page-kit';
+import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { QueryClient } from '@tanstack/vue-query';
 import type { HostApi } from './api.js';
-import { addChunkDrawer } from './code.js';
+import { codeOne, type CodeRunnerLike } from './codeOne.js';
 import { pageBackups } from './backupService.js';
 import { makeQueryClient } from './forApi.js';
 import { S } from './strings.js';
@@ -37,20 +39,36 @@ export interface CoreHostShell {
   nameInFiles?: NameInFiles;
   /** A version was saved by a feature: the history has one more. */
   committed?(): void;
-  /** The open document's code session (0092), if it runs code. */
-  codeSession?(): CodeSession | null;
-  /** A room's runner (0423 §4: `kuraa.code` 1.1), the core's, made with the room. */
-  runnerOf?(room: Room): DocumentRunner | null;
+  /** The open document (0092: its code session is `kuraa.code`'s), where one is shown. */
+  documentPath?(): string | null;
+  /** A file's type, as the page opens it: a runner only for one that runs code. */
+  typeOf?(path: string): DocumentType | undefined;
   /** The workspace is shared through a server, where pages can be published from it (0268, 0328). */
   shared?(): boolean;
+  /** What the open workspace's host runs, and where (0368), as the workspace says it now: followed (`kuraa.running`, 1000 M2). */
+  runInfo?(): RunInfo | undefined;
 }
 
-export function useCoreHost(o: CoreHostShell) {
+/** Nothing runs: what the host says until it has said (`kuraa.running`). */
+export const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
+
+/**
+ * `codeRunner`: Running code's service of documents' runners while it is in use (1000 M2), which `kuraa.code` 1 asks;
+ * `codeServiceChanged` says it may be another.
+ */
+export function useCoreHost(o: CoreHostShell, parts: { codeRunner?(): CodeRunnerLike | null } = {}) {
   const { api } = o;
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
-  /** Told when the open document's code session is another (0092). */
-  const codeListeners = new Set<() => void>();
+  // `kuraa.code` 1, Running code's runners and sessions asked (1000 M2).
+  const code = codeOne({
+    service: () => parts.codeRunner?.() ?? null,
+    documentPath: () => o.documentPath?.() ?? null,
+    runsCode: (path) => {
+      const type = o.typeOf?.(path);
+      return !!type && runsCode(type);
+    },
+  });
   /** Told when the history may have a version more (DocumentService.onHistory, 0317). */
   const historyListeners = new Set<() => void>();
   function historyChanged() {
@@ -62,8 +80,18 @@ export function useCoreHost(o: CoreHostShell) {
       }
     }
   }
+  /** Told when what the host runs, or where, changed (`kuraa.running`, 1000 M2). */
+  const runListeners = new Set<() => void>();
+  // What the host runs, told when it changes, not on every workspace refresh: none where nothing runs here and no other
+  // device would run code for this one (0368).
+  const runKey = () => {
+    const run = o.runInfo?.();
+    return run && (run.enabled || run.runsFor?.length) ? JSON.stringify(run) : '';
+  };
+  watch(runKey, () => tell(runListeners, 'what the host runs changing'));
   const toolsChanged = () => tell(toolListeners, 'a tool changing');
-  const codeChanged = () => tell(codeListeners, 'the code session changing');
+  /** The open document is another: its code session may be. */
+  const codeChanged = () => code.documentChanged();
   /** Your personal backups of the open workspace (0422), for the panel a feature draws. */
   const backups = pageBackups(() => api.value, o.queries ?? makeQueryClient());
   watch(api, () => backups.workspaceChanged());
@@ -100,14 +128,25 @@ export function useCoreHost(o: CoreHostShell) {
         return () => historyListeners.delete(fn);
       },
     },
-    code: {
-      session: () => o.codeSession?.() ?? null,
-      onSession: (fn) => {
-        codeListeners.add(fn);
-        return () => codeListeners.delete(fn);
+    code: code.code,
+    // What the host runs, and its routes for running code (1000 M2): the Code component's runner's; you the one who asks.
+    running: {
+      info: () => {
+        const key = runKey();
+        return key ? (JSON.parse(key) as RunInfo) : NO_RUN;
       },
-      drawChunks: (fn) => addChunkDrawer(fn),
-      runner: (room) => o.runnerOf?.(room) ?? null,
+      onInfo: (fn) => {
+        runListeners.add(fn);
+        return () => void runListeners.delete(fn);
+      },
+      runs: (p) => api.value.runs(p),
+      run: (request) => api.value.run({ ...request, by: o.person() }),
+      interrupt: (p) => api.value.interruptRuns(p),
+      restart: (p) => api.value.restartRuns(p),
+      clear: (p, chunk) => api.value.clearRuns(p, chunk),
+      packages: (engine) => api.value.packages(engine),
+      install: (engine, refs) => api.value.installPackages(engine, refs, o.person()),
+      remove: (engine, names) => api.value.removePackages(engine, names, o.person()),
     },
     // Pages published (0268): the Publish dialog a feature's (0328), who may publish the host's.
     publications: {
@@ -127,5 +166,5 @@ export function useCoreHost(o: CoreHostShell) {
       },
     },
   };
-  return { coreHost, toolsChanged, codeChanged, historyChanged };
+  return { coreHost, toolsChanged, codeChanged, codeServiceChanged: code.serviceChanged, historyChanged };
 }

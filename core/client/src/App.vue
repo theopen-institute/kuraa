@@ -486,17 +486,14 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   // Documents' rooms (0423 §4: `kuraa.rooms`): held by the pane whose document tab one is opened for (0423 step 4:
   // `tab`), else by no pane.
   rooms: () => roomsService,
-  // What formats do in an editor, the blocks drawn in it, and a room's runner (0423 step 2: `kuraa.formats`,
-  // `kuraa.blocks`, `kuraa.code` 1.1), the core's.
+  // What formats do in an editor and the blocks drawn in it (0423 step 2: `kuraa.formats`, `kuraa.blocks`), the core's.
   formatsService: () => formatsService,
   blocksService: () => blocks,
-  runnerOf: (room) => rooms.runnerOf(room),
   // A link followed as ⌘-click does: a component's kind, a web address, a file (openLink, below).
   followLink: (href, from) => openLink(href, from),
   type: () => type.value,
   viewing: () => viewing.value,
   document: () => activeDoc.value,
-  status: () => status.value,
   shownAt: (p) => shownAt(p),
   historyKey,
   marksAsked,
@@ -524,7 +521,8 @@ watch(notice, (n) => void (n?.kind === 'warn' && actedJustNow() && fh.moment('re
 const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
-watch(() => status.value?.runner, () => fh.codeChanged());
+// Another document open: its code session (`kuraa.code`, Running code's for it since 1000 M2) may be another.
+watch(() => (path.value && type.value && !viewing.value ? path.value : null), () => fh.codeChanged());
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));

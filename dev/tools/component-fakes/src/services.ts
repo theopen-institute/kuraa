@@ -1,7 +1,8 @@
 // The editor's other services, faked (0423 §4, step 2): what a document's format does in an editor (`kuraa.formats`),
-// the blocks drawn in it (`kuraa.blocks`), and code chunks' runners (`kuraa.code` 1.1), each in memory, what the part
+// the blocks drawn in it (`kuraa.blocks`), code chunks' runners (`kuraa.code` 1.1), and what the host runs and its run
+// routes (`kuraa.running`, 1000 M2), each in memory, what the part
 // asks of them recorded, changes told when the test says. Given to `fakePageContext` by name (`services`).
-import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, FormatsService, Room } from '@kuraa-writer/page-kit';
+import type { BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkRef, CodeChunkDrawer, CodeChunkFound, CodeChunkRun, CodeService, CodeSession, DocumentRunner, DocumentRuns, FormatsService, PackageInfo, Room, RunInfo, RunningService, RunRequest } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
 import { serviceName, servicesByName } from '@kuraa-writer/page-kit';
 
@@ -250,6 +251,73 @@ export function fakeCode(o: FakeCodeOptions = {}): FakeCode {
     setSession(s) {
       session = s;
       sessions.tell();
+    },
+  };
+}
+
+/** What a fake running service is told (`kuraa.running`, 1000 M2). */
+export interface FakeRunningOptions {
+  /** What the host runs, and where; nothing where unsaid. */
+  info?: RunInfo;
+  /** Each document's runs as the host keeps them, by path; none, a session never started, where unsaid. */
+  runs?: { [path: string]: Partial<DocumentRuns> };
+  /** The workspace's packages, by engine; none where unsaid. */
+  packages?: { [engine: string]: PackageInfo[] };
+  /** Why the host refuses a run, where it does: its words; runs queued where unsaid. */
+  refuse?: string;
+}
+
+/** A fake running service, and what the test reads of it and does to it. */
+export interface FakeRunning extends RunningService {
+  /** The runs asked, the sessions interrupted and restarted, the outputs cleared and the packages changed, in order. */
+  readonly asked: { call: 'run' | 'interrupt' | 'restart' | 'clear' | 'install' | 'remove'; path?: string; engine?: string; request?: Omit<RunRequest, 'by'>; chunk?: ChunkRef; names?: string[] }[];
+  /** What the host runs changed: those listening told. */
+  setInfo(info: RunInfo): void;
+}
+
+const NOTHING_RUNS: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
+
+/** What the open workspace's host runs and its run routes (`kuraa.running`), in memory: nothing runs, what is asked recorded. */
+export function fakeRunning(o: FakeRunningOptions = {}): FakeRunning {
+  let info = o.info ?? NOTHING_RUNS;
+  const told = listeners<[]>();
+  const asked: FakeRunning['asked'] = [];
+  let n = 0;
+  const ok = { ok: true };
+  return {
+    asked,
+    info: () => info,
+    onInfo: (fn) => told.add(fn),
+    setInfo(now) {
+      info = now;
+      told.tell();
+    },
+    runs: async (path) => ({ runs: [], pending: [], session: { path, engine: null, environment: null, state: 'none', message: null, id: null, steps: [] }, ...o.runs?.[path] }),
+    run: async (request) => {
+      asked.push({ call: 'run', path: request.path, request });
+      if (o.refuse) throw new Error(o.refuse);
+      return { id: `run-${++n}`, path: request.path, chunk: request.chunk, state: 'queued', outputs: [], by: { name: 'Ada', color: '#d33' }, queuedAt: new Date(n).toISOString(), finishedAt: null, ms: null };
+    },
+    interrupt: async (path) => {
+      asked.push({ call: 'interrupt', path });
+      return ok;
+    },
+    restart: async (path) => {
+      asked.push({ call: 'restart', path });
+      return ok;
+    },
+    clear: async (path, chunk) => {
+      asked.push({ call: 'clear', path, ...(chunk ? { chunk } : {}) });
+      return ok;
+    },
+    packages: async (engine) => o.packages?.[engine] ?? [],
+    install: async (engine, refs) => {
+      asked.push({ call: 'install', engine, names: refs });
+      return { ok: true, message: '', log: '', restart: false };
+    },
+    remove: async (engine, names) => {
+      asked.push({ call: 'remove', engine, names });
+      return { ok: true, message: '', log: '', restart: false };
     },
   };
 }

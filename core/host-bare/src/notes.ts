@@ -7,7 +7,7 @@
 // Its settings, from the app as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_NOTES_DIR    the notes' folder (made, or joined into, where it is not there yet)
 //   KURAA_NOTES_DATA   the app's own folder: its person and signing key, its DHT nodes and relay key, apart from
-//                      Kuraa's (~/.kuraa), so that the two apps on one computer are two devices
+//                      Kuraa's (~/.kuraa), so that the two apps on one computer are two devices; and its log (host.log)
 //   KURAA_INVITE       an invite link: the workspace joined by it, where the folder is not there yet
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_COMMIT_MS    how long a change rests before it is committed, in ms (2000), for tests
@@ -22,13 +22,16 @@
 // {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
 // {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last read of it, null for a
 // new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
-// {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
+// {"memory":true}, its memory said ({memory}); {"memory":"low"|"critical"}, memory short on the device (0401: what can be
+// made again let go of); {"network":"changed"}, the network changed under it (0985: its devices looked up again);
+// {"close":true}, saving first; {"yours":true}: to be one of its person's
 // devices (0454), four words said ({yoursWords}) for the device holding their identity, then, once vouched for,
 // {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { deviceStart } from '@kuraa-writer/host/device-start';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import type { NotesHost } from '@kuraa-writer/host/notes';
 
@@ -45,7 +48,31 @@ function tell(o: Record<string, unknown>): void {
   if (ipc) ipc.write(Buffer.from(text));
   else process.stdout.write(text);
 }
-const say = (m: string) => tell({ log: m });
+/** A line of its log: to the app ({log}) and its log file, by the start's console (below). */
+const say = (m: string) => console.log(m);
+
+/** The host once started: null until then, and where its start failed. */
+let running: NotesHost | null = null;
+
+// The start every device's host passes through (deviceStart.ts, 1000 S1), as Kuraa's on a computer and a phone: what it
+// and everything in it say, to the app ({log}) and kept in its log in the app's own folder too (host.log, put aside once
+// large), never on its output, which is its channel to the app where it runs as a program of its own. An error nothing
+// caught, from here, before the join and the start (1000 B6): said, what changed committed, and the app goes on; Bare
+// would otherwise end it at the first. Errors coming too fast end it, what changed committed first, the app told
+// ({failed}). Memory short and the network changed, as the app says them, heard (`heard`), told its host.
+const begun = deviceStart({
+  log: { ...(env.KURAA_NOTES_DATA ? { file: join(env.KURAA_NOTES_DATA, 'host.log') } : {}), also: (line) => tell({ log: line }), console: false },
+  errors: {
+    say,
+    stop: () => void (async () => {
+      await running?.close().catch(() => undefined);
+      tell({ failed: 'too many unexpected errors' });
+      setTimeout(() => process.exit(1), 500);
+    })(),
+  },
+});
+begun.saves(async () => void (await running?.commitChanged()));
+begun.onNetwork(() => running?.networkChanged());
 
 /** The process's memory in MB, where the runtime says (for the spike's measurements). */
 function memory(): Record<string, number> | null {
@@ -133,7 +160,7 @@ async function heard(h: NotesHost, o: Heard): Promise<void> {
 
 /** Each JSON line from the app, in turn: each line decoded whole (jsonLines), so a character split between chunks is kept. */
 function listen(h: NotesHost): void {
-  const take = jsonLines((o) => void heard(h, o as Heard).catch((e: Error) => tell({ error: e.message })), {
+  const take = jsonLines((o) => void (begun.heard(o) ? undefined : heard(h, o as Heard).catch((e: Error) => tell({ error: e.message }))), {
     notJson: (text) => say(`not a line of JSON: ${text.slice(0, 80)}`),
     tooLong: (bytes) => say(`a line of ${bytes} bytes, too long to take: dropped`),
   });
@@ -141,8 +168,6 @@ function listen(h: NotesHost): void {
   else process.stdin.on('data', take);
 }
 
-/** The host once started: null until then, and where its start failed. */
-let running: NotesHost | null = null;
 /** Its start (main), as going away and a round in the background wait for it: null where it failed. */
 let started: (h: NotesHost | null) => void = () => undefined;
 const starting = new Promise<NotesHost | null>((r) => (started = r));
@@ -206,18 +231,6 @@ async function main(): Promise<void> {
   env.KURAA_RELAY_KEY ??= join(data, 'relay.json');
   const [notesHost, { pandocMarkdown }] = await Promise.all([import('@kuraa-writer/host/notes'), import('@kuraa-writer/format-pandoc')]);
   const { initWorkspace, joinWorkspace, NOTES, startNotesHost } = notesHost;
-  // An error nothing caught, from here on, before the join and the start (1000 B6, as the desktop's and the phone's):
-  // said, what changed committed, and the app goes on; Bare would otherwise end it at the first. Errors coming too fast
-  // end it, what changed committed first, the app told ({failed}).
-  notesHost.lastResort({
-    log: say,
-    save: async () => void (await running?.commitChanged()),
-    stop: () => void (async () => {
-      await running?.close().catch(() => undefined);
-      tell({ failed: 'too many unexpected errors' });
-      setTimeout(() => process.exit(1), 500);
-    })(),
-  });
   const bootstrap = env.KURAA_BOOTSTRAP ? env.KURAA_BOOTSTRAP.split(',') : undefined;
   const file = notesHost.personFile();
   const keys = new notesHost.PersonKeys(file);
@@ -237,6 +250,8 @@ async function main(): Promise<void> {
     peers: { person, signing, bootstrap: bootstrap as never },
     keys,
     identity: { name: person.name, email: '' },
+    // Memory short on the device, as its app says (the start's).
+    memory: begun.memory,
     ...(env.KURAA_COMMIT_MS ? { commitMs: Number(env.KURAA_COMMIT_MS) } : {}),
     changed: (paths) => tell({ changed: paths }),
     paused: (why) => tell({ paused: why }),

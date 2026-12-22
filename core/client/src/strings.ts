@@ -1,6 +1,6 @@
 // Every word the client shows (decision 0044), put together here as one object, `S`, by area: English for now,
 // laid out to be translated. Plain strings, and functions for those that take values. Vue templates and the
-// plain-DOM code (ask.ts, nodeviews.ts, runs.ts) read them from here. The words common to all are below; the rest are
+// plain-DOM code (ask.ts, nodeviews.ts) read them from here. The words common to all are below; the rest are
 // in strings/, by what they are for (0613): the window (shell.ts), documents and files (files.ts), workspaces
 // (workspaces.ts), you (identity.ts), the people in a workspace (people.ts) and Settings (settings.ts), with how they
 // put words together in wording.ts.

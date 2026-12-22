@@ -2,7 +2,7 @@
 // service's type, as a contribution point's token gives its contributions'. The page always gives these (a page half
 // whose manifest names one has it, never null), which `always` says to `ctx.service`'s types. Their versions are in
 // POINTS; each token is beside its types (documents.ts, renders.ts, tools.ts, code.ts, publications.ts, backups.ts,
-// rooms.ts, formats.ts, sync.ts; 0792 R7), made here. And the host's services as one object (`CoreHost`).
+// running.ts, rooms.ts, formats.ts, sync.ts; 0792 R7), made here. And the host's services as one object (`CoreHost`).
 //
 // Plain data: no Node, no DOM.
 import { servicePoint, type ServicePoint } from '@kuraa-writer/feature-kit';
@@ -11,6 +11,7 @@ import type { CodeService } from './code.js';
 import type { DocumentService } from './documents.js';
 import type { PublicationService } from './publications.js';
 import type { RenderService } from './renders.js';
+import type { RunningService } from './running.js';
 import type { ToolService } from './tools.js';
 
 /** A service point of the core's that the page always gives. @since kuraa.page 6.0 */
@@ -30,6 +31,8 @@ export interface CoreHost {
   renders: RenderService;
   tools: ToolService;
   code: CodeService;
+  /** What the open workspace's host runs, and its routes for running code (1000 M2). @since kuraa.running 1.0 */
+  running: RunningService;
   documents: DocumentService;
   /** A document's pages published (0268, 0328). */
   publications: PublicationService;

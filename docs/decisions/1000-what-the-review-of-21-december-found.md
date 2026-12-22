@@ -340,7 +340,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   named.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
-  feature, the run routes. Before `kuraa.code` is an interface to keep.
+  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
   `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
@@ -381,7 +381,9 @@ second way to hand a line over is wanted).
 - **S1. The Notes host on what the hub has.** It is a second `SyncHost` and has none of what the hub gained: carries
   (A2), bearing errors, a log file, memory and the network told, the early suspend handlers (B6). Built on one start
   that every device's host passes through (`deviceEntry`, which the `kuraa` host goes round too), or held to a list of
-  what it must match.
+  what it must match. *Done in part (r1221-one-start): built on one start (`deviceStart.ts`) that the desktop's, the
+  phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) do not
+  yet tell their host memory short or the network changed, which it now hears.*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
   `peerRooms` as the concrete `Rooms`.

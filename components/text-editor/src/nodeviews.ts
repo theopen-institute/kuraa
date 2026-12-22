@@ -18,7 +18,7 @@ import { documentMacros, drewWith, katexLoaded, loadKatex, typesetPart, typesetT
 
 /** What node views can use besides the document: its runner, when its type runs code; the blocks block renderers draw. */
 export interface NodeViewContext {
-  /** The document's runner (`kuraa.code` 1.1), the room's. */
+  /** The document's runner (Running code's `code.runner`, 1000 M2), the room's. */
   runner?: DocumentRunner | null;
   /** What its type says of a block of code (0428 §3: `semantics.code`): which run, with what engine. None: none runs. */
   code?: CodeReader;

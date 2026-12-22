@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "haptics",
     "label": "Haptics",
+    "after": "popup-menus",
     "description": "A tap felt when a menu opens or something is dropped.",
     "scope": "device",
     "category": "system",

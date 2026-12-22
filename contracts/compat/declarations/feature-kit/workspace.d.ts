@@ -218,6 +218,11 @@ declare const documentIdFields: (id: string) => Record<string, string | null>;
 /** A new document id: eight lowercase letters and digits, at random (36⁸, about 2.8 × 10¹²). @since feature-kit 5.0 */
 declare function newDocumentId(): string;
 
+/** The forms a type gives its documents' text in (0428 §4), by name: its `interchange`, or, from before it, `toPandoc`. */
+declare function interchangeOf(type: Pick<DocumentType, 'interchange' | 'toPandoc'> | undefined): {
+    readonly [form: string]: (text: string) => string;
+};
+
 /** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
 type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
 /** Each image type's MIME type. @since feature-kit 5.0 */
@@ -319,5 +324,5 @@ declare function findQuote(text: string, quote: string, context?: {
     suffix?: string;
 }): FoundQuote | null;
 
-export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
+export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, interchangeOf, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
 export type { Child, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };

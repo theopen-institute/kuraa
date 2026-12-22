@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "blocks-dagitty",
     "label": "DAGitty",
+    "after": "voice-cloud",
     "description": "Causal diagrams (DAGs) in documents, changed by dragging. Downloaded when first used.",
     "scope": "person",
     "category": "code",

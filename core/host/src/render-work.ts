@@ -16,10 +16,14 @@ export interface RenderAsk {
   hash: string;
   /** Its comments, for a format that takes them (0216). */
   comments?: unknown[];
+  /** The name to give as the author in what it makes, where that names none (0458, 1000 M5); a device of before passes it over. */
+  author?: string;
 }
 
 /** The most comments sent with a render. */
 const MOST_COMMENTS = 5000;
+/** The longest author's name sent with a render. */
+const MOST_AUTHOR = 400;
 
 /** A render asked, as this device reads what another said: bounded, of the right shape; null where it is not. */
 export function readRenderAsk(said: unknown): RenderAsk | null {
@@ -29,8 +33,9 @@ export function readRenderAsk(said: unknown): RenderAsk | null {
   if (typeof v.path !== 'string' || !v.path || v.path.length > MOST_PATH || v.path.endsWith('/')) return null;
   if (typeof v.format !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/.test(v.format)) return null;
   if (!isHexKey(v.hash)) return null;
+  if (v.author !== undefined && (typeof v.author !== 'string' || v.author.length > MOST_AUTHOR)) return null;
   if (v.comments !== undefined && (!Array.isArray(v.comments) || v.comments.length > MOST_COMMENTS)) return null;
-  return { path: v.path, format: v.format, hash: v.hash, ...(Array.isArray(v.comments) && v.comments.length ? { comments: v.comments as unknown[] } : {}) };
+  return { path: v.path, format: v.format, hash: v.hash, ...(Array.isArray(v.comments) && v.comments.length ? { comments: v.comments as unknown[] } : {}), ...(v.author ? { author: v.author } : {}) };
 }
 
 /**

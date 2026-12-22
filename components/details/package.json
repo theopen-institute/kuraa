@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "details",
     "label": "Document details",
+    "after": "words",
     "description": "A synopsis, label, status and keywords for each document.",
     "onByDefault": true,
     "scope": "workspace",

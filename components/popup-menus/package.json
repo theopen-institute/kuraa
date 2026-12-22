@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "popup-menus",
     "label": "System pop-up menus",
+    "after": "menu-bar",
     "description": "Right-click menus drawn by the system.",
     "scope": "device",
     "category": "system",

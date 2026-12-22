@@ -339,12 +339,15 @@ heading, a paragraph, a link to a document, words linked by a path or an address
 words already there, `make.linkMark`, in its schema: the links component reads a type's links by these alone), one
 `header` (its fields in the text,
 its `title`, the `block` that holds it in the document, and what its `fields` mean), `lines` for a type whose documents
-are lines, `toPandoc` (its text as Pandoc's Markdown, for compiling, rendering and publishing), and `mergeVersion` where
+are lines, `interchange` (its text in forms other programs read, by name: `pandoc`, Pandoc's Markdown, for compiling,
+rendering and publishing; `kuraa.format` 4.13, in place of `toPandoc`, still read as it), and `mergeVersion` where
 its merge changes and its schema does not. Kuraa's own components read these, not Pandoc's node names: a type without
 them has no outline, links, notes or chunks to them, and is not compiled into a book, rendered by Pandoc or published.
 (`outline`, `links`, `title`, `markdown` and the editor's hints on the type went in 4.0.) A
 renderer says what it reads besides its file extensions (`reads: ['pandoc']`, `kuraa.run.renderers` 1.0): any document whose
-type gives `toPandoc` and runs no code. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
+type gives a form it reads (its `interchange`) and runs no code. It puts a document's comments and the author's name
+into what it makes for the formats it says (`takesComments`; `takesAuthor`, 1.3), given each with the render; one that
+doesn't, makes its files without. Where the host runs no WebAssembly itself (an iPhone's), a renderer's programs
 run in the app's render page, handed each render's files: its `page` says which programs it has for the page and
 gives the files the page loads them from, which the hub serves it.
 

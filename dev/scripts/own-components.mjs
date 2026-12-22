@@ -9,8 +9,9 @@
 //   made/formats.ts     the formats' host halves alone, for what needs Kuraa's formats and no other code (the tests)
 //   made/page.ts        the page halves (the manifest's `page` module's default export)
 //
-// What they are (a format, a provider to a broker, and which) is @kuraa-writer/own-components' to read from them: no
-// list is kept anywhere.
+// What they are (a format, a provider to a broker, and which) and their order (`after`) are @kuraa-writer/own-components'
+// to read from them: no list is kept anywhere. What cannot be read so stops it here: an `after` naming none of them, or
+// themselves through others; a `broker` that provides no point (1000 M5).
 import console from 'node:console';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -30,12 +31,30 @@ function components() {
   });
 }
 
+/** Why their order or their brokers cannot be read from their manifests (own-components' order.ts, manifest.ts), or null. */
+function unread(all) {
+  const after = new Map(all.map((c) => [c.manifest.id, c.manifest.after]));
+  for (const { folder, manifest: m } of all) {
+    if (m.broker !== undefined && (m.broker !== true || !Object.keys(m.provides ?? {}).length)) return `components/${folder}: its manifest's "broker" is true, of a component that provides a point`;
+    if (m.after === undefined) continue;
+    if (!after.has(m.after)) return `components/${folder}: its manifest comes "after" ${m.after}, which is no component of Kuraa's own with code`;
+    const seen = new Set([m.id]);
+    for (let at = m.after; at !== undefined; at = after.get(at)) {
+      if (seen.has(at)) return `components/${folder}: its manifest comes "after" itself, through ${[...seen].join(', ')}`;
+      seen.add(at);
+    }
+  }
+  return null;
+}
+
 /** A module's path from made/, as TypeScript and every bundler here take it (`.js` for a `.ts`). */
 const from = (folder, entry) => `../../../components/${folder}/${entry.replace(/^\.\//, '').replace(/\.ts$/, '.js')}`;
 const name = (prefix, i) => `${prefix}${i}`;
 
 function made() {
   const all = components();
+  const wrong = unread(all);
+  if (wrong) throw new Error(wrong);
   for (const c of all) if (c.manifest.host && !Array.isArray(c.manifest.runtimes)) throw new Error(`components/${c.folder}: its manifest has a host half but no "runtimes": say where it runs`);
   const runsOn = (rt) => all.filter((c) => c.manifest.host && c.manifest.runtimes.includes(rt));
   const hostModule = (list) => [

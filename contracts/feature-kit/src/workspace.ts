@@ -40,6 +40,9 @@ export {
 // as the workspace's.
 export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from '@kuraa-writer/kernel';
 
+// The forms a document's type gives its text in (0428 §4), by name: `pandoc`, as a book is joined.
+export { interchangeOf } from '@kuraa-writer/kernel';
+
 // Words (0094): counted alike in the open document, in a file on the host, in a folder's book.
 export { liveWords, proseWords, targetOf, wordChange } from '@kuraa-writer/kernel';
 

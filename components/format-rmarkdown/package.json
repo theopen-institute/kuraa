@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "format-rmarkdown",
     "label": "R Markdown",
+    "after": "format-pandoc",
     "host": "./src/component.ts",
     "page": "./src/editor/component.ts",
     "runtimes": ["node", "bare"],

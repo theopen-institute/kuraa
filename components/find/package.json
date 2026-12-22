@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "find",
     "label": "Find and replace",
+    "after": "outline",
     "description": "Find words in the open document, and replace them (⌘F).",
     "onByDefault": true,
     "scope": "person",

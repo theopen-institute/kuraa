@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "blocks-mermaid",
     "label": "Mermaid",
+    "after": "blocks-dagitty",
     "description": "Diagrams written as text, drawn as you write. Downloaded when first used.",
     "scope": "person",
     "category": "code",

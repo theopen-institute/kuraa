@@ -95,6 +95,8 @@ export const pandocRenderer: Renderer = {
   formats: ['html', 'docx', 'pdf', 'epub'],
   // A document's comments, as Word's own (0216, 0242: sent-comments.ts).
   takesComments: ['docx'],
+  // The person exporting, in each file's own details (0458, 1000 M5: author.ts).
+  takesAuthor: ['html', 'docx', 'pdf', 'epub'],
   // What it lacks is downloaded when first needed (render answers with `needs`): nothing makes it unavailable.
   async unavailable(_format: RenderFormat) {
     return null;

@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "khaani",
     "label": "Kuraa Khaani",
+    "after": "coding",
     "description": "A research method: observations, memos, reading responses and concept maps, with a dashboard of next steps.",
     "scope": "workspace",
     "category": "research",

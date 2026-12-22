@@ -7,6 +7,8 @@
   "kuraa": {
     "id": "sites",
     "label": "Sites",
+    "after": "devices",
+    "broker": true,
     "description": "Link your Ghost site to a workspace or folder, and sync its posts and pages.",
     "onByDefault": true,
     "scope": "person",

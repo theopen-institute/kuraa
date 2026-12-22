@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "references-file",
     "label": "CSL JSON file",
+    "after": "references-zotero",
     "description": "Cite from a CSL JSON file exported by any reference manager. Read only.",
     "scope": "person",
     "category": "research",

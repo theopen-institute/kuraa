@@ -33,7 +33,7 @@ import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
 import type { Drawings } from './drawings.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { Contributed, ContributionPoint, Json } from '@kuraa-writer/feature-kit';
-import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
+import { formRead, isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 import { extensionOf } from './run-environment.js';
 import type { Downloads } from './downloads.js';
@@ -41,7 +41,6 @@ import type { MadeFrom, SentComment, WebAssemblyJobs } from '@kuraa-writer/run-k
 import { writeAtomic } from './base/files.js';
 import { checkMadeFrom } from './madefrom.js';
 import PQueue from 'p-queue';
-import { withAuthor } from './render-author.js';
 import type { RenderInfo, RenderState } from '@kuraa-writer/core-routes';
 
 export type { RenderFormat, RenderFormatInfo };
@@ -49,6 +48,8 @@ export type { RenderFormat, RenderFormatInfo };
 const MAX_REPAIRS = 4;
 /** The largest output kept. */
 const MAX_OUTPUT = 256 * 1024 * 1024;
+/** The longest name given as an author: as long as a name of yours may be (you.ts). */
+const MAX_AUTHOR = 200;
 /** The most of a render's log kept and sent. */
 const MAX_LOG = 200_000;
 /** How long past its time limit a render is given before it is given up (backstop()). */
@@ -152,6 +153,12 @@ export const Comments = z.array(z.object({
   replies: z.array(z.object({ by: z.string().max(200), text: z.string().max(20_000) })).max(500),
 })).max(2_000).optional();
 
+/** A name as it is given for a file's author (0458): on one line, trimmed, not too long; empty where there is none. */
+export function authorName(name: string | null | undefined): string {
+  // Control characters are no part of a name, and XML 1.0 cannot hold most of them.
+  return (name ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, MAX_AUTHOR);
+}
+
 /** What renders a path: a folder (ending in `/`: 0093) is compiled to Markdown, and rendered as that. */
 const asRendered = (path: string): string => (path.endsWith('/') ? `${path === '/' ? '' : path}book.md` : path);
 
@@ -188,8 +195,8 @@ export interface RemoteRenders {
   can(path: string, format: RenderFormat): Promise<boolean>;
   /** The formats the devices online now would render a document of this path's kind to, for this one. */
   formats(path: string): Promise<RenderFormat[]>;
-  /** Render it there, as it is now committed here: what was made, and on which device; or why not. */
-  render(path: string, format: RenderFormat, comments: readonly SentComment[], progress: (m: string) => void, signal: AbortSignal): Promise<{ device: string; ok: boolean; message: string; log: string; output: Buffer | null } | { why: string | null }>;
+  /** Render it there, as it is now committed here, naming `author` where it names none (0458): what was made, and on which device; or why not. */
+  render(path: string, format: RenderFormat, comments: readonly SentComment[], progress: (m: string) => void, signal: AbortSignal, author?: string): Promise<{ device: string; ok: boolean; message: string; log: string; output: Buffer | null } | { why: string | null }>;
 }
 
 export class Renders {
@@ -438,7 +445,8 @@ export class Renders {
       if (this.current.get(key) === entry) this.current.delete(key);
     };
     // What it was asked to compile (a folder: 0093) or put in (a document's comments, in Word: 0216): this render's own.
-    const asked: Asked = { ...(path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {}), ...(served ? { served } : {}), ...(author ? { author } : {}) };
+    const name = authorName(author);
+    const asked: Asked = { ...(path.endsWith('/') ? { compile: compile ?? {} } : comments?.length ? { comments } : {}), ...(served ? { served } : {}), ...(name ? { author: name } : {}) };
     let route: RenderRoute;
     try {
       route = await this.route(path, format, undefined, served);
@@ -481,16 +489,17 @@ export class Renders {
   }
 
   /**
-   * A document as Pandoc's Markdown (0428 §4: its type's `toPandoc`), for a renderer that reads it: its file where that
-   * is what it holds (Pandoc's Markdown, R Markdown), else the text converted, in scratch.
+   * A document in a form its renderer reads (0428 §4: the type's `interchange`, the renderer's `reads`): its file where
+   * that is what it holds, or where the type gives none of them; else the text converted, in scratch, in a file of the
+   * renderer's own kind.
    */
-  private async asPandoc(path: string, input: string, scratch: string): Promise<string> {
-    const type = this.o.typeFor?.(path);
-    if (!type?.toPandoc) return input;
+  private async asRead(path: string, input: string, scratch: string, renderer: Renderer): Promise<string> {
+    const as = formRead(this.o.typeFor?.(path), renderer.reads);
+    if (!as) return input;
     const text = await readFile(input, 'utf8');
-    const converted = type.toPandoc(text);
+    const converted = as(text);
     if (converted === text) return input;
-    const to = join(scratch, 'in', `${bookName(path)}.md`);
+    const to = join(scratch, 'in', `${bookName(path)}${renderer.extensions[0] ?? ''}`);
     await mkdir(dirname(to), { recursive: true });
     // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its scratch folder, read once
     await writeFile(to, converted);
@@ -573,13 +582,13 @@ export class Renders {
       let result: RenderResult;
       let input = await prepare();
       let route = await this.route(path, format, input, asked.served);
-      // A renderer that reads Pandoc's Markdown (0428 §4) is given the document as that, where its type writes it
-      // otherwise (the book joined is already: compile joins documents as Pandoc's Markdown).
-      if ('alone' in route && !joined && route.alone.reads?.includes('pandoc')) input = await this.asPandoc(path, input, scratch);
+      // A renderer that reads a form the document's type gives (0428 §4) is given it as that, where its type writes it
+      // otherwise (the book joined is already what its joiner made it).
+      if ('alone' in route && !joined) input = await this.asRead(path, input, scratch, route.alone);
       // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {
-        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal);
+        const got = await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal, asked.author);
         if ('why' in got) {
           route = route.here;
           progress('Rendering here…');
@@ -591,7 +600,10 @@ export class Renders {
       /** What another device made (0368, step 4): its bytes, kept here as if made here. */
       let made: Buffer | null = null;
       const resources = joined ? { resources: joined.resources } : {};
-      const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!], ...(joined?.parts ? { parts: joined.parts } : {}) } : {}) };
+      // The person exporting, to name as its author (0458): given to a renderer that does for the format, as comments
+      // are; what another makes is left as it made it (1000 M5: the core knows no format's insides).
+      const author = asked.author && renderer?.takesAuthor?.includes(format) ? { author: asked.author } : {};
+      const extra = { ...resources, ...(Object.keys(links).length ? { links } : {}), ...bibliography, ...(drawings.found.length ? { drawings: drawings.found.map((d) => d.drawing) } : {}), ...(takes ? { comments: [...comments!], ...(joined?.parts ? { parts: joined.parts } : {}) } : {}), ...author };
       if (!('why' in route) && !('remote' in route)) {
         // So many at a time on this host, whatever the document (0106): where code runs, each is a process with the
         // memory a session has, as many as the host runs sessions; with no environment, each a worker in the host's own.
@@ -601,7 +613,7 @@ export class Renders {
       if ('why' in route) result = { ok: false, message: route.why, log: '' };
       else if ('remote' in route) {
         // Made on another device (0368, step 4), from what this one committed (flushed above).
-        const got = first ?? (await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal));
+        const got = first ?? (await this.o.remote!.render(path, format, comments ?? [], progress, this.closing.signal, asked.author));
         if ('why' in got) {
           const who = await this.o.elsewhere?.(extensionOf(asRendered(path)), format).catch(() => null);
           result = { ok: false, message: [got.why ?? 'No other device would render it now.', who].filter(Boolean).join(' '), log: '' };
@@ -660,10 +672,7 @@ export class Renders {
         : result.ok && joined?.comments && !joined.comments.length ? ' No comments to put in.' : '';
       state.message = result.ok && put ? `${result.message} ${Renders.said(put)}` : `${result.message}${without}`;
       if (result.ok && (made || result.output)) {
-        const read = made ?? (await readOutput(scratch, result.output!));
-        // The person exporting named as its author, where it names none (0458): whatever made it, here or elsewhere.
-        const named = read && asked.author ? await withAuthor(read, format, asked.author) : null;
-        const bytes = named?.named ? Buffer.from(named.bytes) : read;
+        const bytes = made ?? (await readOutput(scratch, result.output!));
         if (!bytes) {
           state.state = 'failed';
           state.message = 'The render finished, but what it made could not be read.';

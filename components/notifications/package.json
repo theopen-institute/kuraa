@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "notifications",
     "label": "System notifications",
+    "after": "haptics",
     "description": "System notifications for comments, finished renders, sync trouble and updates.",
     "scope": "device",
     "category": "system",

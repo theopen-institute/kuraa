@@ -21,7 +21,7 @@ import { confinedTo, PathRefused } from '@kuraa-writer/kernel/workspace-paths';
 import type { RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage } from './run-messages.js';
 import { absent } from './base/files.js';
-import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
+import { formRead, runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/index.js';
 
@@ -461,15 +461,15 @@ export class RunEnvironment {
   }
 
   /**
-   * A renderer that needs no environment (0107) for a file, by its extension, or by what it reads (0428 §4: `reads:
-   * ['pandoc']`, a document of a `type` that gives Pandoc's Markdown and runs no code): on wherever it is loaded, code
+   * A renderer that needs no environment (0107) for a file, by its extension, or by what it reads (0428 §4: a form
+   * a `type` that runs no code gives, its `interchange`): on wherever it is loaded, code
    * running or not.
    */
   standaloneFor(path: string, type?: DocumentType): Renderer | null {
     const ext = extensionOf(path);
     const renderers = [...(this.o.providers.renderers?.values() ?? [])];
     if (ext) for (const r of renderers) if (r.extensions.includes(ext)) return r;
-    if (type?.toPandoc && !runsCode(type)) for (const r of renderers) if (r.reads?.includes('pandoc')) return r;
+    if (type && !runsCode(type)) for (const r of renderers) if (formRead(type, r.reads)) return r;
     return null;
   }
 

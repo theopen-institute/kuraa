@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "history",
     "label": "History",
+    "after": "find",
     "description": "The open document’s versions.",
     "onByDefault": true,
     "scope": "person",

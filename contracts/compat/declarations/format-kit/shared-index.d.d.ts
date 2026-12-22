@@ -332,10 +332,19 @@ interface DocumentType {
      */
     lines?: DocumentLines;
     /**
-     * A document's text as Pandoc's Markdown, with its YAML header, as Pandoc reads it (`-f markdown`): the interchange
-     * form (0428 §4, in place of `markdown`), which compiles, renders and publishes it. For Pandoc's Markdown, the text
-     * itself. Must not throw. Without it, a file of this type is not joined into a book, rendered by Pandoc or published.
-     *
+     * A document's text in forms other programs read (0428 §4), each by its name, which a renderer says it reads
+     * (`Renderer.reads`): `pandoc`, Pandoc's Markdown with its YAML header, as Pandoc reads it (`-f markdown`), which a
+     * book is joined in, rendered from and published by (for Pandoc's Markdown, the text itself). Each must not throw.
+     * Without any, a file of this type is rendered and published only by a renderer of its own extension; without
+     * `pandoc`, not joined into a book.
+     * @since kuraa.format 4.13
+     */
+    interchange?: {
+        readonly [form: string]: (text: string) => string;
+    };
+    /**
+     * @deprecated Since kuraa.format 4.13: `interchange`'s `pandoc`, as which it is read (`interchangeOf`) until the next
+     * major.
      */
     toPandoc?(text: string): string;
     schema: Schema;
@@ -669,4 +678,4 @@ interface HeaderField {
 }
 
 export { sourceMapOf as A, wordTokens as B, workspacePath as E, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as i, diff3 as t, hunksBy as u, matches as v, matchesBy as w, mergeWords as x, relativeTarget as y, sniffImage as z };
-export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, CleanedType as a, DocumentHeaderBlock as b, DocumentHeaderFields as c, DocumentLines as d, DocumentSemantics as e, DocumentTitle as f, DocumentType as g, FileIcon as h, ImageDetail as j, ImageType as k, MergeResult as l, MergeSide as m, ShownGlyphPage as n, ShownPage as o, ShownProperties as p, ShownText as q, ShownType as r, SourceMap as s };
+export type { CleanedImage as C, DocumentType as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, CleanedType as a, DocumentHeader as b, DocumentHeaderBlock as c, DocumentHeaderFields as d, DocumentLines as e, DocumentSemantics as f, DocumentTitle as g, FileIcon as h, ImageDetail as j, ImageType as k, MergeResult as l, MergeSide as m, ShownGlyphPage as n, ShownPage as o, ShownProperties as p, ShownText as q, ShownType as r, SourceMap as s };

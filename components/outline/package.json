@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "outline",
     "label": "Outline",
+    "after": "quickopen",
     "description": "The document’s headings, to go to one (⌥⌘O).",
     "onByDefault": true,
     "scope": "person",

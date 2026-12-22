@@ -91,6 +91,39 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     if (jobs) expect(new Set(jobs.jobs.map((j) => j.program))).toEqual(new Set(['pandoc']));
   });
 
+  it('names the author it is given in each file\'s details, printed nowhere, where the document names none (0458, 1000 M5)', async () => {
+    const named = async (text: string, format: RenderFormat, author = 'Ada "$&" <L> \\ & co') => {
+      const input = doc(text);
+      rmSync(scratch, { recursive: true, force: true });
+      mkdirSync(scratch);
+      const r = await pandocRenderer.render(ctx(), { input, format, author });
+      expect(r, format).toMatchObject({ ok: true });
+      return join(scratch, r.output!);
+    };
+    const SAID = 'Ada &quot;$&amp;&quot; &lt;L&gt; \\ &amp; co';
+    const plain = '---\ntitle: The Coast\n---\n\nThe tide.\n';
+    const page = readFileSync(await named(plain, 'html'), 'utf8');
+    expect(page.split(SAID)).toHaveLength(2);
+    expect(page).toContain(`<meta name="author" content="${SAID}" />`);
+    const word = await named(plain, 'docx');
+    expect(unzip(word, 'docProps/core.xml')).toContain(`<dc:creator>${SAID}</dc:creator>`);
+    expect(unzip(word, 'word/document.xml')).not.toContain('Ada');
+    const book = await named(plain, 'epub');
+    expect(unzip(book, 'EPUB/content.opf')).toContain(`>${SAID}</dc:creator>`);
+    expect(unzip(book, 'EPUB/text/title_page.xhtml')).not.toContain('Ada');
+    expect(entries(book)[0]).toBe('mimetype');
+    if (typstParts()) expect(readFileSync(await named(plain, 'pdf', 'Ada'), 'latin1')).toMatch(/\/Author\s*\(Ada\)/);
+
+    // One of its own, an empty one, and one its header puts in the page's head.
+    const theirs = '---\nauthor: Grace Hopper\n---\n\nThe tide.\n';
+    expect(readFileSync(await named(theirs, 'html', 'Ada'), 'utf8')).not.toContain('Ada');
+    expect(unzip(await named(theirs, 'docx', 'Ada'), 'docProps/core.xml')).toContain('<dc:creator>Grace Hopper</dc:creator>');
+    expect(unzip(await named(theirs, 'epub', 'Ada'), 'EPUB/content.opf')).not.toContain('Ada');
+    if (typstParts()) expect(readFileSync(await named(theirs, 'pdf', 'Ada'), 'latin1')).toMatch(/\/Author\s*\(Grace Hopper\)/);
+    expect(readFileSync(await named('---\nauthor: ""\n---\n\nThe tide.\n', 'html', 'Ada'), 'utf8')).toContain('content="Ada"');
+    expect(readFileSync(await named('---\nheader-includes: |\n  <meta name="author" content="Grace">\n---\n\nThe tide.\n', 'html', 'Ada'), 'utf8')).not.toContain('content="Ada"');
+  });
+
   it('follows the links the host resolved (0182): to a section of the book, or their words alone, an autolink its title', async () => {
     const input = doc('# Arrival {#kuraa-document-1}\n\nSee [doc:a1](doc:a1), the [storm chapter](doc:a1), and <doc:b2> and [the quay](doc:b2). A [site](https://example.org).\n');
     rmSync(scratch, { recursive: true, force: true });
@@ -159,7 +192,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('Markdown render
     expect(pdf).toMatchObject({ ok: true, message: 'Rendered to PDF.' });
     expect(readFileSync(pdf.file!).subarray(0, 5).toString()).toBe('%PDF-');
     // There, Typst given the copies and what pandoc wrote for it, and nothing of the scratch folder's own.
-    const typst = jobs?.jobs.find((j) => j.program === 'typst');
+    const typst = jobs?.jobs.findLast((j) => j.program === 'typst');
     if (jobs) expect(Object.keys(typst!.files).sort()).toEqual(['out/document.typ', 'work/ws/novel/a.md', 'work/ws/novel/art/pixel.png'].sort());
   });
 

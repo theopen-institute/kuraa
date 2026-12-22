@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "import-obsidian",
     "label": "Obsidian import",
+    "after": "import-notion",
     "description": "Brings in an Obsidian vault or a folder of Markdown notes.",
     "onByDefault": true,
     "scope": "person",

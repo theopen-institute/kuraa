@@ -8,6 +8,7 @@
   "kuraa": {
     "id": "menu-bar",
     "label": "Commands in the menu bar",
+    "after": "publish",
     "description": "Kuraa’s commands in your computer’s menu bar.",
     "scope": "device",
     "category": "system",

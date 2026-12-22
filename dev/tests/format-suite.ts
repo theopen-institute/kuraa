@@ -165,7 +165,7 @@ const READERS: Readers[] = ['heading', 'links', 'docLink', 'image', 'note', 'cod
  * of the corpus (but those in `unseen`, of nodes no corpus file has) and throws on none; what its makers make, its
  * serializer writes and its parser reads back as made; its code's runs are the chunks the editor finds by the hints,
  * its code's languages the ones renders read from an info string; and it agrees with the members it is to replace
- * (`outline`, `links`, the type's `title`, `markdown`). `toPandoc` is the identity on the corpus.
+ * (`outline`, `links`, the type's `title`, `markdown`). its `interchange`'s `pandoc` is the identity on the corpus.
  */
 export function runMeaningSuite(type: DocumentType, files: { name: string; text: string }[], unseen: string[] = [], views: Record<string, NodeLook> = {}): void {
   describe(`${type.id}: its meaning (0428)`, () => {
@@ -237,9 +237,10 @@ export function runMeaningSuite(type: DocumentType, files: { name: string; text:
       });
     });
 
-    it('gives its text to Pandoc as it is (toPandoc)', () => {
-      if (!type.toPandoc) return;
-      for (const f of files) expect(type.toPandoc(f.text), f.name).toBe(f.text);
+    it('gives its text to Pandoc as it is (interchange)', () => {
+      const pandoc = type.interchange?.pandoc;
+      if (!pandoc) return;
+      for (const f of files) expect(pandoc(f.text), f.name).toBe(f.text);
     });
   });
 }

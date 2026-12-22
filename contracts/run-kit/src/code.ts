@@ -484,6 +484,14 @@ export interface RenderRequest {
    * @since kuraa.run.renderers 1.2
    */
   parts?: string[];
+  /**
+   * The person the file is to name as its author (0458), in its own details (a PDF's document information, Word's
+   * properties, a page's `<meta name="author">`, an EPUB's creator), printed nowhere on it: only where the document
+   * names none itself (its header's `author:`). A name as people write it, on one line, for the renderer to escape.
+   * Given only for a format the renderer names in `takesAuthor`.
+   * @since kuraa.run.renderers 1.3
+   */
+  author?: string;
 }
 
 export interface RenderResult {
@@ -530,12 +538,14 @@ export interface Renderer {
   /** File extensions it renders, lower case, with the dot: ['.md']. */
   extensions: string[];
   /**
-   * What it reads besides files of its `extensions` (0428 §4): `'pandoc'`, a document of any type that gives
-   * `toPandoc`, rendered through it (the host gives the renderer the document as Pandoc's Markdown). Not a type whose
-   * documents run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
+   * What it reads besides files of its `extensions` (0428 §4): forms a document's type may give its text in, by the
+   * names the type gives them (`DocumentType.interchange`: `'pandoc'`, Pandoc's Markdown), the one it would rather
+   * first. A document of any type that gives one is rendered through it (the host gives the renderer the document in
+   * that form, in a file of the renderer's first extension where its own text is another). Not a type whose documents
+   * run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
    * renders to each other by `extensions`.
    */
-  reads?: 'pandoc'[];
+  reads?: string[];
   /** The formats it renders to: Kuraa's own, and those it describes. */
   formats: RenderFormat[];
   /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */
@@ -550,6 +560,12 @@ export interface Renderer {
    * render-pandoc's and engine-r's each do it for Word).
    */
   takesComments?: RenderFormat[];
+  /**
+   * The formats whose files it names an author in (`RenderRequest.author`): ['docx', 'pdf']. To a renderer without, the
+   * host gives none, and what it makes is left as it made it.
+   * @since kuraa.run.renderers 1.3
+   */
+  takesAuthor?: RenderFormat[];
   render(ctx: RendererContext, req: RenderRequest): Promise<RenderResult>;
   /**
    * File extensions it converts into Markdown, lower case, with the dot
@@ -725,6 +741,8 @@ export interface DocumentRenderer {
   describes?: RenderFormatInfo[];
   /** The formats it puts a document's comments into, as their own (`RenderRequest.comments`), as a Renderer's. */
   takesComments?: RenderFormat[];
+  /** The formats whose files it names an author in (`RenderRequest.author`), as a Renderer's. @since kuraa.run.renderers 1.3 */
+  takesAuthor?: RenderFormat[];
   render(ctx: RenderContext, req: RenderRequest): Promise<RenderResult>;
 }
 

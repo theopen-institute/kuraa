@@ -1,5 +1,5 @@
 // The host halves of Kuraa's own components sorted into the groups the programs pass (0841): the formats' types and
-// services, the standard features, and the providers by kind. A host half is its manifest's `host` module's default
+// services, the standard features, and the providers by their broker. A host half is its manifest's `host` module's default
 // export: a feature, a format, or a list of them, as the host's loader takes a component's from elsewhere (0196).
 import { isFormat } from '@kuraa-writer/format-kit';
 import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/host';
@@ -16,7 +16,7 @@ export interface OwnHosts {
   standardTypes: FormatType[];
   /** What the host does for a shown type's files beyond serving them, by the type it serves (0428 §6). */
   standardFormatServices: [type: string, service: FormatService][];
-  /** Each provider, by its kind. */
+  /** Each provider, and what it provides to. */
   providers: { feature: HostFeature; manifest: OwnManifest; kind: ProviderKind }[];
   /** A server's own (1001, `"scope": "server"`): the reports inbox, the wake relay. Passed to a server alone, no host. */
   serverFeatures: HostFeature[];

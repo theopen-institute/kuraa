@@ -7,6 +7,7 @@
   "kuraa": {
     "id": "import-notion",
     "label": "Notion import",
+    "after": "import",
     "description": "Brings in a Notion export, from Import… on a folder’s menu.",
     "onByDefault": true,
     "scope": "person",

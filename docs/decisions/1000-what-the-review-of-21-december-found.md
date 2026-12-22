@@ -390,7 +390,12 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   the type. `core/own-components` names four brokers' points and sixty ids in `ORDER`: two manifest fields.
   `serverAdd.ts` (the server's administration, twenty kinds of request) and `yourServers.ts`'s admin client with the
   server, `peers/` keeping `add`. Features' settings held as fixed keys of yours (`you.ts`: `reportsTo`, `editorsOff`,
-  `formatBar`, `shortcuts`, `theme`) under the feature that reads them.
+  `formatBar`, `shortcuts`, `theme`) under the feature that reads them. *Done in part (r1221-renderer-parts): the
+  author by the renderer (`RenderRequest.author`, `takesAuthor`: `kuraa.run.renderers` 1.3; render-pandoc's and
+  engine-r's each their own), the interchange by its name in the type (`interchange`, `kuraa.format` 4.13, `toPandoc`
+  read as its `pandoc`) and the renderer (`reads`), the own components' order and brokers from their manifests
+  (`after`, `broker`). Left: the shapes language, `pdf-marks.ts`, `readable.ts`, `serverAdd.ts` and the admin client,
+  the features' settings held as fixed keys.*
 
 **Into the core:**
 

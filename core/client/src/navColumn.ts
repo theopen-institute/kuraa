@@ -2,6 +2,7 @@
 // in this browser.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/page-kit';
+import { useShellState } from './shellState.js';
 
 export interface NavColumnContext {
   /** Whether a surface draws navigation: with none, the column is not there to be styled. */
@@ -60,13 +61,14 @@ export function useNavColumn(ctx: NavColumnContext) {
   }
   // The drawer open: Escape closes it, where nothing took the key first: its search's field clears itself, and a menu
   // or dialog open over it (still drawn as the key comes here: they go as the page is next drawn) closes alone.
-  const onKey = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || e.defaultPrevented || !compact.value || !drawerOpen.value) return;
-    if (document.querySelector('[role="menu"], dialog[open]')) return;
-    setNavHidden(true);
-  };
-  window.addEventListener('keydown', onKey);
-  onBeforeUnmount(() => window.removeEventListener('keydown', onKey));
+  useShellState().keys.register('drawer', {
+    inDialog: () => true,
+    hear: (e) => {
+      if (e.key === 'Escape' && compact.value && drawerOpen.value && !document.querySelector('[role="menu"], dialog[open]')) setNavHidden(true);
+      // Not kept to itself: a peek beneath it closes with it, as it did.
+      return false;
+    },
+  });
   const readNavWidth = () => {
     const n = Number(browserStorage().local.get(NAV_WIDTH_KEY) ?? NaN);
     return Number.isFinite(n) && n >= NAV_MIN && n <= NAV_MAX ? n : null;

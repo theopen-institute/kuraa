@@ -9,8 +9,10 @@
 // own key, given away, never reaches it.
 import { computed, ref, watchEffect, type Ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
-import { normalKeys } from './commands.js';
+import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
+import { editorsKeys, normalKeys } from './commands.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, browserKeys, codeFor, isMac, keyMatches, parseKeys, type AppKeyName } from './keys.js';
+import type { PageKeys } from './pageKeys.js';
 
 /** Your changes, by slot: the keys it has now ('' for none), where they are not its default. */
 export type ShortcutChanges = Record<string, string>;
@@ -178,11 +180,11 @@ export interface Shortcuts {
   /** Your changes as another device of yours made them. */
   apply: (c: ShortcutChanges) => void;
   /**
-   * The editors' keys changed at the page's edge, until the returned function is called: a key you gave an editor
-   * module's key, pressed in an editor, handed to it as the module's own; one it no longer has passed to `passOn` (the
-   * page's keys) and never to the editor.
+   * The editors' keys, registered with the page's: those the modules (`editors`) list and the browser's own claimed, and
+   * your changes to them made at the page's edge: a key you gave an editor module's key, pressed in an editor, handed to
+   * it as the module's own; one it no longer has passed to the page's keys and never to the editor.
    */
-  install: (passOn: (e: KeyboardEvent) => void) => () => void;
+  register: (keys: PageKeys, editors: () => Record<string, FormatEditor>) => void;
 }
 
 export function useShortcuts(o: ShortcutsOptions): Shortcuts {
@@ -253,32 +255,34 @@ export function useShortcuts(o: ShortcutsOptions): Shortcuts {
     return { handTo, gone };
   });
 
-  function install(passOn: (e: KeyboardEvent) => void): () => void {
-    const onKey = (e: KeyboardEvent) => {
-      if (handed.has(e) || e.isComposing || e.defaultPrevented) return;
+  function register(keys: PageKeys, editors: () => Record<string, FormatEditor>): void {
+    keys.register('browser', { keys: () => taken.map((k) => ({ keys: k, by: 'the browser' })) });
+    keys.register('editors', { keys: () => editorsKeys(editors(), editorKeys) });
+    const hear = (e: KeyboardEvent): boolean => {
+      if (e.isComposing || e.defaultPrevented) return false;
       const target = e.target as Element | null;
-      if (!target?.closest?.('.ProseMirror')) return;
+      if (!target?.closest?.('.ProseMirror')) return false;
       const { handTo, gone } = editorChanges.value;
-      if (!handTo.length && !gone.length) return;
+      if (!handTo.length && !gone.length) return false;
       const to = handTo.find((h) => keyMatches(e, h.keys));
       if (to) {
         // The module's own key, as if pressed: the editor answers it as it always did.
         e.stopImmediatePropagation();
         e.preventDefault();
         press(target, to.initial);
-        return;
+        return true;
       }
       // A key the editor no longer has: not the editor's, but the page's (what you gave it to, if anything).
-      if (gone.some((k) => keyMatches(e, k))) {
-        e.stopImmediatePropagation();
-        passOn(e);
-        // Nor the browser's own (⌘B in editable text makes bold itself, in Chrome and Safari).
-        e.preventDefault();
-      }
+      if (!gone.some((k) => keyMatches(e, k))) return false;
+      e.stopImmediatePropagation();
+      keys.then(e);
+      // Nor the browser's own (⌘B in editable text makes bold itself, in Chrome and Safari).
+      e.preventDefault();
+      return true;
     };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    // Typed keys too: a module's own may be one given away. In a dialog as on the page: an editor may be in one.
+    keys.register('editors-changed', { typed: () => true, inDialog: () => true, hear });
   }
 
-  return { changes, keysOf, editorKeys, browserKeys: taken, set, resetAll, apply, install };
+  return { changes, keysOf, editorKeys, browserKeys: taken, set, resetAll, apply, register };
 }

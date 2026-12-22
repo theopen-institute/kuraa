@@ -15,6 +15,7 @@ import { computed, ref, type InjectionKey, type Ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HubWorkspace } from './api.js';
 import { keyMatches, WORKSPACE_NUMBERS, workspaceKeySpec } from './keys.js';
+import { dialogsOpen } from './focus.js';
 import { useShellState } from './shellState.js';
 
 const ORDER_KEY = 'kuraa:workspace-order';
@@ -161,6 +162,8 @@ export const WORKSPACE_KEYS: InjectionKey<WorkspaceKeysState> = Symbol('workspac
 export interface WorkspaceKeysOptions {
   /** The page is in a browser (its tabs have ⌘1–⌘9), not an app. */
   inBrowser: boolean;
+  /** Whether Settings is open, where the keys work too, nothing over it (0552). */
+  settingsOpen: () => boolean;
   /** Open a workspace, by its id on the list. */
   open: (id: string) => void;
   /** The order changed here (0463): to keep in step (0205). */
@@ -171,7 +174,7 @@ export interface WorkspaceKeysOptions {
 
 /** Takes the window's shared state (0635): the hub's list of workspaces, once known, and the one open, if one is. */
 export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
-  const { hub, ready, chosen } = useShellState();
+  const { hub, ready, chosen, keys } = useShellState();
   const order = ref<WorkspaceOrder>(loadWorkspaceOrder());
   const hidden = ref<WorkspaceHidden>(loadWorkspaceHidden());
   const spec = (n: number) => workspaceKeySpec(n, o.inBrowser);
@@ -237,6 +240,15 @@ export function useWorkspaceKeys(o: WorkspaceKeysOptions) {
     }
     return false;
   }
+
+  keys.register('workspaces', {
+    // In an app and in a browser on a Mac (0394): kept for them, whether there are that many workspaces or not (0532).
+    keys: () => WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((k) => ({ keys: k, by: `the app (workspace ${n})` }))),
+    // In Settings, nothing over it (0552): that workspace opened, Settings staying open on it, so several workspaces'
+    // settings are changed one after another.
+    inDialog: () => o.settingsOpen() && dialogsOpen() === 1,
+    hear: onKey,
+  });
 
   /** The shortcuts sheet's lines: the first nine workspaces shown in the menu, each with its key. */
   const help = computed(() => (available ? keyed.value.slice(0, WORKSPACE_NUMBERS.length).map((w, i) => ({ name: w.name, keys: spec(i + 1)! })) : []));

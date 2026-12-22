@@ -3,7 +3,7 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { droppedTree, type ConnectionInfo, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
@@ -57,8 +57,8 @@ import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
-import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, specOnlyTypes, type AppKeyName } from './keys.js';
-import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
+import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, type AppKeyName } from './keys.js';
+import { APP_SLOTS, useShortcuts } from './shortcuts.js';
 import { dialogOpen, dialogsOpen } from './focus.js';
 import { S } from './strings.js';
 import type { AppProps } from './types.js';
@@ -96,7 +96,8 @@ import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
 import { featureWindow } from './featureWindow.js';
 import { chooseImages } from './chooseImages.js';
-import { normalKeys, takenKeys } from './commands.js';
+import { normalKeys } from './commands.js';
+import { usePageKeys } from './pageKeys.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
@@ -389,6 +390,9 @@ creditChangesTo(person);
 // The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
 // each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
 // New composables take it; older ones are switched over as a series (0635, 0831 R9).
+// The keys the page hears, in one place (pageKeys.ts); the editors', as you changed them (0526), at the page's edge.
+const pageKeys = usePageKeys();
+shortcuts.register(pageKeys, () => allEditors.value);
 const shellState = provideShellState(makeShellState({
   hubApi,
   hub,
@@ -411,6 +415,7 @@ const shellState = provideShellState(makeShellState({
   notify,
   person,
   savingBattery,
+  keys: pageKeys,
 }));
 /** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
 const commandListeners = new Set<() => void>();
@@ -503,8 +508,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   docMenu,
   navHidden: () => navHidden.value,
   setNavHidden: (hidden) => setNavHidden(hidden),
-  // The app's keys, and those the editor modules list, are never a feature's (0091).
-  takenKeys: () => takenKeys(allEditors.value, shortcuts.editorKeys, shortcuts.browserKeys),
+  // The app's keys, and those the editor modules list, are never a feature's (0091): whoever has them (pageKeys.ts).
+  takenKeys: () => pageKeys.taken.value,
   shortcutOf: (slot, initial) => shortcuts.keysOf(slot, initial),
   shownKeys,
   formats: componentFormats,
@@ -868,6 +873,7 @@ function openWorkspaceKey(): string | null {
 const workspaceKeys = useWorkspaceKeys({
   // A browser's tabs have ⌘1–⌘9: a page that guards its tab is in one (the desktop apps take no guard).
   inBrowser: !!props.shell.unsent,
+  settingsOpen: () => settingsOpen.value,
   open: (id) => void openWorkspace(id),
   orderChanged: (order) => you.change({ workspaceOrder: order }),
   hiddenChanged: (hidden) => you.change({ workspaceHidden: hidden }),
@@ -969,7 +975,7 @@ function changeShortcuts() {
 
 // The app's keys, a mouse's back and forward buttons, and the desktop app's menu; waiting while a dialog is open
 // (appKeys.ts).
-const appKeys = useAppKeys({
+useAppKeys({
   shell: () => props.shell,
   helpOpen,
   settingsOpen,
@@ -992,20 +998,9 @@ const appKeys = useAppKeys({
   stepTab: (step) => stepTab(step),
   showTabAt: (n) => showTabAt(n),
   stepPane: (step) => stepPane(step),
-  workspaceKey: (e) => workspaceKeys.onKey(e),
-  // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
-  coreKey: (e) => {
-    const c = coreKeyed.value.find((x) => keyMatches(e, x.keys!));
-    c?.run();
-    return !!c;
-  },
   commandKey: (e) => fh.commandKey(e),
-  typedKeys: () => typedKeys.value,
+  commandsTyped: () => fh.typedKeys.value,
 });
-// The editors' keys as you changed them (0526), at the page's edge: a key one gave away passed to the page's keys.
-let offShortcuts = () => undefined as void;
-onMounted(() => (offShortcuts = shortcuts.install((e) => appKeys.onKey(e))));
-onBeforeUnmount(() => offShortcuts());
 
 
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
@@ -1375,7 +1370,7 @@ useBrowserTrail({
 /** A format's commands as its editor module lists them (1000 M3): none where that module is off where you are. */
 const formatMenu = (typeId: string | undefined) => (typeId ? (editorFor(typeId)?.menu ?? []) : []);
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
-const { coreCommands, commandList } = useAppCommands({
+const { core, commandList } = useAppCommands({
   activeTab: () => tabOf(layout.value.active),
   stillThere,
   newDocumentKeys: () => APP_KEYS.newDocument || undefined,
@@ -1427,15 +1422,6 @@ const { coreCommands, commandList } = useAppCommands({
   undo: (redo) => undoWhereFocused(redo, (r) => fileOps.undo(r)),
   featureCommands: () => fh.featureCommandList(),
 });
-/** The core's own commands that can be done now, made as what they follow changes. */
-const core = computed(() => coreCommands());
-/**
- * The app's commands done by their keys where Go to file's list has them (0526), that apply now and have keys: made as
- * the commands change, not at each key pressed (0831 R5).
- */
-const coreKeyed = computed(() => core.value.filter((x) => CORE_BY_LIST.includes(x.id) && x.keys));
-/** Whether any keys the page answers to only type (keys.ts `specOnlyTypes`): the page's keys look at such a key then. */
-const typedKeys = computed(() => fh.typedKeys.value || Object.values(APP_KEYS).some(specOnlyTypes) || coreKeyed.value.some((c) => specOnlyTypes(c.keys!)));
 /** Commands as their listeners are told of a change: by their ids, words, keys and whether they can be done (0909). */
 const commandsSaid = (list: { id: string; label: string; keys?: string | undefined; disabled?: boolean | undefined }[]) => list.map((c) => `${c.id}\u0000${c.label}\u0000${c.keys ?? ''}\u0000${c.disabled ? 1 : ''}`).join('\n');
 // Told by the commands' ids, words and keys: the core's and the components' each said apart, so that what changes the
@@ -1494,15 +1480,15 @@ const peekEl = ref<HTMLElement | null>(null);
  * something took the key first (a menu, a search, the editor's own) or is a place of its own to type or choose in: a
  * dialog, a menu, a field outside the peek.
  */
-function peekKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || e.defaultPrevented || !layout.value.peek) return;
+function peekKey(e: KeyboardEvent): boolean {
+  if (e.key !== 'Escape' || !layout.value.peek) return false;
   const at = e.target instanceof Element ? e.target : null;
-  if (at && !peekEl.value?.contains(at) && at.closest('dialog, [role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return;
+  if (at && !peekEl.value?.contains(at) && at.closest('dialog, [role="menu"], [role="dialog"], input, textarea, select, [contenteditable="true"]')) return false;
   e.preventDefault();
   closePeek();
+  return true;
 }
-onMounted(() => window.addEventListener('keydown', peekKey));
-onBeforeUnmount(() => window.removeEventListener('keydown', peekKey));
+pageKeys.register('peek', { inDialog: () => true, hear: peekKey });
 // A peek opened is where the keys go (0490): the focus moved into it, once what opened it (a menu) has given it back.
 watch(() => layout.value.peek?.group, (g) => {
   if (g) requestAnimationFrame(() => requestAnimationFrame(() => {

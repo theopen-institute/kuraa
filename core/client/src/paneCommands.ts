@@ -19,7 +19,6 @@ const LAST_CLOSED = scopeKind('the pane last closed', () => ({ group: null as L.
  * asked for by a key or by name has no room, 0489). Gives it `select`, a file opened.
  */
 export interface PaneCommandsContext {
-  tabOf: (group: string) => L.Tab | null;
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
@@ -38,7 +37,8 @@ export interface PaneCommandsContext {
 export function usePaneCommands(ctx: PaneCommandsContext) {
   const state = useShellState();
   const { layout, files } = state;
-  const { tabOf, coreMenu } = ctx;
+  const { tabOf } = state.panes;
+  const { coreMenu } = ctx;
   /** Said where a split asked for by a key or by name has no room (0489). */
   const noRoom = () => state.notify(S.panes.noRoom);
 

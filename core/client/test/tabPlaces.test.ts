@@ -52,9 +52,6 @@ describe('where you were in an open document', () => {
     const scope = effectScope();
     const places = scope.run(() => withShellState(testShellState({ api, chosen }), () => {
       const p = useTabPlaces({
-        tabOf: () => null,
-        placeKey,
-        placeKeyOf: (t) => (t ? placeKey(t.id, t) : null),
         keepPlaces: () => p.keepDocumentPlace(tab, 'a.md', editorAt),
       });
       return p;
@@ -108,7 +105,7 @@ describe('panes joined where one is seen at a time (0443)', () => {
     const paths = () => L.groupOrder(state.layout.value).map((g) => state.layout.value.groups[g]!.tabs.map((t) => (t.kind === 'file' ? t.path : t.kind)).sort());
     const scope = effectScope();
     scope.run(() => withShellState(state, () => {
-      useTabPlaces({ tabOf: () => null, placeKey, placeKeyOf: (t) => (t ? placeKey(t.id, t) : null), keepPlaces: () => undefined });
+      useTabPlaces({ keepPlaces: () => undefined });
       useJoinedPanes(() => narrow.value);
     }));
     await nextTick();

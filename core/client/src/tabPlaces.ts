@@ -27,9 +27,6 @@ const PLACES_KEY = 'kuraa:tab-places';
  * panes were read as kept from before (it closes the tabs of files gone since), late-bound.
  */
 export interface TabPlacesContext {
-  tabOf: (group: string) => L.Tab | null;
-  placeKey: (tab: string, t: L.TabTarget) => string;
-  placeKeyOf: (t: L.Tab | null) => string | null;
   /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
   keepPlaces: () => void;
 }
@@ -38,7 +35,7 @@ export interface TabPlacesContext {
 export function useTabPlaces(ctx: TabPlacesContext) {
   const state = useShellState();
   const { api, chosen, layout } = state;
-  const { tabOf, placeKey, placeKeyOf } = ctx;
+  const { tabOf, placeKey, placeKeyOf } = state.panes;
 
   let tabPlaces = new Map<string, TabPlace>();
   function readPlaces(key: string): Map<string, TabPlace> {

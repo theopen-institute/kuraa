@@ -281,7 +281,7 @@ const historyKey = ref(0);
 // The rooms are made further down (they need the panes' paths); until then a pane has no standing, and the panes'
 // status is read again once they are there.
 const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
-const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
+const { layout, lookups: paneLookups, paneOf, tabOf, pathOf, path, status, viewing, showSource } = usePanes({
   standing: (group) => roomsLate.value?.standing(group) ?? null,
 });
 // Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
@@ -402,6 +402,7 @@ const shellState = provideShellState(makeShellState({
   fileByPath,
   layout,
   path,
+  panes: paneLookups,
   settings,
   error,
   notice,
@@ -697,7 +698,6 @@ async function openMatch(p: string, target: MatchTarget) {
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
 const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
-  pathOf,
   historyKey,
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
@@ -1012,7 +1012,6 @@ onBeforeUnmount(() => offShortcuts());
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
 const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
-  tabOf,
   fh,
   openTarget: (target, o) => openTarget(target, o),
   openFolderTab: (target, how) => openFolderTab(target, how),
@@ -1188,9 +1187,6 @@ const roomsService: RoomsService = {
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
 const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryInto, holdLayout, panesOf } = useTabPlaces({
-  tabOf,
-  placeKey,
-  placeKeyOf,
   keepPlaces: () => docs.keepPlaces(),
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
@@ -1304,9 +1300,6 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
-  paneOf,
-  noPane: NO_PANE,
-  pathOf,
   type: () => type.value,
   document: () => activeDoc.value,
   savePaused: () => rooms.savePaused(layout.value.active),
@@ -1361,7 +1354,6 @@ useJoinedPanes(() => oneAtATime.value);
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
-  tabOf,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   letGoOfCarried: (p) => rooms.letGoOfCarried(p),
@@ -1460,9 +1452,6 @@ watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({
   groupIds,
-  tabOf,
-  paneOf,
-  placeKeyOf,
   typeAt,
   mismatchAt,
   shownAt,

@@ -17,6 +17,7 @@ import type { OpenIn } from '@kuraa-writer/page-kit';
 import { HostApi, HubApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from './api.js';
 import * as L from './layout.js';
 import type { FileOps } from './fileOps.js';
+import { newPane, paneLookups, type Pane, type PaneLookups } from './panes.js';
 import type { Renaming } from './renames.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
@@ -52,6 +53,8 @@ export interface ShellShared {
   /** The main area's panes (0178), and the open document: the active pane's file. */
   layout: ShallowRef<L.Layout>;
   path: Readonly<Ref<string | null>>;
+  /** Each pane's own, its tab shown and that tab's file, by group; what a tab's place is kept by (panes.ts). */
+  panes: PaneLookups;
   /** Your settings, as this page has them. */
   settings: Readonly<Ref<Settings>>;
   /** What went wrong last, a note, and saying either (notices.ts). */
@@ -147,6 +150,17 @@ export function withShellState<T>(state: ShellState, fn: () => T): T {
   }
 }
 
+/** For tests: the panes of `layout`, each group's own made at its first asking. */
+function testPanes(layout: Readonly<Ref<L.Layout>>): PaneLookups {
+  const own = new Map<string, Pane>();
+  const noPane = newPane();
+  return paneLookups(layout, (group) => {
+    if (!layout.value.groups[group]) return noPane;
+    if (!own.has(group)) own.set(group, newPane());
+    return own.get(group)!;
+  }, noPane);
+}
+
 /**
  * For tests: a shared state of nothing in particular (no workspace open, no files, one empty pane), with what the test
  * gives in its place; the late-bound members do nothing until given (by `over`, or by the composable under test).
@@ -175,6 +189,7 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
       const t = L.shownTab(layout.value.groups[layout.value.active]);
       return t?.kind === 'file' ? t.path : null;
     }),
+    panes: testPanes(layout),
     settings: shallowRef(defaultSettings()),
     error,
     notice,

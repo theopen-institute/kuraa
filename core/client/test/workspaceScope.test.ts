@@ -59,7 +59,6 @@ describe('the pane last closed', () => {
     const layout = shallowRef(L.single({ kind: 'file', path: 'x.md' }));
     const state = testShellState({ api: w.api, chosen: w.chosen, files, layout });
     const panes = withShellState(state, () => usePaneCommands({
-      tabOf: (g) => L.shownTab(layout.value.groups[g]) ?? null,
       pages: () => [],
       folderViews: () => [],
       letGoOfCarried: () => undefined,

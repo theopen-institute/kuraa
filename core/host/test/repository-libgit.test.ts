@@ -391,6 +391,44 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(git(dir, 'verify-pack', '-v', file.replace(/\.pack$/, '.idx')).length).toBeGreaterThan(0);
   });
 
+  it('puts what is in a folder in a pack that may leave versions out, its mode written with a zero before it or not (0136)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    // As old programs wrote a folder's entry: `040000`, where git writes `40000`.
+    const within = git(dir, 'rev-parse', 'HEAD:chapter one');
+    const tree = await n.writeObject('tree', Buffer.concat([Buffer.from('040000 chapter one\0'), Buffer.from(within, 'hex')]));
+    const commit = await n.writeCommit({ tree, parents: [], message: 'From long ago\n' });
+    const file = join(dir, 'out.pack');
+    await n.writePackLeaving([commit], [], file);
+    git(dir, 'index-pack', file);
+    const packed = git(dir, 'verify-pack', '-v', file.replace(/\.pack$/, '.idx'));
+    for (const oid of [commit, tree, within, git(dir, 'rev-parse', 'HEAD:chapter one/scene.md')]) expect(packed).toContain(oid);
+  });
+
+  it('waits a moment for another program writing the settings, to add a remote and to take one away', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const lock = join(dir, '.git', 'config.lock');
+    const heldFor = (ms: number) => {
+      writeFileSync(lock, '');
+      setTimeout(() => rmSync(lock), ms);
+    };
+    heldFor(200);
+    await n.addRemote('laptop', 'kuraa://laptop');
+    expect(git(dir, 'config', '--get-all', 'remote.laptop.url')).toBe('kuraa://laptop');
+    expect(git(dir, 'config', '--get-all', 'remote.laptop.fetch')).toBe('+refs/heads/*:refs/remotes/laptop/*');
+    heldFor(200);
+    await n.removeRemote('laptop');
+    expect(git(dir, 'remote')).toBe('');
+    await n.removeRemote('laptop');
+    // One there already is said at once, and stays as it was.
+    await n.addRemote('laptop', 'kuraa://laptop');
+    await expect(n.addRemote('laptop', 'kuraa://other')).rejects.toThrow(/exists/);
+    expect(git(dir, 'config', '--get-all', 'remote.laptop.url')).toBe('kuraa://laptop');
+  });
+
   it('opens its repository again after so many calls, and answers the same across it (0446)', async () => {
     const dir = history();
     const p = ProgramRepository.at(dir);

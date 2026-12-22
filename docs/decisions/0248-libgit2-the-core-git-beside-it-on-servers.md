@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: sync
 ---
 # 0248 · libgit2 the host's git everywhere; the git program beside it on servers
@@ -9,7 +9,7 @@ area: sync
 <!-- /made -->
 
 Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-host-on-phones.md)'s step 3 ends in.
-*Accepted; not yet built*: today the git program is the host's git, and libgit2 is chosen by `KURAA_GIT=libgit2`.
+*Built*: libgit2 is the host's git since [0283](0283-libgit2-and-packs-the-default.md), and always since [0346](0346-libgit2-the-hosts-only-git.md).
 
 ## Which git does what
 
@@ -66,7 +66,7 @@ server's `/git` is served without git, is decided later, on how it does and on w
    Done, its safe half ([0256](0256-housekeeping-without-git.md)).
 3. Packs served as they are made, not whole in memory (0227): a server sends a first copy of large workspaces.
    Done ([0259](0259-packs-sent-as-made.md)).
-4. libgit2 carried by the desktop app and the server, built once for each platform and pinned: begun
-   ([0281](0281-libgit2-carried-by-the-app-and-the-server.md); its first release still to be published).
+4. libgit2 carried by the desktop app and the server, built once for each platform and pinned: done
+   ([0281](0281-libgit2-carried-by-the-app-and-the-server.md), its releases pinned since: [0834](0834-what-differs-between-two-trees-by-libgit2s-diff.md)).
 5. Then `KURAA_GIT=libgit2` the default, packs the default between devices, and the git program the helper
    above: done ([0283](0283-libgit2-and-packs-the-default.md), devices from 0.20 on); the desktop app brings no git program ([0288](0288-the-desktop-app-brings-no-git-program.md)).

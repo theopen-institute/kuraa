@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: people
 changes: [0744, 0801, 0903, 0918]
 ---
@@ -16,7 +16,7 @@ changes: [0744, 0801, 0903, 0918]
 > pass is checked against its rules read plainly.
 
 **Status: asked for by the owner after 0.34.0 (2026-12-19), for 0.34.2 or 0.35: an audit of how the policy is read,
-and the three weaknesses 0.34.0's bug showed mended. Steps 1–6 built 2026-12-19.**
+and the three weaknesses 0.34.0's bug showed mended. Built 2026-12-19.**
 
 ## What there was
 

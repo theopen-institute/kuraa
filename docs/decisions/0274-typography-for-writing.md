@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: interface
 ---
 # 0274 · Typography for writing

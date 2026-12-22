@@ -1,5 +1,5 @@
 ---
-status: decided
+status: done
 area: people
 changes: [0073, 0576, 0578, 0709]
 ---

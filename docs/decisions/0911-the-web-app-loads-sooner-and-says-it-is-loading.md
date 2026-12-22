@@ -1,5 +1,5 @@
 ---
-status: in progress
+status: done
 area: servers
 changes: [0061, 0846, 0853]
 ---
@@ -9,7 +9,7 @@ changes: [0061, 0846, 0853]
 > Changed by [0961](0961-a-copy-that-cannot-fill-says-why.md), [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) and [0985](0985-a-lost-device-looked-for-in-a-moment.md).
 <!-- /made -->
 
-**Status: asked for by the owner (2026-12-18), from a tester's reports; steps 1–4 built, step 5 in 0910.** The tester
+**Status: asked for by the owner (2026-12-18), from a tester's reports; built, step 5 in 0910.** The tester
 reported in the App Testing workspace that their server's website takes a long time to load, that on a poor line it
 shows an empty sidebar and an empty page for a while, and that a greyed "Shared workspace" in the workspace menu
 seemed to be the settings' workspace.

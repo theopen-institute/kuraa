@@ -1,11 +1,15 @@
 ---
-status: proposed
+status: withdrawn
 area: people
-changes: [0071, 0504]
 ---
 # 0897 · Commits point into the policy's log
 
-**Status: proposed (2026-12-18), for the owner to decide.** Written with
+**Status: withdrawn (the owner, 2026-12-22): overtaken.** The log a commit would have pointed into went with Autobase
+([0903](0903-the-policy-settled-by-checkpoints.md)); the wait it was for is gone where later work vouches for the earlier
+(0898), and elsewhere ends after an hour with a device there to ask, shown meanwhile
+([0899](0899-what-the-policy-audit-of-18-december-found.md), R2). A commit naming the checkpoint its maker held stays
+0903's *Later*, to take up if such waits show in use. Would have changed 0071 and 0504.
+Proposed 2026-12-18, written with
 [0898](0898-policy-named-before-a-fresh-start-not-waited-for.md), as the larger fix of the two the owner was offered:
 *"build the smaller fix and write the record"*. A wider review of the policy's design is under way elsewhere; this is
 one of its questions.

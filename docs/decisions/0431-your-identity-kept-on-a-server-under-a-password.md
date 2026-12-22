@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: withdrawn
 area: people
 ---
 # 0431 · Your identity kept on a server, under a password
@@ -16,7 +16,7 @@ of yours ([0171](0171-pairing-words.md), [0386](0386-welcome-signs-you-in-from-a
 (signing back in needs another device online or the recovery key). Stands beside [0174](0174-keys-a-server-holds-change-no-one.md)'s
 passkey vault, which it does not replace. Uses OPAQUE as [0430](0430-pairing-words-opaque-in-the-render-page.md) runs it.
 
-**Status: proposed.** The owner (2026-12-06), shown what OPAQUE adds beyond pairing words (the server keeps a record,
+**Status: withdrawn: taken into 0455's vault, which went with every password ([0643](0643-passkeys-not-passwords.md)).** The owner (2026-12-06), shown what OPAQUE adds beyond pairing words (the server keeps a record,
 never the password; an export key the server never sees), asked for a draft. Four questions are the owner's (*To
 decide*, at the end).
 

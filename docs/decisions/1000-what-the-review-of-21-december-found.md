@@ -549,7 +549,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
   had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are
   (its steps holding their host), would let ⌘Z undo there what was done before leaving it; or as it is, undo reaching
-  only what was done since the workspace was last opened.
+  only what was done since the workspace was last opened. *Settled (owner, 2026-12-22): as it is. The files may have
+  changed meanwhile, and what was deleted can be had back from history.*
 
 - How a workspace deleted everywhere stays deleted (B10). The deletion is a sealed value of `workspace:<id>` like any
   other (`yourWorkspaces.ts` `deleting`), and the later entry wins whole (`you.ts` `mergeYouFile`), so a computer

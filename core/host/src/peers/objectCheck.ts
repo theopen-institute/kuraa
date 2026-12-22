@@ -34,6 +34,19 @@ const isDotgitmodules = (name: string) => isSpelledAs(name, '.gitmodules', /^(gi
 const MODE = /^[0-7]{5,7}$/;
 
 /**
+ * Whether a mode says a folder, a link or a submodule as git writes one, or a file. Git reads a mode by its number, so
+ * `0040000` or `40755` is a folder to it, and `0120000` a link; here each is known by how git writes it (a folder's with
+ * the zero before it that old programs wrote, 0136), and one written otherwise would be taken for a file: what is in the
+ * folder never looked at, the link let past the gate. Git writes none.
+ */
+function plainMode(mode: string): boolean {
+  const type = parseInt(mode, 8) & 0o170000;
+  if (type === 0o040000) return mode === '40000' || mode === '040000';
+  if (type === 0o120000) return mode === '120000';
+  return type !== 0o160000 || mode === '160000';
+}
+
+/**
  * An entry of a tree as stored. `bytes`: its name's own, where they are not UTF-8 (a name in an older encoding, from a
  * history made elsewhere), whose `name` is then only how it reads (U+FFFD for what is not): written back as they were
  * (1000 A16), never as the name reads.
@@ -93,6 +106,7 @@ export function treeProblem(data: Buffer, idBytes = 20): string | null {
     // a backslash for a folder's separator, and a new line would split a log line.
     if (unnameable(e.name)) return `a tree with an entry named with a backslash or a control character (${shown(e.name)})`;
     if (!MODE.test(e.mode)) return `a tree with an entry whose mode is not a number (${shown(e.name)})`;
+    if (!plainMode(e.mode)) return `a tree with an entry whose mode is not as git writes it (${shown(e.name)})`;
     if (isDotgitmodules(e.name) && e.mode === '120000') return 'a .gitmodules that is a link';
     if (before) {
       if (before.name === e.name) return `a tree with ${shown(e.name)} twice`;

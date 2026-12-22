@@ -174,6 +174,12 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     expect(treeProblem(raw(['100644', '\xe8'], ['100644', '\xe80'], ['100644', '\xe9']))).toContain('twice');
   });
 
+  it('refuses a folder, a link or a submodule whose mode git would read as one and the checks here as a file (1000 A16)', () => {
+    for (const mode of ['0040000', '40755', '040755', '0120000', '120777', '0160000', '160755']) expect(treeProblem(tree([mode, 'notes'])), mode).toContain('mode is not as git writes it');
+    // A file's, however an old program wrote it (0136).
+    for (const mode of ['100644', '100664', '100600', '0100644']) expect(treeProblem(tree([mode, 'notes'])), mode).toBeNull();
+  });
+
   it('refuses a commit git would not write, and a .gitmodules that runs a command', () => {
     expect(commitProblem(Buffer.from('author Ada <a@x> 1 +0000\n\nHi\n'))).toContain('without a tree');
     expect(commitProblem(Buffer.from(`tree ${id}\ncommitter Ada <a@x> 1 +0000\n\nHi\n`))).toContain('without an author');

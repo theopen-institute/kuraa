@@ -411,7 +411,7 @@ second way to hand a line over is wanted).
   update's first start counts as the update failing; the owner to say.*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
-  `peerRooms` as the concrete `Rooms`.
+  `peerRooms` as the concrete `Rooms`. *Done (r1221-link-state).*
 - **S3. A sealed-refs pack not held whole in memory** (`peers/sealedRefs.ts:393, 540, 560, 1226`, with no bound of
   size): built without the binary files in the first place, sealed part by part. Before a large workspace meets a
   phone. *Done (r1221-sealed-pack-parts).*

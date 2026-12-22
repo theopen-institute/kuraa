@@ -9,8 +9,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlink
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
+import { MAX_SIGNATURE_BYTES, archiveName, releasePlatform, autoUpdate, checkArchive, currentVersion, download, installServer, installedRoot, latestRelease, leavesDevicesBehind, markGood, markRunning, runsAsService, updateFrom, watchReleases, type Release, type ServerBuild } from '../src/selfupdate.js';
 import { compareVersions, isVersion, PROTOCOL } from '@kuraa-writer/host';
+import { SERVICE_STOP_SECONDS } from '@kuraa-writer/server/stopping';
 
 const temps: string[] = [];
 const temp = () => {
@@ -98,6 +99,28 @@ describe('a released server', () => {
     expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.3.0', '0.4.0']);
   });
 
+  it('never takes away the version a server runs, though kuraa update is run by hand twice beside it, as the next version each time', async () => {
+    const root = installed();
+    // A server runs 0.1.0, not updating itself (so never marked good); kuraa update, by hand, runs whatever current names.
+    const unmark = markRunning(root, '0.1.0');
+    try {
+      expect(await update(root, published('0.2.0'))).toBe('0.2.0');
+      expect(await update(root, published('0.3.0'), build({ version: '0.2.0' }))).toBe('0.3.0');
+      expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.1.0', '0.2.0', '0.3.0']);
+    } finally {
+      unmark();
+    }
+    // Once it has stopped, the next update lets it go.
+    expect(await update(root, published('0.4.0'), build({ version: '0.3.0' }))).toBe('0.4.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.3.0', '0.4.0']);
+    // A process stopped hard leaves its mark: one of a process gone keeps nothing, and is cleared.
+    const gone = Number(execFileSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).trim());
+    writeFileSync(join(root, 'running', String(gone)), '0.3.0\n');
+    expect(await update(root, published('0.5.0'), build({ version: '0.4.0' }))).toBe('0.5.0');
+    expect(readdirSync(join(root, 'versions')).sort()).toEqual(['0.4.0', '0.5.0']);
+    expect(readdirSync(join(root, 'running'))).toEqual([]);
+  });
+
   it('starts the last good version where current is empty or names one not there, and says why where there is none', () => {
     const root = installed();
     const start = () => {
@@ -149,6 +172,8 @@ describe('a released server', () => {
     const text = readFileSync(unit, 'utf8');
     expect(text).toContain(`ExecStart=/usr/bin/node ${join(root, 'kuraa-host.mjs')} --auto-update --workspaces /srv/notes --host 0.0.0.0`);
     expect(text).toContain('Restart=always');
+    // Waiting for it to stop longer than it gives itself: its server devices' seals never cut off (1000 B4).
+    expect(text).toContain(`TimeoutStopSec=${SERVICE_STOP_SECONDS}`);
     expect(text).toMatch(/Environment=KURAA_TOKEN=[\w-]{20,}/);
     if (process.platform !== 'win32') expect(statSync(unit).mode & 0o077).toBe(0);
     expect(said.join('\n')).toContain('systemctl --user enable --now kuraa');
@@ -157,6 +182,7 @@ describe('a released server', () => {
     const plist = readFileSync(join(home, 'Library', 'LaunchAgents', 'org.kuraa.server.plist'), 'utf8');
     expect(plist).toContain('<string>--auto-update</string>');
     expect(plist).toContain('<key>KeepAlive</key><true/>');
+    expect(plist).toContain(`<key>ExitTimeOut</key><integer>${SERVICE_STOP_SECONDS}</integer>`);
   });
 
   it('keeps the service and its log, which hold its access code, for this user alone, even written over ones there before', () => {

@@ -101,6 +101,20 @@ export function providerFor<K extends Slot>(inUse: readonly ActiveFeature[], slo
   return chosenOf(providersFor(inUse, slot), chosen, (p) => p.active.feature.id) ?? null;
 }
 
+/** A folder's text's two points (1000 K10): the host's half and the page's, one slot. */
+const FOLDER_TEXT_POINTS = ['kuraa.folder-text', 'shell.folder-text'] as const;
+
+/**
+ * The features a folder's text may be asked of, on either half, and the one it is (1000 K10): those in use whose
+ * manifests name either half's point (or that give the page's half, where the host has not said the manifest yet), in
+ * the host's order; the chosen where it is among them, else the first. The host chooses the same way (its features.ts'
+ * folderTextFrom), so the file tree and the compile ask one feature; a half it does not fill gives none.
+ */
+export function folderTextFrom(status: readonly FeatureStatus[], inUse: (s: FeatureStatus) => boolean, pageProviders: readonly string[], chosen?: string): { candidates: string[]; used: string | undefined } {
+  const candidates = status.filter((s) => inUse(s) && (pageProviders.includes(s.id) || FOLDER_TEXT_POINTS.some((point) => namesPoint(s.points, point)))).map((s) => s.id);
+  return { candidates, used: chosenOf(candidates, chosen, (id) => id) };
+}
+
 /**
  * What a part asking for a slot is given (`ctx.provider(slot)`, SlotProvided) from its provider's contribution: the
  * function itself where the point's contract is one (`citing`, `openLink`, `folderText`), asked as its member; else the

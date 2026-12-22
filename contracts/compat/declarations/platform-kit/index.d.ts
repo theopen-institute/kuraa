@@ -665,7 +665,10 @@ type PlatformSide = 'page' | 'host';
 interface PlatformServiceInfo {
     /** Where it may be given. */
     readonly sides: readonly PlatformSide[];
-    /** Whether a page that is not the app's own (a joined host's, 0127) may ask it; else only the app's own hub's pages. */
+    /**
+     * Whether a page that is not the app's own (a joined host's, 0127) may ask it; else only the app's own hub's pages:
+     * the one rule the app tells its pages by (`forPage`, 1000 K10), as its shell answers them.
+     */
     readonly anyPage: boolean;
     /** What it is, for people: "Needs the system's voices, which this app does not offer." */
     readonly label: string;
@@ -682,6 +685,11 @@ declare const platformVersion: (name: PlatformServiceName) => PointVersion;
 declare function reportedVersion(said: unknown): PointVersion | null;
 /** Of an app's report, the services one side may be given (`PLATFORM_SERVICES`' `sides`): the page's, or the host's; each version as the catalog reads it. */
 declare function reportFor(side: PlatformSide, report: PlatformReport | undefined): PlatformReport;
+/**
+ * Of an app's report, what one of its pages is told (1000 K10): all of it on the app's own pages; on another's (a joined
+ * host's, 0127), only the services any page may ask (`anyPage`). Versions as the app said them.
+ */
+declare function forPage(report: PlatformReport | undefined, own: boolean): PlatformReport;
 /** Whether a name is one of the contract's services. */
 declare const isPlatformService: (name: string) => name is PlatformServiceName;
 /** The service a `uses` or `needs` entry names ('platform.speech' → 'speech'), or null where it names none of the platform's. */
@@ -754,5 +762,5 @@ declare function makePlatform(report?: PlatformReport, call?: PlatformCall, web?
 /** A device that offers nothing: a page with no app around it, and none of its own. */
 declare const NO_PLATFORM: Platform;
 
-export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson, unbase64 };
+export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, forPage, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson, unbase64 };
 export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OnnxOptions, OnnxService, OnnxTensor, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechAsk, SpeechHostAsk, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

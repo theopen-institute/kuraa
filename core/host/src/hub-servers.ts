@@ -112,7 +112,7 @@ export class HubServers {
     try {
       link = await peers.inviteLink({ hours: 24 * 7, once: true, role: 'server' });
     } catch (e) {
-      throw new HttpError(403, (e as Error).message);
+      throw new HttpError(403, (e as Error).message, e);
     }
     try {
       await servers.give(serverKey, link, this.p.joinName() ?? (await this.p.deviceName()).name);

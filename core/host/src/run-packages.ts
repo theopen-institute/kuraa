@@ -17,8 +17,10 @@ export class RunPackages {
     options: RunOptions | undefined;
     /** To everyone with any document of the workspace open. */
     broadcastAll: (message: RoomMessage) => void;
-    /** Commit workspace files an engine changed (its package manifest), crediting `by`. */
+    /** Commit workspace files an engine changed (its package manifest), crediting `by`: an engine's before kuraa.run.engines 1.2. */
     commit: (paths: string[], message: string, by: PresenceUser | null) => Promise<void>;
+    /** Write a workspace file (an engine's package manifest) and commit it, crediting `by`, in the host's turn (1000 R3). */
+    write: (path: string, text: string, message: string, by: PresenceUser | null) => Promise<void>;
     log: (m: string) => void;
   }) {}
 
@@ -29,6 +31,7 @@ export class RunPackages {
       ...this.environment.context(engine, await this.environment.config()),
       log: (m) => this.o.log(`${engine.id} packages: ${m}`),
       commit: (paths, message) => this.o.commit(paths, message, by),
+      write: (path, text, message) => this.o.write(path, text, message, by),
     };
   }
 

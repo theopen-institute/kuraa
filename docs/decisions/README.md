@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 194 records, 4 replaced
+- [The window](#the-window): 195 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
@@ -354,7 +354,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0375](0375-a-sets-fields-under-the-title.md) | A set's fields under each document's title | done; changed by [0553](0553-fields-under-the-title-in-the-documents-face.md) |
 | [0378](0378-a-new-document-where-you-are.md) | A new document where you are | done |
 | [0379](0379-folds-follow-you.md) | The folders you closed follow you | done; changed by [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
-| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md) |
+| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md), [0902](0902-a-testers-fifth-round-third-quick-batch.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0393](0393-move-to-another-workspace.md) | Move to another workspace | done; changed by [0798](0798-codes-that-come-with-a-move.md) |
 | [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md), [0909](0909-the-workspaces-in-the-go-menu.md) |
 | [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
@@ -451,7 +451,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done |
-| [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done |
+| [0902](0902-a-testers-fifth-round-third-quick-batch.md) | A tester's fifth round: the third quick batch | done; changed by [1002](1002-a-testers-reports-of-21-december.md) |
 | [0908](0908-a-folders-card-names-what-is-in-it.md) | A folder's card names what is in it | done |
 | [0910](0910-the-first-screen-loads-less.md) | The first screen loads less: what it does not draw comes when first used | done; changed by [0946](0946-file-names-in-the-titles-own-script.md), [0982](0982-a-documents-room-asked-for-at-once-and-a-first-screen-before-the-code.md), [0997](0997-codemirror-loaded-with-the-first-code-block.md) |
 | [0930](0930-fewer-words-everywhere.md) | Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error | done |
@@ -463,6 +463,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
+| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md) |
 
 ## Rendering, export and publishing
 
@@ -728,7 +729,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0361](0361-signed-texts-read-one-way.md) | Signed texts read one way only | done |
 | [0386](0386-welcome-signs-you-in-from-another-device.md) | Welcome to Kuraa signs you in from another device | done |
 | [0387](0387-welcome-offers-your-workspaces.md) | Welcome to Kuraa offers your workspaces | done |
-| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
+| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0410](0410-your-identity-on-a-hub-with-no-workspace.md) | Your identity on a hub with no workspace open | done |
 | [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |
 | [0431](0431-your-identity-kept-on-a-server-under-a-password.md) | Your identity kept on a server, under a password | replaced by [0455](0455-your-identity-in-a-server-vault.md) |
@@ -739,7 +740,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md), [0748](0748-pairing-words-found-when-typed.md), [0755](0755-sealed-to-devices-against-a-quantum-computer.md), [0767](0767-your-devices-each-a-view.md), [0772](0772-your-identity-says-where-it-is-kept.md), [0871](0871-nothing-sealed-to-a-box-key.md), [0916](0916-the-removal-carries-the-secret.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0455](0455-your-identity-in-a-server-vault.md) | Your identity in a server's vault, which cannot open it | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0473](0473-the-second-identity-review.md) | The second identity review (2026-12-07): what 0454 left open, and the fixes | done; changed by [0793](0793-each-makers-share-of-records-of-who-people-are.md), [0916](0916-the-removal-carries-the-secret.md) |
-| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md) |
+| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
 | [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0749](0749-a-base-begun-again-chosen-by-its-key.md), [0751](0751-a-device-that-settles-writes-once.md), [0897](0897-commits-point-into-the-policys-log.md), [0903](0903-the-policy-settled-by-checkpoints.md), [0918](0918-an-operation-names-its-person.md), [0923](0923-health-said-plainly.md) |
@@ -770,7 +771,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done; changed by [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
-| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) |
+| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done; changed by [0776](0776-only-you-to-read-and-no-default-row.md) |
 | [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0753](0753-recovery-made-simple.md), [0919](0919-the-reactions-in-one-place.md) |
 | [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0740](0740-lost-identity-tidied.md), [0753](0753-recovery-made-simple.md), [0869](0869-a-claim-leaves-once-it-is-held.md) |
@@ -793,7 +794,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 | [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md), [0980](0980-transitions-due-at-0-36-dropped.md) |
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done; changed by [0746](0746-where-the-policy-begins-the-records-say.md), [0747](0747-left-behind-by-the-break-said-and-mended.md) |
-| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md) |
+| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done; changed by [0740](0740-lost-identity-tidied.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0919](0919-the-reactions-in-one-place.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0740](0740-lost-identity-tidied.md) | A lost identity, tidied: one Found again, no claim | done; changed by [0753](0753-recovery-made-simple.md) |
 | [0743](0743-the-keys-in-a-signer-of-their-own.md) | The keys in a signer of their own | decided; changed by [0767](0767-your-devices-each-a-view.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0971](0971-the-keys-boundary-closed.md) |
 | [0746](0746-where-the-policy-begins-the-records-say.md) | Where the policy begins, the records say | replaced by [0915](0915-the-genesis-carries-its-state.md) |
@@ -801,7 +802,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0748](0748-pairing-words-found-when-typed.md) | Pairing words found when typed, and where your identity is said once | done; changed by [0836](0836-pairing-failures-say-what-was-seen.md), [0837](0837-pairing-words-sooner-and-seen-coming.md), [0867](0867-pairing-words-of-your-own-go-through-your-relays.md) |
 | [0749](0749-a-base-begun-again-chosen-by-its-key.md) | A base begun again chosen by its key, not a clock | done |
 | [0750](0750-your-settings-started-late-in-place.md) | Your settings, waiting since the break, started in place | done |
-| [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md) |
+| [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md) | A new identity made in the place of a lost one, and the ways back laid out by where you stand | done; changed by [0753](0753-recovery-made-simple.md), [1003](1003-an-identity-retired-into-another.md) |
 | [0753](0753-recovery-made-simple.md) | Recovery made simple: one recovery, and ownership claimed by a fork | done; changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0915](0915-the-genesis-carries-its-state.md) |
 | [0755](0755-sealed-to-devices-against-a-quantum-computer.md) | Sealed to devices against a quantum computer, so carriers can keep lockboxes | done; changed by [0777](0777-a-readers-key-carried-once-its-x-wing-key-is-named.md), [0779](0779-an-x-wing-key-named-as-each-device-is-added.md), [0781](0781-a-server-devices-own-keys.md), [0802](0802-sealed-to-a-device-for-what-it-is.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0817](0817-an-x-wing-key-made-taken-whole.md), [0871](0871-nothing-sealed-to-a-box-key.md) |
 | [0757](0757-the-workspaces-own-history-sealed.md) | The workspace's own history sealed: servers that are no one's device read nothing but the policy | done; changed by [0846](0846-a-copy-holds-the-workspaces-history.md), [0868](0868-sealed-packs-on-refs-of-their-own.md) |
@@ -828,7 +829,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0830](0830-your-servers-carry-your-settings-sealed.md) | Your servers carry your settings, sealed | done; changed by [0859](0859-a-rotated-key-packs-in-a-new-log.md), [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md), [0963](0963-a-server-removed-stops-keeping-your-settings.md) |
 | [0836](0836-pairing-failures-say-what-was-seen.md) | Pairing that failed says what it saw of the network | done; changed by [0921](0921-a-network-sim.md) |
 | [0837](0837-pairing-words-sooner-and-seen-coming.md) | Pairing words sooner, and seen coming | done |
-| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md) |
+| [0854](0854-the-welcome-in-two-parts.md) | The welcome in two parts: someone new, and someone who already uses Kuraa | done; changed by [0930](0930-fewer-words-everywhere.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md) | An owner who lost everything, and what comes back | done; changed by [0919](0919-the-reactions-in-one-place.md), [0924](0924-every-health-line-said-plainly.md), [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0863](0863-a-recovered-copy-waits-for-the-spaces-you-read.md) | A recovered copy waits for the spaces you read | done |
 | [0869](0869-a-claim-leaves-once-it-is-held.md) | A claim leaves once its notice is held | done |
@@ -870,6 +871,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md) |
 | [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done |
 | [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
+| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md) |
+| [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
 
 ## Hosts, hubs and servers
 
@@ -931,7 +934,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0698](0698-workspaces-a-server-gives.md) | Workspaces a server gives the people whose identities it keeps | done |
 | [0699](0699-what-a-server-sets-for-its-people.md) | What a server sets for the people whose identities it keeps | done; changed by [0947](0947-a-servers-settings-saved-as-changed.md), [0950](0950-who-uses-a-server-from-a-browser.md), [0952](0952-accounts-by-who-and-new-accounts.md) |
 | [0710](0710-work-on-your-server-runs-to-its-end.md) | Work on your server runs to its end | done |
-| [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done |
+| [0718](0718-a-server-added-to-several-workspaces.md) | A server added to several workspaces at once | done; changed by [1002](1002-a-testers-reports-of-21-december.md) |
 | [0726](0726-workspaces-opened-in-turn.md) | Workspaces opened in turn, the one asked for first | withdrawn |
 | [0742](0742-disk-use-in-settings-host.md) | Disk use in Settings › Host | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
 | [0762](0762-the-command-is-kuraa.md) | The command is kuraa | done |
@@ -1039,7 +1042,7 @@ and [0586](0586-shapes.md).
 | [0983](0983-what-links-read-of-each-document-kept-between-starts.md) | What Links read of each document kept between starts, and a header's YAML read once | in progress |
 | [0988](0988-the-catalogue-waits-for-the-budget.md) | The catalogue waits for the device's budget | done |
 | [0990](0990-search-by-links-and-citations.md) | Search by links and citations | done |
-| [1001](1001-a-server-takes-components.md) | A server takes components | decided |
+| [1001](1001-a-server-takes-components.md) | A server takes components | done |
 
 ## The desktop and phone apps
 
@@ -1212,13 +1215,13 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress; changed by [0780](0780-a-testers-third-round-small-faults.md) |
 | [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress; changed by [0981](0981-a-start-timed-and-the-iphones-host-started-first.md) |
-| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md) |
+| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0761](0761-a-recovery-key-of-fixed-length.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md), [0770](0770-no-settings-in-the-workspace-menu.md) |
 | [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
 | [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress; changed by [0967](0967-a-link-kept-by-the-computer-it-was-made-on.md) |
-| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md) |
+| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md), [0715](0715-the-computers-login-is-the-boundary-between-people.md), [0719](0719-a-person-made-with-their-file.md), [1002](1002-a-testers-reports-of-21-december.md) |
 | [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
 | [0511](0511-coding-pdfs.md) | Coding PDFs | in progress; changed by [0794](0794-a-shown-files-right-click-menu.md) |
 | [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md), [0920](0920-a-testers-sixth-round.md) |
@@ -1253,4 +1256,4 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0984](0984-back-from-the-background-without-a-wait.md) | Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short | in progress |
 | [0985](0985-a-lost-device-looked-for-in-a-moment.md) | A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode | in progress |
 | [1000](1000-what-the-review-of-21-december-found.md) | What the review of 21 December found | decided; changed by [1001](1001-a-server-takes-components.md) |
-| [1001](1001-a-server-takes-components.md) | A server takes components | decided |
+| [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |

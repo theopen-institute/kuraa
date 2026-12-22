@@ -1,12 +1,12 @@
 // A personal backup, as a feature (0422; before it a run component, 0059, 0115): one person's copy of each of their
 // workspaces on a git server (GitHub, GitLab, any) or in a folder. The core does the copying: each save pushed, what is
 // there fetched and merged every few minutes and on Sync, never forced, and what comes from it counted as the person's
-// own work. This feature describes the kind (`kuraa.backup-kinds`): what people call it, how to get an address, and the
+// own work. This feature describes the kind (`kuraa.git-sites`): what people call it, how to get an address, and the
 // token it signs in to a site with. Which backups there are is the person's settings, by workspace, kept on each of
 // their computers; it is a person's feature (`"scope": "person"`), on for them everywhere unless they turn it off. On
 // GitHub it makes the repository for a new workspace too, where the person ticks it (0466, github.ts), and deletes one
 // it made as its backup is removed, where they tick that (0544).
-import { BACKUPS, contribute, defineHost } from '@kuraa-writer/host-kit';
+import { GIT_SITES, contribute, defineHost } from '@kuraa-writer/host-kit';
 import { githubMaker } from './github.js';
 
 /**
@@ -15,7 +15,7 @@ import { githubMaker } from './github.js';
  */
 export const TOKEN_USER = 'oauth2';
 
-export const gitBackup = contribute(BACKUPS, {
+export const gitBackup = contribute(GIT_SITES, {
   id: 'git',
   label: 'Personal backup',
   description: 'Your own copy of this workspace on GitHub, GitLab or any git server.',

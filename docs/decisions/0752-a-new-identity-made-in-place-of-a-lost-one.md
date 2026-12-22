@@ -6,7 +6,7 @@ changes: [0686, 0738]
 # 0752 · A new identity made in the place of a lost one, and the ways back laid out by where you stand
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0753](0753-recovery-made-simple.md).
+> Changed by [0753](0753-recovery-made-simple.md) and [1003](1003-an-identity-retired-into-another.md).
 <!-- /made -->
 
 Changes [0686](0686-a-new-identity-takes-a-lost-ones-place.md), whose *Give their place…* was on the new identity's

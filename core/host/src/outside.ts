@@ -6,7 +6,7 @@ import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/ker
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
 import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
-import { exists, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
+import { isThereAsync, isFolder, present, readNoFollow, TEMPORARY_NAME, writeAtomic } from './base/files.js';
 import type { Turn } from './base/serial.js';
 import { blobId } from './git.js';
 import { pausedBecause } from './git-state.js';
@@ -37,7 +37,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon' | 'documentIds'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;
@@ -63,6 +63,9 @@ export class OutsideChanges {
           this.watchTimers.delete(rel);
           // Features are told of a file's change on the disk (0154: Search keeps its index by it).
           if (!gitFile) void this.host.features.emit('disk', { paths: [rel], all: false });
+          // A copy made outside the app (Finder, an editor's Save As), given an id of its own (1000 M6). Not a room's
+          // file, which the host writes itself as people type.
+          if (!gitFile && !this.port.rooms().hasPath(rel)) void this.host.documentIds.copiedOnDisk(rel);
           // And the pages (0204): a file made, changed, renamed or deleted outside the app. Not a room's file, which
           // the host itself writes as people type: an edit made to it outside reaches the room, and is told when committed.
           if (!gitFile && !this.port.rooms().hasPath(rel)) this.host.filesChanged([rel]);
@@ -120,7 +123,7 @@ export class OutsideChanges {
     }
     // A folder renamed or deleted (the watcher, on macOS, says the folder alone): each room in it looks at its file.
     if (!present(join(this.host.dir, path))) {
-      const inFolder = [...this.port.rooms().values()].filter((r) => r.path.startsWith(`${path}/`));
+      const inFolder = this.port.rooms().under(path);
       const branch = inFolder.length ? await this.host.git.branch() : null;
       for (const r of inFolder) if (r.branch === branch) await this.host.serial((turn) => this.checkOutside(turn, r));
     }
@@ -156,11 +159,11 @@ export class OutsideChanges {
     // this one, and the room's edits written into the other's file. Looked at again once git is done, where git went
     // followed first.
     if (st.writing) {
-      const bytes = (await exists(abs)) ? await readNoFollow(abs).catch(() => null) : null;
+      const bytes = (await isThereAsync(abs)) ? await readNoFollow(abs).catch(() => null) : null;
       if (!bytes || !isUtf8(bytes) || blobId(bytes.toString('utf8')) !== rec.lastHash) return this.afterGit(rec);
       return;
     }
-    if (!(await exists(abs))) {
+    if (!(await isThereAsync(abs))) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
       if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(turn, rec);
       // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.
@@ -169,7 +172,7 @@ export class OutsideChanges {
       // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
       if (rec.uncommitted || (rec.dirty && leads(rec))) return;
       const to = await this.port.takenByCommit(rec.path);
-      if (to === undefined) return;
+      if (to === undefined) return this.deletedOutside(rec);
       this.host.log(`${rec.path} was ${to ? `renamed to ${to}` : 'deleted'} by a commit: its room is closed`);
       this.port.closeGone(rec, to);
       return;
@@ -184,6 +187,22 @@ export class OutsideChanges {
     if (blobId(text) === rec.lastHash) return;
     if (!leads(rec)) return this.commitOutside(turn, rec, text);
     await this.applyOutside(turn, rec, text);
+  }
+
+  /**
+   * A room's file deleted outside the app (the file browser, another program), its folder still there, and no commit
+   * took it (1000 A3): the room is closed as one whose file a commit deleted is (its people told it is gone), and the
+   * deletion handed to what commits changes made outside the app, as any file's is, which passes over a file a room
+   * holds. The pages told, as the watcher tells them of a file no room holds. A draft has no file yet; one this device
+   * leads holding what is in no commit was dealt with before (its edits kept, and its file written again).
+   */
+  private deletedOutside(rec: RoomRecord): void {
+    if (rec.draft) return;
+    if (leads(rec) && (rec.companions.size || rec.type.serialize(this.port.current(rec), rec.previous) !== rec.previous.text)) return;
+    this.host.log(`${rec.path} was deleted outside the app: its room is closed, and the deletion committed`);
+    this.port.closeGone(rec, null);
+    this.host.filesChanged([rec.path]);
+    this.port.commitSoon(rec.path);
   }
 
   /** Rooms whose file is looked at again once git is done writing the folder (checkOutside, afterGit). */

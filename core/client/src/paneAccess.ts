@@ -13,7 +13,6 @@ import { useShellState } from './shellState.js';
  * to write in before the host has said.
  */
 export interface PaneAccessContext {
-  pathOf: (group: string) => string | null;
   /** Goes up as the history moves: asked again. */
   historyKey: Readonly<Ref<number>>;
   /** How an import stands against the workspace it is from, and updating it (0415, step 2): where the page has a hub that may hold that workspace. */
@@ -28,7 +27,7 @@ export interface PaneAccessContext {
 export function usePaneAccess(ctx: PaneAccessContext) {
   const state = useShellState();
   const { api, layout, ready } = state;
-  const { pathOf } = ctx;
+  const { pathOf } = state.panes;
 
   /**
    * The workspace syncs with other devices (so it has people, and who reads what:

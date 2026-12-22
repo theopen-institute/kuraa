@@ -276,7 +276,7 @@ describe('joining, and staying connected', () => {
     const { a, b, dirA, dirB } = await pair();
     const aNode = a.host.peers!.node as unknown as {
       hearing: { hello(link: PeerLink, h: unknown): Promise<void> };
-      broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void>;
+      broadcastRefs(heads: Record<string, string>, data: Record<string, string>, refsSeq: number): Promise<void>;
     };
     const bNode = b.host.peers!.node;
     const dial = (key: string) => (bNode as unknown as { dial(key: string): void }).dial(key);
@@ -311,8 +311,8 @@ describe('joining, and staying connected', () => {
     let said!: () => void;
     const broadcast = new Promise<void>((r) => (said = r));
     const broadcastRefs = aNode.broadcastRefs.bind(aNode);
-    aNode.broadcastRefs = async (heads, data) => {
-      await broadcastRefs(heads, data);
+    aNode.broadcastRefs = async (heads, data, refsSeq) => {
+      await broadcastRefs(heads, data, refsSeq);
       if (late && Object.values(heads).includes(late)) said();
     };
     writeFileSync(join(dirA, 'late.md'), '# Late\n');

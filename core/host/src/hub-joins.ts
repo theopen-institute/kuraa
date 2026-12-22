@@ -10,7 +10,7 @@ import { writeAtomic } from './base/files.js';
 import { isPairCode } from './peers/words.js';
 import { decodeLink } from './peers/invite.js';
 import { redeemed } from './pairing-routes.js';
-import { joinWorkspace, copyFromDevice } from './host-start.js';
+import { joinWorkspace, copyFromDevice, type KeptHost } from './host-start.js';
 import { cleanName, readWorkspaceName } from './workspace.js';
 import { copyRepository, repositoryAddress, repositoryName } from './fromRepository.js';
 import { bringRepositoryIn } from './repositoryHome.js';
@@ -66,6 +66,8 @@ export interface HubJoinsPort {
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts): the device joining is theirs. */
   readonly personFile: string;
   readonly keys: PersonKeys;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
   /** The hub's workspaces (hub-workspaces.ts): one joined but not kept on the list dropped. */
   readonly table: Pick<WorkspaceTable, 'entries' | 'get' | 'hostOf' | 'closeHost' | 'drop'>;
   /** What the workspaces here say of themselves (hub-nodes.ts): which holds a workspace already. */
@@ -131,6 +133,16 @@ export class HubJoins {
   }
 
   /**
+   * The host of a workspace held here, found again after the list's turn that found it: one closed meanwhile (Settings
+   * saved, the workspace removed, its folder following a rename) said so (1000 B10).
+   */
+  private hostAgain(e: Entry): KeptHost['host'] {
+    const kept = this.p.table.hostOf(e.id);
+    if (!kept) throw new HttpError(409, `${e.name} was closed meanwhile. Try again.`);
+    return kept.host;
+  }
+
+  /**
    * A workspace joined from an invite link, into a new folder in the hub's
    * folder. Its host goes on with the connections the join made. `progress`: an
    * id the app asks how it is going by (joinStatus) until it is done. It is
@@ -175,7 +187,7 @@ export class HubJoins {
         try {
           link = decodeLink(invitation);
         } catch (e) {
-          throw new HttpError(400, (e as Error).message);
+          throw new HttpError(400, (e as Error).message, e);
         }
         // A server joins by a link for a server, as no person (0099).
         if (this.p.profile.isServer && link.grant?.role !== 'server') throw new HttpError(400, 'A server needs an invite link for a server. Ask the workspace’s owner for one.');
@@ -242,7 +254,7 @@ export class HubJoins {
       if ('goOn' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.p.table.hostOf(prep.goOn.id)!.host.goOnIn(invitation);
+          await this.hostAgain(prep.goOn).goOnIn(invitation);
           return this.p.list().find((w) => w.id === prep.goOn.id)!;
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
@@ -251,10 +263,10 @@ export class HubJoins {
       if ('inPlace' in prep) {
         try {
           tell({ step: 'letting-in', slowNetwork: false });
-          await this.p.table.hostOf(prep.inPlace.id)!.host.joinInPlace(invitation);
+          await this.hostAgain(prep.inPlace).joinInPlace(invitation);
           return this.p.list().find((w) => w.id === prep.inPlace.id)!;
         } catch (err) {
-          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         } finally {
           this.joiningWorkspaces.delete(prep.workspace);
         }
@@ -275,7 +287,7 @@ export class HubJoins {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
           await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch((e: Error) => this.p.log(`[${id}] could not remove ${dir}: ${e.message}`));
-          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message);
+          throw err instanceof HttpError ? err : new HttpError(400, (err as Error).message, err);
         }
         tell({ step: 'opening', slowNetwork: false, from: joined.inviter });
         // Its name is in its history: until that comes (0846, on a slow line or sealed, a while), named by whom the link
@@ -327,7 +339,7 @@ export class HubJoins {
     try {
       url = repositoryAddress(raw);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     await this.p.opened();
     const theirs = await this.p.yours()?.byBackup(url);
@@ -350,13 +362,13 @@ export class HubJoins {
       try {
         await copyRepository({
           dir, url, env: NON_INTERACTIVE, signal: this.p.signal, log: (m) => this.p.log(`[${id}] ${m}`),
-          login: (u) => backupSignIn(this.p.personFile, this.p.you() ?? null, u), apart: this.p.apartFor(),
+          login: (u) => backupSignIn(this.p.personFile, this.p.you() ?? null, u), tokensAt: () => this.p.tokensAt?.() ?? null, apart: this.p.apartFor(),
         });
       } catch (e) {
         // Its history beside it (0700) taken back in first, so that nothing of the copy is left anywhere.
         await bringRepositoryIn(dir).catch(() => undefined);
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
-        throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message);
+        throw new HttpError(this.p.signal.aborted ? 503 : 400, (e as Error).message, e);
       }
       await this.p.serial(async () => {
         this.p.mayAdd();
@@ -456,7 +468,7 @@ export class HubJoins {
         copied = await copy(dir, id, tell);
       } catch (err) {
         await rm(dir, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
-        throw new HttpError(400, (err as Error).message);
+        throw new HttpError(400, (err as Error).message, err);
       }
       const shownName = (await readWorkspaceName(dir)) ?? name;
       tell({ step: 'opening', slowNetwork: false });

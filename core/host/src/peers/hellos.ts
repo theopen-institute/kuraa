@@ -8,7 +8,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from './invite.js';
-import { minProtocolFor, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
+import { minProtocolFor, PROTOCOL, refsSeqNow, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import { isRelayKey } from './relay.js';
@@ -70,7 +70,9 @@ export class Hellos {
    * three git processes a device, a device each, on every change, made a server
    * of many members spend its time on hellos).
    */
-  async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  async helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number } | null, proving = false): Promise<ControlMessage> {
+    // Its number taken before any of its refs is read (1000 A6): `same`'s, read once for every device's.
+    const refsSeq = same?.refsSeq ?? refsSeqNow();
     const shown = await this.linkToShow();
     const paired = link.accepted || (await this.ctx.identity.members()).some((m) => m.key === link.key);
     // Who it is, only to a device paired with or that has shown it knows the secret (0136): anyone who knows this
@@ -108,6 +110,9 @@ export class Hellos {
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       // None to a server of a sealed workspace, which carries them sealed (0757).
       ...(paired ? { heads: this.ctx.withholdsBranches(link.key) ? {} : (same?.heads ?? (await this.ctx.heads())) } : {}),
+      // And the number on what it says of its refs, so that a hello made before they moved, sent after a `refs`, is
+      // passed over for them (1000 A6).
+      ...(paired ? { refsSeq } : {}),
       // That it serves packs of its own (packs.ts, 0227).
       ...(paired ? { packs: 1 } : {}),
       // What it offers to do, and for whom (0368): to a device it is paired with, as it stands now.

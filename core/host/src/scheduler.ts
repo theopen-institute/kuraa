@@ -1,8 +1,16 @@
 // What a feature's part does on a clock and in turn (0417 §4: `every`, `serial`), kept by the host for each part, so
 // that no feature keeps its own loop or queue: rounds paced by the device's budget (0389), never two at once, stopped
-// as the part closes; queues that refuse work once it has.
+// as the part closes; clocks and queues that refuse work once it has.
 import { roundDue, type Budget } from '@kuraa-writer/feature-kit';
 import type { Round, RoundOptions, Serial } from '@kuraa-writer/host-kit';
+
+/** What a closed part is refused (1000 K5): its queues', its clocks', and what its context would change or reach. */
+export class PartClosed extends Error {
+  override name = 'PartClosed';
+  constructor() {
+    super('closed: no more work is taken');
+  }
+}
 
 /** A part's clocks and queues. */
 export interface PartScheduler {
@@ -26,6 +34,8 @@ export function partScheduler(budget: () => Budget, log: (m: string) => void): P
   let ended = false;
   return {
     every({ ms, due, first, paced = true, soonMs = 2000 }) {
+      // Once it has closed, refused as its queues are (1000 K5): an interval made then nothing would ever stop.
+      if (ended) throw new PartClosed();
       if (!(ms > 0)) throw new Error(`a clock's rounds are some ms apart, not ${ms}`);
       let last = 0;
       let running = false;
@@ -79,7 +89,7 @@ export function partScheduler(budget: () => Budget, log: (m: string) => void): P
     serial() {
       let tail: Promise<unknown> = Promise.resolve();
       return <T>(fn: () => T | Promise<T>): Promise<T> => {
-        if (ended) return Promise.reject(new Error('closed: no more work is taken'));
+        if (ended) return Promise.reject(new PartClosed());
         const next = tail.then(fn, fn);
         tail = next.then(() => undefined, () => undefined);
         return next;

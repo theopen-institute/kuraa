@@ -8,7 +8,7 @@ export const KURAA_BACKUPS = coreServicePoint<BackupService>('kuraa.backups', 1)
 /**
  * Your personal backups of the open workspace (0422, `kuraa.backups` 1.0): kept in your settings, so on each of your
  * computers, and copied to by the core, which fetches, merges and pushes. A panel lists them, adds and removes them;
- * the kinds offered are those contributed to the core's point (host-kit's `BACKUPS`, `kuraa.backup-kinds`) by the features on for you. Adding and
+ * the kinds offered are those contributed to the core's point (host-kit's `GIT_SITES`, `kuraa.git-sites`: the git sites) by the features on for you. Adding and
  * removing are refused, saying why, where this host keeps no settings of yours (`canManage`).
  */
 export interface BackupService {
@@ -39,7 +39,7 @@ export interface Backups {
   backups: BackupView[];
 }
 
-/** A kind of backup offered (a contribution to `BACKUPS`), as a panel shows it. */
+/** A kind of backup offered (a git site, contributed to `GIT_SITES`), as a panel shows it. */
 export interface BackupKindView {
   /** `<feature>.<id>`: `sync-git.git`. */
   key: string;
@@ -47,7 +47,7 @@ export interface BackupKindView {
   description: string;
   placeholder: string;
   help: string;
-  /** It signs in with a credential (`BackupKind.credential`). */
+  /** It signs in with a credential (`GitSite.credential`). */
   credential?: boolean;
 }
 

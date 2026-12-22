@@ -60,6 +60,7 @@ import { sign } from './records.js';
 import { verifyBy, verifyHex } from './keyKinds.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
 import { isHexKey } from './shapes.js';
+import { PerDevice } from './perDevice.js';
 import type { PeerNode } from './node.js';
 
 /** A room as other devices know it. */
@@ -349,8 +350,11 @@ export class Rooms {
   private readonly asked = new Map<string, { device: string; answer: (m: RoomMessage | null) => void }>();
   /** Rooms whose session gives way to another: looked at again until it has (meet). */
   private readonly meetings = new Map<string, NodeJS.Timeout>();
-  private readonly meeting = new Set<string>();
-  private readonly meetAgain = new Set<string>();
+  /** A room's sessions met one at a time, again if asked meanwhile (1000 R9). */
+  private readonly meeting = new PerDevice<string>({
+    stopped: () => this.closed,
+    failed: (_key, e) => this.log(`could not meet another session: ${e.message}`),
+  });
   /** When a room giving way was last written and committed for it (meetOnce). */
   private readonly settled = new Map<string, number>();
   /** Ids of messages passed on through sessions, oldest first: each is passed on once. */
@@ -556,7 +560,9 @@ export class Rooms {
    * whether it may lead changes; and whether to meet another session.
    */
   private review(key: string): void {
-    if (this.closed) return;
+    // Nor before the node knows its own key (1000 A12: the host has its rooms as the node starts): no device is
+    // connected until it does, and each that connects is told the rooms open then (connected).
+    if (this.closed || !this.node.key) return;
     // Not open here any more: kept until it is left (left), which says who is next.
     const room = this.host.liveRoom(key);
     if (!room?.session) return;
@@ -1384,23 +1390,8 @@ export class Rooms {
    * moves to the other session. Looked at again on news, and every MEET_MS while
    * it gives way.
    */
-  private async meet(key: string): Promise<void> {
-    if (this.closed) return;
-    if (this.meeting.has(key)) {
-      this.meetAgain.add(key);
-      return;
-    }
-    this.meeting.add(key);
-    try {
-      do {
-        this.meetAgain.delete(key);
-        await this.meetOnce(key);
-      } while (this.meetAgain.has(key) && !this.closed);
-    } catch (e) {
-      this.log(`could not meet another session: ${(e as Error).message}`);
-    } finally {
-      this.meeting.delete(key);
-    }
+  private meet(key: string): Promise<void> {
+    return this.meeting.run(key, () => this.meetOnce(key));
   }
 
   private async meetOnce(key: string): Promise<void> {

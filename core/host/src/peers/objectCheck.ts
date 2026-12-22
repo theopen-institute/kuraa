@@ -33,8 +33,12 @@ const isDotgitmodules = (name: string) => isSpelledAs(name, '.gitmodules', /^(gi
 /** A mode as a tree writes one: octal digits. Which modes git writes is a warning in its fsck, not an error: not checked. */
 const MODE = /^[0-7]{5,7}$/;
 
-/** An entry of a tree as stored. */
-export interface StoredEntry { mode: string; name: string; oid: string }
+/**
+ * An entry of a tree as stored. `bytes`: its name's own, where they are not UTF-8 (a name in an older encoding, from a
+ * history made elsewhere), whose `name` is then only how it reads (U+FFFD for what is not): written back as they were
+ * (1000 A16), never as the name reads.
+ */
+export interface StoredEntry { mode: string; name: string; oid: string; bytes?: Buffer }
 
 /** A tree's entries, read from its object, or the problem with it. */
 export function readTree(data: Buffer, idBytes = 20): StoredEntry[] | string {
@@ -44,7 +48,11 @@ export function readTree(data: Buffer, idBytes = 20): StoredEntry[] | string {
     const sp = data.indexOf(0x20, i);
     const nul = sp < 0 ? -1 : data.indexOf(0, sp);
     if (sp < 0 || nul < 0 || nul + 1 + idBytes > data.length) return 'a tree git cannot read';
-    out.push({ mode: data.toString('latin1', i, sp), name: data.toString('utf8', sp + 1, nul), oid: data.toString('hex', nul + 1, nul + 1 + idBytes) });
+    const name = data.toString('utf8', sp + 1, nul);
+    const entry: StoredEntry = { mode: data.toString('latin1', i, sp), name, oid: data.toString('hex', nul + 1, nul + 1 + idBytes) };
+    // A name that is not UTF-8 keeps its bytes (a copy: not the whole tree's held by it).
+    if (name.includes('\uFFFD') && !Buffer.from(name, 'utf8').equals(data.subarray(sp + 1, nul))) entry.bytes = Buffer.from(data.subarray(sp + 1, nul));
+    out.push(entry);
     i = nul + 1 + idBytes;
   }
   return out;

@@ -105,24 +105,26 @@ written ([decision 0137](../decisions/0137-before-a-public-release.md)). Install
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
 minutes. On a Mac (and on Windows), a run started within a few seconds of the last one, after a file was saved
 meanwhile, waits until about 5 seconds after that one ended: Podman's machine may not find the newly saved file
-before then. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+before then. Package installs run in containers too. A workspace may name another base image only if the host allows it (**Other base images** on R's page in Settings › Components, under This computer, or `--option engine-r.images=<image>`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
 The images the app builds from are pinned by digest, their tags kept to be read
 (`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
 and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of
 its own: `node dev/scripts/pin-images.mjs` says what the tags point to now and which pak CRAN has,
 `--write` pins them to that (the pins are in each package's `pins.json`; [decision 0136](../decisions/0136-what-a-review-of-the-whole-application-found.md)).
-`--r-image` and `r.image` take a name with a digest or without, as given.
+R's images and `r.image` take a name with a digest or without, as given.
 
 **Nothing in a document runs on the computer itself** ([decision 0018](../decisions/0018-untrusted-users.md)):
 code runs only where the environment keeps it from your files and network. No environment
 that runs code on the computer itself ships. One can be written, but a host uses an environment
 that is not sandboxed only when started with `--allow-unsandboxed`.
 
-What runs and which formats are on are the host's Settings (or its flags); loading a component,
-turning off the sandbox and naming the Podman program are flags only (`--component`,
-`--allow-unsandboxed`, `--podman`), as they choose code that runs with your rights. The desktop app
-takes `--engine` (`--engine none` for none), `--env`, `--format`, `--feature`, `--component`,
-`--allow-unsandboxed` and `--podman` too. Settings' **Host** section shows what is on, read-only, and its **You** section lets each person turn their own
+What runs and which formats are on are the host's Settings (or its flags): with running code on, every engine on for
+the device runs. A component that runs code may have options of its own (R's base images, Podman's program), set on
+its page in Settings › Components or with `--option <component>.<option>=<value>`, which wins ([decision
+1000](../decisions/1000-what-the-review-of-21-december-found.md) M1). Loading a component, turning off the sandbox and
+naming the Podman program are flags only (`--component`, `--allow-unsandboxed`, `--option env-podman.podman=<path>`, or
+`--podman <path>` until 0.39), as they choose code that runs with your rights. The desktop app takes `--engine`
+(`--engine none` for none), `--env`, `--format`, `--feature`, `--component`, `--allow-unsandboxed` and `--option` too. Settings' **Host** section shows what is on, read-only, and its **You** section lets each person turn their own
 editing behaviour on and off (markdown cues and footnote ordering, chunk fences), kept in their
 browser. Settings › Components also shows the **tools** the host knows (TeX, as TinyTeX), each on its component's page, what
 each downloads, and where installs are allowed offers **Download** and **Remove**: tools are kept once per computer in

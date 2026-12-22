@@ -174,6 +174,11 @@ export const PROTOCOL = 33;
  * (0931, 0939 to 0942): a device from before reads another policy from the
  * same records, a handover undone among it. 33 since 0959: a device from before
  * would not read a removal that leaves spaces to their readers, nor their cutoffs.
+ *
+ * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
+ * syncs, a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered into
+ * one release. Syncing with the one before, as above, is the rule for when it is lowered again; until then the floors
+ * below (each workspace's, minProtocolFor, and Hearing.turnAwayOlder) are reached by nothing.
  */
 export const MIN_PROTOCOL = 33;
 
@@ -199,6 +204,8 @@ export const SPACES_SEALED_PROTOCOL = 32;
 /**
  * The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL
  * where on refs, SPACES_SEALED_PROTOCOL where only some of it is sealed (`someSealed`, 0938), never below MIN_PROTOCOL.
+ * While MIN_PROTOCOL is PROTOCOL, above them all, it is MIN_PROTOCOL everywhere (1000 S7: kept, by the owner, for the
+ * day the floor is lowered again).
  */
 export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean, someSealed?: boolean): number =>
   Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : someSealed ? SPACES_SEALED_PROTOCOL : MIN_PROTOCOL);
@@ -453,6 +460,8 @@ export type ControlMessage =
       digest: string;
       /** Its branches: name → commit (a device fetches only when it lacks one). */
       heads?: Record<string, string>;
+      /** The number on what it says of its refs here (refsSeqNow, 1000 A6): with its heads, to a device it is paired with. */
+      refsSeq?: number;
       /**
        * That it serves packs of its own (packs.ts, 0227: `kuraa-pack` streams), as well as `git upload-pack`: a device
        * that fetches by packs may fetch from it so. Only to a device it is paired with.
@@ -529,7 +538,7 @@ export type ControlMessage =
       parts?: number;
     }
   /** This device's branches changed, to these (name → commit): fetch them, unless this device has them already. */
-  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string>; sealed?: Record<string, string> }
+  | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string>; sealed?: Record<string, string>; refsSeq?: number }
   /** Signed membership records the other device lacks: just taken or made here, or asked for (want); `unheld`: policy operations asked for (ops) that it does not hold. */
   | { type: 'records'; records: unknown[]; unheld?: string[] }
   /** Asking for policy operations that commits it sent name (gate.ts): sent those it holds, and told of those it does not (records, unheld). */
@@ -588,6 +597,18 @@ export const readHeads = (v: unknown): Record<string, string> | null => (tooMany
 
 /** Device data as a device says it has it, checked: `<shelf>/<device key>` → commit; null if not said, or not so. */
 export const readData = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(data, v));
+
+let lastRefsSeq = 0;
+/**
+ * A number for what this device is about to say of its refs (1000 A6), taken before they are read: higher than any
+ * taken before, and not below the time, so a device started again does not go back. A hello made before the refs
+ * moved and sent after a `refs` that says where they went then carries the lower number, and is passed over for them
+ * (PeerLink.takeRefs), as rooms' views are by their `seq` (rooms.ts).
+ */
+export function refsSeqNow(): number {
+  lastRefsSeq = Math.max(lastRefsSeq + 1, Date.now());
+  return lastRefsSeq;
+}
 
 /** What a link is made with besides its connection (node.ts). */
 export interface LinkOptions {
@@ -672,6 +693,28 @@ export class PeerLink {
   data: Record<string, string> | null = null;
   /** Its sealed refs as it last said (0868: `<space>/<device key>` → commit); null: not said. */
   sealed: Record<string, string> | null = null;
+  /** The number on what it last said of its refs, the highest heard (1000 A6); null: none said (a release before). */
+  refsSeq: number | null = null;
+
+  /** Whether what it says of its refs under this number is older than what it said before (1000 A6). */
+  refsOlder(seq: number | undefined): boolean {
+    return seq !== undefined && this.refsSeq !== null && seq < this.refsSeq;
+  }
+
+  /**
+   * What it says of its refs (a hello or `refs`) taken as where they are, unless it said newer before (1000 A6): a hello
+   * made before its refs moved can come after the `refs` that says where they went. One without a number (a release
+   * before) is taken as now. Whether it was taken.
+   */
+  takeRefs(m: { heads?: unknown; spaces?: unknown; data?: unknown; sealed?: unknown; refsSeq?: number }): boolean {
+    if (this.refsOlder(m.refsSeq)) return false;
+    this.heads = readHeads(m.heads);
+    this.spaces = readHeads(m.spaces);
+    this.data = readData(m.data);
+    this.sealed = readHeads(m.sealed);
+    if (m.refsSeq !== undefined) this.refsSeq = m.refsSeq;
+    return true;
+  }
   /** How it stands, a server, as it last said (0121); null: not said. */
   health: ServerHealth | null = null;
   /** A sealed workspace's server's, as it last said with its health (0849): how far it holds each log of the workspace's history, by its key; null, never said. */
@@ -1101,7 +1144,7 @@ export class PeerLink {
         cb(err);
       },
     });
-    const channel = this.mux.createChannel({
+    const made = this.mux.createChannel({
       protocol,
       id,
       ondrain: () => {
@@ -1117,7 +1160,19 @@ export class PeerLink {
         if (!ended) stream.push(null);
         stream.destroy();
       },
-    })!;
+    });
+    // None made (1000 A16): the connection gone, a link closed a moment before (or one of that id open already). The
+    // stream ends at once, as one does whose link closes, not thrown at the caller.
+    if (!made) {
+      if (counted) {
+        counted = false;
+        this.streams--;
+      }
+      opened = false;
+      stream.destroy();
+      return stream;
+    }
+    const channel = made;
     // One request a channel: protomux delivers a message as often as it is sent, and each request served runs a
     // process (git upload-pack) or opens a connection (a tunnel), which MAX_STREAMS, counting channels, did not bound.
     let asked = false;

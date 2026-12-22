@@ -88,7 +88,7 @@ export const outsideLinkRoutes: Route[] = [
         taken = await l.takeOver(path, by);
       } catch (e) {
         // Why it cannot be, in the feature's words, for the banner to show.
-        throw new HttpError(409, (e as Error).message);
+        throw new HttpError(409, (e as Error).message, e);
       }
       if (taken) return { ok: true as const };
     }

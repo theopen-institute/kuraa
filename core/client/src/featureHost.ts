@@ -9,15 +9,15 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
+import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import { contributedTo, folderTextFrom, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Provider, type Slot } from './pointsInUse.js';
+import { activeFeatures, chosenOn, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, providesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
 import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import type { Refusal } from './surfaces.js';
@@ -31,6 +31,7 @@ import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
 import { useComponentClients } from './componentClients.js';
 import { tell, useCoreHost } from './featureCoreHost.js';
+import { CODE_RUNNER, type CodeRunnerLike } from './codeOne.js';
 import { useFeatureCommands } from './featureCommands.js';
 import { useFeatureStatus } from './featureStatus.js';
 import { SURFACE, usePanels } from './panels.js';
@@ -133,8 +134,8 @@ export interface FeatureHostOptions {
   shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
   runEditorCommand?(feature: string, id: string): boolean | undefined;
-  /** The open document's code session (0092), if it runs code. */
-  codeSession?(): CodeSession | null;
+  /** What the open workspace's host runs, and where (0368): `kuraa.running`'s (1000 M2). */
+  runInfo?(): RunInfo | undefined;
   /** The workspace is shared through a server, where pages can be published from it (0268, 0328). */
   shared?(): boolean;
   /** A feature's marks on files changed (0093): navigation asks for them again. */
@@ -158,8 +159,6 @@ export interface FeatureHostOptions {
   /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`). */
   formatsService?(): FormatsService | null;
   blocksService?(): BlocksService | null;
-  /** A room's runner (0423 §4: `kuraa.code` 1.1), the core's, made with the room. */
-  runnerOf?(room: Room): DocumentRunner | null;
   /** A link followed as ⌘-click does (the `openLink` slot's provider, else the core's: a web address, a file). */
   followLink?(href: string, from: string | null): void;
 }
@@ -190,7 +189,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const { clients, stop: stopClients } = useComponentClients(o);
   const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
-  const { coreHost, toolsChanged, codeChanged, historyChanged } = useCoreHost(o);
+  // `kuraa.code` 1 asks Running code's service of runners while it is in use (1000 M2), as other parts would.
+  const { coreHost, toolsChanged, codeChanged, codeServiceChanged, historyChanged } = useCoreHost(o, { codeRunner: () => contexts.service(CODE_RUNNER) as CodeRunnerLike | null });
   const app: FeatureApp = {
     api: () => api.value,
     person: () => o.person(),
@@ -274,7 +274,12 @@ export function useFeatureHost(o: FeatureHostOptions) {
     rooms: () => o.rooms?.() ?? null,
     formats: () => o.formatsService?.() ?? null,
     blocks: () => o.blocksService?.() ?? null,
-    provider: (slot) => slotProvided(slot, provider(slot)?.given ?? null) as never,
+    // A slot's provider as a part is given it, guarded as a contribution is (1000 K4): one that throws or rejects, a
+    // citing one say, gives nothing for that call, said once, and the part asking goes on (the editor opens its document).
+    provider: (slot) => {
+      const p = provider(slot);
+      return guarded(slotProvided(slot, p?.given ?? null), (e) => slotFailed(p!.active.feature.id, slot, e)) as never;
+    },
     // The layer over an editor (0417 §2), in the element it gives: its frames the shell's (editorLayer.ts).
     overEditor: (element, view) => editorLayer(view, element).stop,
     openLink: (href, from) => o.followLink?.(href, from),
@@ -294,7 +299,21 @@ export function useFeatureHost(o: FeatureHostOptions) {
   /** What is chosen for a slot: the device's for its own (navigation, pop-up menus), else the workspace's. */
   const chosenFor = (slot: WorkspaceSlot | DeviceSlot): string | undefined => (isDeviceSlot(slot) ? o.device?.slots()[slot] : workspaceSlots.value[slot]);
   /** The one provider of a page's slot used now (0417 §7). */
-  const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
+  /** A folder's text (1000 K10): one choice for both halves, as the host makes it. */
+  const folderTextChoice = () => folderTextFrom(statusNow.value, (s) => s.on && chosenOn(s, choices.value), providersFor(features.value, 'folderText').map((p) => p.active.feature.id), chosenFor('folderText'));
+  /** A slot's provider: the chosen, else the first; a folder's text this page's half of the one used for both, if it fills it. */
+  const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K): Provider<K> | null => {
+    if (slot !== 'folderText') return providerFor(features.value, slot, chosenFor(slot));
+    const { used } = folderTextChoice();
+    return (providersFor(features.value, 'folderText').find((p) => p.active.feature.id === used) ?? null) as Provider<K> | null;
+  };
+  /** A slot's provider failed as a part asked it: said once for each provider and slot. */
+  const slotFailures = new Set<string>();
+  const slotFailed = (id: string, slot: string, e: unknown) => {
+    if (slotFailures.has(`${id}:${slot}`)) return;
+    slotFailures.add(`${id}:${slot}`);
+    console.error(`[kuraa] the feature ${id} failed as the provider of ${slot}: taken as giving nothing`, e);
+  };
   /** Citing (0177) as the slot's provider gives it, for the editors: none where none does. */
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */
@@ -407,6 +426,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }, { immediate: true });
   /** What the shell refused of each feature in use (0417 §2), in words: keys something else has, surfaces it cannot place. */
   const refusals = computed((): Refusal[] => [
+    // What was left out of what a part gave as it started (1000 K2), said in the console as it was.
+    ...features.value.flatMap((f) => f.feature.leftOut.map((text) => ({ feature: f.feature.id, text }))),
     ...surfacesRead.value.refused,
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
@@ -506,7 +527,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   });
   /** The contributions of the page parts in use to a format's own point (0906): none for a point no format here provides. */
   const formatContributions = <T>(point: ContributionPoint<T>): Contributed<T>[] => {
-    const owner = point.id.slice(0, point.id.lastIndexOf('.'));
+    const owner = pointOwner(point.id);
     const points = formatPoints.value.get(owner);
     if (!points || !providesPoint(points, point)) return [];
     return contributionsFor({ id: owner }, points, point, features.value, (from, e) => {
@@ -545,6 +566,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       stop(id, fn);
     }
     for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
+    // Running code's service of runners (1000 M2) come or gone with its part: `kuraa.code` 1 asks the one there is now.
+    codeServiceChanged();
   }, { immediate: true });
   function dispose() {
     stopShowingHost();
@@ -574,7 +597,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
       offer('search', byFeature(page('search'))),
       offer('citing', byFeature(page('citing'))),
       offer('openLink', byFeature(page('openLink'))),
-      offer('folderText', byFeature([...page('folderText'), ...onNaming(HOST_SLOT_POINTS.folderText!)])),
+      offer('folderText', byFeature(folderTextChoice().candidates)),
       ...(['compileFolder', 'draftText', 'renderLinks', 'sendBack'] as const).map((slot) => offer(slot, byFeature(onNaming(HOST_SLOT_POINTS[slot]!)))),
     ];
   });

@@ -22,7 +22,7 @@ import { decodeLink, withoutSecret } from '../src/peers/invite.js';
 import { carriable, lockboxFor, spaceKeyRecordKey } from '../src/peers/spaceKeys.js';
 import { xwingPublicOf } from '../src/signerCore.js';
 import { CopyProgress, type CopyCount } from '../src/peers/copyProgress.js';
-import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
+import { setKuraaVersion } from '../src/peers/versions.js';
 
 const NOTES = '# Notes\n\nThe tide was out.\n';
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -200,7 +200,7 @@ describe('a server in a workspace (0099)', () => {
     expect((await s.host.peers!.status()).device.person).toBeNull();
   });
 
-  it('is remembered by what it runs: listed where a release would no longer sync with it, unless it updates itself (0293)', async () => {
+  it('is remembered by what it runs: listed where a release would no longer sync with it (0293)', async () => {
     setKuraaVersion('0.99.1');
     try {
       const { a, s, dirA, dirS, serverKey, sk } = await withServer();
@@ -230,14 +230,9 @@ describe('a server in a workspace (0099)', () => {
       await until(async () => (await node.serversLeftBehind(beyond))[0]?.name === 'kuraa.example.org', 20_000, 'the server said by its new name');
       expect((await node.identity.members()).find((m) => m.key === device)?.name).toBe('srv');
       await stop(renamed);
-      // Started again updating itself (--auto-update): said in its hello, and listed no more.
-      setUpdatesItself(true);
-      await start(dirS, null, serverKey);
-      await until(() => hints().servers?.[device]?.updatesItself === true, 20_000, 'the server heard updating itself');
-      expect(await node.serversLeftBehind(beyond)).toEqual([]);
+      // One started updating itself (--auto-update) is listed no more: core/server's server.test.ts, as a server starts.
     } finally {
       setKuraaVersion(null);
-      setUpdatesItself(false);
     }
   });
 

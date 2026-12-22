@@ -7,7 +7,7 @@
 //
 // A component with no code says so: only a `theme` (a JSON file of the page's colours and fonts, step 4) or
 // `languages` (language packs, JSON files of messages: 0269), read as data and checked, never run. It is safe to add;
-// one with a `host` or `client` has the host's rights.
+// one with a `host` or `page` has the host's rights.
 //
 // Its `host` module's default export is a feature's host half (defineHost), a format (defineFormat), or a list of
 // them: each what its manifest's `brings` says, and together all it says, or it is not loaded. What runs code is a
@@ -20,6 +20,7 @@
 // A module named without a manifest is no component (0403): one way of being one, not two.
 // Every component runs with the host's rights, so only the owner names them, never a workspace (0091).
 import type { ComponentSource, ComponentUpdate } from '@kuraa-writer/core-routes';
+import { hashing } from './base/crypto.js';
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createRequire } from 'node:module';
@@ -33,6 +34,7 @@ import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/ho
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
 import { broughtBy, manifestProblem, manifestSchema, scopeOf, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
+import { featureProblem, manifestsLoop } from './feature-shape.js';
 
 /**
  * What a component's package.json says of it (its `kuraa` field, 0403): its modules (`host`, `page`) and its data
@@ -123,6 +125,10 @@ export interface HostTheme extends NamedTheme {
  */
 export interface ComponentClient {
   id: string;
+  /**
+   * Its address's version: its package's, and a stamp of what its folder serves as loaded (pageStamp, 1000 K8), so that
+   * what changes at the same version is another address.
+   */
   version: string;
   /** The folder served. */
   dir: string;
@@ -132,6 +138,36 @@ export interface ComponentClient {
   requires?: { [point: string]: string };
   /** The points its manifest uses, where it names any: the page gives each core service in the major named (0434 §4). */
   uses?: { [point: string]: string };
+  /** The features its manifest brings (1000 K3): the page runs a page part of its module only under one of these ids. */
+  features?: string[];
+}
+
+/** The most files of a page half's folder a stamp reads; past it, the rest are not read (its module still is). */
+const STAMP_MOST_FILES = 2000;
+
+/**
+ * What a page half's address is made from beside its version (1000 K8): a hash of its module's bytes, and of each file
+ * its folder serves as it is now (its path, size and time of change; dotfiles and `node_modules` left out, at most
+ * STAMP_MOST_FILES, in the order of their names): another wherever what is served changed, its version or not.
+ */
+export async function pageStamp(dir: string, module: string): Promise<string> {
+  const hash = hashing('sha256').update(await readFile(join(dir, module)));
+  let files = 0;
+  const walk = async (rel: string): Promise<void> => {
+    const entries = (await readdir(join(dir, rel), { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const e of entries) {
+      if (e.name.startsWith('.') || e.name === 'node_modules' || files >= STAMP_MOST_FILES) continue;
+      const path = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) await walk(path);
+      else if (e.isFile()) {
+        files++;
+        const st = await stat(join(dir, path));
+        hash.update(`\n${path}\0${st.size}\0${st.mtimeMs}`);
+      }
+    }
+  };
+  await walk('');
+  return hash.digest('hex').slice(0, 12);
 }
 
 /** Where the page asks for a component's client module. */
@@ -202,14 +238,21 @@ function codeOf(item: Record<string, unknown>): [what: string, id: string][] {
   });
 }
 
-/** Every id a component brings: its features' (and what they give to run code), and its formats'. */
+/** The ids of what a list declares to download (`Download.id`), where it declares any. */
+const downloadIds = (list: unknown): string[] => listOf(list).flatMap((d) => (isObject(d) && typeof d.id === 'string' ? [d.id] : []));
+
+/**
+ * Every id a component brings: its features' (and what they give to run code), its formats', and what each downloads
+ * (1000 K10: a feature's, a renderer's, a shown type's service's), one namespace for the computer.
+ */
 function idsOf(item: Record<string, unknown>): string[] {
-  if (isFormat(item)) return [item.type.id];
+  if (isFormat(item)) return [item.type.id, ...(isObject(item.service) ? downloadIds(item.service.downloads) : [])];
   if (typeof item.id !== 'string') return [];
   // The formats its renderers describe (0196, step 9) are its publisher's too.
   const renderers = listOf(item.contributes).filter((c) => isObject(c) && isObject(c.point) && c.point.id === 'kuraa.run.renderers').map((c) => (c as { contribution?: unknown }).contribution);
   const described = renderers.flatMap((x) => (isObject(x) && Array.isArray(x.describes) ? (x.describes as unknown[]) : []));
-  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : ''))];
+  const fetched = [...downloadIds(item.downloads), ...renderers.flatMap((x) => (isObject(x) ? downloadIds(x.downloads) : []))];
+  return [item.id, ...codeOf(item).map(([, id]) => id), ...described.map((d) => (isObject(d) && typeof d.id === 'string' ? d.id : '')), ...fetched];
 }
 
 /**
@@ -224,8 +267,12 @@ function claimsOf(item: Record<string, unknown>): [kind: string, id: string][] {
   if (isFormat(item)) return [['format', item.type.id]];
   if (typeof item.id !== 'string') return [];
   // A feature's file types are registered with the formats', in one registry, whether it is on or off (features.ts);
-  // what it gives to run code (0427 §6), each id one among those loaded.
-  return [['feature', item.id], ...listOf(item.types).flatMap((t): [string, string][] => (isObject(t) && typeof t.id === 'string' ? [['format', t.id]] : [])), ...codeOf(item)];
+  // what it gives to run code (0427 §6), each id one among those loaded; its companions' suffixes, each one feature's
+  // (1000 K2: checked here, so that two never reach a workspace's host, which refuses them as it is made).
+  return [
+    ['feature', item.id], ...listOf(item.types).flatMap((t): [string, string][] => (isObject(t) && typeof t.id === 'string' ? [['format', t.id]] : [])), ...codeOf(item),
+    ...listOf(item.companions).flatMap((c): [string, string][] => (typeof c === 'string' ? [['companion suffix', c]] : [])),
+  ];
 }
 
 /** A claim's kind (claimsOf) as a manifest's `brings` names it; what a feature gives to run code is the feature's, named by none. */
@@ -264,7 +311,7 @@ function claimNew(ids: LoadedIds, mine: LoadedIds, entry: string, kind: string, 
   const by = ids.get(kind)?.get(id);
   if (by !== undefined || mine.get(kind)?.has(id)) {
     if (twice) throw new Error(twice);
-    throw new Error(`The component ${entry} brings the ${kind} "${id}", which ${by === undefined ? 'it brings twice' : `${by} brings already`}: one id is one ${kind}.`);
+    throw new Error(`The component ${entry} brings the ${kind} "${id}", which ${by === undefined ? 'it brings twice' : `${by} brings already`}: ${kind === 'companion suffix' ? 'a companion suffix is one feature’s' : `one id is one ${kind}`}.`);
   }
   claim(mine, kind, id, `the component ${entry}`);
 }
@@ -439,7 +486,7 @@ function infoOf(spec: string, found: { dir: string; pkg: Record<string, unknown>
 const empty = (): LoadedComponents => ({ features: [], themes: [], styles: [], languages: [], exportStyles: [], clients: [], formats: [], formatServices: [], components: [], manifests: [] });
 
 /** One package, by its manifest, into what it brings; throws, saying why, where it cannot be loaded or is not what it says. */
-async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, fresh?: number): Promise<void> {
+async function loadPackage(entry: string, found: { dir: string; pkg: Record<string, unknown> }, ids: LoadedIds, mine: LoadedIds, into: LoadedComponents, info: ComponentInfo, loadedManifests: readonly unknown[], fresh?: number): Promise<void> {
   const manifest = found.pkg.kuraa;
   // Kuraa's own ids only for what came from where Kuraa's own come from: a package of Kuraa's named on the command line
   // (as it starts, or --component-dev), or fetched from Kuraa's catalogue (catalogue-start.ts, its package's name the
@@ -477,9 +524,11 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     // eslint-disable-next-line kuraa/read-not-absent -- refused
     if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`The component ${entry}: its "page" is not a file in its package (${m.page}).`);
     claimNew(ids, mine, entry, 'client', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
-    const version = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
-    // Fresh, at an address of its own, so the page does not keep the one before.
-    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires }, ...(m.uses && Object.keys(m.uses).length ? { uses: { ...m.uses } } : {}) });
+    const said = typeof found.pkg.version === 'string' && /^[A-Za-z0-9._+-]{1,40}$/.test(found.pkg.version) ? found.pkg.version : '0';
+    // At an address made from what was loaded (1000 K8): kept for good by the browser, so an update at the same version
+    // (a repository's newer commit, a zip or folder given again) is another. Fresh, too, so the page does not keep the one before.
+    const version = `${said}-${await pageStamp(dirname(file), basename(file))}`;
+    into.clients.push({ id: m.id, version: fresh ? `${version}-dev.${fresh}` : version, dir: dirname(file), module: basename(file), requires: { ...m.requires }, ...(m.uses && Object.keys(m.uses).length ? { uses: { ...m.uses } } : {}), features: [...(m.brings?.features ?? [])] });
   }
   // Itself by its id: Settings and Remove know a component by it.
   claimNew(ids, mine, entry, 'component', m.id, `Two components are "${m.id}" (the second is ${entry}).`);
@@ -498,6 +547,12 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
         const theirs = idsOf(item).filter((id) => publisherOf(id) !== publisher);
         if (theirs.length) throw new Error(`The component ${entry} (${m.id}) brings ids that are not its publisher's: ${theirs.map((i) => `"${i}"`).join(', ')} (each is ${publisher}.…).`);
       }
+      // A feature's own shape, as the contract says it (1000 K2): checked here, so that a faulty one is this component's
+      // problem alone, not every workspace's as its host refuses it.
+      if (!isFormat(item)) {
+        const problem = featureProblem(item);
+        if (problem) throw new Error(`The component ${entry}: ${problem}`);
+      }
       const claims = claimsOf(item);
       const unsaid = claims.filter(([kind, id]) => BRINGS_OF[kind] && !said.has(`${BRINGS_OF[kind]} ${id}`));
       if (unsaid.length) throw new Error(`The component ${entry} brings what its manifest does not say ("brings"): ${unsaid.map(([kind, id]) => `the ${kind} "${id}"`).join(', ')}.`);
@@ -513,6 +568,10 @@ async function loadPackage(entry: string, found: { dir: string; pkg: Record<stri
     const missing = [...said].filter((k) => !given.has(k));
     if (missing.length) throw new Error(`The component ${entry}: its manifest says it brings what its host half does not give: ${missing.map((k) => `"${k.replace(' ', '" › "')}"`).join(', ')}.`);
   }
+  // Its features and those loaded before it requiring each other (1000 K2): none of them could ever be on, and a host
+  // given them refuses them all, so it is refused here, the later of them.
+  const loop = m.brings?.features?.length ? manifestsLoop([...loadedManifests, m]) : null;
+  if (loop) throw new Error(`The component ${entry}: its features and those loaded require each other, so none of them could ever be on: ${loop.join(' requires ')}.`);
   into.manifests.push(m);
 }
 
@@ -539,9 +598,11 @@ function take(item: unknown, from: string, out: LoadedComponents): void {
  * given as modules already loaded pass as they are. A package that cannot be loaded, or is not what it says, brings
  * nothing at all: named on the command line, it stops the host from starting, saying which and why; `tolerant` (the
  * Components folder, 0196 step 8), it is listed with why, and the rest go on. One bringing an id that is loaded already
- * (`loaded`, the host's: loadedIds), or that one named before it brings, is such a package: the later of the two.
+ * (`loaded`, the host's: loadedIds), or that one named before it brings, is such a package: the later of the two; so is
+ * one whose host half's features are not what the contract says, take a companion suffix another has, or require
+ * features requiring them (against `manifests`, those the host has loaded, and those named before it: 1000 K2).
  */
-export async function loadComponents(entries: readonly (HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number; loaded?: LoadedIds } = {}): Promise<LoadedComponents> {
+export async function loadComponents(entries: readonly (HostFeature | string)[] = [], o: { tolerant?: boolean; from?: ComponentInfo['from']; fresh?: number; loaded?: LoadedIds; manifests?: readonly unknown[] } = {}): Promise<LoadedComponents> {
   const out = empty();
   const ids: LoadedIds = new Map([...(o.loaded ?? new Map<string, Map<string, string>>())].map(([k, v]) => [k, new Map(v)]));
   for (const entry of entries) {
@@ -563,7 +624,7 @@ export async function loadComponents(entries: readonly (HostFeature | string)[] 
     const one = empty();
     const mine: LoadedIds = new Map();
     try {
-      await loadPackage(entry, found, ids, mine, one, info, o.fresh);
+      await loadPackage(entry, found, ids, mine, one, info, [...(o.manifests ?? []), ...out.manifests], o.fresh);
     } catch (e) {
       if (!o.tolerant) throw e;
       info.problem = (e as Error).message;
@@ -658,8 +719,8 @@ export async function withComponents<T extends ComponentOptions>(o: T, from: { f
   const inFolder = from.folder ? await componentsIn(from.folder) : [];
   if (!given.length && !inFolder.length) return o;
   // The folder's checked against the host's and those named (0196): one of an id they have is listed, with why.
-  const named = await loadComponents(given, { loaded: loadedIds(o) });
-  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named)) });
+  const named = await loadComponents(given, { loaded: loadedIds(o), manifests: o.manifests });
+  const folder = await loadComponents(inFolder, { tolerant: true, from: 'folder', loaded: loadedIds(withLoaded(o, named)), manifests: withLoaded(o, named).manifests });
   const both = empty();
   for (const k of ['features', 'themes', 'styles', 'languages', 'exportStyles', 'clients', 'formats', 'formatServices', 'components', 'manifests'] as const) (both[k] as unknown[]).push(...named[k], ...folder[k]);
   return withLoaded(done, both);

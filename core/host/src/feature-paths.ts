@@ -28,6 +28,13 @@ export const asStored = (path: string) => path.split('/').map((part) => part.toL
 export const CORE_STORED = new Set(CORE_FILES.map(asStored));
 
 /**
+ * Whether a path, as featurePath gives it, is one of the core's own files (0189), however its case or the dots and
+ * spaces at its end: what no part renames, deletes, writes or adds (1000 K4: `ctx.create` too), whatever its manifest
+ * says. A folder's order is not one: an import adds it.
+ */
+export const isCoreFile = (path: string): boolean => CORE_STORED.has(asStored(path));
+
+/**
  * A path a part changes any file at (`WorkspaceContext.edit`, `kuraa.workspaces`' `edit`), as the host will write it
  * (featurePath): never the repository's nor the core's own files (0613 L2: its list of components, run.json, a folder's
  * order), but for the workspace's bibliography, which citing is there to change (0196). Thrown, in words, for one it

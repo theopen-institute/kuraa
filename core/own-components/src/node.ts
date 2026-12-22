@@ -10,6 +10,9 @@ const own = sorted(hosts);
 
 export const { standardFeatures, standardTypes, standardFormatServices } = own;
 
+/** A server's own (1001): what a server makes its parts of, as it starts; never a host's. */
+export const serverFeatures: HostFeature[] = own.serverFeatures;
+
 /** The providers of what runs code (kuraa.run.*): what a server device passes, and a server only as its operator lets it. */
 export const codeFeatures: HostFeature[] = own.providers.filter((p) => p.kind === 'code').map((p) => p.feature);
 

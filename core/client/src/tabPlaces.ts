@@ -2,6 +2,7 @@
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
 import { nextTick, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
+import { joinedIn } from './joinedPanes.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 
@@ -26,9 +27,6 @@ const PLACES_KEY = 'kuraa:tab-places';
  * panes were read as kept from before (it closes the tabs of files gone since), late-bound.
  */
 export interface TabPlacesContext {
-  tabOf: (group: string) => L.Tab | null;
-  placeKey: (tab: string, t: L.TabTarget) => string;
-  placeKeyOf: (t: L.Tab | null) => string | null;
   /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
   keepPlaces: () => void;
 }
@@ -37,7 +35,7 @@ export interface TabPlacesContext {
 export function useTabPlaces(ctx: TabPlacesContext) {
   const state = useShellState();
   const { api, chosen, layout } = state;
-  const { tabOf, placeKey, placeKeyOf } = ctx;
+  const { tabOf, placeKey, placeKeyOf } = state.panes;
 
   let tabPlaces = new Map<string, TabPlace>();
   function readPlaces(key: string): Map<string, TabPlace> {
@@ -60,7 +58,12 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   /** The tabs' places written for this browser: a moment after the last change, or at once as the page is left (0214). */
   function savePlaces() {
     clearTimeout(placesTimer);
-    if (!placesUnsaved || layoutOf !== layoutKey()) return;
+    if (layoutOf !== layoutKey()) return;
+    writePlaces();
+  }
+  /** The same, under the key of the workspace whose panes are shown (`layoutOf`), as they are left too. */
+  function writePlaces() {
+    if (!placesUnsaved || !layoutOf) return;
     placesUnsaved = false;
     // Only for what the tabs there are show, or may go back or forward to.
     const keys = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.flatMap((t) => [t, ...(t.back ?? []), ...(t.forward ?? [])].map((x) => placeKey(t.id, x)))));
@@ -145,13 +148,17 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   // The panes, per workspace, kept for you in this browser (0178): a reload, or the app opened again, shows them as
   // they were left. Before there were panes, a tab kept its open file: that is the first tab, once.
   const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
-  /** A source taken from the workspace left into the next one's panes, as they are read (0605: leaveLayout's `carry`). */
+  /** A source taken from the workspace left into the next one's panes, as they are read (0605: `carryInto`). */
   let carrying: { target: L.TabTarget; place?: TabPlace } | null = null;
   /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
   let layoutOf: string | null = null;
   /** The same, as the workspace: what the browser's Back and Forward (0395) keep a place in. */
   const panesOf = shallowRef<string | null>(null);
-  watch(api, () => {
+  // Another workspace chosen, by whatever chose it (its scope made anew, 1000 R6, A14): the panes of the one left kept
+  // for it, then the next one's read. Left only once the next is chosen, never before: one that is not chosen after all
+  // (its list not read, it cannot be opened) leaves the one open as it was.
+  watch(state.scope, (_scope, was) => {
+    if (was) leaveLayout();
     const key = layoutKey();
     let kept = L.parse(browserStorage().local.get(key));
     if (!kept) {
@@ -169,10 +176,13 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     if (placed && source?.place) keepPlace(placeKey(placed.tab, source.target), source.place);
   }, { immediate: true });
   // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is. Nor is a peek (0490): reloaded,
-  // the page it was over.
+  // the page it was over. Panes joined into one where one is seen at a time (joinedPanes.ts) are kept as they were before
+  // (1000 R6): what was joined is the workspace's scope's, gone as it is left, and they are joined again as they are read.
   function keepLayout() {
     if (layoutOf !== layoutKey()) return;
-    let kept = L.closeWhere(L.closePeek(layout.value), (t) => t.kind === 'file' && state.drafts().has(t.path));
+    const joined = joinedIn(state.scope.value);
+    const shape = joined.length ? L.unjoin(L.closePeek(layout.value), [...joined]) : L.closePeek(layout.value);
+    let kept = L.closeWhere(shape, (t) => t.kind === 'file' && state.drafts().has(t.path));
     for (const m of state.renaming()) kept = L.renamed(kept, m.from, m.to);
     browserStorage().local.set(layoutOf, JSON.stringify(kept));
   }
@@ -195,24 +205,29 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   }
   onBeforeUnmount(() => clearTimeout(heldTimer));
   /**
-   * The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next
-   * one's are read. `carry`, the tabs to take into the next one's (0605: one of yours, *Into ▾*): of those shown, the
-   * active pane's, else the first in reading order; shown in the next one's panes as they are read, with where you were.
+   * The open workspace left, as another is chosen: the panes as they were stay kept for it, and where you were in each
+   * open document, kept now and written under its key, as followRename does: once the panes are gone, a place told late
+   * would land in the next workspace's places, and be pruned there.
    */
-  function leaveLayout(carry?: (t: L.Tab) => boolean) {
-    // Where you were in each open document, kept now and written under this workspace's key, as followRename does:
-    // once the panes are gone, a place told late would land in the next workspace's places, and be pruned there.
+  function leaveLayout() {
     ctx.keepPlaces();
-    savePlaces();
+    writePlaces();
+    clearTimeout(placesTimer);
+    layoutOf = null;
+  }
+  /**
+   * The tab to take into the next workspace's panes as it is chosen now (0605: one of yours, *Into ▾*): of those shown
+   * that `carry` says, the active pane's, else the first in reading order; shown in the next one's panes as they are
+   * read, with where you were.
+   */
+  function carryInto(carry: (t: L.Tab) => boolean) {
+    ctx.keepPlaces();
     const l = layout.value;
-    const shown = carry ? [l.active, ...L.groupOrder(l)].map((g) => L.shownTab(l.groups[g])).find((t) => t && carry(t)) : null;
+    const shown = [l.active, ...L.groupOrder(l)].map((g) => L.shownTab(l.groups[g])).find((t) => t && carry(t));
     const place = shown ? tabPlaces.get(placeKey(shown.id, shown)) : undefined;
     carrying = shown ? { target: L.targetOf(shown), ...(place ? { place } : {}) } : null;
-    layoutOf = null;
-    panesOf.value = null;
-    layout.value = L.single();
   }
 
   state.give({ followRename, keepLayout });
-  return { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf };
+  return { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, carryInto, holdLayout, panesOf };
 }

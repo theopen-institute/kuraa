@@ -1,6 +1,7 @@
 // What kind of error an answer carries (0325: the page read git's and libgit2's text): told by the
 // host, which runs git and knows Node's error codes, as a word the page says in plain words (its errors.ts), the
 // message itself kept for its Details. An error of no kind known is said as it is, or as something gone wrong.
+import { RouteError } from '@kuraa-writer/feature-kit';
 import { HttpError, NotAllowed } from './base/errors.js';
 
 /** The kinds of error the page has words for. */
@@ -62,10 +63,17 @@ const BY_TEXT: [RegExp, ErrorKind][] = [
   [/ETIMEDOUT|timed out|took too long/i, 'timeout'],
 ];
 
-/** The kind of an error thrown here, or null: by its code where Node gave one, else by what it says. */
+/**
+ * The kind of an error thrown here, or null: by its code where Node gave one, else by what it says. The host's own
+ * refusals (NotAllowed, an HttpError) and a component's (a RouteError) are not read for words (1000 K7): theirs are for
+ * people, said as they are, so `You may not change notes/already exists.md` is of no kind. An HttpError passing on what
+ * failed beneath it (its `cause`) is of that one's kind.
+ */
 export function errorKind(error: unknown): ErrorKind | null {
   const code = (error as { code?: unknown } | null)?.code;
   if (typeof code === 'string' && BY_CODE[code]) return BY_CODE[code];
+  if (error instanceof HttpError) return error.cause === undefined ? null : errorKind(error.cause);
+  if (error instanceof NotAllowed || error instanceof RouteError) return null;
   const message = error instanceof Error ? error.message : String(error ?? '');
   for (const [pattern, kind] of BY_TEXT) if (pattern.test(message)) return kind;
   return null;
@@ -79,8 +87,37 @@ export function errorStatus(error: unknown): number {
   return error instanceof HttpError ? error.status : error instanceof NotAllowed ? 403 : 500;
 }
 
-/** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
-export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string; claim?: unknown } {
+/**
+ * An absolute path on the host's computer (POSIX, or Windows' with its drive), not inside a word, an address (`https://…`)
+ * or one under the home folder (`~/…`): what a 500 says by its last part alone. One in quotes, as Node quotes them, with
+ * its spaces (`'/Users/ada/Kuraa Workspaces/…'`); one not, up to the first.
+ */
+const QUOTED = /(['"`])((?:[A-Za-z]:)?[\\/][^'"`\n]*?)\1/g;
+const ABSOLUTE = /(?<![\w.~:/\\…-])(?:[A-Za-z]:)?(?:[\\/][^\s'"`,;()<>[\]{}\\/]+)+/g;
+const lastPart = (path: string) => `…/${path.split(/[\\/]/).filter(Boolean).pop() ?? ''}`;
+
+/** What a 500 says where its error says nothing (1000 K7). */
+const WENT_WRONG = 'Something went wrong here; the host’s log says what.';
+
+/**
+ * What a 500 says of what went wrong (1000 K7): a plain line, the thrown error's first, each of the host's own paths in it
+ * said by its last part (`…/notes.md`), at most 240 characters. The rest (git's words after it, its stack) goes to the
+ * log, which every sender of a 500 writes (sendError): it can name the host's paths, and a server's web side sends its
+ * answers to a browser elsewhere.
+ */
+export function plainLine(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const first = message.split('\n').find((l) => l.trim())?.trim() ?? '';
+  const line = first.replace(QUOTED, (_, q: string, path: string) => `${q}${lastPart(path)}${q}`).replace(ABSOLUTE, lastPart);
+  if (!line) return WENT_WRONG;
+  return line.length > 240 ? `${line.slice(0, 239)}…` : line;
+}
+
+/**
+ * An error's answer, sent with `status` (its own, errorStatus, where unsaid): its message, and its kind where it has one
+ * (`{ error, kind }`); a 500's message a plain line (plainLine, 1000 K7).
+ */
+export function errorBody(error: unknown, status: number = errorStatus(error)): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string; link?: string; claim?: unknown } {
   const kind = errorKind(error);
   // An act needing the identity's key, not kept here (0454): where a server keeps it, the page asks its passkey and tries again.
   const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
@@ -91,5 +128,6 @@ export function errorBody(error: unknown): { error: string; kind?: ErrorKind; ne
   // Its link, where four words fetched it (spent then): asked again by the link, as the words fetch nothing twice.
   const link = typeof foundedAgain === 'string' ? (error as { link?: unknown }).link : undefined;
   const claim = typeof foundedAgain === 'string' ? (error as { claim?: unknown }).claim : undefined;
-  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}), ...(claim ? { claim } : {}) };
+  const said = status === 500 ? plainLine(error) : error instanceof Error ? error.message : String(error ?? '');
+  return { error: said, ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(act ? { act } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}), ...(typeof link === 'string' ? { link } : {}), ...(claim ? { claim } : {}) };
 }

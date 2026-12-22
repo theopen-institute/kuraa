@@ -17,6 +17,12 @@ const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 
+/** A document's text with the id the core gives it as it is made (0182, 1000 M6) taken out, once seen there. */
+const idAside = (text: string): string => {
+  expect(text).toMatch(/^kuraa-document-id: ["']?[a-z0-9]{8}["']?$/m);
+  return text.replace(/^kuraa-document-id: .*\n/m, '');
+};
+
 describe('Documents in documents', () => {
   let dir: string;
   let running: RunningHost;
@@ -76,7 +82,7 @@ describe('Documents in documents', () => {
   it('gives a folder a text of its own, titled by its name, once', async () => {
     const r = await post('text', { folder: 'novel/two' });
     expect(r).toEqual({ status: 200, body: { path: 'novel/two/index.md' } });
-    expect(read('novel/two/index.md')).toMatch(/^---\ntitle: two\n---/);
+    expect(idAside(read('novel/two/index.md'))).toMatch(/^---\ntitle: two\n---/);
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Give novel/two a text of its own');
     expect((await post('text', { folder: 'novel/two' })).status).toBe(409);
     expect((await get('subdocuments/texts')).body).toEqual({ folders: ['novel/one', 'novel/two'] });

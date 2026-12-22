@@ -243,7 +243,11 @@ export function givenDownload(f: { id: string; downloads?: Download[] }, id: str
       return { state: i.state as DownloadState['state'], progress: i.progress, error: i.error, unavailable: i.unavailable, bytes: d.downloadBytes };
     },
     fetch: async () => {
-      const r = await device.start(d, log).done;
+      // Refused at once, where it is (1000 A16): while it is being removed, `done` is the removal's, whose success is
+      // no download's.
+      const started = device.start(d, log);
+      if (!started.ok) throw new Error(started.message);
+      const r = await started.done;
       if (!r.ok) throw new Error(r.message);
     },
   };
@@ -256,6 +260,9 @@ const SERVED_TYPES: { [ext: string]: string } = {
   wasm: 'application/wasm',
   json: 'application/json; charset=utf-8',
 };
+
+/** A served file's name that is code: never served from a download that is `data` (1000 K10). */
+const SERVED_CODE = /\.(?:js|mjs|wasm)$/;
 
 /**
  * A file of a download that pages may load (0475: `Download.served`, kuraa.host.downloads 1.1), at
@@ -279,8 +286,9 @@ export async function serveDownloadFile(downloads: (id: string) => Download | un
     return notFound();
   }
   const d = DOWNLOAD_ID.test(id) && SERVED_FILE.test(file) ? downloads(id) : undefined;
-  // Not while it is being fetched or removed: half there.
-  if (!d?.served || busy(d.id)) return notFound();
+  // Not while it is being fetched or removed: half there. No code from one that says it is data alone (1000 K10): it
+  // was fetched where code may not be.
+  if (!d?.served || busy(d.id) || (d.data === true && SERVED_CODE.test(file))) return notFound();
   const path = await d.served(file).catch(() => null);
   if (!path) return notFound();
   let body: Buffer;

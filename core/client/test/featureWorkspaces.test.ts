@@ -70,4 +70,52 @@ describe('a feature’s context across workspaces', () => {
     expect(live.size).toBe(0);
     expect(stopped).toBe(7);
   });
+
+  it('gives a service as it is offered, never a copy of its own properties: a class’s methods, a getter read each time, a frozen one (1000 K10)', async () => {
+    const stops: string[] = [];
+    class Counter {
+      #n = 0;
+      get now() {
+        return this.#n;
+      }
+      add() {
+        return ++this.#n;
+      }
+      onAdded(fn: () => void) {
+        void fn;
+        return () => void stops.push('added');
+      }
+      async total() {
+        return this.#n;
+      }
+    }
+    const counter = new Counter();
+    const frozen = Object.freeze({ list: async () => ({ tools: [] }), onChanged: () => () => void stops.push('tools') });
+    const none = () => () => undefined;
+    const ctx = {
+      onMessage: none, onContributions: none, onBudget: none, onMoment: none, onCredentialsChange: none, files: { onChange: none },
+      window: { onPageAlone: none, onCommandListChange: none, popover: none, dialog: none }, drag: { item: none, target: none, scroll: none, onDrag: none },
+      you: { onChanged: none }, settings: { onChanged: none },
+      service: (name: string) => (name === 'acme.counter' ? counter : name === 'kuraa.tools' ? frozen : null),
+    } as unknown as PageContext;
+    const t = trackedContext(ctx);
+    const given = t.ctx.service<Counter>('acme.counter')!;
+    expect(given.add()).toBe(1);
+    expect(given.now).toBe(1);
+    expect(given.add()).toBe(2);
+    expect(given.now).toBe(2);
+    expect(given.add).toBe(given.add);
+    given.onAdded(() => undefined);
+    t.ctx.service<ToolService>('kuraa.tools')!.onChanged(() => undefined);
+    await expect(t.ctx.service<ToolService>('kuraa.tools')!.list()).resolves.toEqual({ tools: [] });
+    t.undo();
+    expect(stops.sort()).toEqual(['added', 'tools']);
+    // And as the host's services are given, for this workspace only.
+    const host = { renders: counter } as unknown as CoreHost;
+    const services = servicesFor({ id: 'a' }, () => ({ requires: {}, uses: { 'kuraa.renders': '1.0' }, provides: {}, may: [] }), host, () => 1);
+    const renders = services.renders as unknown as Counter;
+    expect(renders.add()).toBe(3);
+    expect(renders.now).toBe(3);
+    await expect(renders.total()).resolves.toBe(3);
+  });
 });

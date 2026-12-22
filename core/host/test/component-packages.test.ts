@@ -23,8 +23,37 @@ describe('components named by package', () => {
     expect(loaded.features.map((f) => f.id)).toEqual(['acme.both', 'acme.cloud']);
     // acme.both gives an engine (0427 §6): its feature's, no run component.
     expect(loaded.features[0]!.contributes?.map((c) => (c.contribution as { id: string }).id)).toEqual(['acme.echo']);
-    // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6).
-    expect(loaded.clients.map((c) => [c.id, c.version, c.module, clientUrl(c)])).toEqual([['acme.both', '1.0.0', 'client.mjs', '/components/acme.both/1.0.0/client.mjs']]);
+    // Its client half, for the page: the folder its module is in, served under its id and version (0196, step 6), the
+    // version stamped with what its folder serves (1000 K8).
+    expect(loaded.clients.map((c) => [c.id, c.module])).toEqual([['acme.both', 'client.mjs']]);
+    expect(loaded.clients[0]!.version).toMatch(/^1\.0\.0-[0-9a-f]{12}$/);
+    expect(clientUrl(loaded.clients[0]!)).toBe(`/components/acme.both/${loaded.clients[0]!.version}/client.mjs`);
+  });
+
+  it('give a page half an address made from what was loaded: changed at the same version, another (1000 K8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-page-stamp-'));
+    const write = (module: string, chunk: string) => {
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/paged', version: '1.2.0', type: 'module', kuraa: { id: 'acme.paged', page: './page/client.mjs', brings: { features: ['acme.paged'] }, requires: { 'kuraa.page': POINTS['kuraa.page'] } } }));
+      mkdirSync(join(dir, 'page', 'chunks'), { recursive: true });
+      writeFileSync(join(dir, 'page', 'client.mjs'), module);
+      writeFileSync(join(dir, 'page', 'chunks', 'a.js'), chunk);
+    };
+    const address = async () => (await loadComponents([dir])).clients[0]!.version;
+    try {
+      write("export { a } from './chunks/a.js';\n", 'export const a = 1;\n');
+      const first = await address();
+      // The same as loaded again, nothing changed.
+      expect(await address()).toBe(first);
+      // An update at the same version: its module changed, then a chunk it imports alone.
+      write("export { a } from './chunks/a.js'; // fixed\n", 'export const a = 1;\n');
+      const second = await address();
+      write("export { a } from './chunks/a.js'; // fixed\n", 'export const a = 22;\n');
+      const third = await address();
+      expect(new Set([first, second, third]).size).toBe(3);
+      for (const v of [first, second, third]) expect(v.startsWith('1.2.0-')).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('refuse a package bringing an id loaded already, of any kind; tolerant, list it and take nothing of it (0196)', async () => {
@@ -57,6 +86,40 @@ describe('components named by package', () => {
       // Within one package too.
       const twice = pkg('twice', 'acme.twice', "[{ id: 'acme.a', workspace: () => ({}) }, { id: 'acme.a', workspace: () => ({}) }]", { features: ['acme.a'] });
       await expect(loadComponents([twice])).rejects.toThrow(/brings the feature "acme\.a", which it brings twice/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('refuse a package whose feature is not one, takes a companion suffix another has, or requires one requiring it; tolerant, list it, the rest going on (1000 K2)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'kuraa-checked-'));
+    const pkg = (name: string, host: string, more: Record<string, unknown> = {}) => {
+      const dir = join(base, name);
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: `@acme/${name}`, type: 'module', kuraa: { id: `acme.${name}`, host: './host.mjs', brings: { features: [`acme.${name}`] }, requires: FEATURE, ...more } }));
+      writeFileSync(join(dir, 'host.mjs'), `export default ${host};\n`);
+      return dir;
+    };
+    try {
+      // A member of the wrong type (a JavaScript author's slip), as the host's features would refuse it.
+      const shaped = pkg('shaped', "{ id: 'acme.shaped', format: 'one', workspace: () => ({}) }");
+      await expect(loadComponents([shaped])).rejects.toThrow(/The component .*shaped: the feature "acme\.shaped": the format of what it keeps \(format\) is a whole number from 1\./);
+      // A companion suffix a feature loaded has (one of Kuraa's own, say, in a later release), or one named before it.
+      const kept = pkg('kept', "{ id: 'acme.kept', companions: ['.notes.json'], workspace: () => ({}) }");
+      const loaded = loadedIds({ features: [{ id: 'notes', companions: ['.notes.json'] } as never] });
+      await expect(loadComponents([kept], { loaded })).rejects.toThrow(/brings the companion suffix "\.notes\.json", which this host brings already: a companion suffix is one feature’s/);
+      const also = pkg('also', "{ id: 'acme.also', companions: ['.notes.json'], workspace: () => ({}) }");
+      await expect(loadComponents([kept, also])).rejects.toThrow(/brings the companion suffix "\.notes\.json", which the component .*kept brings already/);
+      // Two requiring each other's points: the later refused, against those loaded and those named before it.
+      const a = pkg('a', "{ id: 'acme.a', workspace: () => ({}) }", { requires: { ...FEATURE, 'acme.b.stuff': '1.0' }, provides: { 'acme.a.things': '1.0' } });
+      const b = pkg('b', "{ id: 'acme.b', workspace: () => ({}) }", { requires: { ...FEATURE, 'acme.a.things': '1.0' }, provides: { 'acme.b.stuff': '1.0' } });
+      await expect(loadComponents([a, b])).rejects.toThrow(/The component .*b: its features and those loaded require each other, so none of them could ever be on: acme\.(a|b) requires acme\.(a|b) requires acme\.(a|b)\./);
+      const first = await loadComponents([a]);
+      await expect(loadComponents([b], { manifests: first.manifests })).rejects.toThrow(/require each other/);
+      // Tolerant, as the Components folder is loaded: each listed with why, the rest taken.
+      const all = await loadComponents([shaped, kept, also, a, b, fixture('acme-cloud')], { tolerant: true });
+      expect(all.features.map((f) => f.id)).toEqual(['acme.kept', 'acme.a', 'acme.cloud']);
+      expect(all.components.map((c) => [c.id, c.problem !== null])).toEqual([['acme.shaped', true], ['acme.kept', false], ['acme.also', true], ['acme.a', false], ['acme.b', true], ['acme.cloud', false]]);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
@@ -215,6 +278,27 @@ describe('components named by package', () => {
     await expect(loadComponents([fixture('acme-wrong')])).rejects.toThrow(/\(acme\.wrong\) brings ids that are not its publisher's: "search" \(each is acme\.…\)/);
     // Refused before its module is loaded (which would throw "never loaded").
     await expect(loadComponents([fixture('acme-squatter')])).rejects.toThrow(/its id "search" is one of Kuraa's own, with no publisher/);
+  });
+
+  it('refuse a download from elsewhere that is not under its publisher, as one of Kuraa’s own or another’s (1000 K10)', async () => {
+    const pkg = mkdtempSync(join(tmpdir(), 'kuraa-dl-'));
+    const write = (download: string) => {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/dl', version: '1.0.0', type: 'module', kuraa: { id: 'acme.dl', host: './host.mjs', brings: { features: ['acme.dl'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.downloads': '1.0' } } }));
+      writeFileSync(join(pkg, 'host.mjs'), `const none = async () => null;
+export default { id: 'acme.dl', label: 'Downloads', downloads: [{ id: ${JSON.stringify(download)}, label: 'Model', description: '', version: '1', downloadBytes: 1, present: none, fetch: none, remove: none }] };
+`);
+    };
+    try {
+      for (const taken of ['pandoc', 'other.model']) {
+        write(taken);
+        await expect(loadComponents([pkg], { fresh: taken.length })).rejects.toThrow(`(acme.dl) brings ids that are not its publisher's: "${taken}"`);
+      }
+      write('acme.model');
+      const loaded = await loadComponents([pkg], { fresh: 99 });
+      expect(loaded.features.find((f) => f.id === 'acme.dl')?.downloads?.map((d) => d.id)).toEqual(['acme.model']);
+    } finally {
+      rmSync(pkg, { recursive: true, force: true });
+    }
   });
 
   it('check a manifest before anything of it runs', () => {

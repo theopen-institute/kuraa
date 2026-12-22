@@ -4,7 +4,8 @@ import { appPlatform, hostReport, type AppCall } from '../src/appPlatform.js';
 
 describe("the app's platform, for its host (0391)", () => {
   it("takes only the services the host's side may have, each at a version", () => {
-    expect(hostReport('{"notify":"1.1","spelling":"1.0","menuBar":1,"device":1,"made":1}')).toEqual({ notify: '1.1', device: '1.0' });
+    // The device's facts the page's alone (1000 K10): the host is told them by the app's own line.
+    expect(hostReport('{"notify":"1.1","spelling":"1.0","menuBar":1,"device":1,"made":1}')).toEqual({ notify: '1.1' });
     expect(hostReport({ notify: '1' })).toEqual({});
     expect(hostReport('not json')).toEqual({});
     expect(hostReport(undefined)).toEqual({});

@@ -72,4 +72,4 @@ a backup or a paper that no version carries forward.
 
 ## Later
 
-- The first person's move (0705) split from the making of their folder, and dropped.
+- The first person's move (0705) split from the making of their folder, and dropped. *Done in [1000](1000-what-the-review-of-21-december-found.md) S7 (r1221-stores-leftovers).*

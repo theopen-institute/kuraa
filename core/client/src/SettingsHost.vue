@@ -217,11 +217,6 @@ defineExpose({ picking });
                   </label>
                 </div>
                 <div>
-                  <label for="pref-images" class="pref-note">{{ S.preferences.images }}</label><HelpTip :text="S.preferences.imagesHelp" :about="S.preferences.images" />
-                  <textarea id="pref-images" v-model="f.rImages" :disabled="flagged('rImages')" data-testid="pref-images" spellcheck="false" placeholder="docker.io/rocker/r-ver:4.4.2" />
-                  <span v-if="flagged('rImages')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.rImages!) }}</span>
-                </div>
-                <div>
                   <div class="pref-note">{{ S.preferences.dataDir }}<HelpTip :text="S.preferences.dataDirHint" :about="S.preferences.dataDir" /></div>
                   <div class="pref-row">
                     <input type="text" readonly :value="f.dataDir ?? view.defaultDataDir" :aria-label="S.preferences.dataDir" data-testid="pref-data-dir">

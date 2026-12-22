@@ -40,7 +40,9 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
   /** A person's features set otherwise for a workspace (0657), yours as the default is; and on this device, its own. */
   const personIn = shallowRef<PersonExceptions>(loadPersonExceptions());
-  const personHere = shallowRef<Record<string, boolean>>(loadPersonHere());
+  const localHere = shallowRef<Record<string, boolean>>(loadPersonHere());
+  /** This device's, as its hub keeps them where the page is its owner's (1000 R7: the host keeps to them); else this browser's. */
+  const personHere = computed(() => o.device?.here() ?? localHere.value);
   /** Which features for you and for this device are switched on or off: your default, and its exceptions where you are now. */
   const choices = computed((): FeatureChoices => {
     const key = o.workspaceKey?.() ?? null;
@@ -125,10 +127,17 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
     personIn.value = all;
     savePersonExceptions(all);
   }
-  /** A person's features set otherwise on this device, whole: kept on it alone. */
-  function setPersonHere(switches: Record<string, boolean>) {
-    personHere.value = switches;
-    savePersonHere(switches);
+  /** A person's feature set otherwise on this device, or (null) as elsewhere: kept on it alone, by its hub where it keeps them. */
+  function setPersonHere(id: string, on: boolean | null) {
+    if (o.device?.here()) {
+      void o.device.setHere(id, on).catch((e: Error) => o.notify(e.message, 'warn'));
+      return;
+    }
+    const next = { ...localHere.value };
+    if (on === null) delete next[id];
+    else next[id] = on;
+    localHere.value = next;
+    savePersonHere(next);
   }
   /** No more asking again (the page closed). */
   function stop() {

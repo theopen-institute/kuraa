@@ -102,7 +102,7 @@ describe('R image recipe', () => {
     writeFileSync(join(outside, 'secret'), '{"system":["libsecret-dev"]}');
     const dir = ws();
     symlinkSync(join(outside, 'secret'), join(dir, 'renv.lock'));
-    expect(() => imageRecipe({ renv: true }, dir, undefined, true)).toThrow('symbolic link');
+    expect(() => imageRecipe({ renv: true }, dir, undefined, true)).toThrow('does not follow links');
     mkdirSync(join(dir, '.kuraa'));
     symlinkSync(join(outside, 'secret'), join(dir, '.kuraa', 'r-packages.json'));
     expect(readManifest(dir).system).toEqual([]);

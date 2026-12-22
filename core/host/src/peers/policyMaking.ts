@@ -7,6 +7,7 @@ import { randomBytes } from '../base/crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal, type Role } from './policy.js';
 import { firstState, spaceIdFor, makeOp, type GenesisState, type MakerStatement, type PolicyOp, type SealedSecret } from './policyOps.js';
+import { NotAllowed } from '../base/errors.js';
 import type { KeyPair } from '../base/keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { statementsOn, type Who } from './who.js';
@@ -46,6 +47,9 @@ export type HandoverGiver = (ask: HandoverAsk) => Promise<HandoverWord>;
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
+
+/** Said where the owner is to be made a member, taken out, or to leave (0070). */
+export const OWNER_STAYS = 'The owner must first give the owner’s role to someone else';
 
 /** What making the policy's operations reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface PolicyMakingContext {
@@ -138,16 +142,16 @@ export class PolicyMaking {
     if (!policy.founded) throw new Error(NO_POLICY);
     // The owner's (0070): making, unmaking or taking out admins; the owner is never made a member or taken out.
     if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
-      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error('The owner must first give the owner’s role to someone else');
+      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error(OWNER_STAYS);
       const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
       if (((op.t === 'grant' && (op.role === 'admin' || admin)) || (op.t === 'revoke' && admin && op.who !== me)) && !policy.mayAssignAdmins(me)) {
-        throw new Error('Only the workspace’s owner makes, unmakes or takes out admins');
+        throw new NotAllowed('Only the workspace’s owner makes, unmakes or takes out admins');
       }
     }
     if (op.t === 'rule' || op.t === 'perm') {
-      if (!policy.isAdmin(me)) throw new Error('Only an admin can change who can change what');
+      if (!policy.isAdmin(me)) throw new NotAllowed('Only an admin can change who can change what');
     } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
-      throw new Error(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
+      throw new NotAllowed(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
     const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');
@@ -167,7 +171,7 @@ export class PolicyMaking {
     const signer = key.publicKey.toString('hex');
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(signer)?.key ?? null;
     if (!ws || !genesis || !policy.founded) throw new Error(NO_POLICY);
-    if (!policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
+    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner gives the owner’s role');
     if (who === me) throw new Error('You are the owner already');
     if (!policy.role(who)) throw new Error('Whoever takes it must be in the workspace: invite them first');
     const parents = policy.heads;
@@ -246,7 +250,7 @@ export class PolicyMaking {
     if (!policy.founded) throw new Error(NO_POLICY);
     if (policy.sealed) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.isOwner(me)) throw new Error('Only the owner seals the workspace');
+    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner seals the workspace');
     const id = await this.makePolicy({ t: 'sealed' }, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be sealed');
   }
@@ -261,7 +265,7 @@ export class PolicyMaking {
     if (policy.sealedRefs) return;
     if (!policy.sealed) throw new Error('Only a sealed workspace carries its sealed work on refs of its own');
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.isOwner(me)) throw new Error('Only the owner switches the workspace to sealed refs');
+    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner switches the workspace to sealed refs');
     const id = await this.makePolicy({ t: 'sealed-refs' }, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be switched to sealed refs');
   }
@@ -277,7 +281,7 @@ export class PolicyMaking {
     if (!policy.sealed) throw new Error('Only a sealed workspace has this rule: elsewhere the owner reads everything');
     if (policy.ownerReads === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.isOwner(me)) throw new Error('Only the owner says whether the owner reads everything');
+    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether the owner reads everything');
     const id = await this.makePolicy({ t: 'owner-reads', on }, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The rule could not be changed');
   }
@@ -292,7 +296,7 @@ export class PolicyMaking {
     if (policy.sealed) throw new Error('In a sealed workspace every file is sealed already');
     if (policy.privateSealed === on) return;
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
-    if (!policy.isOwner(me)) throw new Error('Only the owner says whether private files are sealed');
+    if (!policy.isOwner(me)) throw new NotAllowed('Only the owner says whether private files are sealed');
     const id = await this.makePolicy({ t: 'private-sealed', on }, key);
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The setting could not be changed');
   }
@@ -361,6 +365,6 @@ export class PolicyMaking {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
     const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(c.cutoff)].sort(), ...(c.open?.length ? { open: c.open } : {}) }), key);
-    if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
+    if (!(await this.ctx.policy()).applied.includes(made)) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
   }
 }

@@ -9,12 +9,12 @@
 // A setting saved takes effect as the server next starts (the app offers to restart it, where a service starts it
 // again). One that would stop it starting (accounts with no mail) is refused as it is saved, and said and left out if
 // it is found so as it starts: nothing set from the app keeps the server from starting.
+import { statSync } from 'node:fs';
 import { totalmem } from 'node:os';
 import { join } from 'node:path';
 import * as z from 'zod';
 import { readIfThereSync, writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
 import { isMailFrom, smtpMailer } from './mail.js';
-import { ReportInbox } from './reports.js';
 
 /** What may be set from the app, as kept. */
 export interface ServerSettings {
@@ -42,13 +42,60 @@ export interface ServerSettings {
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
   autoUpdate?: boolean;
-  /** Reports taken (0936): never kept here, but by its inbox (reports.ts), in effect at once; a key of the app's changes alone. */
+  /**
+   * Reports taken (0936): never kept here, but as the reports inbox's option (1001 §5: server-reports' `takes`, in
+   * `componentOptions`), in effect at once; a key of the app's changes alone.
+   */
   reports?: boolean;
+  /**
+   * The server's own components (1001 §2), on or off by their ids, as whoever runs it set them: in effect as it next
+   * starts. One not named is as its manifest says (`onByDefault`), else off. Kept through every change from the app,
+   * which does not set it yet (where it is drawn there is 1001's Not decided).
+   */
+  components?: { [id: string]: boolean };
+  /**
+   * Its own components' options (1001 §4), by their ids, as whoever runs it set them (`kuraa server components <id>
+   * <option>=<value>`): each checked by its manifest's `options` as its part is given them (the host's component-options.ts). A part reads
+   * them as it works, so a change is in effect as it next reads them; what it reads as it starts, as the server next starts.
+   */
+  componentOptions?: { [id: string]: { [option: string]: string | number | boolean | string[] } };
 }
 
 export type SettingKey = ServerSettingKey;
+
+/** The reports inbox (0936), a component of the server's (1001 §5): whether it takes reports is its option `takes`. */
+const REPORTS = 'server-reports';
+/** Whether its reports inbox takes reports, as its settings keep it (1001 §5). */
+export const reportsTaken = (s: ServerSettings): boolean => s.componentOptions?.[REPORTS]?.takes === true;
 /** Who may use it as one of their devices (0950), besides people with accounts: `members` the default, never kept. */
 export type DevicesFor = 'anyone' | 'members' | 'admins' | 'none';
+
+/** Who is asking for a server device, as far as `mayHaveDevice` asks: each looked up only where the rule needs it. */
+export interface DeviceAsker {
+  /** Whether they are this server's owner or an admin (0451). */
+  role(): boolean;
+  /** Whether they have an account here. */
+  account(): Promise<boolean>;
+  /** Whether they are in a workspace this server holds. */
+  member(): Promise<boolean>;
+}
+
+/**
+ * Who may have this server as one of their devices (0950), as its owner says (`devicesFor`, `members` the default):
+ * written once (1000 S7), asked as one is made for someone (`make`) and as it is used (`use`). Anyone using Kuraa, where
+ * it says so. Made: by its owner and admins, unless it says no one; by anyone in a workspace it holds, by default. Used:
+ * by whoever it was made for, by default (being in a workspace is asked as it is made, not again); where it says no one,
+ * or admins, by those with an account here (whose account is their server device, 0713), and by its owner and admins
+ * where it says admins.
+ */
+export async function mayHaveDevice(devicesFor: DevicesFor | undefined, asked: 'make' | 'use', who: DeviceAsker): Promise<boolean> {
+  const d = devicesFor ?? 'members';
+  if (d === 'anyone') return true;
+  if (asked === 'use') return d === 'members' || (await who.account()) || (d === 'admins' && who.role());
+  if (d === 'none') return false;
+  if (who.role()) return true;
+  return d === 'members' && (await who.member());
+}
 export type { ServerSettingsChange, ServerSettingsShown };
 export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
@@ -141,6 +188,8 @@ const keptShape = z.object({
   deviceMemory: z.number().int().min(DEVICE_MEMORY_LEAST).max(DEVICE_MEMORY_MOST).optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
+  components: z.record(z.string().max(100), z.boolean()).optional().catch(undefined),
+  componentOptions: z.record(z.string().max(100), z.record(z.string().max(40), z.union([z.string().max(4096), z.number(), z.boolean(), z.array(z.string().max(4096)).max(100)]))).optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');
@@ -166,6 +215,71 @@ export function readServerSettings(data: string): Kept {
     const why = e instanceof z.ZodError ? (e.issues[0] ? `${e.issues[0].path.join('.') || 'settings'}: ${e.issues[0].message}` : 'not settings') : (e as Error).message;
     throw new Error(`The server's settings (${file}) could not be read (${why}). Put it right, or move it away to start with the defaults: nothing was changed.`, { cause: e });
   }
+}
+
+/** Its components as kept (1001): on or off, and their options, by id. */
+export interface ComponentsKept {
+  on: NonNullable<ServerSettings['components']>;
+  options: NonNullable<ServerSettings['componentOptions']>;
+}
+
+/** The settings file as last read for its components, by when it changed: read again only once it has. */
+const componentsRead = new Map<string, { stamp: string; kept: ComponentsKept }>();
+
+/**
+ * Its components as kept now (1001 §4), read again only where the file changed since (a part reads its options as it
+ * works: `kuraa server components` changes them from another process). A file that cannot be read now: as last read.
+ */
+export function componentsKept(data: string): ComponentsKept {
+  const file = fileOf(data);
+  let stamp: string;
+  try {
+    const s = statSync(file);
+    stamp = `${s.mtimeMs} ${s.size} ${s.ino}`;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') return componentsRead.get(file)?.kept ?? { on: {}, options: {} };
+    stamp = 'none';
+  }
+  const was = componentsRead.get(file);
+  if (was?.stamp === stamp) return was.kept;
+  try {
+    const s = readServerSettings(data).settings;
+    const kept = { on: s.components ?? {}, options: s.componentOptions ?? {} };
+    componentsRead.set(file, { stamp, kept });
+    return kept;
+  } catch {
+    return was?.kept ?? { on: {}, options: {} };
+  }
+}
+
+/**
+ * A component of its own turned on or off (null: as its manifest says), and its options set (null: unset), kept with its
+ * settings (1001 §4: `kuraa server components`). The rest kept as it is.
+ */
+export async function keepComponent(data: string, id: string, change: { on?: boolean | null; options?: { [option: string]: string | number | boolean | string[] | null } }): Promise<ComponentsKept> {
+  const kept = readServerSettings(data);
+  const settings: ServerSettings = { ...kept.settings };
+  if (change.on !== undefined) {
+    const on = { ...settings.components };
+    if (change.on === null) delete on[id];
+    else on[id] = change.on;
+    if (Object.keys(on).length) settings.components = on;
+    else delete settings.components;
+  }
+  if (change.options) {
+    const all = { ...settings.componentOptions };
+    const mine = { ...all[id] };
+    for (const [k, v] of Object.entries(change.options)) {
+      if (v === null) delete mine[k];
+      else mine[k] = v;
+    }
+    if (Object.keys(mine).length) all[id] = mine;
+    else delete all[id];
+    if (Object.keys(all).length) settings.componentOptions = all;
+    else delete settings.componentOptions;
+  }
+  await writePrivate(fileOf(data), `${JSON.stringify({ v: 1, settings, changes: kept.changes } satisfies Kept, null, 1)}\n`);
+  return { on: settings.components ?? {}, options: settings.componentOptions ?? {} };
 }
 
 /** What the server starts with: what is kept, but what cannot be used, said and left out. */
@@ -202,12 +316,9 @@ export interface SettingsOptions {
 export class ServerSettingsFile {
   /** As kept when it started: what is saved since is pending. */
   private readonly atStart: ServerSettings;
-  /** Its reports inbox (0936): on or off at once, kept in its own folder, not with these settings. */
-  private readonly reports: ReportInbox;
 
   constructor(private readonly o: SettingsOptions) {
     this.atStart = readServerSettings(o.data).settings;
-    this.reports = new ReportInbox(join(o.data, 'reports'), o.log);
   }
 
   get canRestart(): boolean {
@@ -252,7 +363,7 @@ export class ServerSettingsFile {
       deviceMemory: s.deviceMemory ?? defaultDeviceMemory(),
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
-      reports: this.reports.takesSync(),
+      reports: reportsTaken(kept.settings),
       fixed: [...this.o.fixed].filter((k) => k !== 'reports'),
       web: this.o.web,
       released: this.o.released,
@@ -303,12 +414,12 @@ export class ServerSettingsFile {
       if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
       if (!next.smtp || !next.mailFrom) throw new Error('Set a mail server and a sender address first');
     }
-    // Reports (0936): taken or not at once, by its inbox; only the change kept here.
-    const reportsNow = c.reports !== undefined && c.reports !== this.reports.takesSync();
+    // Reports (0936): taken or not at once, as the reports inbox's option (1001 §5), read by it as it works.
+    const reportsNow = c.reports !== undefined && c.reports !== reportsTaken(kept.settings);
     if (reportsNow && c.reports && !this.o.web) throw new Error('Reports need a web side: start the server with --web-domain');
     const what = SETTING_KEYS.filter((k) => k !== 'reports' && JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
     if (reportsNow) {
-      await (c.reports ? this.reports.on() : this.reports.off());
+      next.componentOptions = { ...next.componentOptions, [REPORTS]: { ...next.componentOptions?.[REPORTS], takes: !!c.reports } };
       what.push('reports');
       this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) turned reports ${c.reports ? 'on' : 'off'}`);
     }

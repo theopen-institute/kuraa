@@ -48,4 +48,11 @@ export interface DocumentVersion {
    * Notes: Methods, Results (Ada)").
    */
   subject: string;
+  /**
+   * The parts of the document a save the host made on its own changed (`kind` `autosave`), by their headings, in order:
+   * as its message says them, read by the core, which wrote it (1000 K10); none said beyond the first few. Absent for
+   * any other kind.
+   * @since kuraa.documents 1.1
+   */
+  parts?: string[];
 }

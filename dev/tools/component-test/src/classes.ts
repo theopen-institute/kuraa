@@ -15,6 +15,7 @@
 // to review, as names set by DOM code are. Read from the bundle, not from the component's .vue sources: what is checked
 // is what is published, which need not carry its sources, built by whatever an author builds with.
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInThisContext } from 'node:vm';
@@ -24,7 +25,7 @@ import ts from 'typescript';
 import * as kit from '@kuraa-writer/feature-kit';
 import * as kitClient from '@kuraa-writer/page-kit';
 import { isFormat } from '@kuraa-writer/format-kit';
-import { fakeBlocks, fakeCode, fakeFormats, fakePageContext } from '@kuraa-writer/component-fakes';
+import { fakeBlocks, fakeCode, fakeFormats, fakePageContext, fakeRunning } from '@kuraa-writer/component-fakes';
 // The page's common classes (0426 H1), which any component may draw and use without its prefix: feature-ui's list, as
 // the page's stylesheet has them.
 import { COMMON_CLASSES } from '@kuraa-writer/feature-ui';
@@ -230,11 +231,17 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
       modules.set(spec, STUB_MODULE);
       continue;
     }
+    // As the page would give it: here, else from the component's own folder (its dependencies as installed there: another
+    // component's contract, whose points its contributions name, 1000 K2), else a stub.
+    let got: object | null = null;
     try {
-      modules.set(spec, { __esModule: true, ...((await import(spec)) as object) });
+      got = (await import(spec)) as object;
     } catch {
-      modules.set(spec, STUB_MODULE);
+      try {
+        got = (await import(pathToFileURL(createRequire(file).resolve(spec)).href)) as object;
+      } catch { /* not installed there either */ }
     }
+    modules.set(spec, got ? { __esModule: true, ...got } : STUB_MODULE);
   }
   const loaded = new Map<string, { exports: Record<string, unknown> }>();
   const load = (f: string): Record<string, unknown> => {
@@ -261,7 +268,7 @@ async function loadPageModule(file: string): Promise<{ default?: unknown }> {
  * (format-kit's `defineFormat`, 0428 §5) gives its `styles` as a member, read as they are.
  */
 /** The core's services a part may ask for as it starts, faked as the check's fakes fake them (0426 §3). */
-const CORE_FAKES: { [name: string]: () => object } = { 'kuraa.formats': fakeFormats, 'kuraa.blocks': fakeBlocks, 'kuraa.code': fakeCode };
+const CORE_FAKES: { [name: string]: () => object } = { 'kuraa.formats': fakeFormats, 'kuraa.blocks': fakeBlocks, 'kuraa.code': fakeCode, 'kuraa.running': fakeRunning };
 
 /**
  * The services a page part is started with, read from what its manifest names (`requires`, `uses`): the core's faked,

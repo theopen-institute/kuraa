@@ -32,7 +32,7 @@ Unless a permission says otherwise, everyone reads everything; only admins invit
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's **Document settings** or a folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
-change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
+change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. Making, renaming, moving or deleting what you may not change is refused, saying so. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
@@ -218,12 +218,12 @@ member: on the lost identity's view, an admin sure it is them chooses **Lost the
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
 in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
-**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is never given
+**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). Two identities of one person (one made on each of two devices, say) are not merged: they keep one, and in each workspace where the other has a place, an admin gives that place to the one kept the same way, the other then signed out of its devices ([1002](../decisions/1002-a-testers-reports-of-21-december.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
 claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,
 and everyone else stays where they are unless they choose to join. **Claim ownership…**, in Workspace settings, is for
-anyone with a copy, and takes them through it in steps: what a claim is (with who owns the workspace and when their
+anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
 **contests** the owner's, and is shown so); what comes along (everyone's places, offered back as each joins; sealed

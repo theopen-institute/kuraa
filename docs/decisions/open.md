@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 320 not decided and 477 left for later, in 381 records.
+325 not decided and 474 left for later, in 379 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -19,9 +20,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Sync, history and backups](#sync-history-and-backups): 116
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
-- [Components and the core](#components-and-the-core): 70
+- [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
-- [How Kuraa is made](#how-kuraa-is-made): 33
+- [How Kuraa is made](#how-kuraa-is-made): 36
 
 ## Writing in the editor
 
@@ -2174,6 +2175,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
 - Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
+### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
+
+*Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
+
+- Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
+- Retiring into an identity on no device of yours (someone else's): the four words would let it.
 
 ## Hosts, hubs and servers
 
@@ -2452,12 +2459,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0632-the-workspaces-files-a-port-of-their-own.md#not-decided)):
 
 - A component's delete undone: Subdocuments' join (a document joined to the one before it) deletes the second through `files.delete`; the delete is held, but its undo is dropped, so Edit › Undo cannot put it back.
-
-### [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) A person's feature set otherwise on its page; Settings' explanations behind (?)
-
-*Not decided* ([Not decided](0657-a-persons-feature-set-otherwise-on-its-page.md#not-decided)):
-
-- The host's other uses of your default (which backups a new workspace is offered, which a backup is copied from) read the default alone: they are not of one open workspace.
 
 ### [0669](0669-your-component-settings-set-otherwise.md) A component's settings for you set otherwise in a workspace or on this device
 
@@ -2876,13 +2877,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Only what a copy holds: the bundlers' own accounts (esbuild's metafile, as the Bare host already keeps; Vite's) would list the packages bundled, not all that are depended on.
 - What a copy fetches when asked (Mermaid, LibreOffice, Kokoro's model and ONNX Runtime on a computer, DAGitty; pandoc and Typst's fonts in the desktop app) is not in the copy, so not in its list: each comes with its…
 
-### [0980](0980-transitions-due-at-0-36-dropped.md) The transitions due at 0.36, dropped
-
-*Later* ([Later](0980-transitions-due-at-0-36-dropped.md#later)):
-
-- The first person's move (0705) split from the making of their folder, and dropped.
-
 ### [1000](1000-what-the-review-of-21-december-found.md) What the review of 21 December found
+
+*Not decided* ([Not decided](1000-what-the-review-of-21-december-found.md#not-decided)):
+
+- Where who else is in the document is drawn at a phone's width (C2).
+- Whether a file action of a workspace left can be undone on coming back to it (R6).
+- How a workspace deleted everywhere stays deleted (B10).
+- When a server's entry in your settings is split into a key for each field (R5's rest).
 
 *Later* ([Later](1000-what-the-review-of-21-december-found.md#later)):
 

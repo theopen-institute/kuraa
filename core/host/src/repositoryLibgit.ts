@@ -62,10 +62,20 @@ const byKey = (a: Buffer, b: Buffer) => Buffer.compare(a, b);
 /** Bytes from the module as a Buffer: under Bare, Node-API's buffers are plain Uint8Arrays (wrapped, not copied). */
 const asBuffer = (b: Uint8Array): Buffer => (Buffer.isBuffer(b) ? b : Buffer.from(b.buffer, b.byteOffset, b.byteLength));
 
+/** An entry's name as written: its own bytes where they are not UTF-8 (readTree), never as it reads (1000 A16). */
+const nameBytes = (e: Raw): Buffer => e.bytes ?? Buffer.from(e.name, 'utf8');
+
 function serializeTree(entries: Raw[]): Buffer {
-  const sorted = [...entries].sort((a, b) => byKey(sortKey(a.name, a.mode), sortKey(b.name, b.mode)));
-  return Buffer.concat(sorted.flatMap((e) => [Buffer.from(`${isTree(e.mode) ? '40000' : e.mode} ${e.name}\0`, 'utf8'), Buffer.from(e.oid, 'hex')]));
+  const key = (e: Raw) => (isTree(e.mode) ? Buffer.concat([nameBytes(e), Buffer.from('/')]) : nameBytes(e));
+  const sorted = [...entries].sort((a, b) => byKey(key(a), key(b)));
+  return Buffer.concat(sorted.flatMap((e) => [Buffer.from(`${isTree(e.mode) ? '40000' : e.mode} `), nameBytes(e), Buffer.from([0]), Buffer.from(e.oid, 'hex')]));
 }
+
+/**
+ * Where a folder being written again keeps an entry: by its name, or, for a name that is not UTF-8, by its bytes,
+ * apart from every name (no name holds a NUL): two that read the same are two, and none is taken for an edit's.
+ */
+const entryKey = (e: Raw): string => (e.bytes ? `\0${e.bytes.toString('hex')}` : e.name);
 
 /** As git does with a name or an email in a commit: no delimiters in it, nothing but text at its ends (ident.c). */
 function withoutCrud(s: string): string {
@@ -728,7 +738,7 @@ export class LibgitRepository implements Repository {
     // The trees edits reach, read as they are reached and changed in memory; as an index takes them, every path
     // taken out first and then every one set, so a file may become a folder or one a file.
     interface Folder { entries: Map<string, Raw>; folders: Map<string, Folder> }
-    const read = async (oid: string | null): Promise<Folder> => ({ entries: new Map((oid ? await this.tree(oid) : []).map((e) => [e.name, e])), folders: new Map() });
+    const read = async (oid: string | null): Promise<Folder> => ({ entries: new Map((oid ? await this.tree(oid) : []).map((e) => [entryKey(e), e])), folders: new Map() });
     const root = await read(base);
     /** The folder at these names, read or made (`make`), or null where there is none (nothing to take out). */
     const folderAt = async (names: string[], make: boolean): Promise<Folder | null> => {
@@ -1272,6 +1282,9 @@ export class LibgitRepository implements Repository {
     } else {
       await this.worktreeRepo();
       repo = await this.lg.openRepository(this.dir);
+      // Let go of as this call ends: collected soon, as one let go of is (0864, 1000 B10), not left with what libgit2
+      // keeps for it (its pack indexes mapped) until a collection comes of itself.
+      collectSoon();
       index = this.lg.Index.inMemory();
       if (o.base) index.readTree(repo.getTree(o.base));
       repo.setIndex(index);
@@ -1464,8 +1477,11 @@ export class LibgitRepository implements Repository {
 
   // —— Other computers: the git program's ——
 
-  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean; leave?: string[] } = {}): Promise<number> {
     await this.boundPacks();
+    // Built without the objects `leave` (1000 S3: a sealed pack's binary files, sealed on their own), by insertion as
+    // writePackLeaving's is: never thin, as libgit2's pack builder writes none, and Kuraa's thin one leaves nothing out.
+    if (o.leave?.length) return (await this.packInserting(want, have, file, { leave: new Set(o.leave) })).bytes;
     const repo = await this.repo();
     // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
     // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
@@ -1490,6 +1506,15 @@ export class LibgitRepository implements Repository {
 
   async writePackLeaving(want: string[], have: string[], file: string, o: { minBytes?: number; most?: number } = {}): Promise<PackLeaving> {
     await this.boundPacks();
+    return this.packInserting(want, have, file, { ...o, pastGone: true });
+  }
+
+  /**
+   * A pack of what the commits `want` hold that `have` do not, each object inserted (writePackLeaving, and writePack
+   * where it leaves objects out): `leave`'s never; past versions not here (or of `minBytes`) left out and named where
+   * `pastGone`, else one not here fails it.
+   */
+  private async packInserting(want: string[], have: string[], file: string, o: { minBytes?: number; most?: number; leave?: Set<string>; pastGone?: boolean }): Promise<PackLeaving> {
     const repo = await this.repo();
     const odb = await this.odb();
     const commits = await this.walk(want, have);
@@ -1520,12 +1545,13 @@ export class LibgitRepository implements Repository {
           pb.insert(e.oid, path);
           return true;
         }
+        if (o.leave?.has(e.oid)) return false;
         const here = odb.exists(e.oid);
         const size = here ? Number(odb.readHeader(e.oid).size) : null;
         // A past version not here (let go of), or one as large as asked (but `most` of those), is left out and named;
         // any other sent.
         const large = o.minBytes !== undefined && size! >= o.minBytes && left.length < (o.most ?? Infinity);
-        if (!current.has(e.oid) && (!here || large)) left.push([e.oid, { commit: c.oid, path, size }]);
+        if (o.pastGone && !current.has(e.oid) && (!here || large)) left.push([e.oid, { commit: c.oid, path, size }]);
         else if (!here) throw new Error(`git has no object ${e.oid} (${path})`);
         else pb.insert(e.oid, path);
         return false;
@@ -1781,10 +1807,15 @@ export class LibgitRepository implements Repository {
     // What it brings checked as what a device's pack brings is (objectCheck.ts, 0804): the refs it set are those it was
     // asked for, each where it was where what they reach is not sound, and the fetch said to have failed.
     const into = refspecs.map((s) => s.slice(s.indexOf(':') + 1).replace(/\*$/, '')).filter(Boolean);
+    const gitDir = await this.gitDir();
+    // A fetch from this remote no longer waited for, its libgit2 call still going (1000 A10): none other started until
+    // it has ended and what it brought is checked, as two would set the same refs, each from a "before" of its own.
+    const going = `${gitDir}\0${remote}`;
+    if (FETCHES_GOING.has(going)) return { ok: false, out: '', said: `A fetch from ${remote} that took too long is still going: fetched again once it has ended.` };
     // The refs it began from noted until the check is done (0809): a host stopped between the fetch setting them and
     // the check leaves the note, and the next fetch from this copy checks from where that one began, not from refs
     // nothing checked.
-    const note = join(await this.gitDir(), 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
+    const note = join(gitDir, 'kuraa', `fetch-checking-${hashing('sha1').update(`${remote}\0${into.join('\0')}`).digest('hex').slice(0, 16)}.json`);
     // A note that cannot be read refuses the fetch (0832): checking from the refs as they are would pass refs nothing checked.
     const text = await readIfThere(note);
     let noted: { name: string; oid: string }[] | null = null;
@@ -1800,7 +1831,24 @@ export class LibgitRepository implements Repository {
       await mkdir(dirname(note), { recursive: true });
       await writeAtomic(note, JSON.stringify(before));
     }
-    const r = await this.fetchUnchecked(remote, refspecs, o);
+    const letGo: { still?: Promise<void> } = {};
+    const r = await this.fetchUnchecked(remote, refspecs, o, (still) => (letGo.still = still));
+    if (letGo.still) {
+      // No longer waited for (its time up), its libgit2 call goes on (1000 A10: under Bare nothing can stop it; under
+      // Node, not where it is not looking) and may set the refs yet: the note kept, and what it set checked once it has
+      // ended, from where it began, as a fetch waited for is. Said to have failed meanwhile, as it has for the caller.
+      const ended = letGo.still
+        .then(async () => {
+          if (!into.length) return;
+          const { putBack } = await this.checkFetched(remote, into, before, r);
+          if (putBack) await rm(note, { force: true });
+        })
+        // The note kept where the check could not be made: the next fetch checks from it (0809).
+        .catch(() => undefined)
+        .finally(() => FETCHES_GOING.delete(going));
+      FETCHES_GOING.set(going, ended);
+      return r;
+    }
     if (!into.length) return r;
     const { checked, putBack } = await this.checkFetched(remote, into, before, r);
     // Kept where its refs could not be put back (0832): the next fetch checks from where this one began, not from refs
@@ -1831,7 +1879,8 @@ export class LibgitRepository implements Repository {
     return { checked: { ok: false, out: r.out, said }, putBack };
   }
 
-  private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }): Promise<NetworkResult> {
+  /** `letGo`: told of libgit2's call where it is no longer waited for but goes on, with what settles once it has ended. */
+  private async fetchUnchecked(remote: string, refspecs: string[], o: NetworkOptions & { prune?: boolean }, letGo?: (still: Promise<void>) => void): Promise<NetworkResult> {
     // Git's own where there is a git program: the person's credential helpers and SSH settings (0248). Its housekeeping
     // not started by the fetch where this device let go of past versions (0756): git's repack stops at the first it
     // lacks, and would fail at every fetch (Kuraa's own does it here: tidy).
@@ -1845,7 +1894,7 @@ export class LibgitRepository implements Repository {
       // them, FETCH_HEAD not written (two fetches at once would contend for it).
       await r.fetch(refspecs, { fetch: { callbacks, credential: credentialFor(r.url(), o.login, o.confined), prune: o.prune !== false ? 'On' : 'Off', updateFetchhead: false, proxy: { auto: true }, ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}) } }, signal);
       return '';
-    });
+    }, letGo);
   }
 
   async push(remote: string, refspecs: string[], o: NetworkOptions = {}): Promise<NetworkResult> {
@@ -1863,13 +1912,20 @@ export class LibgitRepository implements Repository {
         proxy: { auto: true },
         ...(o.confined || o.login ? { followRedirects: 'None' as const } : {}),
       }, signal);
-      // Under Bare, with no callback to say so (UNDER_BARE): a ref pushed is one whose remote-tracking ref libgit2 moved
-      // to what was pushed, as it does for each ref the remote took; any other said not pushed, which online copies
-      // answer by fetching, merging and pushing again.
+      // Under Bare, with no callback to say so (UNDER_BARE): a branch pushed is one whose remote-tracking ref libgit2
+      // moved to what was pushed, as it does for each ref the remote took; a branch not moved said not pushed, which
+      // online copies answer by fetching, merging and pushing again. Every other ref (a space's, refs/spaces/*, 0757)
+      // has no remote-tracking ref to read: taken, as the push came back without an error (1000 A9; it was said not
+      // pushed, and a backup with spaces failed at every sync). A ref the remote has moved since is refused by libgit2
+      // before anything is sent (not a fast-forward, or not here: the push fails, below), so what goes unsaid is a
+      // remote refusing one ref alone (a hook of its own), which the next sync's fetch, merge and push meets.
       if (UNDER_BARE) {
         for (const spec of refspecs) {
           const [src, dst] = spec.replace(/^\+/, '').split(':') as [string, string];
-          if (!dst.startsWith('refs/heads/')) continue;
+          if (!dst.startsWith('refs/heads/')) {
+            answers.set(dst, null);
+            continue;
+          }
           const pushed = /^[0-9a-f]{40}$/.test(src) ? src : (() => { try { return repo.revparseSingle(src); } catch { return null; } })();
           if (pushed && repo.findReference(`refs/remotes/${remote}/${dst.slice('refs/heads/'.length)}`)?.target() === pushed) answers.set(dst, null);
         }
@@ -1915,7 +1971,7 @@ export class LibgitRepository implements Repository {
    * failed) past `timeoutMs`, or once it has said nothing for `idleMs`. A failure is said, not thrown, as the
    * program's network calls say theirs.
    */
-  private async network(o: NetworkOptions, run: (signal: AbortSignal | undefined, callbacks: RemoteCallbacks) => Promise<string>): Promise<NetworkResult> {
+  private async network(o: NetworkOptions, run: (signal: AbortSignal | undefined, callbacks: RemoteCallbacks) => Promise<string>, letGo?: (still: Promise<void>) => void): Promise<NetworkResult> {
     const stop = new AbortController();
     let idle: ReturnType<typeof setTimeout> | undefined;
     const going = () => {
@@ -1941,9 +1997,16 @@ export class LibgitRepository implements Repository {
     };
     // Where libgit2 does not stop when asked (in a call that does not look), it is no longer waited for.
     const stopped = new Promise<never>((_, reject) => stop.signal.addEventListener('abort', () => reject(stop.signal.reason as Error), { once: true }));
+    let ended = false;
     try {
       // Under Bare, neither (UNDER_BARE): a call too long is no longer waited for, and says nothing as it goes.
-      return { ok: true, out: await Promise.race([run(UNDER_BARE ? undefined : stop.signal, UNDER_BARE ? {} : callbacks), stopped]), said: '' };
+      const going = run(UNDER_BARE ? undefined : stop.signal, UNDER_BARE ? {} : callbacks).finally(() => (ended = true));
+      try {
+        return { ok: true, out: await Promise.race([going, stopped]), said: '' };
+      } finally {
+        // Let go of while it goes on (1000 A10): said, with what settles once it has ended, to whoever must wait for that.
+        if (!ended) letGo?.(going.then(() => undefined, () => undefined));
+      }
     } catch (e) {
       return { ok: false, out: '', said: (e as Error).message ?? String(e) };
     } finally {
@@ -2146,6 +2209,12 @@ function cleanMessage(message: string): string {
  * (bare-abort-controller) is not one napi-rs can wrap ("Object is not wrapped").
  */
 const UNDER_BARE = typeof (globalThis as { Bare?: unknown }).Bare !== 'undefined';
+
+/**
+ * The fetches no longer waited for whose libgit2 call goes on (1000 A10), by git folder and remote: each until it has
+ * ended and what it brought is checked. Of this thread's repositories, which are all a folder's on this thread.
+ */
+const FETCHES_GOING = new Map<string, Promise<void>>();
 
 /** An address as it may be said: no user:password@ in it. */
 const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1');

@@ -5,7 +5,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Relay } from '@kuraa-writer/session/server';
 import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './base/errors.js';
-import { exists, spelledOnDisk } from './base/files.js';
+import { isThereAsync, spelledOnDisk } from './base/files.js';
 import { blobId } from './git.js';
 import { AWAITING_HISTORY, pausedBecause } from './git-state.js';
 import type { Turn } from './base/serial.js';
@@ -26,7 +26,7 @@ export interface RoomOpeningPort {
 
 /** Rooms opened. */
 export class RoomOpening {
-  constructor(private readonly host: Pick<HostPorts, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace'>, private readonly port: RoomOpeningPort) {}
+  constructor(private readonly host: Pick<HostPorts, 'relPath' | 'dir' | 'readGitState' | 'branchName' | 'resolvePath' | 'readPathText' | 'serial' | 'typeFor' | 'git' | 'features' | 'spaces' | 'workspace' | 'documentIds'>, private readonly port: RoomOpeningPort) {}
 
   /** Rooms being opened apart from the queue, by path: two asking at once share one. */
   private readonly opening = new Map<string, Promise<RoomRecord>>();
@@ -45,7 +45,8 @@ export class RoomOpening {
     if (o.draft && (await this.host.readGitState()).awaiting) throw new HttpError(409, AWAITING_HISTORY);
     const asked = this.host.relPath(path);
     let rec = await this.warmRecord(asked);
-    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room.
+    // By the name the disk has for the file (0158): `Notes.md` where the disk takes it for notes.md is notes.md's room. One
+    // open already is found by any spelling the disk takes for it (the table's fold, 1000 R4); a new one is the disk's.
     const rel = rec ? asked : spelledOnDisk(this.host.dir, asked);
     if (!rec && rel !== asked) rec = await this.warmRecord(rel);
     if (!rec) {
@@ -90,7 +91,7 @@ export class RoomOpening {
       const existing = this.port.rooms().get(prep.key);
       if (existing) return existing;
       // Taken only if the branch and the file are as they were read: else made in the queue, read again.
-      const text = prep.draft ? ((await exists(this.host.resolvePath(path))) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
+      const text = prep.draft ? ((await isThereAsync(this.host.resolvePath(path))) ? null : '') : now.branch === prep.branch ? await this.host.readPathText(path).catch(() => null) : null;
       if (text !== null && text === prep.text && !this.port.rooms().has(prep.key)) {
         const rec = this.installRecord(prep);
         this.noteCommitted(rec, prep.text);
@@ -112,6 +113,12 @@ export class RoomOpening {
       return existing;
     }
     const prep = await this.prepareRecord(path, branch, draft);
+    // One opened apart from the queue while this read the file (openApart, 1000 A16): that one, never a second over it.
+    const opened = this.port.rooms().get(prep.key);
+    if (opened) {
+      this.keepRecord(opened);
+      return opened;
+    }
     const rec = this.installRecord(prep);
     if (rec.needsOutsideCheck) await this.port.applyOutside(turn, rec, prep.text);
     else this.noteCommitted(rec, prep.text);
@@ -128,7 +135,7 @@ export class RoomOpening {
     const type = this.host.typeFor(path);
     if (!type) throw new HttpError(415, `No document type for ${path}`);
     const abs = this.host.resolvePath(path);
-    if (!(await exists(abs))) {
+    if (!(await isThereAsync(abs))) {
       if (!draft) throw new HttpError(404, `No such file: ${path}`);
       // A new document with no file yet (0097): empty, its file made when there is first something in it
       // (flushNow writes only what differs from what it started with). Edits kept from before a restart, if any.
@@ -185,14 +192,14 @@ export class RoomOpening {
 
   /**
    * What a draft (0097) begins with: the text a feature gives it (0211: its folder's template), with a header of the
-   * fields features give a new document (0182); or nothing. It is the start of a document being made in Kuraa, whose
+   * fields a new document is given (0182: its id, the core's, and the features'); or nothing. It is the start of a document being made in Kuraa, whose
    * title goes into that header as it is typed. `body`: whether it has text of its own besides the header.
    */
   private async draftText(path: string, type: DocumentType): Promise<{ text: string; body: boolean } | null> {
     const given = (await this.host.features.draftText(path)) ?? '';
     const body = given.trim() !== '' && this.hasBody(type, given);
     if (!type.header) return given ? { text: given, body } : null;
-    const fields = this.host.features.newDocumentFields(path, given);
+    const fields = await this.host.documentIds.newDocumentFields(path, given);
     if (!Object.keys(fields).length) return given ? { text: given, body } : null;
     try {
       return { text: type.header.write(given, fields), body };

@@ -30,9 +30,11 @@ import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import pLimit from 'p-limit';
 import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type HubQueries, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
+import { passkeysKept } from './accounts.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
 import { defaultDeviceMemory } from './settings.js';
 import type { RunCode } from './index.js';
@@ -113,6 +115,11 @@ const IDLE_MS = 15 * 60_000;
 export const WORK_MOST_MS = 24 * 3600_000;
 /** How often the server's workspaces its person is in are looked for in a running server device. */
 const LOOK_MS = 5 * 60_000;
+/**
+ * How many running server devices the sweep looks over at once (1000 B5): one that does not answer, or takes a while to
+ * stop (its copy sealed), holds up only its own turn, and no more seals run together than this.
+ */
+const SWEEP_AT_ONCE = 4;
 
 export interface ServerDevicesOptions {
   /** The server's folder: server devices go in `server-devices/` there. */
@@ -144,9 +151,10 @@ export interface ServerDevicesOptions {
    * defaultDeviceMemory): one person's work never takes all the server's.
    */
   deviceMemory?: number;
-  /** Tests: how soon a server device's hub stops, and its hosts' timings. */
+  /** Tests: how soon a server device's hub stops, and its hosts' timings; how long a call to its process may go unanswered. */
   idleMs?: number;
   timings?: Record<string, number>;
+  callMs?: number;
   log?: (m: string) => void;
 }
 
@@ -169,11 +177,15 @@ export class ServerDevices {
   private readonly starting = new Map<string, Promise<ServerDeviceProcess>>();
   /** Server devices' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
   private readonly stopping = new Map<string, Promise<void>>();
+  /** Those being removed: started by no request meanwhile, in a folder being deleted (1000 B10). */
+  private readonly removing = new Set<string>();
   /** Told when a server device's sessions end (signing out, everywhere else too; a passkey removed; a recovery; the server device removed). */
   private readonly ended: ((id: string) => Promise<void>)[] = [];
   /** Told when a server device's process ended unasked (0795: it ran out of memory, say): the web side closes its WebSockets. */
   private readonly died: ((id: string) => void)[] = [];
   private sweep: NodeJS.Timeout | null = null;
+  /** The sweep under way: the next minute's begins only once it is done, never one on top of another. */
+  private sweeping: Promise<void> | null = null;
   private readonly root: string;
   /**
    * Each server device's files (and, under `LIST`, the list of server devices) changed one at a time: read, changed and written back in
@@ -214,7 +226,14 @@ export class ServerDevices {
     }
     // Processes of server devices a server before this one left running (a crash): stopped, before any is started again (0795).
     await Promise.all(this.entries.map((e) => stopStale(this.dir(e.id), e.id, (m) => this.log(m)).catch(() => false)));
-    this.sweep = setInterval(() => void this.sweepNow().catch((e: Error) => this.log(`could not look over the server devices: ${e.message}`)), 60_000);
+    this.sweep = setInterval(() => {
+      if (this.sweeping) return;
+      this.sweeping = this.sweepNow()
+        .catch((e: Error) => this.log(`could not look over the server devices: ${e.message}`))
+        .finally(() => {
+          this.sweeping = null;
+        });
+    }, 60_000);
     this.sweep.unref();
   }
 
@@ -416,18 +435,11 @@ export class ServerDevices {
    * are. Joined to the account's again when accounts are on again (`joinPasskeys`). How many server devices were given any.
    */
   async giveBackPasskeys(file: string): Promise<number> {
-    let text: string;
-    try {
-      text = await readFile(file, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return 0;
-      throw e;
-    }
-    const accounts = (JSON.parse(text) as { accounts?: Record<string, { person?: unknown; passkeys?: unknown }> }).accounts ?? {};
     let given = 0;
-    for (const a of Object.values(accounts)) {
-      const e = typeof a?.person === 'string' ? this.byPerson(a.person) : null;
-      const passkeys = (Array.isArray(a?.passkeys) ? a.passkeys : []).filter((p): p is Passkey => !!p && typeof p.id === 'string' && typeof p.publicKey === 'string' && typeof p.vault === 'string');
+    // The accounts' file read as Accounts reads it (passkeysKept, 1000 S7), not by a form of its own.
+    for (const a of await passkeysKept(file)) {
+      const e = this.byPerson(a.person);
+      const passkeys = a.passkeys.filter((p): p is Passkey => typeof p.vault === 'string');
       if (!e || !passkeys.length) continue;
       const added = await this.inTurn(e.id, async () => {
         // Which were given back (`passkeys-given.json`): one removed on its page by the time accounts are on again is
@@ -670,6 +682,15 @@ export class ServerDevices {
 
   /** A server device, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
+    this.removing.add(id);
+    try {
+      await this.removeNow(id);
+    } finally {
+      this.removing.delete(id);
+    }
+  }
+
+  private async removeNow(id: string): Promise<void> {
     // Its copy deleted with its folder, not sealed first.
     await this.stop(id, { seal: false });
     this.fresh.delete(id);
@@ -928,6 +949,12 @@ export class ServerDevices {
       return this.open(id, vault);
     }
     const r = this.running.get(id);
+    // One taken as unwell (a call it did not answer in time): stopped, and started again, as one that died is.
+    if (r?.proc.unwell) {
+      this.log(`${this.get(id)?.name ?? id}'s server device ${r.proc.unwell}: stopped, and started again`);
+      void this.stop(id);
+      return this.open(id, vault);
+    }
     if (r) {
       r.seen = Date.now();
       if (Date.now() - r.looked > LOOK_MS) void this.copyIn(id);
@@ -996,7 +1023,7 @@ export class ServerDevices {
    * that key is shown to be its own; this process keeps nothing of it once handed over.
    */
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
-    const e = this.get(id);
+    const e = this.removing.has(id) ? null : this.get(id);
     if (!e) throw new Error('No such server device');
     if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
     const dir = this.dir(id);
@@ -1014,6 +1041,7 @@ export class ServerDevices {
       here: () => this.o.here?.(e.person) ?? null,
       log: (m) => this.o.log?.(`[server device ${e.name}] ${m}`),
       said: (m) => this.log(m),
+      ...(this.o.callMs !== undefined ? { callMs: this.o.callMs } : {}),
     });
     this.running.set(id, { proc, seen: Date.now(), sockets: 0, looked: 0 });
     proc.exit((why) => void this.exited(id, proc, why));
@@ -1118,21 +1146,35 @@ export class ServerDevices {
    * sessions with them, as a lost computer is cut off.
    */
   async sweepNow(): Promise<void> {
+    // Those running and those ended looked over side by side: a removal never waits behind a seal.
+    await Promise.all([this.sweepRunning(), this.sweepEnded()]);
+  }
+
+  /**
+   * The running server devices, SWEEP_AT_ONCE at a time (1000 B5): each call to a process bounded (serverDeviceProcess.ts's
+   * CALL_MS), so one that does not answer holds up its own turn alone.
+   */
+  private async sweepRunning(): Promise<void> {
     const now = Date.now();
-    for (const [id, r] of [...this.running]) {
+    const at = pLimit(SWEEP_AT_ONCE);
+    await Promise.all([...this.running].map(([id, r]) => at(async () => {
       if (!r.sockets && now - r.seen > (this.o.idleMs ?? IDLE_MS)) {
         // Work its person started there runs to its end (0710): a run, a render, a copy, with its keys open as they are
         // while it runs, for a day at most after the last request. Stopped once it is done, as one unused.
         const working = await r.proc.workUnderWay().catch(() => false);
-        if (working && now - r.seen <= WORK_MOST_MS) continue;
+        if (working && now - r.seen <= WORK_MOST_MS) return;
         await this.stop(id);
-        this.log(`${this.get(id)?.name ?? id}'s server device stopped, ${working ? 'its work not done after a day' : 'unused'}`);
+        this.log(`${this.get(id)?.name ?? id}'s server device stopped, ${working ? 'its work not done after a day' : r.proc.unwell ? 'not answering' : 'unused'}`);
       } else if (r.sockets) {
         // Sessions run out by time too (unused, or at their most), with nothing ending them (0613 M8, 0249): the rooms
         // they opened closed then, as on signing out, or a cookie taken would go on editing as long as its page is open.
         await this.sessionsEnded(id);
       }
-    }
+    })));
+  }
+
+  /** Server devices whose key no longer signs for their person: removed whole, their sessions with them. */
+  private async sweepEnded(): Promise<void> {
     // Asked of the workspaces once for every server device (0831 R3), not once for each.
     const entries = [...this.entries];
     const ended = await this.endedWhy(entries);

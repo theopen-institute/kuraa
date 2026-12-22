@@ -86,6 +86,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/code/contract",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/coding/contract",
       "page": true
     },

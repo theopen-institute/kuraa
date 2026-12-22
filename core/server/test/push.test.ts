@@ -1,111 +1,87 @@
-// The wake relay (0400, step 2): a phone registered, woken at most once in each gap, forgotten.
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+// The wake relay (0400), a component of the server's since 1001 §6 (components/server-push): where whoever runs the
+// server gives it the app's push key (its options, or the flags read as them), its web side answers a phone's
+// registering, a device's wake and a forget at /push/, as phones and devices already out ask; without, it does not start.
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PushRelay, REGISTRATION_UNUSED_MS, WAKE_GAP_MS, type Pushed } from '../src/push.js';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
+import { serverPush, type MakeSender, type Pushed } from '@kuraa-writer/server-push';
+import pkg from '@kuraa-writer/server-push/package.json' with { type: 'json' };
+import { Web } from '../src/web.js';
+import { ServerParts, serverFeatures } from '../src/serverParts.js';
 
 const dirs: string[] = [];
-afterEach(() => {
-  vi.useRealTimers();
+const closing: { close(): Promise<void> }[] = [];
+const temp = () => {
+  const d = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
+  dirs.push(d);
+  return d;
+};
+afterEach(async () => {
+  for (const w of closing.splice(0).reverse()) await w.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
 const DEVICE = 'ab'.repeat(32);
 
-function relay(answer: Pushed = 'sent') {
-  const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
-  dirs.push(dir);
+/** A web side with the wake relay, its options as kept and given, its pushes a test's: where it is, and what it was told. */
+async function site(kept: FeatureSettings, given?: FeatureSettings) {
+  const data = temp();
   const sent: [string, boolean][] = [];
-  const o = { answer };
-  const file = join(dir, 'push-relay.json');
-  const make = () => new PushRelay({ file, send: async (device, sandbox) => (sent.push([device, sandbox]), o.answer) });
-  return { r: make(), make, sent, o };
+  const made: Parameters<MakeSender>[0][] = [];
+  const o = { answer: 'sent' as Pushed };
+  let closed = 0;
+  const sender: MakeSender = async (options) => {
+    made.push(options);
+    return { send: async (device, sandbox) => (sent.push([device, sandbox]), o.answer), close: async () => void closed++ };
+  };
+  const log: string[] = [];
+  const parts = new ServerParts({ data, address: null, on: {}, kept: () => ({ 'server-push': kept }), ...(given ? { given: { 'server-push': given } } : {}), log: (m) => log.push(m) });
+  await parts.open(serverFeatures({ features: [serverPush(sender)], manifests: [pkg.kuraa] }));
+  closing.push(parts);
+  const staticDir = temp();
+  mkdirSync(join(staticDir, 'assets'));
+  writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Kuraa</title>');
+  writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
+  const serverDevices = { onSessionsEnded: () => undefined, onDied: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
+  const web = new Web({ domain: 'localhost', origin: 'http://localhost', host: '127.0.0.1', port: 0, staticDir, serverDevices: serverDevices as never, server: { publishedPage: async () => null } as never, serverKey: 'ab'.repeat(32), name: 'Field server', parts });
+  const { port } = await web.start();
+  closing.push(web);
+  const url = `http://127.0.0.1:${port}`;
+  const post = (call: string, body: unknown) => fetch(`${url}/push/${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  return { url, post, sent, made, o, log, parts, closed: () => closed };
 }
 
-describe('the wake relay', () => {
-  it('gives a phone the same wake token until it asks for a new one, and keeps it across restarts', async () => {
-    const { r, make } = relay();
-    expect(await r.register('not hex', false, false)).toBeNull();
-    const token = (await r.register(DEVICE, false, false))!;
+describe('the wake relay, a component of the server’s', () => {
+  it('registers a phone, wakes it and forgets it at /push/, as phones and devices already out ask; its options as kept, the flags winning', async () => {
+    const { post, sent, made, o, parts, closed } = await site({ keyFile: '/keys/apns.p8', keyId: 'KEYID', team: 'TEAM' }, { keyId: 'FLAG' });
+    expect(made).toEqual([{ keyFile: '/keys/apns.p8', keyId: 'FLAG', team: 'TEAM', topic: 'org.kuraa.ios' }]);
+    const r = await post('register', { device: DEVICE, sandbox: true });
+    expect(r.status).toBe(200);
+    const { token } = (await r.json()) as { token: string };
     expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
-    expect(await r.register(DEVICE.toUpperCase(), false, false)).toBe(token);
-    // Kept: another relay reading the same file knows it.
-    expect(await make().wake(token)).toBe('now');
-    const renewed = (await r.register(DEVICE, false, true))!;
-    expect(renewed).not.toBe(token);
-    expect(await r.wake(token)).toBe('unknown');
-  });
-
-  it('pushes at most once in each gap, the wakes asked for meanwhile sent once at its end', async () => {
-    vi.useFakeTimers();
-    const { r, sent } = relay();
-    const token = (await r.register(DEVICE, true, false))!;
-    // Pushed to once as it registered (0969): Apple took it.
-    expect(sent.splice(0)).toEqual([[DEVICE, true]]);
-    expect(await r.wake(token)).toBe('now');
-    expect(sent).toEqual([[DEVICE, true]]);
-    expect(await r.wake(token)).toBe('later');
-    expect(await r.wake(token)).toBe('later');
-    expect(sent).toHaveLength(1);
-    await vi.advanceTimersByTimeAsync(WAKE_GAP_MS);
-    expect(sent).toHaveLength(2);
-    await vi.advanceTimersByTimeAsync(WAKE_GAP_MS * 2);
-    expect(sent).toHaveLength(2);
-    expect(await r.wake(token)).toBe('now');
-    expect(sent).toHaveLength(3);
-  });
-
-  it('takes no more phones than it may, and drops none for one more (0702, low)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
-    dirs.push(dir);
-    const r = new PushRelay({ file: join(dir, 'push-relay.json'), send: async () => 'sent', most: 2 });
-    const [a, b] = [(await r.register('a1'.repeat(32), false, false))!, (await r.register('b2'.repeat(32), false, false))!];
-    expect(await r.register('c3'.repeat(32), false, false)).toBe('full');
-    expect(await r.wake(a)).toBe('now');
-    expect(await r.wake(b)).toBe('now');
-    // One registered already is given its token still.
-    expect(await r.register('a1'.repeat(32), false, false)).toBe(a);
-  });
-
-  it('forgets a phone Apple says is gone, and one forgotten by its token', async () => {
-    const { r, o } = relay();
-    const token = (await r.register(DEVICE, false, false))!;
-    o.answer = 'gone';
-    expect(await r.wake(token)).toBe('now');
-    expect(await r.wake(token)).toBe('unknown');
-    o.answer = 'sent';
-    const again = (await r.register(DEVICE, false, false))!;
-    expect(await r.forget('nonsense')).toBe(false);
-    expect(await r.forget(again)).toBe(true);
-    expect(await r.wake(again)).toBe('unknown');
-  });
-
-  it('keeps only a phone Apple takes as the app’s, so made-up tokens never fill it, and lets go of one long unused (0969, S-3)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
-    dirs.push(dir);
-    const clock = { now: 1_000_000 };
-    const o: { answer: Pushed } = { answer: 'gone' };
-    const r = new PushRelay({ file: join(dir, 'push-relay.json'), send: async () => o.answer, most: 2, now: () => clock.now });
-    // A token Apple says is none of the app's (any made-up one) is not kept; Apple not reached, asked again later.
-    expect(await r.register('a1'.repeat(32), false, false)).toBeNull();
+    // Pushed to once as it registered, then woken.
+    expect(await (await post('wake', { token })).json()).toEqual({ woken: 'now' });
+    expect(sent).toEqual([[DEVICE, true], [DEVICE, true]]);
+    expect((await post('wake', { token: 'x'.repeat(32) })).status).toBe(404);
+    expect((await post('register', { device: 'not hex' })).status).toBe(400);
     o.answer = 'failed';
-    expect(await r.register('a1'.repeat(32), false, false)).toBe('later');
-    o.answer = 'sent';
-    const a = (await r.register('a1'.repeat(32), false, false))!;
-    const b = (await r.register('b2'.repeat(32), false, false))!;
-    expect(await r.register('c3'.repeat(32), false, false)).toBe('full');
-    // Months on, A registered again as its app started; a day after, B woken: neither let go of.
-    clock.now += REGISTRATION_UNUSED_MS - 60_000;
-    expect(await r.register('a1'.repeat(32), false, false)).toBe(a);
-    clock.now += 24 * 60 * 60_000;
-    expect(await r.wake(b)).toBe('now');
-    expect(await r.register('c3'.repeat(32), false, false)).toBe('full');
-    // Past A's time unused since, it makes room for a new phone; B, used a day later, is kept.
-    clock.now += REGISTRATION_UNUSED_MS - 24 * 60 * 60_000 + 30_000;
-    const c = (await r.register('c3'.repeat(32), false, false))!;
-    expect(c).toMatch(/^[A-Za-z0-9_-]{32}$/);
-    expect(await r.wake(a)).toBe('unknown');
-    expect(await r.wake(b)).toBe('now');
+    const later = await post('register', { device: 'cd'.repeat(32) });
+    expect(later.status).toBe(503);
+    expect(await later.json()).toEqual({ error: 'Apple’s push service could not be reached: try again later', code: 'unavailable' });
+    expect((await post('forget', { token })).status).toBe(200);
+    expect((await post('forget', { token })).status).toBe(404);
+    // Not JSON: refused.
+    expect((await fetch(`${(await post('x', {})).url.replace(/\/push\/x$/, '')}/push/wake`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{' })).status).toBe(400);
+    await parts.close();
+    expect(closed()).toBe(1);
+  });
+
+  it('does not start without the app’s push key, saying which options it needs', async () => {
+    const { post, made, log } = await site({});
+    expect(made).toEqual([]);
+    expect(log).toContain('components: server-push is on, but does not start until its options keyFile, keyId, team are set (kuraa server components server-push keyFile=… keyId=… team=…)');
+    expect((await post('register', { device: DEVICE })).status).not.toBe(200);
   });
 });

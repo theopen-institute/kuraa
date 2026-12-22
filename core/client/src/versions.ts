@@ -17,38 +17,32 @@ export type Viewing = { commit: CommitInfo | null; outside?: string; text: strin
  * document, the app's note and saying what went wrong.
  */
 export interface VersionsContext {
-  /** A pane's own: the version shown in it, and how many times one was asked for (the last asked wins). */
-  paneOf: (group: string) => { viewing: Viewing | null; viewAsked: number };
-  /** What paneOf gives for a pane there is not (closed meanwhile): shared, so nothing is shown in it. */
-  noPane: { viewing: Viewing | null; viewAsked: number };
-  /** A pane's file, if it shows one. */
-  pathOf: (group: string) => string | null;
   /** The open document's type, the document as its surface gives it (0423 §3), and the version shown in its place. */
   type: () => DocumentType | undefined;
   document: () => OpenDocument | null;
-  /** Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts); null if it is not. */
-  savePaused: () => string | null;
   viewing: () => Viewing | null;
   /** What components keep through a restore (0182). */
   restoreKeeps: () => string[];
 }
 
 export function useVersions(ctx: VersionsContext) {
-  const { api, layout, path, notice, fail } = useShellState();
+  const { api, layout, path, notice, fail, panes, rooms } = useShellState();
+  // A pane's own (the version shown in it, how many times one was asked for: the last asked wins), and its file;
+  // `noPane`, what paneOf gives for a pane there is not (closed meanwhile), shared, so nothing is shown in it.
 
   /** Show a past version of a pane's file (null: back to the live one; the active pane's, unless said). The last asked wins, and only for the file still shown there. */
   async function view(commit: CommitInfo | null, group = layout.value.active) {
-    const pane = ctx.paneOf(group);
-    if (pane === ctx.noPane) return;
+    const pane = panes.paneOf(group);
+    if (pane === panes.noPane) return;
     const n = ++pane.viewAsked;
-    const p = ctx.pathOf(group);
+    const p = panes.pathOf(group);
     if (!commit || !p) {
       pane.viewing = null;
       return;
     }
     try {
       const text = await api.value.textAt(commit.hash, commit.path || p);
-      if (n === pane.viewAsked && p === ctx.pathOf(group)) pane.viewing = { commit, text };
+      if (n === pane.viewAsked && p === panes.pathOf(group)) pane.viewing = { commit, text };
     } catch (e) {
       if (n === pane.viewAsked) fail(e);
     }
@@ -68,13 +62,13 @@ export function useVersions(ctx: VersionsContext) {
 
   /** Show the copy of an outside edit the host kept beside a pane's file (decision 0037), to read or compare with now. */
   async function viewOutside(savedAs: string, compare: boolean, group = layout.value.active) {
-    const pane = ctx.paneOf(group);
-    if (pane === ctx.noPane) return;
+    const pane = panes.paneOf(group);
+    if (pane === panes.noPane) return;
     const n = ++pane.viewAsked;
-    const p = ctx.pathOf(group);
+    const p = panes.pathOf(group);
     try {
       const text = await api.value.fileText(savedAs);
-      if (n === pane.viewAsked && p === ctx.pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
+      if (n === pane.viewAsked && p === panes.pathOf(group)) pane.viewing = { commit: null, outside: savedAs, text, compare };
     } catch (e) {
       if (n === pane.viewAsked) fail(e);
     }
@@ -97,7 +91,8 @@ export function useVersions(ctx: VersionsContext) {
     const v = ctx.viewing();
     if (!v) return;
     const date = v.commit ? S.versions.date(v.commit.date) : null;
-    const paused = ctx.savePaused();
+    // Why saving the open document is paused (git busy outside the app), as its room says (rooms.ts).
+    const paused = rooms.value?.savePaused(layout.value.active) ?? null;
     if (paused) {
       notice.value = { kind: 'warn', text: S.versions.restorePaused(paused), document: true };
       return;

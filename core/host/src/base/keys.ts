@@ -8,7 +8,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { makeFolderIn, writeAtomic } from './files.js';
+import { inTurn, makeFolderIn, writeAtomic } from './files.js';
 import { isSignature } from '../peers/shapes.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 
@@ -42,22 +42,14 @@ export const keyJson = (k: SecretPair, extra: Record<string, unknown> = {}) =>
 export const damagedKey = (file: string): Error =>
   new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
 
-/** Each file's writes from this process, in the order made: the last of them, settled. */
-const privateWrites = new Map<string, Promise<void>>();
-
 /**
  * Write `content` to `file` whole, readable only by its owner (writeAtomic, 0338: to a file beside it, flushed, then
  * put in its place), so whoever reads it meanwhile (this process too) finds it as it was, or as it is now, never half
- * written. Writes to one file from this process go in the order made.
+ * written. Writes to one file from this process go in the order made, in the file's one turn (inTurn, 1000 S6): after a
+ * change of it under way (JsonStore), never between its reading and its writing.
  */
 export function writePrivate(file: string, content: string): Promise<void> {
-  const write = (privateWrites.get(file) ?? Promise.resolve()).then(() => writeAtomic(file, content, { mode: 0o600 }));
-  const settled = write.catch(() => undefined);
-  privateWrites.set(file, settled);
-  void settled.then(() => {
-    if (privateWrites.get(file) === settled) privateWrites.delete(file);
-  });
-  return write;
+  return inTurn(file, () => writeAtomic(file, content, { mode: 0o600 }));
 }
 
 /**

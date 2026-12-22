@@ -9,30 +9,38 @@ import type { HookBus, HookEvent } from './hook-bus.js';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { featureCacheDir } from './computer-cache.js';
-import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
+import { CORE_STORED, asStored, editablePath, featurePath, isCoreFile, nameMatches, pathMatches } from './feature-paths.js';
 import { keptInWorkspace, present, readPlain, utf8OrNull } from './feature-disk.js';
 import type { KnownFeature } from './feature-shape.js';
 import { componentBase, type ComponentPort } from './component-base.js';
-import type { PartScheduler } from './scheduler.js';
+import type { PartLife } from './part-lifetime.js';
 import type { FeaturePort, HostFeatures } from './features.js';
 
-/** A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not. */
-function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceDataShelf {
-  const tracked = <A extends unknown[]>(add: (...a: A) => () => void) => (...a: A) => {
-    const stop = add(...a);
-    stops.push(stop);
-    return stop;
-  };
+/**
+ * A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not; what it publishes or
+ * sends refused once it has (1000 K5).
+ */
+function trackedShelf(shelf: DeviceDataShelf, life: PartLife): DeviceDataShelf {
+  const tracked = <A extends unknown[]>(add: (...a: A) => () => void) => (...a: A) => life.kept(add(...a));
   return {
     id: shelf.id,
-    publish: (files) => shelf.publish(files),
+    publish: (files) => {
+      life.live();
+      return shelf.publish(files);
+    },
     mine: () => shelf.mine(),
     others: () => shelf.others(),
     read: (oids) => shelf.read(oids),
     members: () => shelf.members(),
     whose: (device, paths) => shelf.whose(device, paths),
-    send: (message, path) => shelf.send(message, path),
-    sendTo: (device, message) => shelf.sendTo(device, message),
+    send: (message, path) => {
+      life.live();
+      return shelf.send(message, path);
+    },
+    sendTo: (device, message) => {
+      life.live();
+      return shelf.sendTo(device, message);
+    },
     onOpened: tracked((fn: (device: string, path: string) => void) => shelf.onOpened(fn)),
     onTaken: tracked((fn: (d: PublishedData) => void) => shelf.onTaken(fn)),
     onGone: tracked((fn: (key: string) => void) => shelf.onGone(fn)),
@@ -42,12 +50,18 @@ function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceData
   };
 }
 
-export function contextFor(features: HostFeatures, port: FeaturePort, base: ComponentPort, f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
+/**
+ * A workspace part's context, in its part's `life` (part-lifetime.ts): once the part has closed (1000 K5), what would
+ * change the workspace or reach beyond it refuses, checked again in its turn where it waits for one, so that a round
+ * under way as the feature goes off commits nothing; what it listens to is its own, stopped as it closes.
+ */
+export function contextFor(features: HostFeatures, port: FeaturePort, base: ComponentPort, f: KnownFeature, busOf: () => HookBus, life: PartLife): WorkspaceContext {
+  const { live, kept } = life;
   /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
   const workspaceFile = (given: string) => {
     const p = featurePath(given);
     if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-    if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
+    if (/^\.git(\/|$)/.test(p) || isCoreFile(p) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
     return p;
   };
   // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
@@ -71,9 +85,9 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
   return {
     // What a person part is given too (0613 2G): services, contributions, downloads, credentials, the network,
     // notices, the budget, clocks and queues.
-    ...componentBase(f, base, { sched, stops }),
+    ...componentBase(f, base, life),
     settings: () => features.settings(f.id),
-    onSettings: (fn) => busOf().on('settings' as HookEvent, {
+    onSettings: (fn) => kept(busOf().on('settings' as HookEvent, {
       after: async (payload: unknown) => {
         try {
           await fn((payload as { settings: FeatureSettings }).settings);
@@ -81,7 +95,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
           port.log(`${f.id}: told of its settings: ${(e as Error).message}`);
         }
       },
-    }),
+    })),
     // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
     read: async (path, o) => {
       // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
@@ -121,11 +135,13 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         return (await port.otherStyles?.ownFiles(f.id)) ?? [];
       },
       keepYours: async (style) => {
+        live();
         may('you.styles', 'keeps an export style as one of yours');
         if (!port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
         return port.otherStyles.keepYours(style);
       },
       removeYours: async (id) => {
+        live();
         may('you.styles', 'takes away an export style of yours');
         if (!port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
         return port.otherStyles.removeYours(id);
@@ -140,12 +156,14 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       }
     },
     write: async (given, text, o) => {
+      live();
       const path = featurePath(given);
       const mine = path === null ? null : own(path);
       if (path === null || !mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${given}`);
       may(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${given}` : `writes ${given}`);
       // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
       const check = async () => {
+        live();
         // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
         // eslint-disable-next-line kuraa/read-not-absent -- refused
         if (mine.doc !== null && text !== null && !(await lstat(port.resolvePath(mine.doc)).then((s) => s.isFile(), () => false))) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
@@ -172,6 +190,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       });
     },
     setHeader: async (given, fields, o) => {
+      live();
       may('workspace.header', `changes the header of ${given}`);
       const path = featurePath(given);
       if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
@@ -179,6 +198,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       if ((await readPlain(port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
       if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
       await port.serial(async (turn) => {
+        live();
         await port.requireWritable();
         if (!(await port.setHeader(turn, path, fields))) return;
         const by = creditFor(o?.by);
@@ -186,6 +206,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       });
     },
     move: async (fromGiven, toGiven) => {
+      live();
       // Its declared files only: companions move with their documents, never on their own.
       const kept = (given: string) => {
         const p = featurePath(given);
@@ -197,6 +218,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       if (port.spaceOf(from) !== port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
       // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
       const check = async () => {
+        live();
         for (const p of [from, to]) if (port.roomOpen(p)) throw new HttpError(409, `${p} is open: close it to move it`);
         for (const p of [from, to]) if (!(await port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
       };
@@ -216,12 +238,14 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
     // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
     // repository's, nor the core's own files.
     rename: async (fromGiven, toGiven, o) => {
+      live();
       may('workspace.move', `renames ${fromGiven}`);
       const [from, to] = [workspaceFile(fromGiven), workspaceFile(toGiven)];
       for (const p of new Set([from, to])) if (!(await port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
       await port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
     },
     remove: async (given, o) => {
+      live();
       may('workspace.delete', `deletes ${given}`);
       const path = workspaceFile(given);
       if (!(await port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
@@ -229,6 +253,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
     },
     // Several documents' headers set as setHeader sets one, in one commit (0465).
     setHeaders: async (changes, o) => {
+      live();
       may('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
       const checked: { path: string; fields: { [field: string]: Json } }[] = [];
       for (const c of changes) {
@@ -241,6 +266,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       }
       if (!checked.length) return;
       await port.serial(async (turn) => {
+        live();
         await port.requireWritable();
         const changed: string[] = [];
         for (const c of checked) if (await port.setHeader(turn, c.path, c.fields)) changed.push(c.path);
@@ -258,18 +284,26 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
       return port.keptYours?.(f.id, name) ?? null;
     }) as WorkspaceContext['kept'],
-    deviceData: f.deviceData ? trackedShelf(port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
+    deviceData: f.deviceData ? trackedShelf(port.deviceShelf(f.id, f.deviceData.maxBytes), life) : null,
     convert: (name, bytes, o) => {
+      live();
       may('workspace.create', `converts ${name} to add it`);
       return port.convert(name, bytes, o);
     },
-    // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
+    // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116). Never the core's
+    // own (1000 K4), as every other way of writing refuses them: a part that may only add would set what runs, or what is on.
     create: (files, o) => {
+      live();
       may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
+      for (const x of files) {
+        const p = featurePath(x.path);
+        if (p !== null && isCoreFile(p)) throw new HttpError(403, `${f.label} may not add ${p}`);
+      }
       return port.create(files, { message: o.message, by: o.by ?? null });
     },
     // A folder's files made these (0471, step 4): never the repository's, nor a folder holding the core's own files.
     replaceFolder: async (given, files, o) => {
+      live();
       may('workspace.delete', `replaces the files of ${given}`);
       const folder = featurePath(given);
       if (folder === null) throw new HttpError(400, `${given} is not a folder of the workspace`);
@@ -292,7 +326,7 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
       return out;
     },
     documentOf: (path) => documentOf(path, f.companions ?? []),
-    on: (event, fn) => busOf().on(event as HookEvent, {
+    on: (event, fn) => kept(busOf().on(event as HookEvent, {
       after: async (payload: unknown) => {
         try {
           await fn(payload as never);
@@ -300,11 +334,15 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
           port.log(`${f.id}: after ${event}: ${(e as Error).message}`);
         }
       },
-    }),
-    tell: (message, path) => port.tell(f.id, message, path ?? null),
+    })),
+    tell: (message, path) => {
+      live();
+      port.tell(f.id, message, path ?? null);
+    },
     cacheDir: () => featureCacheDir(f.id),
     folderText: (folder, names) => features.folderText(folder, names),
     edit: async (given, change, o) => {
+      live();
       may('workspace.edit', `changes ${given}`);
       const path = editablePath(given, f.label);
       return port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });

@@ -16,6 +16,7 @@
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { randomBytes } from 'node:crypto';
+import type { FeatureSettings } from '@kuraa-writer/feature-kit';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, statfs } from 'node:fs/promises';
@@ -23,9 +24,9 @@ import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
-import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
+import { nodeFeatures, nodeManifests, serverFeatures as ownServerFeatures, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { isLoopback, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { carryServer, isLoopback, optionFlags, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -39,14 +40,12 @@ export type { PeopleShown } from './people.js';
 export type { ServerReleases } from './paired.js';
 export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
 export { Web } from './web.js';
-export { ReportInbox, REPORTS_KEPT_DAYS, type ReportKept } from './reports.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
-import { ReportInbox } from './reports.js';
-import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
-import { Accounts } from './accounts.js';
+import { Accounts, accountKeysSealed } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
-import { SETTING_KEYS, ServerSettingsFile, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { SETTING_KEYS, ServerSettingsFile, componentsKept, mayHaveDevice, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { ServerParts, serverFeatures, type ServerComponents, type ServerFeature } from './serverParts.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
@@ -56,6 +55,10 @@ export type { Mail, Mailer } from './mail.js';
 export { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, startingSettings, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
 export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
+export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
+export { ServerParts, serverPartFolder, type ServerComponents, type ServerFeature } from './serverParts.js';
+export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
+export { optionProblem, optionsFor, optionTyped, type OptionValue } from '@kuraa-writer/host';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -72,17 +75,24 @@ export const PEER_PORT = 5872;
 
 /**
  * Code run on a server (0221 step 9, 0368): the engines turned on (`r`), where code runs (`podman`; the only one loaded
- * if none), whom for (`members` by default once on), the longest a run may take, in minutes, and folders of more
- * components (engines among them). Its server devices run their own person's code with the same (0073, step 4b).
+ * if none), whom for (`members` by default once on), the longest a run may take, in minutes, folders of more
+ * components (engines among them), and their options (1000 M1: `--option <component>.<option>=<value>`, as
+ * `env-podman.podman=/opt/podman/bin/podman`). Its server devices run their own person's code with the same (0073, step 4b).
  */
 export interface RunCode {
   engines: string[];
   environment?: string;
   for?: 'own' | 'members';
   maxRunMinutes?: number;
+  /** The Podman program: the same as `options` naming `env-podman.podman=…`. */
   podman?: string;
   components?: string[];
+  /** The options of the components that run code (1000 M1), each `<component>.<option>=<value>`, checked as its hub starts. */
+  options?: string[];
 }
+
+/** A server's code components' options (1000 M1), from what runs code there: `podman` one of them. */
+export const runCodeOptions = (r: RunCode | undefined): string[] => (r ? optionFlags({ option: r.options, podman: r.podman }) : []);
 
 export interface ServerOptions {
   /** Its folder (default ~/.kuraa/server-data). */
@@ -123,6 +133,7 @@ export interface ServerOptions {
   version?: string | null;
   /** Its releases (0951), where it runs an installed one: a newer one said to its owner and admins, taken by its owner. */
   releases?: ServerReleases;
+  /** Whether it updates itself to each release (--auto-update): in server.json, and said to its members in hellos (0293). */
   updates?: 'off' | 'on';
   /** Its web side (0170): people in its workspaces sign in from a browser. None: headless (0099). */
   web?: WebSideOptions;
@@ -134,6 +145,16 @@ export interface ServerOptions {
   runCode?: RunCode;
   /** Renders made for the members' devices that run no code (0368, step 4): none unless `members`, as a server has no person. */
   renderFor?: 'members';
+  /**
+   * Components given beside Kuraa's own (1001): host halves and their manifests. Those whose manifest says
+   * `"scope": "server"` have their part for the server made here, where its settings turn them on; no other is used.
+   */
+  components?: ServerComponents;
+  /**
+   * Its components' options given on its command line, by id (1001 §4: the wake relay's --push-key, --push-key-id,
+   * --push-team, --push-topic, server-push's): they win over those kept with its settings.
+   */
+  componentOptions?: { [id: string]: FeatureSettings };
 }
 
 /** The port the web side listens on behind a proxy, unless told: beside the server's own API (4322). */
@@ -174,16 +195,12 @@ export interface WebSideOptions {
   switchedOff?: { backups?: boolean; credentials?: boolean };
   /** The memory each server device's process may take for its JavaScript, in MiB (`--device-memory`; 0795: default defaultDeviceMemory). */
   deviceMemory?: number;
-  /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
-  push?: PushOptions;
   /**
    * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with a
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
   accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
-  /** Tests: how pushes are sent, in place of Apple's service. */
-  pushSender?: PushSender;
   /** Tests: how soon a server device stops unused, and its hosts' timings. */
   serverDeviceIdleMs?: number;
   serverDeviceTimings?: Record<string, number>;
@@ -234,6 +251,17 @@ export function hasIpv6(): Promise<boolean> {
 /** A server's signing key: made the first time, in its folder, and kept (0099: one for all its workspaces). */
 export function serverKey(data = defaultServerData()): Promise<SecretPair> {
   return keptKey(join(resolve(data), 'signing.json'));
+}
+
+/**
+ * A server's own components (1001): those whose manifest says `"scope": "server"`, Kuraa's own and those given, each with
+ * its manifest; why each other one is not used said in the log.
+ */
+export function serverComponentsOf(given?: ServerComponents, log?: (m: string) => void): ServerFeature[] {
+  return serverFeatures({
+    features: [...ownServerFeatures, ...(given?.features ?? [])],
+    manifests: [...standardManifests, ...nodeManifests, ...(given?.manifests ?? [])],
+  }, log);
 }
 
 /** Start a server: a hub of its workspaces as no person, with its own key (0099). */
@@ -301,6 +329,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       void meeting?.refresh().catch(() => undefined);
     },
   });
+  // Updating itself to each release (--auto-update, 0284): said in its hellos from the first, so a device about to
+  // update to a release that changes the protocol does not hold it back for this server, which follows (0293).
+  const updatesItself = o.updates === 'on';
+  if (updatesItself) await setUpdatesItself(true);
+  // Its own components (1001): those whose manifest says "scope": "server", Kuraa's own and those given, their parts made
+  // below where its settings turn them on; given to no workspace's host, as they have no part there (Kuraa's own are a
+  // group apart, serverFeatures, and a host loads none).
+  const forServer = serverComponentsOf(o.components, o.log);
   let hub: RunningHub;
   try {
     hub = await startHub({
@@ -327,6 +363,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // No backup either: backups are a person's, kept in their settings with their credentials (0059, 0115, 0422); a
     // server has no person, so the hub keeps none here (manageOnline). (A server device is a person's, and keeps theirs: 0382,
     // serverDevices.ts.)
+    // What runs code given its components' options (1000 M1), where its operator turned it on.
+    componentOptions: runCodeOptions(o.runCode),
     hosts: {
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,
@@ -343,7 +381,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           ...(o.runCode.environment ? { environment: o.runCode.environment } : {}),
           runFor: o.runCode.for ?? 'members',
           ...(o.runCode.maxRunMinutes !== undefined ? { maxRunMs: o.runCode.maxRunMinutes * 60_000 } : {}),
-          ...(o.runCode.podman ? { options: { podman: { podman: o.runCode.podman } } } : {}),
           ...(o.runCode.components ? { components: o.runCode.components } : {}),
         } : {}),
       },
@@ -352,6 +389,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     log: o.log,
     });
   } catch (e) {
+    if (updatesItself) await setUpdatesItself(false);
     await unlock();
     throw e;
   }
@@ -359,6 +397,9 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
   // The switches its server devices had before 0950, carried into what it sets for the people using it, once.
+  // Its own folder carried to how this version keeps it (0754, 1001: what its own components keep, into their folders),
+  // before its settings and its components' parts read it.
+  await carryServer({ data, server: true, log: (m) => o.log?.(`carries: ${m}`) });
   await carryDeviceSwitches(data, o.web?.switchedOff, o.log).catch((e: Error) => o.log?.(`settings: its server devices' switches not carried (tried again at the next start): ${e.message}`));
   // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
   const settings = new ServerSettingsFile({
@@ -372,15 +413,17 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
-  // Its reports inbox (0936), off until turned on (`server reports on`, or its settings in the app); where it takes them,
-  // its web side's origin, once that runs: said to its owner and admins, and to its accounts' people where its owner says.
-  const reportInbox = new ReportInbox(join(data, 'reports'), o.log);
-  const reportsAt = async (): Promise<string | null> => (webAt && (await reportInbox.key()) ? webAt : null);
+  // Where it takes reports (0936), from its component (1001 §5: server-reports, its option `takes`, off until turned on by
+  // `server reports on` or its settings in the app): its web side's origin, while it runs and takes them; said to its
+  // owner and admins, and to its accounts' people where its owner says.
+  const reportsAt = async (): Promise<string | null> => (webAt && parts.options('server-reports')?.takes === true ? webAt : null);
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
   // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
   let forPeople: ForPeople | null = null;
+  // Its own components (1001): their parts made below, once its people's requests are listened for.
+  const parts = new ServerParts({ data, address: webAt ?? null, on: componentsKept(data).on, kept: () => componentsKept(data).options, ...(o.componentOptions ? { given: o.componentOptions } : {}), ...(o.log ? { log: o.log } : {}) });
   const paired = new Paired({
     keepSettings: async (person, workspace) => {
       await settingsKept.keep(person, workspace);
@@ -392,6 +435,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     given: () => given,
     forPeople: () => forPeople,
     reportsAt,
+    // Its own components' requests (1001 §3), while their parts run.
+    parts: () => parts,
     // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
     heldOf: async (ids) => {
       const want = new Set(ids);
@@ -426,8 +471,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     keyRevoked: (key) => hub.hub.nodes.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
-      // Who may (0950): its owner and admins, anyone in a workspace it holds, or anyone using Kuraa, as its owner lets them.
-      may: async (person, role) => (o.web?.devicesFor === 'none' ? false : role || o.web?.devicesFor === 'anyone' ? true : o.web?.devicesFor === 'admins' ? false : (await hub.hub.nodes.workspacesOf(person)).length > 0),
+      // Who may (0950), as its owner lets them: the one rule (mayHaveDevice), as one is made.
+      may: (person, role) => mayHaveDevice(o.web?.devicesFor, 'make', { role: () => !!role, account: async () => false, member: async () => (await hub.hub.nodes.workspacesOf(person)).length > 0 }),
       keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
       make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),
@@ -438,13 +483,14 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   });
   part.use((req, res, url) => paired.api(req, res, url));
   await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); tried again at the next server pair, and server join still works`));
+  // Its own components' parts (1001), made once as it starts, where its settings turn them on (read as it starts: a
+  // change takes effect at the next), before its web side answers for them.
+  await parts.open(forServer);
   // The web side (0170): server devices, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;
   let serverDevices: ServerDevices | null = null;
   let site: Web | null = null;
-  let relay: PushRelay | null = null;
-  let apns: { close(): Promise<void> } | null = null;
   let mail: { close(): void } | null = null;
   if (o.web) {
     const w = o.web;
@@ -465,8 +511,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         // With what its owner sets for the people using it (0699, 0950), laid over their settings there.
         here: async (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person), ...(forPeople ? { sets: await forPeople.forYou() } : {}) }),
-        // Who may use theirs (0950): as its owner says, and anyone with an account here.
-        mayUse: async (person) => w.devicesFor !== 'none' && w.devicesFor !== 'admins' ? true : (!!accounts && (await accounts.holds(person))) || (w.devicesFor === 'admins' && !!paired.people.roleOf(person)),
+        // Who may use theirs (0950): the one rule (mayHaveDevice), as one is used.
+        mayUse: (person) => mayHaveDevice(w.devicesFor, 'use', { role: () => !!paired.people.roleOf(person), account: async () => !!accounts && (await accounts.holds(person)), member: async () => (await hub.hub.nodes.workspacesOf(person)).length > 0 }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
         // Accounts that cannot be read (their key missing: Accounts says why) stop no one else signing in.
         // Accounts on and not to be read: thrown, never taken for none (0832), which read a server device as one nothing
@@ -481,13 +527,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (!w.accounts) await serverDevices.giveBackPasskeys(join(data, 'accounts.json')).catch((e: Error) => o.log?.(`server devices: accounts' passkeys not given back to their server devices: ${e.message}`));
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
-      }
-      // The wake relay (0400), where this server holds the app's push key.
-      if (w.push || w.pushSender) {
-        const sender = w.pushSender ? { send: w.pushSender, close: async () => undefined } : await apnsSender(w.push!, (m) => o.log?.(m));
-        apns = sender;
-        relay = new PushRelay({ file: join(data, 'push-relay.json'), send: sender.send, log: o.log });
-        o.log?.('web: the wake relay is on (/push/)');
       }
       // Accounts (0611), where whoever runs it offers them: mail is how an address is proved, so none without it.
       if (w.accounts) {
@@ -505,7 +544,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // The key their identities' keys are sealed with at rest (0702, M2), kept apart from the data folder: made with
         // the first account; where accounts are kept already and it is missing, they are not opened (Accounts says so).
         const sealKeyFile = accountsKeyFile(data, a.keyFile);
-        const sealKey = await accountsKey(sealKeyFile, !isThereFollowing(join(data, 'accounts.json')) || !(await readFile(join(data, 'accounts.json'), 'utf8')).includes('"sealed:'));
+        const sealKey = await accountsKey(sealKeyFile, !(await accountKeysSealed(join(data, 'accounts.json'))));
         // Its recovery key (0709), outside the data folder: with it, a passcode mailed restores an account; without, it signs in only.
         const recovery = await accountsRecoveryKey(data, a.recoveryKeyFile);
         if (!recovery) o.log?.(`web: accounts have no recovery key here: a passkey added by a passcode mailed signs in only, and every passkey needs a PRF; to let mail restore an account, give --accounts-recovery-key-file (the command “accounts new-recovery-key <file>” makes one), kept outside the data folder and its backups`);
@@ -532,16 +571,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      // Its reports inbox (0936): those kept let go of after their days, looked for each hour.
-      setInterval(() => void reportInbox.sweep().catch(() => undefined), 60 * 60_000).unref();
-      site = new Web({ accounts, given, forPeople, push: relay, reports: reportInbox, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, parts, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub.nodes, serverKey: key, sign: (m) => signHex('device', signing, m), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), meetAt: (await meetingPoint()).meetKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
     } catch (e) {
       await site?.close().catch(() => undefined);
-      relay?.close();
-      await apns?.close().catch(() => undefined);
+      await parts.close();
       mail?.close();
       await certs?.close().catch(() => undefined);
       await serverDevices?.close().catch(() => undefined);
@@ -579,8 +615,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       try {
         // The web side first: no one signed in, every server device stopped (each its edits written and committed), then the server.
         await site?.close().catch(() => undefined);
-        relay?.close();
-        await apns?.close().catch(() => undefined);
+        // Its components' parts (1001), each waited for no longer than the limit: nothing asks them now.
+        await parts.close();
         mail?.close();
         await certs?.close().catch(() => undefined);
         await serverDevices?.close().catch(() => undefined);
@@ -589,6 +625,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         await settingsKept.close().catch(() => undefined);
         await hub.close();
       } finally {
+        if (updatesItself) await setUpdatesItself(false);
         // Only its own: another started since in the same folder keeps its.
         const now = await readAddress(data).catch(() => null);
         if (now?.pid === process.pid && now.url === hub.url) await rm(file, { force: true });

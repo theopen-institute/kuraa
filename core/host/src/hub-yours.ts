@@ -48,6 +48,8 @@ export interface HubYoursPort {
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
   readonly keys: PersonKeys;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
   /** The workspaces being joined or copied here, by their own ids: not offered again. */
@@ -389,7 +391,7 @@ export class HubYours {
       tell({ step: 'copying', slowNetwork: false, ...(backups[0] ? { from: shownBackup(backups[0].url) } : {}) });
       const copied = await copyFromBackup({
         signal: this.p.signal, dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.p.log(`[${id}] ${m}`),
-        login: (url) => backupSignIn(this.p.personFile, store, url), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
+        login: (url) => backupSignIn(this.p.personFile, store, url), tokensAt: () => this.p.tokensAt?.() ?? null, ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
         apart: this.p.apart(),
       });
       return { backup: shownBackup(copied.from) };

@@ -13,7 +13,7 @@ import { build } from 'esbuild';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
-import { libgit } from '@kuraa-writer/git-native';
+import { libgit, libgitPath } from '@kuraa-writer/git-native';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
@@ -219,6 +219,40 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     const underBare = probe(BARE, 'pack-entries-probe.bundle');
     expect(underNode.files).toEqual([expect.objectContaining({ oid: git('rev-parse', 'HEAD:photo.bin'), bytes: photo.length, sha256: createHash('sha256').update(photo).digest('hex') })]);
     expect(underNode.wrong).toBe('refused');
+    expect(underBare).toEqual(underNode);
+  });
+
+  it('answers for each ref a push by libgit2 is given, a space’s as a branch’s, as Node does (1000 A9)', () => {
+    const probe = (cmd: string, file: string) => {
+      // A repository with a branch and another sharing no commit with it, and an empty copy to push to: one for each run.
+      const dir = temp('kuraa-push-probe-');
+      const work = join(dir, 'work');
+      const at = { GIT_AUTHOR_DATE: '@1700000000 +0000', GIT_COMMITTER_DATE: '@1700000000 +0000' };
+      const g = (...args: string[]) => execFileSync('git', ['-C', work, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', ...args], { encoding: 'utf8', env: { ...process.env, ...at } });
+      mkdirSync(work);
+      g('init', '-q', '-b', 'main');
+      writeFileSync(join(work, 'notes.md'), '# Notes\n');
+      g('add', '-A');
+      g('commit', '-q', '-m', 'Notes');
+      g('checkout', '-q', '--orphan', 'orphan');
+      writeFileSync(join(work, 'notes.md'), '# Other notes\n');
+      g('add', '-A');
+      g('commit', '-q', '-m', 'Other');
+      execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(dir, 'copy.git')]);
+      // Under Node, libgit2's module named (the bundle is not beside it); under Bare, its own addon, as the app's.
+      const native = cmd === BARE ? {} : { KURAA_GIT_NATIVE: libgitPath()! };
+      const out = execFileSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${dir}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: dir, ...native } });
+      return { saw: JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>, there: git(join(dir, 'copy.git'), 'for-each-ref', '--format=%(refname)') };
+    };
+    const underNode = probe(process.execPath, 'git-push-probe.cjs');
+    const underBare = probe(BARE, 'git-push-probe.bundle');
+    expect(underNode.saw).toEqual({
+      // Both taken, the space's too (it was said not pushed under Bare, and a backup with spaces failed at every sync).
+      both: { ok: true, refs: ['ok refs/heads/main pushed', 'ok refs/spaces/s1/heads/main pushed'] },
+      // A space's moved where the copy's does not follow: refused before anything is sent.
+      back: { ok: false, refs: ['! refs/spaces/s1/heads/main [rejected] (non-fast-forward)'] },
+    });
+    expect(underNode.there).toBe('refs/heads/main\nrefs/spaces/s1/heads/main');
     expect(underBare).toEqual(underNode);
   });
 

@@ -3,7 +3,8 @@
 // `settings.json`, each setting with the time it was set, so that two computers that changed the same setting
 // apart are merged to the later change, the same on every device (0025), from the files alone.
 import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
-import { FEATURE_ID } from '@kuraa-writer/host-kit';
+import { FEATURE_ID, pointOwner } from '@kuraa-writer/host-kit';
+import { onForYou, type PersonChoices, type SwitchedFeature } from '@kuraa-writer/feature-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
@@ -415,11 +416,12 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
 /**
  * A credential's name in the store: a backup's token by its site (`online/github.com`, `online/git.example.org_8443`)
  * or a feature's by its name (`features.cover/unsplash`, `features.references-zotero/key`,
- * `features.device-remarkable/pairing`). Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
+ * `features.device-remarkable/pairing`; a component's from elsewhere by its feature's whole id, its publisher's with it:
+ * `features.acme.words/key`). Kept as `credential:<name>`, its value sealed (sealing.ts), or null where it was taken out (kept so, as a
  * feature's settings taken away are, so that the later of sealing and taking out wins, whichever computer did it).
  * Never given to a page: read apart from your settings (`readSealed`).
  */
-export const CREDENTIAL_NAME = /^(online|features\.[a-z0-9][a-z0-9-]*)\/[a-z0-9][a-z0-9._-]{0,63}$/;
+export const CREDENTIAL_NAME = /^(online|features\.[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)?)\/[a-z0-9][a-z0-9._-]{0,63}$/;
 const CREDENTIAL_PREFIX = 'credential:';
 /**
  * Whether you let a credential be on all your computers, where you said (`travel:<name>`): where you did not, its
@@ -869,8 +871,17 @@ const STATEMENT_PREFIX = 'statement:';
 const BACKUP_PREFIX = 'backup:';
 /** A backup's name, as its address makes it (`online-ada-notes`): its remote's, where one is made for it. */
 export const BACKUP_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
-/** A kind of backup: its feature's id, a dot, and the kind's own id there (`sync-git.git`). */
-export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
+/** A kind of backup: its feature's id (its publisher's with it: `acme.words`), a dot, and the kind's own id there (`sync-git.git`). */
+export const BACKUP_KIND = /^[a-z0-9][a-z0-9-]*(?:\.[a-z0-9][a-z0-9-]*)?\.[a-z0-9][a-z0-9-]*$/;
+/**
+ * Whether a kind of backup is copied from: where its feature (`acme.words` of `acme.words.git`) is on for you, as the page
+ * reads your choices (feature-kit's `onForYou`, 1000 R7), by the feature as it is here (`features`); one not here is on
+ * unless you turned it off.
+ */
+export const backupKindOn = (choices: PersonChoices, features: readonly SwitchedFeature[] = []) => (kind: string): boolean => {
+  const id = pointOwner(kind);
+  return onForYou(features.find((f) => f.id === id) ?? { id, onByDefault: true }, choices);
+};
 const MOST_ADDRESS = 2048;
 
 /**

@@ -3,7 +3,7 @@
 // it. Host implements HostPorts (host.ts): what each member does is said there, where it is built.
 import type { WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { DocumentType, ShownType, TypeRegistry } from '@kuraa-writer/kernel';
-import type { Budget, Notice } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, PersonChoices } from '@kuraa-writer/feature-kit';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import type { FileHandle } from 'node:fs/promises';
@@ -22,6 +22,7 @@ import type { Runner } from './runner.js';
 import type { DeletedFiles } from './deleted-files.js';
 import type { WorkspaceFiles } from './workspace-files.js';
 import type { WorkspaceIndex } from './workspace-index.js';
+import type { DocumentIds } from './document-ids.js';
 import type { PersonKeys } from './peers/person.js';
 import type { ChangeFeed } from './changes.js';
 import type { DeviceBudget } from './budget.js';
@@ -106,6 +107,11 @@ export interface PortOptions {
    */
   peers?: PeerOptions | boolean;
   /**
+   * Whose carries its peer layer's state takes as syncing starts (0754, 1000 R8): a workspace's (the default), or your
+   * settings' store's (youStore.ts).
+   */
+  carries?: 'workspace' | 'settings';
+  /**
    * Let people using the app make invitations and subscription links for this
    * workspace (a hub always does, for its workspaces: every member has the same
    * say, 0038). Making one starts syncing with devices if it is not on, with
@@ -158,6 +164,13 @@ export interface PortOptions {
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
   yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
+  /**
+   * Where this host serves one person (a computer's or a phone's own, a server device: 1000 R7): what they switched for
+   * themselves (0657, 0699), with this workspace's exceptions, as feature-kit's `onForYou` reads them; the defaults alone
+   * where their settings are not open yet. Absent: a host serving no one person (a server's own), where every person's
+   * feature it has runs. Read again as they change (`personChoicesChanged`).
+   */
+  personChoices?: () => Promise<PersonChoices>;
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   /**
@@ -294,6 +307,8 @@ export interface HostFiles {
   readonly deleted: DeletedFiles;
   readonly workspaceFiles: WorkspaceFiles;
   readonly workspaceIndex: WorkspaceIndex;
+  /** Documents' ids given and kept unique (document-ids.ts, 1000 M6). */
+  readonly documentIds: DocumentIds;
 }
 
 /** What the host serves its parts beside the files: runs, renders, the device's budget and memory, notices. */

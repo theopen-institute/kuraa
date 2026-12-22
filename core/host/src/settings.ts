@@ -6,20 +6,23 @@
 // is reported as such.
 //
 // What is never a setting, because it decides what code runs with the owner's
-// rights: --component, --allow-unsandboxed and --podman. Those stay flags.
+// rights: --component, --allow-unsandboxed and a program a component runs (Podman's:
+// an option with "program": true, --option env-podman.podman=…). Those stay flags.
 import type { ComponentInfo } from './component-packages.js';
 import type { CatalogueStanding } from '@kuraa-writer/core-routes';
 import { readFileSync } from 'node:fs';
-import { mkdir, readdir, rename } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa-writer/run-kit';
 import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCategory, type SaveChoice } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './base/errors.js';
+import { JsonStore } from './json-store.js';
 import { writeAtomic, isThereFollowing } from './base/files.js';
 import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
+import { OPTION_LIST_MOST, OPTION_NAME, type OptionValue } from './manifest-schema.js';
 import { isHexKey } from './peers/shapes.js';
 
 export { DATA_MARKER };
@@ -29,12 +32,10 @@ export interface Settings {
   bootstrap: string[];
   /** Relays to connect to other computers through when they cannot be reached directly, by key (--relay; peers/relay.ts). */
   relays: string[];
-  /** Run code in documents: the R engine (--engine r; --engine none turns it off). */
+  /** Run code in documents, with every engine on for this device (--engine names those it runs; --engine none turns it off). */
   runCode: boolean;
   /** Where code runs, by environment id (--env); null for the only one loaded. */
   environment: string | null;
-  /** Base images a workspace may name for R, besides the default (--r-image). */
-  rImages: string[];
   /** The most memory a code session may use, as '4g' (--memory); null for the default. */
   memory: string | null;
   /** How many CPUs a code session may use (--cpus); null for the default. */
@@ -90,11 +91,24 @@ export interface Settings {
    */
   deviceFeatures: Record<string, boolean>;
   /**
+   * A person's features set otherwise on this device (0657), over the workspace's and your default, by id: this device's
+   * alone, never sent with your settings. Kept by the hub (1000 R7), so that what runs for you here keeps to it, as the
+   * device's features are (PUT /hub/api/person-here); absent, none.
+   */
+  personHere?: Record<string, boolean>;
+  /**
    * What this device chose for its slots (0417 §7: Settings › Host), by slot: the navigation region's surface (its
    * id), the feature drawing the page's menus. One not named is Kuraa's own. Kept as `deviceFeatures` is (PUT
    * /hub/api/device-slots).
    */
   deviceSlots: Record<string, string>;
+  /**
+   * The device's components' options as its owner set them (1000 M1: an engine's images), by component id, each as its
+   * manifest's `options` says (component-options.ts): checked as they are set, and again as they are given. Those given
+   * where Kuraa starts (`--option`) win over them; a program's path is never kept here (keptOptions). Kept as
+   * `deviceFeatures` is (PUT /hub/api/component-options); absent, none.
+   */
+  componentOptions?: Record<string, Record<string, OptionValue>>;
   /**
    * Past versions of large files (0756), the device's mode (0073, step 6): kept on this device (full history: a whole
    * copy of what it reads, a carrier of what it does not), or fetched when opened (current content: let go of where a
@@ -146,7 +160,7 @@ export interface SettingsView {
 export const DEFAULT_SETTINGS: Settings = {
   bootstrap: [],
   relays: [],
-  runCode: true, environment: null, rImages: [], memory: null, cpus: null, disk: null,
+  runCode: true, environment: null, memory: null, cpus: null, disk: null,
   allowWrite: false, allowNetwork: false, allowInstalls: true, renderWhereCodeRuns: false, runFor: 'nobody', renderFor: 'own', dataDir: null,
   saveSeconds: null, versionSeconds: null, workspaces: null, gitProgram: true, deviceName: null,
   saveBattery: 'system', saveData: 'system', deviceFeatures: {}, deviceSlots: {},
@@ -167,6 +181,10 @@ export const isHostPort = (s: string) => /^[^\s:/]+:\d{1,5}$/.test(s) && Number(
 // that is there but wrong is refused in plain words; and leniently (a file on disk), where it is the default, and a
 // list's wrong items are passed over. Either way, what is not of the right kind at all (a word for a flag, a number
 // for a folder) is as if not said, and empty text or an empty field is none.
+
+/** A value an option may have (1000 M1): words, a number, true or false, or a list of words. */
+const isOptionValue = (x: unknown): x is OptionValue =>
+  typeof x === 'string' || typeof x === 'boolean' || (typeof x === 'number' && Number.isFinite(x)) || (Array.isArray(x) && x.length <= OPTION_LIST_MOST && x.every((w) => typeof w === 'string'));
 
 /** Text, trimmed: none if empty, or not text. */
 const text = z.preprocess((v) => (typeof v === 'string' && v.trim() ? v.trim() : null), z.string().nullable());
@@ -202,7 +220,6 @@ function settingsSchema(strict: boolean) {
     relays: list(valid((k) => isHexKey(k), (k) => `“${k}” is not a relay's key: it is 64 letters and digits, as kuraa relay prints it.`), (k) => k.toLowerCase()),
     runCode: flag(DEFAULT_SETTINGS.runCode),
     environment: text,
-    rImages: strings.transform((xs) => xs ?? DEFAULT_SETTINGS.rImages),
     memory: field(text.pipe(size('memory', '4g or 512m').nullable()), null),
     cpus: field(number.pipe(z.number().min(0.1, 'The number of CPUs should be at least 0.1.').nullable()), null),
     disk: field(text.pipe(size('disk', '2g or 500m').nullable()), null),
@@ -227,14 +244,30 @@ function settingsSchema(strict: boolean) {
       (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) : {}),
       z.record(z.string(), z.boolean()),
     ),
+    personHere: z.preprocess(
+      (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) : undefined),
+      z.record(z.string(), z.boolean()).optional(),
+    ),
     // Each a device's slot and what is chosen for it; anything else passed over.
     deviceSlots: z.preprocess((v) => slotChoicesOf(v, isDeviceSlot), z.record(z.string(), z.string())),
+    // Each a component's id and its options, each a value an option may have; anything else passed over (checked by its
+    // manifest where it is given: component-options.ts).
+    componentOptions: z.preprocess(
+      (v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).flatMap(([id, set]) => {
+        if (!FEATURE_ID.test(id) || !set || typeof set !== 'object' || Array.isArray(set)) return [];
+        const kept = Object.entries(set as Record<string, unknown>).filter(([name, x]) => OPTION_NAME.test(name) && isOptionValue(x));
+        return kept.length ? [[id, Object.fromEntries(kept)]] : [];
+      })) : undefined),
+      z.record(z.string(), z.record(z.string(), z.custom<OptionValue>(isOptionValue))).optional(),
+    ),
     pastVersions: field(z.enum(['kept', 'fetched']).optional(), undefined),
     lookForUpdates: field(z.boolean().optional(), undefined),
   }));
 }
 const STRICT = settingsSchema(true);
 const LENIENT = settingsSchema(false);
+/** The fields this version knows: on saving, a file's others (a newer version's) are kept as they are (1000 S6). */
+const KNOWN: ReadonlySet<string> = new Set(Object.keys(LENIENT.out.shape));
 
 /**
  * Settings from untrusted JSON. Leniently (a file on disk), each field is kept
@@ -329,6 +362,11 @@ export class SettingsStore {
     ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(file));
   }
 
+  /** The file read again, as a carry changed it while the hub started (0754): what applies is then what it holds. */
+  reread(): void {
+    ({ settings: this.stored, unreadable: this.unreadable } = readSettingsSaying(this.file));
+  }
+
   /** What is saved, without the flags. */
   get saved(): Settings {
     return this.stored;
@@ -347,29 +385,78 @@ export class SettingsStore {
    * Check and keep new settings; whether what applies changed. A wrong value is refused (HttpError 400) and nothing is
    * kept. A setting a flag gives keeps what was saved for it, whatever is sent: the flag wins for as long as the host runs
    * (0047), and no longer. Preferences sends back every setting as it showed them, the flags' among them, so taking
-   * them would keep --allow-network or --allow-write for every later start without the flag.
+   * them would keep --allow-network or --allow-write for every later start without the flag. What the file holds that
+   * this version does not know (a newer version's fields, or a value of a field it cannot read and did not change) is
+   * written back as it was (1000 S6): an older version run once after a newer one leaves the newer's settings be.
    */
   save(v: unknown): Promise<boolean> {
-    // In turn: two saves at once kept in the order asked, the file and what applies saying the same.
-    const run = this.saving.then(() => this.saveNow(v));
-    this.saving = run.catch(() => undefined);
-    return run;
+    // In the file's turn (JsonStore): two saves at once kept in the order asked, the file and what applies saying the same.
+    // What applies is the new settings from within the turn, so a save after this one starts from them; back as it was
+    // where they could not be written.
+    let changed = false;
+    let was: Settings | null = null;
+    let next: Settings | null = null;
+    return this.kept
+      .change(async (raw) => {
+        const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
+        next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
+        if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
+        const before = JSON.stringify(this.current);
+        was = this.stored;
+        this.stored = next;
+        changed = JSON.stringify(this.current) !== before;
+        return withOthers(raw, next);
+      })
+      .then(
+        () => {
+          this.unreadable = false;
+          return changed;
+        },
+        (e: unknown) => {
+          if (was && this.stored === next) this.stored = was;
+          throw e;
+        },
+      );
   }
 
-  private saving: Promise<unknown> = Promise.resolve();
+  /**
+   * The file as it is, a JSON object, changed in its turn. A file that could not be read is kept beside, never written
+   * over (0809): one that is not settings now, or that this store could not read as it began, whatever it holds by the
+   * time it is saved (what applied was not what it held).
+   */
+  private readonly kept = new JsonStore<Record<string, unknown>>(() => this.file, {
+    read: (text) => {
+      if (text === null) return {};
+      if (this.unreadable) throw new Error('not read as it began');
+      const v = JSON.parse(text) as unknown;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not settings');
+      return v as Record<string, unknown>;
+    },
+    write: (v) => `${JSON.stringify(v, null, 2)}\n`,
+  });
+}
 
-  private async saveNow(v: unknown): Promise<boolean> {
-    const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
-    const next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
-    if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
-    const before = JSON.stringify(this.current);
-    // A file that could not be read is kept beside, never written over: what it held is not lost to the defaults.
-    if (this.unreadable && isThereFollowing(this.file)) await rename(this.file, `${this.file}.unreadable-${Date.now()}`);
-    this.unreadable = false;
-    await writeSettings(this.file, next);
-    this.stored = next;
-    return JSON.stringify(this.current) !== before;
+/**
+ * Settings as written over what the file held (`raw`): the fields this version knows as `next` says, but a value it
+ * could not read and that `next` leaves as it read it (its default), kept as the file had it; and the file's other
+ * fields, a newer version's, as they are (1000 S6).
+ */
+function withOthers(raw: Record<string, unknown>, next: Settings): Record<string, unknown> {
+  let was: Settings;
+  try {
+    was = settingsFrom(raw);
+  } catch {
+    was = { ...DEFAULT_SETTINGS };
   }
+  const out: Record<string, unknown> = {};
+  for (const k of KNOWN) {
+    const now = (next as unknown as Record<string, unknown>)[k];
+    const unchanged = Object.hasOwn(raw, k) && JSON.stringify(now) === JSON.stringify((was as unknown as Record<string, unknown>)[k]);
+    if (unchanged) out[k] = raw[k];
+    else if (now !== undefined) out[k] = now;
+  }
+  for (const [k, x] of Object.entries(raw)) if (!KNOWN.has(k)) out[k] = x;
+  return out;
 }
 
 /** What runs, the timings and syncing, for every host of a hub, from its settings. */
@@ -381,9 +468,12 @@ export interface FromSettings {
 
 /**
  * Host options from settings. `fixed` is what only flags set (the components,
- * --allow-unsandboxed, the Podman program, engines named with --engine) and
- * timings that win over the settings (tests). An engine or environment the host
- * does not have is passed over, not an error at every start.
+ * --allow-unsandboxed, engines named with --engine) and timings that win over the
+ * settings (tests), and the engines and environments the host has (`engines`,
+ * `environments`): with running code on, every engine on for the device runs
+ * (1000 M1: the core names none). An environment the host does not have is passed
+ * over, not an error at every start. The components' options are the hub's to give
+ * (component-options.ts, runOptionsOf).
  */
 export function fromSettings(
   s: Settings,
@@ -394,7 +484,7 @@ export function fromSettings(
   return {
     run: {
       ...r,
-      engines: (r.engines ?? (s.runCode ? ['r'] : []).filter((e) => !fixed.engines || fixed.engines.includes(e))).filter((e) => e !== 'none'),
+      engines: (r.engines ?? (s.runCode ? [...(fixed.engines ?? [])] : [])).filter((e) => e !== 'none'),
       environment,
       allowInstalls: s.allowInstalls,
       renderWhereCodeRuns: s.renderWhereCodeRuns,
@@ -406,7 +496,7 @@ export function fromSettings(
       memory: s.memory ?? undefined,
       cpus: s.cpus ?? undefined,
       disk: s.disk ?? undefined,
-      options: { ...r.options, r: { ...(r.options?.r as object | undefined), images: s.rImages } },
+      ...(r.options ? { options: r.options } : {}),
     },
     timings: {
       ...(s.saveSeconds !== null ? { flushMs: Math.round(s.saveSeconds * 1000) } : {}),

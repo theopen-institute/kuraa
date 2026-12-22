@@ -225,8 +225,6 @@ export const HUB_SERVERS = {
   give: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/add/:workspace', params: { key: KEY, workspace: '[a-z0-9-]+' }, reply: OK }),
   /** Whether new workspaces are handed to it. */
   set: coreRoute({ method: 'PATCH', path: '/hub/api/servers/:key', params: SERVER, body: wire<{ newWorkspaces?: boolean }>(), reply: wire<{ server: YourServer }>() }),
-  /** Your server device there opened by this device, for a while, without a browser (0073, step 4b): until when (ms). */
-  open: coreRoute({ method: 'POST', path: '/hub/api/servers/:key/open', params: SERVER, reply: wire<{ until: number }>() }),
   /**
    * Removed from your servers, and you taken off it there where it was reached (`left`; 0456: its owner too); taken out
    * of your settings, which it carried (0963).

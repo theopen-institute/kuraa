@@ -1,7 +1,7 @@
 // New files from the page (App.vue's): a new document at once, with no file until something is written in it (0097),
 // a blank one where nothing is open, the cursor in its text (0303); and files dropped on the file list or chosen by a
 // folder's Add files…, added as files of their own (0209, 0297).
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import { fileOf } from './webPlatform.js';
@@ -9,6 +9,17 @@ import type { Shell } from './shell.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
+import { scopeKind } from './workspaceScope.js';
+
+/**
+ * The new documents of the open workspace (1000 R6): those with no file yet (drafts), those of them asked for, and those
+ * made in this page, held by its scope.
+ */
+const MADE = scopeKind('the new documents made here', () => ({
+  drafts: shallowRef(new Set<string>()),
+  asked: shallowRef(new Set<string>()),
+  here: shallowRef(new Set<string>()),
+}));
 
 /** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -51,10 +62,13 @@ export function useNewFiles(ctx: NewFilesContext) {
 
   /** A new document, to open with the cursor at the start of its text (0303). */
   const textFocus = ref<string | null>(null);
+  /** The open workspace's new documents (1000 R6), by path: none of them another's file of the same path. */
+  const made = () => state.scope.value.of(MADE);
   /** Documents made in this page (＋, New file…): this person's to write in before the host has said who may. */
-  const madeHere = ref(new Set<string>());
+  const madeHere = computed(() => made().here.value);
   function created(p: string) {
-    madeHere.value = new Set([...madeHere.value, p]);
+    const m = made();
+    m.here.value = new Set([...m.here.value, p]);
     textFocus.value = p;
   }
 
@@ -64,27 +78,29 @@ export function useNewFiles(ctx: NewFilesContext) {
    * them. One left untouched is never written. Gone from here once the file list
    * has the file.
    */
-  const drafts = ref(new Set<string>());
+  const drafts = computed(() => made().drafts.value);
   /**
    * The drafts asked for (＋, ⌘N, a folder's New file, the tabs' ＋: 0378), as against the blank page shown where nothing
    * is open: these have a row in the file tree while a pane shows them, so it is seen where they will be.
    */
-  const askedDrafts = ref(new Set<string>());
+  const askedDrafts = computed(() => made().asked.value);
   /** Set while the blank page is being made: `create` opens its draft at once, before it returns. */
   let makingBlank = false;
   /** A new document opened (0097), in place of what the active pane shows (0192), the way back kept. */
   function openDraft(p: string, how?: { in: 'tab'; group?: string }) {
-    drafts.value = new Set([...drafts.value, p]);
-    if (!makingBlank) askedDrafts.value = new Set([...askedDrafts.value, p]);
+    const m = made();
+    m.drafts.value = new Set([...m.drafts.value, p]);
+    if (!makingBlank) m.asked.value = new Set([...m.asked.value, p]);
     state.select(p, how);
   }
   watch(files, (list) => {
-    if (!drafts.value.size) return;
-    const made = new Set(list.map((f) => f.path));
-    const left = [...drafts.value].filter((p) => !made.has(p));
-    if (left.length !== drafts.value.size) {
-      drafts.value = new Set(left);
-      askedDrafts.value = new Set([...askedDrafts.value].filter((p) => drafts.value.has(p)));
+    const m = made();
+    if (!m.drafts.value.size) return;
+    const listed = new Set(list.map((f) => f.path));
+    const left = [...m.drafts.value].filter((p) => !listed.has(p));
+    if (left.length !== m.drafts.value.size) {
+      m.drafts.value = new Set(left);
+      m.asked.value = new Set([...m.asked.value].filter((p) => m.drafts.value.has(p)));
     }
   });
   /**
@@ -108,9 +124,10 @@ export function useNewFiles(ctx: NewFilesContext) {
    * None where you may not make a file there (0508: someone who only reads): nothing is open instead.
    */
   async function makeBlank(still: () => boolean = () => true) {
+    const here = state.scope.value;
     if (ctx.mayMakeIn && !(await ctx.mayMakeIn(''))) return;
-    // Asked of the host first: made only if it is still wanted.
-    if (!still()) return;
+    // Asked of the host first: made only if it is still wanted, in the workspace it was asked of (1000 C1).
+    if (!still() || !here.isOpen()) return;
     makingBlank = true;
     try {
       void state.fileOps().create('', { checked: true });

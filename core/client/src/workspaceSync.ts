@@ -4,7 +4,7 @@
 // for the next round; what keeps a workspace from syncing as it should, warned of on the light and in the menu, and
 // pressed, synced again and seen to in Settings. The others' are asked as the menu opens, for their warnings.
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import type { SettingsPlace, WorkspaceMenuItem } from '@kuraa-writer/page-kit';
+import { pointOwner, type SettingsPlace, type WorkspaceMenuItem } from '@kuraa-writer/page-kit';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
 import type { HostApi, HubWorkspace } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
@@ -38,6 +38,27 @@ export interface WorkspaceSyncContext {
 
 /** How long a sync under way keeps another from starting (syncNow). */
 const SYNC_LEFT_MS = 120_000;
+
+/**
+ * The syncs under way, one per workspace (by its host's address): another of the same workspace is left to the one under
+ * way, but not for ever (0985: one never answered kept every later sync from starting); another workspace's never waits
+ * on it (1000 C3: one opened while the last one's sync ran was not synced as it opened).
+ */
+export function syncsUnderWay(leftMs = SYNC_LEFT_MS, now: () => number = Date.now) {
+  const on = new Map<string, number>();
+  return {
+    /** A sync of the workspace at `of` begun: null where one is under way there; else what says it ended. */
+    begin(of: string): (() => void) | null {
+      const began = now();
+      const was = on.get(of);
+      if (was !== undefined && began - was < leftMs) return null;
+      on.set(of, began);
+      return () => {
+        if (on.get(of) === began) on.delete(of);
+      };
+    },
+  };
+}
 
 /** Synced with its online copies at most this often by the moments that ask for it (the window to the front, the menu). */
 const FETCH_AGAIN_MS = 30_000;
@@ -173,13 +194,12 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
    * The open workspace synced now, with its devices and online copies: quiet, saying only where its merges kept
    * conflicts; one that fails says so in its trouble (0377).
    */
-  let syncing = 0;
+  const syncing = syncsUnderWay();
   async function syncNow() {
-    // One under way is left to it, but not for ever (0985): one never answered kept every later sync from starting.
-    const began = Date.now();
-    if (syncing && began - syncing < SYNC_LEFT_MS) return;
-    syncing = began;
     const asked = api.value;
+    // One under way in this workspace is left to it (syncsUnderWay).
+    const ended = syncing.begin(asked.baseUrl);
+    if (!ended) return;
     try {
       const r = await asked.sync();
       if (asked === api.value && r.conflicts) notice.value = { kind: 'warn', text: r.message };
@@ -187,7 +207,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     } catch {
       // Refused, or not reached: what keeps it from syncing is in its trouble, asked next.
     } finally {
-      if (syncing === began) syncing = 0;
+      ended();
       if (asked === api.value) void loadLink();
     }
   }
@@ -201,7 +221,7 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     const failed = link.value?.online?.failed;
     fetched = { api: api.value, at: Date.now() };
     void syncNow();
-    ctx.openSettings(failed ? { section: 'components', kind: 'features', id: failed.slice(0, failed.indexOf('.')) } : { section: 'workspace' });
+    ctx.openSettings(failed ? { section: 'components', kind: 'features', id: pointOwner(failed) } : { section: 'workspace' });
   }
 
   // The workspaces' menu, if open, follows how the open one syncs.

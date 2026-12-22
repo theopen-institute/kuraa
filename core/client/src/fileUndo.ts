@@ -14,6 +14,46 @@ export interface FileStep {
 /** What undo or redo did: the step's words, and whether it was an undo. */
 export interface FileUndone { said: string; undone: boolean }
 
+/**
+ * Steps done together undone in part (1000 A15): `done`, the opposite of those undone (to redo them, together); `left`,
+ * those that failed, kept to try again. Its message says which.
+ */
+export class UndoneInPart extends Error {
+  constructor(message: string, readonly done: FileStep | null, readonly left: FileStep, options?: ErrorOptions) {
+    super(message, options);
+  }
+}
+
+/**
+ * Steps done together (several deleted or moved at once), undone together, the last first, `say` saying them by how
+ * many. Each is undone though one before it failed: those undone can be done again as one, and those that failed are
+ * kept as a step to try again (UndoneInPart), each said by `notUndone`, with why the first failed.
+ */
+export function togetherStep(say: (n: number) => string, steps: FileStep[], notUndone: (said: string[], why: string) => string): FileStep {
+  return {
+    said: say(steps.length),
+    back: async () => {
+      const again: FileStep[] = [];
+      const left: FileStep[] = [];
+      let first: unknown;
+      for (const s of [...steps].reverse()) {
+        try {
+          const r = await s.back();
+          if (r) again.unshift(r);
+        } catch (e) {
+          first ??= e;
+          left.unshift(s);
+        }
+      }
+      const done = again.length ? togetherStep(say, again, notUndone) : null;
+      if (!left.length) return done;
+      const why = first instanceof Error ? first.message : String(first);
+      const kept = left.length === 1 ? left[0]! : togetherStep(say, left, notUndone);
+      throw new UndoneInPart(notUndone(left.map((s) => s.said), why), done, kept, { cause: first });
+    },
+  };
+}
+
 export class FileUndo {
   private done: FileStep[] = [];
   private undone: FileStep[] = [];
@@ -47,7 +87,8 @@ export class FileUndo {
 
   /**
    * Undo the last step (or redo the last undone): null where there was none, or another is under way. A step that
-   * fails is let go of, and its error thrown: it would fail again.
+   * fails is let go of, and its error thrown: it would fail again. Steps done together and undone in part
+   * (UndoneInPart): those undone are kept to redo, those that failed to try again, and why thrown.
    */
   async step(redo = false): Promise<FileUndone | null> {
     if (!this.can(redo)) return null;
@@ -59,6 +100,12 @@ export class FileUndo {
       const opposite = await step.back();
       if (opposite) to.push(opposite);
       return { said: step.said, undone: !redo };
+    } catch (e) {
+      if (e instanceof UndoneInPart) {
+        if (e.done) to.push(e.done);
+        from.push(e.left);
+      }
+      throw e;
     } finally {
       this.busy = false;
     }

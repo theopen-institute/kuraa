@@ -24,7 +24,7 @@
       "shell.settings": "1.0"
     },
     "uses": {
-      "kuraa.backup-kinds": "1.2",
+      "kuraa.git-sites": "1.2",
       "kuraa.backups": "1.1"
     }
   },

@@ -9,9 +9,9 @@
 //   <root>/…                    the device's own (~/.kuraa on a computer, the app's own folder on a phone): what the
 //                               DHT and relays keep, the format of what is here (0644), a server's install
 //
-// Before 0705 the first person's files were the device's folder itself (`FIRST`, ''): `settle` moves them into a folder
-// of their own as the app starts, once. An app keeps each person's own data in its data folder the same way (`dataOf`):
-// `people/<folder>/` there.
+// A device's first person is given a folder of their own as the app first starts (`settle`, 0705; before it their files
+// were the device's folder itself, `FIRST`, '', which they are known by still). An app keeps each person's own data in
+// its data folder the same way (`dataOf`): `people/<folder>/` there.
 //
 // Signed out, the device is as on its first run: signed in as a folder with no identity in it, which the welcome
 // fills (a new person, or one signed in from another device). Choosing someone kept here leaves that empty folder,
@@ -28,7 +28,7 @@
 // once they are back (their identity's word, kept in their `revoked.json`). Forgetting them lets their folder go.
 import { randomBytes } from './base/crypto.js';
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { readIfThereSync, writeAtomic, isThereFollowing } from './base/files.js';
 import { readPerson } from './peers/person.js';
@@ -41,21 +41,6 @@ import { readEvent, type KeyEvent } from './peers/kel.js';
  * device's first person is known by where their folder's name is not (their page's storage, the system's search).
  */
 export const FIRST = '';
-
-/**
- * What in the device's folder is the device's own, never a person's (0705), each with what is written beside it on the
- * way (`name.…`, `.name.…`): the list of people and their folders, the format of what is here (0644), what the DHT and
- * relays keep, a server's install and its data, the histories everyone's workspaces kept before 0705 (moved into each
- * person's as each workspace opens).
- */
-const DEVICE_OWN = ['people', 'format.json', 'dht-nodes.json', 'relay.json', 'server', 'server-data', 'repositories', '.DS_Store'];
-
-/** What of a person's is in an app's data folder (0705): moved into theirs; and what is copied, the app's own too. */
-const DATA_MOVED = ['workspaces.json', '.kuraa-system-search.json', 'Deleted workspaces'];
-const DATA_COPIED = ['preferences.json'];
-
-/** Whether `name`, in a folder, is `own`'s or written beside one of them on the way. */
-const isOwn = (name: string, own: string[]) => own.some((k) => name === k || name.startsWith(`${k}.`) || name.startsWith(`.${k}.`));
 
 const FOLDER = /^[0-9a-f]{16}$/;
 /** Whether this names a person's folder on a device: the first person's, or one added since. */
@@ -87,10 +72,9 @@ interface PeopleRecord {
   also?: string[];
   /**
    * Each person kept here, by their folder, in the order they were added; `away` where their keys were deleted. `first`:
-   * the device's first person (0705), known as FIRST where their folder's name is not; `moving`, while their files are
-   * being moved into it from where they were before 0705 (`settle`, gone on with at the next start where it was cut short).
+   * the device's first person (0705), known as FIRST where their folder's name is not.
    */
-  people: { folder: string; added: number; away?: Away; first?: true; moving?: true }[];
+  people: { folder: string; added: number; away?: Away; first?: true }[];
 }
 
 const isHex = (v: unknown, n: number): v is string => typeof v === 'string' && new RegExp(`^[0-9a-f]{${n}}$`).test(v);
@@ -149,7 +133,7 @@ function recordOf(text: string | null, file: string): PeopleRecord {
     const away = awayOf(p.away);
     // A record written before 0705 names the first person FIRST: the first person all the same.
     const first = p.folder === FIRST || p.first === true;
-    out.people.push({ folder: p.folder, added: typeof p.added === 'number' ? p.added : 0, ...(away ? { away } : {}), ...(first ? { first: true as const } : {}), ...(p.moving === true ? { moving: true as const } : {}) });
+    out.people.push({ folder: p.folder, added: typeof p.added === 'number' ? p.added : 0, ...(away ? { away } : {}), ...(first ? { first: true as const } : {}) });
   }
   if (!out.people.length) return alone();
   out.signedIn = isPersonFolder(r.signedIn) && out.people.some((p) => p.folder === r.signedIn) ? r.signedIn : out.people[0]!.folder;
@@ -165,13 +149,10 @@ export class DevicePeople {
   /**
    * @param file `people.json`, in the device's folder.
    * @param data The app's data folders that keep a folder of each person's (`dataOf`), let go of with theirs.
-   * @param deviceOwn What else in the device's folder is the app's own, never a person's (a phone's: its log, the
-   *   workspaces of those signed out), left where it is as the first person's files are moved (`settle`).
    */
   constructor(
     readonly file: string,
     private readonly data: string[] = [],
-    private readonly deviceOwn: string[] = [],
   ) {
     this.root = dirname(file);
   }
@@ -181,65 +162,24 @@ export class DevicePeople {
     return folder === FIRST ? base : join(base, 'people', folder);
   }
 
-  // TRANSITION(0705, until 0.31): the first person's files moved into people/<f>/; making the first person's folder on a new device stays
   /**
-   * The device's first person given a folder of their own (0705), as the app starts, before any hub: where they are still
-   * in the device's folder (FIRST), everything of theirs moved into it (all but the device's own, DEVICE_OWN), and their
-   * data in each of the app's data folders (their list of workspaces and what was put away moved, their preferences
-   * copied: the app's stay its own). A device with no one yet has its first person's folder made, as anyone's. The list
-   * says it first, so a move cut short (the app stopped halfway) goes on at the next start; one that fails is undone,
-   * the first person left where they were, and the error thrown. Their folder, where one was made or moved into.
+   * The device's first person given a folder of their own (0705), as the app starts, before any hub: a device with no one
+   * yet (the first person alone, where the device's folder is: FIRST) has its first person's folder made, as anyone's.
+   * Their folder, where one was made. (What the first person kept in the device's folder before 0705 is moved no more:
+   * 0754, past 0.31.)
    */
   async settle(): Promise<string | null> {
-    const was = this.read();
     const r = this.read();
-    let p = r.people.find((x) => x.moving);
-    const before = r.people.find((x) => x.folder === FIRST);
-    const begun = !p && !!before;
-    if (!p && before) {
-      const folder = this.newFolder(r);
-      await mkdir(this.folderOf(folder), { recursive: true, mode: 0o700 });
-      before.folder = folder;
-      before.first = true;
-      before.moving = true;
-      if (r.signedIn === FIRST) r.signedIn = folder;
-      if (r.also) r.also = r.also.map((f) => (f === FIRST ? folder : f));
-      await this.write(r);
-      p = before;
-    }
-    if (!p) return null;
-    const moved: [string, string][] = [];
-    try {
-      const into = this.folderOf(p.folder);
-      await mkdir(into, { recursive: true, mode: 0o700 });
-      const own = [...DEVICE_OWN, ...this.deviceOwn];
-      for (const name of await readdir(this.root)) {
-        if (isOwn(name, own) || name.includes('.kuraa-tmp-')) continue;
-        if (await moveIn(join(this.root, name), join(into, name))) moved.push([join(this.root, name), join(into, name)]);
-      }
-      for (const base of this.data) {
-        const theirs = DevicePeople.dataOf(base, p.folder);
-        await mkdir(theirs, { recursive: true });
-        for (const name of DATA_MOVED) if (await moveIn(join(base, name), join(theirs, name))) moved.push([join(base, name), join(theirs, name)]);
-        for (const name of DATA_COPIED) if (isThereFollowing(join(base, name)) && !isThereFollowing(join(theirs, name))) await copyFile(join(base, name), join(theirs, name));
-      }
-    } catch (e) {
-      // Begun now: undone, the list as it was. Gone on with from a start before: left as it is, to go on at the next.
-      if (begun) {
-        let back = true;
-        for (const [from, to] of moved.reverse()) await rename(to, from).catch(() => (back = false));
-        // Something not moved back: the move left to go on with at the next start, nothing of theirs let go of.
-        if (back) {
-          await this.write(was);
-          await rm(this.folderOf(p.folder), { recursive: true, force: true }).catch(() => undefined);
-          for (const base of this.data) await rm(DevicePeople.dataOf(base, p.folder), { recursive: true, force: true }).catch(() => undefined);
-        }
-      }
-      throw e;
-    }
-    delete p.moving;
+    const first = r.people.find((x) => x.folder === FIRST);
+    if (!first) return null;
+    const folder = this.newFolder(r);
+    await mkdir(this.folderOf(folder), { recursive: true, mode: 0o700 });
+    first.folder = folder;
+    first.first = true;
+    if (r.signedIn === FIRST) r.signedIn = folder;
+    if (r.also) r.also = r.also.map((f) => (f === FIRST ? folder : f));
     await this.write(r);
-    return p.folder;
+    return folder;
   }
 
   /** Whether a person is the device's first (0705), known as FIRST where their folder's name is not. */
@@ -464,7 +404,7 @@ export class DevicePeople {
    * (FIRST, before `settle`). Those dropped, for `letGo` once the record is written.
    */
   private dropEmpty(r: PeopleRecord): string[] {
-    const empty = r.people.filter((p) => p.folder !== FIRST && !p.moving && p.folder !== r.signedIn && !r.also?.includes(p.folder) && !this.holds(p.folder, r)).map((p) => p.folder);
+    const empty = r.people.filter((p) => p.folder !== FIRST && p.folder !== r.signedIn && !r.also?.includes(p.folder) && !this.holds(p.folder, r)).map((p) => p.folder);
     if (empty.length) r.people = r.people.filter((p) => !empty.includes(p.folder));
     return empty;
   }
@@ -476,11 +416,4 @@ export class DevicePeople {
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
   }
-}
-
-/** `from` moved to `to` (the same disk: renamed), where it is and nothing is there yet; else left. Whether it was. */
-async function moveIn(from: string, to: string): Promise<boolean> {
-  if (!isThereFollowing(from) || isThereFollowing(to)) return false;
-  await rename(from, to);
-  return true;
 }

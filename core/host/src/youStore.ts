@@ -309,10 +309,11 @@ export class YouKeeper {
       ...(this.o.device ? { device: this.o.device } : {}),
       ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
       log: (m) => this.o.log(`[${this.logAs}] ${m}`),
+      // What carries your settings to how this version has it (0754: their store waiting since the 0.29 releases among
+      // them), run where their peer layer starts (1000 R8), and again as they change (refsMoved).
+      carries: 'settings',
     });
     await this.running.host.git.setSetting(OWNER_KEY, person.id).catch(() => undefined);
-    // What carries your settings to how this version has it (0754: their store waiting since the 0.29 releases among them).
-    this.carry();
     this.lastText = await this.fileText();
     this.unwatch = this.running.host.onRefsChanged(() => void this.refsMoved().catch(() => undefined));
     // Opened (again): pages that asked meanwhile were answered from their own; they ask again.
@@ -615,6 +616,27 @@ export class YouKeeper {
     await r.host.serial(async (turn) => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await this.textToChange(file);
+      const after = changeServers(before, change, Date.now(), sign);
+      if (after === before) return;
+      await this.commitFile(r, turn, after, 'Change which servers your computers know of');
+    });
+  }
+
+  /**
+   * Your servers changed as `fn` says of them as they are now (1000 R5), read and written in one turn of the store's:
+   * a server's entry is one value of many fields, written whole, so two changes made at once (the hub's hourly work and
+   * a page's) each find the other's field there, where read apart the later would put back what the earlier changed.
+   * `fn` is given them as `servers` gives them (only what a computer of yours said), and gives what to seal or remove.
+   */
+  async changeServersBy(fn: (servers: Record<string, string>) => Record<string, string | null>): Promise<void> {
+    const r = this.running;
+    if (!r || this.o.serverDevice) throw this.notKept();
+    const sign = (await this.saying())?.sign;
+    await r.host.serial(async (turn) => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await this.textToChange(file);
+      const change = fn(readServers((await this.judged()).text));
+      if (!Object.keys(change).length) return;
       const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
       await this.commitFile(r, turn, after, 'Change which servers your computers know of');

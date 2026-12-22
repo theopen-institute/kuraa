@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import ts from 'typescript';
-import { checkComponent, checkSources, importProblems, pointsUsed, sourceFiles, versionProblems } from '../src/index.js';
+import { checkComponent, checkSources, importProblems, pointMajorProblems, pointsUsed, publishedPoints, sourceFiles, versionProblems } from '../src/index.js';
 import { vueAwareHost, vueScript } from '../src/sources.js';
 import { workspacePackages } from '../../../scripts/package-folders.mjs';
 
@@ -74,10 +74,12 @@ describe('the versions its sources use', () => {
     // The core's service asked for by name, and named, as any of the host's.
     expect(checkSources(dir, { ...m, uses: {} })).toEqual([expect.stringMatching(/asks for the service kuraa\.rendered \(.*src\/host\.ts:\d+\), but its manifest names no kuraa\.rendered/)]);
     expect(versionProblems({ uses: { 'kuraa.rendered': '1.0' } }, { since: {}, asked: {}, askedUnknown: false, may: {} })).toEqual(['its manifest names the service kuraa.rendered, but its code never asks for it: leave it out']);
+    // Never asked for, but a newer member of it used on what another part handed it (a room, 1000 M2): named for that.
+    expect(versionProblems({ uses: { 'kuraa.rooms': '2.1' } }, { since: { 'kuraa.rooms': { version: '2.1', member: 'onWord', at: 'a.ts:1' } }, asked: {}, askedUnknown: false, may: {} })).toEqual([]);
   });
 
   it('sees a type reached through another type’s member: a backup kind’s credential is kuraa.host.credentials’, written with no name of it', () => {
-    const dir = join(import.meta.dirname, 'fixtures/acme-backup-kind');
+    const dir = join(import.meta.dirname, 'fixtures/acme-git-site');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
     expect(checkSources(dir, m)).toEqual([]);
     expect(checkSources(dir, { ...m, requires: { 'kuraa.host': '6.0' } })).toEqual([
@@ -253,5 +255,63 @@ describe('Kuraa’s own components', () => {
     const program = ts.createProgram({ rootNames: [...files.values()].flat(), options, host: vueAwareHost(options) });
     const wrong = packages.flatMap((x) => versionProblems(x.pkg.kuraa!, pointsUsed(program, files.get(x.dir)!)).map((p) => `${x.pkg.name}: ${p}`));
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('what the host would refuse of its host half (1000 K2)', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+
+  it('says a feature that is not what the contract says, and two of its own requiring each other, as the host refuses them', async () => {
+    // Each in a folder of its own: a host module, once loaded, is the one loaded from its path.
+    const write = (kuraa: object, host: string) => {
+      const dir = mkdtempSync(join(tmpdir(), 'kuraa-checked-host-'));
+      dirs.push(dir);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/kuraa-pair', version: '0.1.0', type: 'module', kuraa: { id: 'acme.pair', label: 'Pair', host: './host.mjs', ...kuraa }, peerDependencies: { '@kuraa-writer/host-kit': '>=1.0.0' } }));
+      writeFileSync(join(dir, 'host.mjs'), `export default ${host};\n`);
+      return dir;
+    };
+    const shaped = write({ brings: { features: ['acme.pair'] }, requires: { 'kuraa.host': '6.0' } }, "{ id: 'acme.pair', format: 'one', workspace: () => ({}) }");
+    expect(await checkComponent(shaped, { sources: false })).toEqual([expect.stringMatching(/the feature "acme\.pair": the format of what it keeps \(format\) is a whole number from 1\./)]);
+    // Two features, each requiring the point the other provides too (one manifest says both): neither could be on.
+    const two = write({ brings: { features: ['acme.pair', 'acme.two'] }, requires: { 'kuraa.host': '6.0', 'acme.pair.things': '1.0' }, provides: { 'acme.pair.things': '1.0' } }, "[{ id: 'acme.pair', workspace: () => ({}) }, { id: 'acme.two', workspace: () => ({}) }]");
+    expect(await checkComponent(two, { sources: false })).toEqual([expect.stringMatching(/require each other, so none of them could ever be on: acme\.(pair|two) requires acme\.(pair|two) requires acme\.(pair|two)\./)]);
+    // One alone, requiring its own point: no loop.
+    const alone = write({ brings: { features: ['acme.pair'] }, requires: { 'kuraa.host': '6.0', 'acme.pair.things': '1.0' }, provides: { 'acme.pair.things': '1.0' } }, "{ id: 'acme.pair', workspace: () => ({}) }");
+    expect(await checkComponent(alone, { sources: false })).toEqual([]);
+  });
+});
+
+describe('its own points against the version published (1000, Not decided 4)', () => {
+  const dirs: string[] = [];
+  afterAll(() => {
+    for (const d of dirs) rmSync(d, { recursive: true, force: true });
+  });
+  const write = (name: string, kuraa: object) => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-own-points-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version: '0.2.0', type: 'module', kuraa: { label: 'Cloud', page: './dist/client.js', ...kuraa } }));
+    return dir;
+  };
+  const own = (problems: string[]) => problems.filter((p) => p.startsWith('its own point'));
+
+  it('says a point taking a new major; a minor, a point added or one dropped is not this rule’s', () => {
+    expect(pointMajorProblems({ 'acme.cloud.shapes': '2.0', 'acme.cloud.words': '1.4', 'acme.cloud.shapes2': '1.0' }, { 'acme.cloud.shapes': '1.3', 'acme.cloud.words': '1.2', 'acme.cloud.gone': '1.0' })).toEqual([
+      expect.stringMatching(/^its own point acme\.cloud\.shapes is 2\.0 where the version published offers 1\.3: a component's point never takes a new major.*keep acme\.cloud\.shapes at 1\.x/),
+    ]);
+  });
+
+  it('holds a component to the version published it is given, and one of Kuraa’s own to what pnpm compat knows of it', async () => {
+    const cloud = write('@acme/kuraa-cloud', { id: 'acme.cloud', brings: { features: ['acme.cloud'] }, requires: { 'kuraa.page': '6.0' }, provides: { 'acme.cloud.shapes': '2.0' } });
+    expect(own(await checkComponent(cloud, { sources: false, published: { 'acme.cloud.shapes': '1.3' } }))).toHaveLength(1);
+    expect(own(await checkComponent(cloud, { sources: false }))).toEqual([]);
+    // Kuraa's own: compat's record of it (contracts/compat/declarations/kits.json).
+    const kinds = publishedPoints('@kuraa-writer/annotations')!['annotations.kinds']!;
+    expect(kinds).toMatch(/^1\.\d+$/);
+    const annotations = write('@kuraa-writer/annotations', { id: 'annotations', brings: { features: ['annotations'] }, requires: { 'kuraa.page': '6.0' }, provides: { 'annotations.kinds': '2.0' } });
+    expect(own(await checkComponent(annotations, { sources: false }))).toEqual([expect.stringContaining(`its own point annotations.kinds is 2.0 where the version published offers ${kinds}`)]);
+    expect(publishedPoints('@acme/kuraa-cloud')).toBeNull();
   });
 });

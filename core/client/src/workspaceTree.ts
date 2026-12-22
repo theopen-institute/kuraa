@@ -2,7 +2,7 @@
 // files changed (0204's feed), the answers that overlap told apart (0134), the tabs of files gone closed (0178, 0136),
 // and a move shown at once while the host makes it (0093).
 import { HERE_MOST_MS, hostOnThisDevice } from '@kuraa-writer/session/client';
-import { onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
 import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
@@ -12,6 +12,7 @@ import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { startMark } from './startMarks.js';
+import { scopeKind } from './workspaceScope.js';
 
 /**
  * The window's shared state (0635) gives the rest: the host, whether the workspace is open and whether your settings are
@@ -35,6 +36,18 @@ export interface WorkspaceTreeContext {
   /** A download changed (0475), as the feed says (0622): what shows them asks again. */
   toolsChanged: () => void;
 }
+
+/** Each shown file's drawing, by path (shownDrawn). */
+const DRAWN = scopeKind('each shown file\'s drawing', () => shallowRef(new Map<string, number>()));
+/**
+ * The list asked again soon (treeSoon): the paths said to have changed since it was last asked for (null: any may have),
+ * and the timer that asks it.
+ */
+const SOON = scopeKind(
+  'the file list asked again soon',
+  () => ({ changed: new Set<string>() as Set<string> | null, timer: undefined as ReturnType<typeof setTimeout> | undefined }),
+  (soon) => clearTimeout(soon.timer),
+);
 
 /** Gives the window's shared state the file list asked again, and the panes read as kept (refreshTree, layoutRestored). */
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
@@ -115,40 +128,51 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   // document, a PDF, a component's page, a folder's view, nothing), and which. The list is asked for again a moment
   // after (a burst of changes, and the room's word for the same, once); a file shown as it is (a PDF) that changed is
   // drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
-  /** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
-  const shownDrawn = shallowRef(new Map<string, number>());
-  /** Paths said to have changed since the list was last asked for; null: any may have. */
-  let changedSince: Set<string> | null = new Set();
-  let treeTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's
+   * key). The open workspace's (1000 R6): another's file of the same path starts from its own.
+   */
+  const shownDrawn = computed(() => state.scope.value.of(DRAWN).value);
+  /**
+   * The list asked again a moment after a change is said: the open workspace's (1000 R6), held by its scope and stopped
+   * as it is left, so that what one workspace said changed is never taken for the next one's files of the same paths.
+   */
   function treeSoon(paths: string[] | null = []) {
-    if (!paths) changedSince = null;
-    else if (changedSince) for (const p of paths) changedSince.add(p);
-    clearTimeout(treeTimer);
-    treeTimer = setTimeout(() => {
-      const changed = changedSince;
-      changedSince = new Set();
+    const here = state.scope.value;
+    const soon = here.of(SOON);
+    if (!paths) soon.changed = null;
+    else if (soon.changed) for (const p of paths) soon.changed.add(p);
+    clearTimeout(soon.timer);
+    soon.timer = setTimeout(() => {
+      if (!here.isOpen()) return;
+      const changed = soon.changed;
+      soon.changed = new Set();
       // The features are said in `.kuraa/` (features.json, the workspace's settings): asked again only where that changed.
       const features = !changed || [...changed].some((p) => p === '.kuraa' || p.startsWith('.kuraa/'));
       const shown = openPaths().filter((p) => ctx.shownAt(p) && (!changed || changed.has(p)));
       if (shown.length) {
-        const next = new Map(shownDrawn.value);
+        const drawn = here.of(DRAWN);
+        const next = new Map(drawn.value);
         for (const p of shown) next.set(p, (next.get(p) ?? 0) + 1);
-        shownDrawn.value = next;
+        drawn.value = next;
       }
       if (!editingSettings.value && ready.value) void refreshTree(undefined, { features });
     }, 150);
   }
-  onBeforeUnmount(() => clearTimeout(treeTimer));
+  onBeforeUnmount(() => clearTimeout(state.scope.value.of(SOON).timer));
   watch([api, ready], ([a, isReady], _was, onCleanup) => {
     if (!isReady) return;
     const host = a;
     // Its devices and people, your backups, the downloads (0622): read again as the feed says they changed.
     const told = (what: FeedTopic) => {
+      host.changeHeard();
       if (what === 'downloads') ctx.toolsChanged();
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
     };
     onCleanup(followChanges(() => host.changesSocket(), {
       files: (paths) => {
+        // A reading on its way may be from before the change: what is asked for it now is asked afresh (1000 A4).
+        host.changeHeard();
         // What shows a file that was not there looks again (0882: a document's images), then the list.
         filesChanged(host.baseUrl);
         treeSoon(paths);
@@ -156,6 +180,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
       ready: (first, says) => {
         feedSays(host, says);
+        if (!first) host.changeHeard();
         treeSoon(first ? [] : null);
         if (!first) {
           void ctx.loadYou();
@@ -223,6 +248,6 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     treeShown = ++treeAsked;
   }
 
-  state.give({ refreshTree, layoutRestored });
+  state.give({ refreshTree, layoutRestored, treeSoon, movedAtOnce, removedAtOnce, shownDrawn: () => shownDrawn.value });
   return { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce, removedAtOnce };
 }

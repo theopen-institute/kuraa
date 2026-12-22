@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { describe, expect, it, vi } from 'vitest';
+import { contribute, definePage, contributionPoint, offer, POINTS, servicePoint, SPEND, type FeaturePoints, type FeatureStatus, type FormatsService, type OpenDocument, type PageContext, type PagePart, type RoomsService } from '@kuraa-writer/page-kit';
+import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, prosemirrorHold, READS_VIEW, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
+import { S } from '../src/strings.js';
 
 const status = (id: string, on: boolean): FeatureStatus => ({ id, label: id, description: '', on, host: true, workspace: on, settings: {}, mayChange: true, companions: [], me: null });
 /** A manifest's points (0403), as the host says them: what is not said, none. */
@@ -119,6 +120,33 @@ describe('features in the client', () => {
     expect(() => theirs!.ctx.service('library.references')).toThrow(/other uses the service library\.references without its manifest saying so/);
   });
 
+  it('from elsewhere (acme.words) offer and are asked for their services by their whole id, as its points are (1000 K1)', () => {
+    const COUNTS = servicePoint<{ count(): number }>('acme.words.counts', 1);
+    const SHAPES = contributionPoint<object>('acme.words.shapes', 1);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const words = page('acme.words', { services: [offer(COUNTS, { count: () => 3 })] });
+    const reader = page('acme.reader', { contributes: [contribute(SHAPES, {})] });
+    const all: FeatureStatus[] = [
+      { ...named('acme.words', true, { provides: { 'acme.words.counts': '1.0', 'acme.words.shapes': '1.0' } }), label: 'Words' },
+      { ...named('acme.reader', true, { uses: { 'acme.words.counts': '1.0', 'acme.words.shapes': '1.0' } }), label: 'Reader', contributes: [] },
+    ];
+    let inUse: ActiveFeature[] = [];
+    const contexts = new FeatureContexts(app, new FeatureMessages(), () => all, () => inUse);
+    inUse = started(activeFeatures({ 'acme.words': words, 'acme.reader': reader }, all, contexts));
+    expect(errors).not.toHaveBeenCalled();
+    expect(Object.keys(words.services() ?? {})).toEqual(['acme.words.counts']);
+    // Its own, asked by itself, its manifest naming no use of it.
+    expect(inUse.find((f) => f.feature.id === 'acme.words')!.ctx.service(COUNTS)?.count()).toBe(3);
+    const asker = inUse.find((f) => f.feature.id === 'acme.reader')!.ctx;
+    expect(asker.service(COUNTS)?.count()).toBe(3);
+    // What it adds to, and what builds on it, as Settings › Components says them.
+    const r = featureRelations(all, { 'acme.words': words, 'acme.reader': reader });
+    expect(r.get('acme.reader')!.addsTo).toEqual(['Words']);
+    expect(r.get('acme.words')!.builtOnBy).toEqual(['Reader']);
+    expect(S.components.passedOver('acme.words.shapes', 2, 'Words', [1])).toMatch(/^Made for version 2 of Words’s shapes,/);
+    errors.mockRestore();
+  });
+
   it('are given drags only where their manifests name kuraa.drag, or kuraa.page 5, which gave them (0434 §5)', () => {
     const all = [
       named('rows', true, { requires: { 'kuraa.page': '6.0', 'kuraa.drag': '1.0' } }),
@@ -162,6 +190,83 @@ describe('features in the client', () => {
     }
   });
 
+  it('are given what is ProseMirror’s only where their manifests name kuraa.prosemirror, or a major that gave it (1000 K4)', () => {
+    const view = { pm: true } as never;
+    const bound = { plugins: [] } as never;
+    const editorModule = { module: true } as never;
+    const pmApp: FeatureApp = {
+      ...app,
+      overEditor: () => () => undefined,
+      formats: () => ({ editor: () => editorModule, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined }),
+      rooms: () => ({ open: (path) => ({ path, prosemirror: () => bound }) as never, opens: () => true }),
+    };
+    const uses = { 'kuraa.formats': '2.0', 'kuraa.rooms': '2.0' };
+    const all = [
+      named('pm', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.window': '1.0', 'kuraa.prosemirror': '1.2' }, uses, may: ['workspace.live'] }),
+      named('old', true, { requires: { 'kuraa.page': '5.0' }, uses, may: ['workspace.live'] }),
+      named('plain', true, { requires: { 'kuraa.page': '6.0', 'kuraa.page.window': '1.0' }, uses, may: ['workspace.live'] }),
+    ];
+    const list = activeFeatures({ pm: page('pm'), old: page('old'), plain: page('plain') }, all, new FeatureContexts(pmApp, new FeatureMessages(), () => all));
+    const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
+    const formats = (id: string) => ctx(id).service<FormatsService>('kuraa.formats')!;
+    const room = (id: string) => ctx(id).service<RoomsService>('kuraa.rooms')!.open('a.md');
+    // Refused, saying so, as each is used; the rest of the service as it was.
+    expect(() => ctx('plain').window.overEditor({} as HTMLElement, view)).toThrow(/^The feature plain draws over the editor without its manifest saying so \("requires": \{ "kuraa\.prosemirror": "1\.\d+" \}\)\.$/);
+    expect(() => formats('plain').editor('markdown')).toThrow(/plain reads a format’s editor module without/);
+    expect(formats('plain').languages()).toEqual({});
+    expect(() => room('plain').prosemirror({ schema: {} as never })).toThrow(/plain binds a room to ProseMirror without/);
+    expect(room('plain').path).toBe('a.md');
+    // Named, or named by kuraa.page 5, which gave them: given.
+    for (const id of ['pm', 'old']) {
+      expect(ctx(id).window.overEditor({} as HTMLElement, view), id).toBeTypeOf('function');
+      expect(formats(id).editor('markdown'), id).toBe(editorModule);
+      expect(room(id).prosemirror({ schema: {} as never }), id).toBe(bound);
+    }
+  });
+
+  it('close the rooms a part opened with the part, once each, where it did not close them itself (1000 K5)', () => {
+    const closed: string[] = [];
+    const roomsApp: FeatureApp = {
+      ...app,
+      // Each open a room of its own, as the core gives a page part a view of its room (rooms.ts).
+      rooms: () => ({ open: (path) => ({ path, close: () => void closed.push(path) }) as never, opens: () => true }),
+    };
+    const all = [named('reader', true, { requires: { 'kuraa.page': '6.0' }, uses: { 'kuraa.rooms': '2.0' }, may: ['workspace.live'] })];
+    let given: RoomsService | null = null;
+    const reader = page('reader', (ctx) => ((given = ctx.service<RoomsService>('kuraa.rooms')), {}));
+    const [f] = activeFeatures({ reader }, all, new FeatureContexts(roomsApp, new FeatureMessages(), () => all));
+    const stop = f!.feature.start(f!.ctx);
+    const kept = given!.open('kept.md');
+    given!.open('left.md');
+    const shut = given!.open('shut.md');
+    shut.close();
+    shut.close();
+    expect(closed).toEqual(['shut.md']);
+    // Stopped (turned off, the workspace let go of): what it left open closed with it, nothing twice.
+    stop();
+    expect(closed.sort()).toEqual(['kept.md', 'left.md', 'shut.md']);
+    kept.close();
+    expect(closed).toHaveLength(3);
+  });
+
+  it('hold an open document’s view to kuraa.prosemirror, the rest as its surface gives it, the same object each time (1000 K4)', () => {
+    let manifest: FeaturePoints | undefined = points({ requires: { 'kuraa.page': '6.0' } });
+    const pm = prosemirrorHold('plain', () => manifest);
+    const doc = { path: 'a.md', view: () => ({ pm: true }), source: () => false } as unknown as OpenDocument;
+    const given = pm.opened(doc)!;
+    expect(pm.opened(doc)).toBe(given);
+    expect(pm.opened(null)).toBeNull();
+    expect(given.path).toBe('a.md');
+    expect(given.source()).toBe(false);
+    expect(() => given.view()).toThrow(/^The feature plain reads the editor’s view without its manifest saying so/);
+    expect(() => pm.held(READS_VIEW, () => 1)()).toThrow(/plain reads the editor’s view without/);
+    // Its manifest not said yet: given.
+    manifest = undefined;
+    expect(given.view()).toEqual({ pm: true });
+    manifest = points({ requires: { 'kuraa.prosemirror': '1.2' } });
+    expect(given.view()).toEqual({ pm: true });
+  });
+
   it('hear what their host parts tell them, each its own', () => {
     const bus = new FeatureMessages();
     const heard: unknown[] = [];
@@ -186,6 +291,19 @@ describe('features in the client', () => {
     expect(featureRelations(all, { a, b, c }, { person: { a: false }, device: {} }).get('b')!.waitingFor).toEqual(['a']);
     // A required feature the host does not list (not loaded) keeps it out of use too.
     expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], contexts)).toEqual([]);
+  });
+  it('say a point nothing here provides by the point, not as an empty name (1000 K10)', () => {
+    // The host says a point no component provides as a feature that is never on (''): the voice needs read-aloud's
+    // voices 1.2, and this Read aloud has 1.1; a point of a component not here by its name.
+    const all: FeatureStatus[] = [
+      { ...status('read-aloud', true), label: 'Read aloud', points: { requires: {}, uses: {}, provides: { 'read-aloud.voices': '1.1' }, may: [] } },
+      { ...status('voice', false), requires: ['', ''], points: { requires: { 'read-aloud.voices': '1.2', 'acme.tts.engines': '1.0', 'kuraa.page': '6.0' }, uses: {}, provides: {}, may: [] } },
+    ];
+    const r = featureRelations(all, {}).get('voice')!;
+    expect(r).toMatchObject({ needs: [], waitingFor: [], unprovided: ['Read aloud’s voices 1.2', 'acme.tts.engines 1.0'] });
+    // One served by a component here is not said.
+    const served = [{ ...all[0]!, points: { requires: {}, uses: {}, provides: { 'read-aloud.voices': '1.3' }, may: [] } }, all[1]!];
+    expect(featureRelations(served, {}).get('voice')!.unprovided).toEqual(['acme.tts.engines 1.0']);
   });
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
@@ -225,7 +343,7 @@ describe('features in the client', () => {
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
     for (const f of [nest, old]) f.start(contexts.of(f, all.find((s) => s.id === f.id)!).ctx);
     const r = featureRelations(all, { files, nest, old });
-    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [] });
+    expect(r.get('nest')).toEqual({ needs: ['Files'], waitingFor: ['Files'], addsTo: ['Files'], builtOnBy: ['Old'], passedOver: [], otherVersion: null, lacks: [], refused: [], unprovided: [] });
     expect(r.get('files')!.builtOnBy).toEqual(['Nesting']);
     expect(r.get('old')!.addsTo).toEqual(['Nesting']);
     expect(r.get('old')!.passedOver).toEqual([

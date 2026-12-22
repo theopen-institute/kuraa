@@ -18,7 +18,7 @@ import type { WakeAddress } from './wake.js';
 import type { SyncHost } from './sync-host.js';
 import { onlyHere } from './onlyHere.js';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
-import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
+import { PROTOCOL, refsSeqNow, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
 import { PEER_SPACES } from './transfer.js';
 import { SPACES } from '../base/spaceRefs.js';
@@ -40,6 +40,7 @@ import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../base/paces.js';
 import { Behind } from './behind.js';
 import { Bringing } from './bringing.js';
+import { PerDevice } from './perDevice.js';
 import { Members, type ClaimPlan, type ClaimShown, type LinkInfo, type PeopleInfo } from './members.js';
 import { mayChange as mayChangeAt } from './gate.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
@@ -305,6 +306,8 @@ export class Peers {
       this.syncFrom(link);
       this.syncData(link);
       this.node.sealedHeard(link);
+      // What was asked of it while its link was replaced (1000 A11): asked again on this one, the doer joining it.
+      this.elsewhere.work.back(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
       this.statusChanged();
@@ -317,7 +320,8 @@ export class Peers {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
       this.rooms?.disconnected(link);
       this.yours.closed(link);
-      if (!this.node.links.get(link.key)?.accepted) this.elsewhere.work.gone(link.key);
+      // What was asked of it waits a moment for it to connect again (1000 A11: a link is replaced by closing it first).
+      if (!this.node.links.get(link.key)?.accepted) this.elsewhere.work.lost(link.key);
       // Whether it went with this device's latest work (0551), kept at once; a member's device behind starts afresh
       // when it comes back (a server's is kept: one that keeps not taking work in is not relied on, syncsThroughServer).
       if (link.accepted && this.sameWorkspace(link)) {
@@ -607,7 +611,9 @@ export class Peers {
     this.announceAt = Date.now() + ms;
     this.announceTimer = setTimeout(() => {
       this.announceTimer = undefined;
-      void Promise.all([this.node.heads(), this.node.dataRefs()]).then(([heads, data]) => this.node.broadcastRefs(heads, data)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
+      // The number on what is said, taken before the refs are read (1000 A6).
+      const refsSeq = refsSeqNow();
+      void Promise.all([this.node.heads(), this.node.dataRefs()]).then(([heads, data]) => this.node.broadcastRefs(heads, data, refsSeq)).catch((e: Error) => this.host.log(`peers: ${e.message}`));
     }, ms);
   }
 
@@ -842,6 +848,11 @@ export class Peers {
     return this.paths.mayMake(folder);
   }
 
+  /** Whether this person may change a path here, as the gate will judge it (1000 R1): pathRules.ts. */
+  mayChangeHere(path: string, o?: { space?: string | null }): Promise<boolean> {
+    return this.paths.mayChangeHere(path, o);
+  }
+
   marks(paths: string[]): ReturnType<PathRules['marks']> {
     return this.paths.marks(paths);
   }
@@ -943,23 +954,15 @@ export class Peers {
     this.saidInClear.set(link.key, new Set(said.slice(-SAID_IN_CLEAR_MOST)));
   }
 
-  private droppingAgain: Promise<void> | null = null;
-  private dropAgain = false;
+  /** dropSpaces asked again, once at a time (1000 R9): one workspace's, so one key. */
+  private readonly dropping = new PerDevice<'spaces'>({
+    stopped: () => this.closed,
+    failed: (_k, e) => this.host.log(`peers: letting go of the spaces held: ${e.message}`),
+  });
 
   /** dropSpaces asked again as a carried log grows, once at a time: asked meanwhile, once more after (a log grows by many blocks). */
   private dropSpacesAgain(): void {
-    if (this.droppingAgain) {
-      this.dropAgain = true;
-      return;
-    }
-    this.droppingAgain = this.dropSpaces().finally(() => {
-      this.droppingAgain = null;
-      if (this.dropAgain) {
-        this.dropAgain = false;
-        this.dropSpacesAgain();
-      }
-      this.dropAgain = false;
-    });
+    void this.dropping.run('spaces', () => this.dropSpaces());
   }
 
   /**
@@ -1123,6 +1126,11 @@ export class Peers {
   /** The claim of ownership this person would make (0753: founding.ts, Host.fork). */
   founding(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<Founding> {
     return this.members.founding(o);
+  }
+
+  /** Why this person may not leave the workspace, or null (Members.whyNotLeave): asked before a claim says anything (1000 A7). */
+  whyNotLeave(): Promise<string | null> {
+    return this.members.whyNotLeave();
   }
 
   /** The claim's notice, said before leaving (0689, 0753). */

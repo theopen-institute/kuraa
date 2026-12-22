@@ -55,6 +55,12 @@ const HEX64 = /^[0-9a-f]{64}$/;
  */
 export const NO_ANSWER = 'the other device closed the stream without answering';
 
+/** A pack read as it is taken in, a piece at a time, never joined into one (1000 S3): its bytes, and its pieces anew each time asked. */
+export interface PackSource {
+  bytes: number;
+  chunks(): AsyncIterable<Uint8Array>;
+}
+
 export function frame(value: unknown): Buffer {
   const json = Buffer.from(JSON.stringify(value), 'utf8');
   const head = Buffer.alloc(4);

@@ -1,0 +1,52 @@
+// The workspace's history as features read it (history.ts, WorkspaceContext.history): its log bounded (1000 K10).
+import { afterEach, describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gitHistory } from '../src/history.js';
+import { ProgramRepository } from './programRepository.js';
+
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+const dirs: string[] = [];
+const repos: ProgramRepository[] = [];
+
+afterEach(() => {
+  for (const r of repos.splice(0)) r.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+/** A repository of `n` commits, the first oldest, each a day after the one before. */
+function repo(n: number): { repo: ProgramRepository; ids: string[] } {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-history-'));
+  dirs.push(dir);
+  git(dir, 'init', '-q', '-b', 'main');
+  git(dir, 'config', 'user.name', 'Ada');
+  git(dir, 'config', 'user.email', 'ada@example.org');
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) {
+    writeFileSync(join(dir, 'notes.md'), `# Notes\n\nDay ${i}.\n`);
+    git(dir, 'add', '-A');
+    const date = `2026-01-${String(i + 1).padStart(2, '0')}T10:00:00Z`;
+    execFileSync('git', ['commit', '-q', '-m', `Day ${i}`], { cwd: dir, env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
+    ids.unshift(git(dir, 'rev-parse', 'HEAD'));
+  }
+  const r = ProgramRepository.at(dir);
+  repos.push(r);
+  return { repo: r, ids };
+}
+
+describe('the history’s log, as a feature reads it (1000 K10)', () => {
+  it('gives the newest commits, at most as many as asked, and never more than the host’s bound', async () => {
+    const { repo: r, ids } = repo(5);
+    expect((await gitHistory(r).log()).map((c) => c.id)).toEqual(ids);
+    expect((await gitHistory(r).log({ max: 2 })).map((c) => c.id)).toEqual(ids.slice(0, 2));
+    expect(await gitHistory(r).log({ max: 0 })).toEqual([]);
+    // The host's bound: the oldest dropped, whatever is asked.
+    expect((await gitHistory(r, 3).log()).map((c) => c.id)).toEqual(ids.slice(0, 3));
+    expect((await gitHistory(r, 3).log({ max: 4 })).map((c) => c.id)).toEqual(ids.slice(0, 3));
+    expect((await gitHistory(r, 3).log({ since: '2026-01-04T00:00:00Z' })).map((c) => c.id)).toEqual(ids.slice(0, 2));
+    await expect(gitHistory(r).log({ max: -1 })).rejects.toThrow(/max: a whole number/);
+    await expect(gitHistory(r).log({ max: 1.5 })).rejects.toThrow(/max: a whole number/);
+  });
+});

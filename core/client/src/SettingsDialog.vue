@@ -149,15 +149,6 @@ function onEscape() {
           testid="welcome-other-device"
           @open="signingIn = 'device'"
         />
-        <!-- Your recovery key alone (0806, step 3): every other device of yours lost, your servers give back the rest. -->
-        <SubpanelLink
-          v-if="person && shell.managesHost"
-          class="welcome-other-device"
-          :title="S.settings.haveRecoveryKey"
-          :about="S.settings.haveRecoveryKeyAbout"
-          testid="welcome-recovery-key"
-          @open="signingIn = 'recovery'"
-        />
         <!-- A server's account (0611, 0620), signed in to or made: a way of its own, as anyone may make one (0640). -->
         <SubpanelLink
           v-if="person?.account"
@@ -190,6 +181,12 @@ function onEscape() {
           </div>
           <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
         </fieldset>
+        <!-- Your recovery key alone (0806, step 3): every other device of yours lost, your servers give back the rest. Not
+             one of the ways in, as if a convenience (1002): a line of its own, for when nothing else is left. -->
+        <p v-if="person && shell.managesHost" class="muted welcome-lost" data-testid="welcome-lost">
+          {{ S.settings.lostEveryDevice }}
+          <button type="button" class="link" data-testid="welcome-recovery-key" @click="signingIn = 'recovery'">{{ S.settings.haveRecoveryKey }}</button>
+        </p>
         <div class="modal-actions">
           <button type="button" data-testid="welcome-new" @click="existing = false">{{ S.settings.newHere }}</button>
         </div>

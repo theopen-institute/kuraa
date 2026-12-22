@@ -35,8 +35,11 @@ export interface ShownFilesContext {
 
 export function useShownFiles(ctx: ShownFilesContext) {
   const { api, fileByPath, person } = useShellState();
-  /** Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view (0213). */
-  const shownPlaces = new Map<string, FilePlaces>();
+  /**
+   * Each shown file's places, once its view offers them (0202), by host and path: where a match is brought into view
+   * (0213). One for each pane showing it, the last offered last (1000 C3: one pane's closing took the other's away too).
+   */
+  const shownPlaces = new Map<string, FilePlaces[]>();
   /** A match, or a range of its text, to bring into view in a shown file once its view offers its places (it is still loading). */
   const shownMatches = new Map<string, ShownTarget>();
   const shownKey = (p: string) => `${api.value.baseUrl}|${p}`;
@@ -64,7 +67,7 @@ export function useShownFiles(ctx: ShownFilesContext) {
   /** A search match, or a range of its text, in a shown file opened: brought into view now if its view offers its places, else once it does. */
   function revealMatch(p: string, target: ShownTarget) {
     const key = shownKey(p);
-    const places = shownPlaces.get(key);
+    const places = shownPlaces.get(key)?.at(-1);
     if (places) revealInShown(places, target);
     else {
       shownMatches.clear();
@@ -116,8 +119,9 @@ export function useShownFiles(ctx: ShownFilesContext) {
           // Its places, once it names them: each feature in use that acts on such a file started on it.
           offer: (places) => {
             if (closed) return;
+            const others = (shownPlaces.get(placesKey) ?? []).filter((x) => x !== offered && x !== places);
             offered = places;
-            shownPlaces.set(placesKey, places);
+            shownPlaces.set(placesKey, [...others, places]);
             // A search match it was opened at (0213), now that it can be found.
             const match = shownMatches.get(placesKey);
             shownMatches.delete(placesKey);
@@ -130,7 +134,10 @@ export function useShownFiles(ctx: ShownFilesContext) {
           stopFeatures?.();
           unmount();
           band.remove();
-          if (offered && shownPlaces.get(placesKey) === offered) shownPlaces.delete(placesKey);
+          // Its own let go of; another pane's showing the same file kept.
+          const left = (shownPlaces.get(placesKey) ?? []).filter((x) => x !== offered);
+          if (left.length) shownPlaces.set(placesKey, left);
+          else shownPlaces.delete(placesKey);
         };
       };
       keepMount(shownMounts, key, m);

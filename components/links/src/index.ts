@@ -7,7 +7,8 @@
 // Its host half keeps, on this device, which document carries which id: read
 // from the documents' headers, brought up to date from what changes here, in a
 // merge, or on the disk (Finder, git outside the app), never kept in the
-// workspace. Its client halves are told when that changes.
+// workspace. Its client halves are told when that changes. The ids themselves
+// are the core's to give (1000 M6): to a document as it is made, and to a copy.
 //
 //   its routes   GET ids        where each id is ({ ids, titles, twice }: IdLookup)
 //                GET id?path=   the id a document carries now, or null
@@ -16,8 +17,8 @@
 //                GET bookmarks, POST bookmarks   the workspace's bookmarks (0210: `.kuraa-bookmarks.yml`), set whole
 //                each defined once in ./routes.ts, for the host part and its pages
 import { routeError } from '@kuraa-writer/feature-kit';
-import { contribute, contributeOpened, defineHost, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type Json, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
-import { documentIdFields, documentIdIn, importOf, isImportPath, IMPORTED_FROM, newDocumentId, type Imported } from '@kuraa-writer/feature-kit/workspace';
+import { contribute, contributeOpened, defineHost, OUTSIDE_LINKS, RENDER_LINKS, route, WORKSPACE_INDEX_SERVICE, type Json, type WorkspaceContext, type OutsideLinkView, type RenderOf, type ResolvedLinks } from '@kuraa-writer/host-kit';
+import { documentIdIn, importOf, isImportPath, IMPORTED_FROM, type Imported } from '@kuraa-writer/feature-kit/workspace';
 import type { IdLookup } from './contract.js';
 import { DocumentIds, type Carried } from './ids.js';
 import { createHash } from 'node:crypto';
@@ -248,39 +249,19 @@ export const linksFeature = defineHost({
         saveReadings();
       });
     };
-    /** Whether every document has been read once: until then, which ids are taken is not known (0189). */
-    let allRead = false;
-    /** Documents made, while it was not known, with an id of their own: looked at once it is. */
-    const unsure: { path: string; id: string }[] = [];
-    const ready = readAll().then(() => {
-      allRead = true;
-      // One made meanwhile with the id another document here carries (a copy): given one of its own, as a copy is.
-      void then(async () => {
-        for (const { path, id } of unsure.splice(0)) {
-          // As its file says now (it may not have been read yet), and whoever else carries the id.
-          if ((await carriedBy(ctx, path))?.id !== id) continue;
-          const l = ids.lookup();
-          const of = (l.twice[id] ?? (l.ids[id] ? [l.ids[id]] : [])).find((p) => p !== path);
-          if (!of) continue;
-          try {
-            await ctx.setHeader(path, documentIdFields(newDocumentId()), { message: S.copyGiven(path, of) });
-          } catch (e) {
-            ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
-          }
-        }
-      });
-    });
+    const ready = readAll();
     /** Each document's links, kept while its text is the same: Linked from parses only what changed. */
     const outgoing = new LinksCache((text) => createHash('sha1').update(text).digest('hex'));
 
     /**
-     * A copy made on this device outside the app (Finder, an editor's Save As) carries its original's id: given one of
-     * its own, by this device alone, where the original is still there with it (else it was moved, not copied). One
-     * that comes by a merge keeps it: two devices would each give it another (a link goes to the first by path).
+     * Files changed on the disk outside the app. A copy made there (Finder, an editor's Save As) carries its original's
+     * id until the core gives it one of its own (1000 M6), read again then as it is committed. Where the document that
+     * carried the id before no longer does, it was moved, not copied: where it was, read as it is now. The watcher may
+     * never say that path went: one the app made and another program moved away a moment later (chokidar tells of a file
+     * gone only once it has seen it come).
      */
-    const copiesOnDisk = (paths: readonly string[]) => {
+    const onDisk = (paths: readonly string[]) => {
       if (paths.some(looksLikeFolder)) return readAll();
-      const copies: { path: string; of: string }[] = [];
       return then(async () => {
         const before = ids.lookup().ids;
         for (const path of paths) note(path, await reading(path));
@@ -289,21 +270,7 @@ export const linksFeature = defineHost({
           const of = id ? before[id] : undefined;
           if (!id || !of || of === path) continue;
           const there = await reading(of);
-          if (there.carried?.id === id) {
-            copies.push({ path, of });
-            continue;
-          }
-          // Moved, not copied: where it was, as it is now. The watcher may never say that path went: one the app made
-          // and another program moved away a moment later (chokidar tells of a file gone only once it has seen it come).
-          note(of, there);
-        }
-      }).then(async () => {
-        for (const { path, of } of copies) {
-          try {
-            await ctx.setHeader(path, documentIdFields(newDocumentId()), { message: S.copyGiven(path, of) });
-          } catch (e) {
-            ctx.log(`links: ${path}, a copy of ${of}, kept its id: ${(e as Error).message}`);
-          }
+          if (there.carried?.id !== id) note(of, there);
         }
       });
     };
@@ -334,7 +301,7 @@ export const linksFeature = defineHost({
         book.remove(path, folder);
         void ctx.kept('aliases').setJson(book.saved()).catch(() => undefined);
       })),
-      ctx.on('disk', ({ paths, all }) => (all ? readAll() : copiesOnDisk(paths))),
+      ctx.on('disk', ({ paths, all }) => (all ? readAll() : onDisk(paths))),
     ];
 
     return {
@@ -348,22 +315,6 @@ export const linksFeature = defineHost({
           },
           sync: async () => undefined,
           unlink: async () => false,
-        }),
-        // A document made here is given its id as it is made (0182), in its first version: no change of anyone else's
-        // later. One that comes with an id of its own keeps it, unless a document here has it already (a copy).
-        contribute(NEW_DOCUMENT, {
-          fields(path, text) {
-            const type = ctx.typeOf(path);
-            if (!type?.header || ctx.belongsTo(path) !== null) return null;
-            const own = documentIdIn(type.header.read(text));
-            // Its own kept, unless a document here has it already; not known yet as the host starts: looked at once it is.
-            if (own && !allRead) {
-              unsure.push({ path, id: own });
-              return null;
-            }
-            if (own && !(own in ids.lookup().ids)) return null;
-            return documentIdFields(newDocumentId());
-          },
         }),
         // Links to documents in a render (Preview, Export, Compile): to their sections of a book, else words alone.
         contribute(RENDER_LINKS, {

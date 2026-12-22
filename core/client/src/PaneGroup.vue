@@ -71,7 +71,7 @@ export interface PaneGroupApp {
   readonly settings: Settings;
   readonly workspace: WorkspaceInfo | null;
   readonly shell: Shell;
-  readonly shownDrawn: Map<string, number>;
+  readonly shownDrawn: ReadonlyMap<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
   readonly features: FeatureHost['features']['value'];
   readonly overPanels: FeatureHost['overPanels']['value'];
@@ -113,6 +113,11 @@ export interface PaneGroupApp {
   linkAct: (p: string, what: 'take-over' | 'unlink' | 'update') => Promise<void>;
   showPage: (feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }) => boolean;
   fileAt: (p: string | null) => TreeFile | null;
+  /**
+   * The command of a type's format that goes to the next conflict (1000 M3: its editor module's `menu`, `when:
+   * 'conflicts'`), with its keys as they are now ('' for none); null where its editor has none.
+   */
+  conflictsCommand: (type: string) => { id: string; label: string; keys: string } | null;
   /** A pane's open document (0423 §3: `OpenDocument`), once its surface has said it is open. */
   documentOf: (group: string) => OpenDocument | null;
   /** Goes up as a pane's document changes: what follows it is told. */
@@ -146,6 +151,8 @@ const props = defineProps<{
 // drawing, which a keystroke would otherwise draw again, its panels with it.
 const documentTick = () => props.app.documentTick(props.v.id);
 const openDocument = () => props.app.documentOf(props.v.id);
+/** The bar over its conflicts: its format's way to the next (1000 M3), where it has one. */
+const conflictsGo = computed(() => (props.v.type ? props.app.conflictsCommand(props.v.type.id) : null));
 /** A file shown as it is: no document to follow. */
 const noTick = () => 0;
 const noDocument = () => null;
@@ -345,10 +352,10 @@ onBeforeUnmount(() => gripDown?.());
         <div :style="{ display: v.pane.viewing ? 'none' : 'contents' }">
           <AccessBar v-if="v.access" :access="v.access" @show="app.showNotKept" />
           <LinkBar v-if="app.linkOf(v.path)" :link="app.linkOf(v.path)!" :act="(what) => app.linkAct(v.path!, what)" :show="(at, how) => app.showPage(at.feature, at.page, at.arg, { in: how })" />
-          <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next. -->
+          <!-- Conflicts kept in the text (0192): said over it while there are some, with the way to the next where its format has one (1000 M3). -->
           <div v-if="v.active && !v.pane.showSource && (app.fileAt(v.path)?.conflicts ?? 0) > 0" class="conflicts-bar" role="status" data-testid="conflicts-bar">
             <span>{{ S.menu.conflicts(app.fileAt(v.path)!.conflicts!) }}</span>
-            <button type="button" :title="`${S.menu.nextConflictTitle} (F8)`" data-testid="conflict-next" @click="app.documentOf(v.id)?.command('nextConflict')">{{ S.menu.nextConflict }}</button>
+            <button v-if="conflictsGo" type="button" :title="conflictsGo.keys ? `${conflictsGo.label} (${keyLabel(conflictsGo.keys)})` : conflictsGo.label" data-testid="conflict-next" @click="app.documentOf(v.id)?.command(conflictsGo.id)">{{ S.menu.nextConflict }}</button>
           </div>
           <!-- The document, drawn by the surface that opens it (0423 §3), given its tab's frame; over it, features' panels (the Outline: 0089), the active pane's, over the rich view only. -->
           <div class="document-surface">

@@ -37,7 +37,7 @@ declare function versionParts(version: PointVersion): {
  * version, its kind (0468), and for a provider contract what passes it on.
  */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.run.engines': "1.1";
+    readonly 'kuraa.run.engines': "1.2";
     readonly 'kuraa.run.environments': "1.0";
     readonly 'kuraa.run.tools': "1.0";
     readonly 'kuraa.run.renderers': "1.2";

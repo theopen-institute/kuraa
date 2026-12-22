@@ -17,7 +17,7 @@ const surface = (s: Partial<Surface> & Pick<Surface, 'id'>): Surface => ({ label
 /** A feature in use whose part contributed these surfaces, and these commands of its own (`shell.menus`). */
 const active = (id: string, surfaces: Surface[], p?: FeaturePoints | null, commands: { id: string; label: string }[] = []): ActiveFeature => {
   const contributes: Contribution[] = [...surfaces.map((s) => contribute(SHELL_SURFACES_2, s)), ...(commands.length ? [contribute(SHELL_MENUS_2, { commands })] : [])];
-  return { feature: { id, navigation: false, contributes, services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never };
+  return { feature: { id, navigation: false, contributes, leftOut: [], services: () => null, start: () => () => undefined }, status: status(id, p), ctx: {} as never };
 };
 /** A page part contributing these surfaces. */
 const surfacesPage = (id: string, ...surfaces: Surface[]) => definePage(id, () => ({ contributes: surfaces.map((x) => contribute(SHELL_SURFACES_2, x)) }));
@@ -47,7 +47,7 @@ describe('surfaces read from the features in use', () => {
     const old = surface({ id: 'old', place: { region: 'beside' } });
     const contributes = pageAsServed(definePage('old', () => ({ contributes: [contribute(SHELL_SURFACES, old)] })), named).page({} as never)!.contributes!;
     expect(contributes.map((c) => c.point)).toEqual([SHELL_SURFACES_2]);
-    const feature = (c: readonly Contribution[]): ActiveFeature => ({ feature: { id: 'old', navigation: false, contributes: c, services: () => null, start: () => () => undefined }, status: status('old', named), ctx: {} as never });
+    const feature = (c: readonly Contribution[]): ActiveFeature => ({ feature: { id: 'old', navigation: false, contributes: c, leftOut: [], services: () => null, start: () => () => undefined }, status: status('old', named), ctx: {} as never });
     const { surfaces, refused } = readSurfaces([feature(contributes)]);
     expect([surfaces.map((s) => s.surface), refused]).toEqual([[old], []]);
     // Not through the harness: a surface of a major the page no longer reads.
@@ -60,9 +60,12 @@ describe('surfaces read from the features in use', () => {
   });
 
   it('make a command for those opened by keys, by `opens.command`, else by the id after the feature’s', () => {
-    expect(surfaceCommand(surface({ id: 'quickopen', opens: {} }))).toBe('quickopen');
-    expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }))).toBe('bar');
-    expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }))).toBe('open');
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: {} }), 'quickopen')).toBe('quickopen');
+    expect(surfaceCommand(surface({ id: 'find.bar', opens: {} }), 'find')).toBe('bar');
+    expect(surfaceCommand(surface({ id: 'quickopen', opens: { command: 'open' } }), 'quickopen')).toBe('open');
+    // One from elsewhere (1000 K1): after its whole id, its publisher's with it; named by it alone, its id.
+    expect(surfaceCommand(surface({ id: 'acme.words.panel', opens: {} }), 'acme.words')).toBe('panel');
+    expect(surfaceCommand(surface({ id: 'acme.words', opens: {} }), 'acme.words')).toBe('acme.words');
     const s = surface({ id: 'quickopen', label: 'Go to file', opens: { command: 'open', keys: 'Mod-p', help: 'Go to a file' } });
     expect(commandsOf({ id: 'quickopen' }, 'Finding', { surfaces: [s, surface({ id: 'quickopen.quiet' })] }))
       .toEqual([{ feature: 'quickopen', id: 'open', label: 'Go to file', keys: 'Mod-p', about: 'workspace', group: 'Finding', help: 'Go to a file', surface: 'quickopen' }]);
@@ -141,6 +144,34 @@ describe('surfaces in the shell', () => {
     down();
     ctx.window.close('other');
     expect(h.dialogPanels.value).toEqual([]);
+    h.dispose();
+  });
+
+  it('give the editor’s view in their frames only where their manifests name kuraa.prosemirror, or shell.surfaces 1, which gave it (1000 K4)', async () => {
+    const frames: Record<string, SurfaceFrame> = {};
+    const of = (id: string) => surface({ id, mount: (_el, f) => void (frames[id] = f) });
+    const clients = { pm: surfacesPage('pm', of('pm')), old: surfacesPage('old', of('old')), plain: surfacesPage('plain', of('plain')) };
+    const { h } = host(clients, [
+      status('pm', points({ requires: { 'shell.surfaces': '2.0', 'kuraa.prosemirror': '1.2' } })),
+      status('old', points({ requires: { 'shell.surfaces': '1.0' } })),
+      status('plain'),
+    ]);
+    await h.load();
+    await nextTick();
+    const view = { pm: true };
+    const doc = { path: 'a.md', view: () => view, source: () => false };
+    const panelCtx = { onAsk: () => () => undefined, close: () => undefined, view: () => view, open: () => doc } as never;
+    for (const id of ['pm', 'old', 'plain']) {
+      h.openSurface(id);
+      h.dialogPanels.value[0]!.panel.mount({} as HTMLElement, panelCtx);
+    }
+    expect(() => frames.plain!.document!.view()).toThrow(/^The feature plain reads the editor’s view without its manifest saying so \("requires": \{ "kuraa\.prosemirror": "1\.\d+" \}\)\.$/);
+    expect(() => frames.plain!.document!.opened()!.view()).toThrow(/plain reads the editor’s view without/);
+    expect(frames.plain!.document!.opened()!.path).toBe('a.md');
+    for (const id of ['pm', 'old']) {
+      expect(frames[id]!.document!.view(), id).toBe(view);
+      expect(frames[id]!.document!.opened()!.view(), id).toBe(view);
+    }
     h.dispose();
   });
 

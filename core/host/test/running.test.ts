@@ -83,7 +83,7 @@ function setup(o: {
     root, stateDir: join(root, '.state'),
     providers: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), featureOf: new Map() },
     options: { engines: ['fake'], ...o.options },
-    broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+    broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined,
     hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs, overrunGraceMs: o.overrunGraceMs, changedSince: o.changedSince,
   });
   runners.push(runner);

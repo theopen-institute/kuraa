@@ -67,11 +67,11 @@ export interface CompileFolder {
 export const COMPILE_FOLDER = contributionPoint<CompileFolder>('kuraa.compile-folder', 1);
 
 /**
- * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
- * be written: asked of every feature in use, in turn, for each new document made with a header (New file, an import,
- * a split, a note copied in), and set in it, so they are in its first version, in the commit that adds it, and no one
- * else's change. A file made without a header (a plain README) is not asked about. The first feature to give a field
- * has it. Null for none. Asked while the host makes the file: quick, at once (not a promise), and never throwing (one
+ * Header fields for a document as it is made here, by its path and its text as it is to be written: asked of every
+ * feature in use, in turn, for each new document made with a header (New file, an import, a split, a note copied in),
+ * and set in it, so they are in its first version, in the commit that adds it, and no one else's change. A file made
+ * without a header (a plain README) is not asked about. The first feature to give a field has it. Its id
+ * (`kuraa-document-id`, 0182) is the core's to give (1000 M6): a feature's is passed over. Null for none. Asked while the host makes the file: quick, at once (not a promise), and never throwing (one
  * that throws is logged and taken as giving none).
  */
 export interface NewDocument {

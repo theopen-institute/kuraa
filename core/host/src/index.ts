@@ -14,7 +14,16 @@ export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows }
 export { runProviders, type RunProviders } from './run-providers.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
 /** What this host serves of the core's points: the kits' newest versions, older majors and translations (0434 §2, §4). */
-export { CORE_POINTS } from './manifest-schema.js';
+export { CORE_POINTS, manifestSchema, ofOptionType, scopeOf, scopeProblem, type OptionSchema, type OptionsSchema } from './manifest-schema.js';
+/** A component's options (1001 §4, 1000 M1): checked, typed from a command line, given. */
+export { givenOptions, optionAssignment, optionFlags, optionProblem, optionsFor, optionTyped, type OptionsMade, type OptionValue } from './component-options.js';
+// What a server's parts are opened, kept and reached by (1001), as every part is: core/server's serverParts.ts.
+export { featureProblem } from './feature-shape.js';
+export { carryServer, type Carried } from './carries/index.js';
+export { closePart, openPart, partLife, PartClosed, type PartLife } from './part-lifetime.js';
+export { checkedFetch } from './network.js';
+export { serveTyped } from './feature-routes.js';
+export { sendFeatureFile } from './http-core.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
@@ -74,7 +83,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, ComponentSet, RefusalCode, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
 /** The meeting point (0806, step 2): a server waiting there for its people, a device finding them (loaded only when called). */
 export function meetingPoint() {
@@ -114,7 +123,9 @@ export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { personTag } from './person-word.js';
-export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
+export { deviceEntry, hubAddress, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
+/** The start every device's host passes through (1000 S1): its log, errors borne, memory and network heard, its data folder held. */
+export { deviceStart, keepConsole, type DeviceStart, type DeviceStartOptions } from './deviceStart.js';
 export { forServerDevice, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, lockHolder, processAlive } from './processLock.js';
 export { endChildGroups, runProgram, runProgramSync } from './programs.js';

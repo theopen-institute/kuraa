@@ -6,7 +6,7 @@
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
-import { opCounts, together, type Cut } from './cuts.js';
+import { opCounts, together, withCutoff, type Cut } from './cuts.js';
 import { boundGrantMessage, byIdentity, handoverMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
 import { verifyHex } from './keyKinds.js';
 
@@ -175,18 +175,18 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     }
     return { ...cut, ...(spaces.size ? { spaces } : {}), ...(waiting.size ? { waiting: [...waiting].sort() } : {}) };
   };
-  const out = (who: string, commits: readonly string[] | undefined, removal: string | null) => {
+  const out = (who: string, said: { cutoff?: readonly string[]; inSpaces?: readonly string[] }, removal: string | null) => {
     const had = people.get(who);
-    people.set(who, readersSaid(removal, { ...had, person: who, commits: together(had?.commits, commits), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' }));
+    people.set(who, readersSaid(removal, { ...had, person: who, ...withCutoff(had, said.cutoff, said.inSpaces), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' }));
   };
-  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits, null);
+  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, { cutoff: commits }, null);
   const appliedSet = new Set(s.applied);
   const keys = new Map(s.dropped);
   for (const e of judged) {
     const op = e.op;
     if (op.t === 'drop' && appliedSet.has(e.id) && keys.has(op.key)) keys.set(op.key, readersSaid(e.id, keys.get(op.key)!));
     if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
-    out(op.who, op.cutoff, e.id);
+    out(op.who, op, e.id);
   }
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
@@ -283,7 +283,7 @@ interface State {
 }
 
 /** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
-const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits: [...commits], ops: null, why: 'dropped' });
+const droppedCut = (commits: readonly string[], inSpaces?: readonly string[]): Cut => ({ person: null, commits: [...commits], ...(inSpaces ? { inSpaces: [...inSpaces] } : {}), ops: null, why: 'dropped' });
 
 /** A view of a state to judge by. */
 const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed });
@@ -660,7 +660,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       return true;
     }
     case 'drop':
-      s.dropped.set(op.key, droppedCut(op.cutoff ?? []));
+      s.dropped.set(op.key, droppedCut(op.cutoff ?? [], op.inSpaces));
       s.servers.delete(op.key);
       if (op.open?.length) s.opens.set(e.id, op.open);
       return true;

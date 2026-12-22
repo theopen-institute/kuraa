@@ -57,7 +57,7 @@
 //   The genesis's admin is the first owner.
 //
 // - drop (0072): a person's signing key (one computer of theirs) no longer counts
-//   here, with the commits the dropper had (`cutoff`): its devices stop syncing,
+//   here, with the commits the dropper had (`cutoff`; the spaces' apart, `inSpaces`): its devices stop syncing,
 //   and what it signs from then on counts for nothing. Its own person's to make,
 //   or an admin's (the owner's, for an admin's computer). For good.
 //

@@ -39,8 +39,10 @@ export type PolicyOp =
   /**
    * `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. `open`
    * (0959): the spaces its cutoff leaves to their readers to say, those the person reads of which the remover held nothing.
+   * `inSpaces` (1000 A1, since protocol 34): the tips of the spaces the remover held, together, which is whose not said;
+   * `cutoff` is then of the workspace's own branches alone. Without it, as made before, `cutoff` is both in one list.
    */
-  | { t: 'revoke'; group: string; who: string; cutoff?: string[]; secret?: SealedSecret; open?: string[] }
+  | { t: 'revoke'; group: string; who: string; cutoff?: string[]; inSpaces?: string[]; secret?: SealedSecret; open?: string[] }
   | {
       t: 'join'; group: string; role: JoinRole; link: string; once: boolean; granter: string; grant: string;
       /** The link's expiry and maker (0071: signed in the grant). */
@@ -66,7 +68,8 @@ export type PolicyOp =
    * before, until 0.37).
    */
   | { t: 'owner'; who: string; n?: number; link?: string; personKey?: string; given?: string }
-  | { t: 'drop'; key: string; cutoff?: string[]; secret?: SealedSecret; open?: string[] }
+  /** `cutoff`, `inSpaces`, `secret`, `open`: as a revoke's. */
+  | { t: 'drop'; key: string; cutoff?: string[]; inSpaces?: string[]; secret?: SealedSecret; open?: string[] }
   /**
    * A space's cutoff, said by one of its readers (0959) for a removal (`of`, a `revoke` or `drop`) that left it open: the
    * tips of the space as the reader's device held them as it took the removal in. Several count together.
@@ -241,18 +244,21 @@ export const sealedSecretText = (s: SealedSecret | undefined): string[] => (s ? 
 /** The spaces a removal's cutoff leaves open, in a signed text (0959): `o:` and the list; nothing where it leaves none, as before. */
 const openText = (spaces: string[] | undefined): string[] => (spaces?.length ? [`o:${signedList(spaces)}`] : []);
 
+/** The spaces' tips of a removal's cutoff, in a signed text (1000 A1): `c:` and the list, said even where it holds none; nothing in one from before. */
+const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${signedList(tips)}`] : []);
+
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
     // TRANSITION(0915, until 0.36): a genesis of the old form, by its admins.
     case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
-    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret), ...openText(op.open));
+    case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
     case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
-    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...sealedSecretText(op.secret), ...openText(op.open));
+    case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'cutoff': return signedText('cutoff', op.of, op.space, signedList(op.heads));
     case 'unlink': return signedText('unlink', op.link, op.group);
     case 'admit': return signedText('admit', op.link, op.key);
@@ -346,6 +352,9 @@ const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 const spaceId = z.string().regex(/^[0-9a-f]{32}$/);
 const publicationId = z.string().regex(/^[0-9a-f]{32}$/);
 const cutoff = sortedUnique(commit).optional();
+/** The spaces' tips apart (1000 A1): only beside a cutoff, which is then the workspace's own alone. */
+const inSpaces = sortedUnique(commit).optional();
+const spacesBesideCutoff = (o: { cutoff?: string[]; inSpaces?: string[] }) => o.inSpaces === undefined || o.cutoff !== undefined;
 const who = z.string().regex(whoTest);
 /** The most devices a removal seals the secret to (0916): a workspace's devices, with room. */
 export const MOST_SEALED_TO = 5000;
@@ -391,7 +400,7 @@ const genesisState = z.object({
 export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState) }),
   z.object({ t: z.literal('grant'), group, who, role }),
-  z.object({ t: z.literal('revoke'), group, who, cutoff, secret: sealedSecret.optional(), open }),
+  z.object({ t: z.literal('revoke'), group, who, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({
     t: z.literal('join'), group, role: z.enum(['admin', 'member', 'server']), link: linkId, once: z.boolean(), granter: hexKey, grant: signature,
     expires: z.int().nonnegative(), issuer: hexKey, linkKey: hexKey.optional(), linkProof: signature.optional(), reads: z.literal('all').optional(),
@@ -405,7 +414,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('owner'), who: hexKey, n: z.int().positive().optional(), link: linkId.optional(), personKey: identityKey.optional(), given: signature.optional() })
     // The identity's word (0979): its key, signature and number together, or none (made before); a link only with them.
     .refine((o) => (o.n === undefined) === (o.personKey === undefined) && (o.n === undefined) === (o.given === undefined) && (o.link === undefined || o.n !== undefined)),
-  z.object({ t: z.literal('drop'), key: hexKey, cutoff, secret: sealedSecret.optional(), open }),
+  z.object({ t: z.literal('drop'), key: hexKey, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({ t: z.literal('cutoff'), of: hexKey, space: spaceId, heads: sortedUnique(commit, { min: 1 }) }),
   z.object({ t: z.literal('unlink'), link: linkId, group }),
   z.object({ t: z.literal('admit'), link: linkId, key: hexKey }),

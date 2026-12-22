@@ -71,8 +71,8 @@ export const genesisOf = (workspace: string, state: GenesisState, signer: string
 
 const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 const sortedHeads = (list: readonly string[]) => [...new Set(list)].sort();
-/** A cut's commits, with its readers' cutoffs of spaces (0959), as one list. */
-const cutHeads = (c: Cut) => sortedHeads([...(c.commits ?? []), ...[...(c.spaces?.values() ?? [])].flat()]);
+/** A cut's commits, the spaces' (1000 A1) and their readers' cutoffs (0959) with them, as one list: a genesis's state says one. */
+const cutHeads = (c: Cut) => sortedHeads([...(c.commits ?? []), ...(c.inSpaces ?? []), ...[...(c.spaces?.values() ?? [])].flat()]);
 
 /** The policy as a genesis would say it (0915; 0712's start): each list sorted, as it is signed. */
 export function genesisStateOf(p: Policy): GenesisState {

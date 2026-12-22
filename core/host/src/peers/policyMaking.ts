@@ -70,13 +70,23 @@ export interface PolicyMakingContext {
 
 type Removal = Extract<PolicyOp, { t: 'revoke' | 'drop' }>;
 
-/** A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, and the spaces it leaves open. */
+/**
+ * A removal's cutoff as a device makes it (0066, 0959: spaceCutoffs.ts, cutoffHere): the commits it has, the spaces' tips
+ * apart (1000 A1), and the spaces it leaves open.
+ */
 export interface Cutoff {
   cutoff: string[];
+  inSpaces?: string[];
   open?: string[];
 }
 /** The cutoff this device makes for a removal of someone (a person; null, no one's: a server's key). */
 export type CutoffFor = (person: string | null) => Promise<Cutoff>;
+
+/** A cutoff's tips as an operation says them: each list sorted, each once. */
+const sortedTips = (c: Cutoff): Pick<Cutoff, 'cutoff' | 'inSpaces'> => {
+  const sorted = (list: string[]) => [...new Set(list)].sort();
+  return { cutoff: sorted(c.cutoff), ...(c.inSpaces ? { inSpaces: sorted(c.inSpaces) } : {}) };
+};
 
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
@@ -202,15 +212,15 @@ export class PolicyMaking {
     // A removal's (0959): of whom it takes out, a person (none for a server, whose signing counts for nothing anyway).
     const policy = await this.ctx.policy();
     const removed = was.t === 'revoke' ? (policy.servers.has(was.who) ? null : was.who) : was.t === 'drop' ? (who.personOf.get(was.key)?.key ?? null) : null;
-    const { cutoff, open }: Cutoff = was.t !== 'revoke' && was.t !== 'drop' ? { cutoff: [] } : Array.isArray(cutoffFor) ? { cutoff: cutoffFor } : await cutoffFor(removed);
+    const { open, ...tips }: Cutoff = was.t !== 'revoke' && was.t !== 'drop' ? { cutoff: [] } : Array.isArray(cutoffFor) ? { cutoff: cutoffFor } : await cutoffFor(removed);
     const opened = open?.length && (was.t === 'drop' || (was.t === 'revoke' && was.group === WORKSPACE)) ? { open } : {};
     // A server's join is its own to make (0099): no one makes it again for it.
     if (was.t === 'join' && was.role === 'server') throw new Error('A server’s joining is the server’s own: invite it again');
     if (was.t === 'genesis' || was.t === 'start' || was.t === 'admit') throw new Error('That change is not one to make again');
     // A removal made again carries a secret of its own (0916), never the one it lost with.
     const again: PolicyOp = was.t === 'join' ? { t: 'grant', group: was.group, who: by ?? '', role: was.role as Role }
-      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, cutoff: [...new Set(cutoff)].sort(), ...opened })
-        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, cutoff: [...new Set(cutoff)].sort(), ...opened })
+      : was.t === 'revoke' ? await this.withSecret({ t: 'revoke', group: was.group, who: was.who, ...sortedTips(tips), ...opened })
+        : was.t === 'drop' ? await this.withSecret({ t: 'drop', key: was.key, ...sortedTips(tips), ...opened })
           : was;
     if (again.t === 'grant' && !again.who) throw new Error('Whose that change was is not known here');
     const made = await this.makePolicy(again, key, { mustCount: true });
@@ -364,7 +374,7 @@ export class PolicyMaking {
   async dropKey(target: string, cut: Cutoff | string[], key: KeyPair): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const c: Cutoff = Array.isArray(cut) ? { cutoff: cut } : cut;
-    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, cutoff: [...new Set(c.cutoff)].sort(), ...(c.open?.length ? { open: c.open } : {}) }), key);
+    const made = await this.makePolicy(await this.withSecret({ t: 'drop', key: target, ...sortedTips(c), ...(c.open?.length ? { open: c.open } : {}) }), key);
     if (!(await this.ctx.policy()).applied.includes(made)) throw new NotAllowed('Only an admin or its own person can remove a computer. An admin’s needs the owner.');
   }
 }

@@ -274,7 +274,7 @@ export class ServerPart implements ServerRole {
         // its members and links read again), the count was at times none, though the device stayed connected and had
         // heard it, and the second step then refused ('No member was online to hear').
         const heardBy = (await peers.status()).devices.filter((d) => d.online && !d.server).length;
-        if (!policy.out.keys.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.branchTips(), key);
+        if (!policy.out.keys.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.cutoffFor(null), key);
         await peers.node.membersChanged();
         out.push({ id: e.id, name: e.name, dropped: true, heardBy });
       } catch (err) {

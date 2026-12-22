@@ -2,7 +2,8 @@
 //
 // Reads the policy of real workspaces, from their records as they are, with this checkout's code; and, with --against,
 // with another version's (a release tag: the one devices run now), saying where the two read the same records
-// differently: who is in, in what role, and which operations count (0.34.2). Before a release that changes how the
+// differently: who is in, in what role, which operations count (0.34.2), and of everyone and every key out, which commits
+// still count, in the workspace's own history and in the spaces' (1000 A1: what the gate judges their work by). Before a release that changes how the
 // policy is read (who.ts, judging.ts, policyOrder.ts, checkpoints.ts, kel.ts, records.ts), run it against the last
 // release on the workspaces at hand (this Mac's, and copies of a server's or a phone's records): 0.34.0 shipped a reading
 // that took Mateo out of App Testing, which this would have said. Exits 1 where a workspace is read differently.
@@ -23,15 +24,21 @@ if (at >= 0 && !against) throw new Error('usage: policy-replay [--against <git r
 
 interface Reader {
   readRecord(v: unknown): unknown;
-  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final?: string[] };
+  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final: string[]; claims?: string[] };
+  identitiesOf(list: unknown[]): Map<string, unknown>;
+  standing(list: unknown[], claims: readonly string[]): unknown[];
+  whoOf(list: unknown[], ids: Map<string, unknown>): unknown;
+  cutKeysOf(list: unknown[], ids: Map<string, unknown>, who: unknown, policy: unknown): Map<string, Cut>;
   /** `final`: the handovers the chain made final (0942); a version from before takes none. */
-  policyInOrder(order: unknown[], workspace: string, pin: string | null, final?: string[]): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string> };
+  policyInOrder(order: unknown[], workspace: string, pin: string | null, final?: string[]): { groups: Map<string, Map<string, string>>; counted?: Set<string>; owner?: string | null; passedOver?: Map<string, string>; out?: { people: Map<string, Cut> } };
 }
+/** What still counts of someone, or a key, out (cuts.ts): `inSpaces` where the version says the spaces' apart. */
+interface Cut { person: string | null; commits: string[] | null; inSpaces?: string[]; spaces?: Map<string, string[]>; waiting?: string[] }
 
 async function readerAt(src: string): Promise<Reader> {
   const peers = join(src, 'peers');
   const [records, order, who] = await Promise.all([import(join(peers, 'records.ts')), import(join(peers, 'policyOrder.ts')), import(join(peers, 'who.ts'))]);
-  return { readRecord: records.readRecord, recordOrder: order.recordOrder, policyInOrder: who.policyInOrder };
+  return { readRecord: records.readRecord, recordOrder: order.recordOrder, policyInOrder: who.policyInOrder, identitiesOf: who.identitiesOf, standing: who.standing, whoOf: who.whoOf, cutKeysOf: who.cutKeysOf };
 }
 
 /** Another version's code, where its packages resolve as this checkout's: under core/host, so its node_modules serve. */
@@ -64,15 +71,21 @@ const config = (dir: string, key: string) => {
 };
 
 /** `chain`, `tail`: how many checkpoints the chain read holds, and how many records wait to be placed (0931: a chain read shorter is an order unsettled). */
-interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number>; chain: number; tail: number }
+interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number>; chain: number; tail: number; cuts: Map<string, string> }
+
+/** A cut as the gate reads it, in one text: the commits counting in the workspace's own history, in every space's, and in each space's as its readers said. */
+const cutText = (c: Cut) => JSON.stringify([c.commits, c.inSpaces ?? c.commits, [...(c.spaces ?? [])].sort(([a], [b]) => (a < b ? -1 : 1)), c.waiting ?? []]);
 
 function readWith(r: Reader, raw: unknown[], workspace: string, pin: string | null): Reading {
   const records = raw.map((v) => r.readRecord(v)).filter((x) => !!x);
   const read = r.recordOrder(records, workspace, pin);
   const p = r.policyInOrder(read.order, workspace, pin, read.final);
+  const ids = r.identitiesOf(records);
+  const who = r.whoOf(r.standing(records, read.claims ?? []), ids);
+  const cuts = new Map([...(p.out?.people ?? new Map<string, Cut>()), ...r.cutKeysOf(records, ids, who, p)].map(([k, c]) => [k, cutText(c)]));
   const passedOver = new Map<string, number>();
   for (const why of p.passedOver?.values() ?? []) passedOver.set(why, (passedOver.get(why) ?? 0) + 1);
-  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0 };
+  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0, cuts };
 }
 
 const here = await readerAt(join(repo, 'core/host/src'));
@@ -95,7 +108,7 @@ try {
       continue;
     }
     const roles = (m: Map<string, string>) => [...m].map(([w, role]) => `${name(w)} ${role}`).join(', ') || 'no one';
-    console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting\n  in: ${roles(now.members)}`);
+    console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting; ${now.cuts.size} people and keys out\n  in: ${roles(now.members)}`);
     // The handovers on record (0979): an identity's own act, or a device's key's alone, as made before.
     const handovers = (raw as { kind?: string; op?: { t?: string; personKey?: string } }[]).filter((v) => v.kind === 'policy' && v.op?.t === 'owner');
     if (handovers.length) console.log(`  handovers: ${handovers.length}, ${handovers.filter((v) => !v.op!.personKey).length} by a device's key alone`);
@@ -113,7 +126,8 @@ try {
     const roleChanged = [...now.members].filter(([w, role]) => was.members.has(w) && was.members.get(w) !== role);
     const counts = [...now.counted].filter((id) => !was.counted.has(id));
     const countsNoMore = [...was.counted].filter((id) => !now.counted.has(id));
-    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner && now.chain === was.chain && now.tail === was.tail) {
+    const cutsDiffer = [...new Set([...now.cuts.keys(), ...was.cuts.keys()])].filter((k) => now.cuts.get(k) !== was.cuts.get(k));
+    if (!joined.length && !left.length && !roleChanged.length && !counts.length && !countsNoMore.length && now.owner === was.owner && now.chain === was.chain && now.tail === was.tail && !cutsDiffer.length) {
       console.log(`  as ${against} reads it`);
       continue;
     }
@@ -126,6 +140,7 @@ try {
     for (const [w, role] of roleChanged) console.log(`    ${name(w)}: ${was.members.get(w)} → ${role}`);
     if (counts.length) console.log(`    operations counting now: ${counts.map((id) => id.slice(0, 8)).join(' ')}`);
     if (countsNoMore.length) console.log(`    operations no longer counting: ${countsNoMore.map((id) => id.slice(0, 8)).join(' ')}`);
+    if (cutsDiffer.length) console.log(`    what still counts of someone or a key out: ${cutsDiffer.map((k) => `${k.slice(0, 8)}${now.cuts.has(k) ? '' : ' (not out now)'}${was.cuts.has(k) ? '' : ' (not out before)'}`).join(', ')}`);
   }
 } finally {
   other?.drop();

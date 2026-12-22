@@ -383,8 +383,8 @@ export class Members {
     if (!policy.isOwner(me)) throw new NotAllowed('Only the workspace’s owner removes a server');
     const devices = (await this.node.identity.servers()).find((s) => s.key === key)?.devices.map((d) => d.key) ?? [];
     // Nothing a server signs counts (0099): no space left to its readers.
-    if (o.forGood) await this.node.identity.dropKey(key, { cutoff: await this.node.branchTips() }, await this.node.signingKeyNow());
-    else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, cutoff: await this.node.branchTips() });
+    if (o.forGood) await this.node.identity.dropKey(key, await this.node.cutoffFor(null), await this.node.signingKeyNow());
+    else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, ...(await this.node.cutoffFor(null)) });
     // Links for a server this device made and not yet used: unlinked, so the server does not come back by one (the
     // owner makes a new one to invite it back).
     for (const l of await this.links()) {

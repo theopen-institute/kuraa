@@ -833,8 +833,11 @@ export class PeerNode {
     return branchTips(this.o.git);
   }
 
-  /** A removal's cutoff made here (0066, 0959): the commits this device has, and the spaces of `person`'s it holds nothing of. */
-  async cutoffFor(person: string | null): Promise<{ cutoff: string[]; open?: string[] }> {
+  /**
+   * A removal's cutoff made here (0066, 0959): the commits this device has, the spaces' apart (1000 A1), and the spaces of
+   * `person`'s it holds nothing of (null: of no one's, a server's key).
+   */
+  async cutoffFor(person: string | null): Promise<{ cutoff: string[]; inSpaces: string[]; open?: string[] }> {
     return cutoffHere(this.o.git, (await this.policy()).policy, person);
   }
 

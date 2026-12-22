@@ -1,4 +1,6 @@
-// `kuraa.code` 1 (0092, 0322, 0423 §4), served by asking Running code (1000 M2): the documents' runners and their
+// `kuraa.code` (0092, 0322, 0423 §4), served by asking Running code (1000 M2): 2, the open document's session, and on the
+// same object what 1 had too (`runner`, `drawChunks`), which its translation gives a part naming 1 (page-kit's
+// translate/kuraa-code-1.ts): the documents' runners and their
 // sessions are the Code component's since then (`code.runner`, its page part's service), and the core's code service
 // gives what it gives. The open document's session (`session`) is the core's to say, as it knows which document is
 // open: Running code's session for that document. A runner asked of before Running code is in use (the editor opens a
@@ -6,7 +8,7 @@
 // nothing, and becomes Running code's as it comes; what draws chunks asked of here is given to Running code as it comes.
 import type { CodeChunkDrawer, CodeChunkFound, CodeService, CodeSession, DocumentRunner, Room } from '@kuraa-writer/page-kit';
 
-/** Running code's service of documents' runners (`code.runner` 1.0, its contract's), as this asks it. */
+/** Running code's service of documents' runners (`code.runner` 1.0, its contract's), as this asks it, in `kuraa.code` 1's types. */
 export interface CodeRunnerLike {
   runner(room: Room): DocumentRunner;
   session(path: string): CodeSession | null;
@@ -75,7 +77,7 @@ export function lateRunner(get: () => DocumentRunner | null): DocumentRunner & {
 }
 
 /**
- * `kuraa.code` 1.2 as the core serves it: `service`, Running code's service of runners while it is in use (asked again
+ * `kuraa.code` as the core serves it, 2 with 1's members on it: `service`, Running code's service of runners while it is in use (asked again
  * as `serviceChanged` says it may be another); `documentPath`, the open document (`documentChanged` as it is another);
  * `runsCode`, whether a document's type runs code (a runner for none other, as the core made one with the room).
  */

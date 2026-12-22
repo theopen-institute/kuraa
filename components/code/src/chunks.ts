@@ -2,7 +2,8 @@
 // stands and whether the state after it is kept (0842), how a run waiting or under way stands, Stop, Run and what to
 // run first (behind.ts), and the latest output, with who ran it, where, when and for how long, and whether it may be
 // out of date. Moved here from the client (nodeviews.ts, runs.ts).
-import { CODE_RUN_KEYS, type CodeChunkView, type CodeOutput, type CodeRun } from '@kuraa-writer/page-kit';
+import { CODE_RUN_KEYS } from '@kuraa-writer/page-kit';
+import type { CodeChunkView, CodeOutput, CodeRun } from './contract.js';
 import { adviseChunk, keptHere, standing, startsFrom } from './behind.js';
 import { S } from './strings.js';
 

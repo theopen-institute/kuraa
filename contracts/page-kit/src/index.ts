@@ -21,6 +21,7 @@ export * from './documents.js';
 export * from './renders.js';
 export * from './tools.js';
 export * from './code.js';
+export * from './code-1.js';
 export * from './running.js';
 export * from './publications.js';
 export * from './backups.js';

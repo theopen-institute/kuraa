@@ -27,7 +27,8 @@ export const SEAL = 'x25519-sealed-box';
  * key (0802: `xwing-2`; signerCore.ts, xwingSeal).
  */
 export { XWING_SEAL };
-// TRANSITION(0802, until 0.33): lockboxes sealed `xwing-1` before 0802 (bound to nothing): opened, kept and carried still.
+// Lockboxes sealed `xwing-1` before 0802 (bound to nothing): opened, kept and carried still, for good (0754), as dropping
+// them would lose the epochs' keys they hold.
 const XWING_BEFORE = 'xwing-1';
 
 /** Whether a lockbox says it is sealed to an X-Wing key: `xwing-2`, or `xwing-1` from before. */

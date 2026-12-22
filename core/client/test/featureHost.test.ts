@@ -77,11 +77,13 @@ describe('the features in use, as the host says', () => {
 
   it('do not start again at every change after their page function throws, until they go out of use and come back (0189)', async () => {
     let attempts = 0;
+    let starts = false;
     const a = definePage('a', (ctx) => {
       attempts++;
       // Undone with it, though it never got to say how to stop.
       ctx.onMessage(() => undefined);
-      throw new Error('cannot start');
+      if (!starts) throw new Error('cannot start\n  at its second line');
+      return {};
     });
     const b = definePage('b', () => ({}));
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -98,6 +100,8 @@ describe('the features in use, as the host says', () => {
     };
     await settle([status('a')]);
     expect(attempts).toBe(1);
+    // Said on its page in Settings (1000 K2), its error's first line.
+    expect(host.relations.value.get('a')?.couldNotStart).toBe('cannot start');
     // Another feature turned on: not started again.
     await settle([status('a'), status('b')]);
     expect(attempts).toBe(1);
@@ -105,6 +109,12 @@ describe('the features in use, as the host says', () => {
     await settle([status('b')]);
     await settle([status('a'), status('b')]);
     expect(attempts).toBe(2);
+    expect([...host.relations.value].map(([id, x]) => [id, x.couldNotStart])).toEqual([['a', 'cannot start'], ['b', null]]);
+    // Started at last: no longer said.
+    starts = true;
+    await settle([status('b')]);
+    await settle([status('a'), status('b')]);
+    expect([attempts, host.relations.value.get('a')?.couldNotStart]).toEqual([3, null]);
     expect(errors).toHaveBeenCalled();
     host.dispose();
   });

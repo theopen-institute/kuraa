@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-324 not decided and 478 left for later, in 382 records.
+322 not decided and 478 left for later, in 381 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 102
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 59
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -2779,13 +2779,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0998-a-report-holds-its-persons-lines-alone.md#not-decided)):
 
 - A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are not told apart.
-
-### [1006](1006-the-iphones-reports-of-21-december.md) The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept
-
-*Not decided* ([Not decided](1006-the-iphones-reports-of-21-december.md#not-decided)):
-
-- Running code in Settings › Host: on a phone, where no code runs, most of it says nothing.
-- Components' cards: some fold and some do not (the formats, the blocks, what is missing), and three start folded.
 
 ## How Kuraa is made
 

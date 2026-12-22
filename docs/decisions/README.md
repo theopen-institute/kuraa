@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
-- [The window](#the-window): 195 records, 4 replaced
+- [The window](#the-window): 196 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
@@ -314,7 +314,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0187](0187-the-workspaces-tile.md) | The workspace's tile, the sidebar put away | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
 | [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md), [0706](0706-the-sidebars-button-beside-the-windows.md) |
 | [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md), [0955](0955-recent-files-first-in-go-to-file.md) |
-| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
+| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0203](0203-search-by-properties.md) | Search by properties | done |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
 | [0210](0210-the-inspector.md) | The inspector | done |
@@ -379,7 +379,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0481](0481-a-list-number-takes-its-items-look.md) | A list's number takes its item's look | done |
 | [0482](0482-files-and-folders-pasted.md) | Files and folders pasted | done |
 | [0483](0483-settings-open-at-you.md) | Settings opens at You, however it is opened | done; changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md) |
-| [0485](0485-this-host.md) | Host: This device and Host one section | done; changed by [0503](0503-people-said-by-their-dots.md) |
+| [0485](0485-this-host.md) | Host: This device and Host one section | done; changed by [0503](0503-people-said-by-their-dots.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0487](0487-file-add-a-workspace.md) | File › Add a workspace…, in place of Your Workspaces and Open Folder… | done; changed by [0788](0788-a-workspace-from-a-repository.md) |
 | [0489](0489-panes-of-any-shape.md) | Panes of any shape, with little to see | done |
 | [0493](0493-a-sets-title-opens-its-document.md) | A set's title opens its document | done |
@@ -446,7 +446,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0858](0858-a-testers-fourth-round-sync-words-tables-and-pastes.md) | A tester's fourth round: syncing's words, a table's columns, pastes and folders | done; changed by [0890](0890-a-testers-fifth-round-the-quick-ones.md), [0995](0995-warnings-the-colour-says-what-it-does.md) |
 | [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) | A notes workspace shown as the notes app shows it | done; changed by [0878](0878-workspace-parameters.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
-| [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done; changed by [0992](0992-back-in-settings-by-a-swipe.md) |
+| [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done; changed by [0992](0992-back-in-settings-by-a-swipe.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) | Workspaces hidden from the menu, and those on your other devices in Settings › You alone | done |
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
@@ -464,6 +464,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md) |
+| [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done |
 
 ## Rendering, export and publishing
 
@@ -999,7 +1000,7 @@ and [0586](0586-shapes.md).
 | [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done; changed by [0818](0818-files-written-whole-everywhere.md) |
 | [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
 | [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
-| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md), [0873](0873-a-site-linked-whole.md), [0907](0907-part-of-a-document-replaced-and-replies-streamed.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md) |
+| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md), [0835](0835-a-title-typed-told-of-its-file-alone.md), [0873](0873-a-site-linked-whole.md), [0907](0907-part-of-a-document-replaced-and-replies-streamed.md), [0970](0970-what-a-device-serves-and-what-it-takes-first.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0418](0418-the-core-the-shell-and-surfaces.md) | How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces | done |
 | [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md), [0907](0907-part-of-a-document-replaced-and-replies-streamed.md) |
 | [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done; changed by [0835](0835-a-title-typed-told-of-its-file-alone.md) |
@@ -1010,13 +1011,13 @@ and [0586](0586-shapes.md).
 | [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
 | [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
 | [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done; changed by [0985](0985-a-lost-device-looked-for-in-a-moment.md) |
-| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md) |
+| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md), [0874](0874-components-with-no-workspace-open-and-podman-off-until-wanted.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
 | [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
 | [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
 | [0594](0594-a-documents-kind-under-its-title.md) | A document's kind under its title, changed there; no count of what to put right | done |
-| [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md) |
-| [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done |
+| [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md), [1007](1007-a-components-settings-on-its-page.md) |
+| [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done; changed by [1007](1007-a-components-settings-on-its-page.md) |
 | [0619](0619-the-apps-own-files-said-once.md) | The app's own files said once | done |
 | [0625](0625-downloads-a-service-of-their-own.md) | Downloads, a service of their own | done |
 | [0627](0627-the-session-engine-neutral.md) | The session engine-neutral: ProseMirror's binding its own, runs the run broker's words | done |
@@ -1200,7 +1201,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0906](0906-callout-kinds-components-add.md) |
 | [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0781](0781-a-server-devices-own-keys.md), [0795](0795-each-server-device-in-a-process-of-its-own.md), [0948](0948-sign-in-by-situation.md), [0977](0977-this-computer-not-dialled-at-another-devices-word.md) |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md), [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [0926](0926-the-kits-from-kuraas-source.md), [0944](0944-components-released-on-their-own.md), [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) |
-| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
+| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md), [1007](1007-a-components-settings-on-its-page.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md), [0857](0857-the-iphones-keyboard-and-folds-as-it-starts.md) |
 | [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress; changed by [0766](0766-fields-and-settings-for-every-file.md) |
 | [0211](0211-templates.md) | Templates | in progress |

@@ -690,7 +690,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .components-group { display: grid; gap: var(--sp-6); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .components-group h3 { margin: 0 0 2px; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 /* A feature's own switches, under its row (0082, 0095). */
-.feature-inline { margin: 0 0 4px 12px; }
 .component-name { font-weight: 500; }
 .component-about { font-size: var(--fs-12_5); color: var(--muted); overflow-wrap: anywhere; }
 .component-unavailable { color: var(--warn); }
@@ -1211,8 +1210,8 @@ button.device-tag:disabled { cursor: progress; }
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
 .modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
-/* The Back to the list at a section's head: a phone's alone (0879), below. */
-.settings-back { display: none; }
+/* The bar with the way back, and the ×: a phone's alone (0879, 1007), below. */
+.settings-bar, .settings-x { display: none; }
 /* On a phone (0879: up to 700px, as PHONE_QUERY says) the list of sections and the section shown are two screens, as a
    phone's own settings are: the list first where no section was asked for (its rows the computer's, name and what it is
    about, each with › at its right as a row that opens a screen), the section in its place once a row is tapped, with
@@ -1229,8 +1228,21 @@ button.device-tag:disabled { cursor: progress; }
   .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
   .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }
   .settings-nav .settings-tab-about { font-size: var(--fs-13); }
-  .settings-content { border-radius: 0; padding-top: calc(var(--sp-12) + env(safe-area-inset-top)); }
-  .settings-back { display: inline-block; justify-self: start; margin: 0 0 var(--sp-4) calc(-1 * var(--sp-4)); font-size: var(--fs-15); }
+  .settings-content { border-radius: 0; padding-top: var(--sp-4); }
+  /* The bar at the top (1007): the way back at its left, what is below scrolling under it; the × at the window's top right,
+     over the list in its heading's row. */
+  .modal.settings { position: relative; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .settings-bar { display: flex; align-items: center; min-height: 44px; padding: env(safe-area-inset-top) 56px 0 var(--sp-20); background: var(--bg); }
+  .settings.list-shown .settings-bar { display: none; }
+  .settings.list-shown .settings-nav-head { margin-right: 44px; }
+  .settings-layout { grid-row: 2; }
+  .settings-back { font-size: var(--fs-15); }
+  .settings-x { position: absolute; top: env(safe-area-inset-top); right: var(--sp-8); z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: var(--fs-22); line-height: 1; }
+  .settings-x:active { color: var(--text); background: none; }
+  /* Done's bar only while something waits on it. */
+  .modal.settings > .settings-done { grid-row: 3; }
+  .modal.settings > .settings-done:not(.waiting) { display: none; }
+  .settings .component-tabs { top: calc(-1 * var(--sp-4)); margin-top: var(--sp-8); }
   dialog.modal-backdrop > .modal.settings {
     width: 100%; height: 100%; max-width: none; border: 0; border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
@@ -1241,8 +1253,8 @@ button.device-tag:disabled { cursor: progress; }
 /* Settings › Host and › Components (decisions 0083, 0084): each a form of the host's settings; in Host, each group of them a card. */
 .settings-host > form, .settings-components > form { display: grid; gap: var(--sp-4); min-width: 0; }
 .components-part { gap: var(--sp-10); }
-/* Host's This device card: its heading as the other cards' (a legend's), without an h4's margins over the gap. */
-.settings-device .components-part > h4 { margin: 0; font-size: var(--fs-15); }
+/* Running code's and rendering's settings, under their page's heading (1007): no line of a group's above them. */
+.settings-content .run-settings { border-top: 0; padding-top: 0; }
 /* The list's parts (0592, step 3): each level's features, then the formats, each a card of its own (0610) with what it is.
    Their column heads kept in view against the top of the scrolling content (its padding, 20px, above, covered: --kinds-h
    none). */
@@ -1340,7 +1352,6 @@ button.device-tag:disabled { cursor: progress; }
 .component-action { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }
 .component-links .link, .component-about .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-.component-more > td { padding: 0 0 var(--sp-8); }
 /* A part, set in under the feature it serves (0585, step 1), with no line between them. */
 .component-row.component-part > td { border-top: none; padding-top: var(--sp-2); }
 .component-row.component-part > td.component-text { padding-left: var(--sp-16); }

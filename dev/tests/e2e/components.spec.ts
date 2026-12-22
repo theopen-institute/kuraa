@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../../core/own-components/src/node.js';
 import { E2E } from './env.js';
-import { componentsTab, openSettings } from './settings.js';
+import { componentsTab, openComponentPage, openSettings } from './settings.js';
 
 const RMD = '# Chunks\n\n```{r}\n1 + 1\n```\n';
 
@@ -56,10 +56,8 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     // Host: how the host itself works, not this page's to change; its components a section of their own (0084, 0095).
     await openSettingsAt(page, 'host');
     await expect(page.getByTestId('host-settings').getByTestId('settings-owner-off')).toBeVisible();
-    // What it lets code do, said (0201): nothing runs here.
-    await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
-    await expect(page.getByTestId('host-allows-network')).toHaveCount(0);
-    await expect(page.getByTestId('host-allows-installs')).toBeVisible();
+    // Nothing of a component's (1007): what it lets code do is on Running code's page.
+    await expect(page.getByTestId('host-settings').getByTestId('host-allows')).toHaveCount(0);
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
@@ -84,7 +82,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(yours.getByTestId('component:feature:import-notion')).toHaveAttribute('data-part-of', 'import');
     await expect(yours.getByTestId('component:feature:cover')).not.toHaveAttribute('data-part-of', /./);
     // You grouped by what each does for the writer (0585, step 4), as its manifest's `category` says, a part with
-    // the feature it serves; the formats after them; the app's own (Sidebar, File tree…) last, folded until opened.
+    // the feature it serves; the formats after them; the app's own (Sidebar, File tree…) last; every one folds, open until folded (1007).
     const groups = await yours.locator('[data-testid^="component-group:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));
     expect(groups.slice(0, 2)).toEqual(['component-group:writing', 'component-group:organising']);
     expect(groups.at(-1)).toBe('component-group:system');
@@ -92,10 +90,22 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     expect(cards.at(-1)).toBe('component-group:system');
     expect(cards).toContain('components-formats');
     await expect(yours.getByTestId('component-group:in-and-out')).toContainText('Bringing in and sending out');
-    await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'false');
-    await expect(yours.getByTestId('component:feature:sidebar')).toHaveCount(0);
-    await yours.getByTestId('group-toggle:system').click();
+    await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
     await expect(yours.getByTestId('component:feature:sidebar')).toBeVisible();
+    // The formats fold too, and stay as they were left, Settings closed and opened again.
+    await yours.getByTestId('group-toggle:formats').click();
+    await expect(yours.getByTestId('component:format:pandoc-markdown')).toHaveCount(0);
+    await page.getByTestId('settings-close').click();
+    await openSettingsAt(page, 'components');
+    await expect(yours.getByTestId('group-toggle:formats')).toHaveAttribute('aria-expanded', 'false');
+    await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
+    await yours.getByTestId('group-toggle:formats').click();
+    // What the host lets code do, said on Running code's page (0201, 1007): nothing runs here.
+    await openComponentPage(page, 'code');
+    await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
+    await expect(page.getByTestId('host-allows-network')).toHaveCount(0);
+    await expect(page.getByTestId('host-allows-installs')).toBeVisible();
+    await page.getByTestId('subpanel-back').click();
     // Each group a card of its own, the formats too (0610).
     for (const card of ['component-group:writing', 'components-formats']) await expect(yours.getByTestId(card)).toHaveClass(/settings-part/);
     // Each row's one switch, the tab saying whose it is (0614): a person's, for you.

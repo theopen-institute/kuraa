@@ -37,11 +37,9 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
     await page.getByTestId('settings-tab-you').click();
-    // One window of sections (decision 0064): opened at You; this computer's host is a section of its own, with this device's features (0485).
+    // One window of sections (decision 0064): opened at You; this computer's host is a section of its own.
     await expect(page.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('Owner');
     await page.getByTestId('settings-tab-host').click();
-    // This device's features are in it too (0485), above the host's settings.
-    await expect(page.getByTestId('device-features')).toBeVisible();
     const prefs = page.getByTestId('preferences');
     await expect(prefs.getByTestId('pref-workspaces')).toHaveValue(/workspaces$/);
     // Its components, a section of their own (0084, 0095), listed by what they are (0585); no format or feature is
@@ -66,23 +64,34 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('open-component-code').click();
     await expect(page.getByTestId('component-page:code').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
     await expect(page.getByTestId('pref-environments')).not.toBeEmpty();
+    // With all that is running code's (1007), none of it left in Host.
+    const running = page.getByTestId('component-page:code');
+    await expect(running.getByTestId('pref-installs')).toBeVisible();
+    await expect(running.getByTestId('pref-run-for')).toBeVisible();
     await page.getByTestId('subpanel-back').click();
     await page.getByTestId('settings-tab-host').click();
+    await expect(prefs.getByTestId('pref-network-advanced')).toBeVisible();
+    for (const id of ['pref-installs', 'pref-run-for', 'pref-render-for', 'pref-memory']) await expect(prefs.getByTestId(id)).toHaveCount(0);
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('open-component-code').click();
 
     // No Save button: changes take effect on closing, as said by Done once something is changed.
     await expect(page.getByTestId('pref-save')).toHaveCount(0);
     await expect(page.getByTestId('pref-pending')).toHaveCount(0);
     // A value that is wrong is refused on closing, saying what; the window stays, and nothing is kept.
-    await prefs.getByTestId('pref-run-advanced').locator('summary').click();
-    await prefs.getByTestId('pref-memory').fill('lots');
+    await running.getByTestId('pref-run-advanced').locator('summary').click();
+    await running.getByTestId('pref-memory').fill('lots');
     await expect(page.getByTestId('pref-pending')).toContainText('Applied when you close Settings');
+    // From another section too: said by Done, and the page it is on shown.
+    await page.getByTestId('settings-tab-you').click();
     await page.getByTestId('settings-close').click();
-    await expect(prefs.getByTestId('pref-error')).toContainText('The memory limit should be a size such as 4g or 512m');
+    await expect(page.getByTestId('pref-error')).toContainText('The memory limit should be a size such as 4g or 512m');
     await expect(page.getByTestId('settings-window')).toBeVisible();
     await expect(page.getByTestId('settings-discard')).toBeVisible();
     expect(existsSync(join(app, 'settings.json'))).toBe(false);
 
-    await prefs.getByTestId('pref-memory').fill('3g');
+    await running.getByTestId('pref-memory').fill('3g');
+    await page.getByTestId('settings-tab-host').click();
     // A relay to connect through, named by its key (kuraa relay prints it).
     await prefs.getByTestId('pref-network-advanced').locator('summary').click();
     await prefs.getByTestId('pref-relays').fill('ab'.repeat(32));
@@ -98,8 +107,12 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     // Kept: the dialog opens with them, from the keyboard too (⌥⌘, as in the desktop app).
     await page.keyboard.press('ControlOrMeta+Alt+Comma');
     await page.getByTestId('settings-tab-host').click();
-    await prefs.getByTestId('pref-run-advanced').locator('summary').click();
-    await expect(prefs.getByTestId('pref-memory')).toHaveValue('3g');
+    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('open-component-code').click();
+    await running.getByTestId('pref-run-advanced').locator('summary').click();
+    await expect(running.getByTestId('pref-memory')).toHaveValue('3g');
+    await page.getByTestId('subpanel-back').click();
+    await page.getByTestId('settings-tab-host').click();
     // Battery and data (0389): as the system asks, until chosen; a choice kept at once, nothing opened again.
     const saving = prefs.getByTestId('pref-battery-data');
     await expect(saving.getByTestId('pref-saveBattery')).toHaveValue('system');

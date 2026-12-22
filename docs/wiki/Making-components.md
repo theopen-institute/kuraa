@@ -547,8 +547,8 @@ import { ENGINES } from '@kuraa-writer/run-kit';
 export default defineHost({ id: 'acme.julia', contributes: [contribute(ENGINES, julia)] });
 ```
 
-Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
-device), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
+Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings ›
+Components' Device tab), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
 code runs at all stays the host's operator's (on Running code's page in Settings › Components, and the flags `--engine`
@@ -578,8 +578,8 @@ page's providers but the theme editor (`shell.popup-menus`, `shell.citing`, `she
 `shell.folder-text`; a choice kept as `popupMenus`, `citing`, `search`, `openLink`, `folderText`), and the host's
 one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`, `kuraa.render-links`,
 `kuraa.folder-text`). Where more than one feature in use fills one, which one does is chosen in Settings: for the
-workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
-(navigation, popup menus) in Settings › Host. Kuraa's own fills it where nothing is chosen, or what is chosen is
+workspace at the head of Settings › Components' Workspace tab (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
+(navigation, popup menus) at the head of its Device tab. Kuraa's own fills it where nothing is chosen, or what is chosen is
 not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's
 own answer, not the next feature's turn. A folder's text is one choice for both halves: page and host ask the same
 feature, chosen among those in use whose manifests name `shell.folder-text` or `kuraa.folder-text`, so a component

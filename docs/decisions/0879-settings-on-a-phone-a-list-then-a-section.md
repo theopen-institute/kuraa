@@ -6,7 +6,7 @@ changes: [0345, 0483]
 # 0879 · Settings on a phone: the list of sections, then a section
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0992](0992-back-in-settings-by-a-swipe.md).
+> Changed by [0992](0992-back-in-settings-by-a-swipe.md) and [1007](1007-a-components-settings-on-its-page.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-17); built.** It changes [0345](0345-sheets-pinches-and-what-hover-showed.md)

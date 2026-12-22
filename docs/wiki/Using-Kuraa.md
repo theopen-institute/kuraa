@@ -33,13 +33,12 @@ menu: *What happened?* (optional), then **Send**, which gives a code to name in 
 as JSON to read and send yourself. A report holds the end of this device's logs, the app's last errors and warnings,
 the device's name and release, and the names of the workspaces open: they name workspaces, files and devices, never
 what a document says, and your home folder is said as `~`. On a device several people use, it holds none of the
-others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.md)). It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: in view, the kinds of
-documents that are on, running R code (and whether Podman is ready for it),
-whether documents may install packages and download tools, and where new workspaces go. Under
-**Advanced**: the starting points for finding other computers on a private network, the limits on each
-document's code (memory, CPUs, disk), what a workspace can ask for (writing to its own folder, the
-network), where packages and tools are kept, and how soon edits are written
-and versions saved. A value that is wrong is refused, saying what. Saving reopens every workspace
+others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.md)). It is encrypted to the server's key and kept there 30 days. **This computer’s host**, wherever the host listens only on this computer: where new workspaces go, and, under
+**Advanced**, the starting points for finding other computers on a private network, and how soon edits are written
+and versions saved. Its settings for running code (whether it runs, and whether Podman is ready for it, whether
+documents may install packages and download tools, and under **Advanced** the limits on each document's code, what a
+workspace can ask for and where packages and tools are kept) are on **Running code**'s page in Components, applied the
+same way. A value that is wrong is refused, saying what. Saving reopens every workspace
 with them, committing pending edits first, at the same address and access code, and the page reloads.
 A flag given at start wins over its setting, and the window says so. The desktop app keeps them in
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
@@ -310,11 +309,12 @@ Settings › Components has a tab for each level a feature is switched at, **You
 You, and a tab with something that needs attention says how many; whose each tab's switches are is behind the (?)
 at the head of the list ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). Under each tab, each
 group is a card of its own, its name and how many as its heading, folded and unfolded from there
-([0610](../decisions/0610-components-list-in-cards-and-groups.md)):
+([0610](../decisions/0610-components-list-in-cards-and-groups.md)). All start open but those this device cannot use, and
+each stays as you leave it, in this browser ([1007](../decisions/1007-a-components-settings-on-its-page.md)):
 
 - **You**: grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
   Bringing in and sending out, Devices and copies); then **Document formats**, each with formatting as you type, and
-  the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last, folded until opened
+  the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last
   ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
 - **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), and
   first any it has on that this host lacks;
@@ -343,8 +343,11 @@ A component's name in Settings › Components opens its **page**, with everythin
 is part of and its parts, what keeps it from working, its settings for the workspace and for you, your keys for it,
 what it gives to running code, its downloads, and last, below all that is its own, where it is on (the workspace, you,
 this device: each level with its switch, or who decides it where you may not change it)
-([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
-code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). Every setting that is a component's is on
+its page, a device's feature's (System notifications') for this device too, and the settings a component
+gives this computer: whether code in documents runs, where, for whom and within what limits on **Running code**'s,
+whom it renders for on **Pandoc**'s, for the host's owner. Settings' You, Workspace and Host are the core's alone
+([1007](../decisions/1007-a-components-settings-on-its-page.md)).
 
 ### A feature or format of yours, set otherwise in some places
 
@@ -381,8 +384,8 @@ credentials step).
 ### When two offer the same thing
 
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
-**Which one is used** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which one is
-used here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
+**Which one is used** at the top of Settings › Components' *Workspace* tab chooses the one that does, for everyone in the
+workspace; **Which one is used here** at the top of its *Device* tab chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
 

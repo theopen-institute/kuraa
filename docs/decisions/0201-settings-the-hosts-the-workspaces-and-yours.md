@@ -7,7 +7,7 @@ replaces: [0095, 0104, 0105]
 # 0201 · Settings: the host's, the workspace's and yours, overridden on a device
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md) and [0585](0585-components-listed-by-what-they-are.md).
+> Changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) and [1007](1007-a-components-settings-on-its-page.md).
 <!-- /made -->
 
 **Status: going ahead; steps 1 and 1b built, and step 2 for the core's settings** (*"start on step 1"*;

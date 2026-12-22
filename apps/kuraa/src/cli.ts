@@ -73,7 +73,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { carryServer, openReport, unpackReport, EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
-import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
+import { autoUpdate, runsAsService, serviceStopsShort, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
 import { componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
 import { ReportInbox, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
 import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
@@ -560,6 +560,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // Said, not refused (0151): a server that would not start for its git would, updating itself, be put back a release.
   const problem = gitWarning();
   if (problem) say(`warning: ${problem}`);
+  // Its service written by an older release, which would cut off a stop (1000 B4): said each start, never rewritten here.
+  const short = runsAsService() ? serviceStopsShort() : null;
+  if (short) say(`warning: ${short}`);
   // How it stands, once an hour: whoever reads its log sees it working, and how, without asking (status says it at once).
   const up = server;
   setInterval(() => void up.summary().then(say, (e: Error) => say(`how it stands could not be said: ${e.message}`)), 3600_000).unref();

@@ -134,6 +134,10 @@ server keeps its data elsewhere. A report saved as a file by its person is the s
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited to be started
   put it back ([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md)).
+- **Its service file is never rewritten by an update.** One written by an older release may give the server less time to
+  stop than it needs to seal everyone's copies; its log says so as it starts (*its service file … has an older limit*).
+  To mend it, run `kuraa install --service` again with the flags the file has now, after `--`, then load it as that says
+  (Linux: `systemctl --user daemon-reload`). It gets a new access code.
 
 Members see whether the server holds their latest work, in its view under **People**, and which
 release it runs, beside its name there and in the list

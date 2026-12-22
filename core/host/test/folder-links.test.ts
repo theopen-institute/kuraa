@@ -322,7 +322,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
     // The whole library holds the folder linked already; another folder of the workspace inside the first.
     const around = await linkFolder('', 'All');
     expect(around.status).toBe(422);
-    expect(((await around.json()) as { error: { message: string } }).error.message).toMatch(/linked already/);
+    expect(((await around.json()) as { error: string }).error).toMatch(/linked already/);
     expect((await linkFolder('trips', 'Notes/Trips')).status).toBe(422);
     await sync();
     const head = files();

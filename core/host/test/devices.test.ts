@@ -299,7 +299,7 @@ describe('devices on a host', () => {
     // Nothing rendered yet.
     const early = await post('/api/devices/send', { device: 'tablet', path: 'paper.md' });
     expect(early.status).toBe(422);
-    expect(((await early.json()) as { error: { message: string } }).error.message).toMatch(/Render it as a PDF first/);
+    expect(((await early.json()) as { error: string }).error).toMatch(/Render it as a PDF first/);
 
     expect((await post('/api/renders', { path: 'paper.md', format: 'pdf' })).status).toBeLessThan(300);
     for (let i = 0; i < 100; i++) {
@@ -456,7 +456,7 @@ describe('devices on a host', () => {
     expect(nb.pages[0]!.map((b) => b.kind)).toEqual(['text', 'drawing']);
     const gone = await api('/api/devices/document?device=tablet&id=nothing');
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in your tablet’s library/);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in your tablet’s library/);
     expect((await api('/api/devices/library?device=nothing')).status).toBe(404);
     expect(git(dir, 'status', '--porcelain')).toBe('');
   }, 30_000);
@@ -484,7 +484,7 @@ describe('devices on a host', () => {
     // One no longer there: said in words.
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-2', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toMatch(/no longer in the Kuraa folder/);
+    expect(((await gone.json()) as { error: string }).error).toMatch(/no longer in the Kuraa folder/);
   }, 30_000);
 
   it('links a notebook (0191): a document kept in step from the tablet, one way, its drawings with it, until unlinked', async () => {
@@ -575,7 +575,7 @@ describe('devices on a host', () => {
     expect(readFileSync(join(dir, path), 'utf8')).toBe(before);
     const gone = await post('/api/devices/take', { device: 'tablet', id: 'nb-1', folder: '', by });
     expect(gone.status).toBe(422);
-    expect(((await gone.json()) as { error: { message: string } }).error.message).toBe('That is no longer on your Tablet.');
+    expect(((await gone.json()) as { error: string }).error).toBe('That is no longer on your Tablet.');
   }, 60_000);
 
   it('names what is sent by when', () => {

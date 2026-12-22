@@ -283,10 +283,15 @@ pub fn device_facts(app: AppHandle, webview: Webview) -> Result<Value, String> {
 }
 
 /// A notification shown (0391: `notify`), from this app's own pages alone (a joined page's would speak for another's
-/// workspaces): whether it was (not where the person has not allowed them, nor while Kuraa is in front).
+/// workspaces): whether it was (not where the person has not allowed them, nor while Kuraa is in front). Its window's
+/// person's, as the host's are its hub's person's (0479), so that they are taken away with theirs.
 #[tauri::command]
-pub async fn notify_show(app: AppHandle, webview: Webview, notification: Value) -> Result<bool, String> {
+pub async fn notify_show(app: AppHandle, webview: Webview, mut notification: Value) -> Result<bool, String> {
     only(&app, &webview, OWN)?;
+    let person = notified(&webview, notification.get("person"))?;
+    if let (Some(person), Some(n)) = (person, notification.as_object_mut()) {
+        n.insert("person".into(), json!(person));
+    }
     Ok(crate::notifications::show(&app, notification).await)
 }
 
@@ -295,6 +300,29 @@ pub async fn notify_show(app: AppHandle, webview: Webview, notification: Value) 
 pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, String> {
     only(&app, &webview, OWN)?;
     Ok(crate::notifications::allow().await)
+}
+
+/// Whose the notifications a page asks of are (0479): its window's person's alone, never someone else's signed in here.
+fn notified(webview: &Webview, said: Option<&Value>) -> Result<Option<String>, String> {
+    let page = crate::people::tag_at(webview.label())?;
+    crate::notifications::of_page(page.as_deref(), crate::spotlight::person_of(said)).map_err(|()| S::errors::NOT_ALLOWED.into())
+}
+
+/// The notifications of the page's person taken away, those shown and those waiting (0402, 0479): from this app's own
+/// pages, as the host's are.
+#[tauri::command]
+pub async fn notify_clear(app: AppHandle, webview: Webview, person: Option<Value>) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    crate::notifications::clear(notified(&webview, person.as_ref())?);
+    Ok(())
+}
+
+/// The page's person's notification of this tag taken away, if it is still there (0651): from this app's own pages.
+#[tauri::command]
+pub async fn notify_withdraw(app: AppHandle, webview: Webview, tag: String, person: Option<Value>) -> Result<(), String> {
+    only(&app, &webview, OWN)?;
+    crate::notifications::withdraw(&tag, notified(&webview, person.as_ref())?.as_deref());
+    Ok(())
 }
 
 /// The links to Kuraa other apps opened since last asked (0391, step 2), taken: from this app's own pages alone.

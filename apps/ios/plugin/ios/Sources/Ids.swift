@@ -47,6 +47,16 @@ enum AppleIds {
     return false
   }
 
+  /**
+   * Whose the notifications a page shows, or asks to be taken away, are: its own person's (`page`), said or not, as the
+   * host gives each its hub's person's; refused (false) where it says someone else's. What it says, on a device that
+   * keeps one person alone (no `page`).
+   */
+  static func ofPage(_ page: String?, _ said: String?) -> (allowed: Bool, person: String?) {
+    if let page, let said, page != said { return (false, nil) }
+    return (true, page ?? said)
+  }
+
   /** What a document is known by in the system's search: the link that opens it, and whose it is where it is someone's. */
   static func document(_ workspace: String, _ path: String, _ person: String?) -> String? {
     kuraaLink("open", [("workspace", workspace), ("path", path), ("person", person)])?.absoluteString

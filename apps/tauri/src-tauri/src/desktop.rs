@@ -663,6 +663,8 @@ pub fn run() {
             bridge::device_facts,
             bridge::notify_show,
             bridge::notify_allow,
+            bridge::notify_clear,
+            bridge::notify_withdraw,
             bridge::links_take,
             bridge::system_voices,
             bridge::system_speak,

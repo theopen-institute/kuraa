@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute, type PersonChoices } from '@kuraa-writer/feature-kit';
 import { GIT_SITES, contribute, defineHost, NOTICES, route, type NoticeEvent } from '@kuraa-writer/host-kit';
+import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
@@ -294,6 +295,40 @@ describe('a person’s feature off for you, where the host serves you alone (100
     // As elsewhere again: off.
     expect((await call('/hub/api/person-here', { method: 'PUT', body: JSON.stringify({ id: 'mine', on: null }) })).body).toEqual({ features: {} });
     expect((await call(`/w/${ws}/api/features/mine/which`)).status).toBe(409);
+  });
+
+  it('is given none of the device’s own services: the system’s search, models run by its app; on again, given', async () => {
+    const base = temp('kuraa-scope-services-');
+    const app = join(base, 'app');
+    mkdirSync(app, { recursive: true });
+    const put: unknown[] = [];
+    const onnx = { open: async () => 1, run: async () => [], close: async () => undefined };
+    const services: Record<string, unknown> = { onnx, searchIndex: { put: async (items: unknown) => void put.push(items), remove: async () => undefined, forget: async () => undefined, clear: async () => undefined } };
+    const platform = { get: (n: string) => services[n] ?? null, has: (n: string) => n in services, offered: () => Object.keys(services) } as unknown as Platform;
+    const h: RunningHub = await startHub({
+      defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+      you: { dir: join(base, 'you') }, platform,
+      hosts: { timings: FAST, features: [defineHost({ id: 'mine', person: () => ({}) })], manifests: [manifestOf('mine', { scope: 'person', onByDefault: true, requires: { 'kuraa.host.person': '1.0' } })] },
+    });
+    closing.push(() => h.close());
+    await h.hub.create('Notes');
+    const given = (name: string) => (h.hub as unknown as { services: { devicePlatform(name: string, feature: string): SearchIndexService | null } }).services.devicePlatform(name, 'mine');
+    const here = (on: boolean | null) => fetch(`${h.url}/hub/api/person-here`, { method: 'PUT', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ id: 'mine', on }) });
+    const search = given('searchIndex')!;
+    await search.put([]);
+    expect(put).toHaveLength(1);
+    expect(given('onnx')).toBe(onnx);
+    // Off for you, on this device: none given, and what was given before takes nothing more.
+    expect((await here(false)).status).toBe(200);
+    expect(given('searchIndex')).toBeNull();
+    expect(given('onnx')).toBeNull();
+    await search.put([]);
+    expect(put).toHaveLength(1);
+    // On again.
+    await here(null);
+    expect(given('onnx')).toBe(onnx);
+    await given('searchIndex')!.put([]);
+    expect(put).toHaveLength(2);
   });
 
   it('is every one on where the host serves no one person (a server’s own)', async () => {

@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 323 not decided and 475 left for later, in 379 records.
+325 not decided and 476 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,11 +18,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
-- [How Kuraa is made](#how-kuraa-is-made): 35
+- [How Kuraa is made](#how-kuraa-is-made): 36
 
 ## Writing in the editor
 
@@ -2175,6 +2176,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
 - Retiring into an identity on no device of yours (someone else's): the four words would let it.
 
+### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
+
+*Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
+
+- Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
+- Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
+
 ## Hosts, hubs and servers
 
 ### [0052](0052-the-server-updates-itself.md) The server, released on its own, updates itself
@@ -2875,6 +2883,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1000-what-the-review-of-21-december-found.md#not-decided)):
 
 - Where who else is in the document is drawn at a phone's width (C2).
+- Whether a file action of a workspace left can be undone on coming back to it (R6).
 - How a workspace deleted everywhere stays deleted (B10).
 - When a server's entry in your settings is split into a key for each field (R5's rest).
 

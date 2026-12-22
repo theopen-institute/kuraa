@@ -23,7 +23,8 @@ describe('a room’s commit', () => {
     const host = {
       textAt: async () => 'Hi\n',
       refFor: () => 'HEAD',
-      resolvePath: (p: string) => p,
+      // A file that is there.
+      resolvePath: () => import.meta.filename,
       features: { describe: () => [] },
       commitPaths: async (_turn: unknown, _paths: string[], _message: string, people: PresenceUser[]) => {
         credited.push(people.map((u) => u.name));
@@ -37,6 +38,26 @@ describe('a room’s commit', () => {
     expect(await saving.commitNow({} as never, rec, undefined, { branch: 'main', operation: null })).toBe('c'.repeat(40));
     expect(credited).toEqual([['Ada']]);
     expect([...rec.contributors.values()]).toEqual([BO]);
+  });
+});
+
+describe('whether a room holds what its files do not (1000 A3)', () => {
+  it('is told by its text and by what features keep beside it, not by its being marked edited', async () => {
+    const type = { ...plain, serialize: (doc: unknown) => String(doc) } as unknown as DocumentType;
+    const rec = newRecord({ key: 'main:a.md', path: 'a.md', branch: 'main', type, baseCommit: null, previous: plain.parse('Hello\n'), lastHash: blobId('Hello\n'), state: null, dirty: true }, 'ws', null);
+    let text = 'Hello\n';
+    const beside = new Map<string, { text: string | null }>();
+    const host = { features: { ownFilesOf: async () => [], companionTexts: () => beside }, resolvePath: (p: string) => p };
+    const port = { current: () => text, featureView: () => ({}), parsedOf: () => rec.previous };
+    const saving = new Saving(host as never, port as never);
+    // Edits that came to nothing.
+    expect(await saving.holdsUnwritten(rec)).toBe(false);
+    // A comment not yet written, the text as it was.
+    beside.set('a.md.comments/@ada.json', { text: '{}' });
+    expect(await saving.holdsUnwritten(rec)).toBe(true);
+    beside.clear();
+    text = 'Hello there\n';
+    expect(await saving.holdsUnwritten(rec)).toBe(true);
   });
 });
 

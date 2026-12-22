@@ -846,7 +846,8 @@ interface Download {
 declare const SERVED_FILE: RegExp;
 /**
  * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes, after its publisher's
- * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10).
+ * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10), which kuraa.host.downloads
+ * takes since 1.3.
  * @since kuraa.host.downloads 1.0
  */
 declare const DOWNLOAD_ID: RegExp;
@@ -2824,7 +2825,7 @@ declare const POINTS: Readonly<{
     readonly 'server.web': "1.1";
     readonly 'server.requests': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
-    readonly 'kuraa.host.downloads': "1.2";
+    readonly 'kuraa.host.downloads': "1.3";
     readonly 'kuraa.linked-documents': "1.0";
     readonly 'kuraa.workspace-index': "1.0";
     readonly 'kuraa.runs': "1.0";

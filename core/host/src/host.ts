@@ -376,6 +376,7 @@ export class Host implements HostPorts, HostServed {
     widened: (rec) => this.reads.widened(rec),
     saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
     applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     commits: () => this.commits,
     gitState: () => this.following.gitState,
     onBranch: () => this.following.onBranch,
@@ -458,6 +459,7 @@ export class Host implements HostPorts, HostServed {
     folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
+    holdsUnwritten: (rec) => this.desk.saving.holdsUnwritten(rec),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),
   });

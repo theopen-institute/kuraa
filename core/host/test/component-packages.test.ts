@@ -10,6 +10,7 @@ import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, 
 import { loadedIds } from '../src/component-packages.js';
 import { setHostHalfLoader } from '../src/host-halves.js';
 import { OFFERED as POINTS } from '../src/manifest-schema.js';
+import type { HostFeature } from '@kuraa-writer/host-kit';
 import { FORMAT_API_MINOR } from '@kuraa-writer/format-kit';
 import type { FormatType } from '@kuraa-writer/kernel';
 
@@ -282,8 +283,8 @@ describe('components named by package', () => {
 
   it('refuse a download from elsewhere that is not under its publisher, as one of Kuraa’s own or another’s (1000 K10)', async () => {
     const pkg = mkdtempSync(join(tmpdir(), 'kuraa-dl-'));
-    const write = (download: string) => {
-      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/dl', version: '1.0.0', type: 'module', kuraa: { id: 'acme.dl', host: './host.mjs', brings: { features: ['acme.dl'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.downloads': '1.0' } } }));
+    const write = (download: string, downloads = '1.3') => {
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@acme/dl', version: '1.0.0', type: 'module', kuraa: { id: 'acme.dl', host: './host.mjs', brings: { features: ['acme.dl'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.downloads': downloads } } }));
       writeFileSync(join(pkg, 'host.mjs'), `const none = async () => null;
 export default { id: 'acme.dl', label: 'Downloads', downloads: [{ id: ${JSON.stringify(download)}, label: 'Model', description: '', version: '1', downloadBytes: 1, present: none, fetch: none, remove: none }] };
 `);
@@ -296,6 +297,16 @@ export default { id: 'acme.dl', label: 'Downloads', downloads: [{ id: ${JSON.str
       write('acme.model');
       const loaded = await loadComponents([pkg], { fresh: 99 });
       expect(loaded.features.find((f) => f.id === 'acme.dl')?.downloads?.map((d) => d.id)).toEqual(['acme.model']);
+      // Built before the prefix (downloads 1.2): its plain id taken still (0434), but none that one loaded has, nor another publisher's.
+      write('model', '1.2');
+      const older = await loadComponents([pkg], { fresh: 100 });
+      expect(older.features.find((f) => f.id === 'acme.dl')?.downloads?.map((d) => d.id)).toEqual(['model']);
+      const none = async () => null;
+      const own = { id: 'own', label: 'Own', downloads: [{ id: 'model', label: 'Model', description: '', version: '1', downloadBytes: 1, present: none, fetch: none, remove: none }] } as unknown as HostFeature;
+      await expect(loadComponents([pkg], { fresh: 101, loaded: loadedIds({ features: [own] }) })).rejects.toThrow(`brings ids that are not its publisher's: "model"`);
+      await expect(loadComponents([own, pkg], { fresh: 102 })).rejects.toThrow(`brings ids that are not its publisher's: "model"`);
+      write('other.model', '1.2');
+      await expect(loadComponents([pkg], { fresh: 103 })).rejects.toThrow(`brings ids that are not its publisher's: "other.model"`);
     } finally {
       rmSync(pkg, { recursive: true, force: true });
     }

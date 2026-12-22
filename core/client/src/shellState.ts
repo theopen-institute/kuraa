@@ -17,7 +17,9 @@ import type { OpenIn } from '@kuraa-writer/page-kit';
 import { HostApi, HubApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from './api.js';
 import * as L from './layout.js';
 import type { FileOps } from './fileOps.js';
+import { newPane, paneLookups, type Pane, type PaneLookups } from './panes.js';
 import type { Renaming } from './renames.js';
+import type { Rooms } from './rooms.js';
 import { defaultSettings, type Settings } from './settings.js';
 import type { Notice } from './types.js';
 import { workspaceScopes, type WorkspaceScope } from './workspaceScope.js';
@@ -52,6 +54,13 @@ export interface ShellShared {
   /** The main area's panes (0178), and the open document: the active pane's file. */
   layout: ShallowRef<L.Layout>;
   path: Readonly<Ref<string | null>>;
+  /** Each pane's own, its tab shown and that tab's file, by group; what a tab's place is kept by (panes.ts). */
+  panes: PaneLookups;
+  /**
+   * The documents' rooms (rooms.ts), given as they are made (useRooms): none before, when a pane has no standing yet
+   * (usePanes reads it as it comes).
+   */
+  rooms: ShallowRef<Rooms | undefined>;
   /** Your settings, as this page has them. */
   settings: Readonly<Ref<Settings>>;
   /** What went wrong last, a note, and saying either (notices.ts). */
@@ -71,6 +80,14 @@ export interface ShellLate {
   refreshTree: (selectPath?: string | null) => Promise<void>;
   /** The panes were read as kept from before: the next file list closes the tabs of files gone since (workspaceTree.ts). */
   layoutRestored: () => void;
+  /**
+   * The file list asked again a moment after the files are said to have changed (`paths`; null: any may have), a move or
+   * a delete shown in it at once while the host makes it, and each shown file's drawing by path (workspaceTree.ts).
+   */
+  treeSoon: (paths?: string[] | null) => void;
+  movedAtOnce: (from: string, folder: string, names: string[] | null, done: () => Promise<boolean | undefined> | undefined) => Promise<boolean>;
+  removedAtOnce: (path: string) => void;
+  shownDrawn: () => ReadonlyMap<string, number>;
   /** A file opened, in the active pane or a tab of its own (paneCommands.ts). */
   select: (p: string | null, how?: { in?: OpenIn; group?: string }) => void;
   /** New documents with no file yet (0097), by path (newFiles.ts). */
@@ -90,7 +107,7 @@ export interface ShellState extends ShellShared, ShellLate {
   give(part: Partial<ShellLate>): void;
 }
 
-const LATE: readonly (keyof ShellLate)[] = ['refreshTree', 'layoutRestored', 'select', 'drafts', 'renaming', 'settleCutOff', 'followRename', 'keepLayout', 'fileOps'];
+const LATE: readonly (keyof ShellLate)[] = ['refreshTree', 'layoutRestored', 'treeSoon', 'movedAtOnce', 'removedAtOnce', 'shownDrawn', 'select', 'drafts', 'renaming', 'settleCutOff', 'followRename', 'keepLayout', 'fileOps'];
 
 /** The window's shared state, from what App.vue made; its late-bound members given later. */
 export function makeShellState(shared: ShellShared): ShellState {
@@ -147,6 +164,17 @@ export function withShellState<T>(state: ShellState, fn: () => T): T {
   }
 }
 
+/** For tests: the panes of `layout`, each group's own made at its first asking. */
+function testPanes(layout: Readonly<Ref<L.Layout>>): PaneLookups {
+  const own = new Map<string, Pane>();
+  const noPane = newPane();
+  return paneLookups(layout, (group) => {
+    if (!layout.value.groups[group]) return noPane;
+    if (!own.has(group)) own.set(group, newPane());
+    return own.get(group)!;
+  }, noPane);
+}
+
 /**
  * For tests: a shared state of nothing in particular (no workspace open, no files, one empty pane), with what the test
  * gives in its place; the late-bound members do nothing until given (by `over`, or by the composable under test).
@@ -175,6 +203,8 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
       const t = L.shownTab(layout.value.groups[layout.value.active]);
       return t?.kind === 'file' ? t.path : null;
     }),
+    panes: testPanes(layout),
+    rooms: shallowRef(undefined),
     settings: shallowRef(defaultSettings()),
     error,
     notice,
@@ -188,6 +218,10 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
   const nothing: ShellLate = {
     refreshTree: async () => undefined,
     layoutRestored: () => undefined,
+    treeSoon: () => undefined,
+    movedAtOnce: async (_from, _folder, _names, done) => (await done()) ?? false,
+    removedAtOnce: () => undefined,
+    shownDrawn: () => new Map(),
     select: () => undefined,
     drafts: () => new Set(),
     renaming: () => [],

@@ -11,7 +11,7 @@
       "server.web": "1.1",
       "server.requests": "1.0",
       "kuraa.host.credentials": "1.2",
-      "kuraa.host.downloads": "1.2",
+      "kuraa.host.downloads": "1.3",
       "kuraa.linked-documents": "1.0",
       "kuraa.workspace-index": "1.0",
       "kuraa.runs": "1.0",

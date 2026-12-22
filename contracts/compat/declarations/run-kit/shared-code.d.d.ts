@@ -665,12 +665,14 @@ interface Renderer {
     /** File extensions it renders, lower case, with the dot: ['.md']. */
     extensions: string[];
     /**
-     * What it reads besides files of its `extensions` (0428 §4): `'pandoc'`, a document of any type that gives
-     * `toPandoc`, rendered through it (the host gives the renderer the document as Pandoc's Markdown). Not a type whose
-     * documents run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
+     * What it reads besides files of its `extensions` (0428 §4): forms a document's type may give its text in, by the
+     * names the type gives them (`DocumentType.interchange`: `'pandoc'`, Pandoc's Markdown), the one it would rather
+     * first. A document of any type that gives one is rendered through it (the host gives the renderer the document in
+     * that form, in a file of the renderer's first extension where its own text is another). Not a type whose documents
+     * run code (a block its `semantics.code` says runs), which renders where code runs. Devices still offer
      * renders to each other by `extensions`.
      */
-    reads?: 'pandoc'[];
+    reads?: string[];
     /** The formats it renders to: Kuraa's own, and those it describes. */
     formats: RenderFormat[];
     /** The formats it renders to that are not Kuraa's own, described (0196, step 9). */

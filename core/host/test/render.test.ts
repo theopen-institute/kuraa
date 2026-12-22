@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
@@ -318,14 +318,14 @@ describe('renders at once', () => {
   });
 
   /** Renders of a.md, b.md and c.md by a renderer of the test's own that needs no environment, with a runner that offers only it. */
-  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments']; takesAuthor?: Renderer['takesAuthor']; compile?: ConstructorParameters<typeof Renders>[0]['compile'] } = {}): Renders {
+  function setup(render: Renderer['render'], o: { timeLimitMs?: number; graceMs?: number; takesComments?: Renderer['takesComments']; takesAuthor?: Renderer['takesAuthor']; reads?: string[]; typeFor?: ConstructorParameters<typeof Renders>[0]['typeFor']; compile?: ConstructorParameters<typeof Renders>[0]['compile'] } = {}): Renders {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-render-'));
     for (const name of ['a', 'b', 'c']) writeFileSync(join(dir, `${name}.md`), `# ${name}\n\nThe tide was out.\n`);
-    const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}), ...(o.takesAuthor ? { takesAuthor: o.takesAuthor } : {}) };
+    const own: Renderer = { id: 'own', label: 'Own', extensions: o.reads ? ['.own'] : ['.md'], ...(o.reads ? { reads: o.reads } : {}), formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}), ...(o.takesAuthor ? { takesAuthor: o.takesAuthor } : {}) };
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
       root: dir, stateDir: join(dir, '.state'), runner, downloads: new Downloads(() => undefined, new DeviceDownloads()), flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
-      compile: o.compile ?? (async () => 'no'), read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
+      compile: o.compile ?? (async () => 'no'), read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}), ...(o.typeFor ? { typeFor: o.typeFor } : {}),
     });
     closing.push(renders);
     return renders;
@@ -346,6 +346,16 @@ describe('renders at once', () => {
     await by('docx', ' \u0000 ');
     await by('docx');
     expect(asked.map((r) => r.author)).toEqual([undefined, 'Ada Byron', undefined, undefined]);
+  });
+
+  it('gives a renderer a document in the form it reads that its type gives, whatever the form is called (0428 §4, 1000 M5)', async () => {
+    const read: { file: string; text: string }[] = [];
+    const renders = setup(async (ctx, req) => {
+      read.push({ file: basename(req.input), text: await readFile(req.input, 'utf8') });
+      return made(ctx);
+    }, { reads: ['plain', 'loud'], typeFor: () => ({ ...pandocMarkdown, interchange: { pandoc: () => 'no', loud: (t) => t.toUpperCase() } }) });
+    expect((await (await renders.render('a.md', 'html', null)).done).state).toBe('done');
+    expect(read).toEqual([{ file: 'a.md.own', text: '# A\n\nTHE TIDE WAS OUT.\n' }]);
   });
 
   it('asked for twice at once, render once, with the comments they were asked with (0216)', async () => {

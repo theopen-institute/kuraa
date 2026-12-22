@@ -33,7 +33,7 @@ import { emptiedDir, emptyDir } from '@kuraa-writer/run-kit/node';
 import type { Drawings } from './drawings.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { Contributed, ContributionPoint, Json } from '@kuraa-writer/feature-kit';
-import { isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
+import { formRead, isFormerLibraryChoice, WORKSPACE_BIBLIOGRAPHY, type DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 import { extensionOf } from './run-environment.js';
 import type { Downloads } from './downloads.js';
@@ -489,16 +489,17 @@ export class Renders {
   }
 
   /**
-   * A document as Pandoc's Markdown (0428 §4: its type's `toPandoc`), for a renderer that reads it: its file where that
-   * is what it holds (Pandoc's Markdown, R Markdown), else the text converted, in scratch.
+   * A document in a form its renderer reads (0428 §4: the type's `interchange`, the renderer's `reads`): its file where
+   * that is what it holds, or where the type gives none of them; else the text converted, in scratch, in a file of the
+   * renderer's own kind.
    */
-  private async asPandoc(path: string, input: string, scratch: string): Promise<string> {
-    const type = this.o.typeFor?.(path);
-    if (!type?.toPandoc) return input;
+  private async asRead(path: string, input: string, scratch: string, renderer: Renderer): Promise<string> {
+    const as = formRead(this.o.typeFor?.(path), renderer.reads);
+    if (!as) return input;
     const text = await readFile(input, 'utf8');
-    const converted = type.toPandoc(text);
+    const converted = as(text);
     if (converted === text) return input;
-    const to = join(scratch, 'in', `${bookName(path)}.md`);
+    const to = join(scratch, 'in', `${bookName(path)}${renderer.extensions[0] ?? ''}`);
     await mkdir(dirname(to), { recursive: true });
     // eslint-disable-next-line kuraa/write-whole -- the render's input, made afresh in its scratch folder, read once
     await writeFile(to, converted);
@@ -581,9 +582,9 @@ export class Renders {
       let result: RenderResult;
       let input = await prepare();
       let route = await this.route(path, format, input, asked.served);
-      // A renderer that reads Pandoc's Markdown (0428 §4) is given the document as that, where its type writes it
-      // otherwise (the book joined is already: compile joins documents as Pandoc's Markdown).
-      if ('alone' in route && !joined && route.alone.reads?.includes('pandoc')) input = await this.asPandoc(path, input, scratch);
+      // A renderer that reads a form the document's type gives (0428 §4) is given it as that, where its type writes it
+      // otherwise (the book joined is already what its joiner made it).
+      if ('alone' in route && !joined) input = await this.asRead(path, input, scratch, route.alone);
       // Saving battery (0389): another device's first; where none makes it, here, as ever.
       let first: Awaited<ReturnType<RemoteRenders['render']>> | null = null;
       if ('remote' in route && route.here) {

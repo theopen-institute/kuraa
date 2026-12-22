@@ -140,7 +140,7 @@ describe('text: matching', () => {
   it('says its documents are lines (0428 §1)', () => {
     expect(textFile.lines).toMatchObject({ line: 'line', eolAttr: 'eol' });
     // A type of lines has no prose, no header and nothing for Pandoc.
-    expect(textFile.toPandoc).toBeUndefined();
+    expect(textFile.interchange).toBeUndefined();
     expect(textFile.semantics).toBeUndefined();
   });
 });

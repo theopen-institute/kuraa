@@ -104,7 +104,7 @@ export function createPandocType(ext?: PandocExtension): DocumentType {
     header: pandocHeaderOf(schema, ext?.headerFields),
     // Pandoc's Markdown is itself the interchange (0428 §4); so is a dialect built on it (R Markdown's chunks are
     // fenced blocks Pandoc reads).
-    toPandoc: (text) => text,
+    interchange: { pandoc: (text) => text },
     semantics: pandocSemantics(schema, ext?.semantics),
     merge: createMerge(parse),
     conflicts: countConflicts,

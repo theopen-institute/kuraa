@@ -16,7 +16,7 @@ import type { PeerNode } from './node.js';
 import { WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
 import { isRulePath, isWriter, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
-import { runsCode } from '@kuraa-writer/kernel/semantics';
+import { interchangeOf, runsCode } from '@kuraa-writer/kernel/semantics';
 import type { Publications } from '@kuraa-writer/page-kit';
 
 /** Why someone may not change who reads a space (0110). */
@@ -445,11 +445,11 @@ export class PathRules {
     if (!policy.founded || !me) return no('Pages are published from a workspace shared through a server.');
     if (!policy.mayPublish(me, space)) return no(space ? 'Only whoever chose who reads this file, or the workspace’s owner, publishes it.' : 'Only the workspace’s admins publish its files: they say who reads them.');
     // What the server renders with no environment (0107): as this host's renderers say, or, where it loads none
-    // (running nothing), by its type, as a server's say for a document that is Pandoc's Markdown (0428 §4: `toPandoc`)
-    // and runs no code.
+    // (running nothing), by its type, as a server's say for a document whose type gives a form
+    // renderers read (0428 §4: its `interchange`) and runs no code.
     const type = this.host.typeFor(path);
     const renderer = this.host.runner?.standaloneFor(path, type);
-    if (!(renderer ? renderer.formats.includes('html') : !!type?.toPandoc && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
+    if (!(renderer ? renderer.formats.includes('html') : !!type && Object.keys(interchangeOf(type)).length > 0 && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
     if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
     return { may: true, why: null };
   }

@@ -5,7 +5,7 @@
 // their titles, their words: 0123), the folders' orders, and each document as
 // it is now (its open room's text, else its file).
 import { orderedFolder, parseOrder, type CompiledFolder, type WorkspaceContext, type Json } from '@kuraa-writer/host-kit';
-import { proseWords } from '@kuraa-writer/feature-kit/workspace';
+import { interchangeOf, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { bookItems, joinBook, type BookPart, type CompileEntry } from './book.js';
 import { isBookDocument, isCoverImage, isTemplate, STYLE_ID } from './settings.js';
 
@@ -191,9 +191,8 @@ export async function compileFolder(ctx: WorkspaceContext, folder: string, reque
     }
     const read = texts.has(i.path) ? texts.get(i.path)! : await textOf(ctx, i.path);
     if (read === null) return `${i.path} could not be read.`;
-    // Joined as Pandoc's Markdown, as its type writes it (0428 §4: `toPandoc`).
-    const toPandoc = ctx.typeOf(i.path)?.toPandoc;
-    const text = toPandoc ? toPandoc(read) : read;
+    // Joined as Pandoc's Markdown, as its type writes it (0428 §4: its `interchange`).
+    const text = interchangeOf(ctx.typeOf(i.path)).pandoc?.(read) ?? read;
     // A folder's own text (0147) has no heading of its own: its folder's is its title.
     const title = i.text || noTitles.has(folderOf(i.path)) ? null : titles.get(i.path) ?? null;
     const anchor = `kuraa-document-${Object.keys(anchors).length + 1}`;

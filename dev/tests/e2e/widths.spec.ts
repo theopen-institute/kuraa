@@ -48,3 +48,27 @@ test('at 800px: the sidebar a column, one pane seen, and Settings its list besid
   await expect(page.getByTestId('settings-tab-you')).toBeVisible();
   await expect(page.getByTestId('settings-back')).toBeHidden();
 });
+
+test('at a phone\'s width: the sidebar opened before the blank page of an empty tab has come stays open as it comes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
+  await expect(page.locator('.ProseMirror').first()).toBeVisible();
+  // The blank page waits for the host to say whether the workspace is shared, and whether you may make a file: until the
+  // drawer is open.
+  let answer = () => undefined as void;
+  const pressed = new Promise<void>((done) => (answer = done));
+  for (const asked of ['**/api/peers', '**/api/access/make*']) {
+    await page.route(asked, async (route) => {
+      await pressed;
+      await route.continue();
+    });
+  }
+  await page.reload();
+  await page.getByTestId('show-navigation').click();
+  await expect(page.getByTestId('nav-scrim')).toBeVisible();
+  await expect(page.locator('.ProseMirror')).toHaveCount(0);
+  answer();
+  await expect(page.locator('.ProseMirror').first()).toBeAttached();
+  await expect(page.getByTestId('nav-scrim')).toBeVisible();
+  await expect(page.getByTestId('sidebar')).toBeVisible();
+});

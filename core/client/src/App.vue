@@ -1177,9 +1177,12 @@ const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryIn
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
 // chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
-// closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type.
+// closed, a blank page where nothing is open) is not something opened from the drawer: until you next touch or type
+// once its files are listed (the drawer opened sooner closed under the finger as a kept tab of a file gone went).
 let workspaceOpening = false;
-const touched = () => (workspaceOpening = false);
+const touched = () => {
+  if (workspace.value) workspaceOpening = false;
+};
 for (const kind of ['pointerdown', 'keydown'] as const) window.addEventListener(kind, touched, true);
 onBeforeUnmount(() => {
   for (const kind of ['pointerdown', 'keydown'] as const) window.removeEventListener(kind, touched, true);
@@ -1190,6 +1193,9 @@ watch(() => {
 }, (now, was) => {
   if (now.of !== was.of) workspaceOpening = true;
   if (workspaceOpening || now.shown === was.shown) return;
+  // Nor is the blank page, whenever it comes: by itself, once the host has said you may make a file.
+  const p = path.value;
+  if (p && drafts.value.has(p) && !askedDrafts.value.has(p)) return;
   if (navDrawer.value && !navHidden.value) setNavHidden(true);
 });
 // So too for a panel beside the document (Export, History, Words…) opened or asked again from the drawer (＋'s menu, a

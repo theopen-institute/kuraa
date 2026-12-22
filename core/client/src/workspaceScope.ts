@@ -9,14 +9,18 @@
 import { computed, markRaw, watch, type Ref } from 'vue';
 import type { HostApi } from './api.js';
 
-/** A kind of thing a workspace's scope holds: made for it at its first asking, let go of with it. */
+/**
+ * A kind of thing a workspace's scope holds: made for it at its first asking, let go of with it; `leave`, what is done as
+ * it is (a timer of the workspace's stopped).
+ */
 export interface ScopeKind<T> {
   readonly name: string;
   readonly make: () => T;
+  leave?(held: T): void;
 }
 
-export function scopeKind<T>(name: string, make: () => T): ScopeKind<T> {
-  return { name, make };
+export function scopeKind<T>(name: string, make: () => T, leave?: (held: T) => void): ScopeKind<T> {
+  return leave ? { name, make, leave } : { name, make };
 }
 
 export class WorkspaceScope {
@@ -49,10 +53,13 @@ export class WorkspaceScope {
     return this.held.get(kind) as T;
   }
 
-  /** Let go of, whole, as another is chosen: what it held goes with it. */
+  /** Let go of, whole, as another is chosen: what it held goes with it, each kind's leaving done. */
   leave(): void {
+    if (this.gone) return;
     this.gone = true;
+    const held = [...this.held];
     this.held.clear();
+    for (const [kind, value] of held) kind.leave?.(value);
   }
 }
 

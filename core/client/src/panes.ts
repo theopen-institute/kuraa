@@ -1,7 +1,7 @@
 // The main area's panes (0178, App.vue's): groups of tabs in a tree of splits (layout.ts), and each group's own beside
 // its tabs. The active group's tab shown is what is open; each pane's document, as its surface gives it, is
 // documentTabs.ts'.
-import { computed, reactive, shallowReactive, shallowRef, watch } from 'vue';
+import { computed, reactive, shallowReactive, shallowRef, watch, type Ref } from 'vue';
 import * as L from './layout.js';
 import type { RoomStatus } from './types.js';
 import type { Viewing } from './versions.js';
@@ -11,6 +11,36 @@ export interface Pane {
   viewing: Viewing | null;
   showSource: boolean;
   viewAsked: number;
+}
+
+/**
+ * The panes as the window's shared state gives them (0635: ShellState's `panes`), by group: its own (`noPane` for one
+ * there is not), its tab shown, that tab's file; and what a tab's place (0178) is kept by.
+ */
+export interface PaneLookups {
+  paneOf: (group: string) => Pane;
+  noPane: Pane;
+  tabOf: (group: string) => L.Tab | null;
+  pathOf: (group: string) => string | null;
+  placeKey: (tab: string, t: L.TabTarget) => string;
+  placeKeyOf: (t: L.Tab | null) => string | null;
+}
+
+/** A pane of its own, nothing shown in its place. */
+export const newPane = (): Pane => reactive({ viewing: null, showSource: false, viewAsked: 0 }) as Pane;
+
+/** The lookups of `layout`'s panes, each group's own given by `paneOf`. */
+export function paneLookups(layout: Readonly<Ref<L.Layout>>, paneOf: (group: string) => Pane, noPane: Pane): PaneLookups {
+  /** A group's tab shown, and the file it shows (null for a folder's view, or none). */
+  const tabOf = (group: string): L.Tab | null => L.shownTab(layout.value.groups[group]);
+  /** What a tab's place (0178) is kept by: the tab, and what it shows (0192). */
+  const placeKey = (tab: string, t: L.TabTarget): string => `${tab}|${JSON.stringify(L.targetOf(t))}`;
+  const placeKeyOf = (t: L.Tab | null): string | null => (t ? placeKey(t.id, t) : null);
+  const pathOf = (group: string): string | null => {
+    const t = tabOf(group);
+    return t?.kind === 'file' ? t.path : null;
+  };
+  return { paneOf, noPane, tabOf, pathOf, placeKey, placeKeyOf };
 }
 
 export interface PanesContext {
@@ -25,7 +55,6 @@ export function usePanes(ctx: PanesContext) {
    */
   const layout = shallowRef<L.Layout>(L.single());
   const panes = shallowReactive(new Map<string, Pane>());
-  const newPane = (): Pane => reactive({ viewing: null, showSource: false, viewAsked: 0 }) as Pane;
   /** A group's own: made with it, gone with it. */
   watch(() => Object.keys(layout.value.groups).join('\n'), () => {
     const ids = new Set(Object.keys(layout.value.groups));
@@ -33,17 +62,9 @@ export function usePanes(ctx: PanesContext) {
     for (const id of [...panes.keys()]) if (!ids.has(id)) panes.delete(id);
   }, { immediate: true });
   const NO_PANE = newPane();
-  const paneOf = (group: string): Pane => panes.get(group) ?? NO_PANE;
+  const lookups = paneLookups(layout, (group: string): Pane => panes.get(group) ?? NO_PANE, NO_PANE);
+  const { paneOf, tabOf, placeKey, placeKeyOf, pathOf } = lookups;
   const activePane = computed(() => paneOf(layout.value.active));
-  /** A group's tab shown, and the file it shows (null for a folder's view, or none). */
-  const tabOf = (group: string): L.Tab | null => L.shownTab(layout.value.groups[group]);
-  /** What a tab's place (0178) is kept by: the tab, and what it shows (0192). */
-  const placeKey = (tab: string, t: L.TabTarget): string => `${tab}|${JSON.stringify(L.targetOf(t))}`;
-  const placeKeyOf = (t: L.Tab | null): string | null => (t ? placeKey(t.id, t) : null);
-  const pathOf = (group: string): string | null => {
-    const t = tabOf(group);
-    return t?.kind === 'file' ? t.path : null;
-  };
   /** The open document: the active group's file. */
   const path = computed(() => pathOf(layout.value.active));
   /** The active pane's room's standing, as the core keeps it. */
@@ -64,5 +85,5 @@ export function usePanes(ctx: PanesContext) {
     }
   });
 
-  return { layout, panes, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource };
+  return { layout, panes, lookups, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource };
 }

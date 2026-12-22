@@ -319,8 +319,10 @@ with your identity. Each of your devices opens a view of its own from its row, a
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
-workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
-workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
+workspaces and keeps its copies. A device that joined a workspace more than once, a new copy each time, is listed
+there once: its copies sign with its one key, and removing any would remove the device
+([1004](../decisions/1004-a-device-listed-once-and-told-it-was-removed.md)). A device removed this way says so in
+Settings › You and in each workspace's People (You says so wherever any workspace does, 1004), and **Sign in again** there (words shown there and typed on the device holding your
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. A device that

@@ -119,6 +119,8 @@ export class Hearing {
    * a bye that says why; a hello from it again is turned away as it comes.
    */
   turnAwayOlder(links: Iterable<PeerLink>): void {
+    // Reached by nothing while MIN_PROTOCOL is PROTOCOL (1000 S7, Not decided 2: the owner keeps the floor there for
+    // now): a device under a workspace's floor was turned away at its hello. Kept for the day the floor is lowered again.
     // Or some of its spaces sealed (0938): an older device would send them to its servers plain.
     const policy = this.ctx.access.policy;
     if (!policy?.someSealed) return;

@@ -2,6 +2,7 @@
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
 import { nextTick, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
+import { joinedIn } from './joinedPanes.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 
@@ -26,9 +27,6 @@ const PLACES_KEY = 'kuraa:tab-places';
  * panes were read as kept from before (it closes the tabs of files gone since), late-bound.
  */
 export interface TabPlacesContext {
-  tabOf: (group: string) => L.Tab | null;
-  placeKey: (tab: string, t: L.TabTarget) => string;
-  placeKeyOf: (t: L.Tab | null) => string | null;
   /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
   keepPlaces: () => void;
 }
@@ -37,7 +35,7 @@ export interface TabPlacesContext {
 export function useTabPlaces(ctx: TabPlacesContext) {
   const state = useShellState();
   const { api, chosen, layout } = state;
-  const { tabOf, placeKey, placeKeyOf } = ctx;
+  const { tabOf, placeKey, placeKeyOf } = state.panes;
 
   let tabPlaces = new Map<string, TabPlace>();
   function readPlaces(key: string): Map<string, TabPlace> {
@@ -178,10 +176,13 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     if (placed && source?.place) keepPlace(placeKey(placed.tab, source.target), source.place);
   }, { immediate: true });
   // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is. Nor is a peek (0490): reloaded,
-  // the page it was over.
+  // the page it was over. Panes joined into one where one is seen at a time (joinedPanes.ts) are kept as they were before
+  // (1000 R6): what was joined is the workspace's scope's, gone as it is left, and they are joined again as they are read.
   function keepLayout() {
     if (layoutOf !== layoutKey()) return;
-    let kept = L.closeWhere(L.closePeek(layout.value), (t) => t.kind === 'file' && state.drafts().has(t.path));
+    const joined = joinedIn(state.scope.value);
+    const shape = joined.length ? L.unjoin(L.closePeek(layout.value), [...joined]) : L.closePeek(layout.value);
+    let kept = L.closeWhere(shape, (t) => t.kind === 'file' && state.drafts().has(t.path));
     for (const m of state.renaming()) kept = L.renamed(kept, m.from, m.to);
     browserStorage().local.set(layoutOf, JSON.stringify(kept));
   }

@@ -54,7 +54,7 @@ describe("a device hub's address", () => {
     const f = file();
     const { token } = await hubAddress(f);
     const port = await free();
-    keepPort(f, `http://127.0.0.1:${port}`, token);
+    await keepPort(f, `http://127.0.0.1:${port}`, token);
     expect(await hubAddress(f)).toEqual({ port, token });
   });
 
@@ -62,7 +62,7 @@ describe("a device hub's address", () => {
     const f = file();
     const { token } = await hubAddress(f);
     const port = await taken();
-    keepPort(f, `http://127.0.0.1:${port}`, token);
+    await keepPort(f, `http://127.0.0.1:${port}`, token);
     expect(await portFree(port, '127.0.0.1')).toBe(false);
     expect(await hubAddress(f)).toEqual({ port: 0, token });
   });

@@ -34,6 +34,7 @@ import pLimit from 'p-limit';
 import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type HubQueries, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
+import { passkeysKept } from './accounts.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
 import { defaultDeviceMemory } from './settings.js';
 import type { RunCode } from './index.js';
@@ -434,18 +435,11 @@ export class ServerDevices {
    * are. Joined to the account's again when accounts are on again (`joinPasskeys`). How many server devices were given any.
    */
   async giveBackPasskeys(file: string): Promise<number> {
-    let text: string;
-    try {
-      text = await readFile(file, 'utf8');
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return 0;
-      throw e;
-    }
-    const accounts = (JSON.parse(text) as { accounts?: Record<string, { person?: unknown; passkeys?: unknown }> }).accounts ?? {};
     let given = 0;
-    for (const a of Object.values(accounts)) {
-      const e = typeof a?.person === 'string' ? this.byPerson(a.person) : null;
-      const passkeys = (Array.isArray(a?.passkeys) ? a.passkeys : []).filter((p): p is Passkey => !!p && typeof p.id === 'string' && typeof p.publicKey === 'string' && typeof p.vault === 'string');
+    // The accounts' file read as Accounts reads it (passkeysKept, 1000 S7), not by a form of its own.
+    for (const a of await passkeysKept(file)) {
+      const e = this.byPerson(a.person);
+      const passkeys = a.passkeys.filter((p): p is Passkey => typeof p.vault === 'string');
       if (!e || !passkeys.length) continue;
       const added = await this.inTurn(e.id, async () => {
         // Which were given back (`passkeys-given.json`): one removed on its page by the time accounts are on again is

@@ -174,6 +174,11 @@ export const PROTOCOL = 33;
  * (0931, 0939 to 0942): a device from before reads another policy from the
  * same records, a handover undone among it. 33 since 0959: a device from before
  * would not read a removal that leaves spaces to their readers, nor their cutoffs.
+ *
+ * As it stands (1000, Not decided 2: the owner, 2026-12-21), it is PROTOCOL itself, and kept so for now: nothing older
+ * syncs, a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered into
+ * one release. Syncing with the one before, as above, is the rule for when it is lowered again; until then the floors
+ * below (each workspace's, minProtocolFor, and Hearing.turnAwayOlder) are reached by nothing.
  */
 export const MIN_PROTOCOL = 33;
 
@@ -199,6 +204,8 @@ export const SPACES_SEALED_PROTOCOL = 32;
 /**
  * The oldest protocol this device syncs in within a workspace: SEALED_PROTOCOL where it is sealed, SEALED_REFS_PROTOCOL
  * where on refs, SPACES_SEALED_PROTOCOL where only some of it is sealed (`someSealed`, 0938), never below MIN_PROTOCOL.
+ * While MIN_PROTOCOL is PROTOCOL, above them all, it is MIN_PROTOCOL everywhere (1000 S7: kept, by the owner, for the
+ * day the floor is lowered again).
  */
 export const minProtocolFor = (sealed: boolean | undefined, sealedRefs?: boolean, someSealed?: boolean): number =>
   Math.max(MIN_PROTOCOL, sealed && sealedRefs ? SEALED_REFS_PROTOCOL : sealed ? SEALED_PROTOCOL : someSealed ? SPACES_SEALED_PROTOCOL : MIN_PROTOCOL);

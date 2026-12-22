@@ -1,7 +1,6 @@
 // Tools (0831 R10e): TeX, say, downloaded on request and kept once per computer (0045), and what components download
 // when first needed (pandoc, Typst: 0135). The host's tool-routes.ts answers them, the page's hostApi.ts asks them.
 import { coreRoute, wire } from './route.js';
-import type { Asker } from './files.js';
 
 export type ToolState = 'absent' | 'downloading' | 'ready' | 'adding' | 'removing';
 
@@ -57,6 +56,4 @@ export const TOOLS = {
   download: coreRoute({ method: 'POST', path: '/api/tools/download', body: wire<{ id: string }>(), reply: started }),
   /** One removed once no render uses it (202); 422 where it could not be. */
   remove: coreRoute({ method: 'POST', path: '/api/tools/remove', body: wire<{ id: string }>(), reply: started }),
-  /** Parts added (LaTeX packages), recorded in the workspace, crediting `by` (422 where it did not go through, said as the reply). */
-  parts: coreRoute({ method: 'POST', path: '/api/tools/parts', body: wire<{ id: string; names: string[]; by: Asker }>(), reply: wire<ToolResult>() }),
 } as const;

@@ -93,13 +93,11 @@ export class Inviting {
     private: true,
     // Its folder the workspace's own, made only where the workspace is there (makeFolderIn, below).
     makeFolder: false,
+    // What is not a list is set aside before the next link is kept (JsonStore), never written over.
     read: (text) => {
-      try {
-        const v = text ? (JSON.parse(text) as unknown) : [];
-        return Array.isArray(v) ? (v as IssuedLink[]) : [];
-      } catch {
-        return [];
-      }
+      const v = text ? (JSON.parse(text) as unknown) : [];
+      if (!Array.isArray(v)) throw new Error('not a list of links');
+      return v as IssuedLink[];
     },
   });
 

@@ -11,12 +11,13 @@
 import type { ComponentInfo } from './component-packages.js';
 import type { CatalogueStanding } from '@kuraa-writer/core-routes';
 import { readFileSync } from 'node:fs';
-import { mkdir, readdir, rename } from 'node:fs/promises';
+import { mkdir, readdir } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { parseSize } from '@kuraa-writer/run-kit';
 import { FEATURE_ID, SAVE_CHOICES, isDeviceSlot, slotChoicesOf, type FeatureCategory, type SaveChoice } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { HttpError } from './base/errors.js';
+import { JsonStore } from './json-store.js';
 import { writeAtomic, isThereFollowing } from './base/files.js';
 import type { HostTimings } from './host-ports.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './run-environment.js';
@@ -265,6 +266,8 @@ function settingsSchema(strict: boolean) {
 }
 const STRICT = settingsSchema(true);
 const LENIENT = settingsSchema(false);
+/** The fields this version knows: on saving, a file's others (a newer version's) are kept as they are (1000 S6). */
+const KNOWN: ReadonlySet<string> = new Set(Object.keys(LENIENT.out.shape));
 
 /**
  * Settings from untrusted JSON. Leniently (a file on disk), each field is kept
@@ -382,29 +385,78 @@ export class SettingsStore {
    * Check and keep new settings; whether what applies changed. A wrong value is refused (HttpError 400) and nothing is
    * kept. A setting a flag gives keeps what was saved for it, whatever is sent: the flag wins for as long as the host runs
    * (0047), and no longer. Preferences sends back every setting as it showed them, the flags' among them, so taking
-   * them would keep --allow-network or --allow-write for every later start without the flag.
+   * them would keep --allow-network or --allow-write for every later start without the flag. What the file holds that
+   * this version does not know (a newer version's fields, or a value of a field it cannot read and did not change) is
+   * written back as it was (1000 S6): an older version run once after a newer one leaves the newer's settings be.
    */
   save(v: unknown): Promise<boolean> {
-    // In turn: two saves at once kept in the order asked, the file and what applies saying the same.
-    const run = this.saving.then(() => this.saveNow(v));
-    this.saving = run.catch(() => undefined);
-    return run;
+    // In the file's turn (JsonStore): two saves at once kept in the order asked, the file and what applies saying the same.
+    // What applies is the new settings from within the turn, so a save after this one starts from them; back as it was
+    // where they could not be written.
+    let changed = false;
+    let was: Settings | null = null;
+    let next: Settings | null = null;
+    return this.kept
+      .change(async (raw) => {
+        const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
+        next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
+        if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
+        const before = JSON.stringify(this.current);
+        was = this.stored;
+        this.stored = next;
+        changed = JSON.stringify(this.current) !== before;
+        return withOthers(raw, next);
+      })
+      .then(
+        () => {
+          this.unreadable = false;
+          return changed;
+        },
+        (e: unknown) => {
+          if (was && this.stored === next) this.stored = was;
+          throw e;
+        },
+      );
   }
 
-  private saving: Promise<unknown> = Promise.resolve();
+  /**
+   * The file as it is, a JSON object, changed in its turn. A file that could not be read is kept beside, never written
+   * over (0809): one that is not settings now, or that this store could not read as it began, whatever it holds by the
+   * time it is saved (what applied was not what it held).
+   */
+  private readonly kept = new JsonStore<Record<string, unknown>>(() => this.file, {
+    read: (text) => {
+      if (text === null) return {};
+      if (this.unreadable) throw new Error('not read as it began');
+      const v = JSON.parse(text) as unknown;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not settings');
+      return v as Record<string, unknown>;
+    },
+    write: (v) => `${JSON.stringify(v, null, 2)}\n`,
+  });
+}
 
-  private async saveNow(v: unknown): Promise<boolean> {
-    const kept = Object.fromEntries(this.fromFlags.map((k) => [k, this.stored[k]]));
-    const next = settingsFrom({ ...(v && typeof v === 'object' ? v : {}), ...kept }, true);
-    if (next.dataDir && next.dataDir !== this.stored.dataDir) await checkDataDir(next.dataDir, this.defaultDataDir);
-    const before = JSON.stringify(this.current);
-    // A file that could not be read is kept beside, never written over: what it held is not lost to the defaults.
-    if (this.unreadable && isThereFollowing(this.file)) await rename(this.file, `${this.file}.unreadable-${Date.now()}`);
-    this.unreadable = false;
-    await writeSettings(this.file, next);
-    this.stored = next;
-    return JSON.stringify(this.current) !== before;
+/**
+ * Settings as written over what the file held (`raw`): the fields this version knows as `next` says, but a value it
+ * could not read and that `next` leaves as it read it (its default), kept as the file had it; and the file's other
+ * fields, a newer version's, as they are (1000 S6).
+ */
+function withOthers(raw: Record<string, unknown>, next: Settings): Record<string, unknown> {
+  let was: Settings;
+  try {
+    was = settingsFrom(raw);
+  } catch {
+    was = { ...DEFAULT_SETTINGS };
   }
+  const out: Record<string, unknown> = {};
+  for (const k of KNOWN) {
+    const now = (next as unknown as Record<string, unknown>)[k];
+    const unchanged = Object.hasOwn(raw, k) && JSON.stringify(now) === JSON.stringify((was as unknown as Record<string, unknown>)[k]);
+    if (unchanged) out[k] = raw[k];
+    else if (now !== undefined) out[k] = now;
+  }
+  for (const [k, x] of Object.entries(raw)) if (!KNOWN.has(k)) out[k] = x;
+  return out;
 }
 
 /** What runs, the timings and syncing, for every host of a hub, from its settings. */

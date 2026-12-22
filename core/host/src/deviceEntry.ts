@@ -6,13 +6,11 @@
 // where it listens kept from one start to the next (0244). What every device's host does alike before (its log kept,
 // errors nothing caught borne, its memory and network heard, its data folder held) is its start's, which the entry is
 // given (deviceStart.ts, 1000 S1). Node's and Bare's alike: only Node's modules Bare's runtime maps.
-import { chmodSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { dirname } from 'node:path';
 import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
 import { randomBytes } from './base/crypto.js';
-import { readIfThereSync } from './base/files.js';
+import { JsonStore } from './json-store.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
 import { FIRST } from './devicePeople.js';
 import { startHub, type AppHubOptions, type RunningHub } from './hub.js';
@@ -35,18 +33,21 @@ interface Kept {
   token?: unknown;
 }
 
-function readKept(file: string): Kept {
-  // None only where none is kept, or what is there is not one (0832): one that cannot be read now is thrown, never a
-  // new code made over it.
-  const text = readIfThereSync(file);
-  if (text === null) return {};
-  try {
-    const kept = JSON.parse(text) as unknown;
-    return kept && typeof kept === 'object' ? (kept as Kept) : {};
-  } catch {
-    return {};
-  }
-}
+/**
+ * Where a hub listens, kept in its file: in the file's turn, written whole and readable by this user alone, for it holds
+ * the code (JsonStore, 1000 S6). None only where none is kept, or what is there is not one (set aside before one is
+ * written in its place); one that cannot be read now is thrown, never a new code made over it (0832).
+ */
+const addressIn = (file: string) =>
+  new JsonStore<Kept>(() => file, {
+    private: true,
+    read: (text) => {
+      const kept = text === null ? {} : (JSON.parse(text) as unknown);
+      if (!kept || typeof kept !== 'object' || Array.isArray(kept)) throw new Error('not an address');
+      return kept as Kept;
+    },
+    write: (v) => `${JSON.stringify(v, null, 2)}\n`,
+  });
 
 /**
  * Whether nothing listens on a port at an address: it is taken for a moment, and let go. By `listen(port, host)`, the
@@ -75,31 +76,24 @@ const usableToken = (t: unknown): t is string => typeof t === 'string' && t.trim
  * port kept, if it is free (else any, kept once listened on: `keepPort`), the code made and kept the first time.
  */
 export async function hubAddress(file: string, host = '127.0.0.1'): Promise<HubAddress> {
-  const kept = readKept(file);
+  const kept = await addressIn(file).get();
   const token = usableToken(kept.token) ? kept.token : newHubToken();
   const port = usablePort(kept.port) && (await portFree(kept.port, host)) ? kept.port : 0;
-  if (token !== kept.token) keepAddress(file, { port: usablePort(kept.port) ? kept.port : undefined, token });
+  if (token !== kept.token) await keepAddress(file, { port: usablePort(kept.port) ? kept.port : undefined, token });
   return { port, token };
 }
 
 /** Keep the port a hub listens on (any, the first time, or since the one kept was taken), with its code. */
-export function keepPort(file: string, url: string, token: string): void {
+export async function keepPort(file: string, url: string, token: string): Promise<void> {
   const port = Number(new URL(url).port);
   if (!usablePort(port)) return;
-  const kept = readKept(file);
-  if (kept.port === port && kept.token === token) return;
-  keepAddress(file, { port, token });
+  await keepAddress(file, { port, token }, (kept) => kept.port === port && kept.token === token);
 }
 
-/** Kept whole (a file written beside it, then put in its place), readable by this user alone: it holds the code. */
-function keepAddress(file: string, address: { port: number | undefined; token: string }): void {
+/** Kept whole, in the file's turn (`already`: nothing written where what is kept says it already). */
+async function keepAddress(file: string, address: { port: number | undefined; token: string }, already?: (kept: Kept) => boolean): Promise<void> {
   try {
-    mkdirSync(dirname(file), { recursive: true });
-    const partial = `${file}.${process.pid}.tmp`;
-    // eslint-disable-next-line kuraa/write-whole -- written beside it and renamed; the hub's address, made again at each start
-    writeFileSync(partial, `${JSON.stringify(address, null, 2)}\n`, { mode: 0o600 });
-    chmodSync(partial, 0o600);
-    renameSync(partial, file);
+    await addressIn(file).change((kept) => (already?.(kept) ? undefined : address));
   } catch (e) {
     // Not kept: the hub still listens, at another address next time.
     console.error(`[device] could not keep the hub's address: ${(e as Error).message}`);
@@ -165,7 +159,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
     // Whose hub it is (0479): their identity's file, never a default for the whole process.
     personFile: person.file,
   });
-  if (kept) keepPort(kept, started.url, started.token);
+  if (kept) await keepPort(kept, started.url, started.token);
   return started;
 }
 

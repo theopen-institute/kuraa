@@ -1050,6 +1050,26 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     }
   });
 
+  it('stops the git program’s fetch past its time where its progress is asked for too (1000 S5)', async () => {
+    const dir = history();
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-site-'));
+    dirs.push(root);
+    execFileSync('git', ['clone', '-q', '--bare', dir, join(root, 'notes.git')]);
+    const site = await heldSite(root);
+    // Not stopped: let go on in the end, so that the fetch succeeds and the test says so.
+    const otherwise = setTimeout(() => site.release(), 15_000);
+    try {
+      git(dir, 'remote', 'add', 'site', `${site.url}/notes.git`);
+      const r = await GitProgram.at(dir).fetch('site', ['+refs/heads/*:refs/remotes/site/*'], { timeoutMs: 1500, onProgress: () => undefined });
+      expect(r.ok).toBe(false);
+      expect(git(dir, 'for-each-ref', 'refs/remotes/site')).toBe('');
+    } finally {
+      clearTimeout(otherwise);
+      site.release();
+      await site.close();
+    }
+  }, 30_000);
+
   it('offers a remote over https the token the person gave Kuraa for its site, and only there (0285)', () => {
     const login = { username: 'oauth2', password: 'tok', protocol: 'https' as const, host: 'github.com' };
     expect(credentialFor('https://github.com/ada/notes.git', login)).toEqual({ type: 'Plain', username: 'oauth2', password: 'tok' });

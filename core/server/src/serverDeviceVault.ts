@@ -31,13 +31,6 @@ export class ServerDeviceNotOffered extends Error {
   }
 }
 
-/** Said where as many server devices run as may at once (1000 B5): theirs is in line, and starts in its turn. */
-export class ServerDeviceWaits extends Error {
-  constructor(message = 'Other people are using this server now. Yours opens in its turn: try again in a moment') {
-    super(message);
-  }
-}
-
 /** What a server device's vault.json keeps. */
 export interface ServerDeviceVaultFile {
   /** Opens only with the vault key: tells it right. */

@@ -150,9 +150,9 @@ copy.
 - **B5. A call to a server device's process has no limit of time** (`serverDeviceProcess.ts:239-249`): one that does
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
   *Done in part (r1221-server-process): each call bounded, the sweep four at a time.* *Settled (owner, 2026-12-21): four
-  run at once at most, the rest in line, one not in use giving its place to one waiting. Done (r1221-settled-server):
-  not in use is nothing done there by its person for a minute, or for ten with a page open, and no work under way
-  (0710); a page's readings do not count, typing does.*
+  run at once at most, the rest in line, one not in use giving its place to one waiting. Built and taken out again
+  (r1221-settled-server): a fifth person working would wait until one of the four stops; the owner to say whether only
+  how many start at once is held to four.*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*

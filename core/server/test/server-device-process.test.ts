@@ -10,8 +10,6 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys } from '../../host/src/index.js';
 import { processAlive } from '../../host/src/processLock.js';
 import { ServerDevices, type ServerDevicesOptions } from '../src/serverDevices.js';
-import { Places } from '../src/serverDevicePlaces.js';
-import { ServerDeviceWaits } from '../src/serverDeviceVault.js';
 import { deviceEnvironment, SERVER_DEVICE_COMMAND } from '../src/serverDeviceProcess.js';
 import { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS, SERVICE_STOP_SECONDS } from '../src/stopping.js';
 
@@ -63,7 +61,7 @@ async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'conditi
 }
 
 /** A server's server devices, its own hub a stand-in that holds no workspaces (none is copied in). */
-async function serverDevices(data = tmp('data'), o: Pick<ServerDevicesOptions, 'idleMs' | 'callMs' | 'places' | 'log'> = {}): Promise<ServerDevices & { data: string }> {
+async function serverDevices(data = tmp('data'), o: Pick<ServerDevicesOptions, 'idleMs' | 'callMs' | 'log'> = {}): Promise<ServerDevices & { data: string }> {
   const server = { workspacesOf: async () => [], source: async () => null, keysEnded: async (asked: unknown[]) => asked.map(() => null), keyRevoked: async () => false };
   const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: { bootstrap: testnet.bootstrap as never }, deviceMemory: 700, idleMs: 60_000, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, here: () => ({ name: 'Test server', key: 'ab'.repeat(32), role: null }), ...o });
   await s.start();
@@ -206,96 +204,6 @@ describe('a call its process does not answer (1000 B5)', () => {
     }
     await until(() => !processAlive(e.pid), 10_000, 'Eve’s process gone');
   }, 120_000);
-});
-
-describe('as many at once as may run, the rest in line (1000 B5)', () => {
-  const places = { most: 1, roomMs: 50, quietMs: 300, pageQuietMs: 1500, answerMs: 200, askedMs: 60_000 };
-  /** Asked for as a page does, again and again, until it runs. */
-  const waited = (s: ServerDevices, who: { id: string; vault: Buffer }) => until(() => s.open(who.id, async () => who.vault).catch((e: unknown) => {
-    if (e instanceof ServerDeviceWaits) return null;
-    throw e;
-  }), 60_000, 'its turn');
-
-  it('gives one waiting the place of one not in use, though its page is open and goes on reading, and each its turn after', async () => {
-    const s = await serverDevices(tmp('data'), { places });
-    const eve = await made(s, 'Eve');
-    const fay = await made(s, 'Fay');
-    const e1 = await s.open(eve.id, async () => eve.vault);
-    // Eve's page left open, asking for something ever and again, as a component's does.
-    s.touch(eve.id, { socket: 1, person: true });
-    const reading = setInterval(() => s.touch(eve.id), 50);
-    try {
-      // Said to be in line, not left with no answer; its key no other's.
-      await expect(s.open(fay.id, async () => fay.vault)).rejects.toThrow(ServerDeviceWaits);
-      await expect(s.open(fay.id, async () => eve.vault)).rejects.toThrow('Sign in again');
-      expect(processAlive(e1.pid)).toBe(true);
-      const f1 = await waited(s, fay);
-      expect(await answers(f1)).toBe(true);
-      // Eve's gone before Fay's began, as any stops: her copy sealed.
-      expect(processAlive(e1.pid)).toBe(false);
-      expect(existsSync(join(s.data, 'server-devices', eve.id, 'copy.sealed'))).toBe(true);
-      // Her page, asking again, has its turn in the same way.
-      const e2 = await waited(s, eve);
-      expect(await answers(e2)).toBe(true);
-      expect(processAlive(f1.pid)).toBe(false);
-    } finally {
-      clearInterval(reading);
-    }
-  }, 120_000);
-
-  it('keeps the place of one in use: something done there, a document typed in, work under way', async () => {
-    const s = await serverDevices(tmp('data'), { places });
-    const eve = await made(s, 'Eve');
-    const fay = await made(s, 'Fay');
-    const e = await s.open(eve.id, async () => eve.vault);
-    const waits = async (ms: number) => {
-      const end = Date.now() + ms;
-      while (Date.now() < end) await expect(s.open(fay.id, async () => fay.vault)).rejects.toThrow(ServerDeviceWaits);
-      expect(processAlive(e.pid)).toBe(true);
-    };
-    const doing = setInterval(() => s.touch(eve.id, { person: true }), 50);
-    await waits(1500);
-    clearInterval(doing);
-    const typing = vi.spyOn(e, 'lastEdited').mockImplementation(async () => Date.now());
-    await waits(1500);
-    typing.mockRestore();
-    const work = vi.spyOn(e, 'workUnderWay').mockResolvedValue(true);
-    await waits(1500);
-    work.mockRestore();
-    expect(await answers(await waited(s, fay))).toBe(true);
-  }, 120_000);
-
-  it('leaves out of the line one no one asks for any more, and one removed', async () => {
-    const s = await serverDevices(tmp('data'), { places: { ...places, quietMs: 60_000, askedMs: 500 } });
-    const [eve, fay, gil] = [await made(s, 'Eve'), await made(s, 'Fay'), await made(s, 'Gil')];
-    await s.open(eve.id, async () => eve.vault);
-    await expect(s.open(fay.id, async () => fay.vault)).rejects.toThrow(ServerDeviceWaits);
-    await new Promise((r) => setTimeout(r, 1000));
-    const gils = s.open(gil.id, async () => gil.vault).catch((e: Error) => e.message);
-    await new Promise((r) => setTimeout(r, 50));
-    await s.remove(gil.id);
-    expect(await gils).toBe('No such server device');
-    // Eve's stopped: no one in line is left to start.
-    forks.length = 0;
-    await s.stop(eve.id);
-    await new Promise((r) => setTimeout(r, 300));
-    expect(forks).toHaveLength(0);
-  }, 120_000);
-
-  it('are four, first come first served', () => {
-    const p = new Places();
-    const began: string[] = [];
-    const join = (id: string) => p.join(id, { asked: 0, begin: () => began.push(id), refuse: () => undefined });
-    expect(['a', 'b', 'c', 'd', 'e'].map((id) => p.take(id))).toEqual([true, true, true, true, false]);
-    join('e');
-    join('f');
-    p.leave('b');
-    expect(began).toEqual(['e']);
-    p.leave('a');
-    p.leave('c');
-    expect(began).toEqual(['e', 'f']);
-    expect([p.take('g'), p.take('h')]).toEqual([true, false]);
-  });
 });
 
 describe('a server’s stop, in one order with one bound (1000 B4)', () => {

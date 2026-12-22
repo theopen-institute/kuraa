@@ -918,7 +918,6 @@ export class Host implements HostPorts, HostServed {
     // While the host closes too (0832): pages stay connected until the relay closes, and what they send then is on the
     // disk before the journal closes, after it.
     this.relay.onUpdate((room, update, source) => {
-      if (source.from === 'client') this.edited = Date.now();
       const rec = this.desk.records.named(room);
       if (!rec || !leads(rec)) return;
       const head = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, text: rec.previous.text, lastHash: rec.lastHash, baseCommit: rec.baseCommit, ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
@@ -1028,9 +1027,6 @@ export class Host implements HostPorts, HostServed {
   workUnderWay(): boolean {
     return !!(this.runner as Runner | undefined)?.busy() || !!(this.renders as Renders | undefined)?.busy();
   }
-
-  /** When a page of this host last changed a document here (0 for never): typing goes by its room, with no request. */
-  edited = 0;
 
   async close(o: CloseOptions = {}): Promise<void> {
     if (this.closed) return void o.saved?.();

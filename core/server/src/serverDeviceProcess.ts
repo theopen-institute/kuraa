@@ -13,7 +13,6 @@
 //   server → device   start           what to start with (ServerDeviceStart), its vault key among it
 //                     copyFrom        one of the server's workspaces its person is in, copied in (0170): { id, added }
 //                     workUnderWay    whether work its person started runs still (0710)
-//                     lastEdited      when a page of its person's last changed a document (1000 B5)
 //                     publishedPage   a page published from a sealed workspace, made by it (0757)
 //                     stop            its vault key sealed for its person's devices (0073, step 4b), its hub closed,
 //                                     its copy sealed; then it exits: { devices }
@@ -49,7 +48,7 @@ const STOP_MS = SERVER_DEVICE_STOP_MS;
  * log and the process taken as unwell: one whose event loop is held (a long synchronous step) holds up no one waiting on
  * the others. A copy from the server's own, on this computer, may be large; a stop has its own bound (STOP_MS).
  */
-const CALL_MS: Record<Exclude<Call['op'], 'stop'>, number> = { workUnderWay: 30_000, lastEdited: 30_000, publishedPage: 60_000, copyFrom: 30 * 60_000 };
+const CALL_MS: Record<Exclude<Call['op'], 'stop'>, number> = { workUnderWay: 30_000, publishedPage: 60_000, copyFrom: 30 * 60_000 };
 
 /** What a server device's process is given to start with: nothing secret but `vault`, given over its IPC channel alone. */
 export interface ServerDeviceStart {
@@ -79,7 +78,6 @@ export interface ServerDeviceStopped {
 type Call =
   | { op: 'copyFrom'; args: [DeviceSource] }
   | { op: 'workUnderWay'; args: [] }
-  | { op: 'lastEdited'; args: [] }
   | { op: 'publishedPage'; args: [string] }
   | { op: 'stop'; args: [boolean] };
 type ToDevice =
@@ -324,11 +322,6 @@ export class ServerDeviceProcess {
     return this.call('workUnderWay');
   }
 
-  /** When a page of its person's last changed a document there (0 for never). */
-  lastEdited(): Promise<number> {
-    return this.call('lastEdited');
-  }
-
   async publishedPage(id: string): Promise<PublishedPage | null> {
     const page = await this.call<PublishedPage | null>('publishedPage', id);
     // Its HTML as a Buffer again (the channel gives a Uint8Array).
@@ -493,7 +486,6 @@ class DeviceSide {
     }
     if (!hub) throw new Error('Not started');
     if (m.op === 'workUnderWay') return hub.workUnderWay();
-    if (m.op === 'lastEdited') return hub.lastEdited();
     if (m.op === 'publishedPage') return hub.nodes.publishedPage(m.args[0]);
     if (m.op === 'copyFrom') {
       const before = new Set(hub.list().map((x) => x.id));

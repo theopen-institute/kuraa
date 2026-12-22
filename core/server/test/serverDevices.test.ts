@@ -205,7 +205,7 @@ describe('a session run out by time', () => {
     const { serverDevices: s } = await serverDevices();
     // Its process running, with a room open (none started: only what the sweep asks of it).
     (s as unknown as { running: Map<string, unknown> }).running.set(ID, { proc: { workUnderWay: async () => false, stop: async () => null }, seen: Date.now(), sockets: 0, looked: Date.now() });
-    s.touch(ID, { socket: 1 });
+    s.touch(ID, 1);
     const ended: string[] = [];
     s.onSessionsEnded(async (id) => void ended.push(id));
     await s.newSession(ID, 'A browser');
@@ -216,7 +216,7 @@ describe('a session run out by time', () => {
     // The web side told, which closes the WebSockets of sessions no longer live (Web.endSockets).
     expect(ended).toEqual([ID]);
     // A server device with no room open is not asked.
-    s.touch(ID, { socket: -1 });
+    s.touch(ID, -1);
     await s.sweepNow();
     expect(ended).toEqual([ID]);
   });

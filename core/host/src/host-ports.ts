@@ -91,9 +91,10 @@ export interface PortOptions {
    * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
    * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to
    * the system's search as theirs, 0479), each only while the feature is on for this device (a device's feature, 0417
-   * §10); null where the device offers none or it is off. Only `searchIndex` so far.
+   * §10); null where the device offers none or it is off. `takeOut`: to a feature that is off, for taking out what it gave
+   * alone (1000 R7).
    */
-  devicePlatform?: (name: string, feature: string) => object | null;
+  devicePlatform?: (name: string, feature: string, o?: { takeOut?: boolean }) => object | null;
   /** Where pairing words' OPAQUE steps run, for a host with no WebAssembly (the app's render page); absent, here. */
   opaque?: OpaqueRunner;
   /**

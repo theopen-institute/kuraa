@@ -327,7 +327,8 @@ class KuraaPlugin: Plugin {
       guard let page = self?.page, let shown = view?.url, shown.scheme == page.scheme, shown.host == page.host, shown.port == page.port || shown.port.map({ theirs.contains($0) }) == true else {
         return invoke.reject("Only Kuraa's own page may ask the app.")
       }
-      PlatformServices.pageCall(service, method, args, from: view) { value, error in
+      let person = MainActor.assumeIsolated { shown.port.flatMap { KuraaHost.shared.pagePeople[$0] } }
+      PlatformServices.pageCall(service, method, args, from: view, person: person) { value, error in
         if let error { return invoke.reject(error) }
         invoke.resolve(["value": value ?? NSNull()])
       }

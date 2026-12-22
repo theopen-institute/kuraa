@@ -88,7 +88,8 @@ The client's moves to another workspace, imports from one and who the hub says y
 - **System search's switch.** As a component it has a switch (Settings › Components, the You tab), where 0391 said
   the system's own setting decides whether Kuraa is found. Switched off, it stops giving; what it gave stays in the
   system's index until it is on again, or the person leaves the device. Whether switching it off should take
-  everything out, or whether it should have no switch at all: the owner's.
+  everything out, or whether it should have no switch at all: the owner's. *Settled by
+  [1000](1000-what-the-review-of-21-december-found.md) (R7): switched off, what it gave of the person's is taken out.*
 - **Person part or the hub's point.** 0628 (notices out of the core, on `main` beside this) moved notices out as a device's
   feature contributing to a point the hub reads; this moves system search out as a person's part given a service.
   Both work; whether the core should prefer one shape for what the device offers to the person: the owner's.

@@ -231,7 +231,7 @@ describe('kuraa.host’s split (0434 §5): a person part, credentials and downlo
 
   it('leaves them out of one whose manifest names kuraa.host 6 alone, saying so: no part for the person, each member refused', async () => {
     expect(logged).toEqual(expect.arrayContaining([
-      'unnamed: its part for you (person) left out, as its manifest does not name kuraa.host.person ("requires": { "kuraa.host.person": "1.0" })',
+      'unnamed: its part for you (person) left out, as its manifest does not name kuraa.host.person ("requires": { "kuraa.host.person": "1.1" })',
       'unnamed: its credentials left out, as its manifest does not name kuraa.host.credentials ("requires": { "kuraa.host.credentials": "1.2" })',
       'unnamed: its downloads left out, as its manifest does not name kuraa.host.downloads ("requires": { "kuraa.host.downloads": "1.3" })',
     ]));

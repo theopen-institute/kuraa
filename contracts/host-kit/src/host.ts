@@ -9,7 +9,7 @@ import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { RouteError, checked, isBytes, isStream, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { FeatureCredential, GivenCredential } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
-import type { PersonContext, PersonPart } from './person.js';
+import type { PersonContext, PersonOffContext, PersonPart } from './person.js';
 import type { ServerContext, ServerPart } from './server.js';
 
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
@@ -123,6 +123,16 @@ export interface HostFeature<Settings = FeatureSettings> {
    * @since kuraa.host.person 1.0
    */
   person?(ctx: PersonContext): PersonPart;
+  /**
+   * What its part for the person takes back once it is off for them (1000 R7): what it gave the device to keep, which
+   * would else outlast it (the documents given to the system's search). Asked once its part has closed as they switch
+   * it off, for themselves or on this device; and each time the host starts with it off, as it may have been switched
+   * off while the app was closed, or not have finished: so what is taken back already it leaves, and one that throws is
+   * logged and asked again then. Never as the host merely stops, nor as the app is updated. Off, it has only what this
+   * takes (`PersonOffContext`).
+   * @since kuraa.host.person 1.1
+   */
+  offForPerson?(ctx: PersonOffContext): void | Promise<void>;
   /**
    * Its part for a server (1001 §1): made once in a server's own process as it starts, where whoever runs it has the
    * feature on, and closed as it stops; never in a person's server device, nor on any other host. Its manifest says

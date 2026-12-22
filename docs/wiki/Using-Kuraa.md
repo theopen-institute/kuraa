@@ -290,7 +290,8 @@ Each feature is switched at one level, by where it is relevant and to whom
 - **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
   Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components'
   *You* tab, the same on all your devices. A feature's page can set it otherwise for one workspace or on this device
-  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
+  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). **System search** off takes your documents
+  out of the system's search (Spotlight, on a Mac or an iPhone); on again, they are given again.
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
   Shapes, Document sets, Sections, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
   on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab. With Comments

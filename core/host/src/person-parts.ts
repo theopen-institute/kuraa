@@ -13,7 +13,7 @@
 // and again as they close.
 import { join } from 'node:path';
 import { givenAs, type FeatureSettings, type Method } from '@kuraa-writer/feature-kit';
-import type { Contribution, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
+import type { Contribution, HostFeature, PartRoute, PersonContext, PersonOffContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { DOCUMENT_TYPES_SERVICE, WORKSPACES_SERVICE } from '@kuraa-writer/host-kit';
@@ -56,6 +56,8 @@ interface RunningPart {
 interface ServedPart {
   feature: HostFeature;
   life: PartLife;
+  /** Off for the person, and given only what takes back what it gave (`HostFeature.offForPerson`). */
+  off?: true;
 }
 
 /**
@@ -70,17 +72,20 @@ const SERVICES: Record<string, (host: PartsHost, part: ServedPart) => object | n
   'platform.onnx': (host, { feature }) => host.options.devicePlatform?.('onnx', feature.id) ?? null,
 };
 
+/** The device's services a feature off for its person is still given, for taking out what it gave there alone. */
+const TAKEN_BACK: ReadonlySet<string> = new Set(['platform.searchIndex']);
+
 /**
  * What a person part is given, through one host; `parts`, the person's (every host that manages them here now, the other
  * parts' services and contributions). A core service only where the host gives it, and in a server device its own cache, in its
  * folder.
  */
-function contextFor(host: PartsHost, folder: string, f: HostFeature, parts: PersonParts, life: PartLife, settings: PartSettings): PersonContext {
+function contextFor(host: PartsHost, folder: string, f: HostFeature, parts: PersonParts, life: PartLife, settings: PartSettings, off?: true): PersonContext {
   const serverDevice = !host.options.managePerson;
   return {
     // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
     // notices, the budget, clocks and queues.
-    ...componentBase(f, basePort(host, parts, { feature: f, life }), life),
+    ...componentBase(f, basePort(host, parts, { feature: f, life, ...(off ? { off } : {}) }), life),
     // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
     settings: () => settings.now,
     onSettings: (fn) => {
@@ -113,6 +118,7 @@ function basePort(host: PartsHost, parts: PersonParts, part: ServedPart): Compon
     notice: ({ path: _path, ...n }) => host.notice(n),
     // The person's own, made through a host: in the major its manifest names (0434 §4).
     coreService: (point) => {
+      if (part.off) return TAKEN_BACK.has(point) ? (host.options.devicePlatform?.(point.slice('platform.'.length), part.feature.id, { takeOut: true }) ?? null) : null;
       const make = SERVICES[point];
       if (make) return make(host, part);
       return host.coreServices.has(point) ? null : undefined;
@@ -245,6 +251,29 @@ class PersonParts {
     }
     // Every part started: what each contributes and provides is there to be read (0427 §5).
     this.changed((m) => host.log(m));
+    // Switched off while no host ran, or not all taken back then: after, keeping no one waiting for the start.
+    this.takeBackSoon(host, [...host.features.loaded.keys()]);
+  }
+
+  /**
+   * What the features now off for the person gave the device taken back (`offForPerson`, 1000 R7), in its turn: each
+   * still off then, its part closed. Before one is started again, as that waits for its turn.
+   */
+  private takeBackSoon(host: PartsHost, ids: readonly string[]): void {
+    const given = ids.filter((id) => host.features.loaded.get(id)?.offForPerson);
+    if (!given.length) return;
+    void this.inTurn(async () => {
+      for (const id of given) {
+        const f = host.features.loaded.get(id);
+        if (this.through !== host || !f?.offForPerson || this.running.has(id) || host.features.onForPerson(id)) continue;
+        const life = partLife(() => host.budget.budget(), (m) => host.log(`${id}: ${m}`));
+        const { id: own, log, kept, service } = contextFor(host, this.folder, f, this, life, { now: {}, told: new Set() }, true);
+        const ctx: PersonOffContext = { id: own, log, kept, service };
+        // No longer than the limit, as a part's closing (1000 A8); what is left is asked again as the host next starts.
+        await waitedFor(() => f.offForPerson!(ctx), (why) => host.log(`${id}: what it gave could not all be taken back, now it is off for you; tried again as Kuraa next starts: ${why}`));
+        life.end();
+      }
+    });
   }
 
   /**
@@ -255,19 +284,23 @@ class PersonParts {
     return this.inTurn(async () => {
       if (this.through !== host) return;
       let changed = false;
+      const closed: string[] = [];
       let yours: { features?: { [id: string]: unknown } } | null | undefined;
       for (const f of host.features.loaded.values()) {
         if (!f.person) continue;
         const wanted = host.features.onForPerson(f.id);
         if (wanted === this.running.has(f.id)) continue;
         changed = true;
-        if (!wanted) await this.closeOne(f.id);
-        else {
+        if (!wanted) {
+          await this.closeOne(f.id);
+          closed.push(f.id);
+        } else {
           yours ??= (await host.options.yourSettings?.().catch(() => null)) ?? null;
           this.startOne(host, f, yours);
         }
       }
       if (changed) this.changed((m) => host.log(m));
+      this.takeBackSoon(host, closed);
     });
   }
 

@@ -44,6 +44,16 @@ fn persons(id: &str, person: &str) -> bool {
     id.strip_prefix("kuraa-tag:").or_else(|| id.strip_prefix("kuraa:")).is_some_and(|rest| rest.strip_prefix(person).is_some_and(|r| r.starts_with(':')))
 }
 
+/// Whose the notifications a page shows, or asks to be taken away, are: its own person's (`page`), said or not, as the
+/// host gives each its hub's person's; refused where it says someone else's. What it says, on a device that keeps one
+/// person alone (no `page`).
+pub fn of_page(page: Option<&str>, said: Option<&str>) -> Result<Option<String>, ()> {
+    match (page, said) {
+        (Some(page), Some(said)) if page != said => Err(()),
+        _ => Ok(page.or(said).map(String::from)),
+    }
+}
+
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 /// A notification's words, each kept to a length the centre shows (it cuts them itself; these only bound what is sent).
 fn bounded(s: &str, most: usize) -> String {
@@ -307,6 +317,10 @@ mod tests {
         }
         for c in f["notificationIsTheirs"].as_array().unwrap() {
             assert_eq!(persons(c["id"].as_str().unwrap(), c["person"].as_str().unwrap()), c["theirs"].as_bool().unwrap(), "{c}");
+        }
+        for c in f["pagesPerson"].as_array().unwrap() {
+            let person = if c["refused"] == json!(true) { Err(()) } else { Ok(c["person"].as_str().map(String::from)) };
+            assert_eq!(of_page(c["page"].as_str(), c["said"].as_str()), person, "{c}");
         }
     }
 

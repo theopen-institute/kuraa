@@ -137,6 +137,11 @@ export const settingsStrings = {
     switchWorkspaceTitle: (key: string | null) => `Open another workspace here${key ? ` (${key} for the first)` : ''}`,
     name: 'Name',
     components: 'Components',
+    /** The topics components' settings are listed under (1009), each with what it is about beneath. */
+    editor: 'Editor',
+    editorAbout: 'Typing and formatting',
+    notifications: 'Notifications',
+    notificationsAbout: 'What tells you, and when',
     /** Beneath Document in the list, with none open. */
     noDocumentOpen: 'No document open',
     /** Beneath Components in the list, and at the head of it (0585, step 3): how many are on for you, and how many need attention. */
@@ -476,11 +481,6 @@ export const settingsStrings = {
       workspace: 'Workspace',
       workspaceWho: 'everyone in it',
       workspaceAbout: 'On for everyone in the open workspace.',
-      editing: 'Formatting',
-      editingWho: 'as you type',
-      editingAbout: 'Formatting as you type, on this device. Off, you edit the file’s text as written.',
-      /** Where your settings follow you (0205). */
-      editingAboutKept: 'Formatting as you type, on all your devices. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
@@ -556,6 +556,18 @@ export const settingsStrings = {
       notInUse: 'Its settings show here once it’s on.',
       /** With no workspace open (0874): off because there is none to be on in. */
       notInUseNoWorkspace: 'Its settings show here once it’s on in an open workspace.',
+    },
+    /** A topic of Settings (1009): components' settings by what they are about, each a card; one off, a line and its switch. */
+    topic: {
+      off: 'Off',
+      turnOn: 'Turn on',
+      turnOnLabel: (label: string) => `Turn on ${label}`,
+      /** On a component's page, where its settings are. */
+      settingsIn: 'Its settings are in',
+      formatting: 'Formatting as you type',
+      formattingAbout: 'Off, you edit the file’s text as written.',
+      /** At Editor's foot: the theme is the core's, in You. */
+      themeIn: 'Fonts, sizes and colours come from your theme, in',
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -646,7 +658,7 @@ export const settingsStrings = {
       features: 'Features',
     },
     kindAbout: {
-      formats: 'The kinds of document Kuraa opens. Turn Formatting off to edit a file’s text as written.',
+      formats: 'The kinds of document Kuraa opens.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
     },
     credentialYours: (name: string) => `Added: ${name}.`,

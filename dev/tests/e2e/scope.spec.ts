@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHost, startHub } from '../../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
-import { componentsTab, openComponentPage, openComponents, openSettings, unfoldAppsOwn } from './settings.js';
+import { componentsTab, openComponentPage, openComponents, openSettings, openTopic, unfoldAppsOwn } from './settings.js';
 import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../../apps/web/dist', import.meta.url));
@@ -46,7 +46,7 @@ async function openSettingsAnyhow(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-window')).toBeVisible();
 }
 
-test('Settings › Components, Device: a feature of this device’s, its settings here on its page (1007), kept by the hub; not a workspace’s to switch', async ({ page }) => {
+test('Settings › Components, Device: a feature of this device’s, its settings in Notifications (1009), kept by the hub; not a workspace’s to switch', async ({ page }) => {
   const hub = await ownHub();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
@@ -56,13 +56,26 @@ test('Settings › Components, Device: a feature of this device’s, its setting
     await componentsTab(page, 'device');
     const on = page.getByTestId('components-device').getByTestId('feature-this-device-notifications');
     await expect(on).toBeChecked();
-    // Its settings for this device, on its page, where it is switched too.
+    // Its settings for this device, in Notifications, its page saying so; switched on its page.
     await openComponentPage(page, 'notifications');
+    await expect(page.getByTestId('feature-device-notifications')).toHaveCount(0);
+    await page.getByTestId('open-topic-notifications').click();
+    await expect(page.getByTestId('settings-tab-notifications')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    await page.getByTestId('settings-tab-components').click();
     const switched = page.getByTestId('page-level-device').getByRole('checkbox');
     await switched.uncheck();
     await expect(switched).not.toBeChecked();
+    // Off, Notifications has one line of it, and its switch: on again, its settings there.
+    await page.getByTestId('settings-tab-notifications').click();
+    const card = page.getByTestId('topic-card-notifications');
+    await expect(card).toContainText('System notifications');
     await expect(page.getByTestId('feature-device-notifications')).toHaveCount(0);
+    await card.getByTestId('topic-turn-on-notifications').click();
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    await page.getByTestId('settings-tab-components').click();
+    await expect(switched).toBeChecked();
+    await switched.uncheck();
     // Kept by the hub, for its notices too.
     const kept = async () => (await (await fetch(`${hub.url}/hub/api/device-features`, { headers: { authorization: `Bearer ${hub.token}` } })).json()) as { features: Record<string, boolean> };
     await expect.poll(kept).toEqual({ features: { notifications: false } });
@@ -162,14 +175,18 @@ test('a person’s feature set otherwise for one workspace or on this device, on
     await openComponents(page);
     const list = page.getByTestId('feature-person-composition');
     await expect(list).toBeChecked();
-    // On its page, its exceptions under your default: off in Notes, so not in use here (its settings not drawn).
+    // On its page, its exceptions under your default: off in Notes.
     await page.getByTestId('open-component-composition').click();
     const composition = page.getByTestId('component-page:composition');
-    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
     const inNotes = composition.getByTestId('exception-in-composition').locator('select');
     await inNotes.selectOption('off');
-    await expect(composition.getByTestId('feature-you-composition')).toHaveCount(0);
     await expect(composition.getByTestId('page-level-you').locator('input')).toHaveJSProperty('indeterminate', true);
+    // Not in use here, so Editor (1009) has a line of it, the way to where it is on, set place by place: its page.
+    await page.getByTestId('settings-tab-editor').click();
+    await expect(page.getByTestId('topic-card-composition')).toContainText('Off');
+    await expect(page.getByTestId('feature-you-composition')).toHaveCount(0);
+    await expect(page.getByTestId('topic-turn-on-composition')).toHaveCount(0);
+    await page.getByTestId('topic-where-on-composition').click();
     // In the list, your default still on, mixed.
     await page.getByTestId('subpanel-back').click();
     await expect(list).toBeChecked();
@@ -190,21 +207,26 @@ test('a person’s feature set otherwise for one workspace or on this device, on
     await expect(list).toHaveJSProperty('indeterminate', false);
     await page.getByTestId('open-component-composition').click();
     await expect(inNotes).toHaveValue('default');
-    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
+    const inUse = async (on: boolean) => {
+      await page.getByTestId('settings-tab-editor').click();
+      await expect(page.getByTestId('settings-topic-editor').getByTestId('feature-you-composition')).toHaveCount(on ? 1 : 0);
+      await page.getByTestId('settings-tab-components').click();
+    };
+    await inUse(true);
 
     // Off on this device: this device's choice, before the workspace's.
     const here = composition.getByTestId('exception-here-composition').locator('select');
     await inNotes.selectOption('on');
     await here.selectOption('off');
-    await expect(composition.getByTestId('feature-you-composition')).toHaveCount(0);
+    await inUse(false);
     await here.selectOption('default');
-    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
+    await inUse(true);
   } finally {
     await hub.close();
   }
 });
 
-test('formatting as you type set otherwise for one workspace or on this device, on its format’s page; the list’s switch sets it everywhere again (0662)', async ({ page }) => {
+test('formatting as you type set otherwise for one workspace or on this device, in Settings › Editor; your default’s switch sets it everywhere again (0662, 1009)', async ({ page }) => {
   const hub = await ownHub({ workspace: false });
   try {
     const w = await hub.hub.create('Notes');
@@ -219,42 +241,44 @@ test('formatting as you type set otherwise for one workspace or on this device, 
       await page.keyboard.type(text);
     };
 
-    // Off in Notes, on its format's page: what is typed stays as typed; your default, the list's switch, mixed.
-    await openComponents(page);
-    await page.getByTestId('open-component-pandoc-markdown').click();
-    const markdown = page.getByTestId('component-page:pandoc-markdown');
-    await expect(markdown.getByTestId('page-level-editing').locator('input')).toBeChecked();
-    const inNotes = markdown.getByTestId('exception-in-pandoc-markdown').locator('select');
-    await inNotes.selectOption('off');
-    await expect(markdown.getByTestId('page-level-editing').locator('input')).toHaveJSProperty('indeterminate', true);
-    await page.getByTestId('subpanel-back').click();
-    const list = page.getByTestId('editor-pandoc-markdown');
-    await expect(list).toBeChecked();
-    await expect(list).toHaveJSProperty('indeterminate', true);
+    // Off in Notes, for which the card is drawn: what is typed stays as typed; your default, Everywhere's, mixed.
+    await openTopic(page, 'editor');
+    const place = page.getByTestId('panel-place-formatting');
+    const reset = page.getByTestId('panel-place-reset-formatting');
+    const box = page.getByTestId('editor-pandoc-markdown');
+    await expect(place).toHaveValue('yours');
+    await expect(box).toBeChecked();
+    await place.selectOption({ label: 'In “Notes”' });
+    await box.uncheck();
+    await expect(place.locator('option:checked')).toHaveText('In “Notes” (set differently)');
+    await place.selectOption('yours');
+    await expect(box).toBeChecked();
+    await expect(box).toHaveJSProperty('indeterminate', true);
     await page.keyboard.press('Escape');
     await typeAtEnd(' **as typed** ');
     await expect(editor).toContainText('**as typed**');
     await expect(editor.locator('strong')).toHaveCount(0);
 
-    // The list's switch sets it the same everywhere: the exception given up.
-    await openComponents(page);
-    await list.uncheck();
-    await list.check();
-    await expect(list).toHaveJSProperty('indeterminate', false);
-    await page.getByTestId('open-component-pandoc-markdown').click();
-    await expect(inNotes).toHaveValue('default');
+    // Your default's switch sets it the same everywhere: the exception given up.
+    await openTopic(page, 'editor');
+    await box.uncheck();
+    await box.check();
+    await expect(box).toHaveJSProperty('indeterminate', false);
+    await place.selectOption({ label: 'In “Notes”' });
+    await expect(reset).toHaveCount(0);
 
     // Off on this device: before the workspace's.
-    const here = markdown.getByTestId('exception-here-pandoc-markdown').locator('select');
-    await inNotes.selectOption('on');
-    await here.selectOption('off');
+    await place.selectOption('here');
+    await box.uncheck();
     await page.keyboard.press('Escape');
     await typeAtEnd(' **still typed** ');
     await expect(editor).toContainText('**still typed**');
     // Back to the default here: formatting as you type again.
-    await openComponents(page);
-    await page.getByTestId('open-component-pandoc-markdown').click();
-    await here.selectOption('default');
+    await openTopic(page, 'editor');
+    await place.selectOption('here');
+    await expect(box).not.toBeChecked();
+    await reset.click();
+    await expect(box).toBeChecked();
     await page.keyboard.press('Escape');
     await typeAtEnd(' **bold** ');
     await expect(editor.locator('strong')).toHaveText('bold');
@@ -263,7 +287,7 @@ test('formatting as you type set otherwise for one workspace or on this device, 
   }
 });
 
-test('a component’s settings for you set otherwise in one workspace, on its page; given up again (0669)', async ({ page }) => {
+test('a component’s settings for you set otherwise in one workspace, in its topic; given up again (0669, 1009)', async ({ page }) => {
   const hub = await ownHub({ workspace: false, you: true });
   try {
     const w = await hub.hub.create('Notes');
@@ -277,13 +301,9 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
       await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
       await page.keyboard.type(text);
     };
-    const editorPage = async () => {
-      await openComponents(page, 'workspace');
-      await page.getByTestId('open-component-editor').click();
-    };
 
     // Smart punctuation off in Notes alone: For, In “Notes”, its switch unticked there; Everywhere still ticked.
-    await editorPage();
+    await openTopic(page, 'editor');
     const place = page.getByTestId('panel-place-editor');
     await expect(place).toHaveValue('yours');
     await place.selectOption({ label: 'In “Notes”' });
@@ -296,7 +316,7 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
     await expect(editor).toContainText('"as typed"');
 
     // Given up in Notes: your default there again, smart punctuation with it.
-    await editorPage();
+    await openTopic(page, 'editor');
     await place.selectOption({ label: 'In “Notes” (set differently)' });
     await expect(page.getByTestId('smart-punctuation')).not.toBeChecked();
     await page.getByTestId('panel-place-reset-editor').click();

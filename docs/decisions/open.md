@@ -1249,7 +1249,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1009-components-settings-by-topic.md#not-decided)):
 
-- Whether to do it, and whether to stop after step 1 to see.
+- Whether to go on after step 1.
 - Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.
 

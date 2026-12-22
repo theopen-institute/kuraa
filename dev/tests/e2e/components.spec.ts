@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../../core/own-components/src/node.js';
 import { E2E } from './env.js';
-import { componentsTab, openComponentPage, openSettings } from './settings.js';
+import { componentsTab, openComponentPage, openSettings, openTopic } from './settings.js';
 
 const RMD = '# Chunks\n\n```{r}\n1 + 1\n```\n';
 
@@ -61,6 +61,11 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
+    // The list's three groups (1009): the core's own; what components bring, by topic, then all; and, last, what Kuraa is built on.
+    const listed = async (group: string) => page.getByTestId(`settings-group-${group}`).locator('.settings-tab-label').allTextContents();
+    expect(await listed('core')).toEqual(['You', 'Document', 'Workspace', 'Host']);
+    expect(await listed('components')).toEqual(['Editor', 'Notifications', 'Components']);
+    expect(await listed('about')).toEqual(['Acknowledgments']);
     // A tab for each level a feature is switched at (0614, after 0592's parts), the filter gone: You, where it opens;
     // Workspace, how the workspace is organised; Device, this device's. Only the tab shown is in the page.
     const tabs = await page.getByTestId('component-tabs').locator('[data-testid^="components-tab:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
@@ -74,8 +79,9 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(organised).toHaveCount(0);
     await expect(device).toHaveCount(0);
     for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components').locator('h4', { hasText: kind })).toHaveCount(0);
-    // The document formats under You, with formatting as you type, yours, a column of its own (0105).
-    await expect(yours.getByTestId('components-formats').getByTestId('column:editing')).toHaveText(/Formatting\s*as you type/);
+    // The document formats under You; formatting as you type is Editor's (1009).
+    await expect(yours.getByTestId('components-formats')).toContainText('Pandoc markdown');
+    await expect(yours.getByTestId('components-formats').getByRole('checkbox')).toHaveCount(0);
     await expect(yours.getByTestId('components-formats')).not.toContainText('R Markdown');
     // What only serves another is listed with it, set in (0585, step 1): Notion import after Import (yours); a feature
     // that only draws in the editor is a row of its own.
@@ -195,7 +201,7 @@ test('a link in a document reaches the page only if it is a web or mail address'
   }
 });
 
-test('editing behaviour is yours alone (Components, under You), and kept', async ({ page }) => {
+test('editing behaviour is yours alone (Settings › Editor), and kept', async ({ page }) => {
   const host = await ownHost();
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
@@ -203,9 +209,9 @@ test('editing behaviour is yours alone (Components, under You), and kept', async
     const editor = page.getByTestId('editor');
     await expect(editor).toContainText('Plain text here.');
 
-    await openSettingsAt(page, 'components');
-    // Yours: formatting as you type, under Document formats (0592, step 3).
-    await box(page, 'Markdown editing').uncheck();
+    await openTopic(page, 'editor');
+    // Yours: formatting as you type, a box for each kind of document (1009).
+    await box(page, 'Pandoc markdown').uncheck();
     await page.keyboard.press('Escape');
     await editor.locator('p', { hasText: 'Plain text here.' }).click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
@@ -217,9 +223,9 @@ test('editing behaviour is yours alone (Components, under You), and kept', async
     // Kept in this browser; turned back on, typing formats again.
     await page.reload();
     await page.getByTestId('file:notes.md').click();
-    await openSettingsAt(page, 'components');
-    await expect(box(page, 'Markdown editing')).not.toBeChecked();
-    await box(page, 'Markdown editing').check();
+    await openTopic(page, 'editor');
+    await expect(box(page, 'Pandoc markdown')).not.toBeChecked();
+    await box(page, 'Pandoc markdown').check();
     await page.keyboard.press('Escape');
     await editor.locator('p', { hasText: 'Plain text here.' }).click();
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
@@ -265,7 +271,7 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await componentsTab(page, 'workspace');
   await expect(page.getByTestId('components-workspace')).toBeVisible();
   await expect(page.getByTestId('column:on')).toHaveCount(0);
-  await componentsTab(page, 'you');
   // Formatting as you type is yours, wherever the host is.
-  await expect(box(page, 'Markdown editing')).toBeEnabled();
+  await page.getByTestId('settings-tab-editor').click();
+  await expect(box(page, 'Pandoc markdown')).toBeEnabled();
 });

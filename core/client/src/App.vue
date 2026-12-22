@@ -768,7 +768,7 @@ const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 /** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
 const setFormatBar = (shown: boolean) => yours.set({ formatBar: shown });
 /**
- * Formatting as you type, your default for each format, switched in Settings › Components (kept with your settings).
+ * Formatting as you type, your default for each format, switched in Settings › Editor (1009; kept with your settings).
  * A format switched there is that everywhere (0662): its exceptions, for a workspace or this device, given up.
  */
 function setEditorsOff(ids: string[]) {

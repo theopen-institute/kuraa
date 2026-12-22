@@ -1,13 +1,15 @@
 ---
-status: proposed
+status: in progress
 area: interface
+changes: [1007, 0064, 0585, 0662]
 ---
 # 1009 · Components' settings by topic, in the Settings sidebar
 
-**Status: proposed (2026-12-22); nothing built.** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
+**Status: step 1 (Editor and Notifications) asked for by the owner and built (2026-12-22); the rest proposed.** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
 *"keep you/document/workspace/host as fixed to core but … provide thematic sections for components that can appear in
 the settings sidebar. This way, somebody looking for editor settings or notifications might have a clearer sense of
-where to go, and it would break up the mass of components that keeps accumulating. Is this a coherent design?"*
+where to go, and it would break up the mass of components that keeps accumulating. Is this a coherent design?"* Shown what follows: *"Build it, but make sure there's a clear separation between the core
+you/document/workspace/host, the component sections, and then acknowledgments at the bottom."*
 
 ## In short
 
@@ -64,7 +66,8 @@ What the sorting shows:
 
 ## Proposed
 
-The sidebar, in three groups with a line between:
+The sidebar, in three groups with a line between: the core's; what components bring; and, at the foot, what Kuraa is built
+on (*Connections* and *Running code* once built):
 
 ```text
 You
@@ -76,22 +79,25 @@ Editor
 Notifications
 Connections
 Running code
-────────────────
 Components
+
+────────────────
 Acknowledgments
 ```
 
-1. **The core has the list of topics; a component names one of them** for its settings, and cannot add one. Settings that
+1. **The core has the list of topics; a component names one of them** for its settings, in its manifest
+   (`settingsTopic`), and cannot add one. Settings that
    name none, or one this Kuraa does not know, are on the component's page, as now.
 2. **A topic earns its place by being what people look for**, not by how many components fill it: Notifications has one.
    A topic with nothing in it here is not listed (Running code on a phone that cannot run any).
 3. **Each setting is in one place.** A component whose settings are in a topic has a line on its page that goes there.
    Whatever opened its page for its settings opens the topic at its card.
-4. **In a topic, each component's settings are a card** under its name, or cards where there is much, each under a window
+4. **In a topic, each component's settings are a card** under its panel's name, or cards where there is much, each under a window
    high ([0722](0722-settings-in-parts-under-headings.md)). Where a card is not yours alone, its heading says whom it is for: this
    workspace, this device, this computer.
 5. **Off, a component leaves one line** in its topic, *Off*, with **Turn on**: the same switch as in Components, and only
-   for who may use it there. Otherwise Notifications would be empty for the very person looking for it.
+   for who may use it there. One set otherwise in some places (0657) has the way to its page instead, as the switch
+   would give those up. Otherwise Notifications would be empty for the very person looking for it.
 6. **1008 holds.** You, Document, Workspace and Host are still the core's alone. A topic's page, its order and its cards'
    headings are the core's; what is inside a card is the component's, as on its page now.
 7. **What is the core's stays where it is, with a link** from the topic where someone would look: Theme (You) from Editor,
@@ -107,8 +113,12 @@ Acknowledgments
 
 ## Steps
 
-1. A topic on a settings panel (`shell.settings`, a new minor), the sidebar's second group, and **Editor** and
-   **Notifications**: the smallest that shows whether it helps.
+1. A topic a component names, the sidebar's three groups, and **Editor** and **Notifications**: the smallest that shows
+   whether it helps. **Built**, with these particulars:
+   - The topic is in the manifest, not on the settings panel as first proposed: a component that is off draws no panel,
+     and its topic must still list it.
+   - Formatting as you type is one card of Editor's, a box for each format, with 0669's **For** menu in place of the
+     column under Document formats and of *Except* on each format's page. Its default still sets it everywhere (0662).
 2. **Connections**, with its components' keys.
 3. **Running code**, whose settings the core draws, and which is the most to move.
 4. Read aloud, Shapes and Links opened from where they are used.
@@ -126,7 +136,7 @@ Stopping after step 1 leaves nothing half done.
 
 ## Not decided
 
-- Whether to do it, and whether to stop after step 1 to see.
+- Whether to go on after step 1.
 - Whether *Connections* is the right word: it holds your library's sources, your devices, your sites and your backups,
   and not the servers a workspace syncs with.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.

@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUNDLED_FACES } from '../../../contracts/theme-kit/src/index.js';
 import { E2E, KEYS } from './env.js';
-import { openComponents, openSettings } from './settings.js';
+import { openSettings, openTopic } from './settings.js';
 
 const LONG = readFileSync(new URL('./fixtures/long-document.md', import.meta.url), 'utf8');
 
@@ -457,11 +457,9 @@ test('a title font (0274, step 8): a document’s title and headings in a face o
   await expect.poll(async () => (await fonts()).heading).toMatch(/^Kuraa Face Newsreader, /);
 });
 
-// Smart punctuation, the editor's setting for you (0423 step 5): Settings › Components, the Editor's page (under the
-// Workspace tab, 0614), yours, its Typing.
+// Smart punctuation, the editor's setting for you (0423 step 5): Settings › Editor (1009).
 async function chooseSmart(page: Page, on: boolean): Promise<void> {
-  await openComponents(page, 'workspace');
-  await page.getByTestId('open-component-editor').click();
+  await openTopic(page, 'editor');
   await page.getByTestId('smart-punctuation').setChecked(on);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);

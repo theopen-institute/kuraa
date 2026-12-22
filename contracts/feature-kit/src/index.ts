@@ -124,6 +124,14 @@ export type FeatureScope = 'workspace' | 'person' | 'device' | 'server';
 export const FEATURE_CATEGORIES = ['writing', 'organising', 'research', 'code', 'reading-aloud', 'in-and-out', 'devices', 'system'] as const;
 export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
 
+/**
+ * The topics of Settings that components' settings are listed under (1009), beside the core's own sections: a feature's
+ * manifest's `settingsTopic` names one, and its settings are there and not on its page. The core's list: a component
+ * cannot add one, and one this Kuraa does not know leaves its settings on its page.
+ */
+export const SETTINGS_TOPICS = ['editor', 'notifications'] as const;
+export type SettingsTopic = (typeof SETTINGS_TOPICS)[number];
+
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */
 export interface FeatureStatus {
   id: string;
@@ -154,6 +162,8 @@ export interface FeatureStatus {
    * that one, its parts with it, and switched with it. Absent for most.
    */
   listedWith?: string;
+  /** The topic of Settings its settings are under (1009): its manifest's `settingsTopic`, one of `SETTINGS_TOPICS` or one a newer Kuraa has; absent, they are on its page. */
+  settingsTopic?: string;
   /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
   onByDefault?: boolean;
   /** Its settings for the workspace. */

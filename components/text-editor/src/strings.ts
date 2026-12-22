@@ -42,7 +42,7 @@ export const S = messages('editor', {
     typedAsItOpened: 'Typed as it opened',
     inTheDocument: 'In the document',
   },
-  /** The editor's settings for you (Settings › Components, yours): how what you type is taken (0274, step 4). */
+  /** The editor's settings for you (Settings › Editor, 1009): how what you type is taken (0274, step 4). */
   typing: {
     label: 'Typing',
     smart: 'Smart punctuation',

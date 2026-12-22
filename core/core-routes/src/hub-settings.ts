@@ -113,7 +113,7 @@ export interface SettingsView {
   environments: { id: string; label: string; available: boolean; message: string }[];
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082). */
-  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string; settingsTopic?: string }[];
   /** New workspaces can be added (where they go is a setting). */
   canAdd: boolean;
   /** Where they go is the app's to say, not a setting (a phone's: Documents, the one folder its Files app shows). */

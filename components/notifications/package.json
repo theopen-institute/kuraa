@@ -12,6 +12,7 @@
     "description": "System notifications for comments, finished renders, sync trouble and updates.",
     "scope": "device",
     "category": "system",
+    "settingsTopic": "notifications",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",

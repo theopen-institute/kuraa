@@ -6,7 +6,7 @@ changes: [0485, 0417, 0585, 0614, 0610, 0201, 0879]
 # 1007 · A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md).
+> Changed by [1008](1008-the-main-panels-drawn-by-the-core.md) and [1009](1009-components-settings-by-topic.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-22); built.** *"For the moment, I want all component settings in the

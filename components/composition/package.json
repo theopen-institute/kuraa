@@ -12,6 +12,7 @@
     "onByDefault": true,
     "scope": "person",
     "category": "writing",
+    "settingsTopic": "editor",
     "page": "./src/client.ts",
     "brings": {
       "features": ["composition"]

@@ -45,6 +45,7 @@ describe('links to Kuraa (0391)', () => {
 
   it('reads Settings at a place (0502), and a document by its id; never a code or words', () => {
     expect(parseLink('kuraa://settings')).toEqual({ action: 'settings', place: { section: 'you' } });
+    expect(parseLink('kuraa://settings?section=editor')).toEqual({ action: 'settings', place: { section: 'editor' } });
     expect(parseLink('kuraa://settings?section=you&open=add-device')).toEqual({ action: 'settings', place: { section: 'you', open: 'add-device' } });
     expect(parseLink('kuraa://settings?section=you&open=sign-in&person=p1')).toEqual({ action: 'settings', place: { section: 'you', open: 'sign-in' }, person: 'p1' });
     // A server's address kept as its origin, on http(s) alone; anything else given with it (a code) is not read.

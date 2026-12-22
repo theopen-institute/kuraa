@@ -61,7 +61,7 @@ function mountCount(el: HTMLElement, doc: SurfaceDocument): () => void {
   return doc.onChange(draw);
 }
 
-/** Its settings, in Settings › You: three switches, kept in this browser. */
+/** Its settings, in Settings › Editor (1009): three switches, kept in this browser. */
 function mountSettings(el: HTMLElement): () => void {
   const rows: [keyof CompositionPrefs, string, string][] = [
     ['typewriter', S.typewriter, S.typewriterAbout],

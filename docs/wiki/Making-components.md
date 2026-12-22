@@ -13,7 +13,7 @@ and how it builds, tests and is added to Kuraa (from a git repository, a zip fil
 ## A feature is a manifest and up to two parts
 
 Its `package.json` has a `kuraa` manifest, read before any of its code runs: its id (your publisher's name first,
-`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope`, `category` and `listedWith`, what it `requires` and `uses`, what it
+`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope`, `category`, `listedWith` and `settingsTopic`, what it `requires` and `uses`, what it
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
@@ -832,6 +832,16 @@ file plug into, says `"listedWith": "library"`. It then has no row of its own: i
 its settings and keys are on that feature's page under its own `label`, a link to its page opens that one's, and it is
 switched with it (the person's choice for that feature, and its exceptions, are its own). Where that feature is not
 there, it is listed as any other.
+
+## Where its settings are: settingsTopic
+
+A feature's settings (`shell.settings`) are on its page in Settings › Components. Where people would look for them by what
+they are about, its manifest names a topic of Settings instead
+([1009](../decisions/1009-components-settings-by-topic.md)): `"settingsTopic": "editor"` (how writing and its formatting
+behave) or `"notifications"` (what tells you something happened). Its panels are then a card there, headed by the panel's
+`label`; its page links to them, `openSettings` at its page goes to them, and while it is off the topic has a line with
+its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
+leaves the settings on the page.
 
 ## Testing
 

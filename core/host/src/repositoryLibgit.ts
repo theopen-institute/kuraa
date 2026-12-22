@@ -2042,8 +2042,21 @@ function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs'
  * Each file's path and status, libgit2's list of them freed before this returns (0404): `statusList`, Kuraa's addition
  * to es-git. Not `statuses`, whose list (two diffs, 32 KB or more however few the files) waits for its `Statuses` to be
  * collected, and in the host's libgit2 thread was found never to be: about 35 MB an hour kept, a list each few seconds.
+ * A file whose name is not UTF-8 (an old zip's, on Linux) is left out, as no path here opens it: neither listed nor
+ * committed, and said once (1000 B7).
  */
-const statusList = (repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] => repo.statusList(options);
+function statusList(repo: EsRepository, options: StatusOptions): { path: string; status: EsStatus }[] {
+  return repo.statusList(options).filter(({ path, lossy }) => {
+    if (!lossy) return true;
+    const at = join(repo.workdir() ?? '', path);
+    if (!saidUnreadable.has(at)) console.warn(`${at}: its name is not UTF-8, so it is not listed or kept in the history; rename it to have it`);
+    saidUnreadable.add(at);
+    return false;
+  });
+}
+
+/** The files left out of a status for their names, said already (statusList). */
+const saidUnreadable = new Set<string>();
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');

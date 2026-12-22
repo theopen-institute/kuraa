@@ -9878,6 +9878,8 @@ export interface Status {
 export interface StatusListEntry {
   path: string
   status: Status
+  /** Its name is not UTF-8: `path` stands for it and does not open it. */
+  lossy: boolean
 }
 
 export interface StatusOptions {

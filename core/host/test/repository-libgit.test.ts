@@ -327,6 +327,20 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(back).toBe(tree);
   });
 
+  it('lists and commits the others where one file’s name is not UTF-8, leaving that one as it is (1000 B7)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    // In the index alone, as macOS makes no file of such a name: enough for libgit2 to name it in a status.
+    const blob = git(dir, 'rev-parse', 'HEAD:notes.md');
+    execFileSync('git', ['update-index', '-z', '--index-info'], { cwd: dir, input: Buffer.concat([Buffer.from(`100644 ${blob} 0\t`), Buffer.from('café.md', 'latin1'), Buffer.from([0])]) });
+    writeFileSync(join(dir, 'new.md'), 'New.\n');
+    const listed = (await n.status()).map((s) => s.path);
+    expect(listed).toContain('new.md');
+    expect(listed.filter((path) => path.startsWith('caf'))).toEqual([]);
+    expect(await n.files({ others: true, tracked: false })).toContain('new.md');
+  });
+
   it('writes the same blobs, trees, commits and snapshots, by the same ids', async () => {
     const dir = history();
     const [p, n] = both(dir);

@@ -135,7 +135,7 @@ export class OutsideFiles {
   /** When each deletion made outside the app and not asked of the person was committed (GONE_WINDOW_MS). */
   private readonly goneLately: number[] = [];
   /**
-   * Files just put back (answerHeld), looked at with whatever else is, and by themselves after GONE_SETTLE_MS. One
+   * Files just put back (answerHeld; host.ts, putBackDeletedElsewhere), looked at with whatever else is, and by themselves after GONE_SETTLE_MS. One
    * deleted again before the watcher looked at it is told of by nothing: gone it was, and gone it is.
    */
   private readonly putBack = new Set<string>();
@@ -189,7 +189,7 @@ export class OutsideFiles {
   }
 
   /** Look again at files just put back, once the watcher has had time to see them there. */
-  private lookAgainAt(paths: readonly string[]): void {
+  lookAgainAt(paths: readonly string[]): void {
     if (this.closed) return;
     for (const p of paths) this.putBack.add(p);
     if (this.putBackTimer) clearTimeout(this.putBackTimer);

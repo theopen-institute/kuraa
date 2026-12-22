@@ -50,8 +50,13 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     return git(dir, 'rev-parse', 'HEAD');
   };
   const state = join(dir, '.git', 'kuraa');
-  const signing = crypto.keyPair();
+  let signing = crypto.keyPair();
   keysOf.set(device, signing.publicKey.toString('hex'));
+  // The device signed in again: a new signing key, the one before revoked (0433).
+  const signInAgain = () => {
+    signing = crypto.keyPair();
+    keysOf.set(device, signing.publicKey.toString('hex'));
+  };
   const epoch = makeEpochKey(WS, SPACE);
   epochs.add(epoch);
   const said: string[] = [];
@@ -83,7 +88,7 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
       taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, epoch, said, device, taken };
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken };
 }
 
 /**
@@ -447,6 +452,29 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect(await b.refs.said()).toEqual({});
     a.refs.close();
     b.refs.close();
+  });
+
+  it('take the chain of a device that signed in again with a new key: made whole at once, all of it signed by that key (0433, 1004)', async () => {
+    const w = workspace();
+    const other = workspace('12'.repeat(32));
+    await w.refs.append(SPACE, { main: w.commit('plan.md', 'the plan\n') });
+    const before = await w.refs.append(SPACE, { main: w.commit('two.md', 'more\n') });
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    w.signInAgain();
+    // Nothing of the space moved since: its chain is made again all the same, as nobody takes the one before now.
+    const refs = { main: git(w.dir, 'rev-parse', 'HEAD') };
+    const again = await w.refs.append(SPACE, refs);
+    expect(again).not.toBe(before);
+    expect((await (await w.refs.sealed()).commit(again!))!.parents).toEqual([]);
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    // Then as ever: nothing where nothing moved, and a thin pack on it where it did.
+    expect(await w.refs.append(SPACE, refs)).toBeNull();
+    const next = await w.refs.append(SPACE, { main: w.commit('three.md', 'and more\n') });
+    expect((await (await w.refs.sealed()).commit(next!))!.parents).toEqual([again]);
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    expect(other.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    w.refs.close();
+    other.refs.close();
   });
 
   it('take up a fetch broken off at the blob it broke at, the chain taken only once all of it is here', async () => {

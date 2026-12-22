@@ -64,7 +64,8 @@ anything new, but 0655 left it two things.
 - A credential or server signed by a device of yours since removed is no longer taken. A credential is sealed again by
   the computer it was given to, where that is not the device removed; a server listed only so is listed again once it
   is paired again from a computer of yours. *Since protocol 34 (1000 R5) a server signed so stays, signed again by a
-  computer of yours that had taken it, as 0673 (point 6) has every other setting.*
+  computer of yours that had taken it, as 0673 (point 6) has every other setting (owner, 2026-12-22): one a stolen
+  computer added before it was removed too, until you take it off your list.*
 
 ## What this leaves
 

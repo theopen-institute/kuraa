@@ -593,12 +593,13 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   a computer that was off writes late of a server removed neither brings it back, nor counts once it is paired again. A
   workspace handed or joined is a key of its own, only ever added, so two at once both stay. Old entries are read, not
   carried: nothing waits for the settings key, and at no moment is what was handed not known yet. A server written by a
-  computer of yours since removed stays (0673, point 6), signed again by one that had taken it.*
+  computer of yours since removed stays (0673, point 6), signed again by one that had taken it (owner, 2026-12-22:
+  a server a stolen computer added stays too, until taken off your list).*
 - Whether a removal says which space each tip is of (A1). `inSpaces` is one list for all of them, so someone who reads
   one space may wait up to an hour on a tip of another they do not read, before a removed person's work there is
   refused. Said per space there is no such wait, but every member, and a server carrying the workspace, is told which
   space each tip is of; 0959's `cutoff` tells that already, of the spaces a removal leaves open alone. It changes what
-  is signed: with protocol 34 or at a later raise.
+  is signed: with protocol 34 or at a later raise. *Settled (owner, 2026-12-22): not said; one list, as built.*
 
 ## Later
 

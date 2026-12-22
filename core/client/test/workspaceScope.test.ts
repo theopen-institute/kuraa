@@ -2,7 +2,8 @@
 // nothing of one workspace is offered in another: the pane last closed (⌘'), what is held for a document not yet open,
 // the open documents' titles as they are typed.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, ref, shallowRef } from 'vue';
+import { createApp, effectScope, nextTick, ref, shallowRef, type Ref, type ShallowRef } from 'vue';
+import { VueQueryPlugin } from '@tanstack/vue-query';
 import type { DocumentSurface, OpenDocument } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { HostApi, type TreeFile } from '../src/api.js';
@@ -11,7 +12,9 @@ import * as L from '../src/layout.js';
 import { useListedFiles } from '../src/listedFiles.js';
 import { usePaneCommands } from '../src/paneCommands.js';
 import { testShellState, withShellState } from '../src/shellState.js';
+import { makeQueryClient } from '../src/forApi.js';
 import { workspaceScopes } from '../src/workspaceScope.js';
+import { useWorkspaceTree } from '../src/workspaceTree.js';
 
 /** Two workspaces of one hub, with files of the same paths: the host's API and the one chosen, as workspaces.ts has them. */
 function twoWorkspaces() {
@@ -135,5 +138,77 @@ describe('the open documents\' titles as they are typed', () => {
     shown.value = [];
     await nextTick();
     expect(l.shownFiles.value[0]).toEqual({ path: 'a.md', type: 'pandoc-markdown', title: 'Bravo' });
+  });
+});
+
+/** A host as the file list asks it, its change feed a socket the test speaks on. */
+function fakeHost(id: string, files: TreeFile[]) {
+  const said: ((e: { data: string }) => void)[] = [];
+  const socket = {
+    addEventListener: (type: string, fn: (e: { data: string }) => void) => void (type === 'message' && said.push(fn)),
+    close: () => undefined,
+  };
+  const host = {
+    baseUrl: `http://hub.example/w/${id}`,
+    workspace: async () => ({ name: id }),
+    tree: async () => ({ files }),
+    changesSocket: () => socket,
+    changeHeard: () => undefined,
+  } as unknown as HostApi;
+  return { host, say: (m: unknown) => said.forEach((fn) => fn({ data: JSON.stringify(m) })) };
+}
+
+/** useWorkspaceTree in a page of its own (the query client it reads), on the state given. */
+function aTree(state: ReturnType<typeof testShellState>, shown: string[]) {
+  const app = createApp({});
+  app.use(VueQueryPlugin, { queryClient: makeQueryClient() });
+  const scope = effectScope();
+  const tree = app.runWithContext(() => scope.run(() => withShellState(state, () => useWorkspaceTree({
+    folderMarks: shallowRef([]),
+    orders: shallowRef({}),
+    openPaths: () => shown,
+    shownAt: () => true,
+    loadFeatures: async () => undefined,
+    loadYou: async () => undefined,
+    featureMessage: () => undefined,
+    toolsChanged: () => undefined,
+  }))))!;
+  return { tree, stop: () => scope.stop() };
+}
+
+describe('the file list asked again soon', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it('for a change said in a workspace left draws nothing again in the next, of the same paths', async () => {
+    const a = fakeHost('a', [{ path: 'a.pdf', type: null }]);
+    const b = fakeHost('b', [{ path: 'a.pdf', type: null }]);
+    const api: ShallowRef<HostApi> = shallowRef(a.host);
+    const chosen: Ref<string | null> = ref('a');
+    const state = testShellState({ api, chosen });
+    const { tree, stop } = aTree(state, ['a.pdf']);
+    await vi.advanceTimersByTimeAsync(0);
+    a.say({ type: 'ready' });
+
+    // The first workspace's a.pdf changed, said by its feed; the next chosen before the list is asked again.
+    a.say({ type: 'files', paths: ['a.pdf'] });
+    chosen.value = 'b';
+    api.value = b.host;
+    await nextTick();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tree.shownDrawn.value.get('a.pdf')).toBeUndefined();
+
+    // The next one's own change is drawn again, as before.
+    b.say({ type: 'ready' });
+    b.say({ type: 'files', paths: ['a.pdf'] });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(tree.shownDrawn.value.get('a.pdf')).toBe(1);
+    stop();
   });
 });

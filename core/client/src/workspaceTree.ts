@@ -12,6 +12,7 @@ import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 import { useShellState } from './shellState.js';
 import { startMark } from './startMarks.js';
+import { scopeKind } from './workspaceScope.js';
 
 /**
  * The window's shared state (0635) gives the rest: the host, whether the workspace is open and whether your settings are
@@ -35,6 +36,16 @@ export interface WorkspaceTreeContext {
   /** A download changed (0475), as the feed says (0622): what shows them asks again. */
   toolsChanged: () => void;
 }
+
+/**
+ * The list asked again soon (treeSoon): the paths said to have changed since it was last asked for (null: any may have),
+ * and the timer that asks it.
+ */
+const SOON = scopeKind(
+  'the file list asked again soon',
+  () => ({ changed: new Set<string>() as Set<string> | null, timer: undefined as ReturnType<typeof setTimeout> | undefined }),
+  (soon) => clearTimeout(soon.timer),
+);
 
 /** Gives the window's shared state the file list asked again, and the panes read as kept (refreshTree, layoutRestored). */
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
@@ -117,16 +128,20 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   // drawn again. Followed as long as the workspace is open, and come again after the host or the network was away.
   /** Each shown file's drawing, by path: one more each time the file changes, which draws it afresh (its FeatureMount's key). */
   const shownDrawn = shallowRef(new Map<string, number>());
-  /** Paths said to have changed since the list was last asked for; null: any may have. */
-  let changedSince: Set<string> | null = new Set();
-  let treeTimer: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The list asked again a moment after a change is said: the open workspace's (1000 R6), held by its scope and stopped
+   * as it is left, so that what one workspace said changed is never taken for the next one's files of the same paths.
+   */
   function treeSoon(paths: string[] | null = []) {
-    if (!paths) changedSince = null;
-    else if (changedSince) for (const p of paths) changedSince.add(p);
-    clearTimeout(treeTimer);
-    treeTimer = setTimeout(() => {
-      const changed = changedSince;
-      changedSince = new Set();
+    const here = state.scope.value;
+    const soon = here.of(SOON);
+    if (!paths) soon.changed = null;
+    else if (soon.changed) for (const p of paths) soon.changed.add(p);
+    clearTimeout(soon.timer);
+    soon.timer = setTimeout(() => {
+      if (!here.isOpen()) return;
+      const changed = soon.changed;
+      soon.changed = new Set();
       // The features are said in `.kuraa/` (features.json, the workspace's settings): asked again only where that changed.
       const features = !changed || [...changed].some((p) => p === '.kuraa' || p.startsWith('.kuraa/'));
       const shown = openPaths().filter((p) => ctx.shownAt(p) && (!changed || changed.has(p)));
@@ -138,7 +153,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       if (!editingSettings.value && ready.value) void refreshTree(undefined, { features });
     }, 150);
   }
-  onBeforeUnmount(() => clearTimeout(treeTimer));
+  onBeforeUnmount(() => clearTimeout(state.scope.value.of(SOON).timer));
   watch([api, ready], ([a, isReady], _was, onCleanup) => {
     if (!isReady) return;
     const host = a;

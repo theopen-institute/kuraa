@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 151 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 170 records, 9 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 171 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 66 records
@@ -869,10 +869,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0969](0969-the-servers-limits-against-strangers.md) | The server's limits against strangers: a guess never checked uncounted, a waiting passkey nowhere, reports on the disk | done |
 | [0971](0971-the-keys-boundary-closed.md) | The keys' boundary closed: the app's key store, the signer's own keys, the settings key made anew | done |
 | [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) | A handover final whoever reads, and junk kept from the policy's records | done; changed by [0979](0979-a-handover-the-identitys-own-act.md) |
-| [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done |
-| [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 | [0979](0979-a-handover-the-identitys-own-act.md) | A handover the identity's own act | done; changed by [1003](1003-an-identity-retired-into-another.md) |
 | [1003](1003-an-identity-retired-into-another.md) | An identity retired into another | decided |
+| [1004](1004-a-device-listed-once-and-told-it-was-removed.md) | A device listed once, and told it was removed | done |
 
 ## Hosts, hubs and servers
 

@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-320 not decided and 477 left for later, in 381 records.
-325 not decided and 474 left for later, in 379 records.
+325 not decided and 476 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -18,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2169,18 +2168,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
-### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
-
-*Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
-
-- Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
-- Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
 ### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
 
 *Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
 
 - Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
 - Retiring into an identity on no device of yours (someone else's): the four words would let it.
+
+### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
+
+*Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
+
+- Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
+- Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
 
 ## Hosts, hubs and servers
 

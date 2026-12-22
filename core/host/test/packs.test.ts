@@ -155,6 +155,25 @@ describe('what a pack brings, checked as git checks a fetch', () => {
     }
   });
 
+  it('takes a tree in the order git keeps it, by its names’ own bytes where they are not UTF-8 (1000 A16)', () => {
+    // As `tree`, its names in Latin-1: `\xe9` one byte, not UTF-8.
+    const raw = (...entries: [string, string][]) => Buffer.concat(entries.flatMap(([mode, name]) => [Buffer.from(`${mode} ${name}\0`, 'latin1'), Buffer.from(id, 'hex')]));
+    // `e9` is before `f0` (an emoji's first byte), its reading (`ef bf bd`) too; `f1` is after it, its reading before.
+    const emoji = Buffer.from('\u{1f600}.md').toString('latin1');
+    expect(treeProblem(raw(['100644', '\xe9.md'], ['100644', emoji]))).toBeNull();
+    expect(treeProblem(raw(['100644', emoji], ['100644', '\xf1.md']))).toBeNull();
+    expect(treeProblem(raw(['100644', '\xf1.md'], ['100644', emoji]))).toContain('out of order');
+    // `e9` is before `ea 80 80` (a UTF-8 letter), its reading after.
+    const yi = Buffer.from('\ua000.md').toString('latin1');
+    expect(treeProblem(raw(['100644', '\xe9.md'], ['100644', yi]))).toBeNull();
+    // A folder's as if it ended in a slash.
+    expect(treeProblem(raw(['100644', '\xe9.md'], ['40000', '\xe9'], ['100644', '\xe90']))).toBeNull();
+    expect(treeProblem(raw(['40000', '\xe9'], ['100644', '\xe9.md']))).toContain('out of order');
+    // Two that read the same, side by side or not: one path to the rules here, though two to git.
+    expect(treeProblem(raw(['100644', 'caf\xe8.md'], ['100644', 'caf\xe9.md']))).toContain('twice');
+    expect(treeProblem(raw(['100644', '\xe8'], ['100644', '\xe80'], ['100644', '\xe9']))).toContain('twice');
+  });
+
   it('refuses a commit git would not write, and a .gitmodules that runs a command', () => {
     expect(commitProblem(Buffer.from('author Ada <a@x> 1 +0000\n\nHi\n'))).toContain('without a tree');
     expect(commitProblem(Buffer.from(`tree ${id}\ncommitter Ada <a@x> 1 +0000\n\nHi\n`))).toContain('without an author');

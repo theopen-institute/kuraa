@@ -58,9 +58,16 @@ export function readTree(data: Buffer, idBytes = 20): StoredEntry[] | string {
   return out;
 }
 
-/** The order git keeps a tree's entries in: by name's bytes, a folder's as if it ended in a slash. */
+const isFolder = (e: StoredEntry) => e.mode === '40000' || e.mode === '040000';
+
+/**
+ * The order git keeps a tree's entries in: by the name's bytes, a folder's as if it ended in a slash. Its own bytes, for
+ * a name that is not UTF-8 (1000 A16): as it reads (U+FFFD, `ef bf bd`), it could come elsewhere among the others, and a
+ * tree git wrote was taken for one out of order.
+ */
 function sortKey(e: StoredEntry): Buffer {
-  return Buffer.from(e.mode === '40000' || e.mode === '040000' ? `${e.name}/` : e.name, 'utf8');
+  const name = e.bytes ?? Buffer.from(e.name, 'utf8');
+  return isFolder(e) ? Buffer.concat([name, Buffer.from('/')]) : name;
 }
 
 /**
@@ -74,6 +81,9 @@ export function treeProblem(data: Buffer, idBytes = 20): string | null {
   const entries = readTree(data, idBytes);
   if (typeof entries === 'string') return entries;
   let before: StoredEntry | null = null;
+  // Where a name is not UTF-8, two may read the same though git tells them apart: refused as one there twice, wherever
+  // they stand, as the rules, the rooms and the pages know a file by its path as it reads, and would see one of the two.
+  const read = entries.some((e) => e.bytes) ? new Set<string>() : null;
   for (const e of entries) {
     if (!e.name) return 'a tree with an entry without a name';
     if (e.name.includes('/')) return `a tree with an entry named with a slash (${shown(e.name)})`;
@@ -88,6 +98,9 @@ export function treeProblem(data: Buffer, idBytes = 20): string | null {
       if (before.name === e.name) return `a tree with ${shown(e.name)} twice`;
       if (Buffer.compare(sortKey(before), sortKey(e)) > 0) return 'a tree whose entries are out of order';
     }
+    const reads = isFolder(e) ? `${e.name}/` : e.name;
+    if (read?.has(reads)) return `a tree with ${shown(e.name)} twice`;
+    read?.add(reads);
     before = e;
   }
   return null;

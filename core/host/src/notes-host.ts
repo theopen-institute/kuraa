@@ -32,6 +32,7 @@ import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
 import { LET_GO_MS } from './base/paces.js';
+import type { DeviceMemory, MemoryLevel } from './memory.js';
 import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
@@ -59,6 +60,11 @@ export interface NotesHostOptions {
   changed?: (paths: string[] | null) => void;
   /** Saving paused (why, in words for the app), or going again (null): nothing is committed or synced meanwhile. */
   paused?: (why: string | null) => void;
+  /**
+   * What the device says of its memory (0401: its start's, deviceStart.ts, 1000 S1): short, what can be made again let
+   * go of, as Kuraa's host does (libgit2's cache: it has no rooms or components).
+   */
+  memory?: DeviceMemory;
 }
 
 /** A device spends what it likes: the notes host has no budget of its own (Kuraa's hub keeps one: budget.ts). */
@@ -97,6 +103,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   private watcher: TreeWatcher | null = null;
   private pausedWhy: string | null = null;
   private closed = false;
+  /** Its device's memory no longer heard (close). */
+  private stopMemory: () => void = () => undefined;
 
   constructor(private readonly o: NotesHostOptions) {
     this.keys = o.keys ?? new PersonKeys(personFile());
@@ -111,6 +119,14 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.commits = new Committer(this);
     // No room holds a file here: the app writes them all.
     this.outside = new OutsideFiles(this, { held: () => false });
+    if (o.memory) this.stopMemory = o.memory.onShort((level) => this.memoryShort(level));
+  }
+
+  /** Memory short on the device (0401): libgit2's cache let go of, as Kuraa's host lets go of it. */
+  private memoryShort(level: MemoryLevel): void {
+    if (this.closed) return;
+    this.log(`memory is ${level === 'critical' ? 'very ' : ''}short on this device: letting go of what can be made again`);
+    void this.git.letGo?.().catch(() => undefined);
   }
 
   log(msg: string): void {
@@ -220,6 +236,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.stopMemory();
     await this.watcher?.close();
     await this.commitChanged();
     this.outside.close();
@@ -270,6 +287,15 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     await this.suspending.catch(() => undefined);
     if (this.away || this.closed) return;
     await this.peers?.node.resume().catch((e: Error) => this.log(`could not reach its devices again: ${e.message}`));
+  }
+
+  /**
+   * The network changed under the device, as its app says (0985: its start's, deviceStart.ts, 1000 S1): its devices
+   * looked up in a moment (PeerNode.networkChanged), not at the schedule's first wait, as Kuraa's hub does; not while away.
+   */
+  networkChanged(): void {
+    if (this.away || this.closed) return;
+    this.peers?.node.networkChanged();
   }
 
   /**
@@ -530,5 +556,3 @@ export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
 export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
 export { PersonKeys } from './peers/personKeys.js';
-/** An error nothing caught, borne (lastresort.ts): said, what changed committed, and the app goes on (1000 B6). */
-export { lastResort } from './lastresort.js';

@@ -3,7 +3,7 @@ status: in progress
 area: apps
 changes: [0972, 0984, 0490, 0905, 0558, 0318]
 ---
-# 1005 · The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept
+# 1006 · The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept
 
 > Changes [0972](0972-the-page-and-the-app-hold-what-they-are-given.md) (the iPhone's page's address),
 > [0984](0984-back-from-the-background-without-a-wait.md) (a host started again on coming back),

@@ -349,7 +349,7 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
   it('offers the cloud voices from the phone’s hub, as a computer does: each service listed, none ready without its key (0811)', async () => {
     const home = temp('kuraa-phone-voices-');
     const h = await startBare({ KURAA_APP_DIR: join(home, 'Library', 'Kuraa'), KURAA_WORKSPACES_DIR: join(home, 'Documents'), KURAA_WORKSPACES_SHOWN: 'On My iPhone › Kuraa', KURAA_APP_VERSION: '0.99.1', KURAA_HOST_TOKEN: 'phone-test' }, 30_000, PHONE);
-    // The app's release, as the app gives it, for Settings; and no folder to choose for new workspaces (1005).
+    // The app's release, as the app gives it, for Settings; and no folder to choose for new workspaces (1006).
     expect(await (await api(h, '/hub/api/device')).json()).toMatchObject({ release: '0.99.1' });
     expect(await (await api(h, '/hub/api/settings')).json()).toMatchObject({ canAdd: true, workspacesFixed: true });
     expect((await api(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Voices' }) })).status).toBe(201);

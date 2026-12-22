@@ -1193,7 +1193,7 @@ test('the page alone left on a touch screen (0349): Done at its upper right, whe
   expect(past).toEqual([]);
 });
 
-test('a document in a peek on a phone (1005): its bar\'s × under a finger, no way back drawn in it, and its top kept as its pictures come; in the file tree, a folder\'s name starts where a file\'s does', async ({ page }) => {
+test('a document in a peek on a phone (1006): its bar\'s × under a finger, no way back drawn in it, and its top kept as its pictures come; in the file tree, a folder\'s name starts where a file\'s does', async ({ page }) => {
   const folder = `peek-phone-${Date.now().toString(36)}`;
   const make = async (path: string, content: string) => expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
   // A tall picture, a grey PNG, put beside the document before it is made.

@@ -18,7 +18,7 @@ import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
 import { accountsKey, accountsKeyFile, sealSecret } from '../src/accountsKey.js';
 import type { KeyPair } from '../../host/src/base/keys.js';
-import { Accounts, AccountRefused, PASSKEY_WAIT_MS, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
+import { Accounts, AccountRefused, PASSKEY_WAIT_MS, accountKeysSealed, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/serverDevices.js';
 import { Web } from '../src/web.js';
@@ -149,6 +149,8 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { account, key } = await made(x);
     const written = readFileSync(x.file, 'utf8');
     expect(JSON.parse(written).accounts['ada@example.org'].key).toMatch(/^vault1:/);
+    // In its vault, not by the accounts' key: a missing accounts' key may be made (1000 S7: asked of the file's one reader).
+    expect(await accountKeysSealed(x.file)).toBe(false);
     expect(written).not.toContain((await x.a.unlock(account, ...firstPasskey(account))).secret.toString('hex'));
     // The same across a restart.
     const again = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey });
@@ -158,6 +160,12 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     kept.accounts['ada@example.org']!.key = sealSecret(sealKey, crypto.keyPair().secretKey.toString('hex'), `${account.person}\0key`);
     delete kept.accounts['ada@example.org']!.vault;
     writeFileSync(x.file, JSON.stringify(kept));
+    // Sealed by it: never made anew where it is missing; nor where the file cannot be read; none kept, it may be.
+    expect(await accountKeysSealed(x.file)).toBe(true);
+    expect(await accountKeysSealed(join(tmp(), 'none.json'))).toBe(false);
+    const broken = join(tmp(), 'broken.json');
+    writeFileSync(broken, '{ not');
+    expect(await accountKeysSealed(broken)).toBe(true);
     // Without it, or with another, they open nowhere, and it says where the key was.
     const without = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKeyFile: '/elsewhere/accounts.key' });
     await expect(without.list()).rejects.toThrow(/missing \(\/elsewhere\/accounts.key\)/);

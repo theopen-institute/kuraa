@@ -3,7 +3,7 @@
 // with `messages('core', …, '<section>')` (0269), so a language pack may give its plain strings; strings.ts puts
 // them together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
-import type { FeatureCategory } from '@kuraa-writer/feature-kit';
+import { pointOwner, type FeatureCategory } from '@kuraa-writer/feature-kit';
 import { either, list, lowered, quote } from './wording.js';
 
 export const settingsStrings = {
@@ -66,8 +66,9 @@ export const settingsStrings = {
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
      * and asked, and an address asked for where none answers; or a link from someone in one of your workspaces (0828).
      */
-    haveRecoveryKey: 'I have my recovery key',
-    haveRecoveryKeyAbout: 'No other device at hand, but you saved your recovery key.',
+    /** Not one of the ways in (1002): a line of its own below them, for when every device is lost. */
+    lostEveryDevice: 'Lost every device?',
+    haveRecoveryKey: 'Use your recovery key…',
     recoverQuestion: 'Recover with your recovery key',
     recoverHow: 'Kuraa finds your servers with it and copies your workspaces back.',
     recoverAddressLabel: 'Where to look (optional)',
@@ -218,8 +219,6 @@ export const settingsStrings = {
     allowWriteHint: 'Code could then rewrite or delete anything in the workspace. Your history keeps earlier versions.',
     allowNetwork: 'Let code use the network',
     allowNetworkHint: 'Code could then send what it can read anywhere.',
-    images: 'Other base images for R (one per line)',
-    imagesHelp: 'Images a workspace can name for running R, besides the default.',
     dataDir: 'Packages and tools folder',
     dataDirHint: 'For all workspaces. Choose an empty folder. What’s installed isn’t moved, but installed again as needed.',
     workspaces: 'New workspaces',
@@ -500,6 +499,10 @@ export const settingsStrings = {
     /** Its part for the page written for another version of the contract (0189): not used, where before nothing said so. */
     otherVersion: (written: string, speaks: string) => `Made for another version of Kuraa (${written}, this is ${speaks}). Not used until one is updated.`,
     waitsFor: (labels: string[]) => `Needs ${list(labels)}: off until ${labels.length === 1 ? 'it is' : 'they are'} on.`,
+    /** The points a feature requires that no component here provides (1000 K10): it is never on until one does. */
+    unprovided: (labels: string[]) => `Needs ${list(labels)}, which nothing here provides.`,
+    /** A loaded component's point, at the version a feature needs (1000 K10). */
+    pointOf: (owner: string, name: string, version: string) => `${owner}’s ${name} ${version}`,
     /** What a feature needs of the device that this one does not offer (0369): it is not used here, on whatever tier. */
     lacks: (labels: string[]) => `Needs ${list(labels)}, which this device doesn’t have.`,
     /** What the shell refused of a feature (0417 §2): keys others have, a surface it cannot place. */
@@ -508,7 +511,7 @@ export const settingsStrings = {
     builtOnBy: (labels: string[]) => `${list(labels)} ${labels.length === 1 ? 'adds' : 'add'} to this.`,
     passedOver: (point: string, version: number, owner: string | null, offered: number[]) =>
       owner
-        ? `Made for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
+        ? `Made for version ${version} of ${owner}’s ${point.slice(pointOwner(point).length + 1)}, which this ${owner} doesn’t have (it has ${list(offered.map(String))}). Not used.`
         : `Adds to ${point}, which no component here has. Not used.`,
     featureSettingsFor: (workspace: string) => `For everyone in ${quote(workspace)}`,
     featureSettingsYou: 'For you, on this device',
@@ -755,6 +758,8 @@ export const settingsStrings = {
   'you.styles': 'keep export styles as your own, offered in every workspace of yours',
       notify: 'tell you things',
       network: 'reach the internet',
+      'server.web': 'answer at the server’s web address, with no one signed in',
+      'server.requests': 'answer what the server’s people ask of it from their computers',
     } as Record<string, string>,
     mayList: (things: string[]) => `Can ${things.join(', ')}.`,
     runtimes: { node: 'computers', bare: 'phones' } as Record<string, string>,

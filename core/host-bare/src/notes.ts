@@ -7,7 +7,7 @@
 // Its settings, from the app as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_NOTES_DIR    the notes' folder (made, or joined into, where it is not there yet)
 //   KURAA_NOTES_DATA   the app's own folder: its person and signing key, its DHT nodes and relay key, apart from
-//                      Kuraa's (~/.kuraa), so that the two apps on one computer are two devices
+//                      Kuraa's (~/.kuraa), so that the two apps on one computer are two devices; and its log (host.log)
 //   KURAA_INVITE       an invite link: the workspace joined by it, where the folder is not there yet
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_COMMIT_MS    how long a change rests before it is committed, in ms (2000), for tests
@@ -22,13 +22,16 @@
 // {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
 // {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last read of it, null for a
 // new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
-// {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
+// {"memory":true}, its memory said ({memory}); {"memory":"low"|"critical"}, memory short on the device (0401: what can be
+// made again let go of); {"network":"changed"}, the network changed under it (0985: its devices looked up again);
+// {"close":true}, saving first; {"yours":true}: to be one of its person's
 // devices (0454), four words said ({yoursWords}) for the device holding their identity, then, once vouched for,
 // {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { deviceStart } from '@kuraa-writer/host/device-start';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import type { NotesHost } from '@kuraa-writer/host/notes';
 
@@ -45,7 +48,31 @@ function tell(o: Record<string, unknown>): void {
   if (ipc) ipc.write(Buffer.from(text));
   else process.stdout.write(text);
 }
-const say = (m: string) => tell({ log: m });
+/** A line of its log: to the app ({log}) and its log file, by the start's console (below). */
+const say = (m: string) => console.log(m);
+
+/** The host once started: null until then, and where its start failed. */
+let running: NotesHost | null = null;
+
+// The start every device's host passes through (deviceStart.ts, 1000 S1), as Kuraa's on a computer and a phone: what it
+// and everything in it say, to the app ({log}) and kept in its log in the app's own folder too (host.log, put aside once
+// large), never on its output, which is its channel to the app where it runs as a program of its own. An error nothing
+// caught, from here, before the join and the start (1000 B6): said, what changed committed, and the app goes on; Bare
+// would otherwise end it at the first. Errors coming too fast end it, what changed committed first, the app told
+// ({failed}). Memory short and the network changed, as the app says them, heard (`heard`), told its host.
+const begun = deviceStart({
+  log: { ...(env.KURAA_NOTES_DATA ? { file: join(env.KURAA_NOTES_DATA, 'host.log') } : {}), also: (line) => tell({ log: line }), console: false },
+  errors: {
+    say,
+    stop: () => void (async () => {
+      await running?.close().catch(() => undefined);
+      tell({ failed: 'too many unexpected errors' });
+      setTimeout(() => process.exit(1), 500);
+    })(),
+  },
+});
+begun.saves(async () => void (await running?.commitChanged()));
+begun.onNetwork(() => running?.networkChanged());
 
 /** The process's memory in MB, where the runtime says (for the spike's measurements). */
 function memory(): Record<string, number> | null {
@@ -133,13 +160,65 @@ async function heard(h: NotesHost, o: Heard): Promise<void> {
 
 /** Each JSON line from the app, in turn: each line decoded whole (jsonLines), so a character split between chunks is kept. */
 function listen(h: NotesHost): void {
-  const take = jsonLines((o) => void heard(h, o as Heard).catch((e: Error) => tell({ error: e.message })), {
+  const take = jsonLines((o) => void (begun.heard(o) ? undefined : heard(h, o as Heard).catch((e: Error) => tell({ error: e.message }))), {
     notJson: (text) => say(`not a line of JSON: ${text.slice(0, 80)}`),
     tooLong: (bytes) => say(`a line of ${bytes} bytes, too long to take: dropped`),
   });
   if (ipc?.on) ipc.on('data', take);
   else process.stdin.on('data', take);
 }
+
+/** Its start (main), as going away and a round in the background wait for it: null where it failed. */
+let started: (h: NotesHost | null) => void = () => undefined;
+const starting = new Promise<NotesHost | null>((r) => (started = r));
+
+// Listened for from before the host starts (and before a join where the app was given an invitation), not once it has
+// (1000 B6, as the phone's host since 0984): an app left in its first seconds was not heard, so nothing was let go of,
+// the app was never told it could be stopped, and a host that finished starting in the background kept its devices
+// with nobody to let them go. The start is finished first (the app told only then, so the system leaves it the time),
+// then what changed committed and its devices let go of, unless the app is back by then.
+// Each time the app comes back: a suspend or a round under way when it does leaves the host as it is, the app's again.
+let back = 0;
+// The app going to the background (it suspends the worklet): what changed committed, its devices let go of, then the
+// app told ({suspended}), which lets the system stop it; back, its devices reached again.
+bare?.on?.('suspend', () => {
+  const was = back;
+  void starting
+    .then((h) => (h && back === was ? h.suspend() : undefined))
+    .catch((e: Error) => say(`could not suspend: ${e.message}`))
+    .finally(() => tell({ suspended: true }));
+});
+bare?.on?.('resume', () => {
+  back++;
+  // Not started yet: nothing was let go of (the suspend above passes over a start the app came back during).
+  void running?.resume().catch((e: Error) => say(`could not resume: ${e.message}`));
+});
+// Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
+// waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
+// deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does. Woken while it
+// starts: the round once it has started, in what is left of the time.
+let rounding = false;
+bare?.on?.('wakeup', (deadline) => {
+  if (rounding) return;
+  rounding = true;
+  const was = back;
+  const end = Date.now() + Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
+  say(`woken to sync, for ${end - Date.now()} ms`);
+  void (async () => {
+    const h = await starting;
+    if (!h) return;
+    try {
+      const r = await h.round(Math.max(1000, end - Date.now()));
+      say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
+    } catch (e) {
+      say(`could not sync: ${(e as Error).message}`);
+    }
+    if (back === was) await h.suspend();
+  })().catch((e: Error) => say(`could not sync: ${e.message}`)).finally(() => {
+    rounding = false;
+    tell({ round: true, back: back !== was });
+  });
+});
 
 async function main(): Promise<void> {
   const dir = env.KURAA_NOTES_DIR;
@@ -171,49 +250,20 @@ async function main(): Promise<void> {
     peers: { person, signing, bootstrap: bootstrap as never },
     keys,
     identity: { name: person.name, email: '' },
+    // Memory short on the device, as its app says (the start's).
+    memory: begun.memory,
     ...(env.KURAA_COMMIT_MS ? { commitMs: Number(env.KURAA_COMMIT_MS) } : {}),
     changed: (paths) => tell({ changed: paths }),
     paused: (why) => tell({ paused: why }),
     log: say,
   });
   // startNotesHost has started the peer layer.
+  running = h;
+  started(h);
   // Whose it is: its person's name, and whether it is one of their devices (vouched for, 0454) or an identity of its own.
   const you = { name: person.name, vouched: !!(await notesHost.vouchedHere(file)) };
   tell({ ready: true, ms: Date.now() - began, peers: !!h.peers, you, memory: memory() });
   listen(h);
-  // A phone's app going to the background (it suspends the worklet): what changed committed, its devices let go of,
-  // then the app told ({suspended}), which lets the system stop it; back, its devices reached again.
-  bare?.on?.('suspend', () => {
-    void h.suspend().finally(() => tell({ suspended: true }));
-  });
-  let back = 0;
-  bare?.on?.('resume', () => {
-    back++;
-    void h.resume();
-  });
-  // Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
-  // waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
-  // deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does.
-  let rounding = false;
-  bare?.on?.('wakeup', (deadline) => {
-    if (rounding) return;
-    rounding = true;
-    const was = back;
-    const within = Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
-    say(`woken to sync, for ${within} ms`);
-    void (async () => {
-      try {
-        const r = await h.round(within);
-        say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
-      } catch (e) {
-        say(`could not sync: ${(e as Error).message}`);
-      }
-      if (back === was) await h.suspend();
-    })().finally(() => {
-      rounding = false;
-      tell({ round: true, back: back !== was });
-    });
-  });
   let last = '';
   const look = async () => {
     const s = await status(h).catch(() => null);
@@ -226,6 +276,7 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: Error) => {
+  started(null);
   // Its message, then where: V8's stack begins with the message, JavaScriptCore's has only the frames.
   tell({ failed: e.stack?.startsWith(String(e)) ? e.stack : `${String(e)}\n${e.stack ?? ''}` });
   // The channel given a moment to carry it before the worklet ends.

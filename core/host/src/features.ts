@@ -26,8 +26,8 @@ import {
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
+import { SLOTS_KEY, SPEND, chosenOf, onForYou, type PersonChoices, offersOf, pointOwner, versionParts, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, servedHere, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { GIT_SITES, COMMIT_LINE, COMPILE_FOLDER, DOCUMENT_COMMENTS, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, MOVED_IN, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type GitSite, type BroughtExportStyle, type ContributionPoint, type Download, type GivenCredential, type GivenDownload, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import { givenDownload } from './downloads.js';
 import { thisDevice } from './device.js';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
@@ -38,10 +38,10 @@ import { HttpError, NotAllowed } from './base/errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
-import { partScheduler, type PartScheduler } from './scheduler.js';
+import { closePart, openPart, partLife, type PartLife } from './part-lifetime.js';
 import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
-import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
+import { checkFeatures, isCorePoint, knownFeatures, type KnownFeature } from './feature-shape.js';
 import { nameMatches } from './feature-paths.js';
 import { keptFormatFile, readPlain, utf8OrNull } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
@@ -147,14 +147,6 @@ export interface FeaturePort {
   onCredentialsChange?(feature: string, fn: () => void): () => void;
 }
 
-/**
- * The core's points, its shell's (0417 §1: `shell.surfaces`), the ⋯ menu's foot and the views of shown files' (offered
- * under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403): checked as
- * a component loads, and on the page. The editor's own (`editor.plugins`, `editor.embed`, …) are its component's (0423
- * step 4), a feature's points as any other's.
- */
-const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
-
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
 export { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON };
 
@@ -177,6 +169,9 @@ export type Mine = Map<string, Set<string>>;
 type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
 /** A promise, or anything that answers later as one does. */
+/** A folder's text's two points (1000 K10): the host's half and the page's, one slot. */
+const FOLDER_TEXT_POINTS = ['kuraa.folder-text', 'shell.folder-text'] as const;
+
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
@@ -185,10 +180,11 @@ interface OpenFeature {
   bus: HookBus;
   ctx: WorkspaceContext | null;
   made: Map<(ctx: never) => unknown, unknown>;
-  /** How to stop what it listens to beyond its bus (its device data's), as it closes. */
-  stops: (() => void)[];
-  /** Its clocks and queues (`every`, `serial`): rounds stopped as it begins to close, queues closed once it has. */
-  sched: PartScheduler;
+  /**
+   * Its life (part-lifetime.ts): its clocks and queues (`every`, `serial`), rounds stopped as it begins to close, queues
+   * closed once it has; what it listens to, stopped then; and its context refusing from then on (1000 K5).
+   */
+  life: PartLife;
   /** Once its part is made (after what it keeps is migrated, 0417 §4), or it failed to open: what a request waits for. */
   ready: Promise<void>;
 }
@@ -225,6 +221,11 @@ export class HostFeatures {
   private noWorkspace = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
+  /**
+   * What this host's person switched for themselves, where it serves one person (1000 R7: `setPersonChoices`), with this
+   * workspace's exceptions; null where it serves no one person (a server's own), every person's feature then on.
+   */
+  private you: PersonChoices | null = null;
   /** The refresh under way, the next waiting for it (0189). */
   private refreshing: Promise<void> = Promise.resolve();
   /** Features being closed, by id, until they have (0189). */
@@ -253,12 +254,16 @@ export class HostFeatures {
   ) {
     // Each host part checked as it is given, then named by its manifest (a page half alone is its manifest's, checked).
     checkFeatures(features);
-    for (const f of knownFeatures(features, manifests)) this.loaded.set(f.id, f);
+    const known = knownFeatures(features, manifests);
     // Each host half as its scope allows (0417 §10): refused, saying why, as checkFeatures refuses one.
+    const scopes = new Map(known.map((f) => [f.id, f.scope]));
     for (const f of features) {
-      const problem = scopeProblem(f, this.loaded.get(f.id)!.scope);
+      const problem = scopeProblem(f, scopes.get(f.id)!);
       if (problem) throw new Error(`the feature "${f.id}"${problem}`);
     }
+    // A server's (1001) runs in a server's own process alone (core/server's ServerParts): a host loads none, so none
+    // is listed to a page, as the app's own host is given every one of Kuraa's own (the reports inbox, the wake relay).
+    for (const f of known) if (f.scope !== 'server') this.loaded.set(f.id, f);
     for (const m of manifests) {
       const parsed = manifestSchema.safeParse(m);
       if (!parsed.success) throw new Error(`A manifest given the host is not one: ${parsed.error.issues[0]?.message ?? 'unreadable'}.`);
@@ -322,6 +327,16 @@ export class HostFeatures {
   }
 
   /**
+   * The version of a point a feature's manifest names (`names`): as it requires or uses it, or as an older major it names
+   * left it (0434 §5), else as it provides it; undefined where it names none. What is asked of the host is served or
+   * not by it (`servedHere`, 1000 K6).
+   */
+  askedOf(id: string, point: string): string | undefined {
+    const p = this.pointsOf(id);
+    return namedAs(this.served, { ...p.uses, ...p.requires })[point] ?? p.provides[point];
+  }
+
+  /**
    * Whether a feature is given a point's members (0434 §5: what left `kuraa.host` at 6.0): its manifest names it
    * (`names`); a host half the host has no manifest for (a test's, given none) is given them, as it is given the rest.
    */
@@ -345,11 +360,12 @@ export class HostFeatures {
   }
 
   /**
-   * In use for the person (0427 §2): on for the host, and every feature it requires too (0403 step 3b: a provider is
-   * off while its broker is), whatever a workspace says: what its person part runs by.
+   * In use for the person (0427 §2): on for the host and for them (1000 R7: by your default, as no workspace is theirs),
+   * and every feature it requires too (0403 step 3b: a provider is off while its broker is), whatever a workspace says:
+   * what its person part runs by.
    */
   onForPerson(id: string): boolean {
-    return inUseWith(id, (x) => this.onForHost(x), (x) => this.requiredFeatures(x));
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForYou(x, false), (x) => this.requiredFeatures(x));
   }
 
   /** On for the workspace, here: the host has it on, and the workspace too. */
@@ -522,13 +538,13 @@ export class HostFeatures {
   }
 
   /**
-   * The kinds of personal backup the features loaded here describe (0422, `kuraa.backup-kinds`), each by its key
-   * (`<feature>.<id>`), with the feature's id and whether it is on by default: whether it is on for the person is
-   * theirs to say (a person's feature), which the caller reads. A kind whose id is not one, or given twice, is passed over.
+   * The git sites the features on here contribute (0422, `kuraa.git-sites`), each by its key, a backup's kind
+   * (`<feature>.<id>`), with the feature's id and whether it is on by default: those on for this host's person alone, where
+   * it serves one (1000 R7, `isOn`). One whose id is not one, or given twice, is passed over.
    */
-  backupKinds(): { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] {
-    const out: { key: string; feature: string; onByDefault: boolean; kind: BackupKind }[] = [];
-    for (const { from, value } of this.toCore(BACKUPS)) {
+  gitSites(): { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] {
+    const out: { key: string; feature: string; onByDefault: boolean; kind: GitSite }[] = [];
+    for (const { from, value } of this.toCore(GIT_SITES)) {
       if (!value || typeof value.id !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(value.id) || typeof value.label !== 'string') continue;
       const key = `${from}.${value.id}`;
       if (out.some((k) => k.key === key)) continue;
@@ -542,13 +558,13 @@ export class HostFeatures {
    * listed (0189): the same on every device, however they were turned off and on. Where the core takes one answer, the
    * slot's (`slotted`: 0417 §7); where it asks all (a new document's fields, links outside), each in turn. Each feature's own
    * (`contributes`) and its session's for this workspace, only where its manifest names the point (0403); one written for
-   * an older major still served, wrapped into the newest's contract (0434 §4). Not guarded: each caller says what a
-   * failure is.
+   * an older major still served, wrapped into the newest's contract (0434 §4); one whose manifest names a version this
+   * host does not serve, passed over (1000 K6). Not guarded: each caller says what a failure is.
    */
   toCore<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
     const out: { from: string; value: T }[] = [];
     for (const f of this.loaded.values()) {
-      if (!this.isOn(f.id) || !this.names(f.id, point.id)) continue;
+      if (!this.isOn(f.id) || !this.names(f.id, point.id) || !servedHere(this.served, point.id, this.askedOf(f.id, point.id))) continue;
       const session = this.open.get(f.id)?.session;
       // One written for an older major still served, wrapped into the newest's contract (0434 §4).
       for (const c of contributionsAsNewest(this.served, [...(f.contributes ?? []), ...(session?.contributes ?? []), ...(this.port.personContributes?.(f.id) ?? [])])) {
@@ -565,7 +581,7 @@ export class HostFeatures {
    * token's major. Not guarded: what each is is as given, for the reader to check.
    */
   toFormat<T>(point: ContributionPoint<T>): { from: string; value: T }[] {
-    const offered = this.formatPoints.get(point.id.slice(0, point.id.lastIndexOf('.')))?.[point.id];
+    const offered = this.formatPoints.get(pointOwner(point.id))?.[point.id];
     if (offered === undefined || versionParts(offered as PointVersion).major !== point.version) return [];
     return this.toCore(point);
   }
@@ -578,9 +594,53 @@ export class HostFeatures {
     return chosenOf(from, this.slots[slot], (c) => c.from);
   }
 
-  /** On here: for the host and the workspace, and every feature it requires is on too (0146). */
+  /** The feature a folder's text is asked of, on either half (1000 K10): the chosen, where it is on and names a half's point; else the first such. */
+  private folderTextFrom(): string | undefined {
+    const ids = [...this.loaded.keys()].filter((id) => this.isOn(id) && FOLDER_TEXT_POINTS.some((point) => this.names(id, point)));
+    return chosenOf(ids, this.slots.folderText, (id) => id);
+  }
+
+  /**
+   * On here: for the host, the workspace and you (1000 R7: where this host serves one person), and every feature it
+   * requires is on too (0146). What runs by it: its workspace part, its routes and rounds, its contributions to the
+   * core's points.
+   */
   isOn(id: string): boolean {
+    return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x) && this.onForYou(x), (x) => this.requiredFeatures(x));
+  }
+
+  /**
+   * On for the host and the workspace, whoever's choices (what the page is told as `on`: it lays the person's over it
+   * itself, chosenOn, with this device's exceptions it alone keeps).
+   */
+  private onForAll(id: string): boolean {
     return inUseWith(id, (x) => this.onForHost(x) && this.onForWorkspace(x), (x) => this.requiredFeatures(x));
+  }
+
+  /**
+   * Whether a feature is on for this host's person (1000 R7): a person's as feature-kit's `onForYou` reads their choices,
+   * with this workspace's exceptions (`inWorkspace`) or by their default alone (their person part's, of no workspace);
+   * any other, and every one where this host serves no one person, yes.
+   */
+  onForYou(id: string, inWorkspace = true): boolean {
+    const f = this.loaded.get(id);
+    if (!f || f.scope !== 'person' || !this.you) return true;
+    return onForYou(f, inWorkspace ? this.you : { ...this.you, workspace: {} });
+  }
+
+  /**
+   * What this host's person switched for themselves (1000 R7), read as it starts and again as they change; null where it
+   * serves no one person. The features opened or closed to match, as on a workspace's switch.
+   */
+  async setPersonChoices(choices: PersonChoices | null): Promise<void> {
+    if (this.takePersonChoices(choices)) await this.refresh();
+  }
+
+  /** What this host's person switched for themselves taken, nothing opened or closed yet (as it starts): whether it changed. */
+  takePersonChoices(choices: PersonChoices | null): boolean {
+    if (stable(choices) === stable(this.you)) return false;
+    this.you = choices;
+    return true;
   }
 
   /**
@@ -836,10 +896,11 @@ export class HostFeatures {
       id: f.id,
       label: f.label,
       description: f.description ?? '',
-      on: this.isOn(f.id),
+      on: this.onForAll(f.id),
       host: this.onForHost(f.id),
       workspace: this.onForWorkspace(f.id),
-      ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
+      // Never a server's: none is loaded (above).
+      ...(f.scope !== 'workspace' && f.scope !== 'server' ? { scope: f.scope } : {}),
       ...(f.category !== undefined ? { category: f.category } : {}),
       ...(f.listedWith !== undefined ? { listedWith: f.listedWith } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
@@ -1109,11 +1170,11 @@ export class HostFeatures {
   // Opening features for the workspace
 
   private openFeature(f: KnownFeature): void {
-    const sched = partScheduler(() => this.port.budget?.() ?? SPEND, (m) => this.port.log(`${f.id}: ${m}`));
-    const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [], sched, ready: Promise.resolve() };
+    const life = partLife(() => this.port.budget?.() ?? SPEND, (m) => this.port.log(`${f.id}: ${m}`));
+    const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), life, ready: Promise.resolve() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, sched, entry.stops));
+    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, life));
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     if (f.format === undefined) return this.makePart(f, entry, ctx);
@@ -1140,20 +1201,17 @@ export class HostFeatures {
   }
 
   private makePart(f: KnownFeature, entry: OpenFeature, ctx: WorkspaceContext): void {
-    try {
-      const made = f.workspace?.(ctx) as unknown;
-      if (isThenable(made)) {
-        // Written `async` (0189): its part taken once it comes, said so, where before it had no routes and was never closed.
-        this.port.log(`${f.id}: workspace() answered later (a promise); a feature's workspace() gives its part at once, and starts what takes longer from there. Taken once it comes`);
-        made.then((session) => {
-          if (this.open.get(f.id) === entry) entry.session = this.partOf(f, session);
-          // Closed before it came: closed now.
-          else void Promise.resolve((session as WorkspacePart | undefined)?.close?.()).catch(() => undefined);
-        }, (e: unknown) => this.failedToOpen(f.id, entry, e));
-      } else entry.session = this.partOf(f, made);
-    } catch (e) {
-      this.failedToOpen(f.id, entry, e);
-    }
+    // Opened as every part is (part-lifetime.ts): one written `async` taken once it comes, or closed then where it was
+    // closed meanwhile (0189); a throw, its opening failed.
+    void openPart<WorkspacePart>(() => f.workspace?.(ctx), {
+      maker: `${f.id}: workspace()`,
+      log: (m) => this.port.log(m),
+      wanted: () => this.open.get(f.id) === entry,
+      take: (made) => {
+        entry.session = this.partOf(f, made);
+      },
+      failed: (e) => this.failedToOpen(f.id, entry, e),
+    });
   }
 
   /** A part as made: its services only those named under its feature's id (0196 §5), as its points are; any other logged and left out. */
@@ -1192,42 +1250,24 @@ export class HostFeatures {
     this.port.log(`${id}: could not open (${e instanceof Error ? e.message : String(e)})`);
     if (this.open.get(id) !== entry) return;
     entry.bus = new HookBus();
-    for (const stop of entry.stops.splice(0)) stop();
-    entry.sched.end();
+    entry.life.end();
     entry.session = {};
     this.contributionListeners.delete(id);
   }
-
-  /** How long a feature is waited for as it closes (0189): the host's closing never hangs on one. */
-  static closeMs = 10_000;
 
   private closeFeature(id: string): Promise<void> {
     const o = this.open.get(id);
     if (!o) return this.closing.get(id) ?? Promise.resolve();
     this.open.delete(id);
     this.contributionListeners.delete(id);
-    const closed = (async () => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          Promise.resolve().then(() => {
-            // No round begins while it closes; what its close gives its queues is still done.
-            o.sched.stopRounds();
-            return o.session.close?.();
-          }),
-          new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error(`still closing after ${HostFeatures.closeMs / 1000}s: no longer waited for`)), HostFeatures.closeMs);
-          }),
-        ]);
-      } catch (e) {
-        this.port.log(`${id}: did not close cleanly (${(e as Error).message})`);
-      } finally {
-        clearTimeout(timer);
-        for (const stop of o.stops.splice(0)) stop();
-        o.sched.end();
-        this.closing.delete(id);
-      }
-    })();
+    // No round begins while it closes; what its close gives its queues is still done. Waited for no longer than the
+    // limit (part-lifetime.ts): the host's closing never hangs on one (0189).
+    o.life.closing();
+    const closed = closePart(o.session, (why) => this.port.log(`${id}: did not close cleanly (${why})`)).finally(() => {
+      // Closed: what it still has running refuses from now on (1000 K5), its listeners stopped.
+      o.life.end();
+      this.closing.delete(id);
+    });
     this.closing.set(id, closed);
     return closed;
   }
@@ -1248,7 +1288,8 @@ export class HostFeatures {
         const s = this.isOn(x) ? (this.open.get(x)?.session.services as { [name: string]: object } | undefined)?.[point] : undefined;
         if (s) return s;
       }
-      return this.port.personService?.(point, providers);
+      // Not one off for you in this workspace (1000 R7).
+      return this.port.personService?.(point, providers.filter((x) => this.onForYou(x)));
     },
     inUse: (id) => this.isOn(id),
     partContributes: (id) => this.port.personContributes?.(id) ?? [],
@@ -1270,9 +1311,15 @@ export class HostFeatures {
     download: (f, id) => this.port.download?.(f, id) ?? givenDownload(f, id, (m) => this.port.log(m), thisDevice().downloads),
   };
 
-  /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
+  /**
+   * The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417
+   * §7); null for none. One that throws says nothing. The slot is one choice for both halves (1000 K10): the feature
+   * used is chosen among those on whose manifests name either half's point, in their order, as the page chooses it
+   * (pointsInUse.ts' folderTextFrom), so the file tree and the compile ask the same one; a half it does not fill, none.
+   */
   folderText(folder: string, names: readonly string[]): string | null {
-    const one = this.slotted('folderText', this.toCore(FOLDER_TEXT));
+    const used = this.folderTextFrom();
+    const one = used === undefined ? undefined : this.toCore(FOLDER_TEXT).find((c) => c.from === used);
     if (!one) return null;
     try {
       const name = one.value.of(folder, names);
@@ -1286,9 +1333,12 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // Events and routes
 
-  /** Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened. */
+  /**
+   * Tell every feature on that something happened. Never throws: a feature cannot refuse or hold up what happened, nor
+   * what another hears (1000 K10): each is told without waiting for the one before, its own handlers in turn.
+   */
   async emit<E extends FeatureEvent>(event: E, payload: FeatureEvents[E]): Promise<void> {
-    for (const id of [...this.open.keys()]) await this.emitTo(id, event, payload as HostEvents[E]);
+    await Promise.all([...this.open.keys()].map((id) => this.emitTo(id, event, payload as HostEvents[E])));
   }
 
   /** Tell one feature: of what happened, or of its settings (`onSettings`). */
@@ -1300,7 +1350,8 @@ export class HostFeatures {
   /** The route a request to a feature's part is for (/api/features/<id>/<rest>), once its part is made; refused where none is. */
   async findRoute(id: string, method: Method, rest: string): Promise<FoundRoute> {
     if (!this.loaded.has(id)) throw new HttpError(404, `No feature "${id}" here`);
-    if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for this workspace`);
+    // Off for you (1000 R7), where this host serves you alone: answered as one off for the workspace is.
+    if (!this.isOn(id)) throw new HttpError(409, `${this.loaded.get(id)!.label} is off for ${this.onForAll(id) ? 'you' : 'this workspace'}`);
     await this.open.get(id)?.ready;
     const found = findRoute(this.open.get(id)?.session.routes, method, rest);
     if (!found) throw new HttpError(404, `${this.loaded.get(id)!.label} has no ${method} ${rest}`);
@@ -1312,9 +1363,10 @@ export class HostFeatures {
     return this.open.get(id)?.session.routes;
   }
 
+  /** Every feature closed, the last opened first (1000 K10): one closes before what it uses, whose service it may still ask. */
   async close(): Promise<void> {
     this.closed = true;
-    for (const id of [...this.open.keys()]) await this.closeFeature(id);
+    for (const id of [...this.open.keys()].reverse()) await this.closeFeature(id);
     await Promise.all([...this.closing.values()]);
   }
 }

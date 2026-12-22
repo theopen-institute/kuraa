@@ -19,6 +19,7 @@
     "contracts/text-type/src/index.ts",
     "core/editor/src/contract.ts",
     "components/annotations/src/contract.ts",
+    "components/code/src/contract.ts",
     "components/coding/src/contract.ts",
     "components/compile/src/contract.ts",
     "components/details/src/contract.ts",

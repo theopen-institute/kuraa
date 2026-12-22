@@ -22,6 +22,8 @@ import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import { HttpError, dispatch, pairingWords, readInviteLink, serve, serverAdds, withStatus, type Asked, type RouteIn, type AddAnswer, type AddRequest, type CheckedIdentity, type OfferEnd, type SecretPair, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { checked } from '@kuraa-writer/feature-kit';
+import type { ServerRequest } from '@kuraa-writer/host-kit';
 import { SERVER_OWN } from '@kuraa-writer/core-routes';
 import { z } from 'zod';
 import { CLAIM_MS, ServerPeople, type ClaimRole } from './people.js';
@@ -96,6 +98,8 @@ export interface PairedOptions {
   reportsAt?: () => Promise<string | null>;
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
   heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;
+  /** Its own components' requests (1001 §3: `server.requests`), by feature and kind, while their parts run. */
+  parts?: () => { request(feature: string, kind: string): ServerRequest | undefined } | null;
   log?: (m: string) => void;
 }
 
@@ -130,6 +134,7 @@ const IDENTITY_ONLY = 'this needs your identity key: do it on the device that ha
 const NOT_HERE = 'this server does not do that yet: update it';
 /** How soon a restart asked for begins: its answer given time to reach the app first. */
 const RESTART_AFTER_MS = 1000;
+/** You have no role here: said by its code too (1000 R5, `no-role`), which the app reads, these words being for people. */
 const NO_ROLE = 'you are not this server’s owner or an admin: pair it again';
 const NO_ONE = 'No one with a role here has that id';
 
@@ -296,10 +301,11 @@ export class Paired {
       if ((await serverAdds()).identityOnly(r, me.id)) return { t: 'refused', message: IDENTITY_ONLY };
     }
     const role = this.people.roleOf(me.id);
+    if (r.t === 'component') return this.component(r, me, role);
     if (r.t === 'device-key' || r.t === 'device') return this.device(r, me, role);
     if (r.t === 'device-vault' || r.t === 'device-open') return this.openDevice(r, me);
     if (r.t !== 'add' && r.t !== 'keep-settings') return this.answerAs(r, me, role);
-    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
+    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', code: 'no-role', message: NO_ROLE };
     // Your settings' store to carry, sealed (0830): by a link for a server to it, as a workspace is handed over, and kept
     // as yours once joined.
     let settings: string | null = null;
@@ -311,7 +317,7 @@ export class Paired {
       settings = l.workspace.id;
     }
     const as = role ?? (await this.byAccount(r.link.trim(), me));
-    if (!as) return { t: 'refused', message: NO_ROLE };
+    if (!as) return { t: 'refused', code: 'no-role', message: NO_ROLE };
     if (typeof as === 'object') return { t: 'refused', message: as.refused };
     // Kept for a person with an account (0697): within what it keeps for each (0699), and remembered as theirs.
     const forPeople = as === 'account' ? this.o.forPeople?.() : null;
@@ -390,8 +396,40 @@ export class Paired {
     }
   }
 
+  /**
+   * A request one of its components answers (1001 §3: `server.requests`): who may ask it checked here, as the identity
+   * the request is from, before the component hears of it, and refused by its code (1000 R5); its body checked by the
+   * request's schema, its answer by its own. A component that throws refuses, saying why.
+   */
+  private async component(r: Extract<AddRequest, { t: 'component' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
+    const request = this.o.parts?.()?.request(r.feature, r.kind);
+    if (!request) return { t: 'refused', code: 'no-such-request', message: 'no component on this server answers that: it may be off here, or need updating' };
+    const accounts = this.o.accounts?.() ?? null;
+    const account = !!accounts && (await accounts.holds(me.id).catch(() => false));
+    const may = request.who === 'anyone' || role === 'owner' || (request.who !== 'owner' && role === 'admin') || (request.who === 'account' && account);
+    if (!may) {
+      return request.who === 'owner' ? { t: 'refused', code: 'not-owner', message: 'only the server’s owner may do that' }
+        : request.who === 'admin' ? { t: 'refused', code: 'no-role', message: NO_ROLE }
+        : { t: 'refused', code: 'no-account', message: 'you have no account on this server' };
+    }
+    let body: unknown;
+    try {
+      body = request.body ? await checked(request.body, r.body, 'body') : r.body;
+    } catch (e) {
+      return { t: 'refused', code: 'bad-request', message: (e as Error).message };
+    }
+    try {
+      const answer = await request.answer({ body, from: { id: me.id, name: me.name, role, account } });
+      const reply = request.reply ? await checked(request.reply, answer, 'reply') : answer;
+      return { t: 'component', body: JSON.parse(JSON.stringify(reply ?? null)) as unknown };
+    } catch (e) {
+      this.o.log?.(`components: ${r.feature}: its request ${r.kind}, asked by ${me.name}, refused: ${(e as Error).message}`);
+      return { t: 'refused', code: 'failed', message: (e as Error).message };
+    }
+  }
+
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */
-  private async answerAs(r: Exclude<AddRequest, { t: 'add' | 'keep-settings' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
+  private async answerAs(r: Exclude<AddRequest, { t: 'add' | 'keep-settings' | 'component' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
     if (r.t === 'claim') {
       const got = await this.people.claim(r.claim, me);
       // Its offer paired now (`server pair` says so), the role given.
@@ -402,7 +440,7 @@ export class Paired {
       }
       return { t: 'claimed', role: got };
     }
-    if (!role) return { t: 'refused', message: NO_ROLE };
+    if (!role) return { t: 'refused', code: 'no-role', message: NO_ROLE };
     if (r.t === 'people') {
       const reports = await this.o.reportsAt?.().catch(() => null);
       const newer = this.o.releases?.newer();

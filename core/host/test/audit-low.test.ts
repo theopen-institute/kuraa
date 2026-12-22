@@ -1,7 +1,7 @@
 // The audit of the core's small findings (2 December 2026), each shown fixed: names components give that would reach
 // other files, a device or library opened twice when asked for twice at once, and a room closed for good taking
 // another room opened since at its file with it.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -88,6 +88,36 @@ describe('a server’s word that it holds a member’s work', () => {
     // Fetched, and holding it.
     expect(await holds('B1', 'B1')).toBe(true);
     expect(await holds(undefined, 'S2', [['B1', 'S2']])).toBe(true);
+  });
+});
+
+// 1000 A16: a device's data was synced by the link that began the sync, round after round: one that reconnected
+// meanwhile had its new word looked at against the old link's, and what it said was not fetched.
+describe('a device’s data synced again (bringing.ts, 1000 A16)', () => {
+  it('looks at what the device says on its newest link, not the one the sync began with', async () => {
+    const have = new Set<string>();
+    const looked: string[] = [];
+    let says = 'd1';
+    let fetching!: () => void;
+    let fetched = 0;
+    const data = { lacks: async (word: string) => (looked.push(word), !have.has(word)), adopt: async () => undefined };
+    // What the device has as the fetch begins is fetched; it waits until let go.
+    const node = { ws: { id: 'W' }, fetchData: async () => (have.add(says), fetched++, await new Promise<void>((r) => (fetching = r)), true) };
+    const link = (word: string) => ({ key: 'b', remote: 'bee', closed: false, accepted: true, data: word, hello: { workspace: 'W' } });
+    const bringing = new Bringing({ log: () => undefined } as unknown as ConstructorParameters<typeof Bringing>[0], node as unknown as ConstructorParameters<typeof Bringing>[1], { closed: () => false, data: () => data as never, behind: new Map() });
+    const first = link('d1');
+    const running = bringing.syncData(first as never);
+    await vi.waitFor(() => expect(fetched).toBe(1));
+    // The device reconnects, saying its data moved on, while the first fetch is still going.
+    first.closed = true;
+    says = 'd2';
+    void bringing.syncData(link('d2') as never);
+    fetching();
+    await vi.waitFor(() => expect(fetched).toBe(2));
+    fetching();
+    await running;
+    expect(looked).toEqual(['d1', 'd2']);
+    expect(have).toEqual(new Set(['d1', 'd2']));
   });
 });
 

@@ -105,6 +105,16 @@ export interface WorkContext {
 
 /** How long an answer is waited for: the doer may first wait for the document to reach it (RUN_SYNC_MS). */
 export const ANSWER_MS = 45_000;
+/**
+ * How long what was asked of a device whose link closed waits for it to connect again (1000 A11): a link is replaced
+ * by closing the old one first (node.ts, linkUp), and the device still runs what it was asked. Asked again on its new
+ * link, where the doer joins it to the run it has; not back by then, answered as not done, and the next device asked.
+ */
+export const BACK_WITHIN_MS = 10_000;
+/** How long a run asked here is known by its id, so that one asked again (a link replaced) is joined, not run twice. */
+const KNOWN_MS = 2 * ANSWER_MS;
+/** The most runs known by their id at once. */
+const MOST_KNOWN = 500;
 /** The most runs one device may have asked here and not yet answered (taken, or refused). */
 const MOST_ASKED = 8;
 /** The longest a path or code asked about may be. */
@@ -139,13 +149,17 @@ export function readWorkRun(v: unknown): WorkRun | null {
 
 export class Work {
   /** Asked of other devices, not yet answered: by id. */
-  private readonly asked = new Map<string, { key: string; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
+  private readonly asked = new Map<string, { key: string; run: WorkRun; done: (a: WorkAnswer) => void; timer: NodeJS.Timeout }>();
+  /** Devices whose link closed with something asked of them, until they are back or BACK_WITHIN_MS is up (1000 A11). */
+  private readonly away = new Map<string, NodeJS.Timeout>();
+  /** Runs asked here by their asker's id, by device and id (1000 A11): what each came to, joined where asked again. */
+  private readonly known = new Map<string, { at: number; answer: Promise<WorkAnswer> }>();
   /** Runs this device asked other devices for, by document: whom to tell when they are to stop. */
   private readonly askedFor = new Map<string, Set<string>>();
   /** Runs other devices have asked here and are not yet answered, by device. */
   private readonly answering = new Map<string, number>();
 
-  constructor(private readonly ctx: WorkContext) {}
+  constructor(private readonly ctx: WorkContext, private readonly o: { backWithinMs?: number } = {}) {}
 
   /** Ask `link`'s device to run a chunk; its answer, or why not (gone, or no answer in time). */
   ask(link: PeerLink, run: WorkRun, ms = ANSWER_MS): Promise<WorkAnswer> {
@@ -153,7 +167,7 @@ export class Work {
     return new Promise<WorkAnswer>((resolve) => {
       const timer = setTimeout(() => this.answered(id, { ok: false, why: 'The other device did not answer in time.' }), ms);
       timer.unref();
-      this.asked.set(id, { key: link.key, done: resolve, timer });
+      this.asked.set(id, { key: link.key, run, done: resolve, timer });
       if (!this.askedFor.has(run.path)) this.askedFor.set(run.path, new Set());
       this.askedFor.get(run.path)!.add(link.key);
       link.send({ type: 'work', id, run });
@@ -167,7 +181,33 @@ export class Work {
 
   /** A device went away: what was asked of it is answered, as not done. */
   gone(key: string): void {
+    clearTimeout(this.away.get(key));
+    this.away.delete(key);
     for (const [id, a] of this.asked) if (a.key === key) this.answered(id, { ok: false, why: 'The other device went offline.' });
+  }
+
+  /**
+   * A device's link closed, and it has no other (1000 A11): what was asked of it waits for it to connect again (back),
+   * as a link replaced closes first; gone, if it is not back within BACK_WITHIN_MS. The guard is the device's, not the
+   * link's, which is never there by the time its successor is.
+   */
+  lost(key: string): void {
+    if (this.away.has(key) || ![...this.asked.values()].some((a) => a.key === key)) return;
+    const timer = setTimeout(() => this.gone(key), this.o.backWithinMs ?? BACK_WITHIN_MS);
+    timer.unref();
+    this.away.set(key, timer);
+  }
+
+  /**
+   * A device let in again (1000 A11): what was asked of it while its link closed is asked again on the new one, under
+   * the same ids (the run's own, made by this device), so the doer joins the run it has rather than starting another.
+   */
+  back(link: PeerLink): void {
+    const timer = this.away.get(link.key);
+    if (!timer) return;
+    clearTimeout(timer);
+    this.away.delete(link.key);
+    for (const [id, a] of this.asked) if (a.key === link.key) link.send({ type: 'work', id, run: a.run });
   }
 
   private answered(id: string, answer: WorkAnswer): void {
@@ -193,10 +233,40 @@ export class Work {
       if (this.ctx.mayRead(link.key, m.path)) this.ctx.stop(m.path);
       return;
     }
-    void this.serve(link, m.id, m.run).then(
+    void this.serveOnce(link, m.id, m.run).then(
       (answer) => link.send({ type: 'worked', id: m.id, ...answer }),
       (e: Error) => link.send({ type: 'worked', id: m.id, ok: false, why: e.message }),
     );
+  }
+
+  /**
+   * Work asked of this device, once for each run (1000 A11): a run its asker asks again under its id (its link replaced
+   * while this device took it) is joined to what it came to, not run again; one refused may be asked again. A run
+   * without an id (a release before 0368's step 5) is served each time.
+   */
+  private serveOnce(link: PeerLink, id: string, v: unknown): Promise<WorkAnswer> {
+    const runId = readWorkRun(v)?.id;
+    if (!runId) return this.serve(link, id, v);
+    const key = `${link.key} ${runId}`;
+    const now = Date.now();
+    for (const [k, r] of this.known) {
+      if (now - r.at < KNOWN_MS && this.known.size < MOST_KNOWN) break;
+      this.known.delete(k);
+    }
+    const was = this.known.get(key);
+    if (was) {
+      this.ctx.log(`peers: run ${runId} asked again by ${link.key.slice(0, 8)}…: joined to the one it has here`);
+      return was.answer;
+    }
+    const answer = this.serve(link, id, v);
+    const entry = { at: now, answer };
+    this.known.set(key, entry);
+    // Refused, or failed: asked again, served again.
+    const forget = () => {
+      if (this.known.get(key) === entry) this.known.delete(key);
+    };
+    answer.then((a) => !a.ok && forget(), forget);
+    return answer;
   }
 
   /**

@@ -17,12 +17,17 @@ Its `package.json` has a `kuraa` manifest, read before any of its code runs: its
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
-  `@kuraa-writer/page-kit`. It is started when the feature is on, and closed when it is turned off or the
-  workspace closes.
+  `@kuraa-writer/page-kit`, its `id` one its manifest's `brings` › `features` names (a page part under another is not
+  used, and the console says so). It is started when the feature is on, and closed when it is turned off or the
+  workspace closes; what it listened to, the popovers it opened and the documents' rooms it left open are closed with
+  it.
 - **A host part** (`"host"`), in the background, beside the workspace's files: `defineHost({ id, types, companions,
   …, workspace(ctx) { return { routes, services, contributes, close }; }, person(ctx) { … } })` from
   `@kuraa-writer/host-kit`. What it declares (`types`, `companions`, `names`, …) is read without running anything; its
-  `workspace` part is made for each open workspace, its `person` part for its person.
+  `workspace` part is made for each open workspace, its `person` part for its person. Give each part at once (one
+  given as a promise is taken when it comes, and the log says so); its `close()` is waited for ten seconds at most. Once
+  it has closed, its context refuses what would change or reach anything (a round still under way changes nothing),
+  and what it listened to is stopped.
 
 A feature with nothing to do in the background has no host part; one with nothing to show has no page part.
 
@@ -82,6 +87,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 | `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag` | page-kit | A page part's files (`ctx.files`), window (`ctx.window`) and drags (`ctx.drag`) |
 | `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks` | page-kit | A document's live state; what a document's format does in an editor; the blocks drawn in it |
 | `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
+| `kuraa.running` | page-kit | What the host runs and where (`info()`, `onInfo`), and its run routes: a document's runs, running chunks, a session interrupted or restarted, outputs cleared, packages (each run said to the room as the word `kuraa.runs`) |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
 | `kuraa.workspaces` | host-kit | The person's workspaces on this device, to a person part: the list, told as one opens, closes, is renamed or taken off it, or the person leaves; read and changed through each one's own host, as `may` says |
@@ -109,7 +115,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 | Kit | What it holds | Its points |
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
-| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.notices`, `kuraa.runs`, …) |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.git-sites`, `kuraa.notices`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks; the point export styles are brought under | `kuraa.theme`, `kuraa.style`, `kuraa.export-style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
@@ -126,8 +132,18 @@ with `contributionPoint<T>(id, major)`, a service point with `servicePoint<T>(id
 `services` (`services: [offer(THINGS, things)]`) and asked for by its token (`ctx.service(THINGS)`, typed by it; its
 major checked against the manifest's). A format, which names no kit but format-kit, makes its tokens with format-kit's
 `serviceToken`. Asking by name (`ctx.service('acme.things')`) and offering a map of names still work, until each kit's
-next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)).
+next major ([0468](../decisions/0468-points-of-two-kinds-contributed-to-and-called.md)). A service asked for in a major
+this Kuraa does not serve (one newer than it has, a core service's or another component's) is `null`, as one not
+there; a newer minor of a major it serves is given, its newer members looked for (`@since`).
 Settings › Components says under each contribution point what adds to it.
+
+**A component's own point never takes a new major.** A kit's point does, its old major served on through a translation
+(below); a component's has one version served and no translation, so a new major would turn off every component naming
+the one before. A minor adds (each member it adds marked `@since`); what would break it is a new point (`acme.things2`,
+offered beside `acme.things`), the old one served while you care to, and dropped when you choose
+([1000](../decisions/1000-what-the-review-of-21-december-found.md)). `kuraa-component check` refuses a point of your
+`provides` at a major above the version published (`--published <folder>`, that version's package; one of Kuraa's own
+as `pnpm compat` knows it), and `pnpm compat` refuses it of Kuraa's own.
 
 ### Kuraa's components' contracts
 
@@ -142,6 +158,7 @@ component that names it.
 | Contract | What it gives | Where |
 |---|---|---|
 | `@kuraa-writer/annotations/contract` | `annotations.kinds` (a kind of annotation: comments, codes), the annotations' files (W3C Web Annotations), `findPassage`, and the kinds' small kit for drawing | page and host |
+| `@kuraa-writer/code/contract` | The service point `code.runner` (`CODE_RUNNER`: a document's runner for a room, the session of a document, the chunks' drawers), and `lateRunner`, a runner held before Running code is in use and become its as it comes | page |
 | `@kuraa-writer/compile/contract` | A folder's compile settings, read and written (`emptyCompile`, `writeCompile`) | page and host |
 | `@kuraa-writer/details/contract` | A document's details (status, label, synopsis) read from its text (`detailsOfText`) | page and host |
 | `@kuraa-writer/devices/contract` | `devices.kinds` (a provider contract: a kind of device, contributed from a provider's person part with its own pairing: what it is sent, its marks, notebooks, library and pages) and the service point `devices.connections` (each device opened once for the person, its changes, whether it may be changed from Kuraa), on the host; the service points `devices.devices` (the person's tablets) and `devices.pdf-links` (PDFs on them linked to a library), in the page | page and host |
@@ -162,7 +179,10 @@ component that names it.
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
-the rest of what two components must do alike.
+the rest of what two components must do alike. The core gives a document made in the app its id, and a copy one of its
+own; `kuraa.new-document` gives a new document's other fields (an id a component gives there is passed over). A
+component that writes files of its own (an import's documents) makes their ids with `newDocumentId()`
+([1000](../decisions/1000-what-the-review-of-21-december-found.md), M6).
 
 Every drawn contribution is `mount(element, …) → unmount`: draw with Vue (the page's own copy; it is a peer) or plain
 DOM, inside the element given. A page part gives its CSS as `styles`, on the page while it is on.
@@ -256,9 +276,9 @@ functions over data, so a test runs them as they are, with no fake:
 | Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |
 | Images | `IMAGE_MIME`, `MAX_IMAGE_BYTES`, `sniffImage` |
 
-A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.0,
+A format's own needs (parsing, merging by words, widths) are in `@kuraa-writer/format-kit` (`kuraa.format` 4.x,
 [decision 0428](../decisions/0428-format-4-a-formats-meaning-the-editors-look.md)), its editor module in a kit of its
-own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.1, [decision
+own, `@kuraa-writer/prosemirror-kit` (`kuraa.prosemirror` 1.x, [decision
 0434](../decisions/0434-feature-kit-split-by-part-old-majors-served.md)):
 
 | Entry | Holds | Imported by |
@@ -368,7 +388,8 @@ A component that brings a feature by its host part and block renderers by its pa
   `openLink(href, from)` (a link followed as ⌘-click does), `editorCommands()` (every component's `editor`
   commands, by feature and id, with their keys), and `modalOpen()` (a dialog open over the page: keys are not yours
   then).
-- `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say).
+- `ctx.provider(slot)`: the component that fills a slot (below), as the one you use (citing, say), where your manifest
+  names the slot's point in `requires` (`shell.citing` 1.0 for citing); one that fails gives nothing for that call.
 - `ctx.route(DEF, …)`: one of its host part's routes, typed (below).
 - `ctx.settings`, `ctx.notify`, `ctx.person`, `ctx.status`, `ctx.service(id)` (another component's service, or the
   core's: `kuraa.documents`, `kuraa.sync-state`, `kuraa.rooms`, `kuraa.formats`, `kuraa.blocks`,
@@ -380,7 +401,7 @@ behind or failing, and why (`now()`, and `onChange` as it changes). The warning 
 and so may any surface of yours.
 
 `kuraa.rooms` opens a document live: its room, as every editor of it edits it (`open(path)`, `ready`, `standing()`,
-who is here, a component's `state(feature)`, `fileText()`, whether the person may change it (`mayChange()`, and
+who is here, a component's `state(feature)`, a word the host says to the room for a service (`onWord`, 2.1: heard by whoever has the room), `fileText()`, whether the person may change it (`mayChange()`, and
 `onMayChange` as the workspace's rules change), being told it was replaced or its file went elsewhere, `close()`);
 opened with `{ tab }`, the document tab it is drawn in, it is held by that tab's pane, whose bars say how it stands. `opens(path)` says whether a document's room opens now (a file just made may not be listed yet). What was typed and never reached the host is carried in for you. Nothing of it is an editor's engine;
 ProseMirror's binding is one adapter over it (`room.prosemirror({ schema })`: its plugins, undo and redo, `isRemote`,
@@ -396,9 +417,12 @@ which renderer `claims` a fenced block (and whether it `edits` it), the block dr
 for renders, and `onChange` as the theme or the renderers change; 1.1 adds what a renderer `needs` downloaded first
 (`needs(claim)`, each with why it can't be here) and fetching it (`fetch(claim)`), and the block changed in its drawing
 (`edit(claim, el, text, width, change)`: the renderer's editor in `el`, each change given back as the block's new text,
-`update(text)` as the text changes elsewhere, `destroy()`). `kuraa.code`'s `runner(room)` (1.1) gives a document's
-runner: you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`), run them, and draw each
-through the component that draws chunks (`drawer()`); what the host runs and where stays Kuraa's.
+`update(text)` as the text changes elsewhere, `destroy()`). Running code's `code.runner` (`@kuraa-writer/code/contract`) gives a
+document's runner (`runner(room)`): you tell it the chunks you find (`setChunks`), ask how each stands (`stands(pos)`),
+run them, and draw each through the component that draws chunks (`drawer()`); `lateRunner` holds them, drawn and
+running nothing, until Running code is in use. What the host runs and where is the core's `kuraa.running`, which
+Running code asks; `kuraa.code`'s `runner(room)` (1.1) is still served, asking Running code's
+([1000](../decisions/1000-what-the-review-of-21-december-found.md) M2).
 
 A surface that draws documents contributes to `shell.document-surface` (`opens(type)` says which; none, every one) and
 is given, as it draws one in a tab, the tab's frame (`DocumentTabFrame`): the document's path and type,
@@ -414,7 +438,8 @@ component naming the `OpenDocument` type, or any of the frame's, names `shell.do
 reaches a surface and the ⋯ menu as it reaches the shell, `kuraa.prosemirror` 1.2's wherever it is read: a surface's
 frame over an editor (`frame.editor`, that editor's), the open document's beside it (`frame.document.view()`) and the
 ⋯ menu's (`view()`), the last two as `opened()?.view()` gives it; a component reading any of them names `kuraa.prosemirror` 1.2 and
-depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not. A surface or a menu that does without
+depends on `@kuraa-writer/prosemirror-kit`, and `check` says where one does not; the page refuses it, saying so, to one
+that does not (as `overEditor`, a room's `prosemirror` and `kuraa.formats`' `editor`). A surface or a menu that does without
 the view names `shell.surfaces` or `shell.menus` alone, and a ProseMirror major leaves it as it is. What the person may do is the room's (`mayChange()`). A past version of the document
 (or an outside edit's copy) is drawn by the same surface in its place, where it offers `version(element, version)`:
 the shell gives it the version's text and commit, the document's text now, and going back and restoring, which stay
@@ -434,9 +459,10 @@ reload is drawn at once. With no surface in use for a document (the editor turne
 elsewhere* and the way to Settings › Components; the only one cannot be turned off
 ([decision 0423](../decisions/0423-the-editor-a-component-its-contract-apart.md)).
 
-A kind of personal backup is a contribution to the core's `kuraa.backups` from a host part: what people call it, an
-example address, help, and the credential it signs in with (one per site). The core does the copying; the backups are
-the person's settings. Its page part draws them with the page's service of the same name (`now`, `onChange`, `add`,
+A git site, where a personal backup is kept, is a contribution to the core's `kuraa.git-sites` from a host part: what
+people call it, an example address, help, the credential it signs in with (one per site), and what makes a repository
+there for a new workspace (`make`). Every one is a git remote: the core does the copying, and the backups are the
+person's settings. Its page part draws them with the page's service `kuraa.backups` (`now`, `onChange`, `add`,
 `remove`), and `mountCredential(element, name)` puts the core's own credential row in its panel, so the token is never
 typed into the component's code. `@kuraa-writer/sync-git` is the example ([decision 0422](../decisions/0422-the-personal-backup-a-persons-feature.md)).
 
@@ -489,8 +515,8 @@ A broker and its providers are features, and what they share is the person's, so
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
   `ctx.kept(name, { yours: true })`: beside their keys (in a server device, in its folder), never in the workspace, null where the
   host keeps nobody's.
-- **A document type the host has on** is the core's service `kuraa.formats` (`ctx.service(FORMATS_SERVICE)`,
-  `type(id)`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
+- **A document type the host has on** is the core's service `kuraa.document-types` (`ctx.service(DOCUMENT_TYPES_SERVICE)`,
+  `type(id)`; the page's is `kuraa.formats`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
   its format (Zotero's notes as Pandoc Markdown, [0426](../decisions/0426-every-component-sealed.md) H6).
 - **What the core renders** is the core's service `kuraa.rendered` (`ctx.service(RENDERED_SERVICE)`): a document's
   latest PDF with its title and where it came from (`pdf(path)`), and the workspace as a PDF's origin names it
@@ -508,16 +534,32 @@ points from `@kuraa-writer/run-kit`:
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES } from '@kuraa-writer/run-kit';
 
-export default defineHost({ id: 'acme-julia', contributes: [contribute(ENGINES, julia)] });
+export default defineHost({ id: 'acme.julia', contributes: [contribute(ENGINES, julia)] });
 ```
 
 Its manifest says `"scope": "device"` (what runs code is the computer's: each turns it on or off in Settings › This
-device), `"brings": { "features": ["acme-julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
+device), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
-code runs at all, and which languages, stays the host's operator's (on Running code's page in Settings › Components,
-and the flags `--engine` and `--env`). Settings › Components lists it, on or off for this device, and its page says what
-it gives.
+code runs at all stays the host's operator's (on Running code's page in Settings › Components, and the flags `--engine`
+and `--env`): with it on, every engine on for the device runs. Settings › Components lists it, on or off for this
+device, and its page says what it gives.
+
+What its owner may choose of it (an engine's base images, an environment's program) are its options, declared in its
+manifest's `"options"` as a server's part declares its own ([A server's part](#a-servers-part): a JSON Schema of an
+object, each a string, number, integer or boolean), and a list of words besides (`{ "type": "array", "items": { "type":
+"string", "pattern": "…" } }`). The device's owner sets them on its page in Settings › Components, under This computer,
+or where Kuraa starts, `--option <id>.<option>=<value>`, which wins; each is checked by its manifest, its defaults
+filled in, and its engine or environment given them (its context's `options`, an environment's start's `options`). A
+program it runs with the owner's rights is `"program": true`: given only where Kuraa starts, never from a page
+([1000](../decisions/1000-what-the-review-of-21-december-found.md) M1). What a workspace asks (`.kuraa/run.json`) is never
+an option: an image, a program is code, and its owner's alone.
+
+A workspace file it reads itself (a lock file, its package manifest) is read with `readWorkspaceFile` (or
+`readWorkspaceFileSync`) from `@kuraa-writer/run-kit/node`, confined as the host confines every workspace path: never
+outside the workspace, never in `.git`, never through a link. An engine's package manager writes its manifest with its
+context's `write(path, text, message)` (`kuraa.run.engines` 1.2), which the host does in its turn and commits, crediting
+whoever asked; on an older host, with `writeWorkspaceFile` (written whole, confined as a read is) and then `commit`.
 
 ## Slots: one at a time, chosen in Settings
 
@@ -529,7 +571,9 @@ one-answer points (`kuraa.compile-folder`, `kuraa.send-back`, `kuraa.draft-text`
 workspace in Settings › Workspace (kept in its `.kuraa/features.json`, the same for everyone in it), for a device's own
 (navigation, popup menus) in Settings › Host. Kuraa's own fills it where nothing is chosen, or what is chosen is
 not in use; a slot only one feature fills offers no choice. Only the one chosen is asked: its `null` is the core's
-own answer, not the next feature's turn.
+own answer, not the next feature's turn. A folder's text is one choice for both halves: page and host ask the same
+feature, chosen among those in use whose manifests name `shell.folder-text` or `kuraa.folder-text`, so a component
+filling it fills both; a half the one used does not fill has no folder text.
 
 ## Settings
 
@@ -568,7 +612,12 @@ const { hello } = await ctx.route(HELLO);
 ```
 
 The host checks what comes and what it answers. A failure comes back as one error shape (`RouteError`, with its code), whatever went
-wrong; bytes go as `BYTES`, and every call takes a `signal`.
+wrong, sent as the core's own routes send theirs: its words, its code, and the kind of what failed where the host knows
+one (a full disk, a permission), which the app says in plain words; a 500 says the first line of what was thrown, with
+no path of the host's, and the host's log has the rest. Bytes go as `BYTES`, and every call takes a `signal`.
+
+A page half is served at an address made from what was loaded, not from its version alone: an update at the same version
+(a repository's newer commit, a zip or folder given again) reaches the page all the same.
 
 A reply that is made bit by bit (an answer written as it is thought, a long task's progress) can stream
 (`kuraa.host` 6.5, `kuraa.page` 6.1): its reply is `streamOf(schema)`, its handler gives the chunks as an
@@ -612,9 +661,9 @@ a component never imports it.
 
 | `may` | Gates |
 |---|---|
-| `workspace.edit` | host: `write`, `edit`; page: `files.place` |
+| `workspace.edit` | host: `write`, `edit`; page: `files.place`; a format's service: `write` |
 | `workspace.header` | host: `setHeader` |
-| `workspace.create` | host: `create`, `convert`; page: `files.create` |
+| `workspace.create` | host: `create` (new files, never the core's own in `.kuraa/`: what is on, what runs), `convert`; page: `files.create` |
 | `workspace.move` | host: `move`; page: `files.move` |
 | `workspace.delete` | host: `write(path, null)`, `remove`, `replaceFolder`; page: `files.delete` |
 | `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
@@ -624,11 +673,20 @@ a component never imports it.
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
 | `notify` | host: `notice`, and listening to the hub's notices (`kuraa.notices`, with the platform's `notify`); page: `notify`, and the platform's `notify` |
-| `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
+| `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials'); a format's service: its downloads, listed only then |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
 component needs, and says where its manifest falls short; also where its code uses the platform's own `fetch` (or
 Node's network modules) without `network`, which the host cannot check in its process.
+
+What a page part returns is checked as it starts, by page-kit's `checkedPagePart`, which the page, `check` and the fakes
+all use: a part whose function is `async` (a part is returned at once, and what takes time is started from it), or
+whose `contributes` is no list, could not start, said in the console; an entry of `contributes` that is no contribution
+(`wide && contribute(…)` giving `false`), or a `shell.menus` command with no id, is left out and said beside the
+component on the Components page, the rest of the part and every other component running as before. Its host half is
+checked as it is loaded, `check` loading it the same way: a feature that is not what `defineHost` says (a member of the
+wrong type), a companion suffix another feature loaded has, or features requiring each other's points so that none could
+ever be on, and the component is listed with why and brings nothing, every workspace opening with the rest.
 
 A key of the person's (an API key for a service) is a credential its host part declares (`credentials: [{ name,
 label, check, hosts }]` on `defineHost`): entered on the feature's page in Settings › Components, kept with their
@@ -664,14 +722,75 @@ your copy of the workspace wrong or incomplete?*
   part for the open workspace (`workspace`: what it reads, its routes) and one for the person (`person`), but no
   `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
   where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.
+  Off for someone, nothing of it runs for them where a host serves them alone, their computer's, their phone's or their
+  server device's ([1000](../decisions/1000-what-the-review-of-21-december-found.md) R7): neither part, no route, no round,
+  no contribution. A server's own host serves many people, and runs it for all.
 - `"device"`, where it works with the device's hardware or system (a menu bar, haptics, a language code runs in): on
   for this device. Its host part, if any, only contributes to the core's points (`contributes`: for running code, or a
   listener to the hub's notices, `kuraa.notices`, as System notifications' is) and says what it rests on
   (`acknowledges`).
+- `"server"`, where it runs in a server's own process, beside its hub, and nowhere else
+  ([1001](../decisions/1001-a-server-takes-components.md)): on where whoever runs the server turns it on (`kuraa server
+  components <id> on`, kept in the server's `settings.json`; else its `onByDefault`). Its host part has a part for the
+  server alone (`server(ctx)`, requiring `kuraa.server`): [A server's part](#a-servers-part) says what it is given and
+  what it may answer.
 
 A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
 workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default
 in each.
+
+## A server's part
+
+A component may be a server's own ([1001](../decisions/1001-a-server-takes-components.md)): `"scope": "server"`, its host
+part a part for the server alone, `defineHost({ id, server(ctx) { … } })`, requiring `kuraa.server`. It is made once in
+the server's own process as it starts, where whoever runs the server has it on, and closed as it stops (`close()`);
+never on a person's computer, phone or server device. Kuraa's own wake relay (`components/server-push`) and reports
+inbox (`components/server-reports`) are two; the template's `src/host.ts` has one, commented.
+
+Its context holds nothing of a workspace or a person:
+
+- `ctx.kept`: a folder of its own under the server's data (`components/<id>/`), for whoever runs the server alone. What
+  it keeps it writes there, as files, written whole.
+- `ctx.options()`: its options, as whoever runs the server set them. Its manifest declares them, as a JSON Schema of an
+  object, each option a string, number, integer or boolean, with a `description`, and where it has one a `default`,
+  `enum`, `minimum`, `maximum`, `minLength`, `maxLength` or `pattern`; `required` names those it cannot start without:
+  ```json
+  "options": {
+    "type": "object",
+    "properties": {
+      "keyFile": { "type": "string", "secret": "file", "description": "The service's key, a file" },
+      "region": { "type": "string", "enum": ["eu", "us"], "default": "eu" }
+    },
+    "required": ["keyFile"]
+  }
+  ```
+  They are set with `kuraa server components <id> <option>=<value>` and kept with the server's settings. A secret is
+  never a value: `"secret": "file"` makes the option the path of a file holding it, which the part reads. Read them as
+  you work, not once: they may change while the server runs. What does not fit the schema is left out and said in the
+  server's log; a part whose required options are not set is not made, and the log says which to set.
+- `ctx.log`, `ctx.every` (a round on a clock, as a workspace part's), `ctx.fetch` (only with `network` in `may`, to its
+  `hosts`), and `ctx.address`, where the server's web side is (null where it has none).
+
+What it answers:
+
+- **Its web side, with no one signed in** (`routes`, the point `server.web`): `serverRoute(defineRoute({ method, path,
+  … }), said, handle)`, a typed route as a feature's ([Routes, typed](#routes-typed)), at `/c/<its id>/<path>`. What it
+  says beside: `why` it may be answered with no one signed in, in words for whoever runs the server (shown among the
+  server's open paths); `pace`, how its tries are counted for each address (`page`, sixty a minute; `device`, sixty a
+  minute; `upload`, twenty an hour); `anyOrigin`, where a page elsewhere may ask it (it reads no cookie, so gains it
+  nothing); `maxBytes`, the most its body may be (256 KiB where unsaid); `stream`, its body given as it comes
+  (`call.stream`, as `application/octet-stream`), never held whole; and (1.1) `atOnce: { each, all }`, how many of its
+  requests are answered at once, from one network and from all. The server counts and refuses before your handler
+  hears of a request, and gives it no cookie and no word of who asks. Only Kuraa's own may be at the top of the server's
+  paths (`top`), where phones and devices already ask (`/push/`, `/reports`).
+- **Its people's computers** (`requests`, the point `server.requests`): `serverRequest({ kind, who, body, reply, answer })`,
+  asked over the server's own channel. `who` is who may ask (`owner`, `admin`, `account`: anyone with an account here,
+  `anyone`); the server refuses the rest before your part hears of it, and gives `answer` who asks (their identity, name,
+  role, whether they have an account here).
+
+Each point is named in `requires` (or `uses`) and in `may` (`"may": ["server.web"]`), or the server answers none of its
+routes or requests, and says why. Test it with the server fake (`fakeServer` in the test kit,
+[Testing](#testing)): its routes and requests asked as the server would, its options as the test gives them.
 
 ## Its group: category
 
@@ -710,13 +829,14 @@ there, it is listed as any other.
 shared, its class names, the versions its sources use), starts a real host with it (`startTestHost`),
 and gives fakes for each context, so that a part can be tested without the app: `fakePageContext` (its
 `settingsSchema` refusing a save as the host does, `syncState` for `kuraa.sync-state`, `rooms` for `kuraa.rooms`, made
-with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code`, made with `fakeFormats`,
-`fakeBlocks` and `fakeCode`; `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
+with `fakeRooms` (its `say` says a word to a room), `services` for `kuraa.formats`, `kuraa.blocks`, `kuraa.code` and `kuraa.running`, made with `fakeFormats`,
+`fakeBlocks`, `fakeCode` and `fakeRunning` (what was `asked`), and its part's own services as its part offers them once started, read as the page reads them (one not under its id, or of another major than its manifest provides, refused); `texts` for `files.of`, `providers`, `editorCommands`, `modalOpen`, and the links
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in
 `fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, `fakeWorkspaces` for `kuraa.workspaces` (its changes recorded in `edits`, told by `tell`), a surface's frame, the editor's view, a document tab's frame
-and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
+and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), `fakeServer` for a server's part (its routes and
+requests asked as a server asks them, its options set as whoever runs it sets them), and `fakePlatform`.
 The template's test uses them.
 
 Kuraa's own components pass the same check as anyone's ([decision 0426](../decisions/0426-every-component-sealed.md)):
@@ -783,14 +903,23 @@ decision's §7). It refuses, saying the kit, the declaration and how it no longe
 - **a point no longer served**, at its newest version or an older major it served: a component naming it would be
   refused;
 - **what the host gives that an old component no longer fits**: a context, a service or an event whose new type is not
-  assignable to the old (a member gone, a parameter now required, a result narrowed the wrong way). The default for a
-  kit's types, or `@given`;
+  assignable to the old (a member gone, a parameter now required or narrowed, a result narrowed the wrong way). The
+  default for a kit's types, or `@given`. A method's parameters are held as a function's are, though TypeScript lets a
+  method's through either way: `notify(text, kind?: 'info' | 'warn')` narrowed to `'info'` is a break;
 - **what components give that an old one no longer satisfies**: a contribution, a provider contract, a theme or a
   language pack whose old type is not assignable to the new (a member a provider must now give). Every type an
   exported `ContributionPoint<…>` carries and every `define…`'s parameter is such a type, or `@contributed`. A new member a
   provider must give is optional, or it is a major;
-- **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits.
+- **a type or a run-time export gone**, or a function an old component calls changed so that its call no longer fits;
+- **a manifest the last release took that may be refused now**: a name `may` took gone, a field gone or newly required,
+  its values, pattern or bounds narrowed (the authors' JSON Schema of the manifest, kept beside the declarations, the old
+  against the new), told and refused as feature-kit's.
+
+And, published or not, **a member marked newer than its point**: a `@since <point> <major>.<minor>` above the version its
+kit's table (`POINTS`) says, which `check` would ask a component to name where no Kuraa serves it. Raise the point's
+minor with the member.
 
 A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
-its translation. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+its translation. A component's own point taking a new major is refused whether its package is published or not: a new
+point instead. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

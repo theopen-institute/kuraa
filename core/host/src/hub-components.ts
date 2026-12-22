@@ -15,7 +15,7 @@ import type { SerialQueue } from './base/serial.js';
 import type { SettingsView } from './settings.js';
 import type { HubOptions } from './hub-types.js';
 import type { CatalogueStanding, ComponentUpdate } from '@kuraa-writer/core-routes';
-import { offeredFor } from './catalogue.js';
+import { offeredFor, providedOf } from './catalogue.js';
 import { CATALOGUE_FOR_MS, fetchCatalogue, storedCatalogue, type CatalogueHeld, type CatalogueOptions } from './catalogue-store.js';
 import { badVersions, chosenFetched, fetchVersion, pruneFetched, toFetch } from './catalogue-fetched.js';
 import { carriedOf } from './catalogue-start.js';
@@ -53,6 +53,8 @@ export interface HubComponentsPort {
   log(m: string): void;
   /** The sign-in Kuraa keeps for a repository's site (0925 §4), else none. */
   signIn?(url: string): Promise<Login | null>;
+  /** Where a token for a site is added (1000 K9: the git site's label that keeps them), said where a site asks for one. */
+  tokensAt?(): string | null;
 }
 
 /** What a component is added from (0925), as it was asked for, checked. */
@@ -74,7 +76,7 @@ function fromOf(raw: unknown): From {
     try {
       folder = repositoryFolder(git.folder);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     return { kind: 'git', url: git.url, ...(typeof git.branch === 'string' && git.branch.trim() ? { branch: git.branch.trim() } : {}), folder };
   }
@@ -90,8 +92,11 @@ function fromOf(raw: unknown): From {
 export class HubComponents {
   constructor(private readonly p: HubComponentsPort) {}
 
-  /** The engines and environments loaded: a setting naming another is passed over. */
-  loaded: { engines: string[]; environments: string[] } | undefined;
+  /**
+   * The engines and environments loaded: a setting naming another is passed over. And the component each is from, by
+   * its id (`owners`): its options are its component's (1000 M1).
+   */
+  loaded: { engines: string[]; environments: string[]; owners: Map<string, string> } | undefined;
   /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
   renderPages: RendererPage[] = [];
 
@@ -104,7 +109,12 @@ export class HubComponents {
     this.readCatalogue().catch((e: unknown) => this.p.log(`components: the catalogue: ${(e as Error).message}`));
     try {
       const c = runProviders(this.p.o.hosts?.features, this.p.o.hosts?.manifests, { on: (id) => this.p.runsHere(id) });
-      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
+      const owners = new Map<string, string>();
+      for (const [key, feature] of c.featureOf) {
+        const [what, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+        if (what === 'engine' || what === 'environment') owners.set(id, feature);
+      }
+      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()], owners };
       this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;
     } catch (e) {
@@ -165,7 +175,7 @@ export class HubComponents {
           await cp(from.path, at, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
           source = { kind: 'folder', path: from.path };
         } else if (from.kind === 'git') {
-          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn);
+          const r = await fetchRepository(dir, from.url, from.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
           at = await writeCommit(r.repo, r.commit, from.folder, join(staging, 'c'));
           source = { kind: 'git', url: r.url, branch: r.branch, ...(from.folder.length ? { folder: from.folder.join('/') } : {}), commit: r.commit };
         } else {
@@ -173,7 +183,7 @@ export class HubComponents {
           source = { kind: 'zip', name: from.name };
         }
       } catch (e) {
-        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
       }
       const shown = from.kind === 'folder' ? from.path : from.kind === 'zip' ? from.name : source.kind === 'git' ? source.url : '';
       return await this.p.serial(() => this.install(dir, at, source, shown, from.kind === 'zip' ? from.replace : undefined));
@@ -219,7 +229,7 @@ export class HubComponents {
     await mkdir(dir, { recursive: true });
     await rename(at, to);
     // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
-    const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}) });
+    const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.p.o.hosts ?? {}), manifests: this.p.o.hosts?.manifests });
     const info = loaded.components[0];
     if (!info || info.problem) {
       await rm(to, { recursive: true, force: true });
@@ -343,7 +353,8 @@ export class HubComponents {
     if (!read || read.expired) return;
     const inUse = carriedOf(this.p.o.hosts ?? {});
     this.ownPutOff = false;
-    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node')) {
+    const set = providedOf(this.p.o.hosts?.manifests);
+    for (const { id, version } of await toFetch(dir, read.catalogue, inUse, 'node', undefined, set)) {
       // Each on its own only while the budget allows (0389): the rest once it does again; asked for, regardless.
       if (!asked && this.putOff()) {
         this.ownPutOff = true;
@@ -358,7 +369,7 @@ export class HubComponents {
         this.p.log(`components: could not fetch ${id} ${version.version}: ${(e as Error).message}`);
       }
     }
-    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node'))].map(([id, v]) => [id, v.version]));
+    this.ready = new Map([...(await chosenFetched(dir, read.catalogue, inUse, 'node', undefined, set))].map(([id, v]) => [id, v.version]));
     const keep = new Map<string, string[]>([...(this.p.o.fromCatalogue ?? [])].map(([id, r]) => [id, [r.version]]));
     for (const [id, v] of this.ready) keep.set(id, [...(keep.get(id) ?? []), v]);
     await pruneFetched(dir, keep);
@@ -385,7 +396,7 @@ export class HubComponents {
       fetched,
       expired: read?.expired ?? false,
       problem,
-      offered: read ? offeredFor(read.catalogue, here, 'node') : {},
+      offered: read ? offeredFor(read.catalogue, here, 'node', undefined, providedOf(this.p.o.hosts?.manifests)) : {},
       inUse: Object.fromEntries(this.p.o.fromCatalogue ?? []),
       ready: Object.fromEntries(this.ready),
       unfetched: Object.fromEntries(this.fetchProblems),
@@ -423,7 +434,7 @@ export class HubComponents {
   /** What a component's branch has now, beyond the commit installed: offered, or why not; null where it has nothing newer. */
   private async newer(dir: string, c: ComponentInfo, s: Extract<ComponentSource, { kind: 'git' }>): Promise<ComponentUpdate | null> {
     try {
-      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+      const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
       if (r.commit === s.commit) return null;
       const text = await r.repo.fileAt(r.commit, `${s.folder ? `${s.folder}/` : ''}package.json`);
       if (!text) return { commit: r.commit, problem: 'its newest commit has no package.json there' };
@@ -456,12 +467,12 @@ export class HubComponents {
       let at: string;
       let commit: string;
       try {
-        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn);
+        const r = await fetchRepository(dir, s.url, s.branch, this.p.signIn, () => this.p.tokensAt?.() ?? null);
         if (r.commit === s.commit) throw new HttpError(409, `${c.label} is up to date with ${s.branch}`);
         commit = r.commit;
         at = await writeCommit(r.repo, r.commit, repositoryFolder(s.folder), join(staging, 'c'));
       } catch (e) {
-        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message);
+        throw e instanceof HttpError ? e : new HttpError(400, (e as Error).message, e);
       }
       const view = await this.p.serial(() => this.install(dir, at, { ...s, commit }, s.url, id));
       this.checks.delete(id);
@@ -490,7 +501,8 @@ export class HubComponents {
 
   /**
    * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
-   * starts again (a module once loaded cannot be unloaded), and Settings says so.
+   * starts again (a module once loaded cannot be unloaded), and Settings says so. One that could not be loaded is gone
+   * at once.
    */
   removeComponent(id: string): Promise<SettingsView> {
     return this.p.serial(async () => {
@@ -505,6 +517,12 @@ export class HubComponents {
       await rm(join(this.p.o.componentsDir, UPDATES, encodeURIComponent(id)), { recursive: true, force: true });
       await rm(join(this.p.o.componentsDir, UPDATES, `${encodeURIComponent(id)}.json`), { force: true });
       this.checks.delete(id);
+      // One that could not be loaded brought nothing (1000 K2): gone at once, with nothing to wait for.
+      if (c.problem) {
+        if (this.p.o.hosts) this.p.o.hosts = { ...this.p.o.hosts, components: (this.p.o.hosts.components ?? []).filter((x) => x !== c) };
+        this.p.log(`removed the component ${c.label} (${id}), which was not in use`);
+        return this.p.settingsView();
+      }
       c.removed = true;
       this.p.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
       return this.p.settingsView();
@@ -523,10 +541,11 @@ export class HubComponents {
       // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
       let watched = [dir];
       try {
-        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
+        // Its page module is `page` (0403; `client` before it, 1000 C3: a page half's build was not watched).
+        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; page?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
         // An export style's folder watched itself (0471), as a file's folder is.
         const styles = Array.isArray(m.exportStyles) ? m.exportStyles.filter((f): f is string => typeof f === 'string' && !!f).map((f) => resolve(dir, f)) : [];
-        watched = [...new Set([...[m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
+        watched = [...new Set([...[m.host, m.page, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
         // eslint-disable-next-line kuraa/read-not-absent -- only what is watched
       } catch { /* listed already, with why */ }
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -554,9 +573,11 @@ export class HubComponents {
       const without = {
         ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), exportStyles: less(hosts.exportStyles, before?.exportStyles), clients: less(hosts.clients, before?.clients),
         components: less(hosts.components, before?.components), manifests: less(hosts.manifests, before?.manifests), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
+        // A shown type's service replaced, not added again at each load (1000 C3).
+        ...(hosts.formatServices ? { formatServices: less(hosts.formatServices, before?.formatServices) } : {}),
       };
       // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
+      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without), manifests: without.manifests });
       this.p.o.hosts = withLoaded(without, loaded);
       this.dev.set(dir, loaded);
       const problem = loaded.components[0]?.problem;

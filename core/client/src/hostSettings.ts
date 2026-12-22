@@ -5,13 +5,14 @@
 // feature is turned off here (0201): every one the host has is on.
 import { computed, reactive, ref, shallowRef } from 'vue';
 import type { HubApi, HubSettings, SettingsView } from './api.js';
+import type { ComponentOptionsView, ComponentOptionValue } from './hubDevice.js';
 import { S } from './strings.js';
 
 /** The flag that sets each setting, said where a flag overrides it. */
 export const FLAGS: Partial<Record<keyof HubSettings, string>> = {
   bootstrap: '--bootstrap', relays: '--relay', runCode: '--engine', environment: '--env',
   allowInstalls: '--allow-installs', memory: '--memory', cpus: '--cpus', disk: '--disk', allowWrite: '--allow-write',
-  allowNetwork: '--allow-network', renderWhereCodeRuns: '--render-where-code-runs', runFor: '--run-for', renderFor: '--render-for', rImages: '--r-image', dataDir: '--data-dir', workspaces: '--workspaces',
+  allowNetwork: '--allow-network', renderWhereCodeRuns: '--render-where-code-runs', runFor: '--run-for', renderFor: '--render-for', dataDir: '--data-dir', workspaces: '--workspaces',
   saveSeconds: '--flush-ms', versionSeconds: '--commit-ms', gitProgram: 'KURAA_GIT',
 };
 
@@ -27,7 +28,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
   const busy = ref(false);
   const f = reactive({
     bootstrap: '', relays: '', runCode: true, environment: '', allowInstalls: true,
-    memory: '', cpus: '', disk: '', allowWrite: false, allowNetwork: false, renderWhereCodeRuns: false, runFor: 'nobody' as 'nobody' | 'own' | 'members', renderFor: 'own' as 'nobody' | 'own' | 'members', rImages: '',
+    memory: '', cpus: '', disk: '', allowWrite: false, allowNetwork: false, renderWhereCodeRuns: false, runFor: 'nobody' as 'nobody' | 'own' | 'members', renderFor: 'own' as 'nobody' | 'own' | 'members',
     dataDir: null as string | null, workspaces: null as string | null, saveSeconds: '', versionSeconds: '', gitProgram: true,
   });
   /** The settings as loaded: changed since, they are applied as the window closes. */
@@ -38,7 +39,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     Object.assign(f, {
       bootstrap: p.bootstrap.join('\n'), relays: p.relays.join('\n'), runCode: p.runCode, environment: p.environment ?? '',
       allowInstalls: p.allowInstalls, memory: p.memory ?? '', cpus: p.cpus === null ? '' : String(p.cpus), disk: p.disk ?? '',
-      allowWrite: p.allowWrite, allowNetwork: p.allowNetwork, renderWhereCodeRuns: p.renderWhereCodeRuns, runFor: p.runFor ?? 'nobody', renderFor: p.renderFor ?? 'own', rImages: p.rImages.join('\n'), dataDir: p.dataDir, workspaces: p.workspaces,
+      allowWrite: p.allowWrite, allowNetwork: p.allowNetwork, renderWhereCodeRuns: p.renderWhereCodeRuns, runFor: p.runFor ?? 'nobody', renderFor: p.renderFor ?? 'own', dataDir: p.dataDir, workspaces: p.workspaces,
       saveSeconds: p.saveSeconds === null ? '' : String(p.saveSeconds), versionSeconds: p.versionSeconds === null ? '' : String(p.versionSeconds),
       gitProgram: p.gitProgram,
     });
@@ -47,6 +48,22 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
   }, (e: unknown) => {
     loadError.value = e;
   });
+
+  /**
+   * The device's components' options (1000 M1: an engine's images), drawn on each one's page in Settings › Components:
+   * its owner's, as the rest here, but kept at once as each is changed (0947), not as the window closes.
+   */
+  const options = shallowRef<ComponentOptionsView | null>(null);
+  if (canChange) hub.thisDevice.componentOptions().then((v) => (options.value = v), () => undefined);
+  /** An option set, or (null) unset: why it was refused, or null. */
+  async function setOption(id: string, name: string, value: ComponentOptionValue | null): Promise<string | null> {
+    try {
+      options.value = await hub.thisDevice.setComponentOptions(id, { [name]: value });
+      return null;
+    } catch (e) {
+      return (e as Error).message;
+    }
+  }
 
   const changed = computed(() => !!view.value && JSON.stringify(f) !== loaded);
   /** Loaded, and its owner's to change here. */
@@ -65,7 +82,6 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
         relays: lines(f.relays),
         runCode: f.runCode,
         environment: f.environment || null,
-        rImages: lines(f.rImages),
         memory: empty(f.memory),
         cpus: empty(f.cpus) as unknown as number | null,
         disk: empty(f.disk),
@@ -90,7 +106,7 @@ export function useHostSettings(hub: HubApi, canChange: boolean, onSaved: () => 
     }
   }
 
-  return { view, loadError, error, busy, f, changed, editable, flagged, save };
+  return { view, loadError, error, busy, f, changed, editable, flagged, save, options, setOption };
 }
 
 export type HostSettingsForm = ReturnType<typeof useHostSettings>;

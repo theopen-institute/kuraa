@@ -3,7 +3,7 @@
 // says so by a file in the repository's kuraa folder; its branch with a commit, it waits no more.
 import { mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { exists, writeAtomic } from './files.js';
+import { isThereAsync, writeAtomic } from './files.js';
 
 /** The file (in the repository's kuraa folder) that says a copy began with none of its history, to wait for it. */
 export const HISTORY_AWAITED = 'history-awaited';
@@ -19,8 +19,8 @@ export async function awaitHistory(stateDir: string): Promise<void> {
  * of its own nor among the packed refs. Once the branch has one, never again: the file is left, and costs a look.
  */
 export async function awaitingHistory(gitDir: string, branch: string): Promise<boolean> {
-  if (!(await exists(join(gitDir, 'kuraa', HISTORY_AWAITED)))) return false;
-  if (await exists(join(gitDir, 'refs', 'heads', ...branch.split('/')))) return false;
+  if (!(await isThereAsync(join(gitDir, 'kuraa', HISTORY_AWAITED)))) return false;
+  if (await isThereAsync(join(gitDir, 'refs', 'heads', ...branch.split('/')))) return false;
   // eslint-disable-next-line kuraa/read-not-absent -- no packed refs: the branch is in none
   const packed = await readFile(join(gitDir, 'packed-refs'), 'utf8').catch(() => '');
   return !packed.split('\n').some((l) => l.endsWith(` refs/heads/${branch}`));

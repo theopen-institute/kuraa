@@ -96,7 +96,7 @@ describe('the reader’s voices on a host', () => {
     // Not yet: refused, in words.
     const early = await post('/api/features/read-aloud/say', { source: 'test-voices', voice: 'clear', text: 'Hello world.' });
     expect(early.status).toBe(422);
-    expect(((await early.json()) as { error: { message: string } }).error.message).toMatch(/not on this computer yet/);
+    expect(((await early.json()) as { error: string }).error).toMatch(/not on this computer yet/);
 
     expect((await post('/api/features/read-aloud/fetch', { source: 'test-voices' })).status).toBe(200);
     await expect.poll(async () => ((await (await api('/api/features/read-aloud/voices')).json()) as { voices: unknown[] }).voices).toEqual([{ id: 'clear', name: 'Clear', language: 'en-GB', quality: 'enhanced', source: 'test-voices' }]);

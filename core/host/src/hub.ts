@@ -43,6 +43,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, writeAtomic, isThereFollowing } from './base/files.js';
+import { LET_GO_MS } from './base/paces.js';
 import { serialQueue } from './base/serial.js';
 import { StopParts, stepTimer } from './slowSteps.js';
 import { startLine } from './startTimeline.js';
@@ -64,7 +65,9 @@ import { DiskUseReader } from './diskUse.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { withServerSets } from './serverSets.js';
-import type { YouSettings } from './you.js';
+import { backupKindOn, type YouSettings } from './you.js';
+import { knownFeatures } from './feature-shape.js';
+import type { FeatureSettings, PersonChoices } from '@kuraa-writer/feature-kit';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { HubNodes } from './hub-nodes.js';
@@ -85,6 +88,8 @@ import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import { fromSettings } from './settings.js';
+import { givenOptions, runOptionsOf } from './component-options.js';
+import type { RunOptions } from './run-environment.js';
 import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { thisDevice, type Device } from './device.js';
@@ -96,9 +101,9 @@ import { YourServers } from './yourServers.js';
 import { identityUnderApp, kuraaHome, personFile, personHere, whileIdentityHeld } from './peers/person.js';
 import { decodeLink } from './peers/invite.js';
 import { PersonKeys, personOf } from './peers/personKeys.js';
-import { carryDevice, carryHolder, carryWorkspace } from './carries/index.js';
+import { carriedFromSaid, carryDevice, carryHolder } from './carries/index.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
-import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
+import { backupMakers, backupOffers, makeBackup, tokensAtOf, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
 import { backupXwingHere } from './peers/backupXwing.js';
 import { backupNamed } from './peers/backupKey.js';
@@ -146,12 +151,9 @@ export async function shared(dir: string): Promise<boolean> {
 /** Why the owner's features are off on a hub listening on the network, in plain words. */
 export const OWNER_OFF = 'Settings, folders and your identity key are not available while this host is open to the network. Start it without --host to use them.';
 
-/** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
-/** How long letting go of the devices is waited for as the app goes away, once everything is saved (Hub.suspend). */
-export const LET_GO_MS = 4000;
-
 /** Said where an empty access code is given (--token '', or KURAA_TOKEN= left empty in a service's file). */
 export const EMPTY_TOKEN = 'The access code (--token, or KURAA_TOKEN) is empty, which would let anyone in: give one, or none for one made at random.';
+/** Why they are off for someone signed in to a server (0170): the server, its settings and its folders are its owner's. */
 export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its settings and folders are for whoever runs it.';
 
 export { slugOf } from './hub-folders.js';
@@ -275,14 +277,14 @@ export class Hub implements HubServed, HubParts {
       folderBeingMade: (dir) => this.folderBeingMade(dir), mayOwn: () => this.mayOwn(), mayAdd: () => this.mayAdd(), peerOptions: () => this.peerOptions(), reopening: (ids) => this.reopening(ids), log: (m) => this.log(m),
     });
     this.joining = new HubJoins({
-      o, profile: this.profile, personFile: this.personFile, keys: this.keys, table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), table: this.table, nodes: this.nodes, signal: this.stopping.signal, serial: this.serial,
       root: () => this.root, you: () => this.you, yours: () => this.yours, pastVersions: () => this.device.pastVersionsSetting,
       mayAdd: () => this.mayAdd(), notClosing: () => this.notClosing(), opened: () => this.opened(), list: () => this.list(), freeId: (name) => this.freeId(name),
       add: (e, joined) => this.add(e, joined), whenOpen: (id) => this.whenOpen(id), remove: (id) => this.remove(id), peerOptions: () => this.peerOptions(),
       joinName: () => this.joinName(), apartFor: () => this.places.apartFor(), opaque: () => this.opaque, relays: async () => (await this.person.personScope.keptRelays?.().catch(() => [])) ?? [], openYours: (workspace) => this.yourWorkspaces.openYours(workspace), log: (m) => this.log(m),
     });
     this.yourWorkspaces = new HubYours({
-      o, profile: this.profile, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
+      o, profile: this.profile, personFile: this.personFile, keys: this.keys, tokensAt: () => this.tokensAt(), hosts: this.hosts, joiningWorkspaces: this.joining.joiningWorkspaces, signal: this.stopping.signal,
       entries: () => this.table.entries(), you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.places.apartFor(),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.nodes.sourceOf(e), copyHere: (w, name, copy) => this.joining.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.joining.copyFromDevices(...a), log: (m) => this.log(m),
@@ -314,13 +316,14 @@ export class Hub implements HubServed, HubParts {
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), looks: () => this.device.looksForUpdates(), budget: this.budget, reconfigure: () => this.reconfigure(), settingsView: () => this.preferences.settingsView(), log: (m) => this.log(m),
       // A private repository's sign-in (0925 §4): the one Kuraa keeps for its site, as a personal backup's.
       signIn: (url) => backupSignIn(this.personFile, this.you ?? null, url),
+      tokensAt: () => this.tokensAt(),
     });
     this.preferences = new HubSettings({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), run: () => this.hostOptions().run, loadComponents: () => this.components.loadComponents(), shownComponents: (list) => this.components.shown(list), catalogue: () => this.components.catalogueStanding(),
       defaultRoot: () => this.defaultRoot(), canAdd: () => this.canAdd, reconfigure: () => this.reconfigure(),
     });
     this.device = new DeviceSettings({
-      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), optionsGiven: () => this.optionsGiven, log: (m) => this.log(m),
     });
     this.reports = new HubReports({
       logs: o.logs ?? [], stops: o.reportStops === true, personFile: this.personFile, you: () => this.yoursSet(),
@@ -530,6 +533,9 @@ export class Hub implements HubServed, HubParts {
   }
 
   async start(): Promise<AddressInfo> {
+    // The components' options given where it started (1000 M1), each as its manifest says: one that is not refuses the
+    // start, before anything is begun.
+    this.optionsGiven = givenOptions(this.o.componentOptions ?? [], (id) => this.device.optionsSchemaOf(id));
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.profile.headless && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
     this.o.server?.attach(this.forServer);
@@ -537,14 +543,21 @@ export class Hub implements HubServed, HubParts {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
-    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens.
-    if (!this.newerData) await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, log: (m) => this.log(m), server: this.profile.isServer });
+    // What carries this person's Kuraa on the device to how this version has it (0754), before any workspace opens; and
+    // from which version on it does (1000 R8).
+    this.log(carriedFromSaid());
+    if (!this.newerData) {
+      await carryDevice({ person: dirname(this.personFile), personFile: this.personFile, root: this.root, ...(this.o.settings ? { settings: this.o.settings.file } : {}), log: (m) => this.log(m), server: this.profile.isServer });
+      // Its settings as a carry left them (1000 M1: R's images among R's options).
+      this.o.settings?.reread();
+    }
     // And what is carried in the next act on your identity, where this device holds it, while its key is held for it.
     this.holderCarries ??= whileIdentityHeld(async (p) => {
       if (p.id === (await this.keys.readPerson().catch(() => null))?.id) await carryHolder({ person: p, log: (m) => this.log(m), server: this.profile.isServer });
     });
-    // The environments loaded, so that a setting naming one no longer there is passed over.
-    if (this.o.settings || this.renderPage) await this.components.loadComponents();
+    // The environments loaded, so that a setting naming one no longer there is passed over; and what each engine and
+    // environment is from, for its component's options.
+    if (this.o.settings || this.renderPage || Object.keys(this.optionsGiven).length) await this.components.loadComponents();
     if (this.o.folder) {
       const name = basename(this.root);
       // One folder: no list to save.
@@ -580,6 +593,8 @@ export class Hub implements HubServed, HubParts {
             h.host.changes?.youChanged();
             // Your backups are kept there (0422): each workspace reads its own again.
             h.host.backups?.youChanged();
+            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
+            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
@@ -602,6 +617,8 @@ export class Hub implements HubServed, HubParts {
             h.host.changes?.youChanged();
             // Your backups are kept there (0422): each workspace reads its own again.
             h.host.backups?.youChanged();
+            // What you switched for yourself (1000 R7): each workspace's features opened or closed to match, and your parts.
+            void h.host.personChoicesChanged().catch((e: Error) => h.host.log(`what you switched for yourself: ${e.message}`));
           }
           // The features' parts for you, each told of its own settings (0417 §4): the first host's, as they share them.
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
@@ -652,11 +669,9 @@ export class Hub implements HubServed, HubParts {
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
-        // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
-        backupOn: async () => {
-          const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
-          return (kind: string) => chosen[kind.split('.')[0]!] !== false;
-        },
+        // A kind of backup of a feature off for you (Settings › Components) is not copied from: as the page reads it
+        // (1000 R7), with no workspace's exceptions, as none is open for it.
+        backupOn: async () => backupKindOn(await this.yourChoices(null), knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests)),
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
         computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
@@ -731,7 +746,7 @@ export class Hub implements HubServed, HubParts {
     this.server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
       const status = errorStatus(err);
       if (status === 500) this.log(`error: ${err.stack ?? err}`);
-      if (!res.headersSent) send(res, status, errorBody(err));
+      if (!res.headersSent) send(res, status, errorBody(err, status));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
@@ -910,9 +925,23 @@ export class Hub implements HubServed, HubParts {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
     const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, device: this.deviceState, pastVersions: this.device.pastVersionsSetting, deviceFeatureOn: (id: string) => this.device.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
-    if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
+    if (!this.o.settings) return { ...base, run: base.run ? this.withOptions({ engines: [], ...base.run }) : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
-    return { ...base, run: s.run, timings: s.timings };
+    return { ...base, run: this.withOptions(s.run), timings: s.timings };
+  }
+
+  /** The device's components' options given where it started (1000 M1), typed by their manifests as the hub starts. */
+  private optionsGiven: Record<string, FeatureSettings> = {};
+
+  /**
+   * What runs code given its components' options (1000 M1): each engine and environment, by its id, those of the
+   * component it is from, as its owner set them (the settings, where the hub keeps them) and as given where it started.
+   */
+  private withOptions(run: RunOptions): RunOptions {
+    const owners = this.components.loaded?.owners;
+    if (!owners) return run;
+    const options = runOptionsOf({ owners, schemaOf: (id) => this.device.optionsSchemaOf(id), kept: this.o.settings?.current.componentOptions, given: this.optionsGiven, base: run.options });
+    return Object.keys(options).length ? { ...run, options } : run;
   }
 
   /** A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known. */
@@ -1073,6 +1102,9 @@ export class Hub implements HubServed, HubParts {
         // Your settings, for the features' parts for you (0417 §4).
         // With what the server keeping your identity sets for you laid over them (0699).
         yourSettings: () => this.yoursSet(),
+        // What you switched for yourself, with this workspace's exceptions (1000 R7): where this hub keeps your settings,
+        // it serving you alone (a computer's, a phone's, a server device's); not a server's own, which serves many.
+        ...(this.o.you ? { personChoices: () => this.yourChoices(e.id) } : {}),
         settingsHeld: () => this.you?.held.list() ?? [],
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.profile.managesPerson ? { renameDevice: (name: string) => this.device.setDeviceName(name) } : {}),
@@ -1085,8 +1117,6 @@ export class Hub implements HubServed, HubParts {
       // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told. What was
       // said of it not opening forgotten.
       this.table.opened(e.id, h);
-      // What carries it to how this version has it (0754), in each workspace as it opens; said in its Health.
-      void carryWorkspace({ id: e.id, dir: e.dir, host: h.host, log: (m) => this.log(`[${e.id}] ${m}`), server: this.profile.isServer });
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       void this.places.notePlace(e);
@@ -1316,8 +1346,12 @@ export class Hub implements HubServed, HubParts {
   }
 
   private async backupMakersHere() {
-    const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
-    return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, chosen);
+    return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, await this.yourChoices(null));
+  }
+
+  /** Where a site's token is added (1000 K9): the label of the git site here that keeps tokens by site. */
+  private tokensAt(): string | null {
+    return tokensAtOf(this.o.hosts?.features, this.o.hosts?.manifests);
   }
 
   /** The token kept for a site (`github.com`), here or among those your computers share (0440). */
@@ -1327,6 +1361,22 @@ export class Hub implements HubServed, HubParts {
 
   /** Your servers and what is given to them (hub-servers.ts): the routes'. */
   readonly giving: HubServers;
+
+  /**
+   * What you switched for yourself (0657: your default, a workspace's exceptions and this device's) and what the server
+   * keeping your identity sets for you (0699), as feature-kit's
+   * `onForYou` reads them (1000 R7): with a workspace's exceptions, by the key your settings name it by (its own id where
+   * it syncs, else its id on this hub's list); none for `null`. The defaults alone where your settings are not open.
+   */
+  async yourChoices(workspace: string | null): Promise<PersonChoices> {
+    const yours = this.you ? ((await this.you.read().catch(() => null)) ?? null) : null;
+    const server = (await this.servers?.setForYou().catch(() => null))?.sets.components;
+    const key = workspace === null ? null : (this.table.ownIdOf(workspace) ?? workspace);
+    const exceptions = key === null ? undefined : yours?.personFeaturesIn?.[key];
+    // This device's own (0657), kept with its settings.
+    const here = this.device.personHere();
+    return { person: yours?.personFeatures ?? {}, ...(exceptions ? { workspace: exceptions } : {}), ...(here && Object.keys(here).length ? { here } : {}), ...(server ? { server } : {}) };
+  }
 
   /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */
   private async yoursSet(): Promise<YouSettings | null> {
@@ -1345,7 +1395,7 @@ export class Hub implements HubServed, HubParts {
       try {
         label = cleanName(name);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       const id = this.freeId(label);
       const dir = join(this.root, id);
@@ -1736,7 +1786,7 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   // Those an author is making (step 11), each kept apart, so that it can be loaded again.
   const dev = new Map<string, LoadedComponents>();
   for (const dir of options.withoutComponents ? [] : options.componentsDev ?? []) {
-    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}) });
+    const loaded = await loadComponents([resolve(dir)], { tolerant: true, from: 'flag', loaded: loadedIds(hosts ?? {}), manifests: hosts?.manifests });
     dev.set(resolve(dir), loaded);
     hosts = withLoaded(hosts ?? {}, loaded);
   }

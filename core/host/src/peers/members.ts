@@ -11,7 +11,7 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../base/errors.js';
 import { ANOTHER_COPY_HERE, serverNameOf } from './identity.js';
-import { NotCounted } from './policyMaking.js';
+import { NotCounted, OWNER_STAYS } from './policyMaking.js';
 import { handoverGiver } from './handover.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
@@ -893,9 +893,24 @@ export class Members {
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;
     if (!me) throw new NotAllowed('This computer has no identity');
-    // Closed by the caller once what it said is held (Peers.reachedSince), not by what it takes meanwhile.
+    // Refused before anything is done (1000 A7): the owner stays until they give the role to someone else.
+    const why = await this.whyNotLeave();
+    if (why) throw new NotAllowed(why);
+    // Closed by the caller once what it said is held (Peers.reachedSince), not by what it takes meanwhile; where it was
+    // not said after all, not leaving.
     this.node.leaving();
-    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, ...(await this.node.cutoffFor(me)) });
+    try {
+      await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, ...(await this.node.cutoffFor(me)) });
+    } catch (e) {
+      this.node.leaving(false);
+      throw e;
+    }
+  }
+
+  /** Why this person may not leave the workspace (leave), or null: asked before anything is said or done (1000 A7, Host.fork). */
+  async whyNotLeave(): Promise<string | null> {
+    const { policy, me } = await this.node.policy();
+    return me && policy.founded && policy.owner === me ? OWNER_STAYS : null;
   }
 
   /** This copy's old policy let go of, to go on in the workspace founded again under `genesis` (0688). */

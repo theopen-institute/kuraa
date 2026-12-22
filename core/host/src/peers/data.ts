@@ -3,6 +3,7 @@
 // them, and messages as they happen on a link's data channel (link.ts). What goes on it, and what is taken of what
 // comes, is the host's (deviceData.ts: its components' shelves), given to the peer layer as PeerData; a host without
 // it gives none, and its devices say no data refs and take none.
+import { FEATURE_ID_PATTERN } from '@kuraa-writer/kernel/points';
 import type { Repository } from '../repository.js';
 import { isHexKey } from './shapes.js';
 import type { SigningKey } from '../signer.js';
@@ -15,7 +16,7 @@ export const fetchedFrom = (remote: string) => `refs/kuraa/fetched/${remote}/`;
 export const dataRefspec = (remote: string) => `+${DATA}*:${fetchedFrom(remote)}*`;
 
 /** A channel's name, as a pattern: a component's id (feature-kit's FEATURE_ID), its shelf's. */
-export const CHANNEL_NAME = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
+export const CHANNEL_NAME = FEATURE_ID_PATTERN;
 const CHANNEL = new RegExp(`^${CHANNEL_NAME}$`);
 
 /** A message sent as it happens: its fields as JSON, and bytes beside them. */

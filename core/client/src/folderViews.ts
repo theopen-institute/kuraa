@@ -13,7 +13,6 @@ import { useShellState } from './shellState.js';
 
 /** The window's shared state (0635) gives the panes. */
 export interface FolderViewsContext {
-  tabOf: (group: string) => L.Tab | null;
   /** The components' pages and folder views in use (the features' runtime). */
   fh: Pick<FeatureHost, 'pages' | 'folderViews'>;
   openTarget: (target: L.TabTarget, o?: { in?: OpenIn; group?: string }) => void;
@@ -48,8 +47,9 @@ const LAST_FOLDER_VIEW = 'kuraa:folder-view';
 const LAST_SELECTION_VIEW = 'kuraa:selection-view';
 
 export function useFolderViews(ctx: FolderViewsContext) {
-  const { layout } = useShellState();
-  const { tabOf, fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
+  const { layout, panes } = useShellState();
+  const { tabOf } = panes;
+  const { fh, openTarget, openFolderTab, navApp, navEvents, files, nameOf, folderText, openFile } = ctx;
 
   /**
    * What the main area shows instead of a document (0096): a folder, in one of

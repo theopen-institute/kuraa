@@ -64,20 +64,12 @@ export interface FoundShown extends RecoveryPreview {
 
 /** A recovery key, and the keys to keep as yours (`keep`; `undo`: revoked ones kept again), none given: those suggested. */
 const RECOVERING = wire<{ line: string; keep?: string[]; undo?: string[] }>();
-/** Whose folder. */
-const FOLDER = wire<{ folder: string }>();
 
 export const HUB_PEOPLE = {
   /** The people kept on this device (0402); null where it keeps one person alone, or the page is not its owner's. */
   list: coreRoute({ method: 'GET', path: '/hub/api/people', reply: wire<PeopleHere | null>() }),
   /** The page of someone signed in here (0479, step 6), for a phone's one window: the window's person's, no folder given. */
   page: coreRoute({ method: 'GET', path: '/hub/api/people/page', query: wire<{ folder?: string }>(), reply: wire<PersonPage>() }),
-  /** Someone new signed in beside the others (0479, step 5, 201): their folder, and their hub's page. */
-  signInNew: coreRoute({ method: 'POST', path: '/hub/api/people/new', reply: wire<PersonPage & { folder: string }>() }),
-  /** The window of someone signed in here brought forward (0479, step 5), where the app has a window for each. */
-  show: coreRoute({ method: 'POST', path: '/hub/api/people/show', body: FOLDER, reply: wire<{ ok: true }>() }),
-  /** Someone kept here signed in beside the others (0479, 201): their hub's page. */
-  signInAlso: coreRoute({ method: 'POST', path: '/hub/api/people/also', body: FOLDER, reply: wire<PersonPage>() }),
   /**
    * Whose a link, a search result or a notification is (0479), by whose it says it is (`person`), else by the workspace
    * it names: this window's person's (`mine`), or someone else's signed in here (their name); 404 where no one's here.

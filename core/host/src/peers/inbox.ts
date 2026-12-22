@@ -13,7 +13,7 @@ import type { ServerWord } from './serverWord.js';
 import type { Saying } from './saying.js';
 import type { NodeEvents } from './nodeTypes.js';
 import { MAX_HAVE, MAX_RECORDS } from './gossip.js';
-import { readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
+import type { ControlMessage, PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import type { SealedPacks } from './sealedPacks.js';
@@ -75,10 +75,8 @@ export class Inbox {
     // answered, so it learns it is out (answerWant: never the secret); nothing else it says is taken.
     if (this.ctx.isOut(link.key) && m.type !== 'want') return;
     if (m.type === 'refs') {
-      link.heads = readHeads(m.heads);
-      link.spaces = readHeads(m.spaces);
-      link.data = readData(m.data);
-      link.sealed = readHeads(m.sealed);
+      // Passed over where it said newer before (1000 A6: a hello made before its refs moved, come after).
+      if (!link.takeRefs(m)) return;
       if (link.heads) this.ctx.saying.wakes.refs(link.key, link.heads);
       this.ctx.events().refs?.(link);
     }

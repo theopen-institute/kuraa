@@ -86,8 +86,8 @@ staying in that browser. `KURAA_YOU=on pnpm dev` keeps them instead (with the de
 them at a time); `KURAA_YOU=off` leaves them alone.
 
 `pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads the identity of whoever is signed in in
-the desktop app's window (`~/.kuraa/people/<folder>/person.json`, by `~/.kuraa/people.json`; `~/.kuraa/person.json` on a
-computer whose app has not moved its first person into a folder of their own yet, [0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)).
+the desktop app's window (`~/.kuraa/people/<folder>/person.json`, by `~/.kuraa/people.json`,
+[0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)).
 Where the app has moved this device's own keys (its signing key, its box key, your settings keys, your recovery key, each workspace's device key)
 into the key store ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md), [0577](../decisions/0577-the-recovery-key-in-the-key-store.md), [0696](../decisions/0696-a-copied-folder-is-not-that-device.md)),
 on a Mac it reads them from the Keychain too, and keys it makes stay in files until the app moves them. With
@@ -263,7 +263,7 @@ Package names do not change with their folders (`@kuraa-writer/host` is in `core
 | `components/env-podman` | A device's feature giving an environment: a locked-down Podman container |
 | `components/tool-tinytex` | A device's feature giving a tool: TinyTeX, for PDFs made with LaTeX, pinned per architecture; reads LaTeX logs for missing packages |
 | `components/render-pandoc` | A device's feature giving a renderer: Markdown to HTML, Word, PDF (Typst) and EPUB by pandoc and Typst run as WebAssembly in the host, no environment needed, fetched when first needed; and files imported by pandoc ([0107](../decisions/0107-rendering-without-podman.md)) |
-| `components/sync-git` | A person's feature, the personal backup: its kind of backup (a git address and a token per site) for the core's `kuraa.backups` point; the host copies to it (`backups.ts`, decision 0422) |
+| `components/sync-git` | A person's feature, the personal backup: its git site (a git address and a token per site) for the core's `kuraa.git-sites` point; the host copies to it (`backups.ts`, decision 0422) |
 | `components/device-remarkable` | A person's feature, a provider of Devices (`devices.kinds`): reMarkable, through its cloud by rmapi-js, paired by each person with a one-time code (its own credential, kept on their computer or in their server device); documents added only in Kuraa's own folder on the tablet ([0181](../decisions/0181-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)) |
 | `components/references` | A person's feature with no view, the broker of reference libraries: gathers the sources its providers contribute (`references.sources`) and offers the person's libraries, as they switched them in its panel (Settings › Components › Library, under *Library sources*: listed with the Library and switched with it, [0667](../decisions/0667-library-sources-listed-with-the-library.md)), to the Library and Devices (`references.libraries`) ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)) |
 | `components/references-zotero` | A person's feature, a provider of References: Zotero, by each person's API key (its own credential, kept on their computer), a copy of each library kept up to date by its versions, searched as `@` is typed; what is cited is copied into the workspace's bibliography. Runs under Node only, passed by `@kuraa-writer/own-components/node`' `nodeFeatures`, as its manifest says ([0177](../decisions/0177-reference-libraries.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md), [0841](../decisions/0841-kuraas-own-components-made-from-their-manifests.md)) |

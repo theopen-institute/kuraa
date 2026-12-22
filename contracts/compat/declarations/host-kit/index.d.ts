@@ -1,5 +1,5 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, Json, Budget, Notice, ServicePoint, Anchor, StandardSchemaV1, Person, RouteDef, RouteArgs, RouteInput, RouteReply, BytesReply, RouteAnswer, AnyTranslation } from '../feature-kit/index.js';
+import { FeatureSettings, ContributionPoint, Contributed, Offer, Contribution, RouteDef, RouteArgs, StandardSchemaV1, RouteAnswer, Json, Budget, Notice, ServicePoint, Anchor, Person, RouteInput, RouteReply, BytesReply, AnyTranslation } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 import { Node, Mark, Schema } from 'prosemirror-model';
 
@@ -797,7 +797,11 @@ interface GivenCredential {
  * @since kuraa.host.downloads 1.0
  */
 interface Download {
-    /** A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. */
+    /**
+     * A short id: 'pandoc'. A render's `needs` names it; the same id is one download, whoever declares it. A component
+     * from elsewhere names its own under its publisher, as its feature's id is (`acme.model`), and may take no other's
+     * (1000 K10).
+     */
     id: string;
     /** Its name, as people know it: 'pandoc'. */
     label: string;
@@ -823,7 +827,8 @@ interface Download {
      * loaded as a script from the page's own origin): its whole path, or null (not one it serves, or not here). The host
      * serves such a file at `downloads/<id>/<file>` beside the page, to anyone who asks for it, without the workspace's
      * token: only what is public anyway (a library's code), never anything of the person's. A file's name is plain: letters,
-     * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`.
+     * digits, `.`, `-`, `_`, ending `.js`, `.mjs`, `.css`, `.wasm` or `.json`. A download that is `data` serves no code
+     * (`.js`, `.mjs`, `.wasm`: 1000 K10), whatever this answers.
      * @since kuraa.host.downloads 1.1
      */
     served?(file: string): Promise<string | null>;
@@ -840,7 +845,8 @@ interface Download {
  */
 declare const SERVED_FILE: RegExp;
 /**
- * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes.
+ * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes, after its publisher's
+ * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10).
  * @since kuraa.host.downloads 1.0
  */
 declare const DOWNLOAD_ID: RegExp;
@@ -945,6 +951,226 @@ interface PersonPart {
     close?(): void | Promise<void>;
 }
 
+/**
+ * What a feature's server part is given (1001 §1): its folder, its log, the network as its manifest says, its options,
+ * clocks, and where the server is. Nothing of a workspace, no person's keys and no one's copy.
+ *
+ * Its part's own, until the part has closed (its `close()` has returned, or is no longer waited for; or it could not
+ * open): then what would change something or reach beyond the part refuses (throws, or rejects, "closed: no more work
+ * is taken"), as a workspace part's context does (1000 K5).
+ * @since kuraa.server 1.0
+ */
+interface ServerContext {
+    /**
+     * Its feature's id.
+     * @since kuraa.server 1.0
+     */
+    readonly id: string;
+    /**
+     * Said in the server's log, after its feature's id.
+     * @since kuraa.server 1.0
+     */
+    log(message: string): void;
+    /**
+     * Its own folder under the server's data (`components/<its id>/`), made as the part opens, readable by whoever runs
+     * the server alone: what it keeps, as files of its own. Never synced, and kept while the component is taken out.
+     * @since kuraa.server 1.0
+     */
+    readonly kept: string;
+    /**
+     * Its options as whoever runs the server set them (1001 §4), as its manifest's `options` declares them (a JSON Schema of
+     * an object, each a string, number, integer or boolean): set by `kuraa server components <id> <option>=<value>` and
+     * kept with the server's settings, or given on its command line, their defaults where nothing set them; what does not
+     * fit left out. Read as it works: they may change while it runs. A part one of whose `required` options nothing set is
+     * not made. A secret is the path of a file holding it (`"secret": "file"`), never its value: the part reads the file.
+     * @since kuraa.server 1.0
+     */
+    options(): FeatureSettings;
+    /**
+     * A round on a clock, kept by the server, as a workspace part's `every` is: never two at once, a round that throws
+     * logged, stopped as the part closes or by its `stop()`. A server spends what it has: rounds keep their pace.
+     * @since kuraa.server 1.0
+     */
+    every(o: RoundOptions): Round;
+    /**
+     * The network, as a workspace part's `fetch` is (0417 §9): to a host its manifest's `hosts` names, over https (or http
+     * to this computer), only with `network` in its manifest's `may`. Rejects, saying why, otherwise.
+     * @may network
+     * @since kuraa.server 1.0
+     */
+    fetch(input: string | URL, init?: RequestInit): Promise<Response>;
+    /**
+     * Where the server's web side is, as a browser sees it (`https://docs.example.org`); null where it has none.
+     * @since kuraa.server 1.0
+     */
+    readonly address: string | null;
+}
+/**
+ * A feature's server part, as made (1001 §1).
+ * @since kuraa.server 1.0
+ */
+interface ServerPart {
+    /**
+     * What the server's web side answers with no one signed in (1001 §3: `server.web`), each at `/c/<its id>/<its path>`;
+     * one of Kuraa's own may be at the top (`top`). Answered only with `server.web` in its manifest's `requires` (or
+     * `uses`) and its `may`; a route of another's path, or the core's, is refused as the part opens, said in the log.
+     * @since server.web 1.0
+     */
+    routes?: ServerRoute[];
+    /**
+     * What it answers a person's computer over the server's own channel (1001 §3: `server.requests`), each by its kind,
+     * asked as `{ t: 'component', feature, kind, body }`; the core refuses whoever may not ask before the part hears of
+     * it. Answered only with `server.requests` in its manifest's `requires` (or `uses`) and its `may`.
+     * @since server.requests 1.0
+     */
+    requests?: ServerRequest[];
+    /**
+     * Called as the server stops, or the part is let go of: waited for no longer than the host waits for any part's.
+     * @since kuraa.server 1.0
+     */
+    close?(): void | Promise<void>;
+}
+/**
+ * How a server's web side counts the tries at a route (1001 §3), each from one address (an IPv6 one by its network), for
+ * each component apart: a page's (sixty a minute, as pages published are), a device's (sixty a minute, as a phone's
+ * wake relay is), an upload's (twenty an hour, as reports are). Past it, refused (429) before the part hears of it.
+ * @since server.web 1.0
+ */
+type ServerPace = 'page' | 'device' | 'upload';
+/** The paces a route may name. */
+declare const SERVER_PACES: readonly ServerPace[];
+/**
+ * What a server route's handler is given: its params, query and body, checked, as a feature's route's are; a signal,
+ * aborted when the asker goes; and, for a route that takes its body as it comes (`stream`), the body's bytes as they
+ * arrive, refused past the most the route takes. Never who asked: no one is signed in, and no cookie is read.
+ * @since server.web 1.0
+ */
+interface ServerRouteCall<D extends RouteDef = RouteDef> extends RouteArgs<D> {
+    /** @since server.web 1.0 */
+    signal: AbortSignal;
+    /** Its body as it comes, for a route that says `stream`; null for any other. @since server.web 1.0 */
+    stream: AsyncIterable<Uint8Array> | null;
+}
+/**
+ * What a server route says beside its definition (1001 §3): why it may be answered with no one signed in, how its tries
+ * are counted, whether it is asked before the checks of where a request comes from, where it is, and how much it takes.
+ * @since server.web 1.0
+ */
+interface ServerRouteSaid {
+    /** Why it may be answered with no one signed in, in words for whoever runs the server (0792 A5). @since server.web 1.0 */
+    why: string;
+    /** How its tries are counted. @since server.web 1.0 */
+    pace: ServerPace;
+    /**
+     * Asked before the checks of where a request comes from (another site's page, a phone, a device): it reads no cookie,
+     * and a page elsewhere gains nothing by asking it. Else only from the server's own pages, as the sign-in page's calls.
+     * @since server.web 1.0
+     */
+    anyOrigin?: boolean;
+    /**
+     * At the top of the server's paths (`/<path>`), not under `/c/<its id>/`: Kuraa's own alone (an id with no publisher),
+     * where phones and devices already out ask (`/push/`, `/reports`). Refused for a component from elsewhere.
+     * @since server.web 1.0
+     */
+    top?: boolean;
+    /** The most its body may be, in bytes: 256 KiB where unsaid. More is refused (413) as it comes. @since server.web 1.0 */
+    maxBytes?: number;
+    /**
+     * How many of its requests are answered at once: from one network (an IPv4 address, an IPv6 /48), and from all.
+     * Past either, refused (503, try again in a minute) before anything is read or counted: an upload taken as it comes
+     * holds a file and a connection open while it does. Where unsaid, as many as come.
+     * @since server.web 1.1
+     */
+    atOnce?: {
+        each: number;
+        all: number;
+    };
+    /**
+     * Its body taken as it comes (`ServerRouteCall.stream`, as `application/octet-stream`), never held whole by the core:
+     * an upload kept as it arrives. Its definition then names no body.
+     * @since server.web 1.0
+     */
+    stream?: boolean;
+}
+/**
+ * A route of a server's web side (1001 §3: `server.web`): its definition (`defineRoute`: its method, its path under
+ * `/c/<its id>/`, its query, body and reply), what it says beside, and its handler. Made by `serverRoute`.
+ * @since server.web 1.0
+ */
+interface ServerRoute<D extends RouteDef = RouteDef> extends ServerRouteSaid {
+    /** @since server.web 1.0 */
+    readonly def: D;
+    /** @since server.web 1.0 */
+    handle(call: ServerRouteCall<D>): unknown;
+}
+/**
+ * A server route (1001 §3): what it gives back is checked against its definition's reply and sent; throw
+ * `routeError(code, message)` to fail, as a feature's route does.
+ * @since server.web 1.0
+ * @may server.web
+ */
+declare function serverRoute<D extends RouteDef>(def: D, said: ServerRouteSaid, handle: (call: ServerRouteCall<D>) => RouteAnswer<D> | Promise<RouteAnswer<D>>): ServerRoute<D>;
+/**
+ * Who may ask a server component's request (1001 §3), each taking in those above it: the server's owner; an admin (or
+ * its owner); anyone with an account here (or an admin, or its owner); anyone at all, as the identity they ask as.
+ * @since server.requests 1.0
+ */
+type ServerWho = 'owner' | 'admin' | 'account' | 'anyone';
+/** Who may ask, in the order each takes in those before it. */
+declare const SERVER_WHO: readonly ServerWho[];
+/** A request's kind (`ServerRequest.kind`): lowercase words, digits and dashes. */
+declare const SERVER_REQUEST_KIND: RegExp;
+/**
+ * Who asks a request (1001 §3), as the core checked them over the connection (their identity's log, as the server keeps
+ * it; a device of theirs removed refused): their identity ID, the name they go by, their role here, and whether they have
+ * an account here.
+ * @since server.requests 1.0
+ */
+interface ServerAsker {
+    /** @since server.requests 1.0 */
+    id: string;
+    /** @since server.requests 1.0 */
+    name: string;
+    /** @since server.requests 1.0 */
+    role: 'owner' | 'admin' | null;
+    /** @since server.requests 1.0 */
+    account: boolean;
+}
+/**
+ * What a request's answer is given: its body, checked by its schema where it declares one, and who asks.
+ * @since server.requests 1.0
+ */
+interface ServerRequestCall<B = unknown> {
+    /** @since server.requests 1.0 */
+    body: B;
+    /** @since server.requests 1.0 */
+    from: ServerAsker;
+}
+/**
+ * A request a server's component answers a person's computer (1001 §3: `server.requests`): its kind, who may ask, its
+ * body's and its answer's schemas (any validator that speaks Standard Schema), and its answer: JSON, sent back as
+ * `{ t: 'component', body }`. A throw is a refusal, its message said to the asker. Made by `serverRequest`.
+ * @since server.requests 1.0
+ */
+interface ServerRequest<B = unknown, R = unknown> {
+    /** @since server.requests 1.0 */
+    kind: string;
+    /** @since server.requests 1.0 */
+    who: ServerWho;
+    /** @since server.requests 1.0 */
+    body?: StandardSchemaV1<unknown, B>;
+    /** @since server.requests 1.0 */
+    reply?: StandardSchemaV1<R>;
+    /** @since server.requests 1.0 */
+    answer(call: ServerRequestCall<B>): R | Promise<R>;
+}
+/**
+ * A request a server's component answers (1001 §3), its types from its schemas.
+ * @since server.requests 1.0
+ * @may server.requests
+ */
+declare function serverRequest<B = unknown, R = unknown>(request: ServerRequest<B, R>): ServerRequest;
+
 /** How short a device's memory is (0401): `critical`, the system may end the app soon. */
 type MemoryLevel = 'low' | 'critical';
 /**
@@ -983,7 +1209,8 @@ interface HostFeature<Settings = FeatureSettings> {
      * What it fetches when it is first needed and keeps once per computer (0427 §5: a voice's model), as a renderer
      * declares one (0135): listed with the tools in Settings › Components while the feature is loaded, on or off; fetched
      * by the core when the person or one of its parts asks (`download(id)`), one download of each id at a time for the
-     * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID).
+     * whole computer, whoever declares it; and removed there. Each id lowercase words, digits and dashes (DOWNLOAD_ID),
+     * a component from elsewhere's under its publisher (`acme.model`, 1000 K10).
      * @since kuraa.host.downloads 1.0
      */
     downloads?: Download[];
@@ -1056,6 +1283,13 @@ interface HostFeature<Settings = FeatureSettings> {
      * @since kuraa.host.person 1.0
      */
     person?(ctx: PersonContext): PersonPart;
+    /**
+     * Its part for a server (1001 §1): made once in a server's own process as it starts, where whoever runs it has the
+     * feature on, and closed as it stops; never in a person's server device, nor on any other host. Its manifest says
+     * `"scope": "server"` and requires `kuraa.server`; such a feature has no other part.
+     * @since kuraa.server 1.0
+     */
+    server?(ctx: ServerContext): ServerPart;
 }
 /**
  * State kept in each document's room, shared live by everyone in it: a map of
@@ -1204,10 +1438,15 @@ interface FileAt {
 }
 /** The workspace's history, read only (WorkspaceContext.history, 0125). */
 interface FeatureHistory {
-    /** The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is false. */
+    /**
+     * The commits on the branch checked out, newest first: from a moment on (ISO 8601), merges left out where `merges` is
+     * false; the newest `max` alone (@since kuraa.host 6.7), and never more than the host's bound, 50,000, the oldest
+     * dropped (1000 K10). Ask for what is wanted (`since`, `max`): a long history is read whole each time otherwise.
+     */
     log(o?: {
         since?: string;
         merges?: boolean;
+        max?: number;
     }): Promise<HistoryCommit[]>;
     /** What each commit changed against its first parent, renames followed, by commit id. */
     changes(commits: string[]): Promise<{
@@ -1481,6 +1720,12 @@ interface NewFile {
  * What every part of a feature is given (0417 §4), whether for a workspace or for its person: who it is, its log, its
  * cache and what it keeps, what the device may spend, the person's notices, its page halves, the services its
  * manifest names, its credentials and the network.
+ *
+ * Its part's own, until the part has closed (its `close()` has returned, or is no longer waited for; or it could not
+ * open): then what would change something or reach beyond the part refuses (throws, or rejects, "closed: no more work is
+ * taken", as `serial` does), so that a round still under way as a feature goes off changes nothing; what only reads
+ * answers as before; and what it listens to (every `on…`, a core service's listeners among them) is stopped, a
+ * listener asked for then never told (1000 K5).
  */
 interface BaseContext {
     /** Its feature's id. */
@@ -1507,12 +1752,12 @@ interface BaseContext {
      * (`roundDue`), none offline.
      */
     budget(): Budget;
-    /** Told when the budget changes, until the host closes. Returns how to stop. */
+    /** Told when the budget changes, until the part closes. Returns how to stop. */
     onBudget(fn: (budget: Budget) => void): () => void;
     /**
      * Told when the device says its memory is short (0401): `low`, or `critical` (the system may end the app soon). Let
      * go of what can be made again (a model, an index kept on the disk, a cache); never what is not yet saved. Until the
-     * host closes; returns how to stop. Not told on a device that does not say.
+     * part closes; returns how to stop. Not told on a device that does not say.
      */
     onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
     /**
@@ -1551,7 +1796,7 @@ interface BaseContext {
      * Paced by the device's budget (0389, `roundDue`): none offline, and at their resting pace while it saves its
      * battery, unless `paced` is false (a round that only looks, as whether to watch for changes). Never two at once: one
      * asked for while another runs, runs after it. A round that throws or rejects is logged. Stopped as the part closes,
-     * or by its `stop()`.
+     * or by its `stop()`; refused (it throws) once the part has closed.
      */
     every(o: RoundOptions): Round;
     /**
@@ -2101,11 +2346,11 @@ interface CompileFolder {
 /** `kuraa.compile-folder` 1.x, a contribution point: a folder compiled (0126), by the one that fills the slot (`compileFolder`). */
 declare const COMPILE_FOLDER: _kuraa_writer_feature_kit.ContributionPoint<CompileFolder>;
 /**
- * Header fields for a document as it is made here (0182: its `kuraa-document-id`), by its path and its text as it is to
- * be written: asked of every feature in use, in turn, for each new document made with a header (New file, an import,
- * a split, a note copied in), and set in it, so they are in its first version, in the commit that adds it, and no one
- * else's change. A file made without a header (a plain README) is not asked about. The first feature to give a field
- * has it. Null for none. Asked while the host makes the file: quick, at once (not a promise), and never throwing (one
+ * Header fields for a document as it is made here, by its path and its text as it is to be written: asked of every
+ * feature in use, in turn, for each new document made with a header (New file, an import, a split, a note copied in),
+ * and set in it, so they are in its first version, in the commit that adds it, and no one else's change. A file made
+ * without a header (a plain README) is not asked about. The first feature to give a field has it. Its id
+ * (`kuraa-document-id`, 0182) is the core's to give (1000 M6): a feature's is passed over. Null for none. Asked while the host makes the file: quick, at once (not a promise), and never throwing (one
  * that throws is logged and taken as giving none).
  */
 interface NewDocument {
@@ -2281,15 +2526,16 @@ interface OutsideLinkView {
 }
 
 /**
- * A kind of personal backup (0422, 0418's worked example): a place the core copies a workspace's history to and brings
- * it back from, for one person, at a git address. The core does the copying (each save pushed, fetched and merged every
- * few minutes and on Sync, never forced) and judges what comes back as that person's own work (0115); the kind says
- * what people call it, how to get an address, and what it signs in there with. Contributed from the feature's
- * definition (`HostFeature.contributes`): data, nothing run. Its backups are the person's settings, by workspace, kept
- * as `<feature>.<id>`; the kind is offered where its feature is on for them (a person's feature, `"scope": "person"`).
+ * A git site (0422, 0418's worked example; 1000 K9): somewhere a personal backup is kept, a place the core copies a
+ * workspace's history to and brings it back from, for one person, at a git address. Every one is a git remote the core
+ * syncs: the core does the copying (each save pushed, fetched and merged every few minutes and on Sync, never forced)
+ * and judges what comes back as that person's own work (0115); the site says what people call it, how to get an address,
+ * what it signs in there with, and may make a repository there. Contributed from the feature's definition
+ * (`HostFeature.contributes`): data, and the maker. Its backups are the person's settings, by workspace, each of the
+ * kind `<feature>.<id>`; it is offered where its feature is on for them (a person's feature, `"scope": "person"`).
  */
-interface BackupKind {
-    /** Its id among its feature's kinds (`git`): lowercase words joined by dashes. */
+interface GitSite {
+    /** Its id among its feature's git sites (`git`): lowercase words joined by dashes. */
     id: string;
     /** What people call it: 'Personal backup'. */
     label: string;
@@ -2309,16 +2555,16 @@ interface BackupKind {
      * Make a repository for a workspace on a site, with the token kept for that site (0466): where the person ticks it
      * as they make a workspace, the core asks for one and keeps it as that workspace's backup. Absent: an address is
      * always given.
-     * @since kuraa.backup-kinds 1.1
+     * @since kuraa.git-sites 1.1
      */
-    make?: BackupMaker;
+    make?: RepositoryMaker;
 }
 /**
  * What makes a repository for a backup on a site (0466): a private, empty one, named after the workspace, in the account
  * the site's token reaches.
- * @since kuraa.backup-kinds 1.1
+ * @since kuraa.git-sites 1.1
  */
-interface BackupMaker {
+interface RepositoryMaker {
     /** The sites it makes them on, as tokens are kept by (`github.com`): offered where a token for one is kept. */
     sites: string[];
     /** The hosts it reaches to make one (`api.github.com`): its `fetch` reaches them alone, over https. */
@@ -2326,12 +2572,12 @@ interface BackupMaker {
     /** What is made, as the box offering it says (`'Back up to GitHub'`). */
     label: string;
     /**
-     * Make one: its https address, to push to, and the id the site gave it (`id`, @since kuraa.backup-kinds 1.2): one
+     * Make one: its https address, to push to, and the id the site gave it (`id`, @since kuraa.git-sites 1.2): one
      * that stays the same while the repository is renamed or moved, kept with the backup so that `delete` may later find
      * that one and no other. A name taken is not an error: another is chosen (`notes-2`). Throws, in words for people,
      * where it could not be made (the token may not make repositories).
      */
-    make(request: BackupMakeRequest, ctx: BackupMakeContext): Promise<{
+    make(request: RepositoryMakeRequest, ctx: RepositoryMakeContext): Promise<{
         url: string;
         id?: string;
     }>;
@@ -2341,12 +2587,12 @@ interface BackupMaker {
      * saying why, and deletes nothing (one the site no longer shows the token too: gone already, or out of its
      * reach). Asked only where the person ticks it as they remove the backup; the core removes the backup once it is gone. Throws, in words for people, where it could not
      * be deleted (the token may not delete repositories).
-     * @since kuraa.backup-kinds 1.2
+     * @since kuraa.git-sites 1.2
      */
-    delete?(request: BackupDeleteRequest, ctx: BackupMakeContext): Promise<void>;
+    delete?(request: RepositoryDeleteRequest, ctx: RepositoryMakeContext): Promise<void>;
 }
-/** @since kuraa.backup-kinds 1.2 */
-interface BackupDeleteRequest {
+/** @since kuraa.git-sites 1.2 */
+interface RepositoryDeleteRequest {
     /** The id `make` gave the repository. */
     id: string;
     /** The backup's address, as kept: what people were shown. */
@@ -2357,8 +2603,8 @@ interface BackupDeleteRequest {
     token: string;
     user: string;
 }
-/** @since kuraa.backup-kinds 1.1 */
-interface BackupMakeRequest {
+/** @since kuraa.git-sites 1.1 */
+interface RepositoryMakeRequest {
     /** The workspace's name, as people gave it ('My novel'): what the repository is named after. */
     name: string;
     /** The site it is made on, one of `sites`. */
@@ -2367,8 +2613,8 @@ interface BackupMakeRequest {
     token: string;
     user: string;
 }
-/** @since kuraa.backup-kinds 1.1 */
-interface BackupMakeContext {
+/** @since kuraa.git-sites 1.1 */
+interface RepositoryMakeContext {
     /**
      * The network, to the maker's `hosts` alone.
      * @may network
@@ -2376,8 +2622,8 @@ interface BackupMakeContext {
     fetch(input: string | URL, init?: RequestInit): Promise<Response>;
     log(message: string): void;
 }
-/** `kuraa.backup-kinds` 1.x, a contribution point and provider contract, passed on by `kuraa.backups` (`now().kinds`): a kind of personal backup (0422), contributed from its feature's definition. */
-declare const BACKUPS: _kuraa_writer_feature_kit.ContributionPoint<BackupKind>;
+/** `kuraa.git-sites` 1.x, a contribution point and provider contract, passed on by `kuraa.backups` (`now().kinds`): a git site a personal backup is kept on (0422, 1000 K9), contributed from its feature's definition. */
+declare const GIT_SITES: _kuraa_writer_feature_kit.ContributionPoint<GitSite>;
 
 /**
  * `kuraa.linked-documents` 1.x, a service point: the core's `linked-documents` service (0191, 0196 step 10): the workspace's Markdown documents whose header names a
@@ -2572,8 +2818,11 @@ interface WorkspacesService {
 
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.host': "6.6";
+    readonly 'kuraa.host': "6.7";
     readonly 'kuraa.host.person': "1.0";
+    readonly 'kuraa.server': "1.0";
+    readonly 'server.web': "1.1";
+    readonly 'server.requests': "1.0";
     readonly 'kuraa.host.credentials': "1.2";
     readonly 'kuraa.host.downloads': "1.2";
     readonly 'kuraa.linked-documents': "1.0";
@@ -2592,7 +2841,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.outside-links': "1.0";
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
-    readonly 'kuraa.backup-kinds': "1.2";
+    readonly 'kuraa.git-sites': "1.2";
     readonly 'kuraa.notices': "1.0";
 }>;
 /**
@@ -2609,5 +2858,5 @@ declare const SERVED: Readonly<{
 /** Every step of host-kit's translations: `kuraa.host` 5 → 6 (0434 §5, its person part, credentials and downloads split out). */
 declare const TRANSLATIONS: readonly AnyTranslation[];
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };
+export { COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_COMMENTS, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, GIT_SITES, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, MOVED_IN, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVER_PACES, SERVER_REQUEST_KIND, SERVER_WHO, SERVICE_NAME, TRANSLATIONS, WORKSPACES_SERVICE, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route, serverRequest, serverRoute };
+export type { BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DeviceWhose, DocumentComments, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GitSite, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, MovedIn, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceFiles, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ServerAsker, ServerContext, ServerPace, ServerPart, ServerRequest, ServerRequestCall, ServerRoute, ServerRouteCall, ServerRouteSaid, ServerWho, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceDocument, WorkspaceHere, WorkspaceIndexService, WorkspacePart, WorkspacesChange, WorkspacesService };

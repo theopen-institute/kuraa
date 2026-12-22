@@ -24,6 +24,12 @@ export function query<S extends z.ZodType>(schema: S, q: URLSearchParams): z.out
 /** A body's fields: what is not one of them is dropped; a body that is no object is refused. */
 export const body = <T extends z.core.$ZodLooseShape>(shape: T) => z.object(shape, { error: 'The request’s body is a JSON object' });
 
+/**
+ * A body handed whole to what checks its fields itself (a hub's settings, a component's source: 1000 R2): any object,
+ * its fields as sent; anything else (null, a list, a number) refused as a body that is no object.
+ */
+export const anyObject = z.custom<object>((v) => typeof v === 'object' && v !== null && !Array.isArray(v), { error: 'The request’s body is a JSON object' });
+
 /** A field taken as it is, if there: checked where it is used, or passed on. */
 export const opaque = z.unknown().optional();
 

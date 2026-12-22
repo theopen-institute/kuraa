@@ -62,6 +62,25 @@ describe('the downloads service', () => {
     stop();
   });
 
+  // 1000 A16: a part's fetch asked while the download was being removed resolved once the removal had, as if fetched.
+  it('refuses a part\'s fetch while it is being removed, as its contract says, and fetches once it is gone', async () => {
+    const downloads = new Downloads(() => undefined, new DeviceDownloads());
+    const model = download('svc-voice');
+    let removed!: () => void;
+    model.remove = () => new Promise<void>((r) => (removed = r));
+    downloads.register(() => [{ component: 'voices', download: model }]);
+    const given = downloads.given({ id: 'voices', downloads: [model] }, 'svc-voice');
+    const removing = downloads.remove('svc-voice')!;
+    const fetching = given.fetch();
+    removed();
+    expect(await removing.done).toMatchObject({ ok: true });
+    await expect(fetching).rejects.toThrow('svc-voice is being removed.');
+    // Gone: fetched again.
+    const again = given.fetch();
+    model.finish();
+    await expect(again).resolves.toBeUndefined();
+  });
+
   it('is the device’s (0831 R7): two hosts on one device join one fetch, another device’s is its own, and a closed device tells no one', async () => {
     const device = new DeviceDownloads();
     const [a, b] = [new Downloads(() => undefined, device), new Downloads(() => undefined, device)];

@@ -140,8 +140,8 @@ export async function repositoriesFor(folder: string, home: string): Promise<{ d
  * A folder's pointer to its git folder, written whole or not at all (0818): one cut short by a stop (a file of no length,
  * as a disk that writes late leaves it) would leave the folder seeming to have no history.
  */
-async function writePointer(folder: string, gitDir: string): Promise<void> {
-  await writeAtomic(join(folder, '.git'), `gitdir: ${gitDir.split(sep).join('/')}\n`);
+async function writePointer(folder: string, gitDir: string, name = '.git'): Promise<void> {
+  await writeAtomic(join(folder, name), `gitdir: ${gitDir.split(sep).join('/')}\n`);
 }
 
 /** A git folder kept beside its folder, given back: the pointer written (the full path) and the folder recorded in it. */
@@ -183,8 +183,18 @@ async function moveDir(from: string, to: string): Promise<void> {
     await rm(copying, { recursive: true, force: true }).catch(() => undefined);
     throw e;
   }
-  await rm(from, { recursive: true, force: true });
+  // The original set aside whole before it is removed (1000 A16): a stop as it is removed leaves no folder half gone
+  // under its own name (a `.git` that seems a broken history).
+  const gone = `${from}${MOVED_AWAY}${randomBytes(3).toString('hex')}`;
+  await rename(from, gone);
+  await rm(gone, { recursive: true, force: true });
 }
+
+/** What a folder moved to another disk was set aside as, while it is removed (moveDir): `.git.kuraa-moved-away-3f9a2c`. */
+const MOVED_AWAY = '.kuraa-moved-away-';
+
+/** Where a history moving out of its folder goes, as its pointer, written beside it before it moves (moveRepositoryOut). */
+const MOVING_OUT = '.git.kuraa-moving-out';
 
 
 /**
@@ -195,16 +205,50 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
   const dot = join(folder, '.git');
   if (!(await lstat(dot)).isDirectory()) throw new Error(`${folder}'s history is not in it`);
   const to = await newPlace(folder, home);
-  await moveDir(dot, to);
+  // Its pointer written first, beside it (MOVING_OUT, 1000 A16), and put in its place once it has gone whole: a stop
+  // on the way leaves the history in the folder, or moved with its pointer beside the folder's `.git`, which the next
+  // look at the folder finishes (repositoryState); never a folder with neither.
+  await writePointer(folder, to, MOVING_OUT);
   try {
-    await pointTo(folder, to);
+    await moveDir(dot, to);
+    await finishMovingOut(folder);
   } catch (e) {
     // Never a folder left with no history: moved back, as it was.
-    await rm(dot, { force: true }).catch(() => undefined);
-    await moveDir(to, dot);
+    if (!(await isDir(dot)) && (await isDir(to))) {
+      await rm(dot, { force: true }).catch(() => undefined);
+      await moveDir(to, dot);
+    }
+    await rm(join(folder, MOVING_OUT), { force: true }).catch(() => undefined);
     throw e;
   }
   return to;
+}
+
+/**
+ * A history moving out of its folder (moveRepositoryOut), its pointer beside the folder's `.git` (MOVING_OUT), given
+ * its place: where it has gone whole, the pointer put in place of `.git` and this folder recorded; where it has not (a
+ * stop before it went), the pointer let go of, and any copy of it begun elsewhere, as the history is still in the
+ * folder. Whether it was there to finish.
+ */
+async function finishMovingOut(folder: string): Promise<boolean> {
+  const ready = join(folder, MOVING_OUT);
+  const text = await readFile(ready, 'utf8').catch((e) => absent(e, null));
+  if (text === null) return false;
+  const said = /^gitdir:\s*(.+?)\s*$/m.exec(text)?.[1];
+  const to = said ? resolve(folder, said) : null;
+  const dot = join(folder, '.git');
+  const there = await lstat(dot).catch((e) => absent(e, null));
+  if (there || !to || !(await isDir(to))) {
+    // The history still in the folder (or the pointer in place already): a copy of it whole elsewhere is let go of.
+    if (there?.isDirectory() && to && (await isDir(to))) await rm(to, { recursive: true, force: true });
+    await rm(ready, { force: true });
+    return false;
+  }
+  await rename(ready, dot);
+  // What is left of the history set aside as it was removed (moveDir, to another disk) goes too.
+  for (const name of await readdir(folder)) if (name.startsWith(`.git${MOVED_AWAY}`)) await rm(join(folder, name), { recursive: true, force: true });
+  await repositoryAt(folder).setSetting(FOLDER_SETTING, await real(folder));
+  return true;
 }
 
 /** Where a history brought back into its folder is, whole, before it takes the pointer's place (bringRepositoryIn). */
@@ -372,8 +416,10 @@ async function foundInHome(folder: string, pointer: string, home?: string): Prom
  */
 export async function repositoryState(folder: string, home?: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
-  // A history brought back in that a stop left beside its pointer (0832): given its place now.
+  // A history brought back in that a stop left beside its pointer (0832), or one moving out that a stop left with its
+  // pointer beside it (1000 A16): given its place now.
   await finishBringingIn(folder);
+  await finishMovingOut(folder);
   // eslint-disable-next-line kuraa/read-not-absent -- taken as none: nothing removed, noted again at the next open
   const what = await lstat(dot).catch(() => null);
   if (!what) return { kind: 'none' };

@@ -3,7 +3,7 @@
 import { isUtf8 } from 'node:buffer';
 import { randomBytes } from './crypto.js';
 import { constants, lstatSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
-import { access, chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
+import { access, chmod, link, lstat, mkdir, open, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { HttpError } from './errors.js';
 
@@ -15,13 +15,8 @@ export function reservedName(name: string): boolean {
   return RESERVED.test(name);
 }
 
-/**
- * Whether a path, or a name, has a character no workspace path has (0966): a backslash, a folder's separator on Windows
- * (so that `a\b` there is another file than the `a\b` a Mac may name), or a control character (a new line, a tab,
- * DEL). Refused in what other devices send (objectCheck.ts, gate.ts) and by the host's paths (workspace-paths.ts), and
- * left out of the workspace's files where one is made outside the app.
- */
-export const unnameable = (path: string): boolean => /[\\\x00-\x1f\x7f]/.test(path);
+// Whether a path has a character no workspace path has (0966): the kernel's, with the one confinement of a path (1000 R3).
+export { unnameable } from '@kuraa-writer/kernel/workspace-paths';
 
 /**
  * Why a new workspace path (relative, with '/') could not be a file on every
@@ -39,24 +34,6 @@ export function unportablePath(path: string): string | null {
   return null;
 }
 
-const BUSY = new Set(['EPERM', 'EACCES', 'EBUSY']);
-
-/**
- * Rename `from` over `to`. On Windows that fails while another program has `to`
- * open (a virus scanner, the search indexer, an editor), or another rename onto
- * it is under way, usually only for a moment: try again for about a second.
- */
-export async function renameOver(from: string, to: string): Promise<void> {
-  for (let wait = 10; ; wait *= 2) {
-    try {
-      return await rename(from, to);
-    } catch (e) {
-      if (process.platform !== 'win32' || !BUSY.has((e as NodeJS.ErrnoException).code ?? '') || wait > 1000) throw e;
-      await new Promise((r) => setTimeout(r, wait));
-    }
-  }
-}
-
 /** A file's bytes, refusing a symbolic link as its last part (where the system can tell). */
 export async function readNoFollow(abs: string): Promise<Buffer> {
   const fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
@@ -65,23 +42,6 @@ export async function readNoFollow(abs: string): Promise<Buffer> {
   } finally {
     await fh.close();
   }
-}
-
-/**
- * Give a file written to be renamed over another (`fh`, open) the permissions
- * that one has: a script stays one, a file only its owner reads stays so, and
- * git sees no change of mode. Where nothing is there, or a link, the new file's
- * own, as the umask makes them. `executable`: as a commit has the file (a
- * space's, brought in: 0066), execute set where it may be read, or taken away.
- */
-export async function keepMode(fh: FileHandle, target: string, executable?: boolean): Promise<void> {
-  // eslint-disable-next-line kuraa/read-not-absent -- only the file's mode
-  const there = await lstat(target).catch(() => null);
-  const was = there?.isFile() ? there : null;
-  let mode = (was ?? (await fh.stat())).mode & 0o7777;
-  if (executable === true) mode |= (mode & 0o444) >> 2;
-  else if (executable === false) mode &= ~0o111;
-  if (was || executable !== undefined) await fh.chmod(mode);
 }
 
 /**
@@ -114,6 +74,65 @@ export function spelledOnDisk(dir: string, rel: string): string {
     at = join(at, name);
   }
   return parts.join('/');
+}
+
+// A file written whole or not at all, the one way (0338, 0818): the kernel's, which a component writing a workspace file
+// itself writes by too (run-kit's writeWorkspaceFile, 1000 R3).
+export { keepMode, renameOver, writeAtomic } from '@kuraa-writer/kernel/write-whole';
+import { writeAtomic } from '@kuraa-writer/kernel/write-whole';
+
+/** Each file's work in this process, in the order asked: the last of it, settled. */
+const turns = new Map<string, Promise<unknown>>();
+
+/**
+ * Work on one file in its turn (1000 S6: the one queue): after whatever this process asked of the file before, whether a
+ * change read and written (JsonStore), a whole write (writePrivate) or a ring of keys changed (settingsRing). Within its
+ * turn the work never asks another turn of the same file, which would wait for itself. Per process: another process's
+ * writes are not waited for (only `you.lock` and a workspace's lock hold a file across processes).
+ */
+export function inTurn<R>(file: string, work: () => Promise<R>): Promise<R> {
+  const run = (turns.get(file) ?? Promise.resolve()).then(work);
+  const settled = run.catch(() => undefined);
+  turns.set(file, settled);
+  void settled.then(() => {
+    if (turns.get(file) === settled) turns.delete(file);
+  });
+  return run;
+}
+
+/**
+ * How the workspace's disk tells two names apart (1000 R4): a path folded so that two spellings the disk takes for one
+ * file (`Notes.md` and `notes.md` where it ignores case; `café` composed and decomposed on a Mac, whose disks find a name
+ * by either form of its accents) fold the same, and two it keeps apart do not. Case: asked of the disk once, at the
+ * workspace's folder or the nearest folder above it with a letter in its name, whether that name in the other case is
+ * the same folder; the system's way where none is (a Mac and Windows ignore it). Accents: by the system (Apple's disks
+ * find either form; Linux's and Windows' keep them apart).
+ */
+export function namesFoldedBy(dir: string): (path: string) => string {
+  const forms = process.platform === 'darwin' || (process.platform as string) === 'ios';
+  const cases = caseIgnoredAt(dir) ?? (process.platform === 'darwin' || process.platform === 'win32');
+  return (path) => {
+    const p = forms ? path.normalize('NFC') : path;
+    return cases ? p.toLowerCase() : p;
+  };
+}
+
+/** Whether the disk ignores case at `dir`, told by the nearest folder (it, or one above) with a cased letter in its name; null where none has one, or it cannot be looked at. */
+function caseIgnoredAt(dir: string): boolean | null {
+  for (let at = dir; dirname(at) !== at; at = dirname(at)) {
+    const name = basename(at);
+    const other = name === name.toLowerCase() ? name.toUpperCase() : name.toLowerCase();
+    if (other === name) continue;
+    try {
+      const a = lstatSync(at, { bigint: true });
+      const b = lstatSync(join(dirname(at), other), { bigint: true, throwIfNoEntry: false });
+      return !!b && a.dev === b.dev && a.ino === b.ino;
+      // eslint-disable-next-line kuraa/read-not-absent -- not known: the system's way, then
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 const notUtf8 = (path: string) => `${path} is not saved as UTF-8 text (perhaps Latin-1 or another older encoding): the app cannot edit it without changing its characters. Save it as UTF-8 elsewhere to edit it here.`;
@@ -234,37 +253,6 @@ export function setAsideUnreadableSync(abs: string): string {
 }
 
 /**
- * Write a file whole or not at all: a new file beside it, on the disk for sure, then renamed over it. With the
- * permissions the file had (a script stays one, a private file private, and git commits no change of mode), or
- * as a commit has it (`executable`: a space's file brought in), or as `mode` says (0600: a key, readable by its owner
- * alone, from the moment it is made). The one way the host writes a file whole (0338): its temporary name is one the
- * watcher and the leftover sweep know (`.kuraa-tmp-`), it never follows a link (0037: renamed over it, not into
- * where it points), and a busy file on Windows is waited for (renameOver). `exclusive`: made only where nothing is there
- * (as `writeFile`'s `wx`), else EEXIST and nothing written: linked to its name, which fails where one is (0613 L7).
- */
-export async function writeAtomic(abs: string, text: string | Buffer, o: { executable?: boolean; mode?: number; exclusive?: boolean; justBefore?: () => Promise<void> } = {}): Promise<void> {
-  const tmp = join(dirname(abs), `.${basename(abs)}.kuraa-tmp-${randomBytes(4).toString('hex')}`);
-  try {
-    const fh = await open(tmp, 'wx', o.mode ?? 0o666);
-    try {
-      if (o.mode !== undefined) await fh.chmod(o.mode);
-      else await keepMode(fh, abs, o.executable);
-      await fh.writeFile(text);
-      await fh.sync();
-    } finally {
-      await fh.close();
-    }
-    await o.justBefore?.();
-    if (o.exclusive) await placeExclusive(tmp, abs);
-    else await renameOver(tmp, abs);
-  } catch (e) {
-    await rm(tmp, { force: true });
-    throw e;
-  }
-  await syncFolder(dirname(abs));
-}
-
-/**
  * Written as writeAtomic writes it, saying what it wrote over: the file's bytes as they were the moment before it took
  * the name (a link to them made just before), or null where there was none (0809). Its caller, which read the file
  * before, tells from them whether something wrote there meanwhile (an editor, a sync program), and keeps that.
@@ -281,37 +269,6 @@ export async function writeAtomicOver(abs: string, text: string | Buffer, o: { e
   } finally {
     if (linked) await rm(was, { force: true });
   }
-}
-
-/** A file written aside given its name only where nothing has it: linked (EEXIST where one is), the one aside let go. */
-async function placeExclusive(tmp: string, abs: string): Promise<void> {
-  try {
-    await link(tmp, abs);
-  } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    // A disk that keeps no links (some shared or removable ones): looked at, then renamed, a moment apart.
-    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS' && code !== 'EXDEV') throw e;
-    // Free only where there is no such file (0832): one that could not be looked at is never renamed over.
-    if (await lstat(abs).then(() => true, (e) => absent(e, false))) throw Object.assign(new Error(`EEXIST: file already exists, ${abs}`), { code: 'EEXIST' });
-    return renameOver(tmp, abs);
-  }
-  await rm(tmp, { force: true });
-}
-
-/**
- * A folder's names made to last (fsync), a file renamed into it: on Linux, where a rename is on the disk only once its
- * folder is. Not on macOS, where it doubled a small write (2.5 ms to 5, measured 2026-12-10): Node's sync there is
- * F_FULLFSYNC (libuv's), which puts the drive's cache on the disk itself, so the file's own sync before its rename has
- * its bytes there, and APFS keeps its renames in order in its journal: a stop leaves the old file or the new, each
- * whole (0832: the word here before, that no sync on macOS reaches the disk, was wrong). Nor on Windows, where a folder
- * cannot be opened so. Not worth failing a write for.
- */
-async function syncFolder(dir: string): Promise<void> {
-  if (process.platform !== 'linux' && process.platform !== 'android') return;
-  const fh = await open(dir, 'r').catch(() => null);
-  if (!fh) return;
-  await fh.sync().catch(() => undefined);
-  await fh.close().catch(() => undefined);
 }
 
 /**
@@ -393,7 +350,12 @@ export function present(abs: string): boolean {
   return isThere(abs);
 }
 
-/** Whether something is at a path, following a link there as existsSync does (a link to nothing is nothing), without stopping the host. */
+/**
+ * Whether something is at a path, following a link there as existsSync does (a link to nothing is nothing), without
+ * stopping the host. Any failure to look is taken for nothing there: for what is only shown or looked for. Where a wrong
+ * answer would write, delete or commit (the saving path: a room's file, a copy waiting for its history), isThereAsync,
+ * which throws what is not "no such file" (0832, 1000 R3).
+ */
 export async function exists(abs: string): Promise<boolean> {
   return access(abs).then(() => true, () => false);
 }

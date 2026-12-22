@@ -23,7 +23,6 @@ export const filesStrings = {
     /** Who made each side of edits carried into a joined room, should they clash: these edits, and the room's. */
     yourEdits: 'Your edits',
     joinedSide: 'Another device',
-    outputsFailed: 'Could not load the outputs of the code chunks.',
   }, 'editor'),
 
   versions: messages('core', {
@@ -98,6 +97,8 @@ export const filesStrings = {
     newFile: (name: string) => `new file ${quote(name)}`,
     undone: (said: string) => `Undone: ${said}.`,
     redone: (said: string) => `Redone: ${said}.`,
+    /** Several undone together, some not (1000 A15): which, and why the first failed; Undo tries them again. */
+    notUndone: (said: string[], why: string) => `Not undone: ${said.join(', ')}. ${why}`,
   }, 'fileUndo'),
 
   newFile: messages('core', {
@@ -250,12 +251,6 @@ export const filesStrings = {
     path: 'Folder',
     go: 'Go',
   }, 'folderPicker'),
-
-  code: messages('core', {
-    /** What runs the code, where no engine's own name is known. */
-    engine: 'Code',
-    cannotRun: 'Code cannot run here now.',
-  }, 'code'),
 
   /** Blocks a renderer draws (0196 §8), with what it needs downloaded first (0475). */
   blocks: messages('core', {

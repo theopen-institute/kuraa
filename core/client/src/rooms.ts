@@ -2,7 +2,8 @@
 // session, connected here (the person's token, name and colour, this browser's cache of it), whatever opens it. The
 // core keeps every room's standing (connected, who is here, edits not sent, written, committed, saving), which the
 // shell shows, and handles what the host says in it: a commit, the file gone or moved (followed in the panes), an
-// outside edit's notice, saving paused, a component's word about the document, tools changed, the document's runs. What
+// outside edit's notice, saving paused, a component's word about the document, tools changed; a service's word (the run
+// broker's of the document's runs) to whoever has the room and listens (`onWord`: Running code's runner, 1000 M2). What
 // was typed in a room the host never had is carried into the room that replaced it, and across a rename to the room
 // of the file where it went (0136). An editor opens its room through the service and reads none of that: it binds
 // its view to the room with ProseMirror's adapter (`room.prosemirror`), and opens the document again where the person
@@ -14,20 +15,19 @@
 // Who may change a room's document (0066) is the room's too (`mayChange`, 0423 step 3): a pane's room has it as the
 // pane does (paneAccess.ts: the host asked, its rules followed from other devices, the document's link, a draft, a
 // document made here), which also draws the pane's access bar; a room held by none asks the host itself, now and then.
-import { computed, markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
+import { markRaw, onScopeDispose, shallowReactive, watch } from 'vue';
 import type { Node as PMNode } from 'prosemirror-model';
-import { browserStorage, type FeatureState, type Json, type DocumentRunner, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
+import { browserStorage, RUNS_WORD, type FeatureState, type Json, type Room, type RoomStanding, type RoomsService } from '@kuraa-writer/page-kit';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
-import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
+import type { DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
 import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
-import type { RunInfo } from './api.js';
 import { onCameBack } from './cameBack.js';
 import { carryOver } from './carry.js';
-import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
+import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
 /** What was typed in a room the host never had (0136): the room as the host last had it, and as it was here, of a type. */
 export interface CarriedEdits {
@@ -35,10 +35,16 @@ export interface CarriedEdits {
   base: PMNode;
   ours: PMNode;
 }
+/**
+ * What was typed in rooms the host never had, by the path of the file whose room takes it in as it next opens: a room
+ * replaced (the same path), a file renamed or moved (where it went). Each taken once; the workspace's whose room it was
+ * (1000 R6): a file of the same path in another is another document.
+ */
+const CARRIED = scopeKind('edits carried to the next room', () => new Map<string, CarriedEdits[]>());
 
 /**
- * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, what the workspace's
- * host runs, and whether the device saves its battery (0389: the host asked again a minute apart, not ten seconds).
+ * The window's shared state (0635) gives the rest: the host, your token, name, email and colour, and whether the device
+ * saves its battery (0389: the host asked again a minute apart, not ten seconds).
  */
 export interface RoomsContext {
   /** A document's type, as the page opens it (a draft's by its name). */
@@ -47,8 +53,6 @@ export interface RoomsContext {
   me: (feature: string) => string | null;
   /** A pane's room said its document was committed. */
   committed(): void;
-  /** Files changed under everyone (work from another device came in). */
-  filesChanged(): void;
   /** A tool is being downloaded, changed or removed. */
   toolsChanged(): void;
   /** A component's host half told its page halves something (0082). */
@@ -66,8 +70,7 @@ export interface RoomsContext {
   writableUntilKnown(): boolean;
 }
 
-const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null, runner: null });
-const NO_RUN: RunInfo = { enabled: false, engines: [], allowInstalls: false, environment: null };
+const fresh = (): RoomStatus => ({ connection: 'connecting', peers: [], room: null, unsynced: 0, lastFlushAt: null, lastCommitAt: null, lastCommit: null, notice: null, saving: null });
 
 /** The standing as a page part reads it (`kuraa.rooms`): the core's, without what is the shell's alone. */
 function standingOf(s: RoomStatus): RoomStanding {
@@ -85,16 +88,37 @@ function standingOf(s: RoomStatus): RoomStanding {
 interface CoreRoom extends Room {
   readonly holder: string | null;
   status(): RoomStatus;
-  /** The document's runner, where it may have code to run (step 2 gives it through `kuraa.code`). */
-  readonly runner: ChunkRunner | null;
   /** Try to connect again now (Try again, while offline). */
   reconnect(o?: { stale?: boolean }): void;
   /** The person's name or colour changed. */
   setUser(user: { name: string; email: string; color: string }): void;
-  /** What the host runs changed. */
-  runChanged(): void;
   /** The person's access code changed: opened again with it. */
   retoken(): void;
+}
+
+/**
+ * A room as a page part is given it (1000 K5): its members as `kuraa.rooms` says them, a view of the core's own and not
+ * that object, so that what is the shell's (`status`, `retoken`, `reconnect`) is out of its reach. A view of
+ * its own for each `open`, so that the part's context may close it with the part.
+ */
+export function roomView(room: Room): Room {
+  return {
+    path: room.path,
+    ready: room.ready,
+    standing: () => room.standing(),
+    onStanding: (fn) => room.onStanding(fn),
+    state: (feature) => room.state(feature),
+    onSeeded: (fn) => room.onSeeded(fn),
+    onWord: (word, fn) => room.onWord(word, fn),
+    mayChange: () => room.mayChange(),
+    onMayChange: (fn) => room.onMayChange(fn),
+    fileText: () => room.fileText(),
+    companions: (suffix) => room.companions(suffix),
+    onReplaced: (fn) => room.onReplaced(fn),
+    onGone: (fn) => room.onGone(fn),
+    prosemirror: (options) => room.prosemirror(options),
+    close: () => room.close(),
+  };
 }
 
 export function useRooms(ctx: RoomsContext) {
@@ -104,32 +128,26 @@ export function useRooms(ctx: RoomsContext) {
   const held = new Map<string, CoreRoom>();
   /** Each pane's room's standing, by its group, as the shell reads it. */
   const standings = shallowReactive(new Map<string, RoomStatus>());
-  /**
-   * What was typed in rooms the host never had, by the path of the file whose room takes it in as it next opens: a
-   * room replaced (the same path), a file renamed or moved (where it went). Each taken once.
-   */
-  const carried = new Map<string, CarriedEdits[]>();
-  const carry = (path: string, edits: CarriedEdits) => carried.set(path, [...(carried.get(path) ?? []), markRaw(edits)]);
+  /** What is carried in the workspace of a room (CARRIED), by its scope. */
+  const carriedIn = (scope: WorkspaceScope) => scope.of(CARRIED);
+  const carry = (scope: WorkspaceScope, path: string, edits: CarriedEdits) => {
+    const carried = carriedIn(scope);
+    carried.set(path, [...(carried.get(path) ?? []), markRaw(edits)]);
+  };
 
   const user = () => {
     const s = state.settings.value;
     return { name: s.name, email: s.email, color: s.color };
   };
-  // What the host runs, told to the rooms' runners when it changes, not on every workspace refresh. Code runs here, or
-  // another device would run it for this one (0368).
-  const runKey = computed(() => {
-    // What the host runs, and where; none if nothing.
-    const run = state.workspace.value?.run ?? null;
-    return run?.enabled || run?.runsFor?.length ? JSON.stringify(run) : '';
-  });
-  const runInfo = (): RunInfo => (runKey.value ? (JSON.parse(runKey.value) as RunInfo) : NO_RUN);
-
   function openRoom(path: string, draft: boolean, holder: string | null): CoreRoom {
     const type = ctx.typeOf(path);
     const api = state.api.value;
+    /** The workspace it is opened in: what it carries goes to a room of that workspace's, never another's (1000 R6). */
+    const scope = state.scope.value;
     // What was typed in rooms this one replaces (or under the file's name before a rename) and the host never had,
     // taken as it opens: of the same kind of file only (a document renamed into another kind, notes.md to notes.txt, is
     // read differently).
+    const carried = carriedIn(scope);
     const given = (carried.get(path) ?? []).filter((x) => x.type === type?.id);
     carried.delete(path);
     let closed = false;
@@ -139,6 +157,8 @@ export function useRooms(ctx: RoomsContext) {
     let wentTo: string | null = null;
     let moving = false;
     const told = { standing: new Set<(s: RoomStanding) => void>(), replaced: new Set<() => void>(), gone: new Set<(to: string | null) => void>(), may: new Set<(may: boolean) => void>() };
+    /** Who hears a service's word of the document (`onWord`, 1000 M2), by the word. */
+    const words = new Map<string, Set<(message: Json) => void>>();
     const states = new Map<string, RoomFeature>();
     const tell = <A extends unknown[]>(fns: Set<(...a: A) => void>, ...a: A) => {
       for (const fn of [...fns]) {
@@ -157,25 +177,6 @@ export function useRooms(ctx: RoomsContext) {
       if (told.standing.size) tell(told.standing, standingOf(status));
     };
 
-    // A runner whenever the document may have code to run, though what the host runs is not known yet (the workspace's
-    // answer can come after the document opens) or runs nothing: told when that changes, it shows its chunks as they
-    // then stand. Shown once the room is ready.
-    // As its type reads its nodes (0428 §3: a block its `semantics.code` says runs).
-    const runnable = !!type && runsCode(type);
-    const runner = runnable ? markRaw(new ChunkRunner(api, path, runInfo(), user)) : null;
-    let runnerShown = false;
-    let runnerLoaded = false;
-    /** Code runs here, or another device would run it for this one (0368): the session in the ⋯ menu, the outputs kept with the document shown. */
-    const showRunner = () => {
-      if (!runner || !runnerShown || closed) return;
-      const on = runner.info.enabled || !!runner.info.runsFor?.length;
-      update({ runner: on ? runner : null });
-      if (on && !runnerLoaded) {
-        runnerLoaded = true;
-        runner.load().catch(() => update({ notice: { kind: 'warn', text: S.editor.outputsFailed } }));
-      }
-    };
-
     /**
      * Moved to the room that replaced this one. A branch switched (`why`): the old room stays, on its branch, and edits
      * on their way still reach it. Otherwise (another device's room taken in its place, or the room started again): the
@@ -192,14 +193,19 @@ export function useRooms(ctx: RoomsContext) {
       // a page loaded again before then (as a reconnect lands just before the reload) lost what was typed offline: the
       // carried edits held only in memory, the cache that held them gone (polish.spec's offline reload, in WebKit).
       if (!why) c.destroy();
-      if (unsent) carry(path, { type: type.id, ...unsent });
+      if (unsent) carry(scope, path, { type: type.id, ...unsent });
       if (!closed) tell(told.replaced);
     };
 
     const onMessage = (m: RoomMessage) => {
       if (closed) return;
-      // The run broker's word (0627): the document's runs, its session, packages; the runner's alone.
-      if (m.type === 'feature' && m.feature === RUNS_WORD) return void runner?.receive(m.message as unknown as RunsMessage);
+      // A service's word of the document (1000 M2: the run broker's, on its own word), to whoever listens for it.
+      if (m.type === 'feature') {
+        const hear = words.get(m.feature);
+        if (hear?.size) tell(hear, m.message);
+      }
+      // The run broker's word (0627: the document's runs, its session, packages) is Running code's runner's alone (1000 M2).
+      if (m.type === 'feature' && m.feature === RUNS_WORD) return;
       const pane = holder !== null;
       if (m.type === 'flushed') update({ lastFlushAt: m.at });
       else if (m.type === 'committed') {
@@ -213,7 +219,7 @@ export function useRooms(ctx: RoomsContext) {
         update({ notice: { kind: 'info', text: m.why ?? S.editor.joinedOther } });
         setTimeout(() => void replaced(m.why ?? null), 50);
       } else if (m.type === 'files-changed') {
-        if (pane) ctx.filesChanged();
+        if (pane) state.treeSoon();
       } else if (m.type === 'gone') {
         // Closed for good: the panes open where it went, if anywhere (which closes this room).
         wentTo = m.to;
@@ -282,8 +288,6 @@ export function useRooms(ctx: RoomsContext) {
         if (doc) pm.apply(doc);
       }
       c.settle();
-      runnerShown = true;
-      showRunner();
     })();
     // Said by whoever waits for it; none here.
     ready.catch(() => undefined);
@@ -335,7 +339,6 @@ export function useRooms(ctx: RoomsContext) {
       path,
       holder,
       ready,
-      runner,
       status: () => status,
       standing: () => standingOf(status),
       onStanding: (fn) => {
@@ -354,6 +357,12 @@ export function useRooms(ctx: RoomsContext) {
         return f.seeded() ? f : null;
       },
       onSeeded: (fn) => live().onSeeded(fn),
+      onWord: (word, fn) => {
+        let hear = words.get(word);
+        if (!hear) words.set(word, (hear = new Set()));
+        hear.add(fn);
+        return () => void hear.delete(fn);
+      },
       mayChange: () => may,
       onMayChange: (fn) => {
         told.may.add(fn);
@@ -383,7 +392,7 @@ export function useRooms(ctx: RoomsContext) {
         if (c && wentTo && type) {
           const unsent = prosemirrorBinding(c, type.schema).unsent();
           c.forget();
-          if (unsent) carry(wentTo, { type: type.id, ...unsent });
+          if (unsent) carry(scope, wentTo, { type: type.id, ...unsent });
         } else c?.destroy();
         closed = true;
         stopMay();
@@ -397,14 +406,10 @@ export function useRooms(ctx: RoomsContext) {
         told.replaced.clear();
         told.gone.clear();
         told.may.clear();
+        words.clear();
       },
       reconnect: (o) => conn?.reconnect(o),
       setUser: (u) => conn?.setUser(u),
-      runChanged: () => {
-        if (!runner) return;
-        runner.setInfo(runInfo());
-        showRunner();
-      },
       retoken: () => {
         if (!closed && !moving) tell(told.replaced);
       },
@@ -421,9 +426,6 @@ export function useRooms(ctx: RoomsContext) {
     const u = user();
     for (const r of open) r.setUser(u);
   });
-  watch(runKey, () => {
-    for (const r of open) r.runChanged();
-  });
   // Another access code: every room opened again with it, where the person was.
   watch(() => state.settings.value.token, () => {
     for (const r of [...open]) r.retoken();
@@ -434,12 +436,12 @@ export function useRooms(ctx: RoomsContext) {
   }));
 
   const services = new Map<string | null, RoomsService>();
-  return {
+  const rooms = {
     /** The service as an editor is given it (a page part's context would give it so), its rooms held by `holder`: a pane's group, or none. */
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
       if (!s) {
-        s = { open: (path, options) => openRoom(path, !!options?.draft, holder), opens: (path) => !!ctx.typeOf(path) };
+        s = { open: (path, options) => roomView(openRoom(path, !!options?.draft, holder)), opens: (path) => !!ctx.typeOf(path) };
         services.set(holder, s);
       }
       return s;
@@ -455,16 +457,14 @@ export function useRooms(ctx: RoomsContext) {
       const s = standings.get(holder)?.saving;
       return s?.state === 'paused' ? s.message : null;
     },
-    /** A room's runner (0423 step 2: `kuraa.code` 1.1's `runner`), made with the room through the core; none for another's. */
-    runnerOf: (room: Room): DocumentRunner | null => {
-      const r = open.has(room as CoreRoom) ? (room as CoreRoom).runner : null;
-      return r ? documentRunner(r) : null;
-    },
     /** What was carried for files other than `path` let go of: a file opened elsewhere, the renamed one's tab not followed (0136). */
     letGoOfCarried(path: string) {
+      const carried = carriedIn(state.scope.value);
       for (const p of [...carried.keys()]) if (p !== path) carried.delete(p);
     },
   };
+  state.rooms.value = rooms;
+  return rooms;
 }
 
 export type Rooms = ReturnType<typeof useRooms>;

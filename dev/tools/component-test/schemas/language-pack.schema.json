@@ -37,7 +37,7 @@
       "type": "object",
       "description": "Messages by component (its id; core for the app’s own), each by key. A message is ICU MessageFormat, with the same values as the English.",
       "propertyNames": {
-        "pattern": "^[a-z][a-z0-9-]{0,40}(\\.[a-z][a-z0-9-]{0,40})?$"
+        "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
       },
       "additionalProperties": {
         "type": "object",

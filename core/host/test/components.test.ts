@@ -96,6 +96,29 @@ describe('what runs code', () => {
     expect(await echo()).toEqual({ status: 202, text: 'echo hello [in fake, cwd /work, workspace read-only, network false] (asked {"image":"x"})' });
   });
 
+  // A run asked with no chunk header (a caller of its own: the page always sends one) is the engine's named, never R's
+  // (1000 M1: the core names no engine).
+  it('runs a chunk asked with no header as the engine named says, its header only that engine', async () => {
+    const said: Engine = {
+      id: 'said', label: 'Said', handles: ['said'],
+      open: () => ({ ready: Promise.resolve('said'), ended: new Promise<string>(() => undefined), run: async (req) => ({ outputs: [{ type: 'text', text: req.header }], interrupted: false }), interrupt() {}, stop: async () => undefined }),
+    };
+    await host({ engines: ['said'], environment: 'fake', components: [ENVS] }, undefined, withCode([codeFeature('said', { engines: [said] })]));
+    const asked = async (header?: string) => {
+      const res = await api('/api/runs', { method: 'POST', body: JSON.stringify({ path: 'doc.Rmd', engine: 'said', code: 'x', ...(header === undefined ? {} : { header }), chunk: { label: null, index: 0, codeHash: header ?? 'none' } }) });
+      expect(res.status).toBe(202);
+      const { id } = (await res.json()) as RunRecord;
+      await vi.waitFor(async () => {
+        const { runs } = (await (await api('/api/runs?path=doc.Rmd')).json()) as { runs: RunRecord[] };
+        expect(runs.find((r) => r.id === id)).toBeDefined();
+      });
+      const { runs } = (await (await api('/api/runs?path=doc.Rmd')).json()) as { runs: RunRecord[] };
+      return runs.find((r) => r.id === id)!.outputs.map((o) => ('text' in o ? o.text : '')).join('');
+    };
+    expect(await asked()).toBe('said');
+    expect(await asked('said label, x = 1')).toBe('said label, x = 1');
+  });
+
   it('says to everyone what the host allows code (0201)', async () => {
     await host({ engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], allowNetwork: true, allowInstalls: true });
     const p = (await (await api('/api/components')).json()) as { allows: unknown };
@@ -111,7 +134,7 @@ describe('what runs code', () => {
       .toEqual(['running code is off: several environments are loaded (fake, bare, down); choose one in Settings or with --env']);
     // No environment loaded at all (Podman switched off): the workspace opens, without running code.
     expect(await offBecause(dir, { engines: ['echo'], components: [ECHO] }))
-      .toEqual(['running code is off: engines are on, but no environment to run code in is loaded (Podman, say, switched off)']);
+      .toEqual(['running code is off: engines are on, but no environment to run code in is loaded (each switched off, or none added)']);
   });
 
   it('uses an environment that is not sandboxed only if the operator allows it', async () => {
@@ -357,7 +380,7 @@ describe('sessions', () => {
       root, stateDir: join(root, 'state'),
       providers: { ...none(), engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]) },
       options: { engines: ['slow'], allowInstalls: true },
-      broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
+      broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined, idleMs,
     });
     const by = { name: 'Ada', email: '', color: '#000' };
     const run = (code: string, index = 0) => runner.run('doc.Rmd', { engine, code, header: 'slow', chunk: { label: null, index, codeHash: code }, by });
@@ -423,7 +446,7 @@ describe('whether the environment is there', () => {
       root, stateDir: join(root, 'state'),
       providers: { ...none(), engines: new Map([['e', engine]]), environments: new Map([['slow', environment]]) },
       options: { engines: ['e'] },
-      broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+      broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined,
     });
     return { runner, checks, root };
   }

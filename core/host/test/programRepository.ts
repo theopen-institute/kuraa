@@ -769,7 +769,9 @@ export class ProgramRepository implements Repository {
     return Promise.resolve([]);
   }
 
-  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean; leave?: string[] } = {}): Promise<number> {
+    // None left out: its binaryFiles names none (the libgit2 repository alone leaves them out, 0868, 1000 S3).
+    if (o.leave?.length) throw new Error('git pack-objects leaves out no object named: the libgit2 repository alone writes such a pack');
     // --revs: what the wants reach, less what the haves do; thin where there are haves (a file changed sent as a delta
     // of the version they have), as libgit2's writes one (0073's spike). Into the file as git writes it.
     const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length && o.thin !== false ? ['--thin'] : []), '-q']);

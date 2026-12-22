@@ -95,7 +95,6 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
             crate::notifications::clear(args.first().and_then(Value::as_str).filter(|p| !p.is_empty()).map(String::from));
             Ok(Value::Null)
         }
-        ("device", "facts") if crate::device::offered() => Ok(crate::device::facts()),
         ("searchIndex", _) => crate::spotlight::call(method, args).await,
         ("keyStore", _) => crate::keystore::call(method, args).await,
         ("trash", _) => crate::trash::call(method, args).await,

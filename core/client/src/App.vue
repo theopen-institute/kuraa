@@ -37,13 +37,14 @@ import { fedBy } from './feedSays.js';
 import { useRenames } from './renames.js';
 import { RecentFiles } from './recentFiles.js';
 import { notYoursOf } from './notYours.js';
-import { useRooms } from './rooms.js';
+import { useRooms, type Rooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
 import { useMayMake } from './mayMake.js';
 import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { useJoinedPanes } from './joinedPanes.js';
 import { byPath, makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
@@ -138,7 +139,7 @@ for (const b of props.blocks ?? []) {
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -160,7 +161,7 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
@@ -277,11 +278,11 @@ const historyKey = ref(0);
 
 // The main area's panes (0178): groups of tabs in a tree of splits, each group's own beside its tabs; the active
 // group's tab shown is what is open (panes.ts).
-// The rooms are made further down (they need the panes' paths); until then a pane has no standing, and the panes'
-// status is read again once they are there.
-const roomsLate = shallowRef<ReturnType<typeof useRooms>>();
-const { layout, NO_PANE, paneOf, tabOf, placeKey, placeKeyOf, pathOf, path, status, viewing, showSource } = usePanes({
-  standing: (group) => roomsLate.value?.standing(group) ?? null,
+// The rooms are made further down (they need the panes' paths), and given to the window's shared state as they are
+// (`rooms`): until then a pane has no standing, and the panes' status is read again once they are there.
+const roomsGiven = shallowRef<Rooms>();
+const { layout, lookups: paneLookups, paneOf, tabOf, pathOf, path, status, viewing, showSource } = usePanes({
+  standing: (group) => roomsGiven.value?.standing(group) ?? null,
 });
 // Each pane's document, drawn by the surface that opens it (0423 §3, 0434 §5: `shell.document-surface`; Kuraa's own
 // editor a component's contribution, 0423 step 4), given its tab's frame and giving the shell back the document once it
@@ -298,6 +299,7 @@ const docs = useDocumentTabs({
   setLiveIcon: (p, i) => setLiveIcon(p, i),
   setLiveConflicts: (p, n) => setLiveConflicts(p, n),
   surfaces: () => fh.documentTabs.value,
+  scope: () => scope.value,
 });
 /** The open document (the active pane's), as its surface gave it, once it is open. */
 const activeDoc = computed(() => docs.of(layout.value.active));
@@ -394,11 +396,14 @@ const shellState = provideShellState(makeShellState({
   ready,
   chosen,
   editingSettings,
+  scope,
   workspace,
   files,
   fileByPath,
   layout,
   path,
+  panes: paneLookups,
+  rooms: roomsGiven,
   settings,
   error,
   notice,
@@ -484,17 +489,14 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   // Documents' rooms (0423 §4: `kuraa.rooms`): held by the pane whose document tab one is opened for (0423 step 4:
   // `tab`), else by no pane.
   rooms: () => roomsService,
-  // What formats do in an editor, the blocks drawn in it, and a room's runner (0423 step 2: `kuraa.formats`,
-  // `kuraa.blocks`, `kuraa.code` 1.1), the core's.
+  // What formats do in an editor and the blocks drawn in it (0423 step 2: `kuraa.formats`, `kuraa.blocks`), the core's.
   formatsService: () => formatsService,
   blocksService: () => blocks,
-  runnerOf: (room) => rooms.runnerOf(room),
   // A link followed as ⌘-click does: a component's kind, a web address, a file (openLink, below).
   followLink: (href, from) => openLink(href, from),
   type: () => type.value,
   viewing: () => viewing.value,
   document: () => activeDoc.value,
-  status: () => status.value,
   shownAt: (p) => shownAt(p),
   historyKey,
   marksAsked,
@@ -522,7 +524,8 @@ watch(notice, (n) => void (n?.kind === 'warn' && actedJustNow() && fh.moment('re
 const longPressMenu = () => fh.moment('menu');
 document.addEventListener(LONG_PRESS_MENU, longPressMenu);
 onBeforeUnmount(() => document.removeEventListener(LONG_PRESS_MENU, longPressMenu));
-watch(() => status.value?.runner, () => fh.codeChanged());
+// Another document open: its code session (`kuraa.code`, Running code's for it since 1000 M2) may be another.
+watch(() => (path.value && type.value && !viewing.value ? path.value : null), () => fh.codeChanged());
 // Theme editors (0212): a part of You, a provider's (0417 §7; 0434 §5: `shell.theme-editor`), from the features in use. The theme
 // editor is a person's feature (0417 §10), so in use wherever it is on for you, with a workspace open or none.
 const themeEditors = computed(() => providersFor(fh.features.value, 'themeEditor').map(({ active, given }) => ({ id: active.feature.id, panel: given })));
@@ -614,7 +617,6 @@ const navApp = makeNavApp(shellState, {
   prefetcher,
   savingData: () => deviceBudget.budget().data === 'save',
   addFiles: (folder, dropped, paths, emptyFolders) => addFiles(folder, dropped, paths, emptyFolders),
-  movedAtOnce: (from, folder, names, done) => movedAtOnce(from, folder, names, done),
   icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
   showFolder: (folder, key, how) => showFolder(folder, key, how),
   showFiles: (paths, key, how) => showFiles(paths, key, how),
@@ -660,8 +662,11 @@ const navCorner = computed(() => navDrawer.value && navHidden.value && !pageAlon
 
 /** Open a file at a range of its text (a feature asked). */
 async function openAtText(p: string, at?: { from: number; to: number }, how?: OpenIn) {
-  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first.
+  // A file the list does not have yet (just made by a feature: an import, 0116): the list as the host has it, first;
+  // opened only in the workspace it was asked in, still open once the list is there (1000 C1).
+  const here = scope.value;
   if (!fileByPath.value.has(p)) await refreshTree();
+  if (!here.isOpen()) return;
   if (p !== path.value || (how && how !== 'here')) select(p, { in: how });
   else view(null);
   // Shown once it is open (held by the shell until then); in a file shown as it is (0511: a PDF), once its view offers
@@ -693,7 +698,6 @@ async function openMatch(p: string, target: MatchTarget) {
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
 const { sharedWithDevices, sharedKnown, youOwn, sealed, checkShared, loadAllAccess, linkOf, accessOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
-  pathOf,
   historyKey,
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
@@ -725,7 +729,6 @@ const fileOps = useFileOps({
   documentSettings: (p) => openDocumentSettings(p),
   side: (p) => openToSide(p),
   created: (p) => created(p),
-  removing: (p) => removedAtOnce(p),
   draft: (p) => openDraftIn(p),
   permissions: (p) => openPermissions(p),
   addFiles: (folder) => pickFiles(folder),
@@ -748,14 +751,13 @@ function fromYours(t: L.Tab): boolean {
   return views.value.some((v) => v.view.scope === 'person' && v.active.feature.id === feature);
 }
 
-/** Close the open workspace's file and forget its files, before another is opened; `carry`, as switchWorkspace's (0605). */
-function leaveWorkspace(o: { carry?: boolean } = {}) {
-  // The panes as they were stay kept for this workspace; nothing is open until the next one's are read, but what you
-  // were reading from one of yours, taken along where asked.
-  leaveLayout(o.carry ? fromYours : undefined);
+// The open workspace left as another is chosen, by whatever chose it (its scope let go of, 1000 R6, A14): what its host
+// said of it and its files forgotten until the next one's are read; its panes kept for it (tabPlaces.ts). Never before
+// the next is chosen: one not chosen after all leaves the one open as it was.
+watch(scope, () => {
   workspace.value = null;
   files.value = [];
-}
+});
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
@@ -770,7 +772,8 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   loadHub,
   whileUnderWay,
   shell: () => props.shell,
-  leaveWorkspace,
+  // What you were reading from one of yours, taken into the next workspace's panes where asked (0605).
+  carryYours: () => carryInto(fromYours),
   addingWorkspace,
   inviting,
   claiming,
@@ -938,11 +941,7 @@ function setPersonFeature(id: string, on: boolean) {
   const was = fh.personIn.value;
   const exceptions = withoutExceptions(was, id);
   if (exceptions !== was) fh.setPersonExceptions(exceptions);
-  if (id in fh.personHere.value) {
-    const here = { ...fh.personHere.value };
-    delete here[id];
-    fh.setPersonHere(here);
-  }
+  if (id in fh.personHere.value) fh.setPersonHere(id, null);
   you.change({ personFeatures: next, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
 }
 /** A feature for you set otherwise for one workspace (0657), or (null) as your default there: kept with your settings. */
@@ -953,10 +952,7 @@ function setPersonFeatureIn(workspace: string, id: string, on: boolean | null) {
 }
 /** A feature for you set otherwise on this device (0657), or (null) as elsewhere: this device's alone. */
 function setPersonFeatureHere(id: string, on: boolean | null) {
-  const next = { ...fh.personHere.value };
-  if (on === null) delete next[id];
-  else next[id] = on;
-  fh.setPersonHere(next);
+  fh.setPersonHere(id, on);
 }
 
 function toggleHelp() {
@@ -1015,7 +1011,6 @@ onBeforeUnmount(() => offShortcuts());
 // What the main area shows in a document's place: a folder in a component's view (0096), files chosen together
 // (0150), a component's page (0179); the way back from a document in a set (0167) or in a document (0574) (folderViews.ts).
 const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbsOf, followCrumb, shownFolderView, folderMountOf } = useFolderViews({
-  tabOf,
   fh,
   openTarget: (target, o) => openTarget(target, o),
   openFolderTab: (target, how) => openFolderTab(target, how),
@@ -1072,7 +1067,7 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWorkspaceTree({
+const { refreshTree } = useWorkspaceTree({
   folderMarks,
   orders,
   openPaths: () => openPaths(),
@@ -1116,7 +1111,6 @@ const rooms = useRooms({
   typeOf: (p) => typeAt(p) ?? registry.value.get(fileByPath.value.get(p)?.type ?? ''),
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
-  filesChanged: () => treeSoon(),
   // Where the change feed says it to every page (0622), not again from the room.
   toolsChanged: () => void (fedBy(api.value, 'downloads') || toolsKey.value++),
   featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
@@ -1128,7 +1122,6 @@ const rooms = useRooms({
   // known not to be shared, which has no rules.
   writableUntilKnown: () => sharedKnown.value && !sharedWithDevices.value,
 });
-roomsLate.value = rooms;
 /** The files shown in the panes now: each group's tab shown, where it is a file. */
 const openPaths = () => Object.keys(layout.value.groups).map(pathOf).filter((p): p is string => !!p);
 /** The same, followed: a new document is left once none shows it (fileOps.ts). */
@@ -1190,10 +1183,7 @@ const roomsService: RoomsService = {
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, leaveLayout, holdLayout, panesOf } = useTabPlaces({
-  tabOf,
-  placeKey,
-  placeKeyOf,
+const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryInto, holdLayout, panesOf } = useTabPlaces({
   keepPlaces: () => docs.keepPlaces(),
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
@@ -1307,12 +1297,8 @@ function reconnect() {
 // Versions of a pane's file: a past one, or an outside edit's copy, shown in its place and restored; one saved by name
 // (versions.ts).
 const { view, showNotKept, outsideConflict, restoreVersion } = useVersions({
-  paneOf,
-  noPane: NO_PANE,
-  pathOf,
   type: () => type.value,
   document: () => activeDoc.value,
-  savePaused: () => rooms.savePaused(layout.value.active),
   viewing: () => viewing.value,
   restoreKeeps: () => fh.restoreKeeps(),
 });
@@ -1356,31 +1342,16 @@ onBeforeUnmount(() => fh.dispose());
 const placed = computed(() => L.place(layout.value));
 /** The panes in the order they are drawn: as they were made, so one's moving in the tree never draws it again. */
 const groupIds = computed(() => Object.keys(layout.value.groups));
-/**
- * Where one pane is seen at a time, there is one (0443, changes 0343): another, there when the window narrowed or made
- * while it is narrow, has its tabs joined into the one seen; with room for two again, they are in a pane beside again.
- */
-let joined: L.Joined[] = [];
-watch([oneAtATime, () => L.groupOrder(layout.value).length], ([narrow, panes]) => {
-  if (narrow && panes > 1) {
-    const r = L.join(layout.value);
-    joined = [...joined, r.joined];
-    layout.value = r.layout;
-  } else if (!narrow && joined.length) {
-    const was = joined;
-    joined = [];
-    layout.value = L.unjoin(layout.value, was);
-  }
-}, { immediate: true });
+// Where one pane is seen at a time, there is one (0443, changes 0343): the others' tabs joined into it, beside again with
+// room for two; what was joined the open workspace's (joinedPanes.ts).
+useJoinedPanes(() => oneAtATime.value);
 // What is done to the panes and their tabs: opened, shown, closed, back and forward, the pane beside, a tab's menu,
 // drops, a split resized (paneCommands.ts).
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
 const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
-  tabOf,
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
-  letGoOfCarried: (p) => rooms.letGoOfCarried(p),
   coreMenu,
   narrow: () => oneAtATime.value,
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
@@ -1401,6 +1372,8 @@ useBrowserTrail({
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });
+/** A format's commands as its editor module lists them (1000 M3): none where that module is off where you are. */
+const formatMenu = (typeId: string | undefined) => (typeId ? (editorFor(typeId)?.menu ?? []) : []);
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { coreCommands, commandList } = useAppCommands({
   activeTab: () => tabOf(layout.value.active),
@@ -1441,6 +1414,7 @@ const { coreCommands, commandList } = useAppCommands({
   setFormatBar,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
+  formatMenu: () => formatMenu(type.value?.id),
   openSettings: (section) => openSettings(section),
   // Where this app opens `kuraa:` links (0502): the open document's, by its id where it has one (0182).
   ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
@@ -1473,9 +1447,6 @@ watch([computed(() => commandsSaid(core.value)), computed(() => commandsSaid(fh.
 // Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
 const { shownTabs, treeViews, peekView } = usePaneViews({
   groupIds,
-  tabOf,
-  paneOf,
-  placeKeyOf,
   typeAt,
   mismatchAt,
   shownAt,
@@ -1571,7 +1542,6 @@ function paneStyle(group: string) {
 /** What a pane reads of the app, and does to it (PaneGroup.vue; paneApp.ts). */
 const paneApp = makePaneApp(shellState, {
   shell: () => props.shell,
-  shownDrawn,
   docMenu,
   openSync,
   narrow: oneAtATime,
@@ -1606,6 +1576,11 @@ const paneApp = makePaneApp(shellState, {
   linkAct,
   showPage,
   fileAt,
+  // The bar over a document's conflicts (0192): its format's command for the next, with its keys as they are now (1000 M3).
+  conflictsCommand: (typeId) => {
+    const c = formatMenu(typeId).find((x) => x.when === 'conflicts');
+    return c ? { id: c.id, label: c.label, keys: c.keys ? shortcuts.editorKeys(c.keys) : '' } : null;
+  },
 });
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open

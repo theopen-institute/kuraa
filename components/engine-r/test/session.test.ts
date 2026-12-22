@@ -287,4 +287,22 @@ describe('R packages', () => {
     await rEngine.packages!.recordUsed(ctx, [{ name: 'bad name', version: '1' }]);
     expect(commits).toHaveLength(1);
   });
+  it('has a host that writes the manifest write it, in its turn, and commit it (1000 R3)', async () => {
+    const ws = mkdtempSync(join(tmpdir(), 'kuraa-manifest-'));
+    const writes: { path: string; text: string; message: string }[] = [];
+    const commits: string[] = [];
+    const ctx = {
+      ...context(standIn(() => undefined).environment),
+      workspace: ws,
+      commit: async (_paths: string[], message: string) => void commits.push(message),
+      write: async (path: string, text: string, message: string) => void writes.push({ path, text, message }),
+    } as PackageContext;
+    await rEngine.packages!.recordUsed(ctx, [{ name: 'ggplot2', version: '3.5.1' }]);
+    // Not written beside the host's queue, nor committed apart.
+    expect(existsSync(join(ws, '.kuraa', 'r-packages.json'))).toBe(false);
+    expect(commits).toEqual([]);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ path: '.kuraa/r-packages.json', message: 'R packages: record ggplot2 from the environment' });
+    expect(JSON.parse(writes[0]!.text)).toMatchObject({ environment: { ggplot2: '3.5.1' } });
+  });
 });

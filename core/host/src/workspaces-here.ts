@@ -8,7 +8,6 @@
 // Only a hub that is its person's own makes one (never a server's, whose workspaces are other people's; never a server device's).
 import type { WorkspaceDocument, WorkspaceHere, WorkspacesChange, WorkspacesService } from '@kuraa-writer/host-kit';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { utf8OrNull } from './feature-disk.js';
 import { editablePath, featurePath } from './feature-paths.js';
@@ -113,17 +112,13 @@ export class WorkspacesHere {
 
   /**
    * The `kuraa.workspaces` service as one feature's person part is given it: each member checked against what its
-   * manifest says it may (`may`, which throws), its listeners stopped as the part closes (`stops`).
+   * manifest says it may (`may`, which throws), its listeners stopped as the part closes (`kept`).
    */
-  serviceFor(may: (entry: string, doing: string) => void, stops: (() => void)[]): WorkspacesService {
+  serviceFor(may: (entry: string, doing: string) => void, kept: (stop: () => void) => () => void): WorkspacesService {
     const opened = (id: string) => this.opened(id).host;
     return {
       list: () => this.list(),
-      on: (fn) => {
-        const stop = this.on(fn);
-        stops.push(stop);
-        return stop;
-      },
+      on: (fn) => kept(this.on(fn)),
       documents: async (workspace) => {
         may('workspaces.read', 'reads your workspaces on this device');
         const host = opened(workspace);
@@ -159,7 +154,7 @@ export class WorkspacesHere {
         if (path === null || !type) return null;
         let text = await host.liveTextOf(path).catch(() => undefined);
         if (text === undefined) {
-          const bytes = await readWorkspaceFile(host.dir, path).catch(() => null);
+          const bytes = await host.readPathBytes(path).catch(() => null);
           if (!bytes) return null;
           // One too large to read whole is found by its title alone, as the workspace's index lists it.
           if (bytes.length > MOST_READ) return '';

@@ -31,9 +31,6 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['DELETE', '/hub/api/workspaces/notes?folder=away', ['owner', 'add']],
   ['GET', '/hub/api/people', 'token'],
   ['GET', '/hub/api/people/page', 'owner'],
-  ['POST', '/hub/api/people/new', 'owner'],
-  ['POST', '/hub/api/people/show', 'owner'],
-  ['POST', '/hub/api/people/also', 'owner'],
   ['GET', '/hub/api/people/whose', 'owner'],
   ['GET', '/hub/api/people/keys', 'owner'],
   ['GET', '/hub/api/people/recovery', 'owner'],
@@ -54,8 +51,12 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['GET', '/hub/api/features', 'token'],
   ['GET', '/hub/api/device-features', 'token'],
   ['PUT', '/hub/api/device-features', 'owner'],
+  ['GET', '/hub/api/person-here', 'owner'],
+  ['PUT', '/hub/api/person-here', 'owner'],
   ['GET', '/hub/api/device-slots', 'token'],
   ['PUT', '/hub/api/device-slots', 'owner'],
+  ['GET', '/hub/api/component-options', 'owner'],
+  ['PUT', '/hub/api/component-options', 'owner'],
   ['POST', '/hub/api/report', 'owner'],
   ['POST', '/hub/api/report/file', 'owner'],
   ['GET', '/hub/api/report/places', 'owner'],
@@ -94,7 +95,6 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['DELETE', `/hub/api/servers/${KEY}`, 'owner'],
   ['GET', `/hub/api/servers/${KEY}/people`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/device`, 'owner'],
-  ['POST', `/hub/api/servers/${KEY}/open`, 'owner'],
   ['GET', `/hub/api/servers/${KEY}/status`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/admin-words`, 'owner'],
   ['DELETE', `/hub/api/servers/${KEY}/people/${KEY}`, 'owner'],
@@ -193,6 +193,14 @@ describe('the hub’s routes', () => {
     const one = await started({ folder: { dir } });
     for (const [method, path] of HUB.filter(([, , g]) => has(g, 'add'))) {
       expect(await ask(one, method, path), `${method} ${path}`).toEqual({ status: 403, error: 'This host holds one workspace: others cannot be added to it' });
+    }
+  }, 60_000);
+
+  it('answer a body that is no object with 400, where a route reads one (1000 R2), never a 500', async () => {
+    const h = await started({ root: temp('kuraa-routes-null-') });
+    for (const [method, path] of [['POST', '/hub/api/workspaces/open'], ['PUT', '/hub/api/settings'], ['POST', '/hub/api/invite-about'], ['POST', '/hub/api/components'], ['POST', '/hub/api/components/check']] as const) {
+      const r = await fetch(h.url + path, { method, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: 'null' });
+      expect({ status: r.status, error: ((await r.json()) as { error?: string }).error }, `${method} ${path}`).toEqual({ status: 400, error: 'The request’s body is a JSON object' });
     }
   }, 60_000);
 });

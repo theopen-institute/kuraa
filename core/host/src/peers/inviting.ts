@@ -7,6 +7,7 @@ import { randomBytes } from '../base/crypto.js';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
+import { NotAllowed } from '../base/errors.js';
 import { makeFolderIn } from '../base/files.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
 import { JsonStore } from '../json-store.js';
@@ -49,6 +50,13 @@ export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite peopl
  */
 export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
 
+/**
+ * What a device says to one joining by a link when it could not say in the policy that it let it in (1000 A7: a policy
+ * operation held back, the signer gone, a disk refusing): nothing used up, nobody let in. Not a refusal of the link: the
+ * joining device waits, and is let in as it connects again (join.ts).
+ */
+export const LET_IN_AGAIN = 'it could not be let in just now: it may ask again';
+
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
   readonly git: Repository;
@@ -85,13 +93,11 @@ export class Inviting {
     private: true,
     // Its folder the workspace's own, made only where the workspace is there (makeFolderIn, below).
     makeFolder: false,
+    // What is not a list is set aside before the next link is kept (JsonStore), never written over.
     read: (text) => {
-      try {
-        const v = text ? (JSON.parse(text) as unknown) : [];
-        return Array.isArray(v) ? (v as IssuedLink[]) : [];
-      } catch {
-        return [];
-      }
+      const v = text ? (JSON.parse(text) as unknown) : [];
+      if (!Array.isArray(v)) throw new Error('not a list of links');
+      return v as IssuedLink[];
     },
   });
 
@@ -131,13 +137,13 @@ export class Inviting {
       const role = grant.role ?? 'member';
       if (!isGroupName(group)) throw new Error('Not a group');
       const who = (await this.ctx.who(await this.ctx.records())).personOf.get(grant.key.publicKey.toString('hex'))?.key ?? null;
-      if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
-      if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
+      if (!policy.isAdmin(who, group)) throw new NotAllowed(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
+      if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new NotAllowed('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
       // who has seen a join by it, could make admins with for as long as it lasts.
       if (role === 'admin' && !once) throw new Error('A link that makes admins is for one person. Make one for each.');
       // A server (0099): the owner's to invite, to the workspace, one by each link.
-      if (role === 'server' && (!policy.isOwner(who) || group !== WORKSPACE || !once)) throw new Error('Only the workspace’s owner invites a server, one by each link');
+      if (role === 'server' && (!policy.isOwner(who) || group !== WORKSPACE || !once)) throw new NotAllowed('Only the workspace’s owner invites a server, one by each link');
       const genesis = await this.ctx.pin();
       // Counting only for whom a device in the workspace lets in by it (admit), which checks it has not expired; and
       // (0121) only for its holder: a key of its own, whose public half the grant names and whose secret half the link

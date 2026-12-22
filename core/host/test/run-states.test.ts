@@ -56,7 +56,7 @@ function setup(o: { keeps: boolean }) {
     root, stateDir: join(root, '.state'),
     providers: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), featureOf: new Map() },
     options: { engines: ['fake'] },
-    broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+    broadcast: () => undefined, broadcastAll: () => undefined, commit: async () => undefined, write: async () => undefined, log: () => undefined,
   });
   runners.push(runner);
   const by = { name: 'Ada', email: '', color: '#000' };

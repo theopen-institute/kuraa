@@ -135,7 +135,8 @@ describe('host', () => {
     const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ALICE, schema });
     clients.push(c);
     await c.ready;
-    expect(c.read().textContent).toBe('');
+    // Begun with its id alone (0182, the core's: 1000 M6).
+    expect(c.read().textContent).toMatch(/^kuraa-document-id: [a-z0-9]{8}$/);
     // Opened and left untouched: nothing on disk, nothing in the file list.
     await new Promise((r) => setTimeout(r, 600));
     expect(existsSync(join(dir, 'drafts'))).toBe(false);
@@ -373,8 +374,11 @@ describe('host', () => {
     expect(git(dir, 'rev-parse', 'HEAD^').trim()).toBe(saved);
     expect(git(dir, 'rev-parse', 'HEAD^{tree}').trim()).toBe(git(dir, 'rev-parse', `${saved}^{tree}`).trim());
     // And in the document's history, by its name, above the save it names, though it changed nothing there.
-    const named = ((await (await api('/api/history?path=notes.md')).json()) as { commits: { hash: string; kind: string; subject: string }[] }).commits;
+    const named = ((await (await api('/api/history?path=notes.md')).json()) as { commits: { hash: string; kind: string; subject: string; parts?: string[] }[] }).commits;
     expect(named.slice(0, 2).map((c) => [c.subject, c.kind])).toEqual([['After the save', 'commit'], [expect.stringContaining('Edit'), 'autosave']]);
+    // The parts a save changed, a field the core gives (1000 K10); none for a version named.
+    expect(named[1]!.parts).toEqual(expect.any(Array));
+    expect(named[0]).not.toHaveProperty('parts');
     expect(named[0]!.hash).toBe(again.commit);
     expect(named.filter((c) => c.subject === 'Draft for review')).toHaveLength(1);
   });
@@ -446,9 +450,9 @@ describe('host', () => {
       try {
         await repo.addRemote('site', `${running.url}/git`);
         const spec = ['+refs/heads/*:refs/remotes/site/*'];
-        const refused = await syncGitOf(repo, async () => null).fetch('site', spec);
+        const refused = await syncGitOf(repo, async () => null, false, () => 'Example backup').fetch('site', spec);
         expect(refused.ok).toBe(false);
-        expect(refused.said).toContain('needs a token, and this computer has none. Add one in Settings');
+        expect(refused.said).toContain('needs a token, and this computer has none. Add one in Settings › Components › Example backup.');
         const wrong = await syncGitOf(repo, async () => ({ username: 'kuraa', password: 'nope' })).fetch('site', spec);
         expect(wrong.ok).toBe(false);
         expect(wrong.said).toContain('refused Kuraa’s token');

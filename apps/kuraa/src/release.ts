@@ -26,7 +26,7 @@ import { existsSync } from 'node:fs';
 import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion, startSigner, useSigner } from '@kuraa-writer/host';
 import type { ReleasedHost } from './host-released.js';
 import { releaseTopics, serverTopics } from './help.js';
-import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
+import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, markRunning, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
 import { runServerCli } from './cli.js';
 import { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from '@kuraa-writer/server';
@@ -116,6 +116,19 @@ try {
 
 // Said to other devices, as either role (0099): one on an older release learns a newer is out.
 await setKuraaVersion(build.version);
+// Run from an installed folder, as either role: this version kept there while it runs, though kuraa update is run by
+// hand beside it, twice, as the version put in place each time (selfupdate.ts, prune). Not marked (a folder not
+// written to): said, and it runs.
+{
+  const root = installedRoot(here);
+  if (root) {
+    try {
+      markRunning(root, build.version);
+    } catch (e) {
+      console.error(`[kuraa] could not say in ${root} that ${build.version} runs (${(e as Error).message}): kuraa update by hand twice before it restarts may take it away`);
+    }
+  }
+}
 const role = roleOf(process.argv.slice(2));
 if (role.role === 'server') {
   // A server (0099): the web client it came with is served only behind signing in, where it has a web side (0170).

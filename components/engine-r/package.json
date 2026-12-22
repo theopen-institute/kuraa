@@ -18,10 +18,25 @@
     },
     "requires": {
       "kuraa.host": "6.0",
-      "kuraa.run.engines": "1.1"
+      "kuraa.run.engines": "1.2"
     },
     "uses": {
       "kuraa.run.renderers": "1.2"
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "images": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 300,
+            "pattern": "^[A-Za-z0-9./:@_-]+$"
+          },
+          "title": "Other base images",
+          "description": "Images a workspace may name for running R, besides the default (one per line). An image is code: name only those you trust."
+        }
+      }
     }
   },
   "exports": {

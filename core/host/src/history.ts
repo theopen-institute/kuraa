@@ -52,11 +52,17 @@ function memoOf(git: Repository) {
   return m;
 }
 
-export function gitHistory(git: Repository): FeatureHistory {
+/** The most commits a feature's log is given (1000 K10, `FeatureHistory.log`): the newest, the oldest dropped. */
+export const LOG_MOST = 50_000;
+
+export function gitHistory(git: Repository, most = LOG_MOST): FeatureHistory {
   return {
     async log(o = {}) {
       if (o.since !== undefined && Number.isNaN(Date.parse(o.since))) throw new Error(`since: a moment, as ISO 8601 (not ${o.since})`);
-      const commits = await git.log({ from: ['HEAD'], ...(o.merges === false ? { merges: 'none' as const } : {}), ...(o.since ? { since: new Date(o.since) } : {}) });
+      if (o.max !== undefined && (!Number.isInteger(o.max) || o.max < 0)) throw new Error(`max: a whole number of commits (not ${String(o.max)})`);
+      const max = Math.min(o.max ?? most, most);
+      if (!max) return [];
+      const commits = await git.log({ from: ['HEAD'], max, ...(o.merges === false ? { merges: 'none' as const } : {}), ...(o.since ? { since: new Date(o.since) } : {}) });
       return commits.map((c): HistoryCommit => ({
         id: c.oid,
         date: isoTime(c.author),

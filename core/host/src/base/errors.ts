@@ -2,8 +2,12 @@
 // while answering a request is a 500. The errors the host and the sync core share, in the sync core's leaf (src/base,
 // 0792 R2).
 export class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
+  /**
+   * `cause`: what failed beneath it, where its message is passed on (a git or file system error answered as a 400): the
+   * kind of the answer is that one's (error-kinds.ts, 1000 K7); one of the host's own words has none.
+   */
+  constructor(readonly status: number, message: string, cause?: unknown) {
+    super(message, cause === undefined ? undefined : { cause });
   }
 }
 

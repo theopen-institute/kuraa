@@ -1,10 +1,10 @@
 // This device, as its hub's API asks of it (0332, 0389, 0417, 0742, 0756, 0964): its name, what it saves and takes on
-// the disk, past versions of large files, whether it looks for updates, its features and slots. One area of HubApi (hubApi.ts), as `hub.thisDevice`
+// the disk, past versions of large files, whether it looks for updates, its features and slots, its components' options. One area of HubApi (hubApi.ts), as `hub.thisDevice`
 // (0792 R8). Each route asked as its definition says (core-routes' HUB_DEVICE: 0831 L8).
 import type { FeatureStatus, SaveChoices } from '@kuraa-writer/feature-kit';
-import { HUB_DEVICE, type DiskUse, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
+import { HUB_DEVICE, type ComponentOptionsView, type ComponentOptionValue, type DiskUse, type PastVersions, type ReportAsked, type UpdateLooks } from '@kuraa-writer/core-routes';
 import { ApiError, type HubAsk } from './hostApi.js';
-export type { DiskTaken, DiskUse, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
+export type { ComponentOption, ComponentOptionsView, ComponentOptionValue, DiskTaken, DiskUse, PastVersions, UpdateLooks, WorkspaceDiskUse } from '@kuraa-writer/core-routes';
 
 /** A hub's own device (`hub.thisDevice`). */
 export class HubDevice {
@@ -127,9 +127,45 @@ export class HubDevice {
     }
   }
 
+  /**
+   * The device's components' options (1000 M1: an engine's images), its owner's; null where the hub keeps no settings
+   * or the page is not its owner's.
+   */
+  async componentOptions(): Promise<ComponentOptionsView | null> {
+    try {
+      return await this.hub.call(HUB_DEVICE.componentOptions);
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A device's component's options set (1000 M1), each to a value or (null) unset: kept at once; the options as they are then. */
+  setComponentOptions(id: string, options: Record<string, ComponentOptionValue | null>): Promise<ComponentOptionsView> {
+    return this.hub.call(HUB_DEVICE.setComponentOptions, { body: { id, options } });
+  }
+
   /** Switch one of this device's features on or off (0417 §10): kept at once; the choices as they are then. */
   async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
     return (await this.hub.call(HUB_DEVICE.setDeviceFeature, { body: { id, on } })).features;
+  }
+
+  /**
+   * A person's features set otherwise on this device (0657), as its hub keeps them (1000 R7), by id; null where the hub
+   * keeps no settings or the page is not its owner's.
+   */
+  async personHere(): Promise<Record<string, boolean> | null> {
+    try {
+      return (await this.hub.call(HUB_DEVICE.personHere)).features;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
+      throw e;
+    }
+  }
+
+  /** A person's feature set otherwise on this device, or (null) as elsewhere (0657): kept at once; the choices as they are then. */
+  async setPersonHere(id: string, on: boolean | null): Promise<Record<string, boolean>> {
+    return (await this.hub.call(HUB_DEVICE.setPersonHere, { body: { id, on } })).features;
   }
 
   /** What this device chose for its slots (0417 §7), by slot; null where the hub keeps no settings or the page is not its owner's. */

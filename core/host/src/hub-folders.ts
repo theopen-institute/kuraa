@@ -223,7 +223,7 @@ export class HubFolders {
       if (known) return known.id;
       // Open in another person's hub on this device (0479): refused, saying whose, before it is listed here.
       await this.claimFolder(dir).catch((e: Error) => {
-        throw new HttpError(409, e.message);
+        throw new HttpError(409, e.message, e);
       });
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);

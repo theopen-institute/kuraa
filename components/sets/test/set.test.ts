@@ -120,6 +120,21 @@ describe('a set’s file', () => {
     expect(odd.list.hideFinished).toBe(false);
   });
 
+  it('says a document added is opened at once only where so (1002)', () => {
+    const s: DocumentSet = { ...emptySet('ideas'), list: { ...emptySet('ideas').list, openAdded: true } };
+    const text = writeSet(s);
+    expect(text).toContain('  - type: list\n    openAdded: true\n');
+    expect(readSet('ideas', text)).toEqual(s);
+    // Unsaid, or said as anything but true: not opened, and not written.
+    expect(readSet('x', 'views: [{ type: list, openAdded: "yes" }]').list.openAdded).toBeUndefined();
+    expect(writeSet({ ...s, list: { ...s.list, openAdded: false } })).not.toContain('openAdded');
+    // Changed in a file that says it already: kept beside what Kuraa does not know.
+    const was = 'views:\n  - type: list\n    name: Mine\n    openAdded: true\n';
+    const off = writeSet({ ...s, list: { ...s.list, openAdded: false } }, was);
+    expect(off).toContain('name: Mine');
+    expect(off).not.toContain('openAdded');
+  });
+
   it('says where its documents open only where it is not as a page (0490)', () => {
     const s: DocumentSet = { ...emptySet('reading'), list: { ...emptySet('reading').list, open: 'side-peek' } };
     const text = writeSet(s);

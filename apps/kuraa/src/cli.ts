@@ -27,7 +27,8 @@
 //                                      person's in a process of its own; default a quarter of the computer's, 512 to 2048)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
-//                                      woken by the devices they sync with (/push/)
+//                                      woken by the devices they sync with (/push/); its component's options
+//                                      (server-push, 1001), which `server components` sets too
 //     [--accounts --smtp-file <file> --mail-from <address> [--account-domains example.org,…]]
 //                                      accounts (0611): identities kept here, in the server's control, signed in
 //                                      to by an email address and a password; passcodes mailed by SMTP (KURAA_SMTP
@@ -35,7 +36,9 @@
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
-//                                      in minutes (0: none); [--podman <path>] the Podman to use
+//                                      in minutes (0: none); [--option <component>.<option>=<value>]...
+//                                      what runs code's options (1000 M1: engine-r.images=…,
+//                                      env-podman.podman=<path>; --podman <path> the same, until 0.39)
 //   [--render-for members]             render for the members' devices what needs no code run (0368)
 //   [--auto-update]                    a release, installed, updates itself (0052), to each release as
 //                                      it comes out, whatever protocol it speaks (0284; --auto-update-all
@@ -50,6 +53,8 @@
 // server key [--data <folder>]         its key: what workspaces know it by
 // server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0936), sent by people's
 //                                      devices sealed to it: taken while on, kept 30 days; listed, or one read
+// server components [<id> [on | off | default] [<option>=<value>…]] [--data <folder>]   its own components (1001): on or
+//                                      off as it next starts, and their options (a secret: the path of a file holding it)
 // server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
 //                                      else an admin; they hand it workspaces from any computer of theirs, and the
@@ -66,10 +71,12 @@ import '@kuraa-writer/host/early';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
+import { carryServer, openReport, unpackReport, EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
-import { ACCOUNT_KEYS, Accounts, ReportInbox, REPORTS_KEPT_DAYS, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
+import { componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
+import { ReportInbox, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
+import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
 export interface ServerCliOptions {
   /** How it is called, in what it says: `kuraa-server` (default), or `kuraa server` released. */
@@ -81,6 +88,9 @@ export interface ServerCliOptions {
 }
 
 const say = (m: string) => console.log(`[kuraa-server] ${m}`);
+
+/** The reports inbox, a component of the server's (0936, 1001 §5). */
+const REPORTS = 'server-reports';
 
 /** A report as text to read (0936): what it is, what was said, the page's console, then each log. */
 export function reportText(r: Report): string {
@@ -96,13 +106,28 @@ export function reportText(r: Report): string {
   return `${lines.join('\n')}\n`;
 }
 
+/** A server's own component as `components` says it (1001): its id, whether it is on and why, what it is, its options. */
+function showComponent(c: ServerFeature, kept: ComponentsKept): void {
+  const id = c.feature.id;
+  const on = kept.on[id] ?? c.manifest.onByDefault ?? false;
+  console.log(`${id}  ${on ? 'on' : 'off'}${kept.on[id] === undefined ? ' (as it comes)' : ''}  ${c.manifest.label ?? ''}${c.manifest.description ? `: ${c.manifest.description}` : ''}`);
+  const set = kept.options[id] ?? {};
+  const required = new Set(c.manifest.options?.required ?? []);
+  for (const [name, p] of Object.entries(c.manifest.options?.properties ?? {})) {
+    const v = set[name];
+    const shown = v !== undefined ? JSON.stringify(v) : p.default !== undefined ? `${JSON.stringify(p.default)} (its default)` : required.has(name) ? '(not set: needed)' : '(not set)';
+    console.log(`    ${name}=${shown}${p.secret ? ' (a file holding a secret)' : ''}${p.description ? `  ${p.description}` : ''}`);
+  }
+  for (const name of Object.keys(set).filter((n) => !(n in (c.manifest.options?.properties ?? {})))) console.log(`    ${name}=${JSON.stringify(set[name])} (not one of its options: left out)`);
+}
+
 function fail(m: string, code = 1): never {
   for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`);
   process.exit(code);
 }
 
 /** Its commands, besides running it (each has a topic in help.ts). */
-export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin', 'reports'];
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin', 'reports', 'components'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -195,30 +220,75 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     // Reports of what went wrong (0936): taken while on, kept 30 days, read here.
     if (command === 'reports') {
-      const inbox = new ReportInbox(join(resolve(data), 'reports'));
+      // The inbox is a component of the server's (1001 §5): its store in its folder, whether it takes them its option. Its
+      // folder carried there first, where this server has not started since (0754).
+      const folder = resolve(data);
+      await carryServer({ data: folder, server: true, log: say });
+      const inbox = new ReportInbox(serverPartFolder(folder, REPORTS));
+      const open = async (id: string) => {
+        const [seed, sealed] = await Promise.all([inbox.seed(), inbox.sealed(id)]);
+        const packed = seed && sealed ? openReport(seed, sealed) : null;
+        return packed ? unpackReport(packed) : null;
+      };
       const [what, id] = rest;
       if (what === 'on') {
-        await inbox.on();
+        await keepComponent(folder, REPORTS, { options: { takes: true } });
         say(`reports are taken now, at its web side's /reports (a server running without --web-domain takes none); in the app, Settings › You › Error logging › Send to: this server's address`);
+        if (componentsKept(folder).on[REPORTS] === false) say(`its reports inbox is turned off, though: ${name} components ${REPORTS} on, then start the server again`);
       } else if (what === 'off') {
-        await inbox.off();
+        await keepComponent(folder, REPORTS, { options: { takes: false } });
         say('no reports are taken from now on; those kept are still read here');
       } else if (what === 'remove') {
         if (!id) usage(`${name} reports remove <id>`);
         if (!(await inbox.remove(id!))) fail(`no report ${id}`);
       } else if (what) {
-        const r = await inbox.open(what);
+        const r = await open(what);
         if (!r) fail(`no report ${what} that opens here (${name} reports lists them)`);
         process.stdout.write(reportText(r!));
       } else {
         await inbox.sweep();
         const all = await inbox.list();
-        say(`${(await inbox.key()) ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
+        say(`${componentsKept(folder).options[REPORTS]?.takes === true ? 'reports are taken' : `reports are not taken (${name} reports on)`}; ${all.length} kept (each for ${REPORTS_KEPT_DAYS} days)`);
         for (const k of all) {
-          const r = await inbox.open(k.id);
+          const r = await open(k.id);
           console.log(`${k.id}  ${r ? `${r.device.name}, ${r.device.release ?? 'from the repository'}, ${r.why}${r.what ? `: ${r.what.split('\n')[0]!.slice(0, 60)}` : ''}` : '(does not open)'}`);
         }
       }
+      process.exit(0);
+    }
+    // Its own components (1001): listed with their options; one turned on or off, its options set.
+    if (command === 'components') {
+      const own = serverComponentsOf();
+      const [id, ...said] = rest;
+      if (id) {
+        const c = own.find((x) => x.feature.id === id);
+        if (!c) fail(`no component of the server's is ${id} (${name} components lists them)`, 2);
+        const props = c!.manifest.options?.properties ?? {};
+        const change: Parameters<typeof keepComponent>[2] = {};
+        for (const w of said) {
+          if (w === 'on' || w === 'off' || w === 'default') change.on = w === 'default' ? null : w === 'on';
+          else if (/^[a-z][A-Za-z0-9]*=/.test(w)) {
+            const at = w.indexOf('=');
+            const option = w.slice(0, at);
+            const text = w.slice(at + 1);
+            try {
+              (change.options ??= {})[option] = text === '' ? (props[option] ? null : optionTyped(option, undefined, text)) : optionTyped(option, props[option], text);
+            } catch (e) {
+              fail(`${id}: ${(e as Error).message}`, 2);
+            }
+          } else usage(`${name} components ${id} on | off | default | <option>=<value>: not "${w}"`);
+        }
+        if (change.on === undefined && !change.options) {
+          showComponent(c!, componentsKept(data));
+          process.exit(0);
+        }
+        showComponent(c!, await keepComponent(resolve(data), id!, change));
+        say(`${change.on !== undefined ? 'on or off as the server next starts; ' : ''}its part reads its options as it works: some in effect at once, the rest as the server next starts`);
+        process.exit(0);
+      }
+      const kept = componentsKept(resolve(data));
+      if (!own.length) say('it has no components of its own');
+      for (const c of own) showComponent(c, kept);
       process.exit(0);
     }
     // Your servers (0442, 0456): paired with a person, its owner where it has none, else an admin, who then hands it
@@ -309,7 +379,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   }
 
   // Stopping, from the moment it starts (0099): a signal while it opens its workspaces saves what it can rather than
-  // cutting git off mid-write; and never waiting for ever, under the service's own limit.
+  // cutting git off mid-write; and never waiting for ever: its server devices sealed, then its hub closed, within
+  // SERVER_STOP_MS (stopping.ts), under the service's own limit.
   let server: Awaited<ReturnType<typeof startServer>> | null = null;
   let starting: Promise<unknown> = Promise.resolve();
   let stopping = 0;
@@ -324,9 +395,9 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     stopping = Date.now();
     say(`${why}: stopping, saving everything`);
     setTimeout(() => {
-      say('stopping took more than a minute: exiting without waiting');
+      say(`stopping took more than ${SERVER_STOP_MS / 60_000} minutes: exiting without waiting`);
       process.exit(1);
-    }, 60_000).unref();
+    }, SERVER_STOP_MS).unref();
     void starting.catch(() => undefined).then(() => server?.close()).then(() => process.exit(0), (e: Error) => fail(`stopping failed: ${e.message}`));
   };
   // Restarting (to update, or asked from the app: 0638) waits for a join under way (an hour at most): else it would be
@@ -424,11 +495,13 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(switchedOff.backups || switchedOff.credentials ? { switchedOff } : {}),
         ...(deviceMemory !== undefined ? { deviceMemory } : {}),
         ...(accounts ? { accounts } : {}),
-        ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
+  // The wake relay's flags (0400), read as its component's options (1001 §4: server-push's), which they win over.
+  const push = values['push-key'] ? { keyFile: resolve(values['push-key']), keyId: values['push-key-id']!, team: values['push-team']!, ...(values['push-topic'] ? { topic: values['push-topic'] } : {}) } : null;
   say(`starting: its folder ${resolve(data)}${web ? `, its web side at ${web.domain}` : ''}…`);
   const started = startServer({
+    ...(push ? { componentOptions: { 'server-push': push } } : {}),
     data,
     host: values.host,
     port,
@@ -460,6 +533,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['run-for'] ? { for: values['run-for'] === 'own' ? 'own' as const : values['run-for'] === 'members' ? 'members' as const : fail(`--run-for takes members or own, not "${values['run-for']}"`) } : {}),
         ...(values['max-run'] !== undefined ? { maxRunMinutes: Number(values['max-run']) >= 0 ? Number(values['max-run']) : fail(`--max-run takes a number of minutes, not "${values['max-run']}"`) } : {}),
         ...(values.podman ? { podman: values.podman } : {}),
+        ...(values.option?.length ? { options: values.option } : {}),
       },
     } : {}),
   });
@@ -565,6 +639,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'run-for': { type: 'string' },
       'max-run': { type: 'string' },
       'render-for': { type: 'string' },
+      option: { type: 'string', multiple: true },
       podman: { type: 'string' },
     },
   }, { program: name, command, topics, say: (m) => { for (const line of m.split('\n')) console.error(`[kuraa-server] ${line}`); } });

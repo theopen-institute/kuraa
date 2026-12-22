@@ -48,6 +48,7 @@ describe('a streamed reply, on the page', () => {
   });
 
   it('throws a failure on the way from the loop, as the one class', async () => {
+    // TRANSITION(1000, until 0.39): as hosts before 1000 K7 sent it.
     streaming(['{"chunk":{"text":"a"}}\n{"error":{"code":"unavailable","message":"The model went away."}}\n']);
     const got: unknown[] = [];
     const e = await (async () => {
@@ -57,6 +58,15 @@ describe('a streamed reply, on the page', () => {
     expect(e).toBeInstanceOf(ApiError);
     expect(e).toBeInstanceOf(RouteError);
     expect([(e as ApiError).code, (e as ApiError).status, (e as ApiError).message]).toEqual(['unavailable', 503, 'The model went away.']);
+  });
+
+  it('reads a failure on the way in the core’s shape, its kind kept (1000 K7)', async () => {
+    streaming(['{"chunk":{"text":"a"}}\n{"error":"No space left on device","code":"failed","kind":"disk-full"}\n']);
+    const e = await (async () => {
+      for await (const c of (await api().featureRoute('f', ASK, { body: { q: '' } }, ME)) as AsyncIterable<unknown>) void c;
+    })().then(() => null, (err: unknown) => err);
+    expect([(e as ApiError).code, (e as ApiError).status, (e as ApiError).message]).toEqual(['failed', 500, 'No space left on device']);
+    expect(((e as ApiError).body as { kind?: string }).kind).toBe('disk-full');
   });
 
   it('says a stream stopped before its end', async () => {

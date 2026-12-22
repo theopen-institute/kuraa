@@ -283,7 +283,7 @@ export function pointsUsed(program: ts.Program, files: readonly string[], tables
     }
   };
   /**
-   * A member, and the types its declared type names (`BackupKind.credential?: CredentialDeclaration`): what is written
+   * A member, and the types its declared type names (`GitSite.credential?: CredentialDeclaration`): what is written
    * or read through it is of those types too, so a point a type is tagged with is used where the member is, though its
    * code writes no name of it (sync-git's `credential: { label, check }` is a `CredentialDeclaration`).
    */
@@ -429,11 +429,12 @@ export function versionProblems(m: NamedPoints, used: PointsUsed, tables: PointT
     else problems.push(`its code uses ${u.member} (${u.at}), which needs "${entry}" in its manifest's "may": the host refuses it otherwise`);
   }
   for (const entry of [...may].filter((e) => !(e in used.may)).sort()) problems.push(`its manifest's "may" says "${entry}", but its code never needs it: leave it out`);
-  // A service named that the code never asks for: only where every service it asks for is known by name.
+  // A service named that the code never asks for: only where every service it asks for is known by name. One whose
+  // newer members it uses on what another part handed it (a room the editor opened, 1000 M2) is named for them.
   if (!used.askedUnknown) {
     const services = (p: string) => p.startsWith('platform.') || HOST_SERVICES.has(p) || PAGE_SERVICES.has(p);
     for (const point of [...Object.keys(m.requires ?? {}), ...Object.keys(m.uses ?? {})].filter(services).sort()) {
-      if (!(point in used.asked)) problems.push(`its manifest names the service ${point}, but its code never asks for it: leave it out`);
+      if (!(point in used.asked) && !(point in used.since)) problems.push(`its manifest names the service ${point}, but its code never asks for it: leave it out`);
     }
   }
   return problems;

@@ -29,18 +29,26 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { forServerDevice, forgetHeld, lastResort, lockForProcess, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { forServerDevice, forgetHeld, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
+import { SERVER_DEVICE_STOP_MS } from './stopping.js';
 import type { RunCode } from './index.js';
 
 /** The program's first word that makes it a server device's process (apps/kuraa's release.ts), and what tells one in a list of processes. */
 export const SERVER_DEVICE_COMMAND = 'server-device-process';
 /** The lock a server device's process holds in its folder while it runs: never two on one folder, one left by a crash found. */
 export const PROCESS_LOCK = 'process.lock';
-/** How long a server device's process may take to stop (its copy sealed, which a large one takes a while for) before it is killed. */
-const STOP_MS = 5 * 60_000;
+/** How long a server device's process may take to stop (its copy sealed, which a large one takes a while for) before it is killed: within the server's own stop (stopping.ts). */
+const STOP_MS = SERVER_DEVICE_STOP_MS;
+
+/**
+ * How long each call to a server device's process may go unanswered before it is refused (1000 B5), said in the server's
+ * log and the process taken as unwell: one whose event loop is held (a long synchronous step) holds up no one waiting on
+ * the others. A copy from the server's own, on this computer, may be large; a stop has its own bound (STOP_MS).
+ */
+const CALL_MS: Record<Exclude<Call['op'], 'stop'>, number> = { workUnderWay: 30_000, publishedPage: 60_000, copyFrom: 30 * 60_000 };
 
 /** What a server device's process is given to start with: nothing secret but `vault`, given over its IPC channel alone. */
 export interface ServerDeviceStart {
@@ -124,6 +132,8 @@ export interface ServerDeviceProcessOptions {
   /** Its hub's log, and what the server's own log says of it. */
   log: (m: string) => void;
   said: (m: string) => void;
+  /** Tests: how long every call may go unanswered (CALL_MS). */
+  callMs?: number;
 }
 
 /** A server device's process, as the server reaches it: where its hub listens, and the calls it takes (above). */
@@ -133,6 +143,7 @@ export class ServerDeviceProcess {
   private nextId = 1;
   private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   private exitedWhy: string | null = null;
+  private unwellWhy: string | null = null;
   private readonly onExit: ((why: string) => void)[] = [];
   private stopped: ServerDeviceStopped | null = null;
   private stopping: Promise<ServerDeviceStopped | null> | null = null;
@@ -240,9 +251,32 @@ export class ServerDeviceProcess {
     if (this.exitedWhy) return Promise.reject(new Error(`Its process ${this.exitedWhy}`));
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
-      this.calls.set(id, { resolve: resolve as (v: unknown) => void, reject });
+      // Not answered within its limit: refused, said, and the process taken as unwell (a stop is bounded by STOP_MS).
+      const limit = op === 'stop' ? null : this.o.callMs ?? CALL_MS[op];
+      const timer = limit === null ? null : setTimeout(() => {
+        if (!this.calls.delete(id)) return;
+        const why = `did not answer (${op}) within ${limit / 1000} s`;
+        this.unwellWhy ??= why;
+        this.o.said(`a server device's process ${why}: taken as unwell, stopped and started again at its next request`);
+        reject(new Error(`Its process ${why}`));
+      }, limit);
+      timer?.unref();
+      const settled = () => {
+        if (timer) clearTimeout(timer);
+      };
+      this.calls.set(id, {
+        resolve: (v) => {
+          settled();
+          resolve(v as T);
+        },
+        reject: (e) => {
+          settled();
+          reject(e);
+        },
+      });
       if (!this.send({ t: 'call', id, op, args } as ToDevice)) {
         this.calls.delete(id);
+        settled();
         reject(new Error('Its process is not there'));
       }
     });
@@ -259,6 +293,11 @@ export class ServerDeviceProcess {
   /** Whether it runs still. */
   get running(): boolean {
     return this.exitedWhy === null;
+  }
+
+  /** Why it is taken as unwell (a call it did not answer within its limit), or null: stopped and started again, as one that died is. */
+  get unwell(): string | null {
+    return this.unwellWhy;
   }
 
   /** Call `fn` once it has ended, however it did (at once, where it has). */
@@ -382,6 +421,8 @@ class DeviceSide {
   private vault: Buffer | null = null;
   private hub: RunningHub | null = null;
   private unlock: (() => Promise<void>) | null = null;
+  /** Whether its copy was opened (openCopy, by its vault key, under its lock): sealed again as it stops, though its start failed after. */
+  private copyOpened = false;
   private stopping: Promise<ServerDeviceStopped> | null = null;
   private nextId = 1;
   private readonly asks = new Map<number, (v: unknown) => void>();
@@ -415,7 +456,9 @@ class DeviceSide {
         const { url, token } = await this.start(m.start);
         this.send({ t: 'started', url, token });
       } catch (e) {
-        await this.stop(false).catch(() => undefined);
+        // Its copy sealed again where this start had opened it (a vouch that cannot be read, a hub that does not start):
+        // nothing of its person's left plain on the disk until some later start succeeds and stops (sealedCopy.ts).
+        await this.stop(this.copyOpened).catch(() => undefined);
         this.send({ t: 'failed', error: (e as Error).message }, () => this.done(1));
       }
       return;
@@ -486,6 +529,7 @@ class DeviceSide {
       // Its copy, sealed as it last stopped (0073, step 4b), opened with the same key, before its hub reads it.
       const at = Date.now();
       const opened = await openCopy(dir, s.id, this.vault);
+      this.copyOpened = true;
       if (opened === 'opened') this.log(`${s.name}'s copy on their server device opened, in ${Date.now() - at} ms`, true);
       else if (opened === 'plain') this.log(`${s.name}'s server device found its copy plain, as a stop cut short left it: used, and sealed as it next stops`, true);
     }
@@ -519,6 +563,8 @@ class DeviceSide {
       // only where the server runs code, 0368, for its person alone: 0073, step 4b). The kinds of device where server devices keep their people's
       // credentials (0385: a tablet's pairing, 0427 §4), each on as its person and the server's owner set it (0950). The
       // personal backup (0382) is the core's since 0422, with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
+      // Its code components' options (1000 M1), as the server's.
+      componentOptions: run ? optionFlags({ option: run.options, podman: run.podman }) : [],
       hosts: {
         // Kuraa's formats (0634: the host has none of its own), their services and manifests.
         types: standardTypes,
@@ -534,7 +580,6 @@ class DeviceSide {
           runFor: 'own',
           ...(run.environment ? { environment: run.environment } : {}),
           ...(run.maxRunMinutes !== undefined ? { maxRunMs: run.maxRunMinutes * 60_000 } : {}),
-          ...(run.podman ? { options: { podman: { podman: run.podman } } } : {}),
           ...(run.components ? { components: run.components } : {}),
         } : { engines: [] },
       },

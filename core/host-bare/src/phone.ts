@@ -20,10 +20,10 @@
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { appBegan, startLine, deviceEntry, DevicePeople, FIRST, gitProgramFlag, keepConsole, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, gitProgramFlag, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
@@ -55,13 +55,27 @@ function tell(o: object): void {
   ipc?.write(Buffer.from(`${JSON.stringify(o)}\n`));
 }
 
-// What the host and everything in it say on the console (its own log lines, `say` below, and every library's): in its
-// log in the app's folder (deviceEntry.ts's keepConsole, put aside once large), and to the app, which logs it where
-// Console.app and Xcode see it (an app's worklet has no console anyone sees).
-const logFile = keepConsole({
-  ...(env.KURAA_APP_DIR ? { file: join(env.KURAA_APP_DIR, 'host.log') } : {}),
-  ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
+/**
+ * The device's hubs, with what they share (deviceEntry.ts): what the device saves (0389), its memory (0401), and what
+ * the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM), each call a line to
+ * the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`); none outside an app.
+ * Made in `main`, once the app's folder is known.
+ */
+let entry: DeviceEntry | null = null;
+
+// The start every device's host passes through (deviceStart.ts, 1000 S1). What the host and everything in it say on the
+// console (its own log lines, `say` below, and every library's): in its log in the app's folder (put aside once large),
+// and to the app, which logs it where Console.app and Xcode see it (an app's worklet has no console anyone sees). An
+// error nothing caught, from here, before the start, its longest stretch of work (1000 B6): said, everything saved that
+// can be, and the host goes on, as the desktop app's does (lastresort.ts); Bare would otherwise end the app at the first.
+const begun = deviceStart({
+  log: {
+    ...(env.KURAA_APP_DIR ? { file: join(env.KURAA_APP_DIR, 'host.log') } : {}),
+    ...(ipc ? { also: (log: string, level: string) => tell({ log, level }) } : {}),
+  },
+  errors: { say: (m) => console.log(`[kuraa] ${m}`), stop: () => void entry?.device.stop() },
 });
+const { logFile } = begun;
 
 // How its start went (0981): when the app began, as it says, and how long after the host's code had been read.
 appBegan(env.KURAA_APP_STARTED);
@@ -70,13 +84,6 @@ appBegan(env.KURAA_APP_STARTED);
   if (read) console.log(read);
 }
 
-/**
- * The device's hubs, with what they share (deviceEntry.ts): what the device saves (0389), its memory (0401), and what
- * the app offers its host of the platform (0391), as it said starting the worklet (KURAA_PLATFORM), each call a line to
- * the app (`{ call, service, method, args }`), answered on a line of its own (`{ answer, ok }`); none outside an app.
- * Made in `main`, once the app's folder is known.
- */
-let entry: DeviceEntry | null = null;
 /** What the app says before then: the device's facts, from before the hub starts. */
 const early: unknown[] = [];
 
@@ -86,10 +93,10 @@ const early: unknown[] = [];
  */
 function heard(o: unknown): void {
   if (!entry) return void early.push(o);
+  // Memory short (0401), and the network changed under the phone (0985: Wi-Fi to cellular, one Wi-Fi to another),
+  // online all the while: the start's (deviceStart), told every hub.
+  if (begun.heard(o)) return;
   if (o && typeof o === 'object' && 'device' in o) entry.budget.setFacts((o as { device: unknown }).device);
-  else if (o && typeof o === 'object' && 'memory' in o) entry.memory.short((o as { memory: unknown }).memory);
-  // The network changed under the phone (0985: Wi-Fi to cellular, one Wi-Fi to another), online all the while.
-  else if (o && typeof o === 'object' && 'network' in o) for (const h of entry.device.all()) h.hub.networkChanged();
   else entry.platform.answered(o);
 }
 
@@ -101,11 +108,11 @@ async function main(): Promise<void> {
   mkdirSync(app, { recursive: true });
   // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
   // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
-  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705: moved there
-  // from the app's folder as the app starts), their own data with them. One given (KURAA_PERSON: the tests) is the only
-  // one. What else is in the app's folder is the app's: its log, the workspaces of those signed out, where it measured.
+  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705), their own
+  // data with them. One given (KURAA_PERSON: the tests) is the only one. What else is in the app's folder is the app's:
+  // its log, the workspaces of those signed out, where it measured.
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
-  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'), [], ['folders.json', 'away', 'bench', 'host', ...(dirname(root) === app ? [basename(root)] : [])]);
+  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'));
   env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
   // What it says, to its log in the app's folder too (keepConsole, above): an app's worklet has no console anyone sees.
@@ -204,6 +211,7 @@ async function main(): Promise<void> {
   // The signed-in person's hub (0402), one at a time, each on the port the first took, so the page only loads again;
   // memory short, the hubs of those beside the window's person closed first (0479).
   const made = deviceEntry({
+    begun,
     people,
     data: app,
     tell,
@@ -291,9 +299,6 @@ async function main(): Promise<void> {
     });
   });
   const started = await starting;
-  // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
-  // (lastresort.ts); Bare would otherwise end the app at the first.
-  made.bearErrors({ log: say, stop: () => void device.stop() });
   // The host's thread held a second or more (looked at every 250 ms), said: what keeps the page waiting while it syncs.
   // A gap of half a minute or more is the app suspended, not the thread held.
   let ticked = Date.now();

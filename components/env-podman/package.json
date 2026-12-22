@@ -19,6 +19,23 @@
     "requires": {
       "kuraa.host": "6.0",
       "kuraa.run.environments": "1.0"
+    },
+    "options": {
+      "type": "object",
+      "properties": {
+        "podman": {
+          "type": "string",
+          "program": true,
+          "description": "The Podman program, by its name or its path; else KURAA_PODMAN, else the one installed."
+        },
+        "buildTimeoutMs": {
+          "type": "integer",
+          "minimum": 1000,
+          "default": 3600000,
+          "title": "Longest build of an environment, in ms",
+          "description": "How long building a workspace’s environment may take before it is stopped: a first build that restores many packages from source can take long."
+        }
+      }
     }
   },
   "exports": {

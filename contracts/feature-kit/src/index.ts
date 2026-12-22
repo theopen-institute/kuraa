@@ -5,17 +5,19 @@
 // A feature has two parts (0417), as a format has a core and an editor module, each with a kit of its own (0434):
 //
 //   @kuraa-writer/host-kit     its host part: its data and its parts, for a workspace and for its person
-//                              (defineHost, `kuraa.host` 6.0)
+//                              (defineHost, `kuraa.host` 6.x)
 //   @kuraa-writer/page-kit     its page part: a function of the page's context that contributes to the shell's points,
-//                              the editor's and others' (definePage, `kuraa.page` 5.0)
+//                              the editor's and others' (definePage, `kuraa.page` 6.x)
 //
 // This kit is what both halves share, and every other kit builds on: plain data, no Node, no DOM. It describes no
-// point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit).
+// point of its own; each point's kit does (host-kit, page-kit, theme-kit, language-kit, platform-kit, format-kit,
+// prosemirror-kit, run-kit).
 //
-// A feature is on where three say so: the host loads it and has it on (its
-// operator: Settings › Host, --feature), the workspace has it on (its
-// .kuraa/features.json, committed, the same for everyone in it), and the person
-// has not hidden it (Settings › Components, You column, in their browser). Off never changes a file.
+// A feature is on where its host loads it, and where its manifest's `scope` (0592) says who switches it: a workspace's
+// for everyone in it (its .kuraa/features.json, committed), a person's for each person (their default, set otherwise for
+// one workspace or this device: `onForYou`, the page's and the host's alike, which keeps it off for them wherever a host
+// serves them alone, 1000 R7), a device's for this device, a server's by whoever runs the server. Off never changes a
+// file.
 //
 // Two rules hold whatever a feature does: it never writes a document (only its
 // own companions and the files it declares), and it cannot refuse or hold up
@@ -32,6 +34,8 @@ export * from './budget.js';
 export * from './notices.js';
 export * from './routes.js';
 export * from './slots.js';
+/** Whether a person's feature is on for you (1000 R7): the page's and the host's one reading of your choices. */
+export * from './onForYou.js';
 /** How a point's version is read and served (0403): each kit's own table of its points says their versions (0434). */
 export { serves, versionParts, type PointVersion } from './points.js';
 /** A point's majors side by side, and older majors served through translations (0434 §2, §4). */
@@ -85,9 +89,10 @@ export const COMPANIONS_FILE = '.kuraa/companions.json';
 /**
  * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
  * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
- * components nobody coordinated do not take each other's ids.
+ * components nobody coordinated do not take each other's ids. `FEATURE_ID_PATTERN` is it to put inside another pattern
+ * (a route's path). The kernel's, the one way it is written (1000 K10).
  */
-export const FEATURE_ID = /^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?$/;
+export { FEATURE_ID, FEATURE_ID_PATTERN } from '@kuraa-writer/kernel/points';
 
 /** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
 export const publisherOf = (id: string): string | null => (id.includes('.') ? id.slice(0, id.indexOf('.')) : null);
@@ -107,9 +112,10 @@ export type FeatureSettings = { [key: string]: Json };
  * workspace's changes how it is organised or what its documents hold for everyone, switched for everyone in it (in its
  * .kuraa/features.json); a person's is a way of seeing or working that nobody else notices, switched by each person in
  * every workspace and with none open (kept with their settings), the reading of a manifest that says none; a device's
- * works with the device's hardware or system, switched for this device (kept on it).
+ * works with the device's hardware or system, switched for this device (kept on it); a server's (1001) runs in a
+ * server's own process, beside its hub, switched by whoever runs the server (kept with its settings), nowhere else.
  */
-export type FeatureScope = 'workspace' | 'person' | 'device';
+export type FeatureScope = 'workspace' | 'person' | 'device' | 'server';
 
 /**
  * What a feature does for the writer, its manifest's `category` (0585, step 4): the group Settings › Components lists
@@ -139,8 +145,11 @@ export interface FeatureStatus {
    * it: an entry for it in the workspace's file is not read.
    */
   workspace: boolean;
-  /** Where it is switched on (0417 §10): absent, for a workspace. */
-  scope?: FeatureScope;
+  /**
+   * Where it is switched on (0417 §10): absent, for a workspace. Never a server's (1001): a server's feature runs in the
+   * server's own process, and no host lists one to a page.
+   */
+  scope?: Exclude<FeatureScope, 'server'>;
   /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
   category?: FeatureCategory;
   /**

@@ -30,6 +30,11 @@
 //   fakeFormats           what a document's format does in an editor (`kuraa.formats`): its editor modules as given
 //   fakeBlocks            the blocks drawn by renderers (`kuraa.blocks`): what was drawn and kept recorded
 //   fakeCode              code chunks' runners and drawers (`kuraa.code` 1.1): a runner for each room, runs recorded
+//   fakeRunning           what the host runs and its run routes (`kuraa.running`, 1000 M2): nothing runs, what is
+//                         asked recorded, what the host runs changed when the test says
+//   fakeServer            a server's part (1001): its context (its folder the test's, its options as the test sets
+//                         them, the network as the test answers it, clocks on the test's time), its routes and requests
+//                         asked as a server asks them, checked by their schemas, who may ask a request checked first
 export { EVERY_MAY, FAKE_ME, FAKE_PERSON } from './base.js';
 export { fakeHostContext, fakePersonContext, fakeRendered, YOURS_KEY, type FakeBase, type FakeBaseOptions, type FakeCommit, type FakeHostContext, type FakeHostOptions, type FakePersonContext, type FakePersonOptions, type FakeRendered, type FakeRenderedOptions } from './host.js';
 export { contributionsOf, fakePageContext, fakeSyncState, type FakePageContext, type FakePageOptions, type FakeTransient } from './page.js';
@@ -38,4 +43,5 @@ export { fakeDocumentTabFrame, fakeEditorDocument, fakeFooterDocument, fakeHeade
 export { fakePlatform, type FakePlatform } from './platform.js';
 export { fakeWorkspaces, type FakeWorkspace, type FakeWorkspaceDocument, type FakeWorkspaces, type FakeWorkspacesOptions } from './workspaces.js';
 export { FAKE_REMOTE, fakeRooms, type FakeRoom, type FakeRooms, type FakeRoomsOptions } from './rooms.js';
-export { fakeBlocks, fakeCode, fakeFormats, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner } from './services.js';
+export { fakeBlocks, fakeCode, fakeFormats, fakeRunning, type FakeBlocks, type FakeBlocksOptions, type FakeCode, type FakeCodeOptions, type FakeFormats, type FakeFormatsOptions, type FakeRunner, type FakeRunning, type FakeRunningOptions } from './services.js';
+export { fakeServer, type FakeServer, type FakeServerOptions } from './server.js';

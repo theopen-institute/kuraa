@@ -42,6 +42,9 @@ await build({ ...common, entryPoints: { cli: 'src/cli.ts' }, outdir: 'dist', ext
 // @kuraa-writer/component-fakes built in, every package it imports the author's own (the kits, ProseMirror: peers).
 await build({ absWorkingDir: HERE, bundle: true, platform: 'neutral', target: 'es2023', format: 'esm', logLevel: 'warning', entryPoints: { fakes: 'src/fakes.ts' }, outdir: 'dist', external: ['@kuraa-writer/feature-kit', '@kuraa-writer/feature-kit/*', ...['host', 'page', 'platform', 'theme', 'language', 'format', 'prosemirror'].map((k) => `@kuraa-writer/${k}-kit`), 'prosemirror-*'] });
 cpSync(join(ROOT, 'core/host/src/shared-hook.mjs'), join(HERE, 'dist/shared-hook.mjs'));
+// What pnpm compat knows of Kuraa's packages with points, as this release has it: the check holds a component's own points
+// to the version published (1000).
+cpSync(join(ROOT, 'contracts/compat/declarations/kits.json'), join(HERE, 'dist/compat-kits.json'));
 // libgit2: for a release, every platform's, pinned (carryGitNative refuses where none is: 0408); else this computer's,
 // as the host finds it in the checkout (core/git-native/src/index.ts, libgitPath).
 const platformArch = `${platform}-${arch}`;

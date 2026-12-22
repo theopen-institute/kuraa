@@ -178,6 +178,7 @@ export class HubPerson {
     personChanged: () => this.personChanged(),
     knownKeys: (id) => this.knownKeys(id),
     keysSeen: (id) => this.keysSeen(id),
+    removedHere: () => this.removedHere(),
     keptRelays: () => this.keptRelays(),
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
@@ -379,7 +380,17 @@ export class HubPerson {
 
   /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
   private async keysSeen(id: string): Promise<KeysKnown> {
-    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
+    // A workspace that cannot say is said in the log, not taken for one that knows nothing of your keys (the iPhone of
+    // 21 December: removed, and Settings › You never said so).
+    const unread = (e: Error) => (this.p.log(`your keys, as a workspace knows them, not read: ${e.message}`), null);
+    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(unread)) ?? { keys: [], cut: [] })));
+  }
+
+  /** Whether a workspace here says this device was removed by its own person and may come back (PersonScope.removedHere). */
+  private async removedHere(): Promise<boolean> {
+    const unread = (e: Error) => (this.p.log(`whether this device was removed, as a workspace says, not read: ${e.message}`), false);
+    const said = await Promise.all(this.allHosts().map(async (h) => (await h.peers?.mayComeBack().catch(unread)) ?? false));
+    return said.some(Boolean);
   }
 
   /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
@@ -464,7 +475,7 @@ export class HubPerson {
     try {
       who = recoveryKeyOf(line);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     const here = await this.p.keys.readPerson();
     if (here && here.id !== who.id) throw new HttpError(400, `This device keeps ${here.name}’s identity: recover ${who.name || 'another'}’s on a device of theirs, or sign out first`);
@@ -478,7 +489,7 @@ export class HubPerson {
         try {
           link = decodeLink(given);
         } catch (e) {
-          throw new HttpError(400, (e as Error).message);
+          throw new HttpError(400, (e as Error).message, e);
         }
         const [there, yours] = await Promise.all([askMeetingPoint(who.id, who.key, { ...o, workspace: link.workspace.id }), askMeetingPoint(who.id, who.key, o)]);
         met.push(...there, ...yours);
@@ -502,7 +513,7 @@ export class HubPerson {
     try {
       choice = await recoveryChoice({ scope: heardWith(this.personScope, all.events), readRecoveryLine, recoveryJudged: this.p.keys.recoveryJudged, readPerson: this.p.keys.readPerson }, line);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     const { heard: _heard, ...shown } = choice;
     return {
@@ -527,7 +538,7 @@ export class HubPerson {
     try {
       who = readRecoveryLine(line);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     const found = this.found && this.found.id === who.id && Date.now() - this.found.at < FOUND_MS ? together(this.found.met) : null;
     if (!found) throw new HttpError(409, 'Find your servers with this recovery key first');
@@ -540,7 +551,7 @@ export class HubPerson {
       });
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     this.found = null;
     // Your workspaces offered to copy from your servers; your settings' store taken where it was found.
@@ -618,7 +629,7 @@ export class HubPerson {
       const gone = new Set(away.revoked.map((r) => r.key));
       return { ...choice, keys: choice.keys.filter((k) => !gone.has(k)), suggested: choice.suggested.filter((k) => !gone.has(k)) };
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
   }
 
@@ -649,7 +660,7 @@ export class HubPerson {
       }, { line, ...(o.keep ? { keep: o.keep } : {}), undo: o.undo ?? [], as: { id: away.id, name: away.name }, besides: away.revoked.map((r) => r.key) });
     } catch (e) {
       if (e instanceof HttpError) throw e;
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     const p = await this.p.keys.readPerson();
     this.p.log(`${p?.name ?? away.name} signed in again on this device`);

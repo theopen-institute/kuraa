@@ -215,7 +215,16 @@ type WireOf<S> = S extends Bytes ? never : S extends StandardSchemaV1 ? Standard
  * A schema of the host's, for what a route is sent: it takes what the definition says is sent, or says what it does not.
  * Each field as its type; whether one may be left out is the schema's to say (one it catches may be: input.ts).
  */
-type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [Partial<z.input<S>>] ? unknown : { 'the route says it is sent what this does not take': T; 'it takes': z.input<S> };
+type Taking<S extends z.ZodType, T> = [T] extends [never] ? { 'the route says it is sent none': never } : [T] extends [Partial<z.input<S>>] ? [Exclude<Needed<S>, Sent<T>>] extends [never] ? unknown : { 'it refuses what the route lets be left out': Exclude<Needed<S>, Sent<T>> } : { 'the route says it is sent what this does not take': T; 'it takes': z.input<S> };
+/**
+ * The fields a schema refuses to go without (1000 R2): those it takes that may not be undefined, unless it catches them
+ * (input.ts: one it catches may be left out); through a transform, its object's. Of any other schema, none said.
+ */
+type Needed<S> = S extends z.ZodPipe<infer A, z.ZodType> ? Needed<A> : S extends z.ZodObject<infer Shape> ? { [K in keyof Shape]-?: Caught<Shape[K]> extends true ? never : undefined extends z.input<Shape[K]> ? never : K }[keyof Shape] : never;
+/** Whether a field's schema catches what does not fit (`.catch`), itself or before a transform (passOver). */
+type Caught<F> = F extends z.core.$ZodCatch ? true : F extends z.ZodPipe<infer A, z.ZodType> ? Caught<A> : false;
+/** The fields a definition says are always sent: in every one of its shapes, never left out. */
+type Sent<T> = [T] extends [object] ? { [K in keyof T]-?: object extends Pick<T, K> ? never : K }[keyof T] : never;
 
 /** What a core route's handler gives back: its reply, sent (200), or with a status (withStatus); or SENT. */
 export type CoreAnswer<D> = WireOf<ShapeOf<D, 'reply'>> | WithStatus<WireOf<ShapeOf<D, 'reply'>>> | typeof SENT;
@@ -247,13 +256,25 @@ export function serve<C extends Asked, G, D extends CoreRoute>(def: D, o: { gate
     path: matcherOf(def),
     ...o,
     async handle(c) {
-      const params = Object.fromEntries(names.map((n, i) => [n, c.params[i]!])) as ParamsOf<D['path']>;
+      const params = Object.fromEntries(names.map((n, i) => [n, decodedParam(n, c.params[i]!)])) as ParamsOf<D['path']>;
       const answer = await handle({ ...c, params, query: (schema) => query(schema, c.q), body: (schema) => readChecked(c.req, schema) } as ServedIn<C, D>);
       if (answer === SENT) return;
       if (answer instanceof WithStatus) send(c.res, answer.status, answer.value);
       else send(c.res, 200, answer);
     },
   };
+}
+
+/**
+ * A path's param as the page gave it (pathWith encodes each), decoded here once (1000 R2), as a component's route's is
+ * (matchPath): an escape that is no UTF-8 is the asker's mistake (400), not the host's.
+ */
+function decodedParam(name: string, raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    throw new HttpError(400, `Not a ${name} that can be read: ${raw}`);
+  }
 }
 
 /** `serve`, for a table whose routes answer through H, behind gates G: `const served = servedBy<H, G>()`. */
@@ -289,7 +310,7 @@ export function findRoute<R extends Pick<RouteIn<never, unknown>, 'method' | 'pa
 export function sendError(res: ServerResponse, err: unknown, log: (m: string) => void): void {
   const status = errorStatus(err);
   if (status === 500) log(`error: ${(err as Error).stack ?? err}`);
-  if (!res.headersSent) send(res, status, errorBody(err));
+  if (!res.headersSent) send(res, status, errorBody(err, status));
   else res.end();
 }
 

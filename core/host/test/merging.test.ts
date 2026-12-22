@@ -506,6 +506,21 @@ describe('merges that keep what was not theirs to change (0066)', () => {
     expect((await mergeCommits(g, base, theirs, opts(dir, new Map([['notes.md', before]])))).commit).toBe(out.commit);
   });
 
+  it('keep the kept side’s mode with its version, whichever device merges: a refused change making a file executable leaves none (1000 A16)', async () => {
+    const dir = repo();
+    const g = repositoryAt(dir);
+    const base = make(dir, ['main'], 'Base', { 'run.sh': 'echo one\n' });
+    const ada = make(dir, [base], 'Ada', { 'extra.md': 'Ada’s.\n' });
+    const kept = git(dir, 'rev-parse', `${ada}:run.sh`);
+    // Bo, who may not change it, changes it and makes it executable; then, again, makes it executable alone.
+    for (const bo of [make(dir, [base], 'Bo', { 'run.sh': 'echo two\n' }, ['run.sh']), make(dir, [base], 'Bo', {}, ['run.sh'])]) {
+      const keeps = new Map([['run.sh', kept]]);
+      const out = await mergeCommits(g, bo, ada, opts(dir, keeps));
+      expect(git(dir, 'ls-tree', out.commit, '--', 'run.sh')).toBe(`100644 blob ${kept}\trun.sh`);
+      expect((await mergeCommits(g, ada, bo, opts(dir, keeps))).commit).toBe(out.commit);
+    }
+  });
+
   it('keep a file away that this side does not have', async () => {
     const dir = repo();
     const g = repositoryAt(dir);

@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DeviceHub, DevicePeople, FIRST, startHub } from '../../../core/host/test/kuraa-host.js';
+import { DeviceHub, DevicePeople, startHub } from '../../../core/host/test/kuraa-host.js';
 import { createPerson, readPerson, severalPeople } from '../../../core/host/src/peers/person.js';
 import { standardFeatures } from '../../../core/own-components/src/node.js';
 
@@ -19,7 +19,7 @@ test('someone new is asked who they are, never taking a name their window’s br
   const was = process.env.KURAA_PERSON;
   const data = join(base, 'data');
   const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
-  await createPerson('Ada', people.personFileOf(FIRST));
+  await createPerson('Ada', people.personFileOf((await people.settle())!));
   let port = 0;
   const device = new DeviceHub({
     people,
@@ -33,7 +33,7 @@ test('someone new is asked who they are, never taking a name their window’s br
   });
   try {
     await device.ensure();
-    // Ada given a folder of her own as the device started (0705).
+    // Ada in a folder of her own, given as the device first started (0705).
     const adaF = people.signedIn();
     // Accounts › New Window As › Someone New: a folder of their own, their hub started for its welcome.
     const { folder, hub } = await device.signInNew();

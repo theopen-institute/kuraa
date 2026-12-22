@@ -5,16 +5,18 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./stopping": "./src/stopping.ts"
   },
   "dependencies": {
     "@kuraa-writer/core-routes": "workspace:*",
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
+    "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/own-components": "workspace:*",
     "@simplewebauthn/server": "^14.1.0",
     "acme-client": "^5.4.0",
-    "apns2": "^14.0.0",
     "http-proxy-3": "^2.0.2",
     "hypercore-crypto": "^3.7.0",
     "ipaddr.js": "^2.5.0",
@@ -26,6 +28,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@kuraa-writer/server-push": "workspace:*",
+    "@kuraa-writer/server-reports": "workspace:*",
     "@types/nodemailer": "^8.0.2",
     "@types/proxy-addr": "^2.0.3",
     "@types/tar-fs": "^2.0.4",

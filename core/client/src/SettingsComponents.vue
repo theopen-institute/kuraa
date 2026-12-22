@@ -32,7 +32,8 @@ const RUN_FEATURE = 'code';
 //
 // A component's name opens its page (0585, step 2, ComponentPage), in place of the list: the level it is switched
 // at, its settings for the workspace and for you, your keys for it, what it gives to running code, its downloads; and
-// for Running code, the host owner's switches for whether code runs and where (step 3). Which components the host has
+// for Running code, the host owner's switches for whether code runs and where (step 3); a device's component's options,
+// its owner's (1000 M1: an engine's images, under This computer). Which components the host has
 // is decided as it starts (--component); what may not be changed here is shown, not offered. How many are on for
 // this person, and how many need attention, is said to the window and at the head of the list (`available`).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -41,6 +42,7 @@ import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus, type SettingsPanel } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
+import ComponentOptions from './ComponentOptions.vue';
 import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel, type PagePlace } from './ComponentPage.vue';
 import { chosenOn, defaultOn, fixedOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
@@ -106,7 +108,9 @@ const props = defineProps<{
   youPlaces?: YouPlacesView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; host: [] }>();
-const { view, f, editable, flagged } = props.form;
+const { view, f, editable, flagged, options, setOption } = props.form;
+/** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
+const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 const L = S.components.levels;
 const P = S.components.page;
@@ -271,7 +275,9 @@ function toggleEditor(id: string, on: boolean) {
 
 // ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
-type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope; category: FeatureCategory | null; listedWith: string | null };
+// A server's (1001) runs in its server's own process alone, switched by whoever runs it: never one of these tabs' (no
+// host lists one: FeatureStatus's scope is never a server's).
+type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: Exclude<FeatureScope, 'server'>; category: FeatureCategory | null; listedWith: string | null };
 const featureRows = computed<FeatureRow[]>(() => {
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
   const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
@@ -350,7 +356,7 @@ const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
  */
 function needsAttention(x: FeatureRow): boolean {
   const rel = props.featureRelations.get(x.id);
-  return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
+  return (!!props.workspaceName && wanted(x) && !!rel?.waitingFor.length) || (wanted(x) && !!rel?.unprovided.length) || (rel?.otherVersion ?? null) !== null || !!rel?.refused.length || unavailableOf(x).length > 0;
 }
 /** What a feature waits for (0146), said only with a workspace open (0874): with none, its row and page say what it needs. */
 const waitingFor = (x: FeatureRow): string[] => (props.workspaceName ? props.featureRelations.get(x.id)?.waitingFor ?? [] : []);
@@ -398,7 +404,7 @@ function groupsOf(entries: Entries): { id: Group; entries: Entries; n: number }[
 // besides (Document formats, yours; the downloads no component gives, the host's).
 type Tab = 'you' | 'workspace' | 'device';
 const TABS: Tab[] = ['you', 'workspace', 'device'];
-const SCOPE_OF: Record<Tab, FeatureScope> = { you: 'person', workspace: 'workspace', device: 'device' };
+const SCOPE_OF: Record<Tab, FeatureRow['scope']> = { you: 'person', workspace: 'workspace', device: 'device' };
 const tabOf = (x: FeatureRow): Tab => (x.scope === 'person' ? 'you' : x.scope);
 const tab = ref<Tab>('you');
 const rowsOf = (t: Tab) => featureRows.value.filter((x) => x.scope === SCOPE_OF[t]);
@@ -663,6 +669,7 @@ const featurePage = computed(() => {
   if (builtOnBy.length) relations.push({ text: S.components.builtOnBy(builtOnBy), testid: `feature-built-on-${x.id}` });
   const problems: PageLine[] = [];
   if (waits.length) problems.push({ text: S.components.waitsFor(waits), testid: `feature-needs-${x.id}` });
+  if (rel?.unprovided.length) problems.push({ text: S.components.unprovided(rel.unprovided), testid: `feature-unprovided-${x.id}` });
   if (rel && rel.otherVersion !== null) problems.push({ text: S.components.otherVersion(rel.otherVersion, POINTS['kuraa.page']), testid: `feature-other-version-${x.id}` });
   for (const q of rel?.passedOver ?? []) problems.push({ text: S.components.passedOver(q.point, q.version, q.owner, q.offered), testid: `feature-passed-over-${x.id}` });
   if (rel?.lacks.length && x.scope !== 'device') problems.push({ text: S.components.lacks(rel.lacks), testid: `feature-lacks-${x.id}` });
@@ -730,8 +737,11 @@ watch(shownPage, (p) => {
       @host="emit('host')"
       @tool="(t, a) => toolAction(t, a)"
     >
-      <!-- Whether documents' code runs at all, and where (its owner's, 0427 §6), on Running code's page (0585, step 3). -->
-      <template v-if="shownPage.id === RUN_FEATURE && runsCode && editable" #computer>
+      <!-- Whether documents' code runs at all, and where (its owner's, 0427 §6), on Running code's page (0585, step 3); a
+           device's component's options (1000 M1: an engine's images), its owner's too, on its own. -->
+      <template v-if="editable && ((shownPage.id === RUN_FEATURE && runsCode) || optionsOf(shownPage.id))" #computer>
+        <ComponentOptions v-if="optionsOf(shownPage.id)" v-bind="optionsOf(shownPage.id)!" :set-option="(name, value) => setOption(shownPage!.id, name, value)" />
+        <template v-if="shownPage.id === RUN_FEATURE && runsCode">
         <div class="component-switches" data-testid="components-run">
           <label class="pref-check"><input v-model="f.runCode" type="checkbox" :disabled="flagged('runCode')" data-testid="pref-run"> {{ S.preferences.run }}
             <span :class="['pref-status', shownEnvironment ? (shownEnvironment.available ? 'ok' : 'no') : '']" data-testid="pref-environments">
@@ -749,6 +759,7 @@ watch(shownPage, (p) => {
           </label>
         </div>
         <p v-if="tools && tools.tools.some((t) => !t.always) && !tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
+        </template>
       </template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
@@ -809,6 +820,7 @@ watch(shownPage, (p) => {
                           <!-- What keeps it from working, in its row (0146). -->
                           <template v-if="featureRelations.get(x.id)">
                             <span v-if="waitingFor(x).length" class="component-about component-unavailable" :data-testid="`feature-needs-${x.id}`">{{ S.components.waitsFor(waitingFor(x)) }}</span>
+                            <span v-if="featureRelations.get(x.id)!.unprovided.length" class="component-about component-unavailable" :data-testid="`feature-unprovided-${x.id}`">{{ S.components.unprovided(featureRelations.get(x.id)!.unprovided) }}</span>
                             <span v-if="featureRelations.get(x.id)!.otherVersion !== null" class="component-about component-unavailable" :data-testid="`feature-other-version-${x.id}`">{{ S.components.otherVersion(featureRelations.get(x.id)!.otherVersion!, POINTS['kuraa.page']) }}</span>
                             <span v-for="p in featureRelations.get(x.id)!.passedOver" :key="`${p.point}@${p.version}`" class="component-about component-unavailable" :data-testid="`feature-passed-over-${x.id}`">{{ S.components.passedOver(p.point, p.version, p.owner, p.offered) }}</span>
                           </template>

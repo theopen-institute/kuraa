@@ -112,6 +112,18 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     expect(reloads).toBe(0);
     // Looking for updates (0964) is not offered where nothing looks: a browser's page, on a hub with no Components folder.
     await expect(prefs.getByTestId('pref-update-looks')).toHaveCount(0);
+    // A device's component's options (1000 M1): R's images on its own page, under This computer, where it is on still
+    // last; its owner's, kept at once.
+    await page.getByTestId('settings-tab-components').click();
+    await componentsTab(page, 'device');
+    await page.getByTestId('open-component-engine-r').click();
+    const rPage = page.getByTestId('component-page:engine-r');
+    const parts = await rPage.locator('section.settings-part').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(parts.slice(-2)).toEqual(['component-tools', 'component-levels']);
+    const images = rPage.getByTestId('component-option-engine-r.images').locator('textarea');
+    await images.fill('docker.io/rocker/r-ver:4.4.2');
+    await images.blur();
+    await expect.poll(() => (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>).componentOptions).toEqual({ 'engine-r': { images: ['docker.io/rocker/r-ver:4.4.2'] } });
     await page.keyboard.press('Escape');
     await expect(prefs).toHaveCount(0);
   } finally {

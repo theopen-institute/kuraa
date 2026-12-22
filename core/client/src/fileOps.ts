@@ -59,6 +59,8 @@ export interface FileOpsOptions {
   youOwn: () => boolean | undefined;
   /** Sealed (0073, step 5): a private file is yours alone, unless the owner reads everything by the workspace's rule. */
   sealed: () => { ownerReads: boolean } | null | undefined;
+  /** Not sealed, but its private files are (0938): New private file says the servers can't read it. */
+  privateSealed: () => boolean | undefined;
   /** What features add to a file's menu (0082), after its own items. */
   featureItems?: (path: string) => ContextItem[];
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
@@ -582,7 +584,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
   /**
    * New private file (0687): a document of the default kind, in `folder`, made at once into a space its maker alone
    * reads (the host's `private`), so nothing of it, not even its name, reaches the others. Anyone but the owner is told
-   * first, until they ask not to be, that the owner can still open it; who reads it is said beside it after, as always.
+   * first, until they ask not to be, that the owner can still open it, and whether the servers can (0938); who reads it is said beside it after, as always.
    * Sealed (0073, step 5), nothing is said where it is theirs alone: only where the owner reads everything by its rule.
    */
   async function newPrivate(folder: string) {
@@ -591,7 +593,7 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     const store = browserStorage().local;
     const sealed = o.sealed();
     if (!o.youOwn() && (!sealed || sealed.ownerReads) && store.get(PRIVATE_NOTICE_SEEN) !== '1') {
-      const said = await askConfirmChecked(sealed ? S.readers.privateNoticeOwnerReads : S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
+      const said = await askConfirmChecked(sealed ? S.readers.privateNoticeOwnerReads : o.privateSealed() ? S.readers.privateNoticeEncrypted : S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
       if (!said.yes) return;
       if (said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
     }

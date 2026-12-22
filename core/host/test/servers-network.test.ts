@@ -381,7 +381,15 @@ describe('a server in a workspace (0099)', () => {
     const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirS))![1]!;
 
     // The owner seals private files: the server lets go of the space, its refs and its file, and keeps the rest plain.
-    await a.host.peers!.privateSealed(true);
+    // Hers alone to say (step 4); said of the file and counted once it is.
+    const seal = (h: RunningHost) => api(h, '/api/workspace/private-sealed', { method: 'POST', body: JSON.stringify({ on: true }) });
+    expect((await seal(b)).status).toBe(403);
+    expect((await a.host.peers!.people()).privateSealed).toBeUndefined();
+    expect((await a.host.peers!.permissions('plan.md')).sealed).toBeUndefined();
+    expect((await seal(a)).status).toBe(200);
+    expect((await a.host.peers!.people()).privateSealed).toEqual({ on: true, files: 1 });
+    expect((await a.host.peers!.permissions('plan.md')).sealed).toBe(true);
+    expect((await a.host.peers!.permissions('notes.md')).sealed).toBeUndefined();
     await until(async () => (await s.host.peers!.node.identity.policy()).spaceSealed(space), 20_000, 'the space sealed, as the server has the policy');
     expect((await s.host.peers!.node.identity.policy()).sealed).toBe(false);
     await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null && git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/') === '', 45_000, 'the space let go of on the server');

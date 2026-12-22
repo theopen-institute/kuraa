@@ -64,6 +64,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
 | Sealing the workspace, the owner's alone (from the start since [0778](../decisions/0778-every-workspace-sealed-without-asking.md); one made before, by its owner's device as it opens), and a reader agreeing to whom someone who does not read a file added to its readers (`POST /api/audience/agree`) ([0073](../decisions/0073-encrypted-spaces.md)) | `sealed`, once; the agreement a `space` saying its audience again |
+| Encrypt private files end to end, under Privacy, the owner's alone (`POST /api/workspace/private-sealed`) ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)) | `private-sealed`, on or off |
 
 Who may make which is the table in [Policy in full](Policy-in-full.md#operations).
 

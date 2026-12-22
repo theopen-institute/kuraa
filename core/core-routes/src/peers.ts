@@ -88,6 +88,11 @@ export interface PeopleInfo {
   /** Unsealed (0914): its owner and its servers read everything; it stays so until the owner seals it. */
   unsealed?: true;
   /**
+   * Not sealed, but its private files are (0938), kept from its servers: `on`, each one made from now on; `files`, how
+   * many sealed ones this device holds (still some after the setting is off). Absent: none is, and the setting is off.
+   */
+  privateSealed?: { on: boolean; files: number };
+  /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,
    * whose place an admin gave this one; `invitedBack` (0740): when a link of this device's, not used yet, was made to invite

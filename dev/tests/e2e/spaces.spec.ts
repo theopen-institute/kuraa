@@ -205,7 +205,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     };
     await newPrivate();
     const ask = bo.getByTestId('ask');
-    await expect(ask).toContainText('The owner can still open it');
+    await expect(ask).toContainText('The owner and the servers can still read it.');
     await ask.getByTestId('ask-check').check();
     await ask.getByRole('button', { name: 'Create' }).click();
     await expect(bo.getByTestId('readers-line')).toContainText('Only you and the owner can read this document.', { timeout: 15_000 });
@@ -229,6 +229,35 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     await expect(ada.getByTestId('file:only-mine.md')).toHaveCount(0);
     await openSettings(ada);
     await expect(ada.getByTestId('not-listed:only-mine.md')).toContainText('Bo');
+
+    // Private files end-to-end encrypted (0938): her box in Privacy, asked about first. Said no to, it stays off.
+    const privacy = ada.getByTestId('privacy');
+    const box = privacy.getByTestId('private-sealed').getByRole('checkbox');
+    await expect(privacy.getByTestId('reading-line')).toContainText('The servers can read everything.');
+    await box.click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Cancel' }).click();
+    await expect(box).not.toBeChecked();
+    await box.click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Encrypt' }).click();
+    await expect(box).toBeChecked();
+    await expect(privacy.getByTestId('reading-line')).toContainText('Only private files are end-to-end encrypted.');
+    await expect(privacy.getByTestId('private-files-line')).toContainText('You can read 2 encrypted files.');
+    // On Bo's: said to him, not his to change; and a file everyone reads, narrowed, says what stays behind.
+    await expect.poll(async () => (await b.host.peers!.people()).privateSealed?.on, { timeout: 20_000 }).toBe(true);
+    await openSettings(bo);
+    await expect(bo.getByTestId('privacy').getByTestId('reading-line')).toContainText('Only private files are end-to-end encrypted.');
+    await expect(bo.getByTestId('private-sealed')).toHaveCount(0);
+    await bo.keyboard.press('Escape');
+    await bo.getByTestId('file:notes.md').click();
+    await bo.getByTestId('document-menu-button').click();
+    await bo.getByTestId('menu-document').click();
+    await bo.getByTestId('document-permissions').click();
+    const dialog = bo.getByTestId('permissions-dialog');
+    await expect(dialog.getByTestId('read-narrowed')).toHaveCount(0);
+    await dialog.getByTestId('read-me').check();
+    await expect(dialog.getByTestId('read-about')).toContainText('the servers can’t read it');
+    await expect(dialog.getByTestId('read-narrowed')).toContainText('Its name and earlier versions stay');
+    await bo.keyboard.press('Escape');
     await ada.getByTestId('open:only-mine.md').click();
     await expect(ada.getByTestId('editor')).toContainText('Only mine.', { timeout: 30_000 });
   } finally {

@@ -366,6 +366,7 @@ export const settingsStrings = {
       unlink: 'revoked an invite link',
       admit: 'let someone in',
       sealed: 'made the workspace end-to-end encrypted',
+      'private-sealed': 'changed whether private files are end-to-end encrypted',
       'sealed-refs': 'switched the workspace to the new encrypted sync',
     } as Record<string, string>,
     pastWrong: message('At {at}, a device that keeps every version sent wrong copies of old versions of large files this device does not keep. Kuraa is fetching them again from another.', 'at'),

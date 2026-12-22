@@ -140,6 +140,8 @@ export interface PermissionsInfo {
   canWrite: boolean;
   /** Its readers are a space's that someone else chose, which only they or the owner change (0110). */
   readersLocked?: boolean;
+  /** In a space sealed for its readers (0938, 0073): kept from the workspace's servers. A folder's: what is made in it. */
+  sealed?: true;
 }
 
 /** What the path rules are given of Peers' own: an admin's operation, as this person, told to the others. */
@@ -501,6 +503,7 @@ export class PathRules {
     const parent = path === '' ? null : pathsAbove(path)[1] ?? null;
     const own = policy.permAt(path);
     const access = folder ? null : await this.access(path);
+    const space = folder ? policy.readFor(path)?.space : this.host.spaceOf(path);
     return {
       path,
       folder,
@@ -513,6 +516,7 @@ export class PathRules {
       admin: policy.founded && policy.isAdmin(me),
       canWrite: access ? access.canWrite : policy.founded && policy.isAdmin(me),
       readersLocked: this.readersLocked(policy, me, path, folder, own?.perm.space),
+      ...(space && policy.spaceSealed(space) ? { sealed: true as const } : {}),
     };
   }
 

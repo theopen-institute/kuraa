@@ -133,7 +133,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     case 'sealed': return 'sealed the workspace';
     case 'sealed-refs': return 'switched the workspace to sealed refs';
     case 'owner-reads': return op.on ? 'made the owner read everything, as the workspace’s rule' : 'let the owner read only what names them';
-    case 'private-sealed': return op.on ? 'sealed the private files' : 'stopped sealing new private files';
+    case 'private-sealed': return op.on ? 'had private files end-to-end encrypted' : 'stopped encrypting new private files end to end';
     case 'drop': return 'removed a computer';
     case 'cutoff': return 'said what of someone removed still counts in some files';
     case 'unlink': return 'revoked an invite link';
@@ -159,7 +159,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
         case 'sealed': return 'only the owner can seal the workspace';
         case 'sealed-refs': return 'only the owner can switch the workspace to sealed refs';
         case 'owner-reads': return 'only the owner can say whether the owner reads everything';
-        case 'private-sealed': return 'only the owner can say whether private files are sealed';
+        case 'private-sealed': return 'only the owner can say whether private files are end-to-end encrypted';
         case 'drop': return 'only the owner can remove an admin’s device, or a server';
         case 'grant': case 'revoke': return 'only the owner can make or unmake admins, or take out a server';
         default: return 'only the owner can make that change';

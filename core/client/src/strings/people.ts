@@ -176,6 +176,8 @@ export const peopleStrings = {
   servers: messages('core', {
     title: 'Servers',
     about: 'An always-on computer that keeps the workspace in sync. It can read everything in it.',
+    /** Where private files are sealed and the rest is not (0938). */
+    aboutPrivateSealed: 'An always-on computer that keeps the workspace in sync. It can read everything in it but end-to-end encrypted private files.',
     /** In a sealed workspace (0073, 0757): a carrier, which knows who is in it and nothing of what is in it. */
     aboutSealed: 'An always-on computer that keeps the workspace in sync. It can’t read what is in it.',
     add: 'Add a server…',
@@ -254,6 +256,8 @@ export const peopleStrings = {
     folderReadAbout: 'Only they get this folder’s files. Anyone taken out keeps what they had.',
     /** In a sealed workspace (0073, step 5): readers only. */
     folderReadAboutSealed: 'Only they can read this folder’s files, not the servers. Anyone taken out keeps what they had.',
+    /** Sealed, or about to be, in a workspace not sealed (0938): the owner still reads it, said on its own line. */
+    folderReadAboutEncrypted: 'This folder’s files are end-to-end encrypted: the servers can’t read them. Anyone taken out keeps what they had.',
     anyoneChoice: 'Everyone in the workspace',
     cannotRead: (names: string[]) => `${list(names)} could change it but not read it. Let them read it too, or leave them out.`,
     saved: 'Permissions saved.',
@@ -267,6 +271,13 @@ export const peopleStrings = {
     about: 'Only they get this file. Anyone taken out keeps what they had.',
     /** In a sealed workspace (0073, step 5): readers only. */
     aboutSealed: 'Only they can read this file, not the servers. Anyone taken out keeps what they had.',
+    /** Sealed, or about to be, in a workspace not sealed (0938): the owner still reads it, said on its own line. */
+    aboutEncrypted: 'End-to-end encrypted: the servers can’t read it. Anyone taken out keeps what they had.',
+    /** Read by everyone until now (0938): what was plain stays so, in the history everyone and the servers have. */
+    narrowed: 'Its name and earlier versions stay in the workspace’s history, where everyone and the servers can read them.',
+    folderNarrowed: 'The names and earlier versions of files already here stay in the workspace’s history, where everyone and the servers can read them.',
+    /** Beside a document's readers in its settings (0938). */
+    encrypted: 'End-to-end encrypted. The servers can’t read it.',
     everyone: 'Everyone in the workspace',
     onlyMe: 'Only you',
     /** Only you, where the owner reads everything and it is not you (0110, 0687). */
@@ -284,7 +295,9 @@ export const peopleStrings = {
     /** Where groups are among those who may be chosen (0110): a group's readers are its admins' to say. */
     groupsAbout: 'A group’s admins choose who is in it.',
     /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
-    privateNotice: 'Only you will see this file in your list. The owner can still open it.',
+    privateNotice: 'Only you will see this file in your list. The owner and the servers can still read it.',
+    /** Where private files are sealed in a workspace not sealed (0938): kept from the servers, not from the owner. */
+    privateNoticeEncrypted: 'Only you will see this file in your list. The owner can still open it. The servers can’t.',
     /** Sealed, where the owner reads everything by the workspace's rule (0073, step 5). */
     privateNoticeOwnerReads: 'Only you will see this file in your list. The owner can still open it.',
     privateCreate: 'Create',
@@ -302,6 +315,15 @@ export const peopleStrings = {
     about: 'Who can read the workspace besides the people its files are shared with.',
     /** Unsealed, as a workspace is unless its owner chose sealed: it stays so until they seal it. */
     unsealed: 'Not end-to-end encrypted. The servers can read everything.',
+    /** Not sealed, but private files are, or some still from when they were (0938). */
+    unsealedButPrivate: 'Only private files are end-to-end encrypted. The servers can read everything else.',
+    unsealedButSome: 'Only some private files are end-to-end encrypted. The servers can read everything else.',
+    /** How many sealed files this device holds: those this person can read. */
+    privateFiles: (n: number) => (n === 1 ? 'You can read 1 encrypted file.' : `You can read ${n} encrypted files.`),
+    privateBox: 'Encrypt private files end to end (experimental)',
+    privateAbout: 'Experimental. The servers can’t read files that only some people can read. You still can. Links to them, and what the shared library keeps of them, are not encrypted.',
+    privateAsk: 'Encrypt private files end to end? It is experimental. The servers stop reading files that only some people can read, but may have read them already. If you turn this off later, files already encrypted stay so.',
+    privateButton: 'Encrypt',
     sealed: 'End-to-end encrypted. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
     ownerReads: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
     ownerReadsNot: 'The owner reads only what is shared with them.',

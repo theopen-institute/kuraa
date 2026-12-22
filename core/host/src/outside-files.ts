@@ -134,6 +134,12 @@ export class OutsideFiles {
   private readonly goneSince = new Map<string, number>();
   /** When each deletion made outside the app and not asked of the person was committed (GONE_WINDOW_MS). */
   private readonly goneLately: number[] = [];
+  /**
+   * Files just put back (answerHeld), looked at with whatever else is, and by themselves after GONE_SETTLE_MS. One
+   * deleted again before the watcher looked at it is told of by nothing: gone it was, and gone it is.
+   */
+  private readonly putBack = new Set<string>();
+  private putBackTimer: NodeJS.Timeout | null = null;
 
   constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
@@ -162,11 +168,13 @@ export class OutsideFiles {
     this.closed = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.putBackTimer) clearTimeout(this.putBackTimer);
+    this.putBackTimer = null;
   }
 
   private run(): Promise<void> {
     this.timer = null;
-    const scope = this.everything ? null : [...this.pending];
+    const scope = this.everything ? null : [...new Set([...this.pending, ...this.putBack])];
     this.everything = false;
     this.pending.clear();
     return this.host.serial((turn) => this.commit(turn, scope))
@@ -178,6 +186,19 @@ export class OutsideFiles {
         for (const fn of after) await fn();
       })
       .catch((e) => this.host.log(`could not commit what changed outside the app: ${(e as Error).message}`));
+  }
+
+  /** Look again at files just put back, once the watcher has had time to see them there. */
+  private lookAgainAt(paths: readonly string[]): void {
+    if (this.closed) return;
+    for (const p of paths) this.putBack.add(p);
+    if (this.putBackTimer) clearTimeout(this.putBackTimer);
+    this.putBackTimer = setTimeout(() => {
+      this.putBackTimer = null;
+      for (const p of this.putBack) this.soon(p);
+      this.putBack.clear();
+    }, GONE_SETTLE_MS);
+    this.putBackTimer.unref?.();
   }
 
   /** Put these back to be looked at again after `ms`. */
@@ -410,6 +431,7 @@ export class OutsideFiles {
         await mkdir(dirname(abs), { recursive: true });
         await writeAtomic(abs, bytes, { executable: entry?.mode === '100755' });
       }
+      this.lookAgainAt(paths);
       this.host.log(`put back ${paths.length} files deleted outside the app, as last committed`);
     }
     return paths;

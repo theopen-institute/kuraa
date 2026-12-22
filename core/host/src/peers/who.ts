@@ -8,7 +8,7 @@ import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
 import { keyNow, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
-import { together, withCutoff, type Cut } from './cuts.js';
+import { withCutoff, type Cut } from './cuts.js';
 import { add, latestBy, latestEach, saidLater } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
@@ -258,7 +258,7 @@ export function cutKeysOf(list: MemberRecord[], ids: Map<string, IdentityState>,
   for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
     const had = out.get(key);
     // A dropped key's spaces left to their readers (0959) kept beside.
-    out.set(key, { ...had, person: rs[0]!.person!, ...withCutoff(had, together(...rs.map((r) => r.heads))), ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
+    out.set(key, { ...had, person: rs[0]!.person!, ...rs.reduce<Pick<Cut, 'commits' | 'inSpaces'> | undefined>((all, r) => withCutoff(all, r.heads, r.inSpaces), had)!, ops: w.cut.get(key)?.ops ?? null, why: had?.why ?? 'revoked' });
   }
   // Left behind when its identity was recovered, and not revoked yet (0830): its person's past word, all of it, until a
   // device of theirs says a cutoff (self.ts, droppedKeys). Not among them before, its commits were no one's meanwhile,

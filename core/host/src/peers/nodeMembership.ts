@@ -19,7 +19,7 @@ import { Checkpointing } from './checkpointing.js';
 import { Self } from './self.js';
 import { digestOf } from './gossip.js';
 import type { MemberRecord } from './records.js';
-import { branchTips } from './tips.js';
+import { tipsApart } from './tips.js';
 import type { NodeEvents, NodeOptions } from './nodeTypes.js';
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
@@ -130,7 +130,7 @@ export class NodeMembership {
       signing: () => o().signing,
       revokedFile: () => o().revokedFile,
       keys: () => o().keys,
-      branchTips: () => branchTips(o().git),
+      tipsApart: () => tipsApart(o().git),
       holdsWorkspace: () => this.holdsWorkspace(),
       unsealed: () => !!o().unsealed,
       sealedRefs: () => !!o().sealedRefs,

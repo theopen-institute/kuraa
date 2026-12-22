@@ -12,7 +12,7 @@ import { RecordStore } from '../src/peers/recordStore.js';
 import { decodeLink, secretHashOf, type InviteLink } from '../src/peers/invite.js';
 import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
-import { identitiesOf, whoOf } from '../src/peers/who.js';
+import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
 import { xwingKeys } from '../src/boxKey.js';
 import { lockboxFor } from '../src/peers/spaceKeys.js';
@@ -512,6 +512,37 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     // A cutoff's heads are signed with the record: changed after, not a record.
     const r = (await id.records()).find((x) => x.kind === 'revoke-key')!;
     expect(readRecord({ ...r, heads: ['ef'.repeat(20)] })).toBeNull();
+  });
+
+  it('says the spaces’ commits apart, each revoker’s counting with the others’, one made before (in one list) among them (1000 A1)', async () => {
+    const { id } = repo();
+    const ws = await id.found();
+    await id.addRemote(hex(bo), 'bo');
+    const ada = identity();
+    const [laptop, phone] = [crypto.keyPair(), crypto.keyPair()];
+    await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, laptop), vouchFor(ws.id, laptop, ada, 'Ada'), vouchFor(ws.id, phone, ada, 'Ada')]);
+    const [a, b, c] = ['aa'.repeat(20), 'bb'.repeat(20), 'cc'.repeat(20)];
+    const proof = sign(revokeKeyMessage(hex(phone)), ada.key, 'identity');
+    const revocation = (o: { heads?: string[]; inSpaces?: string[] }, by = bo) => signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(phone), person: ada.id, personKey: hex(ada.key), proof, ...o }, by);
+    // The spaces' are signed with the record, and said only beside the workspace's own.
+    const said = revocation({ heads: [a], inSpaces: [c] });
+    expect(readRecord(said)).not.toBeNull();
+    expect(readRecord({ ...said, inSpaces: [b] })).toBeNull();
+    expect(readRecord({ ...said, inSpaces: undefined })).toBeNull();
+    expect(readRecord(revocation({ inSpaces: [c] }))).toBeNull();
+    await id.takeRecords([said]);
+    expect((await id.cutKeys()).get(hex(phone))).toEqual({ person: ada.id, commits: [a], inSpaces: [c], ops: null, why: 'revoked' });
+    // Another device's of hers, from before 34: its one list is of both.
+    const second = crypto.keyPair();
+    const signs = signRecord({ kind: 'signs', workspace: ws.id, subject: hex(laptop), proof: sign(signsMessage(hex(second)), laptop, 'device') }, second);
+    const list = [...(await id.records()), signs, revocation({ heads: [b] }, second)];
+    const ids = identitiesOf(list);
+    expect(cutKeysOf(list, ids, whoOf(list, ids), await id.policy()).get(hex(phone))).toMatchObject({ commits: [a, b], inSpaces: [b, c] });
+    // As a device makes one.
+    const other = repo();
+    const theirs = await other.id.found();
+    await other.id.revokeKey(ada.id, hex(ada.key), hex(phone), proof, { cutoff: [b, a], inSpaces: [c] });
+    expect((await other.id.records()).find((r) => r.kind === 'revoke-key')).toMatchObject({ workspace: theirs.id, heads: [a, b], inSpaces: [c] });
   });
 
   it('what the key a recovery replaces revoked is listed, by that key, and counts no more once the recovery keeps it (0454)', async () => {

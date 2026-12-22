@@ -186,7 +186,7 @@ export class Members {
       continuity: () => this.continuityWork(),
       signingKeyNow: () => this.node.signingKeyNow(),
       unlinkStale: (key, now) => id().unlinkStale(key, now),
-      revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.branchTips(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
+      revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.tipsApart(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
       signedWithHere: async (key) => (await id().devicesSigningWith(key)).length > 0,
       cutKeys: () => id().cutKeys(),
       closeLinks: (before) => this.closeLinks({ before }),

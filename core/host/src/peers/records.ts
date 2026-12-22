@@ -72,6 +72,8 @@ export interface MemberRecord {
   event?: KeyEvent;
   /** revoke-key: the commits (branch tips) its maker's device had when it said so: what the key signed among them still counts (its cutoff, 0066). */
   heads?: string[];
+  /** revoke-key: of those, the spaces' tips, said apart since protocol 34 (1000 A1, as a removal's `inSpaces`): `heads` is then the workspace's own alone. */
+  inSpaces?: string[];
   /** revoke-key: the policy operations its maker's device had: those the key signed among them still count (0072). ack: the policy operations its maker's device holds (all they descend from too). */
   policyHeads?: string[];
   /** policy: the operation (policy.ts), the operations its maker had seen, the signing key that signed it (`proof`), and its maker's statement (0918: `person`, `n`). */
@@ -169,6 +171,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   // A policy operation is signed in itself, and named by its hash (the subject), which covers it.
   const policy = r.signer !== undefined ? ['signer', r.signer] : [];
   const heads = r.heads !== undefined ? ['heads', signedList(r.heads)] : [];
+  const inSpaces = r.inSpaces !== undefined ? ['inSpaces', signedList(r.inSpaces)] : [];
   const policyHeads = r.policyHeads !== undefined ? ['policyHeads', signedList(r.policyHeads)] : [];
   const held = r.held ? ['held'] : [];
   const box = r.box !== undefined ? ['box', r.box] : [];
@@ -187,7 +190,7 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
   // The secret a revocation carries (0916), likewise.
   const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
 }
 
 /**
@@ -333,7 +336,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -359,7 +362,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('xwing'), person: hexKey, personKey: identityKey, proof: signature, keyProof: signature, xwing: xwingKey, n: z.int().positive() }),
   // A person's backup key's X-Wing half (0806), named by the backup key itself: whose (`subject`), the backup key (`box`).
   anyRecord.extend({ kind: z.literal('backup-xwing'), box: hexKey, xwing: xwingKey, proof: z.string().regex(/^[0-9a-f]{128}$/) }),
-  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() }),
+  anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), inSpaces: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional(), secret: sealedSecret.optional() })
+    .refine((r) => r.inSpaces === undefined || r.heads !== undefined),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.

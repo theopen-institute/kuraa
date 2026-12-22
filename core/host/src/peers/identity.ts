@@ -46,6 +46,7 @@ import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGiver, type HandoverWord } from './policyMaking.js';
 import { KeyRecords, type KeyNaming } from './keyRecords.js';
 import type { SigningKey } from '../signer.js';
+import type { TipsApart } from './tips.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -55,7 +56,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer. Removing it would block this computer too. Take it off the list instead.';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
 
 /**
  * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
@@ -764,8 +765,8 @@ export class Identity {
    * admin's device (0708). The revocation carries the workspace's secret anew (0916), unless `secret` is false, or the
    * key's device was retired here (retire).
    */
-  revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
-    return this.keyRecords.revokeKey(person, personKey, key, proof, heads, { ...o, secret: o.secret ?? !this.retired.has(key) });
+  revokeKey(person: string, personKey: string, key: string, proof: string, had: string[] | TipsApart = [], o: { lost?: boolean; admin?: boolean; secret?: boolean } = {}): Promise<void> {
+    return this.keyRecords.revokeKey(person, personKey, key, proof, had, { ...o, secret: o.secret ?? !this.retired.has(key) });
   }
 
   /** Signing keys of devices retired here (0433: removed with `secret: false`): their revocation carries no new secret, so each may come back by signing in again. */

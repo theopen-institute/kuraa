@@ -22,7 +22,7 @@ import type { Ref } from '../repository.js';
 import { Identity } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
-import { branchTips } from './tips.js';
+import { branchTips, tipsApart, type TipsApart } from './tips.js';
 import { cutoffHere, cutoffsToSay, heldSpaces } from './spaceCutoffs.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
@@ -828,9 +828,9 @@ export class PeerNode {
     if (await this.membership.self.syncPerson()) await this.membersChanged();
   }
 
-  /** The commits this device's branches, and the spaces it holds, are at: a cutoff's heads (0066). */
-  branchTips(): Promise<string[]> {
-    return branchTips(this.o.git);
+  /** The commits this device's branches, and the spaces it holds, are at, apart: a cutoff's heads (0066, 1000 A1). */
+  tipsApart(): Promise<TipsApart> {
+    return tipsApart(this.o.git);
   }
 
   /**

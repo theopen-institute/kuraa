@@ -4,6 +4,12 @@
 import type { Repository } from '../repository.js';
 import { SPACES } from '../base/spaceRefs.js';
 
+/** The commits a device had, as a cutoff says them (1000 A1): of the workspace's own branches, and of the spaces', together. */
+export interface TipsApart {
+  cutoff: string[];
+  inSpaces: string[];
+}
+
 const tipsUnder = async (git: Repository, ...prefixes: string[]) =>
   [...new Set((await git.refs(...prefixes)).map((r) => r.oid).filter((oid) => /^[0-9a-f]{40,64}$/.test(oid)))].sort();
 
@@ -15,5 +21,5 @@ export const branchTips = (git: Repository): Promise<string[]> => tipsUnder(git,
  * holds its tips, so what is judged in the workspace's own history must not wait for them. The spaces' together: which is
  * whose would tell everyone in the workspace what a space's history holds, and when it moves.
  */
-export const tipsApart = async (git: Repository): Promise<{ cutoff: string[]; inSpaces: string[] }> =>
+export const tipsApart = async (git: Repository): Promise<TipsApart> =>
   ({ cutoff: await tipsUnder(git, 'refs/heads/'), inSpaces: await tipsUnder(git, SPACES) });

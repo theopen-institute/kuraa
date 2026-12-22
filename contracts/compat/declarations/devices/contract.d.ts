@@ -1,6 +1,8 @@
 import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
-import { SentComment, DeviceHighlight, DeviceInk } from '../feature-kit/index.js';
-export { DeviceHighlight, DeviceInk, InkPlace, SentComment } from '../feature-kit/index.js';
+import { SentComment } from '../feature-kit/index.js';
+export { SentComment } from '../feature-kit/index.js';
+import { DeviceHighlight, DeviceInk } from '../references/contract.js';
+export { DeviceHighlight, DeviceInk, InkPlace } from '../references/contract.js';
 
 /** Whose device a pairing reaches, as people know them; and what their plan keeps, in words, where that matters. */
 interface DeviceAccount {

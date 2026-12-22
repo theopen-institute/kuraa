@@ -10,8 +10,10 @@
 // folder and log are its own; a PDF's text is `ctx.shownType(name).layout`) and the core's service (the PDF a document
 // is sent as is the core's `kuraa.rendered`; what is kept beside the pairing is Devices' own). Members added within 1.x
 // say `@since devices.kinds 1.n` or `@since devices.connections 1.n`. The marks made on a page (`DeviceHighlight`,
-// `DeviceInk`, `InkPlace`) are feature-kit's, as References' contract writes a library's PDF with them too (0251).
-import { contributionPoint, servicePoint, type DeviceHighlight, type DeviceInk, type InkPlace, type SentComment } from '@kuraa-writer/feature-kit';
+// `DeviceInk`, `InkPlace`) are References' contract's, which writes a library's PDF with them too (0251; feature-kit's until 1000).
+import { contributionPoint, servicePoint, type SentComment } from '@kuraa-writer/feature-kit';
+// eslint-disable-next-line no-restricted-imports -- types alone: nothing of the host's contract reaches a page built with this one
+import type { DeviceHighlight, DeviceInk, InkPlace } from '@kuraa-writer/references/contract';
 
 export type { DeviceHighlight, DeviceInk, InkPlace };
 

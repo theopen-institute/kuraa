@@ -1,6 +1,7 @@
 // The marks made on a PDF's page away from Kuraa (decisions 0181, 0242, 0251): a tablet's highlights and ink, as a kind
 // of device reads them (Devices' `devices.kinds`, 0427 §4) and a reference library's provider writes them into its PDF
-// (References' `PdfMarkWrite`). Plain types, here so that both contracts, and both halves of a component, share them.
+// (`PdfMarkWrite`). Plain types, feature-kit's until 1000 (M5): in References' contract, as Devices depends on
+// References (it writes marks to its libraries) and not the other way; Devices' contract gives them too.
 
 /** A highlight made on a device, on a page of what was sent: its text, as the device read it from the page. */
 export interface DeviceHighlight {

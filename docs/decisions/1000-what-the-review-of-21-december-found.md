@@ -154,7 +154,8 @@ copy.
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
 - **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
-  every listing and commit: on Linux, a server.
+  every listing and commit: on Linux, a server. *Done (libgit2-kuraa-10): such a file left out of the status and
+  said once in the log; in the builds of libgit2 from es-git-326e273-kuraa.10.*
 - **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then
   refuses it ("history not here", `hub-folders.ts:116`) though its list's entry says where the history is.
   *Plausible.*

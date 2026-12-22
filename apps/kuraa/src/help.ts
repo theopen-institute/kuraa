@@ -177,9 +177,10 @@ export function serverTopics(run = 'kuraa server', base = 'server'): HelpTopic[]
       summary: 'Its own components: on or off, and their options',
       usage: [`${cmd('components')} [--data <folder>]`, `${cmd('components')} <id> on | off | default`, `${cmd('components')} <id> <option>=<value>… | <option>=`],
       about: [
-        'With nothing, it lists the server’s own components (the wake relay, the reports inbox, those given it), whether each is on, and its options: what each is, as set, or its default.',
+        'With nothing, it lists the server’s own components (the wake relay, the reports inbox, those given it), whether each is on, and its options: what each is, as set, or its default. Then what runs code (R, Podman), with its options.',
         'With an id and on or off, that component is turned on or off as the server next starts (default: as it comes). With <option>=<value>, its option is set (<option>= unsets it); a part reads its options as it works, so some are in effect at once, the rest as the server next starts. A secret is never typed here: its option is the path of a file holding it.',
-        'Options given on the server’s command line (the wake relay’s --push-key …) win over those set here.',
+        `For what runs code, only options are set here, in effect as the server next starts: ${cmd('components')} engine-r images=docker.io/rocker/r-ver:4.4.2 names a base image workspaces may use, besides the default (several, with commas between).`,
+        'Options given on the server’s command line (the wake relay’s --push-key …, --option) win over those set here.',
       ],
       options: [{ flags: [DATA] }],
     },

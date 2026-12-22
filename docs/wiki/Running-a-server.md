@@ -78,7 +78,11 @@ but a copy of the folder elsewhere would not know.
   `settings.json`. A component reads its options as it works: some are in effect at once, the rest as it next starts.
   A secret is never an option's value: the option is the path of a file holding it, which the component reads. One
   whose options it cannot do without are not set does not start, and the log says which to set. Each keeps what it
-  keeps in a folder of its own, `components/<id>/` in the data folder.
+  keeps in a folder of its own, `components/<id>/` in the data folder. What runs code is listed after them, for its
+  options alone, in effect as the server next starts: `kuraa server components engine-r images=<image>` names a base image
+  workspaces may use for R besides the default (several, with commas between), `kuraa server components env-podman
+  buildMinutes=90` the longest an environment's build may take, in minutes. `--option` on the server's command line wins,
+  and names the Podman program, which is set nowhere else.
 - **The wake relay** ([0400](../decisions/0400-waking-a-phone-to-sync.md)), for whoever holds the app's push key: a
   phone is woken to sync by the devices it syncs with. Its options are the key (`keyFile`, a `.p8` file from Apple's
   developer site), its id (`keyId`), the team (`team`) and the app (`topic`, `org.kuraa.ios`); the flags `--push-key`,

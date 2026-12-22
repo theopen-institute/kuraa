@@ -30,7 +30,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { forServerDevice, forgetHeld, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
+import { forServerDevice, forgetHeld, lastResort, lockForProcess, optionFlags, lockHolder, readVouched, runProgramSync, sealToKey, SIGNING, startHub, storedPair, useFolderKeyStore, type DeviceServer, type DeviceSource, type OptionValue, type PeerOptions, type PublishedPage, type RunningHub, type SecretPair, type YouSource } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { ServerDeviceKeyStore } from './serverDeviceVault.js';
 import { openCopy, sealCopy } from './sealedCopy.js';
@@ -64,6 +64,8 @@ export interface ServerDeviceStart {
   staticDir?: string;
   peers: Pick<PeerOptions, 'bootstrap' | 'relays' | 'dialThisComputer'>;
   runCode?: RunCode;
+  /** The options its server keeps for what runs code (codeComponents.ts), as they are when it starts. */
+  codeOptions?: Record<string, Record<string, OptionValue>>;
   timings?: Record<string, number>;
   /** Its vault key (0709), where its keys are sealed: what opens its sealed store and its copy. None: one from before 0709. */
   vault: Uint8Array | null;
@@ -573,6 +575,7 @@ class DeviceSide {
       // personal backup (0382) is the core's since 0422, with deviceBackups above. Zotero and the voices are a computer's (0427): not a server device's.
       // Its code components' options (1000 M1), as the server's.
       componentOptions: run ? optionFlags({ option: run.options, podman: run.podman }) : [],
+      ...(s.codeOptions ? { keptComponentOptions: () => s.codeOptions! } : {}),
       hosts: {
         // Kuraa's formats (0634: the host has none of its own), their services and manifests.
         types: standardTypes,

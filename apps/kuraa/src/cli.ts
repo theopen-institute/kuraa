@@ -54,7 +54,8 @@
 // server reports [on | off | <id> | remove <id>] [--data <folder>]   reports of what went wrong (0936), sent by people's
 //                                      devices sealed to it: taken while on, kept 30 days; listed, or one read
 // server components [<id> [on | off | default] [<option>=<value>…]] [--data <folder>]   its own components (1001): on or
-//                                      off as it next starts, and their options (a secret: the path of a file holding it)
+//                                      off as it next starts, and their options (a secret: the path of a file holding it);
+//                                      and the options of what runs code (1000 M1: engine-r images=…)
 // server pair [--data <folder>]        pair it with a person (0442, 0456): four words to type in the app (Settings ›
 //                                      You › Your servers), making whoever types them its owner where it has none,
 //                                      else an admin; they hand it workspaces from any computer of theirs, and the
@@ -74,7 +75,7 @@ import { fileURLToPath } from 'node:url';
 import { carryServer, openReport, unpackReport, EMPTY_TOKEN, closest, readSecretFile, seenOnCommandLine, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic, type Report } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, serviceStopsShort, uncountStart, watchReleases, type ServerBuild } from './selfupdate.js';
-import { componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
+import { codeComponentsOf, componentsKept, keepComponent, optionTyped, serverComponentsOf, serverPartFolder, type ComponentsKept, type ServerFeature } from '@kuraa-writer/server';
 import { ReportInbox, REPORTS_KEPT_DAYS } from '@kuraa-writer/server-reports/inbox';
 import { ACCOUNT_KEYS, Accounts, DEFAULT_KEEP_REMOVED_DAYS, DEVICE_MEMORY_LEAST, DEVICE_MEMORY_MOST, LockHeld, newAccountsRecoveryKey, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT, SERVER_STOP_MS, startingSettings, type ServerSettings, type SettingKey } from '@kuraa-writer/server';
 
@@ -106,16 +107,24 @@ export function reportText(r: Report): string {
   return `${lines.join('\n')}\n`;
 }
 
-/** A server's own component as `components` says it (1001): its id, whether it is on and why, what it is, its options. */
-function showComponent(c: ServerFeature, kept: ComponentsKept): void {
-  const id = c.feature.id;
+/** A component `components` lists: one of the server's own, or (`code`) one that runs code where the server is started to. */
+interface Listed {
+  id: string;
+  manifest: ServerFeature['manifest'];
+  code: boolean;
+}
+
+/** A component as `components` says it (1001; 1000 M1): its id, whether one of the server's own is on and why, what it is, its options. */
+function showComponent(c: Listed, kept: ComponentsKept): void {
+  const id = c.id;
   const on = kept.on[id] ?? c.manifest.onByDefault ?? false;
-  console.log(`${id}  ${on ? 'on' : 'off'}${kept.on[id] === undefined ? ' (as it comes)' : ''}  ${c.manifest.label ?? ''}${c.manifest.description ? `: ${c.manifest.description}` : ''}`);
+  const state = c.code ? '(runs code, where the server starts with --engine)' : `${on ? 'on' : 'off'}${kept.on[id] === undefined ? ' (as it comes)' : ''}`;
+  console.log(`${id}  ${state}  ${c.manifest.label ?? ''}${c.manifest.description ? `: ${c.manifest.description}` : ''}`);
   const set = kept.options[id] ?? {};
   const required = new Set(c.manifest.options?.required ?? []);
   for (const [name, p] of Object.entries(c.manifest.options?.properties ?? {})) {
     const v = set[name];
-    const shown = v !== undefined ? JSON.stringify(v) : p.default !== undefined ? `${JSON.stringify(p.default)} (its default)` : required.has(name) ? '(not set: needed)' : '(not set)';
+    const shown = p.program ? `(given only as the server starts: --option ${id}.${name}=…)` : v !== undefined ? JSON.stringify(v) : p.default !== undefined ? `${JSON.stringify(p.default)} (its default)` : required.has(name) ? '(not set: needed)' : '(not set)';
     console.log(`    ${name}=${shown}${p.secret ? ' (a file holding a secret)' : ''}${p.description ? `  ${p.description}` : ''}`);
   }
   for (const name of Object.keys(set).filter((n) => !(n in (c.manifest.options?.properties ?? {})))) console.log(`    ${name}=${JSON.stringify(set[name])} (not one of its options: left out)`);
@@ -258,19 +267,25 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }
     // Its own components (1001): listed with their options; one turned on or off, its options set.
     if (command === 'components') {
-      const own = serverComponentsOf();
+      const own: Listed[] = [
+        ...serverComponentsOf().map((c) => ({ id: c.feature.id, manifest: c.manifest, code: false })),
+        // And what runs code, for its options alone (1000 M1): R's images.
+        ...codeComponentsOf().map((manifest) => ({ id: manifest.id, manifest, code: true })),
+      ];
       const [id, ...said] = rest;
       if (id) {
-        const c = own.find((x) => x.feature.id === id);
+        const c = own.find((x) => x.id === id);
         if (!c) fail(`no component of the server's is ${id} (${name} components lists them)`, 2);
         const props = c!.manifest.options?.properties ?? {};
         const change: Parameters<typeof keepComponent>[2] = {};
         for (const w of said) {
+          if (c!.code && (w === 'on' || w === 'off' || w === 'default')) fail(`${id} runs code only where the server starts with it (--engine, --env): only its options are set here`, 2);
           if (w === 'on' || w === 'off' || w === 'default') change.on = w === 'default' ? null : w === 'on';
           else if (/^[a-z][A-Za-z0-9]*=/.test(w)) {
             const at = w.indexOf('=');
             const option = w.slice(0, at);
             const text = w.slice(at + 1);
+            if (props[option]?.program) fail(`${id}: ${option} is given only as the server starts (--option ${id}.${option}=…)`, 2);
             try {
               (change.options ??= {})[option] = text === '' ? (props[option] ? null : optionTyped(option, undefined, text)) : optionTyped(option, props[option], text);
             } catch (e) {
@@ -283,11 +298,11 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
           process.exit(0);
         }
         showComponent(c!, await keepComponent(resolve(data), id!, change));
-        say(`${change.on !== undefined ? 'on or off as the server next starts; ' : ''}its part reads its options as it works: some in effect at once, the rest as the server next starts`);
+        if (c!.code) say('in effect as the server next starts; --option on its command line wins');
+        else say(`${change.on !== undefined ? 'on or off as the server next starts; ' : ''}its part reads its options as it works: some in effect at once, the rest as the server next starts`);
         process.exit(0);
       }
       const kept = componentsKept(resolve(data));
-      if (!own.length) say('it has no components of its own');
       for (const c of own) showComponent(c, kept);
       process.exit(0);
     }

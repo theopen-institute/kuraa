@@ -42,8 +42,16 @@ async function inOne(a: RunningHost, b: RunningHost, c?: RunningHost): Promise<[
   const ada = await connect(a, ADA);
   await until(() => !!a.host.liveRooms()[0]?.session, 10_000, 'Ada’s session');
   expect(a.host.liveRooms()[0]!.leading).toBe(true);
-  const all = [{ c: ada, h: a, user: ADA }, { c: await connect(b, BO), h: b, user: BO }, ...(c ? [{ c: await connect(c, CY), h: c, user: CY }] : [])];
-  return (await together(...all)) as [HeadlessClient, HeadlessClient, HeadlessClient];
+  // Each once it has heard of her session: a room opened before that is one of its own, and the two would meet in either.
+  const heard = async (h: RunningHost) => until(() => h.host.peerRooms!.devicesWith('notes.md').some((l) => l.key === keyOf(a)), 20_000, 'Ada’s session heard of');
+  const all = [{ c: ada, h: a, user: ADA }];
+  for (const [h, user] of [[b, BO], ...(c ? [[c, CY] as const] : [])] as const) {
+    await heard(h);
+    all.push({ c: await connect(h, user), h, user });
+  }
+  const clients = await together(...all);
+  expect(a.host.liveRooms()[0]!.leading).toBe(true);
+  return clients as [HeadlessClient, HeadlessClient, HeadlessClient];
 }
 
 describe('live edits, by the rule history is judged by (1000 R1)', () => {
@@ -106,6 +114,34 @@ describe('live edits, by the rule history is judged by (1000 R1)', () => {
     await until(() => bos.read().textContent.includes('Ada goes on'), 10_000, 'Ada’s words at Bo’s');
     await until(() => file(dirA).includes('Ada goes on') && file(dirB).includes('Ada goes on'), 30_000, 'committed on both');
     for (const dir of [dirA, dirB]) expect(git(dir, 'log', '-p', '--format=%s')).not.toContain('Bo was here');
+  }, 120_000 * SLOW);
+
+  it('they are told though the others’ first answers never come: it is asked again', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const ada = await personFor(dirA);
+    const [adas, first] = await inOne(a, b);
+    let bos = first;
+    type(bos, 'It rained', 'Bo said hello. ');
+    await until(() => adas.read().textContent.includes('Bo said hello'), 10_000, 'live between them');
+    // Ada's device answers nothing, twice, as one too busy to in time.
+    const rooms = b.host.peerRooms as unknown as { ask(link: unknown, m: { op: string }, device?: string): Promise<unknown> };
+    const ask = rooms.ask.bind(rooms);
+    let unanswered = 0;
+    rooms.ask = (link, m, device) => (m.op === 'want' && unanswered < 2 ? (unanswered++, Promise.resolve(null)) : ask(link, m, device));
+
+    const release = holdRecords(b);
+    await a.host.peers!.setRule('notes.md', [ada.id]);
+    await until(() => !takes(a, b), 10_000, 'the rule on Ada’s device');
+    await wait(1000);
+    type(bos, 'We counted', 'Bo was here. ');
+    await until(() => roomText(b).includes('Bo was here'), 5000, 'Bo’s own room');
+    await release();
+    await until(() => told(bos).length > 0, 30_000, 'Bo told');
+    expect(unanswered).toBe(2);
+    bos = await follow(bos, b, BO);
+    expect(roomText(b)).not.toContain('Bo was here');
+    const [kept] = (await b.host.peers!.access('notes.md')).notKept;
+    expect(git(dirB, 'show', `${kept!.commit}:notes.md`)).toContain('Bo was here');
   }, 120_000 * SLOW);
 
   it('a right taken from the one whose device leads: the others go on without it, and it goes to them; its change is said to be not kept', async () => {

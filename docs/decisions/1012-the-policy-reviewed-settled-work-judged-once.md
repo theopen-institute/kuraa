@@ -13,7 +13,9 @@ policy's code as 0.36.3 has it, asked for by the owner: less to it, and sturdier
 The chain of checkpoints ([0903](0903-the-policy-settled-by-checkpoints.md)) settles the *order* of what is done, not
 its *outcome*. Every device judges all of it again at each reading, from the genesis, by who is who as all records held
 now say. So what someone's identity does today can change whether what they did last month counted. Records 0918, 0939,
-0942, 0945, 0974 and 0979 each close one way that happens, and Mateo's loss in 0.34.0 was one. The twelve files that read and judge
+0942, 0945, 0974 and 0979 each close one way that happens, and Mateo's loss in 0.34.0 was one: a
+mistake in that version's code, against the rule that a key good when it signed counts, and mended in 0.34.1. The design does not
+mean such things to happen; it lets a mistake in how it is read reach all that was ever done, not only what is new. The twelve files that read and judge
 the policy went from 2,905 lines (0.33.0) to 4,009 (0.36.3), and were 4,961 on the branch meant for 0.37 while it held
 1003.
 

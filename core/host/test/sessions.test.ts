@@ -388,11 +388,11 @@ describe('one leader per session (0077)', () => {
     one.type('The tide', 'Live: ');
     await settled(devices, [one, two]);
     // The leader's edits to the other device held back (as on the way, or through a device in between): what it says
-    // of its commits still goes.
+    // of its commits still goes. (A sync carries them too, asked for as the policy changes: 1000 R1.)
     const link = leader.node.links.get(other.key)!;
     const send = link.sendRoom.bind(link);
     link.sendRoom = (m) => {
-      if ((m as { op?: string }).op !== 'update') send(m);
+      if (!['update', 'sync'].includes((m as { op?: string }).op ?? '')) send(m);
     };
     // A commit from elsewhere brought in where the room is led: into its room (edits held back from the other), and
     // said to be held (a base), and fetched by the other.

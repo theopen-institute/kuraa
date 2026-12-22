@@ -249,6 +249,8 @@ interface Local {
   wrote: boolean;
   /** The others asked what they hold of it (yieldText). */
   yieldingText: boolean;
+  /** When that is looked at again, where it was not settled (yieldText). */
+  again: NodeJS.Timeout | null;
 }
 
 /** How long a device waits for another's answer (a session's state, a named version). */
@@ -259,6 +261,8 @@ const MEET_MS = 250;
 const HANDOVER_MS = 10_000;
 /** How long an edit is given to go from one device to another, before it is asked whether it was taken (yieldText). */
 const TAKEN_MS = 1000;
+/** How long until that is asked again, where no one answered or the room could not go on from theirs yet (yieldText). */
+const TAKEN_AGAIN_MS = 2000;
 /** What a room's people are told where what they wrote was not taken, as they might no longer change the file (yieldText). */
 const NOT_TAKEN = 'You may no longer change this file. What you wrote since is in its history, as not kept.';
 /** The least time a holder is given to commit before it is passed over (HostTimings.stallMs): a busy computer is slow, not stalled. */
@@ -587,7 +591,8 @@ export class Rooms implements RoomsAcross {
    * and nothing is done; else the room goes on from theirs, what it read kept
    * among the file's changes not kept (switchRoom), and its people are told (`reseeded`, `why`). A room this
    * device leads is not looked at here: the others go on without it in a session of their own (goOn), to which it moves
-   * (meetOnce), and what it committed is refused where it comes, and said (Host.notKept).
+   * (meetOnce), and what it committed is refused where it comes, and said (Host.notKept). Where none answers (a busy
+   * device, slower than ASK_MS), or the room cannot be moved yet, it is looked at again: nothing else may come to say so.
    */
   private async yieldText(key: string): Promise<void> {
     const room = this.host.liveRoom(key);
@@ -598,6 +603,7 @@ export class Rooms implements RoomsAcross {
     const held = this.host.sessionRelay.state(room.name);
     if (!held) return;
     l.yieldingText = true;
+    let settled = false;
     try {
       await new Promise((r) => setTimeout(r, TAKEN_MS));
       const still = () => !this.closed && this.local.get(key) === l && l.session === this.host.liveRoom(key)?.session && !this.may(this.node.myKey, room.path);
@@ -608,15 +614,29 @@ export class Rooms implements RoomsAcross {
         if (m?.op === 'state' && m.session === room.session && m.state) theirs.push({ by: p.key, state: bytesOf(m.state), base: m.base ?? null });
       }));
       if (!theirs.length || !still()) return;
-      l.wrote = false;
-      if (!documentBeyond(held, theirs.map((t) => t.state))) return;
+      if (!documentBeyond(held, theirs.map((t) => t.state))) {
+        l.wrote = false;
+        settled = true;
+        return;
+      }
       const from = theirs.find((t) => t.by === l.leader) ?? theirs[0]!;
       if (await this.host.switchRoom(room.name, room.session, from.state, from.base, still, NOT_TAKEN)) {
         this.log(`${room.path}: what was written here was not taken, as it may no longer be changed here: shown as the others have it`);
+        l.wrote = false;
+        settled = true;
         this.left(key, null);
-      } else l.wrote = true;
+      }
     } finally {
       l.yieldingText = false;
+      // Looked at from the start again, so nothing is asked where the room has gone, or is another session's, by then.
+      if (!settled && !this.closed && this.local.get(key) === l) {
+        if (l.again) clearTimeout(l.again);
+        l.again = setTimeout(() => {
+          l.again = null;
+          this.yieldSoon(key);
+        }, TAKEN_AGAIN_MS);
+        l.again.unref?.();
+      }
     }
   }
 
@@ -679,13 +699,13 @@ export class Rooms implements RoomsAcross {
   }
 
   private fresh(session: string | null): Local {
-    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, paused: false, stuckTimer: null, wrote: false, yieldingText: false };
+    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, paused: false, stuckTimer: null, wrote: false, yieldingText: false, again: null };
   }
 
   private stopTimers(l: Local): void {
-    for (const t of [l.lost, l.stall, l.passing]) if (t) clearTimeout(t);
+    for (const t of [l.lost, l.stall, l.passing, l.again]) if (t) clearTimeout(t);
     if (l.stuckTimer) clearInterval(l.stuckTimer);
-    l.lost = l.stall = l.passing = l.stuckTimer = null;
+    l.lost = l.stall = l.passing = l.again = l.stuckTimer = null;
   }
 
   private localOf(key: string): Local {

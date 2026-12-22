@@ -15,11 +15,10 @@ import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
-import { blobId, NON_INTERACTIVE } from './git.js';
+import { blobId } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
-import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, siteSignIn, tokensAt } from './credentialed.js';
+import { featureCredential } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './base/errors.js';
 import { exists, TEMPORARY_NAME, utf8Text, writeAtomic } from './base/files.js';
@@ -87,14 +86,15 @@ import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
-import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
+import { DeviceBudget } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { PastVersionsSetting } from './peers/letGo.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
 import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
-import { Backups, type BackupStore } from './backups.js';
+import type { Backups, BackupStore } from './backups.js';
+import { BackupsKept } from './backups-kept.js';
 
 /** When this device's history is first checked after the host starts, and how often after (0826). */
 const HISTORY_FIRST_MS = 60_000;
@@ -321,12 +321,17 @@ export class Host implements HostPorts, HostServed {
   readonly memory: DeviceMemory;
   private readonly memoryHeard = new Set<(level: MemoryLevel) => void>();
   private readonly stopMemory: () => void;
-  /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
-  private onlineClock: Paced | undefined;
-  private stopOnlineBudget: (() => void) | undefined;
-  private stopTokenWatch: (() => void) | undefined;
+  /** Its person's backups, and the clock they sync by (backups-kept.ts). */
+  private readonly backing: BackupsKept = new BackupsKept(this, {
+    managed: () => !!this.options.manageOnline,
+    store: () => this.options.yourBackups?.() ?? null,
+    startSyncing: () => this.peersForInvites(),
+    bringInFrom: (remote) => this.bringInFrom(remote),
+  });
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
-  backups: Backups | null = null;
+  get backups(): Backups | null {
+    return this.backing.backups;
+  }
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -696,80 +701,13 @@ export class Host implements HostPorts, HostServed {
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
     // Each doing only what its component's manifest says it may (1000 K4).
     this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
-    this.startBackups();
+    this.backing.start();
     await this.startRunner(providers, run);
     await this.startRenders();
     if (this.runner.enabled) {
       steps.begin('finding where code runs');
       const env = (await this.runner.describe()).environment!;
       this.log(`running code: ${this.runner.turnedOn.join(', ')}, ${env.label}${env.sandboxed ? '' : ' (NOT SANDBOXED)'}`);
-    }
-  }
-
-  /**
-   * Its person's backups (0422): the core copies the workspace to those their settings keep for it, of the kinds the
-   * features on for them describe. Each takes what was committed, a while after; and, at start, whatever was committed
-   * while the host was away. Synced on their own as the device's budget allows (0389).
-   */
-  private startBackups(): void {
-    if (this.options.manageOnline) {
-      const backups = new Backups({
-        // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
-        // its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups, () => tokensAt(this)),
-        workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
-        startSyncing: async () => void (await this.peersForInvites()),
-        store: () => this.options.yourBackups?.() ?? null,
-        // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;
-        // the host keeps them off, so none of theirs is listed); every one this host has, where it serves no one person.
-        kinds: async () => this.features.gitSites(),
-        serverDevice: !!this.options.deviceBackups,
-        nonInteractive: NON_INTERACTIVE,
-        delayMs: this.timings.onlineMs,
-        log: (m) => this.log(m),
-        serial: (fn) => this.serial(fn),
-        bringIn: (remote) => this.bringInFrom(remote),
-        // Spaces sealed on a backup before 0757 (0073, step 4c): the pack logs of those its person reads, taken from it.
-        packs: () => {
-          const packs = this.peers?.node.sealedPacks;
-          return packs ? { take: (remote) => packs.fromBackup(remote) } : null;
-        },
-        // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
-        // the person's own (not a server device's, on a server).
-        ...(this.options.managePerson ? { siteToken: (site: string) => siteSignIn(this, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
-        // Said on the change feed (0622), for a page showing them to read them again.
-        standing: () => this.changes?.told('backups'),
-      });
-      this.backups = backups;
-      this.onRefsChanged(() => backups.changed());
-      // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
-      // tried again at once, not at the next round.
-      this.stopTokenWatch = this.device.credentialChanges.on((name) => {
-        if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
-      });
-      backups.refresh();
-    }
-    // Backups synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
-    // while saving data, nor offline, and at once when the network is back or data may be spent again. A push after a
-    // commit goes as it did: the person's work leaves the device as soon as it can.
-    const backups = this.backups;
-    if (backups && this.timings.onlineSyncMs) {
-      const pace = (): number | null => {
-        const b = this.budget.budget();
-        if (!b.online || b.data === 'save') return null;
-        return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
-      };
-      // Put off while the app is away (0984).
-      const syncAll = () => backups.syncDue().catch(() => undefined);
-      const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
-      this.onlineClock = clock;
-      let was = pace() !== null;
-      this.stopOnlineBudget = this.budget.onBudget(() => {
-        const now = pace() !== null;
-        if (now && !was) void syncAll();
-        was = now;
-        clock.again();
-      });
     }
   }
 
@@ -1059,7 +997,7 @@ export class Host implements HostPorts, HostServed {
     o.saved?.();
     // What took the time after saving, said in the line below (0774): those steps may overlap.
     const parts = new StopParts();
-    const backedUp = !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+    const backedUp = await this.backing.any();
     o.step?.({ phase: 'sending', online: backedUp, devices: !!this.peers });
     // The saves just made, and any still waiting to be pushed, go to the backups before they stop (a while at most),
     // while the other devices are let go of: neither waits for the other (0131). The write rules still judge what a
@@ -1067,10 +1005,7 @@ export class Host implements HostPorts, HostServed {
     const pushed = parts.time('pushing to its online copies', this.backups?.pushPending(FINAL_PUSH_MS).catch(() => undefined) ?? Promise.resolve());
     await Promise.all([
       pushed.then(async () => {
-        this.onlineClock?.stop();
-        this.stopOnlineBudget?.();
-        this.stopTokenWatch?.();
-        this.backups?.close();
+        this.backing.close();
         await parts.time('its features', this.features.close());
       }),
       this.peers && parts.time('letting its devices go', this.peers.close(pushed, { quitting: o.quitting, took: (step, ms) => parts.add(step, ms) })),
@@ -1628,23 +1563,14 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.bringInFrom(name);
   }
 
-  /**
-   * A round in the background (a phone woken to sync, 0327): synced with its personal backups within `ms`, once its
-   * devices have had their turn (0383's Not done, 0861). Fetched, merged and pushed, as the backups' clock does; only
-   * pushed while saving data, as that clock then stops and a save's push still goes; nothing while offline. Null where
-   * this workspace keeps no backup here.
-   */
-  async backupRound(ms: number): Promise<{ backups: number; synced: number } | null> {
-    if (!this.backups || ms <= 0) return null;
-    const b = this.budget.budget();
-    if (!b.online) return null;
-    const r = await this.backups.syncWithin(ms, b.data !== 'save');
-    return r.backups ? r : null;
+  /** A round in the background (a phone woken to sync, 0327): synced with its personal backups within `ms` (backups-kept.ts); null where there is none. */
+  backupRound(ms: number): Promise<{ backups: number; synced: number } | null> {
+    return this.backing.round(ms);
   }
 
   /** Whether this workspace keeps a personal backup here (a round in the background leaves it time: 0861). */
-  async keepsBackups(): Promise<boolean> {
-    return !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+  keepsBackups(): Promise<boolean> {
+    return this.backing.any();
   }
 
   /** Sync: commit, then bring in the work of connected devices, and sync with the online copies. */

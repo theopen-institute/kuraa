@@ -21,7 +21,8 @@ export const POINTS = Object.freeze({
   // it is for while empty (`placeholder`). 1.5 (0510): an editor module may say what block runs a language (`chunkFor`).
   // 1.6 (0537): an edit may be an undo step of its own (`UNDO_STEP`).
   // 1.8 (0906): the contributions to the format's own points, handed on by the editor (`EditorContext.contributions`).
-  'kuraa.prosemirror': '1.8', // contribution and service point
+  // 1.9 (1000 M3): an editor module's commands as the app's menus list them (`menu`), the core naming none.
+  'kuraa.prosemirror': '1.9', // contribution and service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

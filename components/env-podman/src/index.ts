@@ -33,7 +33,8 @@
 // to the memory and CPUs of the process it is for, has a time limit, and is
 // ended when nobody waits for it any more, or with the host's process (0136).
 //
-// Operator options: { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 }.
+// Its options, as its manifest declares them (1000 M1): { "podman": "/path/to/podman", "buildTimeoutMs": 3600000 };
+// the program given only where Kuraa starts (--option env-podman.podman=…, "program": true), never from a page.
 //
 // A device's feature (0427 §6): its host half contributes the environment to the core's `kuraa.run.environments`, and
 // the core, their broker, calls it with the contexts it makes.

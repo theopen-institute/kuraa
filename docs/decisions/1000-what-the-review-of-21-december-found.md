@@ -110,7 +110,9 @@ copy.
   `await peers.start()` (`host.ts:1589-1595`). *Plausible.* Set before. *Done (r1221-peers-lows).*
 - **A13. A document's conflict count, once said by its editor, stands over the host's for the page's life.**
   `listedFiles.ts:39,100-113`: set, never let go of (titles and icons are), and by path alone, so across workspaces. A
-  later merge's conflicts are not shown until the file is opened again. Goes with M3.
+  later merge's conflicts are not shown until the file is opened again. Goes with M3. *Done (r1221-format-commands): let
+  go of as titles and icons are (across workspaces already mended by R6); the count stays a file's in the list, not a
+  mark (M3).*
 - **A14. A workspace left before the next is chosen.** `workspaceActions.ts:169-263` call `leaveWorkspace()` and then
   read the hub: where that read fails or chooses nothing, the old one stays chosen, emptied, its panes no longer kept.
   *Done (r1221-workspace-owned).*
@@ -330,13 +332,21 @@ What changes or tightens a contract, cheapest while no one outside builds agains
 - **M1. A device's options for running code.** `settings.ts:397` makes the one switch the engines `['r']`, `rImages`
   is a core setting drawn by `SettingsHost.vue:220`, `http.ts:303` takes a run with no header for R: an engine from
   elsewhere, on for the device, is turned on by `--engine` alone. An options schema on run-kit's `Engine` and
-  `Environment`, kept by the hub; the engines on are the engine components on for the device; a carry.
+  `Environment`, kept by the hub; the engines on are the engine components on for the device; a carry. *Done
+  (r1221-engine-options): the schema the manifest's `options`, 1001 §4's (a list of words and a program, given only where
+  Kuraa starts, added), not a Standard Schema on run-kit's types, so that it is drawn and read with the component off;
+  kept in the hub's settings (`componentOptions`), drawn on the component's page under This computer, `--option`
+  (`--r-image`, `--podman` its spellings until 0.39), the carry `r-images-an-option`; a run with no header the engine's
+  named.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
   feature, the run routes. Before `kuraa.code` is an interface to keep.
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
-  `shell.menus`, the count a mark the format gives. Ends A13.
+  `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
+  the format's editor module's `menu` (`kuraa.prosemirror` 1.9, not `shell.menus`: a format runs no page part), listed
+  only where the open editor has them; the conflicts bar stays the core's, its Next the format's command. Left for the
+  owner: the count as a mark (a format gives no page-side marks, and a mark has no count or action).*
 - **M4. Work between devices behind a point.** `peers/work.ts`, `workElsewhere.ts`, `waiting.ts`, `offers.ts` know
   chunk runs and renders by name; what is the core's is "ask a device that offers X, who may ask, how many at once".
   `yours`/`yours-answer` could ride it. A11 is in the general part.

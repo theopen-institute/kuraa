@@ -98,3 +98,57 @@ describe('a title typed', () => {
     expect(l.fileAt('kept.md')?.title).toBe('Kept');
   });
 });
+
+describe('conflicts as the editor says them (1000 A13)', () => {
+  beforeEach(() => vi.stubGlobal('document', { title: '' }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('let go of once no pane shows the file and the list has caught up: a later merge’s conflicts shown', async () => {
+    const D: TreeFile = { ...A, conflicts: 2 };
+    const l = listed([D, B], ['a.md']);
+    // Resolved in the editor: none, ahead of the host's list.
+    l.setLiveConflicts('a.md', 0);
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBeUndefined();
+    l.files.value = [A, B];
+    await nextTick();
+    // The tab closed.
+    l.shown.value = [];
+    await nextTick();
+    // A merge from another device keeps two in it again.
+    l.files.value = [{ ...A, conflicts: 2 }, B];
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBe(2);
+    expect(l.shownFiles.value.find((f) => f.path === 'a.md')?.conflicts).toBe(2);
+  });
+
+  it('kept, the tab closed, until the list has them or has changed since', async () => {
+    const l = listed([{ ...A, conflicts: 1 }, B], ['a.md']);
+    l.setLiveConflicts('a.md', 0);
+    await nextTick();
+    // Closed before the host's list caught up: still none, as the editor said.
+    l.shown.value = [];
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBeUndefined();
+    // The list catches up, then another merge: as the list says.
+    l.files.value = [A, B];
+    await nextTick();
+    l.files.value = [{ ...A, conflicts: 3 }, B];
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBe(3);
+  });
+
+  it('closed with one, resolved elsewhere: none', async () => {
+    const l = listed([A, B], ['a.md']);
+    l.setLiveConflicts('a.md', 1);
+    await nextTick();
+    l.shown.value = [];
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBe(1);
+    l.files.value = [{ ...A, conflicts: 1 }, B];
+    await nextTick();
+    l.files.value = [A, B];
+    await nextTick();
+    expect(l.fileAt('a.md')?.conflicts).toBeUndefined();
+  });
+});

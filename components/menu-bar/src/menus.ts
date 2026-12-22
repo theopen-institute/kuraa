@@ -1,7 +1,7 @@
 // Where each of Kuraa's commands goes in the app's menu bar (0369, step 4): the core's each in the menu a computer's
 // app has it in (Settings in the app's menu, New Document and Add a workspace… in File, the sidebar and the panes in
 // View, Back and Forward in Go and the workspaces beneath them (0909), the shortcuts in Help, what is done to the open
-// document in Document); every component's in Tools, each component's together. Only what can be done now is there
+// document in Document, its format's own among it); every component's in Tools, each component's together. Only what can be done now is there
 // (`commandList`), so the menus change with it; but for the open workspace, listed greyed so that Go names where you are.
 import type { MenuBarItem, MenuBarMenu, PaletteCommand } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
@@ -43,6 +43,9 @@ const PLACE: { readonly [id: string]: string } = {
  */
 const MENU_KEYS: { readonly [id: string]: string } = { 'core:new-document': 'Mod-n', 'core:close-tab': 'Mod-w' };
 
+/** The open document's format's commands (1000 M3: `format:<id>`, Insert a table), in Document with the core's about it. */
+const FORMAT = 'format:';
+
 /** The workspaces' commands (0909: `core:workspace:<id>`), in Go beneath Back and Forward, a line between. */
 const WORKSPACE = 'core:workspace:';
 
@@ -76,7 +79,7 @@ export function menusOf(commands: PaletteCommand[]): MenuBarMenu[] {
     const item: MenuBarItem = { id: c.id, label: c.label, ...(keys ? { keys } : {}), ...(c.disabled ? { disabled: true } : {}) };
     if (c.id.startsWith(WORKSPACE)) {
       workspaces.push(item);
-    } else if (c.id.startsWith('core:')) {
+    } else if (c.id.startsWith('core:') || c.id.startsWith(FORMAT)) {
       const menu = PLACE[c.id] ?? 'document';
       menus.set(menu, [...(menus.get(menu) ?? []), item]);
     } else {

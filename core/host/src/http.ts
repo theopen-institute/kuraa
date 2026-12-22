@@ -299,7 +299,9 @@ const runRoutes: Route[] = [
   }),
 
   served(RUNS.run, { body: { max: PART_BODY } }, async ({ host, body: read }) => {
-    const b = await read(body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().catch('r'), by: opaque }));
+    // A chunk's header as the page sends it (`r label, fig.width = 6`); with none (a caller of its own), the engine named
+    // alone, never R's for another's chunk (1000 M1: the core names no engine).
+    const b = await read(body({ path: given('path'), engine: opaque, chunk: opaque, code: z.string().catch(''), header: z.string().optional().catch(undefined), by: opaque }));
     const path = host.relPath(b.path);
     // Only for a document that is there (0136): every path code is run for gets a session of its own,
     // a process with the memory a session may use, so a name alone must not start one.
@@ -314,7 +316,7 @@ const runRoutes: Route[] = [
       const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
       if ('record' in there) return withStatus(202, there.record);
     }
-    if (engine && environment?.available) return withStatus(202, host.runner.run(path, { engine, code: b.code, header: b.header, chunk, by }));
+    if (engine && environment?.available) return withStatus(202, host.runner.run(path, { engine, code: b.code, header: b.header ?? language, chunk, by }));
     // Not here: a device of the workspace that offers to run it, asked (0368). Its run comes back as that device's.
     const there = await host.runElsewhere({ path, language, code: b.code, chunk, color: by.color }, { name: by.name, color: by.color });
     if ('record' in there) return withStatus(202, there.record);

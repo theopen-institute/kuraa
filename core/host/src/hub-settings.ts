@@ -87,9 +87,10 @@ export class HubSettings {
       // This device's name is PUT /hub/api/device's alone (0332), what it saves PUT /hub/api/saving's (0389), its
       // features and slots PUT /hub/api/device-features' and device-slots' (0417 §10, §7), a person's features set
       // otherwise here PUT /hub/api/person-here's (1000 R7), and whether it looks for updates PUT /hub/api/update-looks'
-      // (0964): a page's settings, loaded before a change of one, never undo it.
-      const { deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates } = store.saved;
-      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates })) {
+      // (0964), and its components' options PUT /hub/api/component-options' (1000 M1): a page's settings, loaded before a
+      // change of one, never undo it.
+      const { deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates, componentOptions } = store.saved;
+      if (await store.save({ ...(v && typeof v === 'object' ? v : {}), deviceName, saveBattery, saveData, deviceFeatures, personHere, deviceSlots, pastVersions, lookForUpdates, componentOptions })) {
         // The workspaces opened again: each one's repository made anew, with the program or without (hostOptions).
         await this.p.reconfigure();
       }

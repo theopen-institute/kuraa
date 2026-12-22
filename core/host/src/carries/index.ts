@@ -7,6 +7,7 @@ import backupXwingNamed from './backup-xwing-named.js';
 import checkpointFromBase from './checkpoint-from-base.js';
 import checkpointsSigned from './checkpoints-signed.js';
 import genesisFromStart from './genesis-from-start.js';
+import rImagesAnOption from './r-images-an-option.js';
 import serverPushMoved from './server-push-moved.js';
 import serverReportsMoved from './server-reports-moved.js';
 import settingsCheckpointFromBase from './settings-checkpoint-from-base.js';
@@ -36,6 +37,7 @@ export const CARRIES: readonly AnyCarry[] = [
   checkpointsSigned,
   serverReportsMoved,
   serverPushMoved,
+  rImagesAnOption,
 ];
 
 export type { AnyCarry, Carry, Contexts, Scope } from './carry.js';

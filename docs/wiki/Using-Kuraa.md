@@ -38,7 +38,7 @@ documents that are on, running R code (and whether Podman is ready for it),
 whether documents may install packages and download tools, and where new workspaces go. Under
 **Advanced**: the starting points for finding other computers on a private network, the limits on each
 document's code (memory, CPUs, disk), what a workspace can ask for (writing to its own folder, the
-network), base images R may use, where packages and tools are kept, and how soon edits are written
+network), where packages and tools are kept, and how soon edits are written
 and versions saved. A value that is wrong is refused, saying what. Saving reopens every workspace
 with them, committing pending edits first, at the same address and access code, and the page reloads.
 A flag given at start wins over its setting, and the window says so. The desktop app keeps them in

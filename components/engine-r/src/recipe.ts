@@ -5,8 +5,9 @@
 // system libraries its package installs added. Names are validated so they
 // cannot smuggle in commands.
 //
-// A workspace may name only a base image the operator allows (the engine's
-// option `images`, from --r-image; the default image always): an image is code.
+// A workspace may name only a base image the device's owner allows (the engine's
+// option `images`, its manifest's: set on its page in Settings › Components, or
+// --option engine-r.images=…; the default image always): an image is code.
 // Its ENTRYPOINT is overridden where it runs, but its ONBUILD instructions run
 // when the image is built, with the network, so allow only images you trust.
 import { existsSync } from 'node:fs';
@@ -32,7 +33,7 @@ const IMAGE = /^[A-Za-z0-9./:@_-]+$/;
 
 interface Requirements { image?: unknown; packages?: unknown; system?: unknown; renv?: unknown }
 
-/** The operator's options for the R engine. */
+/** The R engine's options, as its manifest declares them and the device's owner set them (1000 M1). */
 export interface ROptions {
   /** Base images a workspace may name in .kuraa/run.json, besides the default. */
   images?: string[];

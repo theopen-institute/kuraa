@@ -307,8 +307,10 @@ workspaces and history, their settings, their credentials) is sealed by the same
 opened again as they come back ([0073](../decisions/0073-encrypted-spaces.md), step 4b). A computer of theirs can open
 it too, with no browser: as it stops, the server device seals its key to each of their devices, and their computer
 opens that and gives it back. Their computer does so itself when a run of theirs waits for a device that can run it:
-on a server started with `--engine` (and `--env`, `--max-run`), their server device runs their own code with the
-server's engines, whatever `--run-for` says for its members. A copy a crash left plain stays
+on a server started with `--engine` (and `--env`, `--max-run`, and `--option <component>.<option>=<value>` for what
+runs code's options: `engine-r.images=<image>`, `env-podman.podman=<path>`, or `--podman <path>` until 0.39), their
+server device runs their own code with the server's engines and their options, whatever `--run-for` says for its
+members. A copy a crash left plain stays
 plain until they next come back and leave. So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
 Firefox, by a phone, or by a password manager that supports it; another is refused, and a server device from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by

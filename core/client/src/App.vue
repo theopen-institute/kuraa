@@ -138,7 +138,7 @@ for (const b of props.blocks ?? []) {
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -1399,6 +1399,8 @@ useBrowserTrail({
   switchTo: (id) => void switchWorkspace(id),
   stillThere,
 });
+/** A format's commands as its editor module lists them (1000 M3): none where that module is off where you are. */
+const formatMenu = (typeId: string | undefined) => (typeId ? (editorFor(typeId)?.menu ?? []) : []);
 // What can be done now, by name (0192: Go to file's, after `>`): the core's own, then every component's (appCommands.ts).
 const { coreCommands, commandList } = useAppCommands({
   activeTab: () => tabOf(layout.value.active),
@@ -1439,6 +1441,7 @@ const { coreCommands, commandList } = useAppCommands({
   setFormatBar,
   readOnly: () => readOnly.value,
   conflicts: () => fileAt(path.value)?.conflicts ?? 0,
+  formatMenu: () => formatMenu(type.value?.id),
   openSettings: (section) => openSettings(section),
   // Where this app opens `kuraa:` links (0502): the open document's, by its id where it has one (0182).
   ...(props.shell.platform?.get('links') ? { copyLink: () => void copyLink() } : {}),
@@ -1604,6 +1607,11 @@ const paneApp = makePaneApp(shellState, {
   linkAct,
   showPage,
   fileAt,
+  // The bar over a document's conflicts (0192): its format's command for the next, with its keys as they are now (1000 M3).
+  conflictsCommand: (typeId) => {
+    const c = formatMenu(typeId).find((x) => x.when === 'conflicts');
+    return c ? { id: c.id, label: c.label, keys: c.keys ? shortcuts.editorKeys(c.keys) : '' } : null;
+  },
 });
 
 // What navigation is told (0087): the layout, of the workspace and what it places; the views, of the files and the open

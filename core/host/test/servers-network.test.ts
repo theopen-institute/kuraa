@@ -749,9 +749,13 @@ describe('a server in a workspace (0099)', () => {
   it('changes nothing: what the server’s key signs is kept out on the members’ devices', async () => {
     const { a, dirA, s, dirS } = await withServer();
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 15_000, 'the server online');
-    // Whoever runs the server writes a file through its host: committed there, signed by the server's key.
-    expect((await api(s, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'planted.md', content: '# Planted\n' }) })).status).toBe(201);
-    await until(() => git(dirS, 'log', '-1', '--format=%s').length > 0 && read(dirS, 'planted.md') !== null, 10_000, 'the server’s commit');
+    // Whoever runs the server is refused by its host as they ask (1000 R1).
+    expect((await api(s, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'planted.md', content: '# Planted\n' }) })).status).toBe(403);
+    expect(existsSync(join(dirS, 'planted.md'))).toBe(false);
+    // So they put a file in its folder, past that: committed there, signed by the server's key.
+    writeFileSync(join(dirS, 'planted.md'), '# Planted\n');
+    await s.host.serial((turn) => s.host.commitPaths(turn, ['planted.md'], 'Create planted.md'));
+    expect(git(dirS, 'log', '--format=%s', '--', 'planted.md')).toBe('Create planted.md');
     // It reaches Ada's device and is kept out, the merge saying so.
     await until(() => /Kept planted\.md as it was/.test(git(dirA, 'log', '-1', '--merges', '--format=%B')), 20_000, 'the server’s change kept out');
     expect(existsSync(join(dirA, 'planted.md'))).toBe(false);

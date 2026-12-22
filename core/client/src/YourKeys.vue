@@ -27,6 +27,8 @@ import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
 import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } from './shell.js';
+import { askConfirm } from './ask.js';
+import { notConfirmed } from './errors.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -35,8 +37,8 @@ import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
-import type { SucceedsInfo } from '@kuraa-writer/core-routes';
-import { switchPerson } from './people.js';
+import type { RetiringShown, SucceedsInfo, TakenOverShown } from '@kuraa-writer/core-routes';
+import { followRetirement, retireWaits, switchPerson } from './people.js';
 import PairingCode from './PairingCode.vue';
 import IdentityTroubleDialog from './IdentityTroubleDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
@@ -97,7 +99,34 @@ async function loadSucceeds(tries = 30): Promise<void> {
   succeeds.value = await props.api.succeeds().catch(() => succeeds.value);
   if (succeeds.value && !succeeds.value.carried && tries > 0) setTimeout(() => void loadSucceeds(tries - 1), 2000);
 }
+/** Your identity being retired into another of yours (1010); and those retired into it here. */
+const retiring = shallowRef<RetiringShown | null>(null);
+const taken = shallowRef<TakenOverShown[]>([]);
+async function loadRetiring() {
+  const r = props.hub && !props.shell.signedIn ? await props.api.retiring().catch(() => null) : null;
+  retiring.value = r?.retiring ?? null;
+  taken.value = r?.taken ?? [];
+  // This device signs out by itself once all has passed on, and the page follows.
+  if (props.hub && retiring.value) followRetirement(props.api, props.hub, (now) => (retiring.value = now));
+}
+const stoppingRetire = ref(false);
+const retireError = ref<string | null>(null);
+async function stopRetiring() {
+  if (!(await askConfirm(S.retire.stopAsk(retiring.value!.to.name), S.retire.stop.replace(/…$/, '')))) return;
+  stoppingRetire.value = true;
+  retireError.value = null;
+  try {
+    await props.api.retireStop();
+    retiring.value = null;
+  } catch (e) {
+    retireError.value = notConfirmed(e) ? S.errors.notConfirmed : (e as Error).message;
+  } finally {
+    stoppingRetire.value = false;
+  }
+}
+defineExpose({ loadRetiring });
 const load = async () => {
+  void loadRetiring();
   if (person.value) me.value = await person.value.get();
   await loadSucceeds();
   // The server keeping your identity (0611), where one does.
@@ -791,9 +820,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
       <template v-if="person && me">
 
+        <!-- This identity being retired into another of yours (1010): what it waits for, and Stop…. -->
+        <section v-if="retiring" class="settings-part account-warning" data-testid="retiring-here">
+          <p role="status">{{ S.retire.passing(retiring.to.name) }}</p>
+          <p v-for="line in retireWaits(retiring)" :key="line" class="menu-facts">{{ line }}</p>
+          <div class="menu-actions"><button type="button" :disabled="stoppingRetire" data-testid="retire-stop" @click="stopRetiring">{{ S.retire.stop }}</button></div>
+          <p v-if="retireError" class="menu-facts person-error" role="status">{{ retireError }}</p>
+        </section>
         <!-- Removed from another device of yours (0433): signing in again brings this one back, where your identity is:
              at the server keeping it (your passkey), or from the device keeping it (the words) or your recovery key. -->
-        <section v-if="me.removed && account && !me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
+        <section v-else-if="me.removed && account && !me.identity?.keyHere" class="settings-part account-warning" data-testid="removed-here">
           <p role="alert">{{ S.account.removedHere }}</p>
           <div class="menu-actions"><button type="button" class="primary" data-testid="again-server" @click="againAtServer">{{ S.account.againServer }}</button></div>
         </section>
@@ -917,6 +953,12 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           </ul>
           <p class="menu-facts" data-testid="account-earlier-again">{{ S.account.earlierAgain }}</p>
           <ClaimOwnershipDialog v-if="claimingEarlier && hub" :api="hub.workspaceApi(claimingEarlier.id)" :workspace="claimingEarlier.name" reclaim @cancel="claimingEarlier = null" @claimed="claimedEarlier" />
+        </div>
+        <!-- Others of yours retired into this one (1010): what came with each, and what is still on its way here. -->
+        <div v-for="t in taken" :key="t.at" class="pref-group subpanel-group" :data-testid="`taken-over:${t.name}`">
+          <h4>{{ S.retire.taken(t.name) }}</h4>
+          <p v-if="t.carried" class="menu-facts">{{ S.account.carried(t.carried.settings, t.carried.themes, t.carried.credentials) }}</p>
+          <p v-if="t.waiting.length" class="menu-facts">{{ S.retire.waitWay(t.waiting) }}</p>
         </div>
         <!-- Recovery options… (0753, 0759): a dialog, asking what happened, then doing it: a lost
              device removed, your identity recovered with its key, or a new identity made in its place. -->

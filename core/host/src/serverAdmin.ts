@@ -186,6 +186,8 @@ export type AddRequest =
   | { t: 'admin-words'; as?: AsIdentity }
   | { t: 'remove-admin'; id: string; as?: AsIdentity }
   | { t: 'owner'; id: string; as?: AsIdentity }
+  /** Whoever asks retired into another identity (1010), known by its log: their role here is the other's from now on. */
+  | { t: 'succeed'; id: string; name: string; events: unknown[]; as?: AsIdentity }
   // Its settings and how it stands (0638): asked by its owner and admins; changed, tried, restarted and left by its owner.
   | { t: 'settings'; as?: AsIdentity }
   | { t: 'set-settings'; change: ServerSettingsChange; as?: AsIdentity }
@@ -226,7 +228,7 @@ export type AddRequest =
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
-  r.t === 'device-key' || r.t === 'device' || r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'set-for-people' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
+  r.t === 'device-key' || r.t === 'device' || r.t === 'admin-words' || r.t === 'owner' || r.t === 'succeed' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'set-for-people' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
 
 /** The server's answer but a refusal. */
 type Answered =
@@ -261,6 +263,8 @@ const requests = (as: z.ZodType<AsIdentity>) =>
   [
     z.object({ t: z.enum(['people', 'admin-words']), as }),
     z.object({ t: z.enum(['remove-admin', 'owner']), id: hexKey, as }),
+    // 1010: the log is the server's to judge, as anyone's who asks is.
+    z.object({ t: z.literal('succeed'), id: hexKey, name: z.string().min(1).max(200), events: z.array(z.unknown()).min(1).max(1000), as }),
     // 0638: the change itself is the server's to check (settings.ts there), each setting by its own rule.
     z.object({ t: z.enum(['settings', 'restart', 'about', 'update']), as }),
     z.object({ t: z.literal('set-settings'), change: z.record(z.string(), z.unknown()), as }),

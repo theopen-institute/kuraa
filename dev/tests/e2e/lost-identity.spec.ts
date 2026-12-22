@@ -1,6 +1,7 @@
 // Someone who lost their identity (0686, 0688, 0738, 0740), in the app: an admin gives a new identity the old one's
 // place, or invites it back in that place by a link it joins by; a member founds the workspace again in its owner's
-// place, and the owner's copy is told; the owner's new identity founds it again from the old folder. Each host with a
+// place, and the owner's copy is told; the owner's new identity founds it again from the old folder. And someone who goes
+// on as another identity they have (1010): an admin gives that one their place, by their word. Each host with a
 // browser on it, on a local DHT, so nothing leaves this machine.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +11,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { joinWorkspace, startHost, startHub } from '../../../core/host/test/kuraa-host.js';
-import { createPerson } from '../../../core/host/src/peers/person.js';
+import { createPerson, type Person } from '../../../core/host/src/peers/person.js';
+import { PersonKeys } from '../../../core/host/src/peers/personKeys.js';
 import { keptKey } from '../../../core/host/src/base/keys.js';
 import { claimOwnership, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
@@ -36,8 +38,10 @@ async function workspace(prefix: string, others: string[]) {
   git(dirA, 'commit', '-q', '-m', 'Initial');
   const peers = { bootstrap: testnet.bootstrap as never };
   const keys = mkdtempSync(join(tmpdir(), `kuraa-e2e-${prefix}-keys-`));
+  const persons = new Map<string, Person>();
   const as = async (name: string) => {
     const person = await createPerson(name, join(keys, name, 'person.json'));
+    persons.set(name, person);
     return { ...peers, person, signing: await keptKey(join(keys, name, 'signing.json')) };
   };
   const asAda = await as('Ada');
@@ -49,7 +53,7 @@ async function workspace(prefix: string, others: string[]) {
     await joinWorkspace({ dir, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: `${name}’s laptop`, bootstrap: peers.bootstrap, timeoutMs: 20_000, person: who.person, signing: who.signing });
     hosts.push(await startHost({ features: standardFeatures, manifests: standardManifests, dir, staticDir: STATIC, timings: TIMINGS, peers: who, invites: { peers: who } }));
   }
-  return { hosts, bootstrap: peers.bootstrap, dir: dirA, close: async () => {
+  return { hosts, persons, bootstrap: peers.bootstrap, dir: dirA, close: async () => {
     for (const h of hosts.reverse()) await h.close().catch(() => undefined);
     await testnet.destroy();
   } };
@@ -96,6 +100,39 @@ test('an admin, sure of it, gives a new identity the place of the one it lost (0
     await ada.getByTestId('member-back').click();
     await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });
     await expect(ada.getByTestId('continues:Bea')).toBeVisible();
+  } finally {
+    await w.close();
+  }
+});
+
+test('an admin gives the place of someone who says they go on as another identity (1010)', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const w = await workspace('goes-on', ['Bo']);
+  try {
+    const [a, b] = w.hosts;
+    const ada = await open(browser, a!, 'Ada');
+    await expect(ada.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
+    // Bo's other identity, in no workspace yet; his word, as Retire this identity… gives it.
+    const file = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-goes-on-next-')), 'person.json');
+    await createPerson('Bo B.', file);
+    const bo = w.persons.get('Bo')!;
+    const keys = new PersonKeys(file);
+    await b!.host.peers!.goOnAs(await keys.successorSaid('His device'), { handover: (ask) => keys.handoverWord(ask, bo), goesOn: (ask) => keys.goesOnWord(ask, bo) });
+    await expect(ada.getByTestId('goes-on:Bo')).toBeVisible({ timeout: 20_000 });
+    await ada.getByTestId('person:Bo').click();
+    await expect(ada.getByTestId('member-goes-on')).toContainText('Bo goes on as Bo B.');
+    await expect(ada.getByTestId('member-invite-back')).toHaveCount(0);
+    if (process.env.KURAA_SHOTS) await ada.screenshot({ path: join(process.env.KURAA_SHOTS, 'admin.png') });
+    await ada.getByTestId('member-goes-on-give').click();
+    await ada.getByTestId('ask').getByRole('button', { name: 'Give them the place' }).click();
+    // No one is taken out by it: Bo stays until he leaves by himself.
+    await expect(ada.getByTestId('member-goes-on')).toHaveCount(0, { timeout: 20_000 });
+    await ada.getByTestId('member-back').click();
+    await expect(ada.getByTestId('person:Bo B.')).toBeVisible({ timeout: 20_000 });
+    await expect(ada.getByTestId('person:Bo')).toBeVisible();
+    await b!.host.peers!.leave();
+    await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });
+    await expect(ada.getByTestId('continues:Bo B.')).toBeVisible();
   } finally {
     await w.close();
   }

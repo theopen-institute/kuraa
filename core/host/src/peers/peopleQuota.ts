@@ -7,7 +7,7 @@
 // recovery's rotation) was taken anywhere. So each maker has a share of its own, sized far past what a person makes:
 //
 // - an identity: its key events (KEY_EVENTS_MOST), and what its keys say of signing keys and X-Wing keys (vouch, xwing:
-//   PERSON_MOST), only its keys can sign, with what a backup key says of its X-Wing half (backup-xwing, 0806: anyone can
+//   PERSON_MOST) and of whom it goes on as (goes-on, 1010), only its keys can sign, with what a backup key says of its X-Wing half (backup-xwing, 0806: anyone can
 //   make a backup key, so the one its log names now ranks first, the rest last);
 // - a signing key: the devices that say they sign with it (signs) and what it said of where the workspace went on
 //   (continues, founded, joined): KEY_MOST, only it can sign (no identity is needed to make one).
@@ -33,7 +33,7 @@ import { saidKey } from './recordIndex.js';
 import { backupNamed } from './backupKey.js';
 
 /** The records a maker's share counts (revoke-key never: 0793): of who people are, and checkpoints (0974). */
-export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'xwing', 'backup-xwing', 'checkpoint']);
+export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'joined', 'goes-on', 'xwing', 'backup-xwing', 'checkpoint']);
 
 /**
  * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
@@ -62,6 +62,7 @@ export function makerOf(r: MemberRecord): string | null {
   if (r.kind === 'key-event' || r.kind === 'vouch' || r.kind === 'xwing') return `i:${r.kind === 'key-event' ? r.subject : r.person}`;
   // A backup key's word for its X-Wing half (0806): in its identity's share, as what its keys say is.
   if (r.kind === 'backup-xwing') return `i:${r.subject}`;
+  if (r.kind === 'goes-on') return `i:${r.subject}`;
   if (r.kind === 'signs') return `k:${r.subject}`;
   if (r.kind === 'continues' || r.kind === 'founded' || r.kind === 'joined') return `k:${r.signer}`;
   return null;
@@ -168,7 +169,7 @@ export function overShares(list: readonly MemberRecord[], most: PeopleMost = PEO
     // What counts as the identity's word first (0801): by the key it is said with, a thief's flood under a key a recovery
     // replaced ranked with the person's own vouches under it, by the key spoken of, and so pushed out what the recovery kept.
     // A key no event of the identity's kept names, last.
-    const counts = (r: MemberRecord) => (state && vouchCounts(state, r.personKey!, r.subject) ? '0' : '1');
+    const counts = (r: MemberRecord) => (state && (r.kind === 'goes-on' ? r.personKey === state.current : vouchCounts(state, r.personKey!, r.subject)) ? '0' : '1');
     // A backup key's word (0806): first where it is the backup key the log names now, else last of all.
     const backups = new Set(state?.events.map((e) => (e as { backup?: string }).backup).filter(Boolean));
     const rank = (r: MemberRecord) => (r.kind === 'backup-xwing' ? (r.box === backupNamed(state?.events ?? []) ? '00' : backups.has(r.box) ? '12' : '13') : `${counts(r)}${ranks.get(r.personKey!) ?? '2'}`);
@@ -220,7 +221,7 @@ export function overOutsiders(kept: Map<MemberRecord, string>, isIn: (who: strin
     if (isInside === undefined) known.set(maker, (isInside = inside(maker)));
     if (isInside) continue;
     // By maker, then as within its share (an identity's events before what its keys said).
-    const within = r.kind === 'key-event' ? `0${eventRank(r.event!)}` : r.kind === 'signs' ? `1${r.by}` : `2${r.kind === 'vouch' || r.kind === 'xwing' ? saidKey(r) : r.sig}`;
+    const within = r.kind === 'key-event' ? `0${eventRank(r.event!)}` : r.kind === 'signs' ? `1${r.by}` : `2${r.kind === 'vouch' || r.kind === 'xwing' || r.kind === 'goes-on' ? saidKey(r) : r.sig}`;
     outside.push([`${maker}\0${within}`, r]);
   }
   past(outside, most.outsiders, over);

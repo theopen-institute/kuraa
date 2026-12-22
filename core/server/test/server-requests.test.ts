@@ -44,6 +44,7 @@ const REQUESTS: { [K in AddRequest['t']]: { ask: Extract<AddRequest, { t: K }>; 
   'admin-words': { ask: { t: 'admin-words' }, may: 'owner', identity: true },
   'remove-admin': { ask: { t: 'remove-admin', id: ID }, may: 'owner', identity: true },
   'owner': { ask: { t: 'owner', id: ID }, may: 'owner', identity: true },
+  'succeed': { ask: { t: 'succeed', id: ID, name: 'Ada', events: [{ t: 'icp' }] }, may: 'role', identity: true },
   'settings': { ask: { t: 'settings' }, may: 'role' },
   'set-settings': { ask: { t: 'set-settings', change: { name: 'Lab' } }, may: 'owner', identity: true },
   'test-mail': { ask: { t: 'test-mail', to: 'ada@example.org' }, may: 'owner' },
@@ -102,6 +103,34 @@ describe('what a server is asked', () => {
     await expect(askServer(other, { t: 'people' }, { ...as, as: { name: 'Ada', events: ada.events, secretKey: crypto.keyPair().secretKey } })).rejects.toThrow(/could not be checked/);
     expect(heard).toEqual([]);
   }, 120_000);
+
+  it('someone with a role retired into another identity (1010): their role is the other’s, the owner’s too, and they have none', async () => {
+    const { checkIdentity, identityProof, newClaim } = await serverAdds();
+    const keys = await personKeys();
+    const [owner, admin, now] = await Promise.all(['Ada', 'Bob', 'Ada now'].map((n) => keys.createPerson(n, join(tmp(n), 'person.json'))));
+    const paired = new Paired({ data: tmp('data'), signing: crypto.keyPair(), name: 'Shelf', join: async () => undefined });
+    await paired.people.start();
+    const ask = async (r: AddRequest, who: IdentitySigner): Promise<AddAnswer> => {
+      const h = crypto.randomBytes(32);
+      return paired.answer(r, checkIdentity(JSON.parse(JSON.stringify(identityProof(h, who))), h)!).catch((e: Error) => ({ t: 'refused', message: e.message }));
+    };
+    for (const [who, role] of [[owner!, 'person'], [admin!, 'admin']] as const) {
+      const claim = newClaim();
+      await paired.people.offerClaim(claim, role, Date.now() + 60_000);
+      await ask({ t: 'claim', claim }, who);
+    }
+    const into = { t: 'succeed' as const, id: now!.id, name: 'Ada now', events: now!.events };
+    // Another's log under the id named: refused, nothing changed.
+    expect(await ask({ ...into, events: admin!.events }, owner!)).toMatchObject({ t: 'refused' });
+    expect(paired.people.roleOf(owner!.id)).toBe('owner');
+    expect(await ask(into, owner!)).toMatchObject({ t: 'done' });
+    expect([paired.people.roleOf(owner!.id), paired.people.roleOf(now!.id), paired.people.roleOf(admin!.id)]).toEqual([null, 'owner', 'admin']);
+    // An admin retired into the owner: the owner still, and one role between them.
+    expect(await ask(into, admin!)).toMatchObject({ t: 'done' });
+    expect([paired.people.roleOf(admin!.id), paired.people.roleOf(now!.id)]).toEqual([null, 'owner']);
+    expect(await ask({ t: 'people' }, now!)).toMatchObject({ t: 'people', you: 'owner', admins: [] });
+    expect(await ask(into, owner!)).toMatchObject({ t: 'refused', code: 'no-role' });
+  }, 60_000);
 
   it('who may ask each: no one without a role, an admin nothing of the owner’s, a device nothing of the identity’s', async () => {
     const { checkIdentity, identityProof, newClaim } = await serverAdds();

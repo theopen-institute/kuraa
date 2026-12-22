@@ -70,7 +70,7 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.lacksHandover ? S.health.unsettledHandover(at(s.unmovedSince)) : s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     const proposed = p.people?.proposed;
-    if (proposed && proposed.spaces + proposed.places > 0) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
+    if ((proposed && proposed.spaces + proposed.places > 0) || p.people?.people.some((x) => x.goesOn?.may)) out.push({ level: 'delayed', text: S.health.proposed, where: 'people' });
     // Kept by your own devices alone (0862): no one else in it, no server, no personal backup. A recovery finds copies of
     // it only where someone or something else keeps one (0806, 0828), so losing every device of yours loses it.
     const ppl = p.people;

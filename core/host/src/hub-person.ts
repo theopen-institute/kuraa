@@ -20,6 +20,8 @@ import type { SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
+import type { HubRetire } from './hub-retire.js';
+import type { TakenOver } from './takenOver.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
 import type { RecoveryChoiceFrom } from './recoveryChoice.js';
 
@@ -63,6 +65,9 @@ export interface HubPersonPort {
   keptBy(workspace: string): Promise<string | null>;
   /** Your workspaces the meeting point found (0806, step 3), offered as on any computer of yours. */
   foundYours(list: readonly FoundYours[]): void;
+  /** This identity retired into another of theirs, and others into it (1010). */
+  retire(): HubRetire;
+  takenOver(): TakenOver;
   log(m: string): void;
 }
 
@@ -199,6 +204,7 @@ export class HubPerson {
     },
     youSource: async () => (await this.p.you()?.source()) ?? null,
     succeeds: () => this.succeeds(),
+    retiring: () => ({ retire: this.p.retire(), takenOver: this.p.takenOver() }),
     youJoin: async (src) => this.p.you()?.join(src),
     deviceName: async () => (await this.p.deviceName()).name,
     accountServer: () => this.p.accountServer(),

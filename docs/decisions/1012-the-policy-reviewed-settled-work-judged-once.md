@@ -14,13 +14,14 @@ The chain of checkpoints ([0903](0903-the-policy-settled-by-checkpoints.md)) set
 its *outcome*. Every device judges all of it again at each reading, from the genesis, by who is who as all records held
 now say. So what someone's identity does today can change whether what they did last month counted. Records 0918, 0939,
 0942, 0945, 0974 and 0979 each close one way that happens, and Mateo's loss in 0.34.0 was one. The twelve files that read and judge
-the policy went from 2,905 lines (0.33.0) to 4,009 (0.36.3), and are 4,961 on the branch meant for 0.37.
+the policy went from 2,905 lines (0.33.0) to 4,009 (0.36.3), and were 4,961 on the branch meant for 0.37 while it held
+1003.
 
 ## Mended
 
 Each shown first by a test that failed (`policy-1012.test.ts`), unless said.
 
-1. **A handover undone by its giver's next move** (1011, 2, on the branch `retire-without-policy`). It counted only
+1. **A handover undone by its giver's next move** ([1011](1011-three-weaknesses-in-the-policys-reading.md), 2). It counted only
    where signed by the giver's identity's key *now*: once they moved their identity to another device, every device read
    them as the owner again, and those that had followed the handover settled nothing more. A key the identity has moved
    from counts still, as the move is that key's own word. One a recovery replaced does not, as a thief may have used it;
@@ -55,8 +56,9 @@ did, until they are updated.
 
 ## Proposed: settled work judged once
 
-1. **What 1003 added is kept out of 0.37** while it is paused. `protocol-34-fixes` holds its branch, merged. Its placing
-   of the changes of identities in checkpoints is what step 2 needs; its successors and places are not.
+1. **What 1003 added is kept out of 0.37.** *Done (the owner, 2026-12-22): 0.37's branch is made without it, and
+   [1010](1010-an-identity-retired-without-a-new-rule.md) is there in its place.* Its placing of the changes of identities
+   in checkpoints is what step 2 needs; its successors and places are not.
 2. **One fold over the order, kept.** Everything the policy is judged from has a place in the order: identities' changes
    and statements too, as revocations and claims have. Who is who becomes part of the state, and judging is one function from a
    state and a record to the next state. A device keeps the state at the last checkpoint it followed, and judges only

@@ -7,9 +7,10 @@ import type { KeyEvent } from './kel.js';
 import type { SecretPair } from '../base/keys.js';
 import type { SigningKey } from '../signer.js';
 import {
-  createPerson, deleteKeys, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
+  createPerson, deleteKeys, goesOnWord, handoverWord, identityHome, keepOwnVouch, nameBackupXwingWith, ownRevocation, personInfo, readPerson, recoverPerson, recoveryJudged, recoveryLine, recoverySaved, recoveryState,
   renamePerson, revokeKey, sayName, signingFile, signingKey, vouchedHere, type KeysKnown, type Person, type Vouched,
 } from './person.js';
+import { successorSaid } from './successor.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, type Revoked } from './revoked.js';
 import {
   adoptLog, keepMoveInPending, keepVouched, movedAway, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type AskedKey, type MoveInPending,
@@ -49,6 +50,9 @@ export class PersonKeys {
   readonly ownRevocation = () => ownRevocation(this.file);
   readonly revokeKey = (key: string, o: { lost?: boolean } = {}) => revokeKey(key, this.file, o);
   readonly handoverWord = (ask: Parameters<typeof handoverWord>[0], given?: Person | null) => handoverWord(ask, this.file, given);
+  /** This identity's word that it goes on in a workspace as another (1010); and this device's person as said to one that goes on as them. */
+  readonly goesOnWord = (ask: Parameters<typeof goesOnWord>[0], given?: Person | null) => goesOnWord(ask, this.file, given);
+  readonly successorSaid = (device: string) => successorSaid(device, this.file);
   readonly vouchedHere = () => vouchedHere(this.file);
   readonly requestKey = () => requestKey(this.file);
   readonly keepVouched = (v: unknown, asked: AskedKey) => keepVouched(v, asked, asked.file ?? this.file);

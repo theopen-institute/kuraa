@@ -2181,13 +2181,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - When the transition goes (0.37), a handover by a device's key alone counts for nothing, and a workspace whose owner's role was handed on so is its giver's again, until they hand it on anew, by their identity.
 
-### [1003](1003-an-identity-retired-into-another.md) An identity retired into another
-
-*Not decided* ([Not decided](1003-an-identity-retired-into-another.md#not-decided)):
-
-- Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
-- Retiring into an identity on no device of yours (someone else's): the four words would let it.
-
 ### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
 
 *Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
@@ -2201,6 +2194,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A device removed as lost or stolen (0916) joins again as a new copy: work it had not sent stays in the copy before, and is not brought over.
 - Work refused for another reason, in a file never taken in, is still said nowhere in the app.
+
+### [1010](1010-an-identity-retired-without-a-new-rule.md) An identity retired without a new rule
+
+*Not decided* ([Not decided](1010-an-identity-retired-without-a-new-rule.md#not-decided)):
+
+- Whether an admin's place should pass in two parts: as a member at once, by themselves, with the owner asked for the admin's role alone.
+- Whether the old identity should say of itself that it is retired, as a note that decides nothing, so that someone who invites it by mistake is told who to invite instead.
 
 ### [1012](1012-the-policy-reviewed-settled-work-judged-once.md) The policy reviewed: mends, and settled work judged once
 

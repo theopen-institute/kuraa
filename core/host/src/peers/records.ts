@@ -46,14 +46,14 @@ import { hashing } from '../base/crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
+import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, goesOnText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText, xwingKeyText, xwingStatementText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, readEntry, sealedSecret, sealedSecretText, signedOp, type PolicyEntry, type SealedSecret, type SignedEntry, type SignedOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'rekey' | 'continues' | 'founded' | 'joined' | 'xwing' | 'backup-xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'rekey' | 'continues' | 'founded' | 'joined' | 'goes-on' | 'xwing' | 'backup-xwing';
 
 export interface MemberRecord {
   v: 1;
@@ -150,6 +150,10 @@ export interface MemberRecord {
    * joined (0753): `person` goes on in the claim under `subject`, its genesis, leaving this workspace for it; `signer`,
    * a signing key of theirs, whose `proof` signs joinedMessage. Made before their device leaves, so those who stay see
    * who joined each claim.
+   *
+   * goes-on (1010): the identity `subject` says, by its own key (`personKey`, `proof`: goesOnMessage), that it goes on here
+   * as `person`, another of the same person's; as itself, that it does not after all. Of several, the higher `n` counts.
+   * It gives nothing: an admin gives the place (0686), and says so by `continues`, whose `subject` is then that identity.
    */
   places?: [string, string, 'admin' | 'member'][];
   /** founded (0753): the claim contests the owner's place rather than reclaiming it. */
@@ -236,6 +240,8 @@ export const keyNameMessage = (key: string, person: string, name: string, server
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
  */
 export const continuesMessage = (workspace: string, removal: string, person: string) => Buffer.from(signedText('kuraa-continues', workspace, removal, person));
+/** What an identity signs to say it goes on here as another of the same person's (1010); as itself: not after all. */
+export const goesOnMessage = (workspace: string, person: string, to: string, n: number) => Buffer.from(goesOnText(workspace, person, to, n));
 /**
  * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
  * with the places to give back (0689).
@@ -266,8 +272,8 @@ export const sign = (message: Buffer, key: SigningKey, role: Role) => signHex(ro
 /** Whether a record is one a device makes about itself (signs; ack, 0072): the latest of each device counts. */
 export const aboutItself = (k: RecordKind) => k === 'signs' || k === 'ack';
 
-/** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing): any member may pass it on. */
-export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing';
+/** Whether a record is one a person makes, with their identity's signature (vouch, revoke-key, xwing, goes-on): any member may pass it on. */
+export const byPerson = (k: RecordKind) => k === 'vouch' || k === 'revoke-key' || k === 'xwing' || k === 'goes-on';
 
 /** A policy record's operation as it was signed (its hash and signature checked on it). */
 export const signedEntry = (r: MemberRecord): SignedEntry => ({ id: r.subject, op: r.op!, parents: r.parents!, signer: r.signer!, proof: r.proof!, ...(r.person !== undefined ? { person: r.person, n: r.n } : {}) });
@@ -368,6 +374,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
+  // An identity that goes on here as another (1010), by its own key. An older device reads it as no known kind.
+  anyRecord.extend({ kind: z.literal('goes-on'), person: hexKey, personKey: identityKey, proof: signature, n: z.int().positive() }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
   anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
@@ -405,6 +413,7 @@ export function readRecord(v: unknown): MemberRecord | null {
   // Its backup key's word alone (whether the identity's log names that backup key is for whoever reads it with the log).
   if (kind === 'backup-xwing' && !backupXwingHolds({ person: rec.subject, backup: rec.box!, xwing: rec.xwing!, proof: rec.proof! })) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'goes-on' && !proven(goesOnMessage(rec.workspace, rec.subject, rec.person!, rec.n!), rec.personKey!)) return null;
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
   if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
@@ -427,7 +436,7 @@ export interface Standing {
    * (a new key they sign with, its vouch, their person's log) is taken, and proves itself; nothing else of theirs.
    */
   back?: Set<string>;
-  /** Of those, the devices of people who left by themselves (0702, M15): where the workspace went on (`founded`), and that they joined it (`joined`), is theirs to say. */
+  /** Of those, the devices of people who left by themselves (0702, M15): where the workspace went on (`founded`), that they joined it (`joined`), and whom they gave a place to (`continues`, 1010), is theirs to say. */
   left?: Set<string>;
   /** Devices whose person is an admin of the workspace (policy.ts); null: no policy yet, every member's word counts (0038). */
   managers: Set<string> | null;
@@ -458,10 +467,10 @@ export interface Standing {
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records whose word is wholly their makers' signatures, whoever passes them on: taken from a device out too (judge). */
-const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'xwing', 'backup-xwing', 'policy', 'checkpoint']);
+const OWN_WORD = new Set<RecordKind>(['key-event', 'vouch', 'goes-on', 'xwing', 'backup-xwing', 'policy', 'checkpoint']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'xwing' || k === 'backup-xwing';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'joined' || k === 'goes-on' || k === 'xwing' || k === 'backup-xwing';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in
@@ -477,7 +486,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // from anyone (selfProven): from a device out too (0792, A2), as from one never seen, which it can make itself be with a
   // key of its own. Refused, they reached the devices that took them before it was out, and no others: an identity in
   // dispute on some and not on others, an operation its revoker had seen counting on some alone.
-  if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined') && s.left?.has(r.by))) return 'refuse';
+  if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined' || r.kind === 'continues') && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop

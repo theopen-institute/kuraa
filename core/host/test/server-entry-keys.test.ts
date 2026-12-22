@@ -206,6 +206,7 @@ describe('a server removed (1000 R5)', () => {
     for (const c of [desk, laptop]) {
       expect(await c.servers.list()).toEqual([]);
       expect(await c.servers.accountServer()).toBeNull();
+      expect(await c.servers.withRole()).toEqual([]);
       // Nor by anything written of it from here on.
       await c.servers.markHanded(KEY, WS(3));
       expect(await c.servers.list()).toEqual([]);
@@ -343,7 +344,7 @@ describe('an entry from before, all in one value (1000 R5)', () => {
   });
 });
 
-describe('the settings key made anew (1000 R5, 0454)', () => {
+describe('the settings key made anew, and an identity retired into hers (1000 R5, 0454, 1010)', () => {
   it('seals every key of a server again, over nothing another computer changed meanwhile', async () => {
     const { desk, laptop, sync, later } = await two();
     await desk.servers.keepAccount(LINE, true);
@@ -368,6 +369,22 @@ describe('the settings key made anew (1000 R5, 0454)', () => {
       // A computer that has the new key alone reads all of it.
       expect(openServers([anew], readServerEntries(c.text))).toEqual([await c.servers.accountServer()]);
     }
+  });
+
+  it('keeps a server given with an identity retired, her role there never less, beside what else changes', async () => {
+    const { desk, laptop, sync, later } = await two();
+    await desk.pair('owner');
+    sync();
+    later();
+    await desk.servers.markHanded(KEY, WS(1));
+    await laptop.servers.keepGiven({ ...LINE, at: AT2 }, 'admin');
+    sync();
+    for (const c of [desk, laptop]) expect(await c.servers.withRole()).toEqual([{ line: { ...LINE, at: AT2 }, role: 'owner' }]);
+    // One not hers yet.
+    const other = { name: 'Theirs', key: 'ba'.repeat(32), at: AT };
+    await laptop.servers.keepGiven(other, 'admin');
+    sync();
+    expect(await desk.servers.list()).toMatchObject([{ name: 'Ours' }, { name: 'Theirs', role: 'admin', newWorkspaces: true }]);
   });
 });
 

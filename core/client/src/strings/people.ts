@@ -440,7 +440,7 @@ export const peopleStrings = {
     removeCloseLinks: 'Also close every open invite link',
     /** A new identity in someone's place, who lost theirs (0686): beside its name. */
     continues: (name: string) => `continues ${name}`,
-    continuesTitle: 'They lost their identity key. An admin gave their new one this place.',
+    continuesTitle: 'The same person, with another identity key. An admin gave it this place.',
     continuesSomeone: 'someone who left',
     /** A lost identity's name where what it made is shown (0689): comments, annotations, coding. */
     continuedAs: (was: string, now: string) => (was === now ? `${was} (before)` : `${was} (now ${now})`),
@@ -460,6 +460,12 @@ export const peopleStrings = {
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever uses it? Send it only to ${name}, once you are sure it is them. It works once, for a week.`,
     /** A link already made to invite them back (0740), on the lost person's page, until it is used. */
     invitedBack: (when: string) => `A link to invite them back was made ${when} and is not used yet.`,
+    /** Someone who goes on as another identity of theirs (1010), by their own word: what is said, and giving it their place. */
+    goesOn: (name: string, next: string) => `${name} goes on as ${next}, another identity key of theirs.`,
+    goesOnTag: (next: string) => `goes on as ${next}`,
+    goesOnYou: (next: string) => `You asked for your place here to go to ${next}. An admin gives it.`,
+    goesOnOwner: 'Only the owner can give an admin’s place.',
+    goesOnAsk: (name: string, next: string) => `Give ${next} the place of ${name}? ${name} asked for this, and leaves once ${next} has everything.`,
     takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read ${n === 1 ? 'waits' : 'wait'} for ${n === 1 ? 'its' : 'their'} maker or the owner to add the new identity key.`,
     /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
     proposed: (spaces: number, places: number) => [

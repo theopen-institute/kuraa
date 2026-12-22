@@ -5,7 +5,7 @@ area: people
 # 0686 · A new identity takes the place of a lost one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) and [1003](1003-an-identity-retired-into-another.md).
+> Changed by [0738](0738-a-lost-identity-succeeded.md), [0752](0752-a-new-identity-made-in-place-of-a-lost-one.md), [0753](0753-recovery-made-simple.md) and [1010](1010-an-identity-retired-without-a-new-rule.md).
 <!-- /made -->
 
 > Builds on [0066](0066-permissions-without-a-centre.md) (identities, the policy), [0070](0070-an-owner.md) (the owner

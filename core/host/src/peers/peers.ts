@@ -790,7 +790,7 @@ export class Peers {
    * everything here is held elsewhere too, as far as this device last heard.
    */
   async onlyHere(): Promise<string[]> {
-    return onlyHere(this.host.git, await this.node.heads());
+    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
@@ -844,6 +844,19 @@ export class Peers {
 
   removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
     return this.members.removePerson(person, o);
+  }
+
+  /** This person going on here as another identity of theirs, or as themselves after all, and what is left to do (1010: members.ts). */
+  goOnAs(...a: Parameters<Members['goOnAs']>): Promise<void> {
+    return this.members.goOnAs(...a);
+  }
+
+  goOnAsMyself(...a: Parameters<Members['goOnAsMyself']>): Promise<void> {
+    return this.members.goOnAsMyself(...a);
+  }
+
+  goingOnAs(to: string): ReturnType<Members['goingOnAs']> {
+    return this.members.goingOnAs(to);
   }
 
   /** Someone who lost their identity, recognised in a new one (0686: continuity.ts). */

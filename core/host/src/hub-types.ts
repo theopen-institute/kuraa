@@ -3,6 +3,7 @@
 // those it reads), a workspace as the hub keeps it, lists it and copies or joins it here, a server's
 // part and what it is given of the hub, and what the hub is told of the people on its device (deviceHub.ts). A leaf, so
 // the hub's modules (hub-*.ts) and those it uses name them without importing hub.ts, which imports them.
+import type { SuccessorHere } from './takenOver.js';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HistoryWait } from '@kuraa-writer/core-routes';
@@ -522,6 +523,11 @@ export interface PeopleOnHub {
    * reports); null where the device keeps no one else. A list that cannot be read is left out.
    */
   othersWorkspaces?(): { id: string; dir: string }[] | null;
+  /**
+   * Someone else signed in on this device, by folder, as an identity here is retired into them (1010): what their hub
+   * says and takes; null where they are not signed in.
+   */
+  successorHere?(folder: string): Promise<SuccessorHere | null>;
   /** Whether a signed-out person's workspaces are kept out of sight (a phone's, out of the Files app's); else anyone using the device may open them. */
   outOfSight?: boolean;
   /** Someone whose keys were deleted, where this hub is theirs: only their identity signs in here (step 3). */

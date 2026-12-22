@@ -175,11 +175,20 @@ const windowOf = (folder: string) => personWindow(folder, PEOPLE ? PEOPLE.isFirs
  * The app's data folder held by this process's hubs (0613 L9: `hub.lock`), taken as the first starts: a hub of a start
  * before, still closing after its shell went (it has SHELL_GONE_MS), is waited for, so that two never work on one
  * person's workspaces at once. One still there well after it should have gone is started beside, as before, and said.
+ * The `kuraa` host, on the same folder (a Mac's default for both), is not closing: refused at once, saying so, and asked
+ * again as the app next asks for its hub (1000 S1).
  */
+class DataInUse extends Error {}
 let dataHeld: Promise<void> | null = null;
 function holdData(): Promise<void> {
-  dataHeld ??= begun.hold(join(DATA, 'hub.lock'), { waitMs: SHELL_GONE_MS + 15_000, say: (m) => console.log(`[desktop] ${m}`) }).then(
-    (heldBy) => void (heldBy && console.error(`[desktop] the hub of process ${heldBy} has still not closed: started beside it`)),
+  dataHeld ??= begun.hold(join(DATA, 'hub.lock'), { as: 'app', waitMs: (by) => (by.as === 'kuraa' ? 0 : SHELL_GONE_MS + 15_000), say: (m) => console.log(`[desktop] ${m}`) }).then(
+    (by) => {
+      if (by?.as === 'kuraa') {
+        dataHeld = null;
+        throw new DataInUse(`The kuraa command is running on this computer (process ${by.pid}) and uses the same data. Stop it, then open Kuraa again.`);
+      }
+      if (by) console.error(`[desktop] the hub of process ${by.pid} has still not closed: started beside it`);
+    },
     (e: Error) => console.error(`[desktop] the data folder could not be held: ${e.message}`),
   );
   return dataHeld;
@@ -342,8 +351,14 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     log: logFile,
     home: homedir(),
   }),
+  // Its data in use by the `kuraa` host (1000 S1): answered as such, not as a failure, which on an update's first start
+  // would be taken for the update's.
   start: async () => {
-    const h = await ensureHub();
+    const h = await ensureHub().catch((e: Error) => {
+      if (e instanceof DataInUse) return e;
+      throw e;
+    });
+    if (h instanceof DataInUse) return { inUse: h.message };
     return { url: h.url, token: h.token, root: h.hub.root };
   },
   once: async () => {

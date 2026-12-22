@@ -7,6 +7,8 @@
 export interface ReleasedHost {
   /** Run as an installed service, its output a log: its access code never printed there. */
   service: boolean;
+  /** This start does not count against the version (selfupdate.ts, uncountStart): refused for a reason not its own. */
+  uncountStart(): void;
   /** With --auto-update: look for releases and put each in place, then call `restart` for the service to start it. */
   updateItself(o: { log: (m: string) => void; restart: () => void }): void;
 }

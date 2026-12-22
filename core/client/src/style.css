@@ -563,8 +563,9 @@ dialog.modal-backdrop:focus { outline: none; }
   .peek.side { top: calc(-1 * var(--reach-up)); padding-top: var(--reach-up); }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
-  /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). */
-  .app .panes.nav-drawer .pane-group.active {
+  /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). Not a
+     peek's document, which is under the peek's own bar: drawn up over it, it hid its × (the peek itself reaches up). */
+  .app .panes.nav-drawer .pane-group.active:not(.peek *) {
     top: calc(-1 * var(--reach-up)) !important; padding-top: var(--reach-up);
     background: linear-gradient(var(--surface) 0 0) top / 100% var(--reach-up) no-repeat;
   }

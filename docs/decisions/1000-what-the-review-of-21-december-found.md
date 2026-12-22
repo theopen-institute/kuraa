@@ -378,7 +378,11 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   owner: the count as a mark (a format gives no page-side marks, and a mark has no count or action).*
 - **M4. Work between devices behind a point.** `peers/work.ts`, `workElsewhere.ts`, `waiting.ts`, `offers.ts` know
   chunk runs and renders by name; what is the core's is "ask a device that offers X, who may ask, how many at once".
-  `yours`/`yours-answer` could ride it. A11 is in the general part.
+  `yours`/`yours-answer` could ride it. A11 is in the general part. *Done (r1221-work-point): the host gives the peer
+  layer its kinds of work (`WorkGiven`: offers said and read, whom for, what is asked read and done), runs
+  (`run-work.ts`) and renders (`render-work.ts`) the two there are, and the runs that wait for a device are the host's;
+  the messages as they were. Left: `yours` stays as it is, as riding `work` would change its messages, and a kind of
+  work given by a component, which needs a point of its own in the host kit.*
 - **M5. Smaller.** The shapes language (`format-kit/src/shapes.ts`, 1,302 lines) to `@kuraa-writer/shapes/contract`,
   and `pdf-marks.ts` out of feature-kit to Devices' contract. The Markdown reader in `kernel/readable.ts:25-95` to the
   format's contract, at feature-kit's next major. The author written into exports (`render-author.ts`) to the

@@ -1,33 +1,25 @@
 // What a device offers to do (0368): the work it can do, and for whom, as its hello says to the devices it is paired
 // with, and as each device remembers what the others last said (hints.ts). Not a right: what a device may do is the
-// policy's (Policy.can); what it offers changes as its programs come and go, and nobody signs it. Read here from what
-// another device says, so bounded and checked: what a device says of itself is only ever shown and chosen by.
+// policy's (Policy.can); what it offers changes as its programs come and go, and nobody signs it. The kinds of work are
+// the host's (work.ts, WorkKind): here an offer is a kind's name, for whom, and what else it says, kept bounded as it
+// was said and read by its kind where it is used (readOffers). What a device says of itself is only ever shown and
+// chosen by.
 
 /** For whom a device does a kind of work (0368): nobody else, its own person's other devices, or anyone in the workspace. */
 export type OfferedFor = 'nobody' | 'own' | 'members';
 
-/** A kind of work a device can do (0368). */
-export type Offer =
-  /**
-   * Rendering documents of these file types (`.md`, lower case, with the dot) to these formats (`html`, `pdf`…).
-   * `code`: through an engine, where code runs (R Markdown, a PDF with LaTeX), not sealed as pandoc.wasm and Typst are.
-   */
-  | { work: 'render'; extensions: string[]; formats: string[]; code: boolean; for: OfferedFor }
-  /**
-   * Running code chunks: the languages its engines handle (`r`), in this environment (sandboxed, or it is not offered).
-   * `label`s as people see them: the engine's ("R"), the environment's ("in a Podman container").
-   */
-  | { work: 'run'; engines: { id: string; label: string; handles: string[] }[]; environment: { id: string; label: string }; for: OfferedFor }
-  /**
-   * Keeping the workspace's whole history (0756; 0073 step 6, full history): every past version of what it reads, and,
-   * sealed, the logs of what it does not. Not work sent to it: said for the owner's Health, which counts whole copies.
-   */
-  | { work: 'keep' }
-  /**
-   * Having let past versions of large files go (0771), relying on a whole copy for them. Not work either: said for the
-   * owner's Health, which warns of no whole copy only where a device relies on one.
-   */
-  | { work: 'letGo' };
+/** Work a device can do (0368): its kind, for whom, and what its kind says besides (which documents, which languages). */
+export interface Offer {
+  readonly work: string;
+  readonly for?: OfferedFor;
+}
+
+/** What reads the offers of a kind of work: each as it was said, bounded and of the right shape; null where it is not. */
+export interface OfferReader {
+  /** The kind's name: an offer's `work`. */
+  readonly kind: string;
+  readOffer(said: Record<string, unknown>): Offer | null;
+}
 
 /** What a device last said it offers, and when (ms since 1970): remembered between runs (hints.ts). */
 export interface OffersHeard {
@@ -37,45 +29,54 @@ export interface OffersHeard {
 
 const MOST_OFFERS = 16;
 const MOST_ITEMS = 32;
-const word = (v: unknown, most = 64): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
-const words = (v: unknown, most = 64): string[] => (Array.isArray(v) ? v.filter((w) => word(w, most)).slice(0, MOST_ITEMS) : []);
-const forWhom = (v: unknown): OfferedFor => (v === 'own' || v === 'members' ? v : 'nobody');
+/** The most one offer says, as JSON: what is kept of it before its kind reads it. */
+const MOST_SAID = 64 * 1024;
+
+/** A word said by another device, of a length to keep and show. */
+export const offeredWord = (v: unknown, most = 64): v is string => typeof v === 'string' && v.length > 0 && v.length <= most;
+/** A list said by another device, its first items alone. */
+export const offeredList = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, MOST_ITEMS) : []);
+/** The words of a list said by another device. */
+export const offeredWords = (v: unknown, most = 64): string[] => (Array.isArray(v) ? v.filter((w) => offeredWord(w, most)).slice(0, MOST_ITEMS) : []);
+/** For whom, as another device says it: nobody, unless it says one of the two others. */
+export const offeredFor = (v: unknown): OfferedFor => (v === 'own' || v === 'members' ? v : 'nobody');
+
+/** An offer small enough to keep. Never thrown on: one nested too deep to be written is none. */
+function kept(o: object): boolean {
+  try {
+    return JSON.stringify(o).length <= MOST_SAID;
+  } catch {
+    return false;
+  }
+}
 
 /**
- * What another device says it offers, as this one takes it: each offer of a kind known here, its words bounded; any
- * other left out. Never thrown on: a device that says something odd offers less.
+ * What another device says it offers, as this one keeps it: each with a kind's name, bounded, not yet read. Never thrown
+ * on: a device that says something odd offers less.
  */
-export function readOffers(v: unknown): Offer[] {
+export function heardOffers(v: unknown): Offer[] {
   if (!Array.isArray(v)) return [];
-  const out: Offer[] = [];
-  for (const o of v.slice(0, MOST_OFFERS)) {
-    if (!o || typeof o !== 'object') continue;
-    const x = o as Record<string, unknown>;
-    if (x.work === 'render') {
-      const extensions = words(x.extensions, 16).map((e) => e.toLowerCase()).filter((e) => e.startsWith('.'));
-      const formats = words(x.formats, 32);
-      if (extensions.length && formats.length) out.push({ work: 'render', extensions, formats, code: x.code === true, for: forWhom(x.for) });
-    } else if (x.work === 'run') {
-      const env = x.environment as Record<string, unknown> | undefined;
-      if (!env || !word(env.id) || !word(env.label, 128)) continue;
-      const engines = (Array.isArray(x.engines) ? x.engines : []).slice(0, MOST_ITEMS).flatMap((e) => {
-        const g = e as Record<string, unknown> | null;
-        return g && word(g.id) && word(g.label, 128) ? [{ id: g.id, label: g.label, handles: words(g.handles).map((h) => h.toLowerCase()) }] : [];
-      }).filter((e) => e.handles.length);
-      if (engines.length) out.push({ work: 'run', engines, environment: { id: env.id, label: env.label }, for: forWhom(x.for) });
-    } else if (x.work === 'keep') out.push({ work: 'keep' });
-    else if (x.work === 'letGo') out.push({ work: 'letGo' });
-  }
-  return out;
+  return (v.slice(0, MOST_OFFERS) as unknown[]).filter((o): o is Offer => !!o && typeof o === 'object' && offeredWord((o as { work?: unknown }).work) && kept(o));
+}
+
+/** Offers of what the peer layer itself does, not work sent to a device: said for the owner's Health. */
+const HISTORY: readonly OfferReader[] = [
+  // Keeping the workspace's whole history (0756; 0073 step 6, full history): every past version of what it reads, and,
+  // sealed, the logs of what it does not. Health counts whole copies.
+  { kind: 'keep', readOffer: () => ({ work: 'keep' }) },
+  // Having let past versions of large files go (0771), relying on a whole copy for them: Health warns of no whole copy
+  // only where a device relies on one.
+  { kind: 'letGo', readOffer: () => ({ work: 'letGo' }) },
+];
+
+/** What another device says it offers, each read by its kind (`kinds`, and the history's own); of a kind not known here, left out. */
+export function readOffers(v: unknown, kinds: readonly OfferReader[]): Offer[] {
+  return heardOffers(v).flatMap((o) => [...kinds, ...HISTORY].find((k) => k.kind === o.work)?.readOffer(o as unknown as Record<string, unknown>) ?? []);
 }
 
 /** Whether two lists of offers say the same. */
-export const sameOffers = (a: Offer[], b: Offer[]): boolean => JSON.stringify(a) === JSON.stringify(b);
+export const sameOffers = (a: readonly Offer[], b: readonly Offer[]): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Whether `offers` render a file of this extension (`.md`) to `format`. */
-export const rendersTo = (offers: Offer[], extension: string, format: string): boolean =>
-  offers.some((o) => o.work === 'render' && o.extensions.includes(extension.toLowerCase()) && o.formats.includes(format));
-
-/** Whether `offers` run chunks of `language` (`r`). */
-export const runs = (offers: Offer[], language: string): boolean =>
-  offers.some((o) => o.work === 'run' && o.engines.some((e) => e.handles.includes(language.toLowerCase())));
+/** Of a device's offers, those of this kind of work it would do for this device: for the members, or for its person's own devices where it is one (`own`). */
+export const offersForMe = (offers: readonly Offer[], kind: string, own: boolean): Offer[] =>
+  offers.filter((o) => o.work === kind && (o.for === 'members' || (o.for === 'own' && own)));

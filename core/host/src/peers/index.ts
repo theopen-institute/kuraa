@@ -27,8 +27,7 @@ export { askMeetingAt, askMeetingPoint, meetKeyAt, together, type MeetingAnswer,
 export type { ClaimShown, LinkInfo } from './members.js';
 export type { PeerNode } from './node.js';
 export { checkReached, unreadableOf } from './objectCheck.js';
-export { rendersTo, runs, type OfferedFor } from './offers.js';
-export { offersHere } from './offersHere.js';
+export { offeredFor, offeredList, offeredWord, offeredWords, offersForMe, type Offer, type OfferedFor } from './offers.js';
 export { onlyHereAt } from './onlyHere.js';
 export type { OfferEnd, OpaqueRunner, PairKind, PairOffer, PairOptions } from './pairing.js';
 export type { ApartDevice, DeviceInfo, PeerOptions, Peers, PeersStatus } from './peers.js';
@@ -49,7 +48,8 @@ export type { SyncHost } from './sync-host.js';
 export { compareVersions, heardNewerData, isVersion, kuraaVersion } from './versions.js';
 export { identitiesOf, personOfKey, whoOf } from './who.js';
 export { SIGN_IN_WORDS, formatWords, isPairCode, parseWords, randomWords } from './words.js';
-export type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './work.js';
+export { MOST_PATH, type Asker, type MessageWork, type StreamWork, type WorkAnswer, type WorkKind, type WorkMade } from './work.js';
+export type { OfferingDevice, WorkElsewhere, WorkGiven } from './workElsewhere.js';
 export { keepXwingNamed, nameXwing, readXwingStatement, xwingWord, xwingWordHolds, type XwingStatement } from './xwingNamed.js';
 export { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './yoursAsk.js';
 

@@ -54,7 +54,8 @@ export const SERVED_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(?:js|mjs|css|wasm
 
 /**
  * A download's id (`Download.id`, as a feature declares one): lowercase words, digits and dashes, after its publisher's
- * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10).
+ * name and a dot for a component from elsewhere (`acme.model`, as `FEATURE_ID`; 1000 K10), which kuraa.host.downloads
+ * takes since 1.3.
  * @since kuraa.host.downloads 1.0
  */
 export const DOWNLOAD_ID = /^(?:[a-z][a-z0-9-]{0,40}\.)?[a-z0-9][a-z0-9-]{0,60}$/;

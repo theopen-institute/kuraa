@@ -17,6 +17,7 @@ import type { OpenIn } from '@kuraa-writer/page-kit';
 import { HostApi, HubApi, type HubWorkspace, type TreeFile, type WorkspaceInfo } from './api.js';
 import * as L from './layout.js';
 import type { FileOps } from './fileOps.js';
+import { makePageKeys, type PageKeys } from './pageKeys.js';
 import { newPane, paneLookups, type Pane, type PaneLookups } from './panes.js';
 import type { Renaming } from './renames.js';
 import type { Rooms } from './rooms.js';
@@ -72,6 +73,8 @@ export interface ShellShared {
   person: () => { name: string; email: string; color?: string };
   /** Whether this device is saving its battery now (0389). */
   savingBattery: () => boolean;
+  /** The keys the page hears (1000 S8, pageKeys.ts): what answers to some registers here. */
+  keys: PageKeys;
 }
 
 /** What composables made further down give, bound as they are made (`give`). */
@@ -212,6 +215,7 @@ export function testShellState(over: Partial<ShellShared & ShellLate> = {}): She
     notify: (text, kind = 'info') => (notice.value = { kind, text }),
     person: () => ({ name: 'Test', email: 'test@example.com' }),
     savingBattery: () => false,
+    keys: makePageKeys(),
   };
   for (const k of Object.keys(shared) as (keyof ShellShared)[]) if (over[k] !== undefined) (shared as unknown as Record<string, unknown>)[k] = over[k];
   const state = makeShellState(shared);

@@ -1034,7 +1034,9 @@ test('a pinch zooms an image and a PDF, each its own (0345); the page itself is 
   await expect(page.getByTestId(`file:${image}`)).toBeVisible({ timeout: 15_000 });
   await page.getByTestId(`file:${image}`).tap();
   const zoom = page.getByTestId('image-file-zoom');
-  await expect(zoom).toHaveText(/%$/);
+  // Fitted once its pane is measured: till then its zoom reads 100% (fitZoom's 1 for a box of no size), and an
+  // 800-pixel image in a phone's pane is fitted smaller than that.
+  await expect.poll(async () => parseInt((await zoom.textContent()) ?? '', 10)).toBeLessThan(100);
   const fitted = parseInt((await zoom.textContent())!, 10);
   await pinch(page.getByTestId('image-file-pane'), 80, 160);
   await expect.poll(async () => parseInt((await zoom.textContent())!, 10)).toBeGreaterThan(fitted * 1.6);

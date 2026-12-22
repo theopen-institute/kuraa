@@ -30,7 +30,8 @@ export function peerColour(color: unknown): string {
 export type RoomMessage =
   | { type: 'flushed'; at: string; hash: string }
   | { type: 'committed'; at: string; commit: string; message: string }
-  | { type: 'outside-change'; at: string; merged: boolean }
+  /** `restored`: the file was deleted while the room held edits not yet written, and is written again with them (1000 A3). */
+  | { type: 'outside-change'; at: string; merged: boolean; restored?: boolean }
   | { type: 'conflict'; at: string; savedAs: string }
   /** The room was replaced: move to `room`. `why` says why, when it is not another device's room joined. */
   | { type: 'reseeded'; at: string; room: string; why?: string }

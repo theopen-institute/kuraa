@@ -539,7 +539,7 @@ dialog.modal-backdrop:focus { outline: none; }
   .pane-group.active { inset: 0 !important; width: auto !important; height: auto !important; }
 }
 
-/* A phone's width (0294, as COMPACT_QUERY in navColumn.ts has it): navigation is a drawer over the page, from the
+/* A phone's width (0294, as PHONE_QUERY in widths.ts has it): navigation is a drawer over the page, from the
    left, and the page has the window's whole width. The drawer closed, the button at the page's top left opens it (0994),
    and a grip at the left edge says it is swiped out from there; open, the page behind it is dimmed, and pressed, it
    closes. */
@@ -1212,11 +1212,11 @@ button.device-tag:disabled { cursor: progress; }
 .modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
 /* The Back to the list at a section's head: a phone's alone (0879), below. */
 .settings-back { display: none; }
-/* On a phone (0879: below 640px, as PHONE_QUERY says) the list of sections and the section shown are two screens, as a
+/* On a phone (0879: up to 700px, as PHONE_QUERY says) the list of sections and the section shown are two screens, as a
    phone's own settings are: the list first where no section was asked for (its rows the computer's, name and what it is
    about, each with › at its right as a row that opens a screen), the section in its place once a row is tapped, with
    ‹ Settings at its head. The window is the whole screen (0345), within what the notch and the home bar leave. */
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .settings-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .settings-nav { display: none; border-right: 0; border-radius: 0; padding: calc(var(--sp-18) + env(safe-area-inset-top)) var(--sp-12) var(--sp-12); gap: 0; }
   .settings.list-shown .settings-nav { display: flex; }
@@ -1347,7 +1347,7 @@ button.device-tag:disabled { cursor: progress; }
 .component-tool { display: flex !important; align-items: flex-start; justify-content: space-between; gap: var(--sp-10); margin-top: var(--sp-6) !important; }
 .component-tool-text { display: grid; gap: var(--sp-1); min-width: 0; }
 .component-tool-name { font-size: var(--fs-12_5); }
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .component-table th:not(.component-col-name), .component-table .component-cell { width: 92px; }
   .component-table thead th { font-size: var(--fs-12); }
   .component-col-about { display: none !important; }

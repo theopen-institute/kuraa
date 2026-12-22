@@ -451,6 +451,44 @@ export function runsAsService(env: NodeJS.ProcessEnv = process.env): boolean {
   return env[SERVICE_ENV] === '1' || env.XPC_SERVICE_NAME === 'org.kuraa.server';
 }
 
+/** The service `install --service` writes, by system; null where it writes none. */
+function serviceFile(platform: NodeJS.Platform, home: string): string | null {
+  return platform === 'linux' ? join(home, '.config', 'systemd', 'user', 'kuraa.service')
+    : platform === 'darwin' ? join(home, 'Library', 'LaunchAgents', 'org.kuraa.server.plist') : null;
+}
+
+/** How long launchd, and systemd, wait before they kill what does not stop, in seconds, where the service does not say. */
+const LAUNCHD_STOP_SECONDS = 20;
+const SYSTEMD_STOP_SECONDS = 90;
+
+/**
+ * What to say where the service that runs this server, written by an older release, gives it less time to stop than it now takes
+ * at most (1000 B4), and how to mend it; null where it gives enough, or cannot be told. The file is only read: it is its
+ * owner's, and may have been changed by hand (systemd's own additions beside it, `kuraa.service.d/*.conf`, win over it).
+ */
+export function serviceStopsShort(o: { platform?: NodeJS.Platform; home?: string } = {}): string | null {
+  const platform = o.platform ?? process.platform;
+  const file = serviceFile(platform, o.home ?? homedir());
+  if (!file) return null;
+  let given: number | null;
+  try {
+    const text = readFileSync(file, 'utf8');
+    if (platform === 'linux') {
+      const beside = `${file}.d`;
+      // eslint-disable-next-line kuraa/read-not-absent -- only a warning in the log hangs on it
+      const added = existsSync(beside) ? readdirSync(beside).filter((n) => n.endsWith('.conf')).sort().map((n) => readFileSync(join(beside, n), 'utf8')) : [];
+      const said = [text, ...added].flatMap((t) => [...t.matchAll(/^\s*Timeout(?:Stop)?Sec\s*=\s*(\S*)\s*$/gm)]).at(-1)?.[1];
+      // Plain seconds, as install writes them; anything else (`infinity`, `10min`) is someone's own choice.
+      given = said === undefined ? SYSTEMD_STOP_SECONDS : /^[1-9]\d*$/.test(said) ? Number(said) : null;
+    } else given = Number(/<key>ExitTimeOut<\/key>\s*<integer>(\d+)<\/integer>/.exec(text)?.[1] ?? LAUNCHD_STOP_SECONDS) || null;
+    // eslint-disable-next-line kuraa/read-not-absent -- only a warning in the log hangs on it
+  } catch {
+    return null;
+  }
+  if (given === null || given >= SERVICE_STOP_SECONDS) return null;
+  return `its service file (${file}) has an older limit: it is given ${given} seconds to stop, and may need ${SERVICE_STOP_SECONDS} to seal everyone's copies. To mend it, run kuraa install --service again with the flags the file has now (kuraa install --service -- server …), then load it as that says; it gets a new access code`;
+}
+
 /** Where `install` puts the server unless told. */
 export const defaultServerRoot = (home = homedir()) => join(home, '.kuraa', 'server');
 
@@ -529,7 +567,7 @@ export function installServer(o: { here: string; version: string; root: string; 
   const updating = o.updates === 'off' ? [] : ['--auto-update'];
   const argv = [node, join(root, 'kuraa-host.mjs'), ...updating, ...o.args];
   if (platform === 'linux') {
-    const file = join(home, '.config', 'systemd', 'user', 'kuraa.service');
+    const file = serviceFile(platform, home)!;
     mkdirSync(dirname(file), { recursive: true });
     // systemd's own: `%` begins a specifier there and `$` a variable, so each doubled (0121); quotes and backslashes
     // escaped within quotes.
@@ -573,7 +611,7 @@ export function installServer(o: { here: string; version: string; root: string; 
       'Its log: journalctl --user -u kuraa -f',
     );
   } else if (platform === 'darwin') {
-    const file = join(home, 'Library', 'LaunchAgents', 'org.kuraa.server.plist');
+    const file = serviceFile(platform, home)!;
     mkdirSync(dirname(file), { recursive: true });
     const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const log = join(root, 'kuraa.log');

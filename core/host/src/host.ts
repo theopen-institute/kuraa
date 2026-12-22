@@ -2,7 +2,7 @@
 import type { HistoryWait, ParametersSet, WorkspaceParameters } from '@kuraa-writer/core-routes';
 import type { ComponentInfo } from './component-packages.js';
 import { realpathSync } from 'node:fs';
-import { mkdir, readFile, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -15,11 +15,10 @@ import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
-import { blobId, NON_INTERACTIVE } from './git.js';
+import { blobId } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
-import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, siteSignIn, tokensAt } from './credentialed.js';
+import { featureCredential } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './base/errors.js';
 import { exists, TEMPORARY_NAME, utf8Text, writeAtomic } from './base/files.js';
@@ -33,20 +32,17 @@ import { StopParts, stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, parametersOf, readWorkspaceInfo, writeWorkspaceName } from './workspace.js';
 import { WORKSPACE_KINDS } from './workspaceFormat.js';
 import { Runner } from './runner.js';
-import { newRunId } from './run-sessions.js';
-import { extensionOf, type RunOptions } from './run-environment.js';
+import type { RunOptions } from './run-environment.js';
 import { Downloads } from './downloads.js';
 import { HostRuns } from './runs-service.js';
-import { DeviceData, DeviceShelves } from './deviceData.js';
-import { Comments, Renders, type CompiledBook, type RenderFormat } from './renders.js';
-import { chunkHolding, whoCould } from './offers.js';
+import { DeviceShelves } from './deviceData.js';
+import { Renders, type CompiledBook, type RenderFormat } from './renders.js';
+import { DeviceWork } from './device-work.js';
 import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peers/work.js';
-import { hashing } from './base/crypto.js';
-import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import { personFile } from './peers/person.js';
-import { deviceFor, PersonKeys } from './peers/personKeys.js';
+import { PersonKeys } from './peers/personKeys.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
@@ -74,6 +70,7 @@ import { FormatServices, formatServicesMay } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor, type OnBase } from './committer.js';
+import { Syncing } from './syncing.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
 import { Integrator } from './integrate.js';
@@ -89,14 +86,15 @@ import { IncomingDeletions } from './incoming-deletions.js';
 import { OutsideMoves } from './outside-moves.js';
 import { FollowGit } from './follow-git.js';
 import { RoomDesk } from './room-desk.js';
-import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
+import { DeviceBudget } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { thisDevice, type Device } from './device.js';
 import { PastVersionsSetting } from './peers/letGo.js';
 import { clearTimers, leads, roomKey, type RoomRecord } from './room-records.js';
-import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, type ChunkRef, type RunRecord } from '@kuraa-writer/run-kit';
 import type { HostPorts, HostTimings, PortOptions, RoomView } from './host-ports.js';
-import { Backups, type BackupStore } from './backups.js';
+import type { Backups, BackupStore } from './backups.js';
+import { BackupsKept } from './backups-kept.js';
 
 /** When this device's history is first checked after the host starts, and how often after (0826). */
 const HISTORY_FIRST_MS = 60_000;
@@ -104,12 +102,6 @@ const HISTORY_EVERY_MS = 24 * 60 * 60_000;
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
-/** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
-const RUN_SYNC_MS = 20_000;
-/** How long a render made for another device is kept for it, to give again from that version (0368, step 5). */
-const SERVED_RENDER_MS = 3600_000;
-/** How many of a document's runs asked of other devices are remembered as this host's (0368): the latest. */
-const ASKED_KEPT = 200;
 /** How long a file heard changing on the disk is remembered: longer than a run waits on one (namesKeptMs). */
 const HEARD_KEPT_MS = 30_000;
 
@@ -329,12 +321,17 @@ export class Host implements HostPorts, HostServed {
   readonly memory: DeviceMemory;
   private readonly memoryHeard = new Set<(level: MemoryLevel) => void>();
   private readonly stopMemory: () => void;
-  /** Online copies synced on their own (0389: paced by the budget), and what stops it. */
-  private onlineClock: Paced | undefined;
-  private stopOnlineBudget: (() => void) | undefined;
-  private stopTokenWatch: (() => void) | undefined;
+  /** Its person's backups, and the clock they sync by (backups-kept.ts). */
+  private readonly backing: BackupsKept = new BackupsKept(this, {
+    managed: () => !!this.options.manageOnline,
+    store: () => this.options.yourBackups?.() ?? null,
+    startSyncing: () => this.peersForInvites(),
+    bringInFrom: (remote) => this.bringInFrom(remote),
+  });
   /** Its person's backups of this workspace (0422), where this host keeps them (`manageOnline`); null elsewhere. */
-  backups: Backups | null = null;
+  get backups(): Backups | null {
+    return this.backing.backups;
+  }
   /** Features (0082): loaded, on or off, for this workspace; their companions, rooms' state, events and routes (features.ts). */
   readonly features: HostFeatures;
   readonly workspace: string;
@@ -376,6 +373,7 @@ export class Host implements HostPorts, HostServed {
     widened: (rec) => this.reads.widened(rec),
     saveBeside: (rec, content) => this.outside.saveBeside(rec, content),
     applyOutside: (turn, rec, text, quiet) => this.outside.applyOutside(turn, rec, text, quiet),
+    checkOutside: (turn, rec) => this.outside.checkOutside(turn, rec),
     commits: () => this.commits,
     gitState: () => this.following.gitState,
     onBranch: () => this.following.onBranch,
@@ -458,6 +456,7 @@ export class Host implements HostPorts, HostServed {
     folderGone: (turn, rec) => this.desk.closing.folderGone(turn, rec),
     movedOutside: (rec) => this.desk.closing.movedOutside(rec),
     closeGone: (rec, to) => this.desk.closing.closeGone(rec, to),
+    holdsUnwritten: (rec) => this.desk.saving.holdsUnwritten(rec),
     takenByCommit: (path) => this.integrator.takenByCommit(path),
     commitSoon: (path) => this.outsideFiles.soon(path),
   });
@@ -475,12 +474,22 @@ export class Host implements HostPorts, HostServed {
     current: (rec) => this.desk.life.current(rec),
     notSynced: (path) => this.outsideFiles.notSynced.get(path),
   });
+  /** Runs and renders asked of the workspace's other devices, and done for them (device-work.ts). */
+  private readonly work: DeviceWork = new DeviceWork(this, { writeForRender: (path) => this.writeForRender(path) });
+  /** Its syncing with the workspace's other devices: started, and what replaces it (syncing.ts). */
+  private readonly syncing: Syncing = new Syncing(this, { roomsHost: () => this.roomsHost(), shelves: () => this.shelves });
   /** The workspace's other devices, when this host is one of them (see peers/). */
-  peers: Peers | null = null;
+  get peers(): Peers | null {
+    return this.syncing.peers;
+  }
   /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
-  carried: Promise<Carried[]> = Promise.resolve([]);
-  /** Live editing across those devices (peers/rooms.ts, 0077): made by this host for its peers, there while they are (0601). */
-  peerRooms: Rooms | null = null;
+  get carried(): Promise<Carried[]> {
+    return this.syncing.carried;
+  }
+  /** Live editing across those devices (peers/rooms.ts, 0077): there while they are (0601). */
+  get peerRooms(): Rooms | null {
+    return this.syncing.peerRooms;
+  }
   private closed = false;
   address: AddressInfo | null = null;
   /** Where workspace paths are on the disk: inside it, never .git, never through a link (workspace-paths.ts). */
@@ -694,80 +703,13 @@ export class Host implements HostPorts, HostServed {
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
     // Each doing only what its component's manifest says it may (1000 K4).
     this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
-    this.startBackups();
+    this.backing.start();
     await this.startRunner(providers, run);
     await this.startRenders();
     if (this.runner.enabled) {
       steps.begin('finding where code runs');
       const env = (await this.runner.describe()).environment!;
       this.log(`running code: ${this.runner.turnedOn.join(', ')}, ${env.label}${env.sandboxed ? '' : ' (NOT SANDBOXED)'}`);
-    }
-  }
-
-  /**
-   * Its person's backups (0422): the core copies the workspace to those their settings keep for it, of the kinds the
-   * features on for them describe. Each takes what was committed, a while after; and, at start, whatever was committed
-   * while the host was away. Synced on their own as the device's budget allows (0389).
-   */
-  private startBackups(): void {
-    if (this.options.manageOnline) {
-      const backups = new Backups({
-        // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
-        // its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups, () => tokensAt(this)),
-        workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
-        startSyncing: async () => void (await this.peersForInvites()),
-        store: () => this.options.yourBackups?.() ?? null,
-        // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;
-        // the host keeps them off, so none of theirs is listed); every one this host has, where it serves no one person.
-        kinds: async () => this.features.gitSites(),
-        serverDevice: !!this.options.deviceBackups,
-        nonInteractive: NON_INTERACTIVE,
-        delayMs: this.timings.onlineMs,
-        log: (m) => this.log(m),
-        serial: (fn) => this.serial(fn),
-        bringIn: (remote) => this.bringInFrom(remote),
-        // Spaces sealed on a backup before 0757 (0073, step 4c): the pack logs of those its person reads, taken from it.
-        packs: () => {
-          const packs = this.peers?.node.sealedPacks;
-          return packs ? { take: (remote) => packs.fromBackup(remote) } : null;
-        },
-        // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
-        // the person's own (not a server device's, on a server).
-        ...(this.options.managePerson ? { siteToken: (site: string) => siteSignIn(this, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
-        // Said on the change feed (0622), for a page showing them to read them again.
-        standing: () => this.changes?.told('backups'),
-      });
-      this.backups = backups;
-      this.onRefsChanged(() => backups.changed());
-      // A site's token given here, or taken from your other computers (0440): each backup there that it may let in
-      // tried again at once, not at the next round.
-      this.stopTokenWatch = this.device.credentialChanges.on((name) => {
-        if (name.startsWith(`${BACKUP_TOKENS}/`)) void backups.retryFailed().catch(() => undefined);
-      });
-      backups.refresh();
-    }
-    // Backups synced on their own (0389): every `onlineSyncMs`, every 30 minutes while saving battery; on no clock
-    // while saving data, nor offline, and at once when the network is back or data may be spent again. A push after a
-    // commit goes as it did: the person's work leaves the device as soon as it can.
-    const backups = this.backups;
-    if (backups && this.timings.onlineSyncMs) {
-      const pace = (): number | null => {
-        const b = this.budget.budget();
-        if (!b.online || b.data === 'save') return null;
-        return b.battery === 'save' ? Math.max(SAVING_BATTERY.onlineSyncMs, this.timings.onlineSyncMs) : this.timings.onlineSyncMs;
-      };
-      // Put off while the app is away (0984).
-      const syncAll = () => backups.syncDue().catch(() => undefined);
-      const clock = paced(syncAll, pace, this.timings.onlineSyncMs);
-      this.onlineClock = clock;
-      let was = pace() !== null;
-      this.stopOnlineBudget = this.budget.onBudget(() => {
-        const now = pace() !== null;
-        if (now && !was) void syncAll();
-        was = now;
-        clock.again();
-      });
     }
   }
 
@@ -834,24 +776,11 @@ export class Host implements HostPorts, HostServed {
       ...(this.options.webAssembly ? { webAssembly: this.options.webAssembly } : {}),
       links: (of) => this.features.renderLinks(of),
       formatContributions: (point) => this.features.toFormat(point),
-      elsewhere: async (extension, format) => {
-        const label = this.renders.formatInfo(`x${extension}`, format)?.label ?? STANDARD_FORMATS.find((f) => f.id === format)?.label ?? format.toUpperCase();
-        return this.peers ? whoCould(await this.peers.offering((o) => rendersTo(o, extension, format)), `render this to ${label}`) : null;
-      },
+      elsewhere: (extension, format) => this.work.whoRenders(extension, format),
       // Sent first to one that would while the device saves its battery (0389), made here if none does.
       savingBattery: () => this.budget.budget().battery === 'save',
       // Sent to a device that would make it for this one, where this one cannot (0368, step 4).
-      remote: {
-        can: async (path, format) => !!this.peers && (await this.peers.renderingFor(extensionOf(path), format, path)).some((d) => d.online),
-        formats: async (path) => (this.peers ? this.peers.renderFormatsFor(extensionOf(path), path) : []),
-        render: async (path, format, comments, progress, signal) => {
-          if (!this.peers) return { why: null };
-          const text = await this.readPathBytes(path);
-          const ask = { path, format, hash: hashing('sha256').update(text).digest('hex'), ...(comments.length ? { comments: [...comments] } : {}) };
-          const got = await this.peers.renderElsewhere(extensionOf(path), ask, progress, signal);
-          return 'why' in got ? got : { device: got.device, ...got.answer };
-        },
-      },
+      remote: this.work.rendering,
       log: (m) => this.log(m),
     });
   }
@@ -1070,7 +999,7 @@ export class Host implements HostPorts, HostServed {
     o.saved?.();
     // What took the time after saving, said in the line below (0774): those steps may overlap.
     const parts = new StopParts();
-    const backedUp = !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+    const backedUp = await this.backing.any();
     o.step?.({ phase: 'sending', online: backedUp, devices: !!this.peers });
     // The saves just made, and any still waiting to be pushed, go to the backups before they stop (a while at most),
     // while the other devices are let go of: neither waits for the other (0131). The write rules still judge what a
@@ -1078,10 +1007,7 @@ export class Host implements HostPorts, HostServed {
     const pushed = parts.time('pushing to its online copies', this.backups?.pushPending(FINAL_PUSH_MS).catch(() => undefined) ?? Promise.resolve());
     await Promise.all([
       pushed.then(async () => {
-        this.onlineClock?.stop();
-        this.stopOnlineBudget?.();
-        this.stopTokenWatch?.();
-        this.backups?.close();
+        this.backing.close();
         await parts.time('its features', this.features.close());
       }),
       this.peers && parts.time('letting its devices go', this.peers.close(pushed, { quitting: o.quitting, took: (step, ms) => parts.add(step, ms) })),
@@ -1439,169 +1365,29 @@ export class Host implements HostPorts, HostServed {
     });
   }
 
-  /**
-   * Which other device of the workspace runs code of these languages, where this one cannot (0368), in words; null:
-   * none, or not syncing.
-   */
-  async whoRuns(languages: string[]): Promise<string | null> {
-    if (!this.peers) return null;
-    const devices = await this.peers.offering((o) => !languages.length ? o.some((x) => x.work === 'run') : languages.some((l) => runs(o, l)));
-    const label = devices[0]?.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => !languages.length || e.handles.some((h) => languages.includes(h)))?.label;
-    return whoCould(devices, label ? `run ${label}` : 'run this code');
-  }
-
-  /**
-   * The runs this host asked other devices for (0368), by document: its pages' to stop, as their own are, told with a
-   * document's runs (`askedOf`), so that a page loaded again still shows Stop for them. Kept while the host runs, as
-   * its means of stopping them are; the latest few hundred of each document.
-   */
-  private readonly asked = new Map<string, Set<string>>();
-
-  private askedHere(path: string, record: RunRecord): RunRecord {
-    let ids = this.asked.get(path);
-    if (!ids) this.asked.set(path, (ids = new Set()));
-    ids.add(record.id);
-    if (ids.size > ASKED_KEPT) ids.delete(ids.values().next().value!);
-    return record;
-  }
-
-  /**
-   * Your server device opened for work waiting for it (0073, step 4b; its Decided, 7), where `device` is one: by this
-   * device, as yours, for a while; it then takes what waits as it comes online. Said where it is not opened.
-   */
-  private async openServerDeviceFor(device: string): Promise<void> {
-    const server = await this.peers?.node.identity.serverOfDevice(device).catch(() => null);
-    if (!server || !this.person.openServerDevice) return;
-    try {
-      const { until } = await this.person.openServerDevice(server);
-      this.log(`your server device opened for a run that waits for it, until ${new Date(until).toISOString()}`);
-    } catch (e) {
-      this.log(`your server device not opened for a run that waits for it: ${(e as Error).message}`);
-    }
+  /** Which other device of the workspace runs code of these languages, where this one cannot (0368), in words (device-work.ts). */
+  whoRuns(languages: string[]): Promise<string | null> {
+    return this.work.whoRuns(languages);
   }
 
   /** The ids of a document's runs this host asked other devices for (0368), as its pages are told them. */
   askedOf(path: string): string[] {
-    return [...(this.asked.get(path) ?? [])];
+    return this.work.askedOf(path);
   }
 
-  /**
-   * A chunk run where this host cannot run it (0368): asked of a device of the workspace that offers to run its
-   * language for this one, the document first written and committed here so that device can have it. The run as it
-   * was queued there (that device's, named), or why not, and who could once online.
-   */
-  async runElsewhere(run: WorkRun, by: { name: string; color: string } = { name: 'Anonymous', color: '#888888' }): Promise<{ record: RunRecord } | { why: string | null }> {
-    if (!this.peers) return { why: null };
-    await this.writeForRender(run.path).catch((e: Error) => this.log(`could not write ${run.path} before asking another device to run it: ${e.message}`));
-    // Under an id of its own from the start: one that waits keeps it once taken (0368, step 5).
-    const asked = await this.peers.runElsewhere({ ...run, id: run.id ?? newRunId() });
-    if ('record' in asked) return { record: this.askedHere(run.path, asked.record) };
-    if (asked.why) return asked;
-    // None online that would run it for this one: it waits here for the first that would, once online (step 5).
-    const later = (await this.peers.runningFor(run.language, run.path))[0];
-    if (later && this.peers.waitingRuns) {
-      const engine = later.offers.flatMap((o) => (o.work === 'run' ? o.engines : [])).find((e) => e.handles.includes(run.language));
-      const record = await this.peers.waitingRuns.add({ ...run, id: run.id ?? newRunId() }, by, engine?.id ?? run.language, later.name);
-      // Your server device, shut while you are away (0073, step 4b): asked to open for it, which it does for this device.
-      if (later.own) void this.openServerDeviceFor(later.key);
-      return { record: this.askedHere(run.path, record) };
-    }
-    // None ever said it would: who could (one that runs it for others only), or that none does.
-    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer that runs code can.` };
+  /** A chunk run on another device of the workspace, where this host cannot run it (0368: device-work.ts). */
+  runElsewhere(run: WorkRun, by?: { name: string; color: string }): Promise<{ record: RunRecord } | { why: string | null }> {
+    return this.work.runElsewhere(run, by);
   }
 
-  /**
-   * A chunk run asked of this host by another device of the workspace (0368, peers/work.ts, which has checked that this
-   * host works for it and that its person may read the document): run as a person here would run it, but only where
-   * this host's own copy of the document holds the code (a chunk of it, or for a line or selection, whole lines of one,
-   * or any piece of one where `anyPart`: chunkHolding), and only sandboxed. Waits a while for the document to reach it
-   * (the asking device committed it just before).
-   */
-  async runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
-    let abs: string;
-    try {
-      abs = this.resolvePath(run.path);
-    } catch {
-      return { ok: false, why: 'There is no such document.' };
-    }
-    if (!this.runner.enabled) return { ok: false, why: 'Running code is off on this device.' };
-    const engine = this.runner.engineFor(run.language);
-    if (!engine) return { ok: false, why: `Nothing on this device runs ${run.language} chunks.` };
-    const { environment } = await this.runner.describe();
-    if (!environment?.available) return { ok: false, why: environment?.message ?? 'Code cannot run on this device now.' };
-    if (!environment.sandboxed) return { ok: false, why: 'This device runs code for other devices only sandboxed.' };
-    const end = Date.now() + RUN_SYNC_MS;
-    let header: string | null = null;
-    for (;;) {
-      await this.writeForRender(run.path).catch(() => undefined);
-      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
-      const text = await readFile(abs, 'utf8').catch(() => null);
-      const type = this.typeFor(run.path);
-      if (text !== null && type) header = chunkHolding(type, text, run.language, run.code, !!run.chunk.partial, anyPart);
-      if (header !== null || Date.now() > end) break;
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    if (header === null) return { ok: false, why: `${run.path} has not synced that code to this device yet. Try again soon.` };
-    const record = this.runner.run(run.path, { engine, code: run.code, header, chunk: run.chunk, by: { name: asker.name, email: '', color: run.color ?? '#888888' }, ...(run.id ? { id: run.id } : {}) });
-    return { ok: true, record: { ...record } };
+  /** A chunk run asked of this host by another device of the workspace (0368: device-work.ts). */
+  runFor(asker: Asker, run: WorkRun, anyPart = false): Promise<WorkAnswer> {
+    return this.work.runFor(asker, run, anyPart);
   }
 
-  /**
-   * A render asked of this host by another device of the workspace (0368, step 4; peers/work.ts has checked that this
-   * host renders for it and that its person may read the document): made as a person here would have it made, by this
-   * host's own renderers, once this host's copy of the document is the one the asker committed; with code only where
-   * `mayRunCode`. Its progress told as it goes; what it made, or why not. Waits a while for the document to reach it.
-   */
-  /** Renders made for other devices in the last hour (0368, step 5), by what was asked: what was said, and the file's hash. */
-  private readonly servedRenders = new Map<string, { at: number; message: string; log: string; output: string }>();
-
-  async renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
-    let abs: string;
-    try {
-      abs = this.resolvePath(ask.path);
-    } catch {
-      return { refused: 'There is no such document.' };
-    }
-    if (!this.typeFor(ask.path)) return { refused: 'There is no such document.' };
-    const comments = Comments.safeParse(ask.comments);
-    if (!comments.success) return { refused: 'Those comments could not be read.' };
-    const end = Date.now() + RUN_SYNC_MS;
-    for (;;) {
-      if (signal.aborted) return { refused: 'No longer wanted.' };
-      await this.writeForRender(ask.path).catch(() => undefined);
-      // eslint-disable-next-line kuraa/read-not-absent -- retried, then refused
-      const text = await readFile(abs).catch(() => null);
-      if (text && hashing('sha256').update(text).digest('hex') === ask.hash) break;
-      if (Date.now() > end) return { refused: `${ask.path} has not finished syncing to this device. Try again soon.` };
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    // Made for a device already, from this very version, within the hour (0368, step 5: an asker that went away asks
-    // again on its return): given as it was, where what this host keeps of it is still that.
-    const key = `${ask.path}\0${ask.format}\0${ask.hash}\0${comments.data?.length ? hashing('sha256').update(JSON.stringify(comments.data)).digest('hex') : ''}`;
-    const kept = this.servedRenders.get(key);
-    if (kept && Date.now() - kept.at < SERVED_RENDER_MS) {
-      const output = await this.renders.output(ask.path, ask.format);
-      if (output && hashing('sha256').update(output).digest('hex') === kept.output) return { ok: true, message: kept.message, log: kept.log, output };
-    }
-    const { state, done } = await this.renders.render(ask.path, ask.format, { name: asker.name, email: '', color: '#888888' } as PresenceUser, undefined, comments.data, { mayRunCode });
-    // Its progress, as it goes, to the device that asked.
-    let said = '';
-    const tell = setInterval(() => {
-      const now = state.progress ?? state.message;
-      if (now && now !== said) progress((said = now));
-    }, 500);
-    try {
-      const final = await done;
-      if (final.state !== 'done') return { ok: false, message: final.message, log: final.log, output: null };
-      const output = await this.renders.output(ask.path, ask.format);
-      if (output) {
-        for (const [k, v] of this.servedRenders) if (Date.now() - v.at >= SERVED_RENDER_MS) this.servedRenders.delete(k);
-        this.servedRenders.set(key, { at: Date.now(), message: final.message, log: final.log, output: hashing('sha256').update(output).digest('hex') });
-      }
-      return { ok: true, message: final.message, log: final.log, output };
-    } finally {
-      clearInterval(tell);
-    }
+  /** A render asked of this host by another device of the workspace (0368, step 4: device-work.ts). */
+  renderFor(asker: Asker, ask: RenderAsk, mayRunCode: boolean, progress: (m: string) => void, signal: AbortSignal): Promise<RenderAnswer> {
+    return this.work.renderFor(asker, ask, mayRunCode, progress, signal);
   }
 
   /** Whether it will sync but has not started to yet (as it opens): what the workspace's policy says is not known. */
@@ -1609,193 +1395,34 @@ export class Host implements HostPorts, HostServed {
     return !!this.options.peers && !this.peers && !this.closed;
   }
 
-  /** Syncing being started, for a second ask meanwhile to wait for (0588: a workspace made now is turned on twice at once). */
-  private peersStarting: Promise<Peers> | null = null;
-
-  async startPeers(options: PeerOptions): Promise<Peers> {
-    if (this.peers) return this.peers;
-    if (this.peersStarting) return this.peersStarting;
-    this.peersStarting = (async () => {
-      // Loaded only when on: it brings Hyperswarm and its native parts. Live editing across devices, and the data each
-      // device keeps for components, are this host's, given to the peer layer, which brings neither itself (0601 §5
-      // steps 2 and 5): its components' shelves joined to the device data while syncing runs.
-      const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
-      let rooms: Rooms | null = null;
-      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), {
-        rooms: (node) => (rooms = new Rooms(this.roomsHost(), node)),
-        data: (channel) => {
-          const data = new DeviceData({ git: this.git, ...channel }, () => this.shelves.detach());
-          this.shelves.attach(data);
-          return data;
-        },
-      });
-      // Its devices and people as they change, said on the change feed (0622).
-      peers.onStatus = () => this.changes?.told('peers');
-      // Its live editing the host's before the node starts (1000 A12): a device let in as it starts is told the rooms
-      // open then (Rooms.connected), and one opened meanwhile was told to none, its session apart from theirs.
-      this.peerRooms = rooms;
-      try {
-        await peers.start();
-      } catch (e) {
-        if (this.peerRooms === rooms) this.peerRooms = null;
-        // What its constructor made (its live editing, its node) closed, not left running for a peer layer never kept.
-        await peers.close().catch(() => undefined);
-        throw e;
-      }
-      this.peers = peers;
-      // What carries the place to how this version has it (0754), where its peer layer starts, as the notes app's host
-      // does: what they carry is what that layer reads (1000 R8). Each time it starts; not waited for. A server's (0099)
-      // is the one whose peers have no person.
-      const { carryWhereSyncing } = await import('./carries/index.js');
-      this.carried = carryWhereSyncing(this.options.carries ?? 'workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: options.person === null });
-      // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
-      // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
-      const { node: _given, ...again } = options;
-      this.peerOptions = again;
-      // Syncing on: /api/peers says so.
-      this.changes?.told('peers');
-      return peers;
-    })();
-    try {
-      return await this.peersStarting;
-    } finally {
-      this.peersStarting = null;
-    }
+  /** Syncing with the workspace's other devices started, or as it is (syncing.ts). */
+  startPeers(options: PeerOptions): Promise<Peers> {
+    return this.syncing.start(options);
   }
 
-  /** What syncing was started with: to start it again (fork). */
-  private peerOptions: PeerOptions = {};
-
-  /**
-   * Claim ownership of the workspace (0753): a fork, this copy going its own way with this person its owner, its
-   * permissions and spaces as this copy judges them. Reclaiming (`reclaims`: they say they are the owner, under a new
-   * identity), the owner's place theirs; else the claim contests it. Those who stay told by its notice, before this
-   * device leaves (0689: kept as the copy goes on, for the places offered unless `offer` is false). Not in it (0738: the
-   * owner's new identity, or a device out of it), it reaches no one there, and there is nothing to leave. Each who
-   * joins by a link is given back their place. Its files and history stay.
-   */
-  async fork(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<void> {
-    const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
-    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there):
-    // it leaves, which is asked first (1000 A7: the owner may not), before anything is said or done.
-    const { policy, me } = await peers.node.policy();
-    const leaves = !!me && !!policy.role(me) && !(await peers.status()).removed;
-    const why = leaves ? await peers.whyNotLeave() : null;
-    if (why) throw new HttpError(409, why);
-    const f = await peers.founding(o);
-    const before = await peers.recordsNow();
-    // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
-    const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
-    if (leaves) {
-      await peers.leave();
-      // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
-      // network is slow: Peers.reachedSince); anyone who has them passes them on after.
-      await peers.reachedSince(before);
-    }
-    this.peers = null;
-    this.peerRooms = null;
-    await peers.close();
-    let again: Peers;
-    try {
-      await peers.fork(f);
-    } finally {
-      again = await this.startPeers(this.peerOptions);
-    }
-    // This person's own places in other groups, and the owner's where reclaimed, theirs at once.
-    if (said && f.roles.length) await again.react().catch((e: Error) => this.log(`giving back places: ${e.message}`));
-    this.log(`claimed ownership (0753): this copy goes on as a workspace of its own, with you its owner${f.owner ? (f.reclaims ? ', reclaimed' : ', contesting the owner') : ''}`);
+  /** Claim ownership of the workspace (0753): a fork, this copy going its own way with this person its owner (syncing.ts). */
+  fork(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<void> {
+    return this.syncing.fork(o);
   }
 
-  /**
-   * Join the claim of ownership an invite link is for (0688, 0753): this copy says so, leaves the old workspace, lets go
-   * of its policy, is let in by the link where it is, and syncs as the claim's. Its files and history stay.
-   */
-  async goOnIn(invitation: string): Promise<void> {
-    const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on first.');
-    const { decodeLink } = await import('./peers/invite.js');
-    const link = decodeLink(invitation.trim());
-    const genesis = link.grant?.genesis ?? null;
-    const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
-    if (why) throw new HttpError(409, why);
-    const before = await peers.recordsNow();
-    // Left on record, and for which claim, so those who stay see who went where; nothing it says from now on is taken there.
-    await peers.sayJoined({ genesis: genesis!, granter: link.grant!.granter }).catch((e: Error) => this.log(`saying which claim this copy joins: ${e.message}`));
-    await peers.leave().catch((e: Error) => this.log(`leaving the workspace before: ${e.message}`));
-    // Both held by those this device is connected to before it leaves (the joined record goes by no base), as Host.fork.
-    await peers.reachedSince(before);
-    this.peers = null;
-    this.peerRooms = null;
-    await peers.close();
-    try {
-      await peers.leaveFor(genesis!);
-      const { joinWorkspace } = await import('./peers/join.js');
-      const o = this.peerOptions;
-      await joinWorkspace({
-        dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
-        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
-        ...deviceFor(o, this.keys),
-      });
-    } finally {
-      await this.startPeers(this.peerOptions);
-    }
-    this.log('joined a claim of ownership (0753)');
+  /** Join the claim of ownership an invite link is for (0688, 0753), leaving the old workspace (syncing.ts). */
+  goOnIn(invitation: string): Promise<void> {
+    return this.syncing.goOnIn(invitation);
   }
 
-  /**
-   * Join by an invite link in this copy (0883): a device in the workspace already, given a link for it (into a group,
-   * 0729: every link for someone who may change puts them in one), is let in by it where it is, so that its join by the
-   * link counts (hearing.ts: a device that may let someone in by it says so in the policy first), and syncs on as
-   * before; nothing copied, nothing left. As goOnIn, without leaving.
-   */
-  async joinInPlace(invitation: string): Promise<void> {
-    const peers = this.peers;
-    if (!peers) throw new HttpError(409, 'Turn syncing on, and the link lets this copy in');
-    const { decodeLink } = await import('./peers/invite.js');
-    decodeLink(invitation.trim());
-    this.peers = null;
-    this.peerRooms = null;
-    await peers.close();
-    try {
-      const { joinWorkspace } = await import('./peers/join.js');
-      const o = this.peerOptions;
-      await joinWorkspace({
-        dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
-        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
-        ...deviceFor(o, this.keys),
-      });
-    } finally {
-      await this.startPeers(this.peerOptions);
-    }
-    this.log('let in by an invite link in this copy (0883)');
+  /** Join by an invite link in this copy (0883), nothing left (syncing.ts). */
+  joinInPlace(invitation: string): Promise<void> {
+    return this.syncing.joinInPlace(invitation);
   }
 
-  /**
-   * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
-   * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
-   * take it back where it was out only for its old key. Nothing where this copy does not sync.
-   */
-  async comeBack(): Promise<void> {
-    const peers = this.peers;
-    if (!peers) return;
-    this.peers = null;
-    this.peerRooms = null;
-    try {
-      await peers.close();
-    } finally {
-      await this.startPeers(this.peerOptions);
-    }
+  /** Start syncing again, as this device signs now (0433: syncing.ts). */
+  comeBack(): Promise<void> {
+    return this.syncing.comeBack();
   }
 
-  /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it. */
-  async peersForInvites(): Promise<Peers> {
-    const allowed = this.options.invites;
-    if (!allowed) throw new HttpError(403, 'Making invitations from the app is turned off for this workspace');
-    if (this.peers) return this.peers;
-    const peers = await this.startPeers(allowed.peers ?? {});
-    this.log('syncing with other devices is now on, for an invitation');
-    return peers;
+  /** The workspace's devices, syncing, for making an invitation from the app; refused unless the operator allows it (syncing.ts). */
+  peersForInvites(): Promise<Peers> {
+    return this.syncing.peersForInvites();
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
@@ -1938,23 +1565,14 @@ export class Host implements HostPorts, HostServed {
     return this.integrator.bringInFrom(name);
   }
 
-  /**
-   * A round in the background (a phone woken to sync, 0327): synced with its personal backups within `ms`, once its
-   * devices have had their turn (0383's Not done, 0861). Fetched, merged and pushed, as the backups' clock does; only
-   * pushed while saving data, as that clock then stops and a save's push still goes; nothing while offline. Null where
-   * this workspace keeps no backup here.
-   */
-  async backupRound(ms: number): Promise<{ backups: number; synced: number } | null> {
-    if (!this.backups || ms <= 0) return null;
-    const b = this.budget.budget();
-    if (!b.online) return null;
-    const r = await this.backups.syncWithin(ms, b.data !== 'save');
-    return r.backups ? r : null;
+  /** A round in the background (a phone woken to sync, 0327): synced with its personal backups within `ms` (backups-kept.ts); null where there is none. */
+  backupRound(ms: number): Promise<{ backups: number; synced: number } | null> {
+    return this.backing.round(ms);
   }
 
   /** Whether this workspace keeps a personal backup here (a round in the background leaves it time: 0861). */
-  async keepsBackups(): Promise<boolean> {
-    return !!this.backups && (await this.backups.names().catch(() => [])).length > 0;
+  keepsBackups(): Promise<boolean> {
+    return this.backing.any();
   }
 
   /** Sync: commit, then bring in the work of connected devices, and sync with the online copies. */

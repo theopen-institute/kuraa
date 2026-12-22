@@ -78,7 +78,11 @@ but a copy of the folder elsewhere would not know.
   `settings.json`. A component reads its options as it works: some are in effect at once, the rest as it next starts.
   A secret is never an option's value: the option is the path of a file holding it, which the component reads. One
   whose options it cannot do without are not set does not start, and the log says which to set. Each keeps what it
-  keeps in a folder of its own, `components/<id>/` in the data folder.
+  keeps in a folder of its own, `components/<id>/` in the data folder. What runs code is listed after them, for its
+  options alone, in effect as the server next starts: `kuraa server components engine-r images=<image>` names a base image
+  workspaces may use for R besides the default (several, with commas between), `kuraa server components env-podman
+  buildMinutes=90` the longest an environment's build may take, in minutes. `--option` on the server's command line wins,
+  and names the Podman program, which is set nowhere else.
 - **The wake relay** ([0400](../decisions/0400-waking-a-phone-to-sync.md)), for whoever holds the app's push key: a
   phone is woken to sync by the devices it syncs with. Its options are the key (`keyFile`, a `.p8` file from Apple's
   developer site), its id (`keyId`), the team (`team`) and the app (`topic`, `org.kuraa.ios`); the flags `--push-key`,
@@ -134,6 +138,10 @@ server keeps its data elsewhere. A report saved as a file by its person is the s
   never takes that one again. Only the service's own starts count; up to 0.13, each `kuraa-host`
   command did too (`server join`, `status`, …), so a few run while a new version waited to be started
   put it back ([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md)).
+- **Its service file is never rewritten by an update.** One written by an older release may give the server less time to
+  stop than it needs to seal everyone's copies; its log says so as it starts (*its service file … has an older limit*).
+  To mend it, run `kuraa install --service` again with the flags the file has now, after `--`, then load it as that says
+  (Linux: `systemctl --user daemon-reload`). It gets a new access code.
 
 Members see whether the server holds their latest work, in its view under **People**, and which
 release it runs, beside its name there and in the list

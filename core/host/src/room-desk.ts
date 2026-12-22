@@ -21,7 +21,7 @@ export type DeskHost = ConstructorParameters<typeof RoomSessions>[0] &
   ConstructorParameters<typeof RoomClosing>[0];
 
 /** What the host gives the desk of its own: the relay, its state, and its parts that work beside the rooms. */
-export type RoomDeskPort = Pick<SavingPort, 'closed' | 'broadcast' | 'widened' | 'saveBeside' | 'applyOutside' | 'commits' | 'gitState'> &
+export type RoomDeskPort = Pick<SavingPort, 'closed' | 'broadcast' | 'widened' | 'saveBeside' | 'applyOutside' | 'checkOutside' | 'commits' | 'gitState'> &
   Pick<RoomOpeningPort, 'onBranch'> &
   Pick<RoomClosingPort, 'setAsideInSpace' | 'addedBy' | 'takenByCommit'> & {
     /** The relay, once the host has started it. */
@@ -89,6 +89,7 @@ export class RoomDesk {
       folderGone: (turn, rec) => this.closing.folderGone(turn, rec),
       movedOutside: (rec) => this.closing.movedOutside(rec),
       branchGone: (turn, rec, text) => this.closing.branchGone(turn, rec, text),
+      checkOutside: (turn, rec) => port.checkOutside(turn, rec),
       saveBeside: (rec, content) => port.saveBeside(rec, content),
       applyOutside: (turn, rec, text, quiet) => port.applyOutside(turn, rec, text, quiet),
       roomCache: () => this.roomCache,

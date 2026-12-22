@@ -10,6 +10,9 @@ import { HostApi, type TreeFile } from '../src/api.js';
 import { useDocumentTabs } from '../src/documentTabs.js';
 import * as L from '../src/layout.js';
 import { useListedFiles } from '../src/listedFiles.js';
+import { useNewFiles } from '../src/newFiles.js';
+import type { FileOps } from '../src/fileOps.js';
+import type { Shell } from '../src/shell.js';
 import { usePaneCommands } from '../src/paneCommands.js';
 import { testShellState, withShellState } from '../src/shellState.js';
 import { makeQueryClient } from '../src/forApi.js';
@@ -240,5 +243,32 @@ describe('each shown file\'s drawing', () => {
     await nextTick();
     expect(tree.shownDrawn.value.get('a.pdf')).toBeUndefined();
     stop();
+  });
+});
+
+describe('the new documents made here', () => {
+  it('are the workspace\'s: none is another\'s file of the same path', async () => {
+    const w = twoWorkspaces();
+    const files = shallowRef<TreeFile[]>([]);
+    const state = testShellState({ api: w.api, chosen: w.chosen, files, fileOps: () => ({ live: ref(false) }) as unknown as FileOps });
+    const made = withShellState(state, () => useNewFiles({
+      shell: {} as Shell,
+      mainView: ref(null),
+      mainPage: ref(null),
+      shownFolder: () => undefined,
+      readOnly: () => false,
+      shownTypes: () => [],
+    }));
+    // In the first: a new document asked for, still with no file; another made here.
+    made.openDraft('untitled.md');
+    made.created('notes.md');
+    expect(state.drafts().has('untitled.md')).toBe(true);
+    expect(made.madeHere.value.has('notes.md')).toBe(true);
+
+    // The next: its untitled.md and notes.md are files of its own, neither a draft nor made here.
+    await w.open('b');
+    expect(state.drafts().has('untitled.md')).toBe(false);
+    expect(made.askedDrafts.value.size).toBe(0);
+    expect(made.madeHere.value.has('notes.md')).toBe(false);
   });
 });

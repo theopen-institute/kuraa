@@ -51,6 +51,8 @@ const TYPES: Record<string, string> = { Blob: 'blob', Tree: 'tree', Commit: 'com
 /** A tree's entry as stored: its mode as git writes it (40000 for a folder), its name and object. */
 type Raw = StoredEntry;
 
+/** Whether a change failed as another process holds the file it writes locked. */
+const lockedOut = (e: unknown) => /\block|\.lock\b/i.test((e as Error).message);
 const isTree = (mode: string) => mode === '40000' || mode === '040000';
 const typeOf = (mode: string): TreeEntry['type'] => (isTree(mode) ? 'tree' : mode === '160000' ? 'commit' : 'blob');
 /** As ls-tree and diff-tree say a mode: six digits. */
@@ -402,23 +404,30 @@ export class LibgitRepository implements Repository {
   }
 
   /**
-   * A change to the repository's settings. One that finds them locked (another process writing them at that
-   * moment) tried again a little later, for up to two seconds, as the program's (git.ts, run). After a change to
-   * git's own (`core.…`) the repository is opened again: libgit2 keeps what those said as it first read them.
+   * A change that writes the repository's settings (one of them, or a remote's). One that finds them locked (another
+   * process writing them at that moment) tried again a little later, for up to two seconds, as the program's (git.ts, run).
    */
-  private async changeSettings(key: string, change: (config: EsConfig) => void): Promise<void> {
+  private async writingSettings(change: () => void | Promise<void>): Promise<void> {
     const until = Date.now() + SETTINGS_LOCK_WAIT_MS;
     await this.keepingConfigMode(async () => {
       for (;;) {
         try {
-          change((await this.repo()).config());
-          break;
+          await change();
+          return;
         } catch (e) {
-          if (Date.now() >= until || !/\block|\.lock\b/i.test((e as Error).message)) throw e;
+          if (Date.now() >= until || !lockedOut(e)) throw e;
           await new Promise((res) => setTimeout(res, 25 + Math.random() * 50));
         }
       }
     });
+  }
+
+  /**
+   * A change to the repository's settings. After one to git's own (`core.…`) the repository is opened again: libgit2 keeps
+   * what those said as it first read them.
+   */
+  private async changeSettings(key: string, change: (config: EsConfig) => void): Promise<void> {
+    await this.writingSettings(async () => change((await this.repo()).config()));
     if (/^core\./i.test(key)) {
       this.dropOpened();
       this.asStored = false;
@@ -431,16 +440,25 @@ export class LibgitRepository implements Repository {
 
   async addRemote(name: string, url: string): Promise<void> {
     const repo = await this.repo();
-    await this.keepingConfigMode(() => repo.createRemote(name, url));
+    let tried = false;
+    await this.writingSettings(() => {
+      // Its address and what it fetches are two writes: one locked out of the second left the first.
+      if (tried && repo.remoteNames().includes(name)) repo.deleteRemote(name);
+      tried = true;
+      repo.createRemote(name, url);
+    });
   }
 
   async removeRemote(name: string): Promise<void> {
     // With its remote-tracking refs and its settings, as `git remote remove`; nothing said where there is none.
     const repo = await this.repo();
-    await this.keepingConfigMode(() => {
+    await this.writingSettings(() => {
       try {
         repo.deleteRemote(name);
-      } catch { /* none */ }
+      } catch (e) {
+        if (lockedOut(e)) throw e;
+        // Else none.
+      }
     });
   }
 

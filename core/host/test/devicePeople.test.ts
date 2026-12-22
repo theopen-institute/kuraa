@@ -1,5 +1,6 @@
 // The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0705); signed out as on a
-// first run; one hub at a time, the signed-in person's, switched in place on the same address.
+// first run; one hub at a time, the signed-in person's, switched in place on the same address. What is asked across a
+// switch goes on a connection of its own (`connection: 'close'`): one kept open to the hub before ends with it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -285,7 +286,7 @@ describe('one hub on a device', () => {
       expect(started[0]!.first).toBe(true);
       expect(process.env.KURAA_PERSON).toBe(was);
       expect(() => personFile()).toThrow(/several people/);
-      const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', 'content-type': 'application/json' } });
+      const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', connection: 'close', 'content-type': 'application/json' } });
       const listed = (await (await api('/hub/api/people')).json()) as { signedIn: string; people: { folder: string; name: string | null }[] };
       expect(listed.signedIn).toBe(adaF);
       expect(listed.people.map((p) => p.name)).toEqual(['Ada']);
@@ -348,7 +349,7 @@ describe('one hub on a device', () => {
     try {
       const first = await device.ensure();
       const adaF = people.signedIn();
-      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', connection: 'close', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
       expect(existsSync(made.workspace.path)).toBe(true);
       // Its history beside it (0700), to go with it.
@@ -408,7 +409,7 @@ describe('one hub on a device', () => {
     try {
       const first = await device.ensure();
       const adaF = people.signedIn();
-      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', connection: 'close', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
 
       // What it costs: the recovery key here only, no other device known, Zotero's key kept here alone.
@@ -482,7 +483,7 @@ describe('one hub on a device', () => {
     try {
       const first = await device.ensure();
       const adaF = people.read().people.find((p) => p.first)!.folder;
-      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', connection: 'close', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Thesis' })).json()) as { workspace: { id: string; path: string } };
       const history = (await pointerOf(made.workspace.path))!;
       expect(existsSync(history)).toBe(true);

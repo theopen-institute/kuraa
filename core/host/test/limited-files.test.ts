@@ -154,6 +154,9 @@ describe('a file just given to fewer people', () => {
       // Cy first, so that Cy's device leads the session Bo's is in.
       cy = await connect(c, { name: 'Cy', email: 'cy@example.org', color: '#3d3' });
       await until(async () => (await d.b.host.peers!.status()).devices.filter((x) => x.online).length >= 2, 30_000, 'Bo’s device and Cy’s connected');
+      // Known on Bo's before Bo opens it, or Bo's device starts a session of its own: as the two meet, one gives way, and
+      // whoever had it open there is to connect again.
+      await until(() => d.b.host.peerRooms!.devicesWith('notes.md').length > 0, 30_000, 'Bo’s device to know Cy’s has the document open');
       bo = await connect(d.b, BO);
       await until(() => !!c.host.liveRooms()[0]?.session && c.host.liveRooms()[0]!.session === d.b.host.liveRooms()[0]?.session, 20_000, 'one session');
       type(bo, 'It rained', 'Hello all. ');

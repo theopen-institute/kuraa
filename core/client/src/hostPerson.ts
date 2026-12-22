@@ -133,7 +133,7 @@ export async function ensureIdentity(person: PersonShell, name: string): Promise
 
 /**
  * A name the page's browser kept alone (0637), not yet known to be its host's person's: no identity is made from it,
- * wherever asked (App.vue, Settings › You), until the page has asked its host. Null once it has.
+ * wherever asked (whoYouAre.ts, Settings › You), until the page has asked its host. Null once it has.
  */
 let unconfirmed: string | null = null;
 export function nameUnconfirmed(name: string | null): void {

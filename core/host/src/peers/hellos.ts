@@ -185,8 +185,22 @@ export class Hellos {
     return !!origin && (await this.ctx.identity.devicesOf(origin)).has(device);
   }
 
+  /**
+   * The link to show: the one this device is joining by, else the one it joined by, where it can still be read. One kept
+   * from long ago, of a form no longer read (0761), is not shown, or no hello could be said at all: the device's records
+   * show that it is in (the Mac of 21 December: online to no one, syncing with no one).
+   */
   private async linkToShow(): Promise<string | null> {
-    return this.ctx.ticket() ?? this.ctx.identity.joinedLink();
+    const ticket = this.ctx.ticket();
+    if (ticket) return ticket;
+    const joined = await this.ctx.identity.joinedLink();
+    if (!joined) return null;
+    try {
+      decodeLink(joined);
+      return joined;
+    } catch {
+      return null;
+    }
   }
 
   /**

@@ -629,6 +629,20 @@ describe('equal members, and forks', () => {
     });
   });
 
+  it('meets the others though the link it joined by, kept from long ago, is of a form no longer read (0761: the Mac of 21 December)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const bee = b.host.peers!.node.myKey;
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    // As a Kuraa before 0761 wrote it: text, its fields joined by `|`.
+    writeFileSync(join(dirB, '.git', 'kuraa', 'joined-link'), `kuraa-invite:${Buffer.from(Array.from({ length: 12 }, (_, i) => `field${i}`).join('|')).toString('base64url')}\n`);
+    const again = await start(dirB);
+    // Each has the other online: the one with the old link said who it is, not only heard.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bee && d.online) && (await again.host.peers!.status()).devices.some((d) => d.online), 20_000, 'each sees the other online');
+    expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'long-ago.md', content: '# Long ago\n' }) })).status).toBe(201);
+    await until(() => existsSync(join(dirA, 'long-ago.md')), 20_000, 'its new document on the other device');
+  });
+
   it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0740)', async () => {
     // Ada's workspace, and a second copy of it on the same computer: her person, the computer's one signing key.
     const dirA = repo();

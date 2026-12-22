@@ -34,6 +34,11 @@ Decided:
    so that button always reaches a way back. Signing in again by your account takes the same reading. *Built.*
 3. **Said when a workspace cannot say.** A workspace whose keys or standing cannot be read is said in the log
    ("your keys, as a workspace knows them, not read: …"), not taken for one that knows nothing. *Built.*
+4. **A device whose joining link is of an old form still says who it is.** The Mac had synced App Testing with no one
+   since it was updated to 0.36.0 that morning, which no longer reads a link written as text (0761's transition,
+   dropped): it had joined by one in November, kept the link, and showed it in every hello to a device it knows, so
+   each hello failed as it was made. The others were online to it, and it to none of them. A kept link that cannot be
+   read is now not shown (`Hellos.linkToShow`); the device's records show that it is in. *Built.*
 
 ## Later
 

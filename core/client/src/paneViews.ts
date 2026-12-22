@@ -145,7 +145,8 @@ export function usePaneViews(o: PaneViewsOptions) {
       known: !!fileAt(p),
       mismatch: mismatchAt(p),
       hostVersion: type ? workspace.value?.types.find((x) => x.id === type.id)?.version : undefined,
-      crumbs: crumbsOf(p),
+      // None in a peek (0490): the page it was opened from is there under it, and its bar opens it as a page.
+      crumbs: id === layout.value.peek?.group ? [] : crumbsOf(p),
       // Somewhere to go back or forward to in its tab (0192).
       back: L.canGo(tab, -1, stillThere),
       forward: L.canGo(tab, 1, stillThere),

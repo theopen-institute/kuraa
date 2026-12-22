@@ -8,6 +8,7 @@
 //                      settings, your identity and keys, what the DHT and relays need
 //   KURAA_WORKSPACES_DIR  where workspaces are made and joined (iOS: Documents, which the Files app shows)
 //   KURAA_WORKSPACES_SHOWN  what the Files app calls that folder (iOS: On My iPhone › Kuraa), said in place of its path
+//   KURAA_APP_VERSION  the app's release: shown in Settings, and said to the workspaces' other devices
 //   KURAA_WEB_DIR      the page (apps/web's build), as the app carries it
 //   KURAA_BOOTSTRAP    host:port,…: the DHT nodes to start from (tests' own network); else the public DHT's
 //   KURAA_HOST_TOKEN   its access code (tests); else one of its own each time it starts
@@ -23,7 +24,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, gitProgramFlag, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, gitProgramFlag, newHubToken, portFree, refuseDownloads, setKuraaVersion, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
@@ -131,7 +132,9 @@ async function main(): Promise<void> {
     tell({ bench: table });
     return;
   }
-  say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
+  // Before any hub: said in hellos, and in Settings, as the desktop app's is.
+  await setKuraaVersion(env.KURAA_APP_VERSION || null);
+  say(`starting: Kuraa ${env.KURAA_APP_VERSION || '(from the repository)'}, workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
   let port = Number(env.KURAA_HOST_PORT ?? (ipc ? APP_PORT : 0));
   if (port && !env.KURAA_HOST_PORT && !(await portFree(port))) {
     say(`port ${port} is taken: serving on another, where the page has kept nothing`);

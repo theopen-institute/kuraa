@@ -26,7 +26,7 @@ import { keymap } from 'prosemirror-keymap';
 import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import { caretPlace } from './caretPlace.js';
+import { caretPlace, openedHere } from './caretPlace.js';
 import { typedSpaces } from './typedSpaces.js';
 import { replacedWords } from './replacedWords.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
@@ -836,6 +836,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       void nextTick(() => {
         if (v.isDestroyed || view.value !== v || revealAsked || !mayTakeFocus(focusAsOpening)) return;
         cursorOnOpening(v, type);
+        openedHere(v);
         const top = () => {
           if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = 0;
         };

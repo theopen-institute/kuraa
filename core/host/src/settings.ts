@@ -144,6 +144,8 @@ export interface SettingsView {
   features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
+  /** Where they go is the app's to say, not a setting (a phone's: Documents, the one folder its Files app shows). */
+  workspacesFixed?: true;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */
   components: ComponentInfo[];
   /** The Components folder, whose components are loaded as the app starts and which Add from a folder… adds to; null where there is none. */

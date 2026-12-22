@@ -65,39 +65,3 @@ export function fileFromEntry(entry: Buffer, oid: string): Buffer | null {
   const id = hashing('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
   return bytes.length === h.size && id === oid ? bytes : null;
 }
-
-/**
- * A pack without the objects `leave` (0868, item 6: binary files sealed one by one), its index `idx` saying where each
- * entry is and which object it is: the others' entries as they were, counted again, the pack's hash made again; and
- * which of `leave` it held. An entry kept that is a change of one left out names it by its id (libgit2 writes no change
- * by offset), so it is read once that one is here: those left out that a kept entry is a change of are `bases`, which
- * a check of the pack by itself must have beside it (a version of a picture under the size, stored as a change of one
- * over it). A pack with a change by offset is refused where any is left out, as its offsets would no longer hold.
- */
-export function packLeaving(pack: Buffer, idx: Buffer, leave: Set<string>): { pack: Buffer; left: string[]; bases: string[] } {
-  if (pack.length < 12 || pack.toString('latin1', 0, 4) !== 'PACK' || pack.readUInt32BE(4) !== 2) throw new Error('not a pack of version 2');
-  const end = pack.length - ID_BYTES;
-  const entries = packIndexOffsets(idx).filter((e) => e.offset < end).sort((a, b) => a.offset - b.offset);
-  if (entries.length !== pack.readUInt32BE(8)) throw new Error('a pack index that is not its pack’s');
-  const left = entries.filter((e) => leave.has(e.id)).map((e) => e.id);
-  if (!left.length) return { pack, left, bases: [] };
-  const kept: Buffer[] = [];
-  const bases = new Set<string>();
-  entries.forEach((e, i) => {
-    const next = entries[i + 1]?.offset ?? end;
-    if (e.offset < 12 || next <= e.offset) throw new Error('a pack index that is not its pack’s');
-    const h = header(pack, e.offset);
-    if (h.type === 6) throw new Error('a pack with a change by offset');
-    if (leave.has(e.id)) return;
-    kept.push(pack.subarray(e.offset, next));
-    if (h.type === 7) {
-      const base = pack.toString('hex', h.data - ID_BYTES, h.data);
-      if (leave.has(base)) bases.add(base);
-    }
-  });
-  const head = Buffer.alloc(12);
-  pack.copy(head, 0, 0, 8);
-  head.writeUInt32BE(kept.length, 8);
-  const body = Buffer.concat([head, ...kept]);
-  return { pack: Buffer.concat([body, hashing('sha1').update(body).digest()]), left, bases: [...bases] };
-}

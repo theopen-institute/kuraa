@@ -1477,8 +1477,11 @@ export class LibgitRepository implements Repository {
 
   // —— Other computers: the git program's ——
 
-  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean } = {}): Promise<number> {
+  async writePack(want: string[], have: string[], file: string, o: { thin?: boolean; leave?: string[] } = {}): Promise<number> {
     await this.boundPacks();
+    // Built without the objects `leave` (1000 S3: a sealed pack's binary files, sealed on their own), by insertion as
+    // writePackLeaving's is: never thin, as libgit2's pack builder writes none, and Kuraa's thin one leaves nothing out.
+    if (o.leave?.length) return (await this.packInserting(want, have, file, { leave: new Set(o.leave) })).bytes;
     const repo = await this.repo();
     // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
     // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
@@ -1503,6 +1506,15 @@ export class LibgitRepository implements Repository {
 
   async writePackLeaving(want: string[], have: string[], file: string, o: { minBytes?: number; most?: number } = {}): Promise<PackLeaving> {
     await this.boundPacks();
+    return this.packInserting(want, have, file, { ...o, pastGone: true });
+  }
+
+  /**
+   * A pack of what the commits `want` hold that `have` do not, each object inserted (writePackLeaving, and writePack
+   * where it leaves objects out): `leave`'s never; past versions not here (or of `minBytes`) left out and named where
+   * `pastGone`, else one not here fails it.
+   */
+  private async packInserting(want: string[], have: string[], file: string, o: { minBytes?: number; most?: number; leave?: Set<string>; pastGone?: boolean }): Promise<PackLeaving> {
     const repo = await this.repo();
     const odb = await this.odb();
     const commits = await this.walk(want, have);
@@ -1533,12 +1545,13 @@ export class LibgitRepository implements Repository {
           pb.insert(e.oid, path);
           return true;
         }
+        if (o.leave?.has(e.oid)) return false;
         const here = odb.exists(e.oid);
         const size = here ? Number(odb.readHeader(e.oid).size) : null;
         // A past version not here (let go of), or one as large as asked (but `most` of those), is left out and named;
         // any other sent.
         const large = o.minBytes !== undefined && size! >= o.minBytes && left.length < (o.most ?? Infinity);
-        if (!current.has(e.oid) && (!here || large)) left.push([e.oid, { commit: c.oid, path, size }]);
+        if (o.pastGone && !current.has(e.oid) && (!here || large)) left.push([e.oid, { commit: c.oid, path, size }]);
         else if (!here) throw new Error(`git has no object ${e.oid} (${path})`);
         else pb.insert(e.oid, path);
         return false;

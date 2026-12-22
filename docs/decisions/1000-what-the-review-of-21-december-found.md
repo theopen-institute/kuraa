@@ -149,11 +149,14 @@ copy.
   has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
   start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
   *Done in part (r1221-server-process): services installed before keep `TimeoutStopSec=90` (launchd's 20 s) until
-  installed again.*
+  installed again.* *Settled (owner, 2026-12-21): the server says in its log at start that its service file has older
+  limits, and how to mend it (`kuraa install --service`); it never rewrites the file. Done (r1221-settled-server).*
 - **B5. A call to a server device's process has no limit of time** (`serverDeviceProcess.ts:239-249`): one that does
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
-  *Done in part (r1221-server-process): each call bounded, the sweep four at a time; how many server devices run at
-  once is left.*
+  *Done in part (r1221-server-process): each call bounded, the sweep four at a time.* *Settled (owner, 2026-12-21): four
+  run at once at most, the rest in line, one not in use giving its place to one waiting. Built and taken out again
+  (r1221-settled-server): a fifth person working would wait until one of the four stops; the owner to say whether only
+  how many start at once is held to four.*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
@@ -354,7 +357,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   Kuraa starts, added), not a Standard Schema on run-kit's types, so that it is drawn and read with the component off;
   kept in the hub's settings (`componentOptions`), drawn on the component's page under This computer, `--option`
   (`--r-image`, `--podman` its spellings until 0.39), the carry `r-images-an-option`; a run with no header the engine's
-  named.*
+  named.* *Settled (owner, 2026-12-21): no second schema on `Engine`; Podman's build limit in minutes; a server's set by
+  `kuraa server components`. Done (r1221-settled-server): `buildMinutes`, its carry `podman-build-minutes`; the options
+  of what runs code kept in the server's settings, for its hub and its server devices, `--option` winning.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
   feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*

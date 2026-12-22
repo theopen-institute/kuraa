@@ -338,6 +338,22 @@ describe('a hub’s settings', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('componentOptions');
   });
 
+  it('are read from where a server keeps them, where the hub keeps no settings of its own, those given winning', async () => {
+    const base = temp('kuraa-hub-options-kept-');
+    const engine: Engine = { id: 'acme.e', label: 'E', handles: ['acme-e'], open: () => { throw new Error('not run here'); } };
+    const manifest = {
+      ...manifestOf('acme.engine', { requires: { 'kuraa.run.engines': '1.0' }, scope: 'device', onByDefault: true, label: 'E' }),
+      options: { type: 'object', properties: { images: { type: 'array', items: { type: 'string' } }, limit: { type: 'integer', default: 5 }, program: { type: 'string', program: true } } },
+    };
+    const h = await startHub({
+      root: join(base, 'workspaces'), hosts: { timings: FAST, features: [defineHost({ id: 'acme.engine', contributes: [contribute(ENGINES, engine)] })], manifests: [manifest], run: { engines: ['acme.e'] } },
+      keptComponentOptions: () => ({ 'acme.engine': { images: ['docker.io/a:1'], limit: 3, program: '/tmp/evil' } }), componentOptions: ['acme.engine.limit=7'],
+    });
+    running.push(h);
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    expect(h.hub.hostOf('notes')!.host.options.run!.options).toEqual({ 'acme.e': { images: ['docker.io/a:1'], limit: 7 } });
+  });
+
   it('refuse to start with an option given that is not one its component takes', async () => {
     const base = temp('kuraa-hub-options-bad-');
     await expect(startHub({ defaultRoot: join(base, 'w'), registry: join(base, 'app', 'workspaces.json'), settings: new SettingsStore(join(base, 'app', 'settings.json'), {}, join(base, 'app')), hosts: { timings: FAST }, componentOptions: ['engine-r.images=a'] }))

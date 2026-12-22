@@ -940,7 +940,7 @@ export class Hub implements HubServed, HubParts {
   private withOptions(run: RunOptions): RunOptions {
     const owners = this.components.loaded?.owners;
     if (!owners) return run;
-    const options = runOptionsOf({ owners, schemaOf: (id) => this.device.optionsSchemaOf(id), kept: this.o.settings?.current.componentOptions, given: this.optionsGiven, base: run.options });
+    const options = runOptionsOf({ owners, schemaOf: (id) => this.device.optionsSchemaOf(id), kept: this.o.settings?.current.componentOptions ?? this.o.keptComponentOptions?.(), given: this.optionsGiven, base: run.options });
     return Object.keys(options).length ? { ...run, options } : run;
   }
 

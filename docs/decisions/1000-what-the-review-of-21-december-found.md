@@ -177,8 +177,9 @@ copy.
   scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
   *Done (r1221-scope-next): fileOps' late answers, with R6.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
-  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Not built
-  (r1221-page-lows): where it is drawn at that width is the owner's choice (`## Not decided`).*
+  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Settled
+  (owner, 2026-12-21): one monogram and how many more ("+2") before ⋯ in the pane's top band, the crumbs giving up the
+  room; pressed, who is there; nothing while alone.* *Done (r1221-settled-presence).*
 - **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
   Sync on opening passed over while another workspace's runs (`workspaceSync.ts:176-193`). A PDF in two panes loses
   search's reveal after one closes (`shownFiles.ts`, *plausible*). `kuraa.sync-state`'s `policyWaits` is marked for
@@ -388,8 +389,9 @@ second way to hand a line over is wanted).
   (A2), bearing errors, a log file, memory and the network told, the early suspend handlers (B6). Built on one start
   that every device's host passes through (`deviceEntry`, which the `kuraa` host goes round too), or held to a list of
   what it must match. *Done in part (r1221-one-start): built on one start (`deviceStart.ts`) that the desktop's, the
-  phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) do not
-  yet tell their host memory short or the network changed, which it now hears.*
+  phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) did not
+  yet tell their host memory short or the network changed, which it now hears.* *Done (r1221-settled-presence): both
+  tell it.*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
   `peerRooms` as the concrete `Rooms`.
@@ -462,6 +464,7 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
   the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
   lifted above the formatting bar and hidden while the keyboard is up.
+  *Settled (owner, 2026-12-21): the first of these.* *Done (r1221-settled-presence).*
 - Whether a file action of a workspace left can be undone on coming back to it (R6). Undo's stack is the window's,
   let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
   had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are

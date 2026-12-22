@@ -492,6 +492,11 @@ export class Hub implements HubServed, HubParts {
     return this.joining.underWay.size > 0 || [...this.hosts.values()].some((h) => h.host.workUnderWay());
   }
 
+  /** When a page of this hub last changed a document, in any workspace (0 for never): what tells a page in use from one left open. */
+  lastEdited(): number {
+    return Math.max(0, ...[...this.hosts.values()].map((h) => h.host.edited));
+  }
+
   /** A server's workspace its owner took it out of (0121), as its part keeps them. */
   private removed(id: string): boolean {
     return this.o.server?.removed(id) ?? false;

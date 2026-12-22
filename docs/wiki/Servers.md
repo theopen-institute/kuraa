@@ -321,7 +321,11 @@ Each server device runs in **a process of its own**
 stopped as above, its keys opened in that process alone (handed to it by the server, never on its command line), with
 its own LibreOffice, and at most the memory the server's setting **Memory for each person's server device** allows
 (`--device-memory <MB>`; by default a quarter of the computer's, between 512 and 2048). One that runs out of memory, or
-dies, takes no one else's with it: it starts again at its person's next request. What is still shared: the server's
+dies, takes no one else's with it: it starts again at its person's next request. **At most four run at once.** The
+next person waits in line, their page saying so, and opens as soon as there is room: one its person is not using gives up
+its place (a minute after their last request with no page open, ten minutes after they last did something with one open;
+never while a run, a render or a copy they started is under way, for a day at most), everything saved, and opens again in
+its turn. What is still shared: the server's
 user on its computer (and so its files, Podman's containers and their images), whoever runs the server, and the page
 it serves, which unlocks your keys ([0137](../decisions/0137-before-a-public-release.md)). A separate user for each
 person is not taken: it would need the server to run as root.

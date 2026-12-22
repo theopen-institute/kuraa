@@ -31,7 +31,7 @@ import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './serverDevices.js';
 import { NO_PRF, prfAsked, prfOf } from './vault.js';
-import { ServerDeviceLocked, ServerDeviceNotOffered } from './serverDeviceVault.js';
+import { ServerDeviceLocked, ServerDeviceNotOffered, ServerDeviceWaits } from './serverDeviceVault.js';
 import { answerRoute, isRoute, ROUTE_BODY_MAX, sampleOf, type ContributedRoute } from './serverWeb.js';
 import type { ServerPace } from '@kuraa-writer/host-kit';
 
@@ -1182,6 +1182,15 @@ export class Web {
     try {
       hub = await this.o.serverDevices.open(serverDevice.id, () => this.o.serverDevices.sessionVault(cookie));
     } catch (e) {
+      // As many run as may at once (1000 B5): theirs starts in its turn. A page loaded asks again of itself meanwhile, and
+      // one open says why nothing answers it.
+      if (e instanceof ServerDeviceWaits) {
+        res.setHeader('retry-after', '5');
+        if (!(req.method === 'GET' && (req.headers.accept ?? '').includes('text/html'))) return send(res, 503, { error: e.message });
+        res.setHeader('refresh', '5');
+        res.setHeader('cache-control', 'no-store');
+        return notice(res, 503, 'Waiting for your turn', 'Other people are using this server now. Your workspaces open here as soon as there is room.', 'GET', WAITING_CSP);
+      }
       if (!(e instanceof ServerDeviceLocked || e instanceof ServerDeviceNotOffered)) throw e;
       // A session that cannot open the server device's keys signs in again, with a passkey that can; one no longer offered
       // them (0950) is told so as it does.
@@ -1192,10 +1201,10 @@ export class Web {
       }
       return send(res, 401, { error: e.message });
     }
-    this.o.serverDevices.touch(serverDevice.id);
+    const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
+    this.o.serverDevices.touch(serverDevice.id, { person: page || (req.method !== 'GET' && req.method !== 'HEAD') });
     const target = new URL(hub.url);
     Web.forServerDevice(req, target);
-    const page = req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html');
     if (page) {
       // The server device's id says whose storage in the browser this page uses, and `shared` that it keeps none (0173).
       this.pages.set(req, `<meta name="kuraa-signed-in" content="${escapeAttr(JSON.stringify({ name: serverDevice.name, server: this.o.name, serverDevice: serverDevice.id, ...(shared ? { shared } : {}) }))}" />`);
@@ -1222,7 +1231,7 @@ export class Web {
     let passed = false;
     const done = () => {
       if (!this.sockets.delete(socket)) return;
-      if (passed) this.o.serverDevices.touch(serverDevice.id, -1);
+      if (passed) this.o.serverDevices.touch(serverDevice.id, { socket: -1 });
       socket.destroy();
     };
     socket.on('error', done);
@@ -1238,7 +1247,7 @@ export class Web {
     const target = new URL(hub.url);
     Web.forServerDevice(req, target);
     passed = true;
-    this.o.serverDevices.touch(serverDevice.id, 1);
+    this.o.serverDevices.touch(serverDevice.id, { socket: 1, person: true });
     // Closed at either end, so is the other (the server device's, by http-proxy-3; this one's, by `done`).
     this.proxy.ws(req, socket, head, { target, headers: { authorization: `Bearer ${hub.token}` } }, done);
   }
@@ -1259,11 +1268,14 @@ const COMPONENTS_LEFT: WebOpen = {
   answer: (_req, res) => send(res, 404, { error: 'No component here answers that' }),
 };
 
+/** What the page waiting for a turn may do: nothing, but load itself again, which a sandboxed page (PUBLISHED_CSP) may not. */
+const WAITING_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+
 /** A short page saying why there is nothing to show (a page published, 0268): plain, its own, running nothing. */
-function notice(res: ServerResponse, status: number, title: string, text: string, method: string): void {
+function notice(res: ServerResponse, status: number, title: string, text: string, method: string, policy = PUBLISHED_CSP): void {
   const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36em;margin:15vh auto;padding:0 16px;color:#222;background:#fff}@media (prefers-color-scheme:dark){body{color:#ddd;background:#1b1b1b}}h1{font-size:1.3em;font-weight:600}</style></head><body><h1>${esc(title)}</h1><p>${esc(text)}</p></body></html>`;
-  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PUBLISHED_CSP });
+  res.writeHead(status, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': policy });
   res.end(method === 'HEAD' ? undefined : html);
 }
 

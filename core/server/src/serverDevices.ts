@@ -12,6 +12,10 @@
 // alone; the server keeps it only while it wraps and unwraps it (a passkey's, a session's), or while a new server device
 // waits for its first passkey.
 //
+// Four run at once at most (serverDevicePlaces.ts; 1000 B5), the rest in line: one its person is not using gives up its
+// place to whoever waits (makeRoom), so nobody waits behind pages left open. Stopped as any is, everything saved; its
+// page, still open, asks again and is in line itself.
+//
 //   server-devices/index.json              each server device: its id, its person, their name, how it is theirs
 //   server-devices/<id>/signing.json       its signing key
 //   server-devices/<id>/vouch.json         their identity's word for the key; revoked.json beside it
@@ -32,10 +36,11 @@ import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import pLimit from 'p-limit';
 import { boxKeys, checkVouched, forgetHeld, readIfThere, forServerDevice, keepBoxKeys, keepXwingKeys, keepXwingNamed, logGoesOn, moveCredentialsToStore, newBoxKeys, newXwingKeys, readVouched, readXwingStatement, xwingKeys, xwingWord, useFolderKeyStore, writePrivate, type BoxKeys, type HubQueries, type SecretPair, type PeerOptions, type DeviceServer, type Vouched, type YouSource, type PublishedPage } from '@kuraa-writer/host';
-import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
+import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, ServerDeviceNotOffered, ServerDeviceWaits, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
 import { passkeysKept } from './accounts.js';
 import { serverDeviceKey, ServerDeviceProcess, stopStale, storePrefix } from './serverDeviceProcess.js';
+import { Places, type InLine } from './serverDevicePlaces.js';
 import { defaultDeviceMemory } from './settings.js';
 import type { RunCode } from './index.js';
 
@@ -121,6 +126,38 @@ const LOOK_MS = 5 * 60_000;
  */
 const SWEEP_AT_ONCE = 4;
 
+/** How often, while someone waits in line, the running ones are looked over for one not in use. */
+const ROOM_MS = 5000;
+/** How long after its person last did something there a server device gives up its place to one waiting: with no page open. */
+const QUIET_MS = 60_000;
+/** The same with a page open: long enough to read or think, as what an R session holds goes with it. */
+const PAGE_QUIET_MS = 10 * 60_000;
+/** How long one asked for waits for its turn before whoever asked is told that it is in line. */
+const ANSWER_MS = 10_000;
+/** How long one stays in line with no one asking for it again (its page asks each few seconds): its person has gone. */
+const ASKED_MS = 2 * 60_000;
+
+/** One server device's hub running: when anything was last asked of it, and when its person last did something there. */
+interface Running {
+  proc: ServerDeviceProcess;
+  seen: number;
+  /**
+   * When its person was last seen to do something: a page loaded, something changed, a document typed in. Not a page's
+   * readings, which one left open goes on asking for (a component's each minute).
+   */
+  used: number;
+  /** Kept until then, whoever waits: a device of theirs that opened it was told so (openFor). */
+  until: number;
+  sockets: number;
+  looked: number;
+}
+
+/** One in line: the key it starts with as the last to ask for it gives it, never held meanwhile; and its start, in its turn. */
+interface Waiting extends InLine {
+  vault: () => Promise<Buffer | null>;
+  started: Promise<ServerDeviceProcess>;
+}
+
 export interface ServerDevicesOptions {
   /** The server's folder: server devices go in `server-devices/` there. */
   data: string;
@@ -155,6 +192,8 @@ export interface ServerDevicesOptions {
   idleMs?: number;
   timings?: Record<string, number>;
   callMs?: number;
+  /** Tests: how many run at once, when one not in use gives up its place, and how long an ask waits for one. */
+  places?: { most?: number; roomMs?: number; quietMs?: number; pageQuietMs?: number; answerMs?: number; askedMs?: number };
   log?: (m: string) => void;
 }
 
@@ -173,7 +212,13 @@ const DEVICE_KEY_MS = 10 * 60_000;
 
 export class ServerDevices {
   private entries: ServerDeviceEntry[] = [];
-  private readonly running = new Map<string, { proc: ServerDeviceProcess; seen: number; sockets: number; looked: number }>();
+  private readonly running = new Map<string, Running>();
+  /** Who may run now, and who waits (1000 B5). */
+  private readonly places: Places<Waiting>;
+  /** Looking for one to give up its place, while anyone waits. */
+  private room: NodeJS.Timeout | null = null;
+  private makingRoom = false;
+  private closed = false;
   private readonly starting = new Map<string, Promise<ServerDeviceProcess>>();
   /** Server devices' hubs stopping: one is started again only once its last has stopped (never two on one folder). */
   private readonly stopping = new Map<string, Promise<void>>();
@@ -204,6 +249,7 @@ export class ServerDevices {
 
   constructor(private readonly o: ServerDevicesOptions) {
     this.root = join(o.data, 'server-devices');
+    this.places = new Places(o.places?.most);
   }
 
   private log(m: string): void {
@@ -238,7 +284,11 @@ export class ServerDevices {
   }
 
   async close(): Promise<void> {
+    this.closed = true;
     if (this.sweep) clearInterval(this.sweep);
+    if (this.room) clearInterval(this.room);
+    // None in line started as the others stop.
+    this.places.refuse(() => true, () => new Error('This server is stopping'));
     await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
     await Promise.all([...this.stopping.values()]);
     // Each stopped as one unused is: its copy sealed (0073, step 4b), its keys closed.
@@ -962,9 +1012,97 @@ export class ServerDevices {
     }
     const starting = this.starting.get(id);
     if (starting) return starting;
-    const p = vault().then((v) => this.startProcess(id, v)).finally(() => this.starting.delete(id));
+    if (this.closed) throw new Error('This server is stopping');
+    if (this.places.take(id)) return this.begin(id, vault);
+    return this.inTurnToRun(id, vault);
+  }
+
+  /** A server device's hub started, its place taken: given up again where it does not start. */
+  private begin(id: string, vault: () => Promise<Buffer | null>): Promise<ServerDeviceProcess> {
+    const p = vault().then((v) => this.startProcess(id, v)).catch((e: unknown) => {
+      if (!this.running.has(id)) this.places.leave(id);
+      throw e;
+    }).finally(() => this.starting.delete(id));
     this.starting.set(id, p);
     return p;
+  }
+
+  /**
+   * A server device's hub with no place for it to run (1000 B5): in line, started in its turn, and room looked for at
+   * once. Whoever asks is answered within ANSWER_MS, by its hub or that it waits (ServerDeviceWaits), its place in line
+   * kept while it is asked for again.
+   */
+  private async inTurnToRun(id: string, vault: () => Promise<Buffer | null>): Promise<ServerDeviceProcess> {
+    // One that could not start is told so now, not after its wait.
+    await this.mayStart(id, await vault());
+    if (this.running.has(id) || this.starting.has(id) || this.stopping.has(id)) return this.open(id, vault);
+    let w = this.places.inLine(id);
+    if (w) {
+      w.asked = Date.now();
+      w.vault = vault;
+    } else {
+      if (this.places.take(id)) return this.begin(id, vault);
+      const { promise: started, resolve, reject } = Promise.withResolvers<ServerDeviceProcess>();
+      started.catch(() => undefined);
+      const mine: Waiting = { asked: Date.now(), vault, started, begin: () => void this.begin(id, mine.vault).then(resolve, reject), refuse: reject };
+      this.places.join(id, (w = mine));
+      this.log(`${this.get(id)?.name ?? id}'s server device waits for its turn: as many run as may at once`);
+      if (!this.room) {
+        this.room = setInterval(() => void this.makeRoom(), this.o.places?.roomMs ?? ROOM_MS);
+        this.room.unref();
+      }
+      void this.makeRoom();
+    }
+    const waiting = w;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        waiting.started,
+        new Promise<never>((_, no) => { timer = setTimeout(() => no(new ServerDeviceWaits()), this.o.places?.answerMs ?? ANSWER_MS); }),
+      ]);
+    } catch (e) {
+      // Started with another's session, which ended meanwhile: this one's own asked with.
+      if (e instanceof ServerDeviceLocked && waiting.vault !== vault) return this.open(id, vault);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Room made for those in line: as many running ones as wait, but for those stopping already, stopped where their person
+   * is not using them, the longest unused first. Not in use: nothing done there for a while (QUIET_MS; PAGE_QUIET_MS with
+   * a page open), and no work its person started under way, for a day at most (0710). Those no one asks for any more taken
+   * out of the line first.
+   */
+  private async makeRoom(): Promise<void> {
+    if (this.makingRoom || this.closed) return;
+    this.makingRoom = true;
+    try {
+      const p = this.o.places;
+      const gone = Date.now() - (p?.askedMs ?? ASKED_MS);
+      this.places.refuse((_, w) => w.asked < gone, () => new ServerDeviceWaits());
+      if (!this.places.waiting && this.room) {
+        clearInterval(this.room);
+        this.room = null;
+      }
+      const quiet = (r: Running) => Date.now() > r.until && Date.now() - r.used > (r.sockets ? p?.pageQuietMs ?? PAGE_QUIET_MS : p?.quietMs ?? QUIET_MS);
+      if (this.places.waiting <= this.stopping.size) return;
+      const idle = await Promise.all([...this.running].filter(([, r]) => quiet(r)).map(async ([id, r]) => {
+        // One that does not answer is not in use either (unwell: started again at its next request).
+        const [work, edited] = await Promise.all([r.proc.workUnderWay(), r.proc.lastEdited()]).catch(() => [false, 0] as const);
+        r.used = Math.max(r.used, edited);
+        return { id, r, busy: work && Date.now() - r.used <= WORK_MOST_MS };
+      }));
+      for (const { id, r, busy } of idle.sort((a, b) => a.r.used - b.r.used)) {
+        if (this.places.waiting <= this.stopping.size) return;
+        if (busy || !quiet(r) || this.running.get(id) !== r) continue;
+        this.log(`${this.get(id)?.name ?? id}'s server device, not in use, stopped: its place given to one waiting`);
+        void this.stop(id);
+      }
+    } finally {
+      this.makingRoom = false;
+    }
   }
 
   /**
@@ -1005,17 +1143,34 @@ export class ServerDevices {
     const sealed = await readServerDeviceVault(this.dir(e.id));
     if (!sealed || !isServerDeviceVault(e.id, sealed, vault)) throw new ServerDeviceLocked('That key doesn’t open your keys here. Sign in once in a browser, then try again');
     await this.open(e.id, async () => vault);
-    this.touch(e.id);
+    this.touch(e.id, { person: true });
     this.log(`${e.name}'s server device opened for an ask from a device of theirs`);
-    return { until: Date.now() + (this.o.idleMs ?? IDLE_MS) };
+    const until = Date.now() + (this.o.idleMs ?? IDLE_MS);
+    const r = this.running.get(e.id);
+    if (r) r.until = until;
+    return { until };
   }
 
-  /** A request, or a room, using a running server device: it stays up while there are any. */
-  touch(id: string, socket?: 1 | -1): void {
+  /**
+   * A request, or a room, using a running server device: it stays up while there are any. `person`: its person did
+   * something, which keeps its place from whoever waits (Running.used).
+   */
+  touch(id: string, o: { socket?: 1 | -1; person?: boolean } = {}): void {
     const r = this.running.get(id);
     if (!r) return;
     r.seen = Date.now();
-    if (socket) r.sockets = Math.max(0, r.sockets + socket);
+    if (o.person) r.used = r.seen;
+    if (o.socket) r.sockets = Math.max(0, r.sockets + o.socket);
+  }
+
+  /** Who a server device is of, where it may start: its person allowed one here, and `vault` its own key. Thrown where not. */
+  private async mayStart(id: string, vault: Buffer | null): Promise<{ e: ServerDeviceEntry; sealed: boolean }> {
+    const e = this.removing.has(id) ? null : this.get(id);
+    if (!e) throw new Error('No such server device');
+    if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
+    const sealed = await readServerDeviceVault(this.dir(id));
+    if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Sign in again with a passkey to open your keys here');
+    return { e, sealed: !!sealed };
   }
 
   /**
@@ -1023,12 +1178,8 @@ export class ServerDevices {
    * that key is shown to be its own; this process keeps nothing of it once handed over.
    */
   private async startProcess(id: string, vault: Buffer | null): Promise<ServerDeviceProcess> {
-    const e = this.removing.has(id) ? null : this.get(id);
-    if (!e) throw new Error('No such server device');
-    if (!(await this.mayUse(e.person))) throw new ServerDeviceNotOffered();
+    const { e, sealed } = await this.mayStart(id, vault);
     const dir = this.dir(id);
-    const sealed = await readServerDeviceVault(dir);
-    if (sealed && !isServerDeviceVault(id, sealed, vault)) throw new ServerDeviceLocked('Sign in again with a passkey to open your keys here');
     const proc = await ServerDeviceProcess.start({
       id, dir, person: e.person, name: e.name, server: this.o.name,
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
@@ -1043,7 +1194,7 @@ export class ServerDevices {
       said: (m) => this.log(m),
       ...(this.o.callMs !== undefined ? { callMs: this.o.callMs } : {}),
     });
-    this.running.set(id, { proc, seen: Date.now(), sockets: 0, looked: 0 });
+    this.running.set(id, { proc, seen: Date.now(), used: Date.now(), until: 0, sockets: 0, looked: 0 });
     proc.exit((why) => void this.exited(id, proc, why));
     // Its person's workspaces copied in: a moment waited for, so the first list the app asks for has them, here or
     // under way (listed as opening, the app asking again until they are here).
@@ -1060,6 +1211,7 @@ export class ServerDevices {
   private async exited(id: string, proc: ServerDeviceProcess, why: string): Promise<void> {
     if (this.running.get(id)?.proc === proc) {
       this.running.delete(id);
+      this.places.leave(id);
       this.log(`${this.get(id)?.name ?? id}'s server device's process ${why}, unasked: started again at its next request`);
       for (const fn of this.died) {
         try {
@@ -1119,6 +1271,8 @@ export class ServerDevices {
    * is false (a server device being removed, whose folder goes), then ends (0795).
    */
   stop(id: string, o: { seal?: boolean } = {}): Promise<void> {
+    // One being removed waits in no line; any other keeps its turn, and starts as it is by then.
+    if (o.seal === false) this.places.refuse((x) => x === id, () => new Error('No such server device'));
     const before = this.stopping.get(id);
     const stopping: Promise<void> = (async () => {
       await before;
@@ -1129,7 +1283,7 @@ export class ServerDevices {
       const said = await r.proc.stop(o.seal !== false).catch((e: Error) => {
         this.log(`could not stop a server device: ${e.message}`);
         return null;
-      });
+      }).finally(() => this.places.leave(id));
       // Its vault key sealed to each device of its person's as their workspaces name them now, as its process sealed it,
       // for an ask from one while it is shut (0073, step 4b).
       if (said?.devices && o.seal !== false) await this.keepSeals(id, said.devices).catch((e: Error) => this.log(`could not seal a server device's key for its person's devices: ${e.message}`));

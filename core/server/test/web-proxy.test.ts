@@ -3,6 +3,7 @@
 // a server device's answer cut off cuts off the browser's (the review of 3 December 2026, §5).
 import { afterEach, describe, expect, it } from 'vitest';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { ServerDeviceWaits } from '../src/serverDeviceVault.js';
 import { Web } from '../src/web.js';
 import type { ServerDeviceEntry } from '../src/serverDevices.js';
 
@@ -80,5 +81,21 @@ describe('the server passing requests to a server device', () => {
       setTimeout(() => done('left waiting'), 3000);
     });
     expect(outcome).toBe('cut off');
+  });
+
+  it('answers while a server device waits for its turn: a page loaded, one that asks again; anything else, why (1000 B5)', async () => {
+    const serverDevices = { open: async () => { throw new ServerDeviceWaits(); }, touch: () => undefined, onSessionsEnded: () => undefined, onDied: () => undefined };
+    const web = new Web({ serverDevices, name: 'server' } as unknown as ConstructorParameters<typeof Web>[0]) as unknown as { pass(...a: unknown[]): Promise<void> };
+    const url = await listen(createServer((req, res) => void web.pass(req, res, SERVER_DEVICE, new URL(req.url!, 'http://x'), false)));
+    const page = await fetch(url, { headers: { accept: 'text/html' } });
+    expect(page.status).toBe(503);
+    expect(page.headers.get('refresh')).toBe('5');
+    // A sandboxed page would not load itself again.
+    expect(page.headers.get('content-security-policy')).not.toContain('sandbox');
+    expect(await page.text()).toContain('Waiting for your turn');
+    const asked = await fetch(`${url}/hub/api/workspaces`);
+    expect(asked.status).toBe(503);
+    expect(asked.headers.get('retry-after')).toBe('5');
+    expect(await asked.json()).toEqual({ error: expect.stringContaining('Yours opens in its turn') });
   });
 });

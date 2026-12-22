@@ -238,6 +238,15 @@ describe('host', () => {
     await until(() => a.peers().length === 2 && b.peers().some((p) => p.name === ALICE.name), 15_000, 'presence');
   });
 
+  it('notes when a page last typed in a document, not one that only opens it (1000 B5)', async () => {
+    const c = await connect('notes.md');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(running.host.edited).toBe(0);
+    const before = Date.now();
+    c.write(insertAt(c.read(), 'Mateus', 'Later, '));
+    await until(() => running.host.edited >= before, 5000, 'the edit noted');
+  });
+
   it('M3: flushes to disk with untouched blocks byte-identical, and survives a restart', async () => {
     const a = await connect('notes.md');
     a.write(insertAt(a.read(), 'Light rain', 'Heavy then '));

@@ -52,7 +52,11 @@ export const loadPersonExceptions = (): PersonExceptions => {
 export function savePersonExceptions(all: PersonExceptions): void {
   browserStorage().local.set(PERSON_IN_KEY, JSON.stringify(all));
 }
-/** A person's features set otherwise on this device (0657): this device's alone, never sent with your settings. */
+/**
+ * A person's features set otherwise on this device (0657): this device's alone, never sent with your settings. Kept by
+ * its hub where the page is its owner's (1000 R7: `DeviceFeatures.here`), so that what runs for you there keeps to them;
+ * in this browser elsewhere.
+ */
 export const loadPersonHere = (): Record<string, boolean> => loadSwitches(PERSON_HERE_KEY);
 export function savePersonHere(switches: Record<string, boolean>): void {
   browserStorage().local.set(PERSON_HERE_KEY, JSON.stringify(switches));
@@ -70,6 +74,10 @@ export interface DeviceFeatures {
   slots(): SlotChoices;
   /** Choose what one of its slots takes, or (null) Kuraa's own: kept at once. */
   setSlot(slot: string, chosen: string | null): Promise<void>;
+  /** A person's features set otherwise on this device (0657), by id, as its hub keeps them (1000 R7); null where it keeps none for this page. */
+  here(): Record<string, boolean> | null;
+  /** One set otherwise here, or (null) as elsewhere, where its hub keeps them: kept at once. */
+  setHere(id: string, on: boolean | null): Promise<void>;
   stop(): void;
 }
 
@@ -93,10 +101,23 @@ export function useDeviceFeatures(o: { owner: () => boolean }): DeviceFeatures {
   const local = shallowRef(loadSwitches(DEVICE_KEY));
   const keptSlots = shallowRef<SlotChoices | null>(null);
   const localSlots = shallowRef(loadSlots());
+  const keptHere = shallowRef<Record<string, boolean> | null>(null);
   const stop = watch([hubNow, o.owner], ([hub, owner]) => {
     kept.value = null;
     keptSlots.value = null;
+    keptHere.value = null;
     if (!owner) return;
+    hub.thisDevice.personHere().then(async (c) => {
+      if (hubNow() !== hub || !c) return;
+      // TRANSITION(1000, until 0.39): this device's exceptions kept in the browser before the hub kept them (1000 R7),
+      // given to it once where it keeps none, and the browser's let go of.
+      const before = loadPersonHere();
+      if (!Object.keys(c).length && Object.keys(before).length) {
+        for (const [id, on] of Object.entries(before)) c = await hub.thisDevice.setPersonHere(id, on).catch(() => c!);
+        savePersonHere({});
+      }
+      if (hubNow() === hub) keptHere.value = c;
+    }, () => undefined);
     hub.thisDevice.deviceFeatures().then((c) => {
       if (hubNow() === hub && c) kept.value = c;
     }, () => undefined);
@@ -106,6 +127,7 @@ export function useDeviceFeatures(o: { owner: () => boolean }): DeviceFeatures {
   }, { immediate: true });
   /** The switches asked for last: a reply that a later one overtook is not taken, so a switch never flips back. */
   let asked = 0;
+  let askedHere = 0;
   return {
     choices: () => kept.value ?? local.value,
     keptByHub: () => kept.value !== null,
@@ -128,6 +150,24 @@ export function useDeviceFeatures(o: { owner: () => boolean }): DeviceFeatures {
       browserStorage().local.set(DEVICE_KEY, JSON.stringify(local.value));
     },
     slots: () => keptSlots.value ?? localSlots.value,
+    here: () => keptHere.value,
+    setHere: async (id, on) => {
+      const before = keptHere.value;
+      if (!before) return;
+      // Shown at once, as a device's switch is; the hub's answer taken unless a later one overtook it.
+      const next = { ...before };
+      if (on === null) delete next[id];
+      else next[id] = on;
+      keptHere.value = next;
+      const n = ++askedHere;
+      try {
+        const now = await hubNow().thisDevice.setPersonHere(id, on);
+        if (n === askedHere) keptHere.value = now;
+      } catch (e) {
+        if (n === askedHere) keptHere.value = before;
+        throw e;
+      }
+    },
     setSlot: async (slot, chosen) => {
       if (keptSlots.value) {
         keptSlots.value = await hubNow().thisDevice.setDeviceSlot(slot, chosen);

@@ -32,7 +32,7 @@ Unless a permission says otherwise, everyone reads everything; only admins invit
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's **Document settings** or a folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
-change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
+change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. Making, renaming, moving or deleting what you may not change is refused, saying so. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
@@ -218,12 +218,12 @@ member: on the lost identity's view, an admin sure it is them chooses **Lost the
 place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
 in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
-**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). The owner gives an admin's place; the owner's own is never given
+**Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). Two identities of one person (one made on each of two devices, say) are not merged: they keep one, and in each workspace where the other has a place, an admin gives that place to the one kept the same way, the other then signed out of its devices ([1002](../decisions/1002-a-testers-reports-of-21-december.md)). The owner gives an admin's place; the owner's own is never given
 ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): ownership passes only by someone **claiming**
 it ([0753](../decisions/0753-recovery-made-simple.md)). A claim is a fork: it doesn't change the workspace, but starts a new beginning of it, with the
 claimant its owner and its permissions and spaces as their copy has them; their copy leaves the workspace for good,
 and everyone else stays where they are unless they choose to join. **Claim ownership…**, in Workspace settings, is for
-anyone with a copy, and takes them through it in steps: what a claim is (with who owns the workspace and when their
+anyone with a copy but the owner, still in it (who gives the owner's role to someone else first), and takes them through it in steps: what a claim is (with who owns the workspace and when their
 devices were last seen, who else is in it, and any claims made already); whether they are its owner under a new
 identity (they **reclaim** it: wherever a permission or space named the owner, it names them) or not (their claim
 **contests** the owner's, and is shown so); what comes along (everyone's places, offered back as each joins; sealed
@@ -319,8 +319,10 @@ with your identity. Each of your devices opens a view of its own from its row, a
 known of it, its signing key's first digits, the browsers signing in through a server, and for this device what it
 signed ([0767](../decisions/0767-your-devices-each-a-view.md)). Removing the server signs out every browser there too. **Remove…** in a device's view asks first,
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
-workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
-workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
+workspaces and keeps its copies. A device that joined a workspace more than once, a new copy each time, is listed
+there once: its copies sign with its one key, and removing any would remove the device
+([1004](../decisions/1004-a-device-listed-once-and-told-it-was-removed.md)). A device removed this way says so in
+Settings › You and in each workspace's People (You says so wherever any workspace does, 1004), and **Sign in again** there (words shown there and typed on the device holding your
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. A device that

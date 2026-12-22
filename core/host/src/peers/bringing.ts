@@ -21,6 +21,7 @@ import { isHexKey } from './shapes.js';
 import { POLICY_WAIT_MS, PolicyWaiting, type PolicyWait } from './policyWaiting.js';
 import { decodeLink } from './invite.js';
 import { awaitingHistory } from '../base/historyAwaited.js';
+import { PerDevice } from './perDevice.js';
 import { policyEntry, type MemberRecord } from './records.js';
 
 /** How long a server may not hold this device's work before it is no longer relied on to pass work on (0112). */
@@ -105,11 +106,19 @@ export class Bringing {
     private readonly port: BringingPort,
   ) {}
 
-  private readonly fetching = new Map<string, Promise<void>>();
-  private readonly again = new Set<string>();
+  /** Fetching from a device and bringing its work in, one at a time for each, again if asked meanwhile (1000 R9). */
+  private readonly fetching = new PerDevice<string>({
+    stopped: () => this.port.closed(),
+    failed: (remote, e) => {
+      this.host.log(`peers: syncing with ${remote} failed: ${e.message}`);
+      this.retryLater(remote);
+    },
+  });
   /** Fetching device data from a device, beside its branches (0062); and asked again meanwhile. */
-  private readonly fetchingData = new Map<string, Promise<void>>();
-  private readonly againData = new Set<string>();
+  private readonly fetchingData = new PerDevice<string>({
+    stopped: () => this.port.closed(),
+    failed: (remote, e) => this.host.log(`peers: taking ${remote}’s device data failed: ${e.message}`),
+  });
   /** Work waiting on a device that merges differently, already logged: `remote/branch`. */
   private readonly waiting = new Set<string>();
   /**
@@ -152,7 +161,7 @@ export class Bringing {
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
     // Each commit counted as its signer's only where it was made in this workspace (0975: madeHere), by the operations held whole.
     const ws = this.node.ws;
-    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w) });
+    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w), waitForCommit: (c) => this.waitForCommit(c) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
@@ -188,6 +197,29 @@ export class Bringing {
     // Said once (-Infinity: given up on).
     if (since !== -Infinity) this.host.log(`peers: work in a space has waited an hour for its readers to say what of someone removed still counts there: judged by what is here`);
     this.cutoffWaitedFor.set(wait, -Infinity);
+    return false;
+  }
+
+  /** Since when work has waited for a commit a cut names that is not here (1000, A1), by the commit. */
+  private readonly commitWaitedFor = new Map<string, number>();
+
+  /**
+   * Whether to wait still for a commit a removal's (or a key's) cutoff names that is not here, before judging what the
+   * person removed did (1000, A1): whoever cut them had it, and it comes as their work does, by them or anyone holding
+   * it; tried again as syncs are (retryLater). An hour at most, as for policy operations (POLICY_WAIT_MS): a commit no
+   * device connected here will bring (the remover's tip of a space this device does not read, a branch let go of) is
+   * then judged without, by what is here.
+   */
+  private waitForCommit(commit: string): boolean {
+    const since = this.commitWaitedFor.get(commit);
+    if (since === undefined) {
+      this.commitWaitedFor.set(commit, Date.now());
+      if (this.commitWaitedFor.size > 1000) this.commitWaitedFor.delete(this.commitWaitedFor.keys().next().value!);
+      return true;
+    }
+    if (Date.now() - since < POLICY_WAIT_MS) return true;
+    if (since !== -Infinity) this.host.log(`peers: work has waited an hour for a commit a removal named as what still counts (${commit.slice(0, 8)}): judged by what is here`);
+    this.commitWaitedFor.set(commit, -Infinity);
     return false;
   }
 
@@ -449,38 +481,28 @@ export class Bringing {
     const remote = link.remote!;
     // The newest link to it counts, whichever started the sync under way.
     if (!link.closed || !this.linkTo.has(remote)) this.linkTo.set(remote, link);
-    const running = this.fetching.get(remote);
-    if (running) {
-      this.again.add(remote);
-      return running;
+    return this.fetching.run(remote, () => this.syncRound(remote, link));
+  }
+
+  /** One round of a device's sync, by the newest link to it. */
+  private async syncRound(remote: string, link: PeerLink): Promise<void> {
+    const l = this.linkTo.get(remote) ?? link;
+    if (l.closed) return;
+    if (await this.upToDate(l)) {
+      this.retryMs.delete(remote);
+      return;
     }
-    const run = (async () => {
-      do {
-        this.again.delete(remote);
-        const l = this.linkTo.get(remote) ?? link;
-        if (l.closed) return;
-        if (await this.upToDate(l)) {
-          this.retryMs.delete(remote);
-          continue;
-        }
-        const asked = Date.now();
-        // Not fetched (the network, the device busy): tried again, and anything asked meanwhile still is.
-        if (!(await this.node.fetch(remote))) {
-          this.retryLater(remote);
-          continue;
-        }
-        this.timing(`fetched branches from ${remote} in ${Date.now() - asked} ms`);
-        if (l.hello?.workspace !== this.node.ws.id) return; // a fork: fetched, never merged on its own
-        if (this.port.closed()) return;
-        if (await this.bringIn(l)) this.retryLater(remote);
-        else this.retryMs.delete(remote);
-      } while (this.again.has(remote) && !this.port.closed());
-    })().catch((e: Error) => {
-      this.host.log(`peers: syncing with ${remote} failed: ${e.message}`);
+    const asked = Date.now();
+    // Not fetched (the network, the device busy): tried again, and anything asked meanwhile still is.
+    if (!(await this.node.fetch(remote))) {
       this.retryLater(remote);
-    }).finally(() => this.fetching.delete(remote));
-    this.fetching.set(remote, run);
-    return run;
+      return;
+    }
+    this.timing(`fetched branches from ${remote} in ${Date.now() - asked} ms`);
+    if (l.hello?.workspace !== this.node.ws.id) return; // a fork: fetched, never merged on its own
+    if (this.port.closed()) return;
+    if (await this.bringIn(l)) this.retryLater(remote);
+    else this.retryMs.delete(remote);
   }
 
   /**
@@ -492,23 +514,18 @@ export class Bringing {
   syncData(link: PeerLink): Promise<void> {
     if (this.port.closed() || !this.port.data() || link.hello?.workspace !== this.node.ws.id) return Promise.resolve();
     const remote = link.remote!;
-    const running = this.fetchingData.get(remote);
-    if (running) {
-      this.againData.add(remote);
-      return running;
-    }
-    const run = (async () => {
-      do {
-        this.againData.delete(remote);
-        if (!(await this.port.data()!.lacks(link.data))) continue;
-        const asked = Date.now();
-        if (!(await this.node.fetchData(remote))) return;
-        this.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
-        await this.port.data()!.adopt(remote, link.key);
-      } while (this.againData.has(remote) && !this.port.closed());
-    })().catch((e: Error) => this.host.log(`peers: taking ${remote}’s device data failed: ${e.message}`)).finally(() => this.fetchingData.delete(remote));
-    this.fetchingData.set(remote, run);
-    return run;
+    // The newest link to it counts, as for its branches (syncNow): a device that reconnected meanwhile says its data
+    // on the new one (1000 A16).
+    if (!link.closed || !this.linkTo.has(remote)) this.linkTo.set(remote, link);
+    return this.fetchingData.run(remote, async () => {
+      const l = this.linkTo.get(remote) ?? link;
+      const data = this.port.data();
+      if (l.closed || !data || !(await data.lacks(l.data))) return;
+      const asked = Date.now();
+      if (!(await this.node.fetchData(remote))) return;
+      this.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
+      await data.adopt(remote, l.key);
+    });
   }
 
   /** A step's timing, logged when asked for (KURAA_TIMINGS). */
@@ -723,8 +740,14 @@ export class Bringing {
   }
 
   /** Spaces from devices' sealed pack logs being brought in (0073 step 3b), by `<signing key>/<space>`; asked again meanwhile. */
-  private readonly sealing = new Map<string, Promise<void>>();
-  private readonly sealedAgain = new Set<string>();
+  private readonly sealing = new PerDevice<string>({
+    stopped: () => this.port.closed(),
+    failed: (k, e) => {
+      this.host.log(`peers: bringing in a space from sealed packs failed: ${e.message}`);
+      const [by, space] = k.split('/');
+      this.retrySealedLater(by!, space!);
+    },
+  });
   /** Those tried again later (the policy their work names not here yet, or who signs with the log's key), backing off. */
   private readonly sealedRetries = new Map<string, NodeJS.Timeout>();
   private readonly sealedRetryMs = new Map<string, number>();
@@ -738,25 +761,10 @@ export class Bringing {
   bringSealed(by: string, space: string): Promise<void> {
     if (this.port.closed()) return Promise.resolve();
     const k = `${by}/${space}`;
-    const running = this.sealing.get(k);
-    if (running) {
-      this.sealedAgain.add(k);
-      return running;
-    }
-    const run = (async () => {
-      do {
-        this.sealedAgain.delete(k);
-        if (await this.bringSealedNow(by, space)) this.retrySealedLater(by, space);
-        else this.sealedRetryMs.delete(k);
-      } while (this.sealedAgain.has(k) && !this.port.closed());
-    })()
-      .catch((e: Error) => {
-        this.host.log(`peers: bringing in a space from sealed packs failed: ${e.message}`);
-        this.retrySealedLater(by, space);
-      })
-      .finally(() => this.sealing.delete(k));
-    this.sealing.set(k, run);
-    return run;
+    return this.sealing.run(k, async () => {
+      if (await this.bringSealedNow(by, space)) this.retrySealedLater(by, space);
+      else this.sealedRetryMs.delete(k);
+    });
   }
 
   /** Every space sealed packs have left here, brought in: at the start, for packs taken in before. */
@@ -1049,6 +1057,6 @@ export class Bringing {
 
   /** The fetches under way, of branches and of device data. */
   underWay(): Promise<void>[] {
-    return [...this.fetching.values(), ...this.fetchingData.values(), ...this.sealing.values()];
+    return [...this.fetching.all(), ...this.fetchingData.all(), ...this.sealing.all()];
   }
 }

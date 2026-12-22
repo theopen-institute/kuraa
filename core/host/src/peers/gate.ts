@@ -59,7 +59,7 @@ import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
-import { commitUnder, cutOf, type Cut } from './cuts.js';
+import { cutOf, judgeUnder, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
 import { SPACES } from '../base/spaceRefs.js';
@@ -74,6 +74,22 @@ import { FORMAT_FILE } from '../base/formatFile.js';
 export function mayChange(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
   if (path === FORMAT_FILE && policy.founded && !policy.isAdmin(by)) return false;
   return policy.mayWrite(by, path, space, beside);
+}
+
+/**
+ * Whether someone may change a path here, before the commit is made (1000 R1): as the gate will judge it (mayChange),
+ * where a policy counts; anyone, anything, where none does (a workspace not shared). The host asks it on every way of
+ * its own to a commit (PathRules.mayChangeHere: the space the path is in, and whether a document is beside it, as the
+ * gate looks), so that what is refused is refused as the person acts, not found after (FileAccess.notKept).
+ */
+export function mayChangeHere(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
+  return !policy.founded || mayChange(policy, by, path, space, beside);
+}
+
+/** Whether a document a person's own file would be beside is there (documentsBeside): as besideDocument asks of a commit, of what `has` holds. */
+export async function besideOne(path: string, has: (doc: string) => boolean | Promise<boolean>): Promise<boolean> {
+  for (const doc of documentsBeside(path)) if (await has(doc)) return true;
+  return false;
 }
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
@@ -156,6 +172,12 @@ export interface GateContext {
    * None: never waited for, refused.
    */
   waitForCutoff?(wait: string): boolean;
+  /**
+   * Whether to wait still for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
+   * does), rather than judge what the person did by what is here; asked once for each, it says no once waited on long
+   * enough. None: never waited for, judged by what is here (cut, unless a commit held here keeps it).
+   */
+  waitForCommit?(commit: string): boolean;
   /** As membersOnly found it: the person a key is, in the workspace or not (0121). */
   rawPersonOf?(signingKey: string): string | null;
   /** A person's name, to say whose a refused change is. */
@@ -257,7 +279,7 @@ function madeHere(message: string, ctx: GateContext): boolean {
  * server or no one in the workspace. The same for every commit judged, and for
  * the changes a merge says it kept out (mergeChanges).
  */
-async function attribute(git: Repository, c: string, ctx: GateContext, message?: string): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null }> {
+async function attribute(git: Repository, c: string, ctx: GateContext, message?: string): Promise<{ by: string | null; cut: boolean; stranger: string | null; waits: string | null; heads: string[]; unsure: boolean }> {
   const signed = await commitSigner(git, c);
   // Made in another workspace (0975): as no one known signed it.
   const signer = signed && madeHere(message ?? (await git.commit(c))?.message ?? '', ctx) ? signed : null;
@@ -269,13 +291,20 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   const stranger = raw && !ctx.cutKeys?.has(signer!) ? raw : null;
   let cut = false;
   let waits: string | null = null;
-  // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps; in a
-  // space its removal left open, waiting for its readers' cutoff, it waits (0959), and is cut where it waits no longer.
+  let heads: string[] = [];
+  // Its key out, else its person (0712, 4.2: cuts.ts): it counts, as theirs, only among the commits its cut keeps; where
+  // one of those is not here yet, it waits for it (1000, A1); in a space its removal left open, waiting for its readers'
+  // cutoff, it waits (0959); and is cut where it waits no longer.
   const gone = as ? ctx.cutKeys?.get(as) : undefined;
   const out = cutOf(ctx.cutKeys, ctx.policy.out.people, as, by);
-  const under = out ? await commitUnder(git, c, out, ctx.space ?? null) : 'counts';
-  if (under === 'waits' && ctx.waitForCutoff?.(`${gone ? as : by}/${ctx.space}`)) waits = `${gone ? as : by}/${ctx.space}`;
-  if (under !== 'counts') cut = true;
+  const under = out ? await judgeUnder(git, c, out, ctx.space ?? null) : null;
+  if (under?.is === 'waits') {
+    heads = under.absent.filter((h) => ctx.waitForCommit?.(h));
+    if (!heads.length && under.open && ctx.waitForCutoff?.(`${gone ? as : by}/${ctx.space}`)) waits = `${gone ? as : by}/${ctx.space}`;
+  }
+  // A verdict resting on what is not here (a cut's commit not held, waited on no longer) is not kept: judged again.
+  const unsure = !!under?.absent.length;
+  if (under && under.is !== 'counts') cut = true;
   else if (gone) by = gone.person;
   // A server's (0099): no change of its counts, whatever the rules.
   if (signer && ctx.servers?.has(signer)) {
@@ -288,7 +317,7 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
     if (ctx.from === null || ctx.servers?.has(ctx.from)) cut = true;
     if (ctx.from !== null) by = ctx.from;
   }
-  return { by, cut, stranger, waits };
+  return { by, cut, stranger, waits, heads, unsure };
 }
 
 /** Judge the commits in `theirs` that `ours` does not hold (null: none, a history arriving for the first time). */
@@ -372,6 +401,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   const waitPeople = new Set<string>();
   // Spaces' cutoffs waited for (0959), as `<person or key>/<space>`.
   const waitCutoffs = new Set<string>();
+  // Cuts' commits not here waited for (1000, A1).
+  const waitHeads = new Set<string>();
   for (const [c, ...parents] of list as [string, ...string[]][]) {
     const key = ctx.cache && ctx.cacheKey ? `${c}\0${ctx.cacheKey}\0${ctx.space ?? ''}\0${ctx.from === undefined ? '-' : ctx.from ?? 'none'}${ctx.fromKey ? `\0${ctx.fromKey}` : ''}${ctx.whole ? '\0whole' : ''}` : null;
     const known = key ? ctx.cache!.get(key) : undefined;
@@ -382,13 +413,14 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       for (const [path, t] of known) tainted.set(path, t);
     } else {
       const said: [string, Taint][] = [];
-      const strangerBefore = waitPeople.size + waitCutoffs.size;
-      await judgeOne(c, parents, (path, t) => {
+      const strangerBefore = waitPeople.size + waitCutoffs.size + waitHeads.size;
+      const sure = await judgeOne(c, parents, (path, t) => {
         tainted.set(path, t);
         said.push([path, t]);
       });
-      // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over.
-      if (key && waitPeople.size + waitCutoffs.size === strangerBefore) {
+      // Not kept where it is waited on (0121): judged again once the person's join has come, or the wait is over; nor
+      // where it rests on a cut's commit not here (1000, A1), judged again once that has come.
+      if (key && sure && waitPeople.size + waitCutoffs.size + waitHeads.size === strangerBefore) {
         ctx.cache!.set(key, said);
         // The oldest let go of, past so many.
         if (ctx.cache!.size > GATE_CACHE_MAX) ctx.cache!.delete(ctx.cache!.keys().next().value!);
@@ -399,7 +431,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     // whoever signed it, who may change the file at its new name). Not part of the verdict kept: it is the parents'.
     for (const [path, t] of carried) tainted.set(path, t);
   }
-  async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<void> {
+  /** Judge one commit, each file it changes; whether the verdict may be kept (it rests on nothing not here). */
+  async function judgeOne(c: string, parents: string[], set: (path: string, t: Taint) => void): Promise<boolean> {
     // A commit touching anyone's own files (0082) is judged, rules or none: they are their owners' alone. A merge's, as
     // it differs from any of its parents (0975): from its first alone, which its maker chooses, a merge that keeps the
     // other side's older file would undo its owner's change unjudged.
@@ -412,31 +445,40 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
       if (!unsafe.size) {
         for (const path of changed) set(path, null);
-        return;
+        return true;
       }
       const signer = await commitSigner(git, c);
       const by = signer ? ctx.personOf(signer) : null;
       for (const path of changed) set(path, unsafe.has(path) ? { commit: c, by } : null);
-      return;
+      return true;
     }
     const message = messages.get(c) ?? (await git.commit(c))?.message ?? '';
-    const { by, cut, stranger, waits } = await attribute(git, c, ctx, message);
+    const { by, cut, stranger, waits, heads, unsure } = await attribute(git, c, ctx, message);
+    let sure = !unsure;
     // Signed by someone not in the workspace, at least not here yet (0121): waited for, not refused for good (merged, a
     // refusal is in the history for ever), while their join may still come; then judged as any.
     if (stranger && ctx.waitForPerson?.(stranger)) {
       waitPeople.add(stranger);
-      return;
+      return false;
+    }
+    // By someone removed, where a commit their cut names is not here (1000, A1): waited for, as policy a commit names is.
+    if (heads.length) {
+      for (const h of heads) waitHeads.add(h);
+      return false;
     }
     // By someone removed, in a space whose readers have not said its cutoff yet (0959): waited for, as a join is.
     if (waits) {
       waitCutoffs.add(waits);
-      return;
+      return false;
     }
     // A merge a server made (0099) is made again here whatever version of merging it names: else, naming another, it
     // could take one side's version of a file and so undo the other side's change unseen.
     const serverMade = !!by && !!ctx.servers?.has(by);
     const changed = parents.length >= 2
-      ? await mergeChanges(git, c, parents, message, ctx, serverMade)
+      ? await mergeChanges(git, c, parents, message, ctx, serverMade, (a) => {
+        for (const h of a.heads) waitHeads.add(h);
+        if (a.unsure) sure = false;
+      })
       : (await git.changes(parents[0] ?? null, c)).map((x) => x.path);
     const unsafe = await unsafePaths(git, c, parents, changed, ctx.policy);
     // Someone's own files moved unchanged with their document (0082): anyone may.
@@ -448,9 +490,10 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
       if (!cut && !unsafe.has(path) && (mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
       else set(path, { commit: c, by });
     }
+    return sure;
   }
-  // Waiting for someone's join (0121): said as waiting, as for policy operations not here yet.
-  if (waitPeople.size || waitCutoffs.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`)].sort() };
+  // Waiting for someone's join (0121), or a cut's commit (1000, A1): said as waiting, as for policy operations not here yet.
+  if (waitPeople.size || waitCutoffs.size || waitHeads.size) return { ...none, waitFor: [...[...waitPeople].map((p) => `person:${p}`), ...[...waitCutoffs].map((w) => `cutoff:${w}`), ...[...waitHeads].map((h) => `commit:${h}`)].sort() };
   const keeps = new Map<string, string | null>();
   const refused: GateResult['refused'] = [];
   for (const [path, t] of [...tainted].sort(([a], [b]) => (a < b ? -1 : 1))) {
@@ -471,12 +514,12 @@ async function changedFromAny(git: Repository, commit: string, parents: string[]
 
 /** Whether a file is beside a document that is there: in the commit, or (a document deleted with it) in its first parent. */
 async function besideDocument(git: Repository, commit: string, parent: string | null, path: string): Promise<boolean> {
-  for (const doc of documentsBeside(path)) {
+  return besideOne(path, async (doc) => {
     for (const at of [commit, parent]) {
       if (at && (await git.has(`${at}:${doc}`))) return true;
     }
-  }
-  return false;
+    return false;
+  });
 }
 
 /**
@@ -581,7 +624,7 @@ async function blobAt(git: Repository, commit: string, path: string): Promise<st
  * of merging; else, where it differs from both parents), but for those it kept
  * as one side had them, saying so.
  */
-async function mergeChanges(git: Repository, merge: string, parents: string[], message: string, ctx: GateContext, strict = false): Promise<string[]> {
+async function mergeChanges(git: Repository, merge: string, parents: string[], message: string, ctx: GateContext, strict = false, attributed?: (a: Awaited<ReturnType<typeof attribute>>) => void): Promise<string[]> {
   const files = async (a: string, b: string) => (await git.changes(a, b)).map((c) => c.path);
   // Where the two sides parted (null: no common history, or not two sides).
   let base: string | null | undefined;
@@ -631,7 +674,10 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       const last = (await git.log({ from: [p], not: parted ? [parted] : [], paths: [path], max: 1 }))[0]?.oid;
       if (!last) continue;
       // Whose it is as the gate would judge it (attribute): a change this device would take, not kept out.
-      const { by: who, cut } = await attribute(git, last, ctx);
+      // Where that rests on a cut's commit not here (1000, A1), the merge waits for it as a commit would (attributed).
+      const a = await attribute(git, last, ctx);
+      attributed?.(a);
+      const { by: who, cut } = a;
       if (cut || !who) continue;
       if (mayChange(ctx.policy, who, path, ctx.space ?? null)) return false;
     }

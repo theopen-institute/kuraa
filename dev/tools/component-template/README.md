@@ -50,7 +50,7 @@ it does, and whether a workspace has it on until someone turns it off. `host` an
 whose work is all in the page has no `host`, and is known by its manifest alone. `runtimes` says where its host part
 runs: `node` (computers and servers), and
 `bare` (phones) where it uses nothing of Node's that Bare lacks; unsaid, Node alone. `brings` names what its code
-brings (`features`, `formats`, `blocks`, and `devices` until devices are features too) and id: a host loads it only
+brings (`features`, `formats` and `blocks`) and id: a host loads it only
 where its host half gives all of that and nothing more. A language code runs in, an environment, a tool or a renderer
 is a feature's, contributed to the core's point for it (`kuraa.run.engines`, `kuraa.run.environments`,
 `kuraa.run.tools`, `kuraa.run.renderers`). `requires` names each point it is nothing without, `major.minor`
@@ -64,6 +64,18 @@ uses, and a host older than that refuses it. `uses` names points it uses where t
 `"@kuraa-writer/page-kit": ">=1.0.0"` for `kuraa.page` and the shell's, `"@kuraa-writer/editor": ">=1.0.0"` for the
 editor's), each from the major whose types it was written against and with no upper bound: whether a Kuraa runs it is
 for its points to say, not a kit's major (0434 §3). A theme, a style or a language pack is data and names no package.
+
+## A server's part
+
+A feature of a server's own (`"scope": "server"`, [decision 1001](../../../docs/decisions/1001-a-server-takes-components.md))
+has no part for a workspace: `src/host.ts`'s `server(ctx)`, commented out there, is its part, made once as the server
+starts, with routes anyone may ask (`server.web`, under `/c/<id>/` on the server) and requests its owner, admins or
+people with an account there ask over the paired channel (`server.requests`). What whoever runs the server sets of it is
+its manifest's `"options"` (a JSON Schema of an object, each a string, number, integer or boolean; a secret, `"secret":
+"file"`, the path of a file holding it), read as `ctx.options()` and set by `kuraa server components <id>
+<option>=<value>`. Its manifest names each point it uses in `requires` (`"kuraa.server": "1.0"`, `"server.web": "1.1"`,
+`"server.requests": "1.0"`) and in `may` (`"may": ["server.web", "server.requests"]`), or the server answers none of it,
+and says why. [Making components](../../../docs/wiki/Making-components.md#a-servers-part) says the rest.
 
 ## Building
 
@@ -143,6 +155,10 @@ host and no page (nothing of Node's in them: they run in a test with a page too)
   `fakeNavigation` (a view of `shell.views`), `fakeFooterDocument` (the ⋯ menu's document, `editor.footer`), and
   `fakeEditorDocument` (an open document for `editor.plugins`, with a view over a few paragraphs: `open` your
   contribution in it; `fakeRoomState` is its room's).
+- `fakeServer(feature, o)`: a server's part (`"scope": "server"`), made as a server makes it: its folder (`kept`, a
+  test's own), its options as whoever runs the server set them (`setOptions` changes them, as they would), the network
+  as you answer it, its clock. Ask its routes (`server.route('GET', 'hello/Ada')`) and its requests
+  (`server.ask(kind, body, { role: 'owner' })`), each checked by its schemas, who may ask a request checked first.
 - `fakePlatform(o)`: the device's services, each call recorded; give one of your own, or leave one out (`lacks`) to
   try a device without it.
 
@@ -187,6 +203,13 @@ What a component should do, so that people can trust it and it keeps working as 
 - **Keep what you make in your own files** (your companions, the names you declare), never in someone's document.
 - **Answer at once.** A host part's `workspace()` returns its part for the workspace, not a promise; a page part's
   function returns its contributions, and its `close` undoes what it started.
-- **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told.
+- **Be quiet when off.** Turned off, a feature is closed: nothing of it runs, nothing it listened to is told. A
+  person's feature (`"scope": "person"`) turned off for someone is closed for them wherever a host serves them alone
+  (their computer, their phone, their server device): its part for the workspace and its part for them are not started,
+  its routes are refused, its rounds do not run and its contributions are left out. A server's own host serves many
+  people at once, so there a person's feature that is loaded runs for everyone, whoever turned it off.
 - **Version honestly.** A change a component built for your last version could break on is a new major version of
-  your package, as Kuraa's contracts are versioned.
+  your package, as Kuraa's contracts are versioned. Your own points (`provides`) are the exception: one never takes a
+  new major, as every component naming the old would be turned off. What would break it is a new point beside it, the
+  old one served while you care to; `npx kuraa-component check --published <the published version's folder>` refuses a
+  point of yours at a higher major.

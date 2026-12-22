@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BACKUPS, contribute, defineHost, type BackupKind, type BackupMaker } from '@kuraa-writer/host-kit';
-import { backupMakers, backupOffers, deletableOn, deleteMade, makeBackup } from '../src/backupMaking.js';
+import { GIT_SITES, contribute, defineHost, type GitSite, type RepositoryMaker } from '@kuraa-writer/host-kit';
+import { backupMakers, backupOffers, deletableOn, deleteMade, makeBackup, tokensAtOf } from '../src/backupMaking.js';
+import { signInHint } from '../src/syncGit.js';
 
-const manifest = (id: string) => ({ id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '6.0' }, uses: { 'kuraa.backup-kinds': '1.1' } });
+const manifest = (id: string) => ({ id, scope: 'person', onByDefault: true, host: './host.js', brings: { features: [id] }, requires: { 'kuraa.host': '6.0' }, uses: { 'kuraa.git-sites': '1.1' } });
 
-function feature(id: string, make?: Partial<BackupMaker>) {
-  const maker: BackupMaker | undefined = make && { sites: ['example.org'], hosts: ['api.example.org'], label: 'Back up to Example', make: async () => ({ url: 'https://example.org/ada/notes.git' }), ...make };
-  return defineHost({ id, contributes: [contribute(BACKUPS, { id: 'git', label: 'Personal backup', ...(maker ? { make: maker } : {}) })] });
+function feature(id: string, make?: Partial<RepositoryMaker>) {
+  const maker: RepositoryMaker | undefined = make && { sites: ['example.org'], hosts: ['api.example.org'], label: 'Back up to Example', make: async () => ({ url: 'https://example.org/ada/notes.git' }), ...make };
+  return defineHost({ id, contributes: [contribute(GIT_SITES, { id: 'git', label: 'Example backup', ...(maker ? { make: maker } : {}) })] });
 }
 
 const token = async (site: string) => (site === 'example.org' ? { username: 'oauth2', password: 't0k' } : null);
@@ -19,7 +20,10 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
     expect(makers.map((m) => m.key)).toEqual(['backup.git@example.org', 'backup.git@other.org']);
     expect(await backupOffers(makers, token)).toEqual([{ key: 'backup.git@example.org', kind: 'backup.git', feature: 'backup', site: 'example.org', label: 'Back up to Example' }]);
     // Turned off for you: none.
-    expect(backupMakers(features, manifests, { backup: false })).toEqual([]);
+    expect(backupMakers(features, manifests, { person: { backup: false } })).toEqual([]);
+    // Read as the page reads it (1000 R7, feature-kit's onForYou): the server keeping your identity fixing it off, over
+    // your own switch.
+    expect(backupMakers(features, manifests, { person: { backup: true }, server: { backup: { on: false, fixed: true } } })).toEqual([]);
   });
 
   it('makes one with the site’s token, and gives the kind and its address', async () => {
@@ -37,14 +41,14 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
 
   it('says where there is no token, no such maker, or no https address', async () => {
     const makers = backupMakers([feature('backup', { make: async () => ({ url: 'git@example.org:ada/x.git' }) })], [manifest('backup')]);
-    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow(/No token for example\.org/);
+    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow('No token for example.org. Add one in Settings › Components › Example backup.');
     await expect(makeBackup({ makers, key: 'backup.git@nowhere', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/can’t make a repository here/);
     await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/no https address/);
   });
 });
 
 describe('a repository Kuraa made, deleted with its backup (0544)', () => {
-  const kindOf = (make?: Partial<BackupMaker>) => (feature('backup', make).contributes![0]!.contribution as BackupKind);
+  const kindOf = (make?: Partial<RepositoryMaker>) => (feature('backup', make).contributes![0]!.contribution as GitSite);
 
   it('keeps which it made only where its kind can delete it', async () => {
     const plain = backupMakers([feature('backup', { make: async () => ({ url: 'https://example.org/ada/n.git', id: '7' }) })], [manifest('backup')]);
@@ -63,6 +67,19 @@ describe('a repository Kuraa made, deleted with its backup (0544)', () => {
     await expect(deleteMade(o)).rejects.toThrow(/reaches elsewhere\.example/);
     expect(given).toEqual({ id: '7', url: 'https://example.org/ada/n.git', site: 'example.org', token: 't0k', user: 'oauth2' });
     await expect(deleteMade({ ...o, made: { site: 'other.org', id: '7' } })).rejects.toThrow(/can’t delete repositories on other\.org/);
-    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow(/No token for example\.org/);
+    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow('No token for example.org. Add one in Settings › Components › Example backup.');
+  });
+});
+
+describe('where a site’s token is added, by its git site’s label (1000 K9)', () => {
+  it('names the git site that keeps tokens by site, never a component of the core’s choosing', () => {
+    const keeping = defineHost({ id: 'acme.gitea', contributes: [contribute(GIT_SITES, { id: 'git', label: 'Gitea backup', credential: { label: 'Token', perSite: true, check: async ({ secret }) => ({ credential: secret, account: { name: 'oauth2' } }) } })] });
+    const plain = feature('plain');
+    expect(tokensAtOf([plain, keeping], [manifest('plain'), manifest('acme.gitea')])).toBe('Gitea backup');
+    expect(tokensAtOf([plain], [manifest('plain')])).toBeNull();
+    expect(signInHint('example.org', false, 'Gitea backup')).toBe('example.org needs a token, and this computer has none. Add one in Settings › Components › Gitea backup.');
+    expect(signInHint('example.org', true, 'Gitea backup')).toBe('example.org refused Kuraa’s token. Add a new one in Settings › Components › Gitea backup.');
+    // No git site here takes a token: nothing named.
+    expect(signInHint('example.org', false, null)).toBe('example.org needs a token, and this computer has none.');
   });
 });

@@ -3,42 +3,13 @@
 // POINTS), contributed to by features: what is added to one is marked `@since run.<its name> 1.n`, and what they share
 // raises all four.
 import type { Readable, Writable } from 'node:stream';
-import { commentMarks, drawingText, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type SentComment } from '@kuraa-writer/kernel';
+import { commentMarks, drawingText, type ChunkOutput, type ChunkRef, type MadeFrom, type PackageInfo, type PackageResult, type RenderFormat, type ResolvedLinks, type RunRecord, type SentComment } from '@kuraa-writer/kernel';
 import { servicePoint, type Download } from '@kuraa-writer/host-kit';
 import type { Contributed, ContributionPoint } from '@kuraa-writer/feature-kit';
 
-/** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
-export type ChunkOutput =
-  | { type: 'text'; text: string }
-  | { type: 'message'; text: string }
-  | { type: 'warning'; text: string }
-  | { type: 'error'; text: string }
-  | { type: 'note'; text: string }
-  | { type: 'image'; mime: string; data: string; width: number; height: number }
-  | { type: 'table'; columns: string[]; types: string[]; data: string[][]; rownames: string[] | null; nrow: number; ncol: number };
-
-/**
- * Which chunk a run belongs to. Chunks have no ids in the file, so a client
- * matches outputs to chunks by label, then by code, then by position.
- */
-export interface ChunkRef {
-  /** The chunk's label, if it has one. */
-  label: string | null;
-  /** Position among the document's runnable chunks. */
-  index: number;
-  /** hashText of the chunk's code when it ran. */
-  codeHash: string;
-  /** Only part of the chunk ran (a line or a selection). */
-  partial?: boolean;
-  /**
-   * The state a session reaches by running the document from the top down to this chunk, in order, from a fresh start
-   * (0842): a hash of `from` and the chunk's code and the options that change what runs. Absent from older pages.
-   * @since kuraa.run.engines 1.1
-   */
-  key?: string;
-  /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0842). @since kuraa.run.engines 1.1 */
-  from?: string;
-}
+// A run's shapes, the page's too (1000 M2: the run routes a page service, `kuraa.running`): the kernel's, given here as
+// before.
+export type { ChunkOutput, ChunkRef, MadeFrom, RunBasis, RunRecord, RunState, RunStep } from '@kuraa-writer/kernel';
 
 /** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
 export const FRESH_STATE = 'fresh';
@@ -46,68 +17,6 @@ export const FRESH_STATE = 'fresh';
 /** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
 export const STATE_KEY = /^(fresh|[0-9a-f]{16})$/;
 
-export type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
-
-/**
- * A chunk's run as a session remembers it. A session's steps, in the order they
- * ran, say what it holds: which version of which chunk it has run.
- */
-export interface RunStep {
-  label: string | null;
-  index: number;
-  codeHash: string;
-  /** The whole chunk ran, without an error. */
-  complete: boolean;
-}
-
-/** What a run's outputs were computed from: what its session had run before it. */
-export interface RunBasis {
-  /** The session it ran in. */
-  session: string;
-  steps: RunStep[];
-  /**
-   * The state its session held as it began (0842): FRESH_STATE, a chunk's key, or null where it held what no reading
-   * of the document makes. Absent from older hosts. @since kuraa.run.engines 1.1
-   */
-  at?: string | null;
-}
-
-/**
- * What an output was made from (0081): the commit of each history its code could read, and the files it
- * could read that differed from them. Enough to put those files together again, as they were.
- */
-export interface MadeFrom {
-  /** The workspace's own branch, at the commit it was on (null: none yet). */
-  commit: string | null;
-  /** Each space its code could read (0066), with the commit it was read at. */
-  spaces: { id: string; commit: string }[];
-  /** Files its code could read that differed from those commits (edited, new or taken away): the first 50. */
-  uncommitted: string[];
-  /** How many more there were. */
-  more?: number;
-}
-
-export interface RunRecord {
-  id: string;
-  path: string;
-  chunk: ChunkRef;
-  /** The engine that ran it, by id (absent on runs from older hosts). */
-  engine?: string;
-  /** What its session had run before it (absent on runs that never started, or from older hosts). */
-  basis?: RunBasis;
-  /** What its code could read, as it ran (0081; absent on runs that never started, or from older hosts). */
-  madeFrom?: MadeFrom;
-  state: RunState;
-  outputs: ChunkOutput[];
-  by: { name: string; color: string };
-  /** The device of the workspace it ran on, when that is another device than the one showing it (0058). */
-  device?: string;
-  /** Waiting on the device that asked for it until `device`, which would run it, is online (0368). */
-  waiting?: boolean;
-  queuedAt: string;
-  finishedAt: string | null;
-  ms: number | null;
-}
 
 const MADE_HASH = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const MADE_SPACE = /^[0-9a-f]{32}$/;
@@ -296,7 +205,7 @@ export interface Environment {
   namesKeptMs?: number;
   /** Whether it can run processes now, and what to tell people (why not, or what it is). */
   check(options: unknown): Promise<EnvironmentStatus>;
-  /** Start a process. `options` are the operator's, for this environment. */
+  /** Start a process. `options` are its component's (1000 M1), as the device's owner set them. */
   start(req: StartRequest, options: unknown): Promise<SandboxProcess>;
 }
 
@@ -307,7 +216,7 @@ export interface Environment {
 export interface ComponentContext {
   /** Where its processes run: start every one through this. */
   environment: Environment;
-  /** The operator's options for the environment, to pass to its start(). */
+  /** The environment's options (its component's, 1000 M1: as its manifest declares them and the device's owner set them), to pass to its start(). */
   environmentOptions: unknown;
   /** The workspace, on the host. */
   workspace: string;
@@ -325,7 +234,7 @@ export interface ComponentContext {
    * it reaches a command, a Containerfile or a path.
    */
   requirements: unknown;
-  /** The operator's options for this engine. */
+  /** This engine's options: its component's (1000 M1), as its manifest declares them and the device's owner set them, its defaults filled in. */
   options: unknown;
   /**
    * Whether people here may install packages (the host's --allow-installs).
@@ -826,8 +735,18 @@ export interface DocumentRenderer {
 export type { PackageInfo, PackageResult };
 
 export interface PackageContext extends ComponentContext {
-  /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */
+  /**
+   * Commit files the manager changed in the workspace (its manifest), crediting whoever asked. Written beside the
+   * host's queue (writeWorkspaceFile), then committed: where the host gives `write`, write with it instead.
+   */
   commit(paths: string[], message: string): Promise<void>;
+  /**
+   * Write a workspace file (its manifest) whole and commit it, crediting whoever asked: in the host's turn, as every
+   * other write of the workspace is (1000 R3), confined as the host confines a path (never in .git, never through a
+   * link), and nothing where the file holds `text` already. Refused while no branch is checked out (an earlier version,
+   * a rebase). Absent from older hosts: there, writeWorkspaceFile and `commit`. @since kuraa.run.engines 1.2
+   */
+  write?(path: string, text: string, message: string): Promise<void>;
 }
 
 /**

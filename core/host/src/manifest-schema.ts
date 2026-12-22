@@ -6,7 +6,7 @@
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
 import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel/acknowledgments';
-import { FEATURE_CATEGORIES, FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, FEATURE_ID, POINT_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import * as pageKit from '@kuraa-writer/page-kit';
@@ -36,11 +36,13 @@ export const OFFERED: { readonly [point: string]: PointVersion } = CORE_POINTS.o
  * manifest; its host part under `kuraa.host`, its page part under `kuraa.page`).
  */
 export const BRINGS = {
-  features: { points: ['kuraa.host', 'kuraa.page'], half: 'either', label: 'features' },
+  // A server's (1001): its host part under `kuraa.server` alone.
+  features: { points: ['kuraa.host', 'kuraa.page', 'kuraa.server'], half: 'either', label: 'features' },
   // A format's types (defineFormat, with a shown type's service: 0428 §6), or a feature's own file types (its `types`),
   // which come with its host part's contract.
   formats: { points: ['kuraa.format', 'kuraa.host'], half: 'host', label: 'formats' },
-  // A run component's devices: the bridge until 0427's Devices merge. What runs code is a feature's (0427 §6).
+  // A format's block renderers (`kuraa.block`), its page half's. What runs code is a feature's (0427 §6), and a kind of
+  // device a provider's of Devices (0427 §4): neither is a kind here.
   blocks: { points: ['kuraa.block'], half: 'page', label: 'block renderers' },
 } as const satisfies { [kind: string]: { points: readonly string[]; half: 'host' | 'page' | 'either'; label: string } };
 export type BringsKind = keyof typeof BRINGS;
@@ -55,12 +57,11 @@ export type Runtime = (typeof RUNTIMES)[number];
  * document seen and changed with every component's state in it), read the export styles of the person's other workspaces
  * on this computer (0471, step 4: `otherWorkspaces`), read and change the person's workspaces on this device (0629:
  * `kuraa.workspaces`), tell the person something, and reach the network (a feature's
- * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials').
+ * parts, through their `fetch`, only to the hosts it declares: `hosts`, and its credentials'); a server's part, answer
+ * its web side with no one signed in, and its people's computers (1001: `server.web`, `server.requests`).
  */
-export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network'] as const;
+export const MAY = ['workspace.edit', 'workspace.header', 'workspace.create', 'workspace.move', 'workspace.delete', 'workspace.live', 'workspaces.styles', 'workspaces.own', 'workspaces.read', 'workspaces.edit', 'you.styles', 'notify', 'network', 'server.web', 'server.requests'] as const;
 
-/** A point's id: a word, then dot-separated words (kuraa.page, files.rows, platform.menuBar, acme.wordcloud.shapes). */
-export const POINT_ID = /^[a-z][a-z0-9-]*(?:\.[a-zA-Z][a-zA-Z0-9-]*)+$/;
 const VERSION = /^(\d+)\.(\d+)$/;
 
 const part = (name: string, what: string) => z.string({ error: `its "${name}" is the path of a file in its package` }).min(1, { error: `its "${name}" is the path of a file in its package` }).optional().describe(what);
@@ -73,8 +74,8 @@ const acknowledged = z
   .refine((a) => acknowledgmentProblem(a) === null, { error: (iss) => acknowledgmentProblem(iss.input) ?? ACKNOWLEDGES });
 const DESCRIPTION = 'its "description" is a sentence on what it does, for Settings, up to 300 characters';
 const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is on where nothing says otherwise (a workspace, you or this device, by its "scope")';
-/** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device. */
-export const SCOPES = ['workspace', 'person', 'device'] as const satisfies readonly FeatureScope[];
+/** Where a feature is switched on (0417 §10): a workspace (the default), a person, a device, a server (1001). */
+export const SCOPES = ['workspace', 'person', 'device', 'server'] as const satisfies readonly FeatureScope[];
 const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
 const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
 const LISTED_WITH = 'its "listedWith" is the id of the feature it is listed with: lower-case letters, digits and dashes, as an id is';
@@ -99,6 +100,77 @@ const fieldList = (name: string) => {
   return z.array(z.string({ error: say }).min(1, { error: say }), { error: say }).optional();
 };
 
+/** What an option may be (1001 §4): a JSON Schema's simple types, and a list of words (1000 M1: an engine's images). */
+export const OPTION_TYPES = ['string', 'number', 'integer', 'boolean', 'array'] as const;
+/** An option's name: a word in camel case (keyFile). */
+export const OPTION_NAME = /^[a-z][A-Za-z0-9]{0,39}$/;
+/** The most items a list option holds, and the most characters each. */
+export const OPTION_LIST_MOST = 100;
+const OPTIONS = 'its "options" are a JSON Schema of an object, each option a string, number, integer, boolean or list of strings: { "type": "object", "properties": { "keyId": { "type": "string", "description": "…" } }, "required": ["keyId"] }';
+const OPTION = 'each of its "options" › "properties" is named in camel case (keyFile) and is { "type": "string" | "number" | "integer" | "boolean" }, or a list of strings ({ "type": "array", "items": { "type": "string" } }), with a "description", and where it is one a "default" of its type, "enum", "minimum", "maximum", "minLength", "maxLength" or "pattern" (a list\'s "items" may say the last three); a secret is a string, the path of a file holding it ("secret": "file"), with no default; a program run with the device\'s owner\'s rights is a string, its path ("program": true), with no default';
+/** What a value set for an option may be: a string, a number, true or false, or a list of strings. */
+export type OptionValue = string | number | boolean | string[];
+/** Whether a value is of an option's type (1001 §4). */
+export const ofOptionType = (type: (typeof OPTION_TYPES)[number], v: unknown): boolean =>
+  type === 'array' ? Array.isArray(v) && v.length <= OPTION_LIST_MOST && v.every((x) => typeof x === 'string')
+    : type === 'string' ? typeof v === 'string' : type === 'boolean' ? typeof v === 'boolean' : typeof v === 'number' && Number.isFinite(v) && (type === 'number' || Number.isInteger(v));
+const isPattern = (p: string) => {
+  try {
+    new RegExp(p, 'u');
+    return true;
+  } catch {
+    return false;
+  }
+};
+/** What a list option's items are: strings, as a string option may say them. */
+const itemsSchema = z.strictObject(
+  {
+    type: z.literal('string', { error: OPTION }),
+    minLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+    maxLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+    pattern: z.string({ error: OPTION }).refine(isPattern, { error: OPTION }).optional(),
+  },
+  { error: OPTION },
+);
+const optionSchema = z
+  .strictObject(
+    {
+      type: z.enum(OPTION_TYPES, { error: OPTION }),
+      title: z.string({ error: OPTION }).min(1, { error: OPTION }).max(80, { error: OPTION }).optional(),
+      description: z.string({ error: OPTION }).min(1, { error: OPTION }).max(300, { error: OPTION }).optional(),
+      default: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())], { error: OPTION }).optional(),
+      enum: z.array(z.union([z.string(), z.number()]), { error: OPTION }).min(1, { error: OPTION }).optional(),
+      minimum: z.number({ error: OPTION }).optional(),
+      maximum: z.number({ error: OPTION }).optional(),
+      minLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+      maxLength: z.number({ error: OPTION }).int({ error: OPTION }).min(0, { error: OPTION }).optional(),
+      pattern: z.string({ error: OPTION }).refine(isPattern, { error: OPTION }).optional(),
+      items: itemsSchema.optional(),
+      secret: z.enum(['file'], { error: OPTION }).optional().describe('Kuraa’s own word: its value is the path of a file holding the secret (a key), read by the part; never the secret itself, which no setting holds.'),
+      program: z.literal(true, { error: OPTION }).optional().describe('Kuraa’s own word (1000 M1): its value is the path of a program run with the device’s owner’s rights (an environment’s container runner): given where Kuraa starts (`--option`), never set from a page nor kept from one.'),
+    },
+    { error: OPTION },
+  )
+  .refine((o) => o.default === undefined || ofOptionType(o.type, o.default), { error: OPTION })
+  .refine((o) => (o.type === 'array') === (o.items !== undefined), { error: OPTION })
+  .refine((o) => o.type !== 'array' || (o.enum === undefined && o.pattern === undefined && o.minLength === undefined && o.maxLength === undefined && o.minimum === undefined && o.maximum === undefined), { error: OPTION })
+  .refine((o) => !o.secret || (o.type === 'string' && o.default === undefined), { error: OPTION })
+  .refine((o) => !o.program || (o.type === 'string' && o.default === undefined && !o.secret), { error: OPTION });
+/** A manifest's options (1001 §4): a JSON Schema of an object, each option of a simple type. */
+export const optionsSchema = z
+  .strictObject(
+    {
+      type: z.literal('object', { error: OPTIONS }),
+      properties: z.record(z.string().regex(OPTION_NAME, { error: OPTION }), optionSchema, { error: OPTIONS }),
+      required: z.array(z.string({ error: OPTIONS }), { error: OPTIONS }).optional(),
+      additionalProperties: z.literal(false, { error: OPTIONS }).optional(),
+    },
+    { error: OPTIONS },
+  )
+  .refine((o) => (o.required ?? []).every((n) => n in o.properties), { error: 'its "options" › "required" names options it has ("properties")' });
+export type OptionsSchema = z.infer<typeof optionsSchema>;
+export type OptionSchema = z.infer<typeof optionSchema>;
+
 /** The manifest, as an author writes it. */
 export const manifestSchema = z
   .looseObject(
@@ -118,7 +190,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0592): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
+        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0592): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device), "server" (1001: it runs in a server’s own process, beside its hub, and nowhere else: switched by whoever runs the server; its host half has a part for the server alone, and requires "kuraa.server"). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
       category: z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()
@@ -175,6 +247,9 @@ export const manifestSchema = z
         )
         .optional()
         .describe('What the feature it brings does with documents’ header fields (0182): read without running anything.'),
+      options: optionsSchema
+        .optional()
+        .describe('Its options (1001 §4, 1000 M1), a server’s feature’s or a device’s: a JSON Schema of an object, each option a string, number, integer, boolean or list of strings. A server’s are set by whoever runs the server (`kuraa server components <id> <option>=<value>`) and kept with its settings, read by its part as `ctx.options()`; a device’s (an engine’s, an environment’s) by the device’s owner, on its page in Settings › Components or `--option <id>.<option>=<value>` where Kuraa starts, and given to what it contributes to running code. A secret is the path of a file holding it ("secret": "file"), never its value; a program run with the owner’s rights its path ("program": true), given only where Kuraa starts.'),
     },
     { error: 'its "kuraa" field in package.json is not an object' },
   )
@@ -229,6 +304,9 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
   if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith") but brings none ("brings": { "features": [...] })';
+  // Options (1001 §4) are set by whoever runs a server, for its own features; a device's by its owner (1000 M1: an
+  // engine's, an environment's). Never a workspace's nor a person's: what they say (an image, a program) is code.
+  if (v.options !== undefined && v.scope !== 'server' && v.scope !== 'device') return 'it has "options", which only a server\'s or a device\'s feature has ("scope": "server" or "device")';
   if (v.listedWith !== undefined && v.brings?.features?.includes(v.listedWith)) return `its "listedWith" names a feature it brings itself ("${v.listedWith}"): it is the feature it is listed with in Settings, another's`;
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));
@@ -238,7 +316,9 @@ export function manifestProblem(m: unknown, own: boolean | null, points: PointsS
   }
   // A feature's host part is written for kuraa.host, its page part for kuraa.page (0417 §3, §4), each required where it is.
   if (v.brings?.features?.length) {
-    if (v.host !== undefined && !asked.has('kuraa.host')) return `its host part brings features but it does not require "kuraa.host" ("requires": { "kuraa.host": "${points.offered['kuraa.host']}" })`;
+    // A server's host part is written for kuraa.server (1001).
+    const hostPoint = v.scope === 'server' ? 'kuraa.server' : 'kuraa.host';
+    if (v.host !== undefined && !asked.has(hostPoint)) return `its host part brings features but it does not require "${hostPoint}" ("requires": { "${hostPoint}": "${points.offered[hostPoint]}" })`;
     // A page part beside a host part, bringing block renderers, may be those alone (DAGitty's: 0475): the feature its host
     // part's. One that gives a page part too (definePage) requires kuraa.page, else the page does not use it (featureHost).
     const renderersAlone = v.host !== undefined && !!v.brings?.blocks?.length;
@@ -288,9 +368,16 @@ export function scopeOf(said: FeatureScope | undefined, half: Partial<HostFeatur
  * feature has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a
  * renderer) and what it rests on, as data; what it does for the person is on the page of the device it is on. A
  * person's may have a part for the open workspace (what it reads of it, its routes) and one for the person, but no room
- * and no companions: what everyone in a workspace shares is the workspace's, there for all of them or for none.
+ * and no companions: what everyone in a workspace shares is the workspace's, there for all of them or for none. A
+ * server's (1001) has its part for the server alone, which no other scope's has.
  */
 export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): string | null {
+  // A server's (1001): its part for the server and what it rests on alone; and a part for the server is a server's alone.
+  if (scope === 'server') {
+    const more = Object.keys(f).filter((k) => !['id', 'server', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);
+    return more.length ? `: a server's feature ("scope": "server") runs in the server's own process alone, and has no host part but its part for the server ("server") and what it rests on ("acknowledges"), not ${more.map((k) => `"${k}"`).join(', ')}.` : null;
+  }
+  if (f.server !== undefined) return `: it has a part for a server ("server"), which a server's feature alone has ("scope": "server"), not a ${scope}'s.`;
   if (scope === 'workspace') return null;
   if (scope === 'device') {
     const more = Object.keys(f).filter((k) => !['id', 'contributes', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);

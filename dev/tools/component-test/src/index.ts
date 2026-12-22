@@ -10,7 +10,8 @@
 //                            its manifest says against the members its sources use (their `@since`, read with
 //                            TypeScript's checker), its class names (0426 §3: each its own, by its id, and each
 //                            selector of its styles under one of them), and whether the host can load it (ids its
-//                            publisher's, versions served, what it gives a component)
+//                            publisher's, versions served, what it gives a component), and its own points against
+//                            the version published (none taking a new major, 1000)
 //   startTestHost({ ... })   a real Kuraa host on a workspace of its own (the files given), with the component and
 //                            nothing else of Kuraa's but its formats: its routes asked, its features turned on, its
 //                            themes and client halves served, as in the app
@@ -20,9 +21,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
+import { pointOwner } from '@kuraa-writer/feature-kit';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
-import { standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
+import { standardFormatManifests, standardFormatServices, standardTypes } from '@kuraa-writer/own-components/formats';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
 import { KIT_POINTS, KIT_RETIRED, KITS } from './kits.js';
@@ -69,7 +71,7 @@ const CONTRACTS = new Set(
  * component from elsewhere, whose package its id does not say.
  */
 function declaredIn(point: string): string[] | null {
-  const owner = `@kuraa-writer/${point.slice(0, point.indexOf('.'))}`;
+  const owner = `@kuraa-writer/${pointOwner(point)}`;
   if (point.includes('.') && CONTRACTS.has(owner)) return [owner];
   return KIT_OF[point] ?? null;
 }
@@ -81,11 +83,49 @@ function declaredIn(point: string): string[] | null {
 const bounded = (range: string) => !semver.validRange(range) || !semver.satisfies('9999.0.0', range);
 
 /**
+ * Where a component's own point (its manifest's `provides`) has taken a new major since the version published (1000,
+ * Not decided 4, settled): a component's point never does, as a major turns off every component naming the one before
+ * (a component's point has one version served, no translation, 0434). What breaks it is a new point, the old one served
+ * while its owner cares to. A point no longer provided is the owner's to drop, and is not said here.
+ */
+export function pointMajorProblems(provides: { readonly [point: string]: string }, published: { readonly [point: string]: string }): string[] {
+  return Object.entries(published).flatMap(([point, was]) => {
+    const now = provides[point];
+    const major = (v: string | undefined) => (v && /^\d+\.\d+$/.test(v) ? Number(v.split('.')[0]) : null);
+    const [before, after] = [major(was), major(now)];
+    return before !== null && after !== null && after > before
+      ? [`its own point ${point} is ${now} where the version published offers ${was}: a component's point never takes a new major, as every component naming ${point} ${before}.x would be turned off; give what breaks it a new point (${point}2, say), and keep ${point} at ${before}.x, served while you care to`]
+      : [];
+  });
+}
+
+/**
+ * What pnpm compat knows of each package of Kuraa's with points (0434 §7, its kits.json): beside the published kit's
+ * module as its release had it (build.mjs), so the version published; in Kuraa's repository, as committed.
+ */
+const COMPAT_RECORD = ['./compat-kits.json', '../../../../contracts/compat/declarations/kits.json'];
+
+/** The points the version published of one of Kuraa's packages provides, as pnpm compat knows it; null for one it does not know. */
+export function publishedPoints(name: string): { [point: string]: string } | null {
+  const at = /^@kuraa-writer\/([^/]+)$/.exec(name);
+  if (!at) return null;
+  for (const file of COMPAT_RECORD) {
+    try {
+      const record = (JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as { [pkg: string]: { points: { [point: string]: string } } | undefined })[at[1]!];
+      return record ? { ...record.points } : null;
+    } catch {
+      // Not there.
+    }
+  }
+  return null;
+}
+
+/**
  * What is wrong with a built component (its folder), each in words; none where it is ready to add. Its host half is
  * loaded, as a host loads it. Its sources (`src`, .ts files) are read with TypeScript's checker for the versions they
  * use, unless `sources` is false: slower than the rest, as it reads the kits' types too.
  */
-export async function checkComponent(dir: string, o: { sources?: boolean } = {}): Promise<string[]> {
+export async function checkComponent(dir: string, o: { sources?: boolean; published?: { readonly [point: string]: string } | null } = {}): Promise<string[]> {
   const at = resolve(dir);
   const problems: string[] = [];
   let pkg: Record<string, unknown>;
@@ -99,6 +139,10 @@ export async function checkComponent(dir: string, o: { sources?: boolean } = {})
   if (problem) return [problem];
   const m = pkg.kuraa as { id: string; host?: string; page?: string; theme?: string; style?: string; runtimes?: string[]; brings?: { features?: string[] }; requires?: { [p: string]: string }; uses?: { [p: string]: string }; provides?: { [p: string]: string }; label?: string };
   if (m.label === undefined) problems.push('it has no "label": Settings shows its package\'s name instead');
+  // Its own points against the version published (given; else, one of Kuraa's own, as pnpm compat knows it): none
+  // taking a new major.
+  const published = o.published !== undefined ? o.published : typeof pkg.name === 'string' ? publishedPoints(pkg.name) : null;
+  if (published) problems.push(...pointMajorProblems(m.provides ?? {}, published));
   for (const part of ['host', 'page', 'theme', 'style'] as const) {
     const file = m[part];
     if (file && !existsSync(join(at, file))) problems.push(`its "${part}" (${file}) is not there: build it first`);
@@ -182,7 +226,7 @@ export async function startTestHost(o: { components: string[]; files?: { [path: 
   }
   let running: RunningHost;
   try {
-    running = await startHost({ dir, types: standardTypes, formatServices: standardFormatServices, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
+    running = await startHost({ dir, types: standardTypes, formatServices: standardFormatServices, manifests: standardFormatManifests, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
     throw e;

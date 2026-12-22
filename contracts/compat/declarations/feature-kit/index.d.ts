@@ -1,6 +1,30 @@
 export { D as DocumentHeaderFields, a as DocumentTitle, b as DocumentType, F as FileIcon, M as MergeResult, c as MergeSide, O as OWN_NAME, P as ParsedDocument, R as Reference, S as ShownGlyph, d as ShownGlyphPage, e as ShownText, f as SourceMap, o as ownerOf } from './shared-index.d.js';
 import 'prosemirror-model';
 
+/** A point's version, as people and manifests write it: '4.15'. */
+type PointVersion = `${number}.${number}`;
+/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
+declare function versionParts(version: PointVersion): {
+    major: number;
+    minor: number;
+};
+/**
+ * A component's id, as a pattern to put inside another (a route's path, a room's map's name): one of Kuraa's own is a
+ * lower-case word ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196:
+ * 'acme.wordcloud'). The one way it is written (1000 K10): feature-kit gives it as `FEATURE_ID`, and the kits, the
+ * host and the page read it from here; the session, which imports no package of Kuraa's (0627), writes it again, held
+ * to it by its test.
+ */
+declare const FEATURE_ID_PATTERN = "[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?";
+/** A component's id (FEATURE_ID_PATTERN), whole. */
+declare const FEATURE_ID: RegExp;
+/**
+ * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
+ * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes', 'platform.menuBar'. Its
+ * component's is all before the last dot. The one way it is written (1000 K10): a token's, a manifest's, a format's.
+ */
+declare const POINT_ID: RegExp;
+
 /**
  * A contribution point (0468): its id (the offering component's id, a dot, a name: `files.rows`) and its version,
  * carrying the type of what is contributed to it. Made with contributionPoint(); compared by id and version, never by
@@ -19,12 +43,7 @@ interface ContributionPoint<T = unknown> {
  * @deprecated Since 0468: `ContributionPoint`. Kept until feature-kit's next planned major (0434 §2).
  */
 type ExtensionPoint<T = unknown> = ContributionPoint<T>;
-/**
- * A point's id: the offering component's id (FEATURE_ID: 'files', or one from elsewhere, 'acme.wordcloud'), a dot,
- * and a name of letters, digits and dashes: 'files.rows', 'acme.wordcloud.shapes'. Its component's is all before the
- * last dot.
- */
-declare const POINT_ID: RegExp;
+
 /** A contribution point's token, for its /contract entry: `contributionPoint<RowExtension>('files.rows', 1)`. */
 declare function contributionPoint<T>(id: string, version: number): ContributionPoint<T>;
 /**
@@ -293,12 +312,15 @@ declare const ROUTE_ERRORS: {
     readonly unavailable: 503;
 };
 type RouteErrorCode = keyof typeof ROUTE_ERRORS;
-/** How a route's failure is sent. */
+/**
+ * How a route's failure is sent (1000 K7): as the core's routes send theirs, its words (`error`), its code, and the kind
+ * of what failed where the host knows one (`disk-full`, `permission`: the page has plain words for it). What else the host
+ * says of it (`needIdentity`, an act needing your identity's key) beside them.
+ */
 interface RouteFailure {
-    error: {
-        code: RouteErrorCode;
-        message: string;
-    };
+    error: string;
+    code: RouteErrorCode;
+    kind?: string;
 }
 /** A route's failure: thrown by a handler (`routeError`), and what the page catches. */
 declare class RouteError extends Error {
@@ -308,11 +330,14 @@ declare class RouteError extends Error {
     readonly status: number;
     constructor(code: RouteErrorCode, message: string, status?: number);
 }
-/** A failure to throw from a route's handler: sent as `{ error: { code, message } }`. */
+/** A failure to throw from a route's handler: sent as `{ error: message, code }`. */
 declare function routeError(code: RouteErrorCode, message: string): RouteError;
 /** The code of a status, for a failure that came without one (a host's own refusal). */
 declare function codeOfStatus(status: number): RouteErrorCode;
-/** A failure as the page has it, from a status and what came with it: the one shape, or a host's own (`{ error }`). */
+/**
+ * A failure as the page has it, from a status and what came with it: the one shape (`{ error, code, kind? }`, 1000 K7),
+ * a core route's (`{ error, kind? }`, its code the status's), or the body's `message`, else `fallback`.
+ */
 declare function failureOf(status: number, body: unknown, fallback: string): RouteError;
 /** Bytes, as a body or a reply: sent as they are, not as JSON. */
 declare const BYTES: {
@@ -342,7 +367,7 @@ declare function streamOf<S extends StandardSchemaV1>(chunk: S): Stream<S>;
 declare const isStream: (s: Shape | undefined) => s is Stream;
 /**
  * How a stream is sent (0907): a line of JSON for each chunk (`{ chunk }`), then `{ end: true }`, or, where it fails on
- * the way, `{ error: { code, message } }` in the one shape. A stream that stops with neither was cut short.
+ * the way, its failure in the one shape (`RouteFailure`). A stream that stops with neither was cut short.
  * @since kuraa.host 6.5
  */
 type StreamLine = {
@@ -489,13 +514,43 @@ declare function slotChoicesOf(v: unknown, slot: (name: string) => boolean): Slo
  */
 declare function chosenOf<T>(candidates: readonly T[], chosen: string | undefined, id: (c: T) => string): T | undefined;
 
-/** A point's version, as people and manifests write it: '4.15'. */
-type PointVersion = `${number}.${number}`;
-/** A point's version as numbers: '4.15' → { major: 4, minor: 15 }. */
-declare function versionParts(version: PointVersion): {
-    major: number;
-    minor: number;
-};
+/** What is switched for you, as the page and the host read it: each a feature's id (as `switchedAs` says it) and on or off. */
+interface PersonChoices {
+    /** Your default, everywhere (0657): the switch in Settings › Components' list. */
+    person: Readonly<Record<string, boolean>>;
+    /** Set otherwise for the open workspace (0657), over your default; none where no workspace is open. */
+    workspace?: Readonly<Record<string, boolean>>;
+    /** Set otherwise on this device (0657), over the workspace's and your default. */
+    here?: Readonly<Record<string, boolean>>;
+    /**
+     * What the server keeping your identity sets for you (0699): a component on or off at first, under your own switch;
+     * or always (`fixed`), over every switch of yours.
+     */
+    server?: Readonly<Record<string, Readonly<{
+        on: boolean;
+        fixed: boolean;
+    }>>>;
+}
+/** A feature as its choice is read: its id, the feature it is listed with, and its manifest's `onByDefault`. */
+interface SwitchedFeature {
+    id: string;
+    listedWith?: string;
+    onByDefault?: boolean;
+}
+/**
+ * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one
+ * (`listedWith`: Library sources, the Library's), so that it is switched with it; its own otherwise.
+ */
+declare const switchedAs: (f: Pick<SwitchedFeature, "id" | "listedWith">) => string;
+/** A person's feature the server keeping your identity set always on or off (0699): how; null where it did not. */
+declare function fixedForYou(f: Pick<SwitchedFeature, 'id' | 'listedWith'>, choices: PersonChoices): boolean | null;
+/**
+ * A person's feature as your default has it (0657), before any exception: as that server fixed it; else as you
+ * switched it; else as that server sets it at first; else as its manifest says.
+ */
+declare function defaultForYou(f: SwitchedFeature, choices: PersonChoices): boolean;
+/** Whether a person's feature is on for you (1000 R7): as fixed for you; else this device's, the workspace's, your default. */
+declare function onForYou(f: SwitchedFeature, choices: PersonChoices): boolean;
 
 /**
  * Whether an offer of a point serves one asked for (0403): the same major, a minor no older. One asked for that is not
@@ -589,6 +644,17 @@ declare function pointsServed(kits: readonly {
  * the older major served (`served`) that does. One asked for that is not a version (`major.minor`) is served by none.
  */
 declare function servedBy(offered: PointVersion | undefined, served: readonly PointVersion[] | undefined, asked: string): PointVersion | null;
+/**
+ * Whether what a manifest names of a point (`asked`, `major.minor`; undefined: it names none) is served here (1000 K6):
+ * the version serving it (`servedBy`), or null. The one question asked wherever the host gives a point (a core service)
+ * or takes one (the contributions to the core's points, a run provider, a notice listener). A point the table does not
+ * hold is not one it judges: served as asked, as `givenAs` gives it as it is. `newerMinor`: a newer minor of a major
+ * served is taken as served, as a service's members added within a major are looked for by their `@since`; a newer
+ * major, or an older one no longer served, is not.
+ */
+declare function servedHere(ps: PointsServed, point: string, asked: string | undefined, o?: {
+    newerMinor?: boolean;
+}): string | null;
 /**
  * What the host gives a component of a point (its context, a service), in the major its manifest names (`asked`,
  * `major.minor`): the newest's object as it is where that is the major asked (or the point is not one served here),
@@ -773,12 +839,7 @@ declare const FEATURES_FILE = ".kuraa/features.json";
  * made them: `interviews/p01.md` and `interviews/p01.md.annotations/`.
  */
 declare const COMPANIONS_FILE = ".kuraa/companions.json";
-/**
- * A feature's id: it names its routes, its room state and its settings. One of Kuraa's own is a lower-case word
- * ('annotations'); one from elsewhere is its publisher's word, a dot, and its own (0196: 'acme.wordcloud'), so that
- * components nobody coordinated do not take each other's ids.
- */
-declare const FEATURE_ID: RegExp;
+
 /** The publisher an id names ('acme' of 'acme.wordcloud'); null for one of Kuraa's own, which has none (0196). */
 declare const publisherOf: (id: string) => string | null;
 /** A companion folder's suffix: a dot, then letters, digits, dots and dashes (`.annotations`). */
@@ -793,9 +854,10 @@ type FeatureSettings = {
  * workspace's changes how it is organised or what its documents hold for everyone, switched for everyone in it (in its
  * .kuraa/features.json); a person's is a way of seeing or working that nobody else notices, switched by each person in
  * every workspace and with none open (kept with their settings), the reading of a manifest that says none; a device's
- * works with the device's hardware or system, switched for this device (kept on it).
+ * works with the device's hardware or system, switched for this device (kept on it); a server's (1001) runs in a
+ * server's own process, beside its hub, switched by whoever runs the server (kept with its settings), nowhere else.
  */
-type FeatureScope = 'workspace' | 'person' | 'device';
+type FeatureScope = 'workspace' | 'person' | 'device' | 'server';
 /**
  * What a feature does for the writer, its manifest's `category` (0585, step 4): the group Settings › Components lists
  * it under. One of a fixed list, so that every component, Kuraa's own or another's, lands in a group people know: what
@@ -823,8 +885,11 @@ interface FeatureStatus {
      * it: an entry for it in the workspace's file is not read.
      */
     workspace: boolean;
-    /** Where it is switched on (0417 §10): absent, for a workspace. */
-    scope?: FeatureScope;
+    /**
+     * Where it is switched on (0417 §10): absent, for a workspace. Never a server's (1001): a server's feature runs in the
+     * server's own process, and no host lists one to a page.
+     */
+    scope?: Exclude<FeatureScope, 'server'>;
     /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
     category?: FeatureCategory;
     /**
@@ -905,5 +970,5 @@ declare function ownFile(doc: string, suffix: string, person: string, extension:
  */
 declare function documentOf(path: string, suffixes: readonly string[]): string | null;
 
-export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, translation, versionParts, versionText };
-export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, WorkspaceSlot };
+export { ASKED_BY, BYTES, COMPANIONS_FILE, COMPANION_SUFFIX, DEFAULT_SAVE_CHOICES, DEVICE_SLOTS, FEATURES_FILE, FEATURE_CATEGORIES, FEATURE_ID, FEATURE_ID_PATTERN, HOST_SLOT_POINTS, NOTICE_KINDS, ORDER_FILE, POINT_ID, RESTING_MS, ROUTE_ERRORS, RouteError, SAVE_CHOICES, SLOTS_KEY, SPEND, STREAM_TYPE, StandardSchemaV1, WORKSPACE_SLOTS, budgetOf, checked, chosenOf, codeOfStatus, companionFolder, contribute, contributeOpened, contributionAsNewest, contributionPoint, contributionsAsNewest, contributionsTo, defaultForYou, defineRoute, documentOf, extendingProblem, extensionPoint, failureOf, fixedForYou, givenAs, guarded, inUseWith, isBytes, isDeviceSlot, isStandardSchema, isStream, isWorkspaceSlot, issuesSaid, matchPath, namedAs, noticeKindOn, noticeOf, offer, offersOf, onForYou, orderFileOf, orderedFolder, ownFile, parseOrder, passedOver, pathWith, pathsOverlap, pointKey, pointOwner, pointsServed, publisherOf, queryObject, queryString, requiresLoop, retiredInto, retirement, roundDue, routeError, sameBudget, servedBy, servedHere, servedProblems, serves, serviceMajorProblem, serviceName, servicePoint, servicesByName, slotChoicesOf, streamOf, switchedAs, translation, versionParts, versionText };
+export type { Acknowledgment, AcknowledgmentGroup, Anchor, AnyTranslation, Budget, BudgetFacts, Bytes, BytesReply, Contributed, Contribution, ContributionPoint, DeviceHighlight, DeviceInk, DeviceSlot, Extending, ExtensionPoint, FeatureCategory, FeatureHeaderFields, FeaturePoints, FeatureScope, FeatureSettings, FeatureStatus, Given, In, InkPlace, InputOptional, Json, Method, Notice, NoticeKind, Offer, OfferedServices, ParamsOf, PassedOver, Person, PersonChoices, PointTranslation, PointVersion, PointsServed, ReplyIn, ReplyOut, RouteAnswer, RouteArgs, RouteDef, RouteErrorCode, RouteFailure, RouteInput, RouteReply, SaveChoice, SaveChoices, SentComment, ServedPoints, ServicePoint, Shape, SlotChoices, Spend, Stream, StreamLine, SwitchedFeature, WorkspaceSlot };

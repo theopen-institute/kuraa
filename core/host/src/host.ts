@@ -11,7 +11,7 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { documentOfFiles } from '@kuraa-writer/kernel/references';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
-import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
+import type { Budget, Notice, PersonChoices, PointsServed } from '@kuraa-writer/feature-kit';
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from './features.js';
 import { keptAs } from './feature-disk.js';
@@ -19,7 +19,7 @@ import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { syncGitOf } from './syncGit.js';
-import { BACKUP_TOKENS, featureCredential, siteSignIn } from './credentialed.js';
+import { BACKUP_TOKENS, featureCredential, siteSignIn, tokensAt } from './credentialed.js';
 import type { OtherWorkspacesHere } from './given-here.js';
 import { HttpError } from './base/errors.js';
 import { exists, TEMPORARY_NAME, utf8Text, writeAtomic } from './base/files.js';
@@ -51,8 +51,8 @@ import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
+import { DocumentIds } from './document-ids.js';
 import type { WorkspaceFiles } from './workspace-files.js';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders, type RunProviders } from './run-providers.js';
 import { createRequestHandler, type HostServed } from './http.js';
 import { sameToken, send } from './http-core.js';
@@ -63,13 +63,14 @@ import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
+import type { Carried } from './carries/index.js';
 import type { Rooms, RoomsHost } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
 import { gitHistory } from './history.js';
 import type { TreeWatcher } from './watch.js';
-import { FormatServices } from './format-services.js';
+import { FormatServices, formatServicesMay } from './format-services.js';
 import { CHANGES_PATH, ChangeFeed } from './changes.js';
 import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor, type OnBase } from './committer.js';
@@ -476,6 +477,8 @@ export class Host implements HostPorts, HostServed {
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
+  /** What its carries came to as syncing last started (0754, 1000 R8): each that was needed, carried or not. */
+  carried: Promise<Carried[]> = Promise.resolve([]);
   /** Live editing across those devices (peers/rooms.ts, 0077): made by this host for its peers, there while they are (0601). */
   peerRooms: Rooms | null = null;
   private closed = false;
@@ -493,6 +496,8 @@ export class Host implements HostPorts, HostServed {
   private personContributes: ((id: string) => readonly import('@kuraa-writer/host-kit').Contribution[]) | undefined;
   /** Your settings changed (0205): the features' parts for you told, each of its own (0417 §4), once they are joined. */
   yourSettingsChanged: (() => void) | undefined;
+  /** What its person switched for themselves changed (1000 R7): their parts started or closed to match, once joined. */
+  private personPartsSwitched: (() => Promise<void>) | undefined;
   /** Who acts for this host's person across their workspaces (0613 2G): its hub's, else this host alone. */
   readonly person: PersonScope;
 
@@ -593,6 +598,8 @@ export class Host implements HostPorts, HostServed {
     const laidOut = await this.readSpaces();
     this.offerCoreServices();
     steps.begin('opening its features');
+    // As its person switched them for themselves (1000 R7), where it serves one person: those off for them not opened.
+    this.features.takePersonChoices(await this.personChoicesNow());
     await this.features.refresh();
     steps.begin('readying its backups, runs and renders');
     await this.readyRunsAndRenders(steps);
@@ -685,7 +692,8 @@ export class Host implements HostPorts, HostServed {
     const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
     // format's own service (0428 §6): those given with the types, and those of the formats components bring.
-    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []));
+    // Each doing only what its component's manifest says it may (1000 K4).
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []), formatServicesMay(this.options.manifests));
     this.startBackups();
     await this.startRunner(providers, run);
     await this.startRenders();
@@ -706,17 +714,13 @@ export class Host implements HostPorts, HostServed {
       const backups = new Backups({
         // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
         // its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups),
+        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups, () => tokensAt(this)),
         workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
         startSyncing: async () => void (await this.peersForInvites()),
         store: () => this.options.yourBackups?.() ?? null,
-        kinds: async () => {
-          const yours = await this.options.yourSettings?.().catch(() => null);
-          // Your exceptions for this workspace over your default (0657), by its own id.
-          const id = yours?.personFeaturesIn ? await this.git.setting('kuraa.workspace').catch(() => null) : null;
-          const here = (id && yours?.personFeaturesIn?.[id]) || {};
-          return this.features.backupKinds().filter((k) => here[k.feature] ?? yours?.personFeatures?.[k.feature] ?? k.onByDefault);
-        },
+        // Of the features on here, for you too (1000 R7: as the page reads your choices, with this workspace's exceptions;
+        // the host keeps them off, so none of theirs is listed); every one this host has, where it serves no one person.
+        kinds: async () => this.features.gitSites(),
         serverDevice: !!this.options.deviceBackups,
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
@@ -778,6 +782,15 @@ export class Host implements HostPorts, HostServed {
       broadcastAll: (message) => this.broadcastAll(message),
       commit: async (paths, message, by) => {
         await this.serial((turn) => this.commitPaths(turn, paths, message, creditFor(by)));
+      },
+      // In the host's turn, as every write of the workspace (1000 R3), where it can be committed.
+      write: async (path, text, message, by) => {
+        await this.serial(async (turn) => {
+          await this.requireWritable();
+          if ((await this.paths.readPlainBytes(path))?.toString('utf8') === text) return;
+          await this.paths.write(path, text);
+          await this.commitPaths(turn, [path], message, creditFor(by));
+        });
       },
       log: (m) => this.log(m),
       tools: this.device.tools,
@@ -883,6 +896,9 @@ export class Host implements HostPorts, HostServed {
       load: (room) => this.desk.life.loadRoom(room),
       loaded: (room) => this.desk.life.onRoomLoaded(room),
       changed: (room, user) => this.onClientChange(room, user),
+      // Each edit a page here sends to a file this person may not change (1000 R1): refused, not taken, as the gate would
+      // refuse its commit (the page shows such a file read only: FileAccess.canWrite, asked the same).
+      mayChange: (room) => this.mayChangeRoom(room),
       empty: (room) => this.desk.life.onRoomEmpty(room),
       // A room no one is in here stays open, still in its session, until it is dropped (dropMs).
       keep: (room) => {
@@ -932,15 +948,39 @@ export class Host implements HostPorts, HostServed {
   }
 
   /**
+   * What its person switched for themselves (1000 R7), where it serves one person (`personChoices`); null where it serves
+   * no one person, or they could not be read (said in the log).
+   */
+  private async personChoicesNow(): Promise<PersonChoices | null> {
+    const read = this.options.personChoices;
+    return read ? await read().catch((e: Error) => (this.log(`what you switched for yourself could not be read: ${e.message}`), null)) : null;
+  }
+
+  /**
+   * What its person switched for themselves changed (1000 R7: their settings, here or on another computer of theirs):
+   * read again, and the features opened or closed to match, their workspace parts and their parts for them, as on a
+   * workspace's switch.
+   */
+  async personChoicesChanged(): Promise<void> {
+    if (!this.options.personChoices) return;
+    const choices = await this.personChoicesNow();
+    // Not read: as they were, never every one on.
+    if (!choices) return;
+    await this.features.setPersonChoices(choices);
+    await this.personPartsSwitched?.();
+  }
+
+  /**
    * What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
    * a server device that keeps its person's devices, theirs (0385).
    */
   private async startPersonParts(): Promise<void> {
-    const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourSettingsChanged } = await import('./person-parts.js');
+    const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourChoicesChanged, yourSettingsChanged } = await import('./person-parts.js');
     this.personRoutes = (id) => personRoutesOf(this, id);
     this.personService = (name, from) => personServiceOf(this, name, from);
     this.personContributes = (id) => personContributesOf(this, id);
     this.yourSettingsChanged = () => void yourSettingsChanged(this).catch((e: Error) => this.log(`your settings, for the parts for you: ${e.message}`));
+    this.personPartsSwitched = () => yourChoicesChanged(this);
     this.leavePersonParts = await joinPersonParts(this);
   }
 
@@ -1149,6 +1189,13 @@ export class Host implements HostPorts, HostServed {
   }
 
   /** What is typed in a room, said by the relay (room-life.ts). */
+  /** Whether this host's person may change a room's file (1000 R1): in the space it was opened in. Any room where no policy counts. */
+  private async mayChangeRoom(room: string): Promise<boolean> {
+    const rec = this.desk.records.named(room);
+    if (!rec || !this.peers) return true;
+    return this.peers.mayChangeHere(rec.path, { space: rec.openedIn });
+  }
+
   private onClientChange(room: string, user: PresenceUser | null): void {
     this.desk.life.onClientChange(room, user);
   }
@@ -1363,7 +1410,7 @@ export class Host implements HostPorts, HostServed {
       try {
         name = cleanName(raw);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       await this.requireWritable();
       if (name === this.sharedName) return name;
@@ -1460,7 +1507,7 @@ export class Host implements HostPorts, HostServed {
       return { record: this.askedHere(run.path, record) };
     }
     // None ever said it would: who could (one that runs it for others only), or that none does.
-    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer with Podman can.` };
+    return { why: (await this.whoRuns([run.language])) ?? `No device in this workspace runs ${run.language.toUpperCase()} code. A server or a computer that runs code can.` };
   }
 
   /**
@@ -1584,15 +1631,23 @@ export class Host implements HostPorts, HostServed {
       });
       // Its devices and people as they change, said on the change feed (0622).
       peers.onStatus = () => this.changes?.told('peers');
+      // Its live editing the host's before the node starts (1000 A12): a device let in as it starts is told the rooms
+      // open then (Rooms.connected), and one opened meanwhile was told to none, its session apart from theirs.
+      this.peerRooms = rooms;
       try {
         await peers.start();
       } catch (e) {
+        if (this.peerRooms === rooms) this.peerRooms = null;
         // What its constructor made (its live editing, its node) closed, not left running for a peer layer never kept.
         await peers.close().catch(() => undefined);
         throw e;
       }
       this.peers = peers;
-      this.peerRooms = rooms;
+      // What carries the place to how this version has it (0754), where its peer layer starts, as the notes app's host
+      // does: what they carry is what that layer reads (1000 R8). Each time it starts; not waited for. A server's (0099)
+      // is the one whose peers have no person.
+      const { carryWhereSyncing } = await import('./carries/index.js');
+      this.carried = carryWhereSyncing(this.options.carries ?? 'workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: options.person === null });
       // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
       // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
       const { node: _given, ...again } = options;
@@ -1622,13 +1677,17 @@ export class Host implements HostPorts, HostServed {
   async fork(o: { reclaims?: boolean; offer?: boolean } = {}): Promise<void> {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to claim ownership of this workspace');
+    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there):
+    // it leaves, which is asked first (1000 A7: the owner may not), before anything is said or done.
+    const { policy, me } = await peers.node.policy();
+    const leaves = !!me && !!policy.role(me) && !(await peers.status()).removed;
+    const why = leaves ? await peers.whyNotLeave() : null;
+    if (why) throw new HttpError(409, why);
     const f = await peers.founding(o);
     const before = await peers.recordsNow();
     // A device out of the workspace makes nothing there (its records count for nothing): its fork goes on without one.
     const said = await peers.announceFounding(f).then(() => true, (e: Error) => (this.log(`no notice of the claim: ${e.message}`), false));
-    const { policy, me } = await peers.node.policy();
-    // In it, and this device not out of it (0138: a device dropped has nothing to leave, nor may it say anything there).
-    if (me && policy.role(me) && !(await peers.status()).removed) {
+    if (leaves) {
       await peers.leave();
       // Both held by those this device is connected to before it leaves, as they show (or a while at most, as the
       // network is slow: Peers.reachedSince); anyone who has them passes them on after.
@@ -1982,8 +2041,7 @@ export class Host implements HostPorts, HostServed {
    */
   async writeOpen(path: string): Promise<void> {
     await this.serial(async (turn) => {
-      for (const rec of this.desk.records.values()) {
-        if (path && rec.path !== path && !rec.path.startsWith(`${path}/`)) continue;
+      for (const rec of path ? [...this.desk.records.ofPath(path), ...this.desk.records.under(path)] : [...this.desk.records.values()]) {
         await this.flushNow(turn, rec).catch((e: Error) => this.log(`could not write ${rec.path} before it was dragged out: ${e.message}`));
       }
     });
@@ -2168,7 +2226,7 @@ export class Host implements HostPorts, HostServed {
     get changes() {
       return h.filesChangedCount;
     },
-    read: (path) => readWorkspaceFile(h.dir, path),
+    read: (path) => h.paths.readBytes(path),
     stat: async (path) => {
       try {
         return await stat(h.paths.resolve(path));
@@ -2184,6 +2242,9 @@ export class Host implements HostPorts, HostServed {
 
   /** The shared index of the workspace (0196, step 14: workspace-index.ts), the core's `workspace-index` service. */
   readonly workspaceIndex = new WorkspaceIndex(this.workspaceFiles, (m) => this.log(m));
+
+  /** Documents' ids (0182), given by the core (document-ids.ts, 1000 M6) from what its index reads. */
+  readonly documentIds = new DocumentIds(this);
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here

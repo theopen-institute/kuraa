@@ -19,13 +19,23 @@ export const POINTS = Object.freeze({
   // naming it given them as before (src/translate/kuraa-host-5.ts). 6.1: `rename`, `remove`, `setHeaders` (0465). 6.2:
   // `readBytes` (0471). 6.3: `NewFile.copiedFrom`, `FileChange.copiedFrom` (0604). 6.4: `otherWorkspaces.ownFiles` (0798).
   // 6.5: a route's reply streamed, its handler giving chunks as it makes them (`streamOf`, 0907). 6.6: whose a device on
-  // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978).
-  'kuraa.host': '6.6', // service point
+  // a shelf is, and what its person may change (`DeviceDataShelf.whose`, 0978). 6.7: the history's log bounded, the
+  // newest at most (`FeatureHistory.log`'s `max`, 1000 K10).
+  'kuraa.host': '6.7', // service point
   // What left `kuraa.host` at 6.0 (0434 §5), each a point of its own so that a break in one majors it alone. Their
   // members are marked `@since <point> 1.n`, their .0 ones too, so that `check` sees their use; the host gives each only
   // to a feature whose manifest names it. A feature's part for its person (0298: `HostFeature.person`, `PersonContext`,
   // `PersonPart` with its services and contributions, 0427 §5).
   'kuraa.host.person': '1.0', // service point
+  // A feature's part for a server (1001 §1: `HostFeature.server`, `ServerContext`, `ServerPart`), made in a server's own
+  // process alone, for a feature whose manifest says `"scope": "server"`.
+  'kuraa.server': '1.0', // service point
+  // What a server's web side answers with no one signed in (1001 §3: `ServerPart.routes`, `serverRoute`). 1.1: how many
+  // of a route's requests are answered at once (`atOnce`, 1001 §5: the reports inbox's).
+  'server.web': '1.1', // contribution point
+  // What a server's part answers a person's computer, by kind, who may ask checked by the core (1001 §3:
+  // `ServerPart.requests`, `serverRequest`).
+  'server.requests': '1.0', // contribution point
   // What a feature asks the person for (0417's credentials step: `HostFeature.credentials`, a server device's too, 0385), and a
   // part's `credential(name)`; the declaration's shape, which a device's kind and a kind of backup declare too. 1.1: what
   // to do where it was made, should it be in someone else's hands (`revoke`, 0474).
@@ -62,7 +72,7 @@ export const POINTS = Object.freeze({
   // signs in there with); `kuraa.backups` until 0434 §5, which left that id to the page's service of them (page-kit's).
   // 1.1: a kind may make a repository for a new workspace (`make`, 0466). 1.2: and delete one it made, by the id the
   // site gave it (`make` → `id`, `delete`, 0544).
-  'kuraa.backup-kinds': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
+  'kuraa.git-sites': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
   // What the hub tells of for the person to hear while Kuraa is not in front (0628): a notice said, a render or run done,
   // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
   'kuraa.notices': '1.0', // contribution point

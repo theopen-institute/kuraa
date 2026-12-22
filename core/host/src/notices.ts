@@ -5,7 +5,7 @@
 // what becomes a notification (which kinds are wanted, how long a render must take, when trouble has lasted, the words):
 // the listener does, and shows it through the device's app (the platform's `notify`, which the core keeps) or tells its
 // own page parts of the workspace where the host has no app (a browser's). Said and forgotten.
-import { contributionsAsNewest, NOTICES, servedBy, type FeatureSettings, type HostFeature, type Json, type NoticeEvent, type NoticeListener, type NoticeWays } from '@kuraa-writer/host-kit';
+import { contributionsAsNewest, NOTICES, servedHere, type FeatureSettings, type HostFeature, type Json, type NoticeEvent, type NoticeListener, type NoticeWays } from '@kuraa-writer/host-kit';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { CORE_POINTS, manifestSchema } from './manifest-schema.js';
 import type { YouSettings } from './you.js';
@@ -50,7 +50,7 @@ export class Notices {
       for (const c of contributionsAsNewest(CORE_POINTS, f.contributes)) {
         if (c.point.id !== NOTICES.id || c.opened) continue;
         const asked = named.get(f.id)?.points[NOTICES.id];
-        if (c.point.version !== NOTICES.version || !asked || !servedBy(CORE_POINTS.offered[NOTICES.id]!, CORE_POINTS.served[NOTICES.id], asked)) {
+        if (c.point.version !== NOTICES.version || !servedHere(CORE_POINTS, NOTICES.id, asked)) {
           o.log(`the feature ${f.id} listens to ${NOTICES.id}, ${asked ? `at ${asked}, which this host does not serve` : 'which its manifest does not name'}: passed over`);
           continue;
         }

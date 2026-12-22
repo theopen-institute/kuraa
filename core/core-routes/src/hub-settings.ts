@@ -12,7 +12,6 @@ export interface HubSettings {
   relays: string[];
   runCode: boolean;
   environment: string | null;
-  rImages: string[];
   memory: string | null;
   cpus: number | null;
   disk: string | null;

@@ -66,6 +66,7 @@ import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { CHANNEL_NAME, dataRefs } from './data.js';
 import { checkReached, type FoundAt } from './objectCheck.js';
+import type { PackSource } from './packs.js';
 import { everyoneSpace } from './policy.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
 import { openBlock, sealBlock, signHex, type EpochKey, type SigningKey } from '../signer.js';
@@ -1686,8 +1687,8 @@ export class SealedPacks {
   /**
    * A sealed ref's pack (0868, step 4), taken in as a log's is: its branches set on the refs of the key that signed it.
    */
-  takeIn(by: string, space: string, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer): Promise<void> {
-    return this.takePack({ by, space }, envelope, data, true);
+  takeIn(by: string, space: string, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, pack: PackSource): Promise<void> {
+    return this.takePack({ by, space }, envelope, pack, true);
   }
 
   /**
@@ -1695,15 +1696,15 @@ export class SealedPacks {
    * refs. Not those of a log whose device's chain of the space is read here (0868, step 4: a log it wrote before its
    * workspace switched, older than its chain): its pack kept, its refs left as the chain set them.
    */
-  private async takePack(binding: Pick<PackLogBinding, 'by' | 'space'>, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer, chain = false): Promise<void> {
+  private async takePack(binding: Pick<PackLogBinding, 'by' | 'space'>, envelope: Pick<Envelope, 'refs' | 'data' | 'builds'>, data: Buffer | PackSource, chain = false): Promise<void> {
     const git = this.ctx.git();
     const tips = [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])];
-    if (data.length) {
+    // A sealed ref's pack a part at a time, as its parts are opened (1000 S3); a pack log's whole, as it is read.
+    const pack: PackSource = Buffer.isBuffer(data) ? { bytes: data.length, chunks: async function* () { yield data; } } : data;
+    if (pack.bytes) {
       const held = await git.quarantine();
       try {
-        await held.repo.takePack((async function* () {
-          yield data;
-        })());
+        await held.repo.takePack(pack.chunks());
         const problem = await checkReached(held.repo, tips, envelope.builds, { blobs: await this.filesMissing(binding.space) });
         if (problem) throw new Error(`a sealed pack refused: ${problem}`);
         await held.keep();

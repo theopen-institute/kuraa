@@ -202,7 +202,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     try {
       proof = keys.keyNameFor(unlocked, key, name.trim(), server ?? null);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
     const pk = p.publicKey.toString('hex');
     // Named in a statement anew where the key's names its box key (0713), signed here; else by the key name's own proof.
@@ -234,7 +234,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
       const given = line ?? (await keys.recoveryLine());
       if (!given) throw new HttpError(400, 'Your recovery key is not on this computer: paste it');
       await keys.nameBackupXwingWith(given).catch((e: Error) => {
-        throw new HttpError(400, e.message);
+        throw new HttpError(400, e.message, e);
       });
     });
     await personChanged(host);
@@ -316,7 +316,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
 // Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their
 // settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
 // for the host's own person (manageOnline): the one running it, with their git sign-in, or a server device's person, with tokens
-// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
+// they give it (0382). The kinds offered are those the features on for them describe (`kuraa.git-sites`).
 /** Your identity's routes and pairing's: what a hub serves itself, with no workspace open (personRequest). */
 const PERSON_ROUTES: Route<PersonHere, PersonGate>[] = [...personRoutes, ...accountRoutes, ...pairingRoutes];
 

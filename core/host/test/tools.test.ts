@@ -137,7 +137,6 @@ describe('tools', () => {
     expect(refused.status).toBe(403);
     expect((await refused.json()).error).toMatch(/Downloading tools is off/);
     expect((await post(api, '/api/tools/remove', { id: 'fakepdf' })).status).toBe(403);
-    expect((await post(api, '/api/tools/parts', { id: 'fakepdf', names: ['boxes'] })).status).toBe(403);
     const r = await render(api, 'latex.md');
     expect(r.state).toBe('done');
     expect(r.needs).toBeNull();

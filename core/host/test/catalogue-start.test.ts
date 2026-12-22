@@ -105,7 +105,9 @@ describe('the host started with the catalogue’s versions (0944 §4)', () => {
   it('runs the newest fetched in the carried copy’s place, on trial until it has run a minute', async () => {
     await fetched({ '1.1.0': zipOf('1.1.0') });
     const r = await withCatalogueComponents(carried(), dir, undefined, { keys: [KEY] });
-    expect(labels(r.hosts)).toEqual(['other', 'fetched 1.1.0']);
+    // At the carried copy's place in the order (1000 K10), not after every other.
+    expect(labels(r.hosts)).toEqual(['fetched 1.1.0', 'other']);
+    expect((r.hosts.manifests as { id: string }[]).map((m) => m.id)).toEqual(['demo', 'other']);
     expect(r.replaced.get('demo')).toEqual({ version: '1.1.0', carried: '1.0.0' });
     expect(carriedOf(r.hosts).get('demo')).toBe('1.1.0');
     expect(r.trial).toEqual({ demo: '1.1.0' });

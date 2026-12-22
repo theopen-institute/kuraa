@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
+import { PROTOCOL } from '../../host/src/peers/link.js';
+import { setKuraaVersion } from '../../host/src/peers/versions.js';
 import { joinServer, listServer, readAddress, retireServerKey, serverKey, startAfresh, startServer, statusServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -133,6 +135,29 @@ describe('a server, run from its folder (0099)', () => {
     await until(async () => !!(await statusServer(data)).workspaces[0]!.lastBrought, 20_000, 'work brought in, on record');
     // And to its members (0121): how it stands, as it says, on its device in their status.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.health && d.health.freeBytes !== null && d.health.lowOnSpace === false), 20_000, 'its health, said to its owner');
+  });
+
+  it('says it updates itself where it was started so (--auto-update), and is no longer listed where a release would leave it behind (0293)', async () => {
+    setKuraaVersion('0.99.1');
+    try {
+      const a = await owner();
+      const data = tmp('data');
+      const started = (updates: 'on' | 'off') => startServer({ data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, version: '0.99.1', updates });
+      const s = await started('off');
+      running.push(s);
+      await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), data);
+      const node = a.host.peers!.node;
+      const beyond = { protocol: PROTOCOL + 1, min: PROTOCOL + 1 };
+      // Not updating itself: a release that would no longer sync with it lists it.
+      await until(async () => (await node.serversLeftBehind(beyond)).length === 1, 20_000, 'the server heard, not updating itself');
+      await s.close();
+      running.splice(running.indexOf(s), 1);
+      // Started again as its service starts it with --auto-update: said in its hello, and listed no more.
+      running.push(await started('on'));
+      await until(async () => (await node.serversLeftBehind(beyond)).length === 0, 30_000, 'the server heard updating itself');
+    } finally {
+      setKuraaVersion(null);
+    }
   });
 
   it('gives up its key for a new one: blocked by itself in every workspace, then started afresh, holding nothing (0112)', async () => {

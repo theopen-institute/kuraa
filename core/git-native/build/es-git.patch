@@ -1462,7 +1462,7 @@ diff --git a/src/status.rs b/src/status.rs
 index 2d61f36..afdda73 100644
 --- a/src/status.rs
 +++ b/src/status.rs
-@@ -486,4 +486,45 @@ impl Repository {
+@@ -486,4 +486,50 @@ impl Repository {
      })?;
      Ok(Statuses { inner })
    }
@@ -1492,10 +1492,13 @@ index 2d61f36..afdda73 100644
 +    let statuses = self.inner.statuses(opts.as_mut())?;
 +    let mut list = Vec::with_capacity(statuses.len());
 +    for entry in statuses.iter() {
-+      let path = std::str::from_utf8(entry.path_bytes())?.to_string();
++      // A name that is not UTF-8 (an old zip's, on Linux) is one entry's, not the whole list's failure: said as near as
++      // it can be, and marked, as no string opens that file.
++      let bytes = entry.path_bytes();
 +      list.push(StatusListEntry {
-+        path,
++        path: String::from_utf8_lossy(bytes).into_owned(),
 +        status: Status::from(entry.status()),
++        lossy: std::str::from_utf8(bytes).is_err(),
 +      });
 +    }
 +    Ok(list)
@@ -1507,6 +1510,8 @@ index 2d61f36..afdda73 100644
 +pub struct StatusListEntry {
 +  pub path: String,
 +  pub status: Status,
++  /// Its name is not UTF-8: `path` stands for it and does not open it.
++  pub lossy: bool,
  }
 diff --git a/src/thinpack.rs b/src/thinpack.rs
 new file mode 100644

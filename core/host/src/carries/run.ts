@@ -1,8 +1,10 @@
-// The carries run where each applies (0754): a runner per scope, called by the hub as the device starts and as each
-// workspace opens, by your settings' keeper as they open and change, and in each act on your identity's holder while its
-// key is held (person.ts, whileIdentityHeld). Each carry of the scope asked whether it is needed here, from the state;
-// carried where it is, then asked again: still needed, it could not carry. What was carried, and what could not be, said
-// in the place's log, and kept for the place in this process (since Kuraa started), for a workspace's Health (0744).
+// The carries run where each applies (0754): a runner per scope, called by the hub as the device starts; where a place's
+// peer layer starts (carryWhereSyncing: a workspace's host, Kuraa's or the notes app's, and your settings' store's), as
+// what they carry is what that layer reads (1000 R8); by your settings' keeper again as they change; and in each act on
+// your identity's holder while its key is held (person.ts, whileIdentityHeld). Each carry of the scope asked whether it is needed here, from the state; carried where it is, then
+// asked again: still needed, it could not carry. What was carried, and what could not be, said in the place's log, and
+// kept for the place in this process (since Kuraa started), for a workspace's Health (0744).
+import { basename } from 'node:path';
 import type { AnyCarry, Contexts, Scope } from './carry.js';
 import { CARRIES } from './index.js';
 
@@ -37,6 +39,8 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** Each carry of `scope` in `list` run in the place, in turn: what each that was needed came to. */
 async function runScope<S extends Scope>(scope: S, place: string, ctx: Contexts[S], list: readonly AnyCarry[]): Promise<Carried[]> {
   const out: Carried[] = [];
+  /** Those of this run that were needed and could not carry: what comes after them waits (1000 R8). */
+  const failed = new Set<string>();
   for (const c of list) {
     if (c.scope !== scope) continue;
     // Typed by its scope, which is the one asked for.
@@ -48,6 +52,10 @@ async function runScope<S extends Scope>(scope: S, place: string, ctx: Contexts[
     } catch (e) {
       why = `could not tell whether it was needed: ${said(e)}`;
     }
+    // Not run on what an earlier one it builds on failed to make (the checkpoint's signature on a checkpoint not
+    // carried): it waits for that one, carried the next time after it.
+    const waits = c.after?.find((id) => failed.has(id));
+    if (!why && waits) why = `waits for ${waits}, not carried`;
     if (!why) {
       try {
         await one.carry(ctx);
@@ -56,6 +64,7 @@ async function runScope<S extends Scope>(scope: S, place: string, ctx: Contexts[
         why = said(e);
       }
     }
+    if (why) failed.add(c.id);
     const r: Carried = { ...base, at: Date.now(), carried: !why, ...(why ? { why } : {}) };
     out.push(r);
     let kept = outcomes.get(place);
@@ -94,6 +103,11 @@ function inTurn(place: string, run: () => Promise<Carried[]>): Promise<Carried[]
   return entry.done;
 }
 
+/** A server's carries, in its own folder (its data the place), as it starts and as its command line reads it (1001). */
+export function carryServer(ctx: Contexts['server'], list: readonly AnyCarry[] = CARRIES): Promise<Carried[]> {
+  return inTurn(`server:${ctx.data}`, () => runScope('server', ctx.data, ctx, list));
+}
+
 /** The device's carries, as a person's Kuraa starts on it (their folder the place). */
 export function carryDevice(ctx: Contexts['device'], list: readonly AnyCarry[] = CARRIES): Promise<Carried[]> {
   return inTurn(`device:${ctx.person}`, () => runScope('device', ctx.person, ctx, list));
@@ -102,6 +116,17 @@ export function carryDevice(ctx: Contexts['device'], list: readonly AnyCarry[] =
 /** A workspace's carries, as it opens (its folder the place, as its Health asks by it). */
 export function carryWorkspace(ctx: Contexts['workspace'], list: readonly AnyCarry[] = CARRIES): Promise<Carried[]> {
   return inTurn(ctx.dir, () => runScope('workspace', ctx.dir, ctx, list));
+}
+
+/**
+ * The carries of a place whose peer layer has just started (1000 R8): a workspace's, by its host as syncing starts (Kuraa's
+ * and the notes app's alike, each time it starts: founded again, gone on elsewhere), or your settings' store's. What they
+ * carry is what the peer layer reads (the pin, the base's order, the checkpoints), so they run where it starts, not where
+ * a hub opens a workspace: a workspace not syncing has nothing of it to carry, and one that starts syncing later, or is
+ * opened by another app, is carried all the same. Not waited for by the start.
+ */
+export function carryWhereSyncing(scope: 'workspace' | 'settings', place: Omit<Contexts['workspace'], 'id'>): Promise<Carried[]> {
+  return scope === 'settings' ? carrySettings(place) : carryWorkspace({ id: basename(place.dir), ...place });
 }
 
 /** Your settings' carries, as they open and change (their store's folder the place). */

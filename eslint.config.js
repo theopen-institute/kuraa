@@ -167,8 +167,9 @@ const PACKAGES = workspacePackages().flatMap(({ name: dir, at }) => {
   try { return [{ dir, at, p: pkg(at) }]; } catch { return []; }
 });
 // The core (0418): what may read the component kits without being a component. The editor's contract (0417 §1, 0418
-// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e).
-const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'editor', 'core-routes'];
+// §3: @kuraa-writer/editor, its points' types and tokens) is the core's, as the kits are; so are the core's routes (0831 R10e),
+// and the server, which makes a server's components' parts (1001).
+const CORE_USES_CONTRACT = ['client', 'host', 'feature-kit', 'host-kit', 'page-kit', 'platform-kit', 'editor', 'core-routes', 'server'];
 // Components (0426, every one sealed): every package with a component's manifest that has code (a host or a page half),
 // read from the packages themselves, so that a new one is kept to the rules below from its first commit and no list is
 // edited for it.
@@ -272,11 +273,19 @@ export default tseslint.config(
   },
   {
     files: ['core/kernel/src/**'],
+    ignores: ['core/kernel/src/node/**'],
     rules: merge(
-      restrict(['@kuraa-writer/*', '../*'], 'kernel imports nothing else from this repository.'),
-      restrict(['prosemirror-state', 'prosemirror-view', 'node:*', 'fs', 'path'], 'kernel has no DOM or Node APIs.'),
+      restrict(['@kuraa-writer/*', '../*', './node/*'], 'kernel imports nothing else from this repository, nor its own Node half (src/node).'),
+      restrict(['prosemirror-state', 'prosemirror-view', 'node:*', 'fs', 'path'], 'kernel has no DOM or Node APIs, but in its Node half (src/node).'),
       noYjs,
     ),
+  },
+  {
+    // The kernel's Node half (1000 R3): what the host and the kits that run on Node share of the disk, the one
+    // confinement of a workspace path and the one way to write a file whole. Node's APIs, and nothing else of the
+    // repository nor of the kernel's other half (a page takes the kernel, and never this).
+    files: ['core/kernel/src/node/**'],
+    rules: merge(restrict(['@kuraa-writer/*', '../*', 'prosemirror-state', 'prosemirror-view'], 'the kernel’s Node half imports nothing else from this repository.'), noYjs),
   },
   {
     // A format's core (schema, parser, serializer) runs on the host too: headless.
@@ -644,7 +653,7 @@ export default tseslint.config(
   },
   {
     // Files written whole (0818): the host's, the server's and the program's, all but their tests.
-    files: ['core/host/src/**/*.ts', 'core/server/src/**/*.ts', 'apps/kuraa/src/**/*.ts'],
+    files: ['core/host/src/**/*.ts', 'core/server/src/**/*.ts', 'apps/kuraa/src/**/*.ts', 'core/kernel/src/node/**/*.ts'],
     ignores: ['**/*.test.ts'],
     plugins: { kuraa: kuraaRules },
     rules: { 'kuraa/write-whole': 'error', 'kuraa/read-not-absent': 'error' },

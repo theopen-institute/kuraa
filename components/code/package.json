@@ -27,18 +27,44 @@
     },
     "uses": {
       "kuraa.runs": "1.0",
+      "kuraa.running": "1.0",
+      "kuraa.rooms": "2.1",
       "kuraa.code": "1.2"
-    }
+    },
+    "provides": {
+      "code.runner": "1.0"
+    },
+    "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../dev/scripts/contract-types.mjs code"
   },
   "dependencies": {
+    "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/run-kit": "workspace:*",
     "vue": "^3.5.45"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
   }
 }

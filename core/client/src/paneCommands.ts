@@ -9,18 +9,19 @@ import { loadPeekHow, savePeekHow } from './peekHow.js';
 import { usePaneDrops, type Dragged, type Where } from './paneDrops.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
+import { scopeKind } from './workspaceScope.js';
+
+/** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was: the open workspace's (1000 R6). */
+const LAST_CLOSED = scopeKind('the pane last closed', () => ({ group: null as L.Group | null }));
 
 /**
  * The window's shared state (0635) gives the rest: the panes, the files and the same by path, and the note (where a split
  * asked for by a key or by name has no room, 0489). Gives it `select`, a file opened.
  */
 export interface PaneCommandsContext {
-  tabOf: (group: string) => L.Tab | null;
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
-  /** What a renamed file's room left for the room at its new name (0136) let go of, but what is carried to `path`. */
-  letGoOfCarried: (path: string) => void;
   /** The core's own menu, open (ContextMenu). */
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
@@ -34,7 +35,8 @@ export interface PaneCommandsContext {
 export function usePaneCommands(ctx: PaneCommandsContext) {
   const state = useShellState();
   const { layout, files } = state;
-  const { tabOf, coreMenu } = ctx;
+  const { tabOf } = state.panes;
+  const { coreMenu } = ctx;
   /** Said where a split asked for by a key or by name has no room (0489). */
   const noRoom = () => state.notify(S.panes.noRoom);
 
@@ -59,7 +61,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function select(next: string | null, o: { in?: OpenIn; group?: string } = {}) {
     if (next === null) return;
     // What a renamed file's room left for the room at its new name (0136) is for that file alone.
-    ctx.letGoOfCarried(next);
+    state.rooms.value?.letGoOfCarried(next);
     openTarget({ kind: 'file', path: next }, o);
   }
   /**
@@ -150,8 +152,8 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     const t = tabOf(group);
     return t ? L.targetOf(t) : null;
   };
-  /** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was, while there is one pane. */
-  let lastClosed: L.Group | null = null;
+  /** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was, while there is one pane: the open workspace's. */
+  const lastClosed = () => state.scope.value.of(LAST_CLOSED);
   /**
    * ⌘' and ⇧⌘' (0489, which makes 0192's ⌘' a split): a pane to the right of a pane (the active one, unless said) or
    * below it, showing what it shows, again; the pane worked in stays the one worked in. While there is one pane, ⌘'
@@ -161,7 +163,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     // Over a peek (0490): the page's pane split, the peek closed.
     const l = L.closePeek(layout.value);
     if (!l.groups[group]) group = l.active;
-    const again = side === 'right' && L.groupOrder(l).length === 1 ? lastClosed?.tabs.filter((t) => stillThere(t)) ?? [] : [];
+    const again = side === 'right' && L.groupOrder(l).length === 1 ? lastClosed().group?.tabs.filter((t) => stillThere(t)) ?? [] : [];
     let next = L.split(l, group, side, again[0] ?? shownIn(group));
     for (const t of again.slice(1)) next = L.open(next, t, { tab: true });
     return fitting(L.activate(next, l.active));
@@ -172,7 +174,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
       if (!ctx.narrow()) noRoom();
       return;
     }
-    if (side === 'right' && L.groupOrder(layout.value).length === 1) lastClosed = null;
+    if (side === 'right' && L.groupOrder(layout.value).length === 1) lastClosed().group = null;
     layout.value = next;
   }
   /** A pane along an edge of the whole area (0489: the window split), showing what the active one shows, again. */
@@ -193,7 +195,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /** A pane closed, with all its tabs (its ×, its menu); its room to the one before it (0178). */
   function closePane(group: string) {
     if (L.groupOrder(layout.value).length < 2) return;
-    lastClosed = layout.value.groups[group] ?? null;
+    lastClosed().group = layout.value.groups[group] ?? null;
     layout.value = L.removeGroup(layout.value, group);
   }
   /** The active pane closed (0489: by name), while there are several. */

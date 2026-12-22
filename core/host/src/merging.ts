@@ -526,10 +526,15 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   }
   const { conflicts, copies } = merged;
 
-  // What is kept: this side's version, or none.
+  // What is kept: this side's version, or none. Its mode the side's that has it (1000 A16), never the caller's own: a
+  // refused change's mode (made executable, a link) is not kept with the other side's text, and every device makes the
+  // same tree. Where both sides have it (a refused change of its mode alone), as the base has it.
+  const modeOf = async (c: string, path: string, oid: string) => (await git.list(c, { paths: [path], mayFail: true })).find((e) => e.path === path && e.oid === oid)?.mode;
   for (const [path, oid] of [...keeps].sort(([a], [b]) => byCodeUnit(a, b))) {
     if (oid) {
-      const mode = (await git.list(x, { paths: [path] }))[0]?.mode ?? '100644';
+      const [m1, m2] = [await modeOf(c1, path, oid), await modeOf(c2, path, oid)];
+      const atBase = m1 && m2 && m1 !== m2 && bases.length === 1 ? await modeOf(bases[0]!, path, oid) : undefined;
+      const mode = atBase ?? m1 ?? m2 ?? (bases.length === 1 ? await modeOf(bases[0]!, path, oid) : undefined) ?? '100644';
       merged.edits.set(path, { mode, oid });
     } else {
       merged.edits.set(path, null);

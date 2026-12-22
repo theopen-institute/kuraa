@@ -44,11 +44,25 @@ export interface SyncGit {
 const ASKS_SIGN_IN = /authentication|credential|401|403|could not read Username|terminal prompts disabled/i;
 
 /**
+ * Where a token for a site is added, as people know it (1000 K9): the label of the git site whose credential is kept by
+ * site, as its row in Settings is named (`'Personal backup'`); null where no git site here takes one.
+ */
+export type TokensAt = () => string | null;
+
+/** What to do about a site that asked for a sign-in: a token added, or a new one, where the git site keeping them is. */
+export function signInHint(shown: string, given: boolean, at: string | null): string {
+  const said = given ? `${shown} refused Kuraa’s token.` : `${shown} needs a token, and this computer has none.`;
+  if (!at) return said;
+  return `${said} ${given ? 'Add a new one' : 'Add one'} in Settings › Components › ${at}.`;
+}
+
+/**
  * The workspace's repository as a backup uses it. `login`: the sign-in the person gave Kuraa for an address's site
  * (0285), given to each fetch and push over https; none where they gave none, or the host keeps no person's.
- * `confined`: a server device's (0382), each fetch and push kept from this computer's own git set-up.
+ * `confined`: a server device's (0382), each fetch and push kept from this computer's own git set-up. `tokensAt`: where
+ * a token is added, said where a site asks for one (the core names no component's page of its own, 1000 K9).
  */
-export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Login | null>, confined = false): SyncGit {
+export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Login | null>, confined = false, tokensAt?: TokensAt): SyncGit {
   /** A fetch or push with the sign-in for the remote's site; where a site asks for one and none is kept, it says how. */
   async function network(remote: string, go: (o: NetworkOptions) => Promise<SyncNetworkResult>, asked: NetworkOptions = {}): Promise<SyncNetworkResult> {
     // A server device's (0382): within its bounds, whatever the sync asked.
@@ -60,9 +74,7 @@ export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Log
     // Bound to where the address leads (0968): given only where git or libgit2 asks that host.
     const r = await go(given && origin ? { ...o, login: { username: given.username, password: given.password, ...origin } } : o);
     if (r.ok || !site || !ASKS_SIGN_IN.test(r.said)) return r;
-    const how = given
-      ? `${shownSite(site)} refused Kuraa’s token. Add a new one in Settings › Components › Personal backup.`
-      : `${shownSite(site)} needs a token, and this computer has none. Add one in Settings › Components › Personal backup.`;
+    const how = signInHint(shownSite(site), !!given, tokensAt?.() ?? null);
     return { ...r, said: `${r.said}\n${how}`, hint: how };
   }
   return {

@@ -8,14 +8,13 @@
 //   GET  /api/tools            every tool, its state, size and progress
 //   POST /api/tools/download   { id }: starts (or joins) a download: 202
 //   POST /api/tools/remove     { id }: removes it once no render uses it: 202
-//   POST /api/tools/parts      { id, names, by }: adds parts (LaTeX packages),
-//                              recorded in the workspace, crediting `by`
+//
+// Parts a render lacked (LaTeX packages) are added as the render asks for them (run-tools.ts), not by a route of their own.
 import type { Context, Route } from './http-core.js';
-import { z } from 'zod';
 import { servedBy, withStatus } from './http-core.js';
 import { TOOLS } from '@kuraa-writer/core-routes';
 import type { HostPorts } from './host-ports.js';
-import { body, opaque, passOver, personOf } from './input.js';
+import { body, opaque } from './input.js';
 import { HttpError } from './base/errors.js';
 
 /** A core route served from its definition (0831 R10e), answering through the host's ports. */
@@ -33,8 +32,8 @@ function allowed(c: Pick<Context, 'host'>, id: string): void {
   if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is off. Turn it on in this host’s Settings.');
 }
 
-/** A tool asked for by id; for parts, their names (each under 100 characters; others passed over) and who asked. */
-const ToolIn = body({ id: opaque, names: passOver(z.string().min(1).max(99)), by: opaque });
+/** A tool asked for by id. */
+const ToolIn = body({ id: opaque });
 
 export const toolRoutes: Route[] = [
   served(TOOLS.list, async (c) => {
@@ -57,13 +56,5 @@ export const toolRoutes: Route[] = [
     const started = c.host.downloads.remove(id) ?? (await c.host.runner.removeTool(id));
     if (!started.ok) throw new HttpError(422, started.message);
     return withStatus(202, { ok: true, message: started.message });
-  }),
-
-  served(TOOLS.parts, async (c) => {
-    const b = await c.body(ToolIn);
-    const id = idOf(c, b.id);
-    allowed(c, id);
-    const result = await c.host.runner.addToolParts(id, b.names, personOf(b.by));
-    return withStatus(result.ok ? 200 : 422, result);
   }),
 ];

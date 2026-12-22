@@ -37,7 +37,7 @@ export class FileEdits {
     try {
       titled.write(await this.host.readPathText(path), title);
     } catch (e) {
-      throw new HttpError(400, (e as Error).message);
+      throw new HttpError(400, (e as Error).message, e);
     }
   }
 
@@ -53,7 +53,7 @@ export class FileEdits {
       try {
         return titled.write(text, title);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
     });
   }
@@ -71,7 +71,7 @@ export class FileEdits {
       try {
         return header.write(text, fields);
       } catch (e) {
-        throw new HttpError(409, (e as Error).message);
+        throw new HttpError(409, (e as Error).message, e);
       }
     });
   }

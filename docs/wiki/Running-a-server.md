@@ -70,9 +70,24 @@ but a copy of the folder elsewhere would not know.
   opened, and *ready*; while it runs, each member's device as it connects and goes, the work it brings in, and once
   an hour a line on how it stands (workspaces held, members' devices online, when work last came in, room left on
   its disk). A start that fails says why, and what to do where that is known (a port taken, one below 1024).
+- **Its components** ([1001](../decisions/1001-a-server-takes-components.md)): what it does beside holding workspaces,
+  each a component of its own, Kuraa's (the reports inbox, `server-reports`; the wake relay, `server-push`) or one
+  given it. `kuraa server components` lists them, whether each is on, and its options, each as set or its default;
+  `kuraa server components <id> on` (`off`, `default`) turns one on or off as the server next starts, and
+  `kuraa server components <id> <option>=<value>` sets an option (`<option>=` unsets it), kept in its
+  `settings.json`. A component reads its options as it works: some are in effect at once, the rest as it next starts.
+  A secret is never an option's value: the option is the path of a file holding it, which the component reads. One
+  whose options it cannot do without are not set does not start, and the log says which to set. Each keeps what it
+  keeps in a folder of its own, `components/<id>/` in the data folder.
+- **The wake relay** ([0400](../decisions/0400-waking-a-phone-to-sync.md)), for whoever holds the app's push key: a
+  phone is woken to sync by the devices it syncs with. Its options are the key (`keyFile`, a `.p8` file from Apple's
+  developer site), its id (`keyId`), the team (`team`) and the app (`topic`, `org.kuraa.ios`); the flags `--push-key`,
+  `--push-key-id`, `--push-team` and `--push-topic` give them too, and win. Its phones' registrations are kept in
+  `components/server-push/`.
 - **Reports** ([0936](../decisions/0936-reports-of-what-went-wrong.md)): `kuraa server reports on` makes it take
   reports of what went wrong from people's devices (a server with a web side only): they send them encrypted to a key
-  kept in its data folder, when they choose *Send a report…* or each day where they turned that on (Settings › You ›
+  kept in its data folder (`components/server-reports/`, with the reports: whether it takes them is the reports
+  inbox's option `takes`), when they choose *Send a report…* or each day where they turned that on (Settings › You ›
   Error logging, *Send to* this server's address). `kuraa server reports` lists those kept (each 30 days), `kuraa server
   reports <id>` writes one out (what its person said, the app's errors, the device's logs; any character that would
   drive the terminal written as its code), `off` takes no more. It keeps at most 2,000 reports and 1 GiB, the oldest let

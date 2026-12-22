@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { DeviceHub, DevicePeople, FIRST, startHub } from './kuraa-host.js';
+import { DeviceHub, DevicePeople, startHub } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds } from '../src/succession.js';
 import { Identity } from '../src/peers/identity.js';
@@ -34,7 +34,7 @@ describe('a new identity in the place of a lost one (0752)', () => {
     mkdirSync(web);
     writeFileSync(join(web, 'index.html'), '<!doctype html><html><head><title>Kuraa</title></head><body></body></html>');
     const people = new DevicePeople(join(root, 'people.json'), [data]);
-    const ada = await createPerson('Ada', people.personFileOf(FIRST));
+    const ada = await createPerson('Ada', people.personFileOf((await people.settle())!));
     const device = new DeviceHub({
       people,
       data,
@@ -47,6 +47,7 @@ describe('a new identity in the place of a lost one (0752)', () => {
       const adaF = people.signedIn();
       // Ada's list of workspaces here, as her hub keeps it.
       const thesis = join(base, 'Thesis');
+      mkdirSync(DevicePeople.dataOf(data, adaF), { recursive: true });
       writeFileSync(join(DevicePeople.dataOf(data, adaF), 'workspaces.json'), JSON.stringify([{ id: 'w1', name: 'Thesis', dir: thesis, added: new Date().toISOString() }]));
       const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', 'content-type': 'application/json' } });
       // Only as one signs out, keeping everything.

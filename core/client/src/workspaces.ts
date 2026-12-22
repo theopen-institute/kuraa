@@ -14,6 +14,7 @@ import { computed, markRaw, ref, shallowRef, watch, type Ref } from 'vue';
 import { HostApi, HubApi, type HubWorkspace } from './api.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { Settings } from './settings.js';
+import { workspaceScopes } from './workspaceScope.js';
 
 /** The id of the one workspace of an address that is a single workspace’s host, not a hub. */
 const DIRECT = '';
@@ -163,8 +164,10 @@ export function useWorkspaces(options: {
 
   const ready = computed(() => known.value && chosen.value !== null);
   const api = computed(() => markRaw(direct.value || chosen.value === null ? new HostApi(hostUrl.value, token.value) : hubApi.value.workspaceApi(chosen.value)));
+  /** The open workspace's scope (1000 R6): made anew as its host's API is, whatever chose another. */
+  const scope = workspaceScopes(api, chosen);
 
-  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, hasTrash, known, chosen, ready, api, load, whileUnderWay };
+  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, hasTrash, known, chosen, ready, api, scope, load, whileUnderWay };
 }
 
 /**

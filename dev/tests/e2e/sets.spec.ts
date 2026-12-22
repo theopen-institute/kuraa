@@ -523,6 +523,33 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
 });
 
+test('New document in the toolbar goes to the field, and Open what you add opens one added by Return at once (1002)', async ({ page }) => {
+  const folder = `open-added-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(rowsIn(page)).toBe('milk.md');
+
+  // The toolbar's New document: the cursor in the field at the top of the list.
+  const field = page.getByTestId('set-new');
+  await page.getByTestId('set-new-button').click();
+  await expect(field).toBeFocused();
+
+  // Open what you add, in Open in's menu: unticked at first, kept in the set's file once ticked.
+  await page.getByTestId('set-open-as').click();
+  await expect(page.getByTestId('set-open-added')).toContainText('Open what you add');
+  await expect(page.getByTestId('set-open-added')).not.toContainText('✓');
+  await page.getByTestId('set-open-added').click();
+  await expect.poll(() => readIn(`${folder}/.kuraa-set.yml`)).toContain('openAdded: true');
+
+  // One Return: made, and opened as a page in place of the set, as a click on it would.
+  await field.fill('Fix the gate');
+  await field.press('Enter');
+  await expect(page.getByTestId('set-view')).toHaveCount(0);
+  await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
+});
+
 test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0786)', async ({ page }) => {
   const folder = `copying-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);

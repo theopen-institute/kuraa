@@ -99,12 +99,14 @@ export class Checkpointing {
   /**
    * The first checkpoint from the base's order (0903, step 3; carries/checkpoint-from-base.ts): what the base had settled,
    * placed in its order, so what was settled stays settled. On the owner's device, where no checkpoint is on record;
-   * of the base's records, those held here, in as many checkpoints as it takes. Whether any was written.
+   * of the base's records, those held here, in as many checkpoints as it takes. `written`; `nothing`, surely, to write
+   * (not the owner's device, a checkpoint on record already, nothing held to place); or `not now`, as it is closed: the
+   * base's order is to be kept for a later try (1000 A2).
    */
-  async fromBase(order: { settled: number; records: readonly MemberRecord[] }): Promise<boolean> {
-    if (this.closed) return false;
+  async fromBase(order: { settled: number; records: readonly MemberRecord[] }): Promise<'written' | 'nothing' | 'not now'> {
+    if (this.closed) return 'not now';
     const read = await this.ctx.identity.settled();
-    if (read.chain.length || !(await this.ownersDevice(read))) return false;
+    if (read.chain.length || !(await this.ownersDevice(read))) return 'nothing';
     const held = new Set((await this.ctx.identity.records()).map(recordKey));
     // At least through the genesis the policy is judged from (0915: a start from before, read as one): the first
     // checkpoint counts only where its own places say who owns the workspace.
@@ -112,7 +114,7 @@ export class Checkpointing {
     const genesis = order.records.findIndex((r) => r.kind === 'policy' && r.subject === pin);
     const settled = Math.max(order.settled, genesis + 1);
     const keys = order.records.slice(0, settled).filter((r) => PLACED_KINDS.has(r.kind)).map(recordKey).filter((k) => held.has(k));
-    if (!keys.length) return false;
+    if (!keys.length) return 'nothing';
     let previous: string | null = null;
     for (let at = 0; at < keys.length; at += MOST_PLACED) {
       const said: CheckpointSaid = { previous, placed: keys.slice(at, at + MOST_PLACED) };
@@ -120,7 +122,7 @@ export class Checkpointing {
       previous = checkpointId(said.previous, said.placed);
     }
     this.ctx.log(`peers: the policy's order carried from the base into its first checkpoint: ${keys.length} placed as the base had them`);
-    return true;
+    return 'written';
   }
 
   /**

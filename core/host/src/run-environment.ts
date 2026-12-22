@@ -17,7 +17,7 @@ import {
   type ComponentContext, type Engine, type Environment, type EnvironmentStatus,
   type DocumentRenderer, type Policy, type RenderContext, type Renderer, type RenderTools,
 } from '@kuraa-writer/run-kit';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
+import { confinedTo, PathRefused } from '@kuraa-writer/kernel/workspace-paths';
 import type { RoomMessage } from '@kuraa-writer/session/server';
 import { runsMessage } from './run-messages.js';
 import { absent } from './base/files.js';
@@ -37,7 +37,10 @@ export interface RunOptions {
   components?: string[];
   /** Use an environment that is not sandboxed: code then runs with whatever rights it has there. */
   allowUnsandboxed?: boolean;
-  /** Options by engine or environment id: { podman: { podman: '/path/to/podman' } }. */
+  /**
+   * Options by engine or environment id: { podman: { podman: '/path/to/podman' } }. The hub fills them from each one's
+   * component's options (1000 M1: its manifest's, as the device's owner set them and as given where it started).
+   */
   options?: Record<string, unknown>;
   /** Let a workspace ask to write to itself (default: read-only). */
   allowWorkspaceWrite?: boolean;
@@ -226,7 +229,7 @@ export class RunEnvironment {
       return this.checkSandbox(env);
     }
     if (!this.on.length) return all.length === 1 ? all[0]! : null;
-    if (all.length === 0) return this.off('engines are on, but no environment to run code in is loaded (Podman, say, switched off)');
+    if (all.length === 0) return this.off('engines are on, but no environment to run code in is loaded (each switched off, or none added)');
     if (all.length > 1) return this.off(`several environments are loaded (${all.map((e) => e.id).join(', ')}); choose one in Settings or with --env`);
     return this.checkSandbox(all[0]!);
   }
@@ -276,12 +279,12 @@ export class RunEnvironment {
   /** What the workspace asks for, in .kuraa/run.json. */
   async config(): Promise<WorkspaceRunConfig> {
     try {
-      // Never through a link (0037).
-      const parsed = JSON.parse((await readWorkspaceFile(this.o.root, '.kuraa/run.json')).toString('utf8')) as unknown;
+      // Never through a link (0037), confined as every workspace path (1000 R3).
+      const parsed = JSON.parse((await confinedTo(this.o.root).readBytes('.kuraa/run.json')).toString('utf8')) as unknown;
       return parsed && typeof parsed === 'object' ? (parsed as WorkspaceRunConfig) : {};
     } catch (e) {
       const code = (e as NodeJS.ErrnoException).code;
-      if (code === 'ELOOP') this.o.log(`ignoring .kuraa/run.json: ${(e as Error).message}`);
+      if (code === 'ELOOP' || e instanceof PathRefused) this.o.log(`ignoring .kuraa/run.json: ${(e as Error).message}`);
       else if (code !== 'ENOENT') this.o.log(`.kuraa/run.json is not valid JSON; ignoring it (${(e as Error).message})`);
       return {};
     }

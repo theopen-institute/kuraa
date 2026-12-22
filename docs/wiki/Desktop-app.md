@@ -127,7 +127,7 @@ installer registers them, so a portable AppImage does not open them.
 | Link | What it does |
 |---|---|
 | `kuraa://open?workspace=…&path=…` | Opens a workspace (by its name, or this device's id for it; none named, the one open), and a document in it by its path |
-| `kuraa://open?workspace=…&doc=…` | Opens a document by its id (where Links gives documents ids), wherever it was moved or renamed; `doc=k7f3q2%23the-harbour` at a heading |
+| `kuraa://open?workspace=…&doc=…` | Opens a document by the id in its header, where it has one, wherever it was moved or renamed; `doc=k7f3q2%23the-harbour` at a heading |
 | `kuraa://new?workspace=…&folder=…&title=…&text=…` | Makes a new document, and opens it: named from its title as **New file** names one, in the folder named (inside the workspace) |
 | `kuraa://add?workspace=…&path=…&text=…` | Adds a paragraph at a document's end |
 | `kuraa://command?workspace=…&path=…&id=…` | Runs a command, by `feature:id`, its id or its label |

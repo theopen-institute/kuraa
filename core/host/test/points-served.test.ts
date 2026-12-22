@@ -89,6 +89,13 @@ describe('components in an older major, on the host (0434 §4)', () => {
     workspace: (ctx) => ((ctxOf.fresh = ctx), {}),
     contributes: [contribute(EXAMPLE_2, { id: 'fresh', say: (o) => (o.loud ? 'FROM 2' : 'from 2'), icon: 'star' })],
   });
+  // Built for a newer test.example than this host has (1000 K6): a newer major, and a newer minor of the major served.
+  const newer = defineHost({ id: 'newer', workspace: (ctx) => ((ctxOf.newer = ctx), {}) });
+  const later = defineHost({
+    id: 'later',
+    workspace: (ctx) => ((ctxOf.later = ctx), {}),
+    contributes: [contribute(EXAMPLE_2, { id: 'later', say: () => 'from 2.5', icon: 'moon' })],
+  });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-points-served-'));
@@ -98,11 +105,14 @@ describe('components in an older major, on the host (0434 §4)', () => {
     git('commit', '-q', '--allow-empty', '-m', 'Initial');
     running = await startHost({
       dir,
-      features: [old, fresh],
+      features: [old, fresh, newer, later],
       manifests: [
         // kuraa.host 5.0, test.example 1.
         manifestOf('oldie', { requires: { 'kuraa.host': '5.0', 'test.example': '1.0' }, onByDefault: true }),
         manifestOf('fresh', { requires: { 'kuraa.host': '6.0', 'test.example': '2.0' }, onByDefault: true }),
+        // Used, not required: loaded on a host that has an older one (a requirement is refused, manifestProblem).
+        manifestOf('newer', { uses: { 'test.example': '3.0' }, onByDefault: true }),
+        manifestOf('later', { uses: { 'test.example': '2.5' }, onByDefault: true }),
       ],
       points: POINTS,
       run: { engines: [], components: [] },
@@ -123,11 +133,23 @@ describe('components in an older major, on the host (0434 §4)', () => {
 
   it('are given the core’s service in the old shape, over the new; the newest asked, the newest itself', () => {
     expect(ctxOf.oldie!.service<Example1>('test.example')!.greet('Ada')).toBe('Hello, Ada');
-    expect(ctxOf.fresh!.service<Example2>('test.example')).toBe(SERVICE);
+    // The newest's, untranslated: as the part is given it, a view of the core's own (1000 K5), answering as it does.
+    const fresh = ctxOf.fresh!.service<Example2>('test.example')!;
+    expect(fresh).not.toBe(SERVICE);
+    expect(Object.keys(fresh)).toEqual(['hello']);
+    expect(fresh.hello({ name: 'Ada' })).toBe('Hello, Ada');
+  });
+
+  it('are given none of the core’s service in a newer major than the host has; in a newer minor, the newest (1000 K6)', () => {
+    // Not the older object typed as the newer: none, as one of a component's point in a major no feature provides.
+    expect(ctxOf.newer!.service<Example2>('test.example')).toBeNull();
+    // A newer minor's members are looked for (`@since`): the major served is given.
+    expect(ctxOf.later!.service<Example2>('test.example')!.hello({ name: 'Ada' })).toBe('Hello, Ada');
   });
 
   it('give the core contributions read in the newest contract, an old one wrapped with its defaults', () => {
     const read = running.host.features.toCore(EXAMPLE_2);
+    // One whose manifest names a version the host does not serve (2.5 where it has 2.0) passed over (1000 K6).
     expect(read.map((c) => [c.from, c.value.id, c.value.icon, c.value.say({ loud: true })])).toEqual([
       ['oldie', 'oldie', 'default', 'from 1'],
       ['fresh', 'fresh', 'star', 'FROM 2'],

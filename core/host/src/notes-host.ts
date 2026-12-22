@@ -25,11 +25,14 @@ import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import { WorkspaceFolder } from './workspace-folder.js';
 import { IncomingDeletions } from './incoming-deletions.js';
 import { putAway, sweepKept } from './putAway.js';
+import type { Carried } from './carries/index.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
 import { repositoryAt } from './repositoryAt.js';
 import { holdFolder } from './processLock.js';
+import { LET_GO_MS } from './base/paces.js';
+import type { DeviceMemory, MemoryLevel } from './memory.js';
 import { serialQueue, type Turn } from './base/serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
@@ -57,6 +60,11 @@ export interface NotesHostOptions {
   changed?: (paths: string[] | null) => void;
   /** Saving paused (why, in words for the app), or going again (null): nothing is committed or synced meanwhile. */
   paused?: (why: string | null) => void;
+  /**
+   * What the device says of its memory (0401: its start's, deviceStart.ts, 1000 S1): short, what can be made again let
+   * go of, as Kuraa's host does (libgit2's cache: it has no rooms or components).
+   */
+  memory?: DeviceMemory;
 }
 
 /** A device spends what it likes: the notes host has no budget of its own (Kuraa's hub keeps one: budget.ts). */
@@ -84,6 +92,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly timings: { readonly outsideCommitMs: number; readonly mergerStallMs?: number };
   gate: MergeGate = null;
   peers: Peers | null = null;
+  /** What the workspace's carries came to as it started (0754): each that was needed, carried or not. */
+  carried: Promise<Carried[]> = Promise.resolve([]);
   private readonly registry = new TypeRegistry();
   private readonly commits: Committer;
   private readonly paths: WorkspacePaths;
@@ -93,6 +103,8 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   private watcher: TreeWatcher | null = null;
   private pausedWhy: string | null = null;
   private closed = false;
+  /** Its device's memory no longer heard (close). */
+  private stopMemory: () => void = () => undefined;
 
   constructor(private readonly o: NotesHostOptions) {
     this.keys = o.keys ?? new PersonKeys(personFile());
@@ -107,6 +119,14 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.commits = new Committer(this);
     // No room holds a file here: the app writes them all.
     this.outside = new OutsideFiles(this, { held: () => false });
+    if (o.memory) this.stopMemory = o.memory.onShort((level) => this.memoryShort(level));
+  }
+
+  /** Memory short on the device (0401): libgit2's cache let go of, as Kuraa's host lets go of it. */
+  private memoryShort(level: MemoryLevel): void {
+    if (this.closed) return;
+    this.log(`memory is ${level === 'critical' ? 'very ' : ''}short on this device: letting go of what can be made again`);
+    void this.git.letGo?.().catch(() => undefined);
   }
 
   log(msg: string): void {
@@ -199,6 +219,12 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
       throw e;
     }
     this.peers = peers;
+    // What carries the workspace to how this version has it (0754), where its peer layer starts, as Kuraa's host does:
+    // the workspace's carries change what the peer layer reads (its pin, the base's order, the checkpoints), here as
+    // there (1000 A2, R8). Not waited for.
+    const { carriedFromSaid, carryWhereSyncing } = await import('./carries/index.js');
+    this.log(carriedFromSaid());
+    this.carried = carryWhereSyncing('workspace', { dir: this.dir, host: this, log: (m) => this.log(m), server: false });
     this.watcher = watchTree(this.dir, (rel) => this.heard(rel), (e) => this.log(`watching the notes failed: ${e.message}`), {
       skip: (rel) => rel === '.git' || rel.startsWith('.git/'),
     });
@@ -210,8 +236,9 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.stopMemory();
     await this.watcher?.close();
-    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    await this.commitChanged();
     this.outside.close();
     await this.peers?.close();
     this.peers = null;
@@ -224,14 +251,30 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
    */
   async suspend(): Promise<void> {
     this.away = true;
+    let saved = 0;
+    let done = false;
     const suspending = (async () => {
-      await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+      await this.commitChanged();
+      saved = Date.now();
       // Back meanwhile: its devices kept.
       if (!this.away || this.closed) return;
       await this.peers?.node.suspend().catch((e: Error) => this.log(`could not let its devices go: ${e.message}`));
+      done = true;
     })();
     this.suspending = suspending;
-    await suspending;
+    // What changed committed is waited for, however long; its devices let go of, only so long, as Kuraa's hub does
+    // (Hub.suspend, 0984): leaving the DHT waits on answers that may not come, and the system stops an app that has not
+    // said it is done (1000 B6). Coming back still waits for all of it.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([suspending, new Promise<void>((r) => { timer = setTimeout(r, LET_GO_MS); })]);
+    clearTimeout(timer);
+    if (!saved) await suspending;
+    else if (!done && this.away && !this.closed) this.log(`going away: its devices not let go of after ${Date.now() - saved} ms: said to be done all the same`);
+  }
+
+  /** What changed in the folder and has settled, committed now (going away, closing, after an error nothing caught). */
+  async commitChanged(): Promise<void> {
+    await this.serial((turn) => this.outside.commit(turn, null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
   }
 
   /** Whether the app is away (suspend, and not since back: resume); the last suspend, which coming back waits for. */
@@ -244,6 +287,15 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     await this.suspending.catch(() => undefined);
     if (this.away || this.closed) return;
     await this.peers?.node.resume().catch((e: Error) => this.log(`could not reach its devices again: ${e.message}`));
+  }
+
+  /**
+   * The network changed under the device, as its app says (0985: its start's, deviceStart.ts, 1000 S1): its devices
+   * looked up in a moment (PeerNode.networkChanged), not at the schedule's first wait, as Kuraa's hub does; not while away.
+   */
+  networkChanged(): void {
+    if (this.away || this.closed) return;
+    this.peers?.node.networkChanged();
   }
 
   /**

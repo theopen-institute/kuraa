@@ -85,8 +85,6 @@ enum PlatformServices {
         if !tag.isEmpty { SystemNotifications.shared.withdraw(tag, person) }
         reply(NSNull(), nil)
       }
-    case ("device", "facts"):
-      DispatchQueue.main.async { reply(DeviceWatch.shared.facts, nil) }
     case ("searchIndex", "put"):
       SystemSearch.put(args.first as? [[String: Any]] ?? []) { onMain(nil, $0) }
     case ("searchIndex", "remove"):

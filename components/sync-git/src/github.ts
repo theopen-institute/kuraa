@@ -6,7 +6,7 @@
 // Deleted again as its backup is removed, where the person ticks it (0544): found by that id (GET /repositories/:id),
 // never by name, and only where GitHub still says it is the token's own, private, and shared with no one (no
 // collaborator or invitation but its owner, no fork); then DELETE /repos/:owner/:name.
-import type { BackupDeleteRequest, BackupMakeContext, BackupMakeRequest, BackupMaker } from '@kuraa-writer/host-kit';
+import type { RepositoryDeleteRequest, RepositoryMakeContext, RepositoryMakeRequest, RepositoryMaker } from '@kuraa-writer/host-kit';
 
 const API = 'https://api.github.com';
 /** How many names are tried (`notes`, `notes-2`, …) before giving up. */
@@ -42,7 +42,7 @@ const MAY_NOT = 'Your GitHub token can’t make repositories. A classic token ne
 const MAY_NOT_DELETE = 'Your GitHub token can’t delete repositories. A classic token needs the “delete_repo” scope. A fine-grained one needs Administration: read and write. Or delete it on GitHub.';
 
 /** Whose the token is, by GitHub's login. */
-async function whose(token: string, fetch: BackupMakeContext['fetch']): Promise<string> {
+async function whose(token: string, fetch: RepositoryMakeContext['fetch']): Promise<string> {
   const who = await fetch(`${API}/user`, { headers: headers(token) });
   if (who.status === 401) throw new Error(NO_TOKEN);
   if (!who.ok) {
@@ -69,7 +69,7 @@ async function othersIn(res: Response, owner: string, of: 'login' | 'invitee'): 
 }
 
 /** Delete a repository made for a backup: by the id GitHub gave it, only where it is the token's own, private, and unshared. */
-async function deleteMadeRepository({ id, token }: BackupDeleteRequest, { fetch, log }: BackupMakeContext): Promise<void> {
+async function deleteMadeRepository({ id, token }: RepositoryDeleteRequest, { fetch, log }: RepositoryMakeContext): Promise<void> {
   if (!/^\d+$/.test(id)) throw new Error('That is not a GitHub repository. Nothing was deleted.');
   const login = await whose(token, fetch);
   const found = await fetch(`${API}/repositories/${id}`, { headers: headers(token) });
@@ -104,11 +104,11 @@ async function deleteMadeRepository({ id, token }: BackupDeleteRequest, { fetch,
   throw new Error(`GitHub did not delete ${fullName} (${res.status}${why.message ? `: ${why.message}` : ''}).`);
 }
 
-export const githubMaker: BackupMaker = {
+export const githubMaker: RepositoryMaker = {
   sites: ['github.com'],
   hosts: ['api.github.com'],
   label: 'Back up to GitHub',
-  async make({ name, token }: BackupMakeRequest, { fetch, log }: BackupMakeContext): Promise<{ url: string; id?: string }> {
+  async make({ name, token }: RepositoryMakeRequest, { fetch, log }: RepositoryMakeContext): Promise<{ url: string; id?: string }> {
     const login = await whose(token, fetch);
     const base = repositoryName(name);
     for (let i = 1; i <= TRIES; i++) {

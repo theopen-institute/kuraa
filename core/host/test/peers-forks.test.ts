@@ -139,6 +139,22 @@ describe('a workspace founded again (0688, 0689)', () => {
     expect(git(b.host.dir, 'config', 'kuraa.genesis')).toBe(git(dirN, 'config', 'kuraa.genesis'));
   }, 120_000);
 
+  // 1000 A7: the owner's claim said its notice and had the node leaving before the policy refused the owner's leaving,
+  // leaving a notice of a workspace never made on every device, and the node leaving until the host stopped.
+  it('the owner’s own claim, in it, is refused before anything is said or done', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    const genesis = git(a.host.dir, 'config', 'kuraa.genesis');
+    await expect(a.host.fork()).rejects.toThrow('The owner must first give the owner’s role to someone else');
+    expect((await node.identity.records()).some((r) => r.kind === 'founded')).toBe(false);
+    expect((node as unknown as { left: boolean }).left).toBe(false);
+    expect(a.host.peers?.node).toBe(node);
+    expect(git(a.host.dir, 'config', 'kuraa.genesis')).toBe(genesis);
+    // Nor leaving by itself, by the same words.
+    await expect(a.host.peers!.leave()).rejects.toThrow('The owner must first give the owner’s role to someone else');
+    expect((node as unknown as { left: boolean }).left).toBe(false);
+  });
+
   it('an admin invites someone who lost their identity back in their place: whoever joins by the link takes it, the old one out (0738)', async () => {
     const { a, b } = await pair();
     const ada = (await a.host.peers!.node.me())!.id;
@@ -391,8 +407,12 @@ describe('equal members, and forks', () => {
     expect((await b.host.peers!.access('notes.md')).canWrite).toBe(true);
     await expect(b.host.peers!.setRule('', [bo.id])).rejects.toThrow('Only an admin');
 
-    // Bo adds a chapter anyway, and a note where anyone may.
-    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/two.md', content: '# Two\n\nBo’s.\n' }) })).status).toBe(201);
+    // Bo adds a chapter: the app refuses it as he asks (1000 R1). His host commits it anyway (as an older one would have),
+    // signed as his; and a note where anyone may.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'chapters/two.md', content: '# Two\n\nBo’s.\n' }) })).status).toBe(403);
+    expect(existsSync(join(dirB, 'chapters', 'two.md'))).toBe(false);
+    writeFileSync(join(dirB, 'chapters', 'two.md'), '# Two\n\nBo’s.\n');
+    await b.host.serial((turn) => b.host.commitPaths(turn, ['chapters/two.md'], 'Create chapters/two.md'));
     expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'bo.md', content: '# Bo’s note\n' }) })).status).toBe(201);
     // His note comes in; his chapter does not: Ada's copy keeps chapters/ as it was, and the merge says why. Each of
     // his commits may come on its own (a sealed workspace's, as every new one is: 0778), each merged: the merge that
@@ -601,6 +621,21 @@ describe('equal members, and forks', () => {
       await until(() => existsSync(join(dirA, 'back.md')), 30_000, 'the phone’s new document on the laptop');
     });
 
+    it('still says what its key is, started again while out: You is told it was removed (the iPhone of 21 December)', async () => {
+      const { ada, b, dirB, old } = await adaTwice({ retired: true });
+      // Started again with the key revoked: it finds itself out as it starts, and syncs with no one.
+      await b.close();
+      hosts.splice(hosts.indexOf(b), 1);
+      const out = await start(dirB, { person: ada });
+      expect(await out.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true });
+      // What Settings › You reads (personInfo): its key cut, and the workspace's word that it may come back.
+      expect((await out.host.peers!.keysOf(ada.id)).cut).toContain(old);
+      expect(await out.host.person.removedHere()).toBe(true);
+      // Signed in again: no longer said to be removed.
+      const again = await signInAgain(out, dirB, ada);
+      expect(await again.host.person.removedHere()).toBe(false);
+    });
+
     it('never takes it back that way once its workspace has a new secret (It may be in someone else’s hands)', async () => {
       const { ada, a, b, dirA, dirB, phone, before } = await adaTwice();
       // Its removal carried the workspace's secret anew (0916), sealed to no key of its.
@@ -612,6 +647,20 @@ describe('equal members, and forks', () => {
       expect((await a.host.peers!.status()).devices.some((d) => d.key === phone && d.online)).toBe(false);
       expect(await a.host.peers!.node.identity.removed()).toContain(phone);
     });
+  });
+
+  it('meets the others though the link it joined by, kept from long ago, is of a form no longer read (0761: the Mac of 21 December)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const bee = b.host.peers!.node.myKey;
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    // As a Kuraa before 0761 wrote it: text, its fields joined by `|`.
+    writeFileSync(join(dirB, '.git', 'kuraa', 'joined-link'), `kuraa-invite:${Buffer.from(Array.from({ length: 12 }, (_, i) => `field${i}`).join('|')).toString('base64url')}\n`);
+    const again = await start(dirB);
+    // Each has the other online: the one with the old link said who it is, not only heard.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bee && d.online) && (await again.host.peers!.status()).devices.some((d) => d.online), 20_000, 'each sees the other online');
+    expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'long-ago.md', content: '# Long ago\n' }) })).status).toBe(201);
+    await until(() => existsSync(join(dirA, 'long-ago.md')), 20_000, 'its new document on the other device');
   });
 
   it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0740)', async () => {

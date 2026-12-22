@@ -1,7 +1,7 @@
 // The host's command line (host-cli.ts: `pnpm host`, and a release's kuraa with no `server`), run as a program.
 import { afterEach, describe, expect, it } from 'vitest';
-import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -101,6 +101,39 @@ describe('pnpm host', () => {
     })();
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('The access code (--token, or KURAA_TOKEN) is empty');
+  });
+
+  it('keeps what it says in its data folder’s log, and refuses a second kuraa on that folder (1000 S1)', async () => {
+    const base = temp('kuraa-cli-held-');
+    const settings = join(base, 'settings.json');
+    writeFileSync(settings, JSON.stringify({ workspaces: join(base, 'workspaces'), runCode: false }));
+    const tsx = join(import.meta.dirname, '../../../node_modules/.bin/tsx');
+    const cwd = join(import.meta.dirname, '../../..');
+    const env = { ...process.env, KURAA_YOU: 'off', KURAA_PERSON: join(base, 'person', 'person.json') };
+    const args = ['apps/kuraa/src/host-cli.ts', '--settings', settings, '--port', '0', '--token', 'cli-token-held'];
+    const child = spawn(tsx, args, { cwd, env });
+    let out = '';
+    child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+    child.stderr.on('data', (d: Buffer) => (out += d.toString()));
+    const log = join(base, 'logs', 'host.log');
+    try {
+      await until(() => /url: +http/.test(out), 30_000, 'the host to start');
+      expect(out).toContain(`log:       ${log}`);
+      await until(() => existsSync(log) && /\[kuraa\] url: +http/.test(readFileSync(log, 'utf8')), 10_000, 'its log written');
+      // A second on the same data folder: refused, saying by which, before it starts anything.
+      const second = await new Promise<{ code: number | null; out: string; err: string }>((done) => {
+        const c = execFile(tsx, args, { cwd, env, timeout: 30_000 }, (_e, o, err) => done({ code: c.exitCode, out: String(o), err: String(err) }));
+      });
+      expect(second.code).toBe(1);
+      expect(second.err).toMatch(/another kuraa \(process \d+\) serves from /);
+      expect(second.err).toContain(`serves from ${base}:`);
+      expect(second.out).not.toContain('starting:');
+    } finally {
+      child.kill('SIGTERM');
+      await new Promise((r) => child.once('exit', r));
+    }
+    // Let go of as it stopped.
+    await until(() => !existsSync(join(base, 'host.lock')), 10_000, 'its data folder let go of');
   });
 
   it('refuses the flags that are gone, saying why', () => {

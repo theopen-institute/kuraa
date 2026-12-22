@@ -6,7 +6,7 @@
 // (@kuraa-writer/feature-kit and its /storage, re-exported). Its own kit since 0434.
 //
 // A file for each point (0792 R7): the core's services to pages each in its own (documents.ts, renders.ts, tools.ts,
-// code.ts, publications.ts, backups.ts, rooms.ts, formats.ts, sync.ts), the shell's (shell.ts, surfaces.ts,
+// code.ts, running.ts, publications.ts, backups.ts, rooms.ts, formats.ts, sync.ts), the shell's (shell.ts, surfaces.ts,
 // theme-editor.ts), the files' (files.ts), what several share (shared.ts); this entry gives them all.
 import type { SentComment } from '@kuraa-writer/kernel';
 export * from '@kuraa-writer/feature-kit';
@@ -21,6 +21,7 @@ export * from './documents.js';
 export * from './renders.js';
 export * from './tools.js';
 export * from './code.js';
+export * from './running.js';
 export * from './publications.js';
 export * from './backups.js';
 export * from './theme-editor.js';
@@ -29,7 +30,7 @@ export type { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice
 /** What a file shown as it is names places in it by (0202), for a `shown.places` contribution. */
 export type { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '@kuraa-writer/format-kit';
 export type { DialogOptions, FeatureWindow, PopoverOptions, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient } from './window.js';
-export { definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageContext5, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
+export { checkedPagePart, definePage, isPage, type DocumentFiles, type DragEdge, type DragHitbox, type DragItem, type DragProgress, type DragTarget, type Dragged, type DropPlace, type EditorCommand, type FileDrag, type FileDropTarget, type PageDrag, type TreeInstruction, type TreeItemMode, type Page, type PageContext, type PageContext5, type PageFiles, type PageFunction, type PageOptions, type PagePart, type PageSettings, type PageWindow, type PageYou } from './page.js';
 export { SHELL_SURFACES, SHELL_SURFACES_2, surfaceIdOf, type NavigationRegion, type Surface, type Surface1, type SurfaceFrame, type SurfaceLayer, type SurfaceMount, type SurfaceNarrow, type SurfaceOpens, type SurfacePlace, type SurfaceRegion, type SurfaceDocument } from './surfaces.js';
 export { KURAA_FILE_MARKS, type FileMark, type FileMarks, type FileState } from './marks.js';
 export { KURAA_BLOCKS, KURAA_FORMATS, type BlockClaim, type BlockDrawn, type BlockEditor, type BlockNeed, type BlocksService, type FormatsService, type FormatsService1 } from './formats.js';

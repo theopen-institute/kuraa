@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
+import { copyPlaceOf, PART_MOST, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
 import { splitSignature, sshSigner } from '../src/signing.js';
@@ -40,7 +40,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null } } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][] } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -50,8 +50,13 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     return git(dir, 'rev-parse', 'HEAD');
   };
   const state = join(dir, '.git', 'kuraa');
-  const signing = crypto.keyPair();
+  let signing = crypto.keyPair();
   keysOf.set(device, signing.publicKey.toString('hex'));
+  // The device signed in again: a new signing key, the one before revoked (0433).
+  const signInAgain = () => {
+    signing = crypto.keyPair();
+    keysOf.set(device, signing.publicKey.toString('hex'));
+  };
   const epoch = makeEpochKey(WS, SPACE);
   epochs.add(epoch);
   const said: string[] = [];
@@ -67,20 +72,55 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     log: (m) => void said.push(m),
     signingKeyOf: async (d) => keysOf.get(d) ?? null,
     reads: (d) => !notReading.has(d),
-    roomBytes: async () => o.room?.value ?? 1e9,
+    inRoomTurn: (fetch) => fetch(o.room?.value ?? 1e9),
     moved: () => undefined,
     ...(o.carryMost !== undefined ? { carryMost: () => o.carryMost! } : {}),
     ...(o.wholeLeast !== undefined ? { wholeLeast: () => o.wholeLeast!.value } : {}),
     readsHere: () => !o.readsNothing,
     ...(o.progress ? { progress: () => o.progress!.value } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
-    takeIn: async (by, space, envelope, data) => {
-      execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: data });
+    takeIn: async (by, space, envelope, pack) => {
+      // The pieces it came in, each as it came (1000 S3).
+      const pieces: Buffer[] = [];
+      for await (const c of pack.chunks()) pieces.push(Buffer.from(c));
+      o.pieces?.push(pieces.map((p) => p.length));
+      execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: Buffer.concat(pieces) });
       taken.push({ by, space, refs: envelope.refs });
     },
   });
-  return { dir, commit, refs, signing, epoch, said, device, taken };
+  return { dir, commit, refs, signing, signInAgain, epoch, said, device, taken };
 }
+
+/**
+ * A repository whose quarantines say what was taken into them (1000 S3): for each pack, the size of each piece it came
+ * in, so that a pack held whole in memory shows as one piece of its whole size.
+ */
+const piecesTaken = (takes: number[][]) => (r: Repository): Repository => {
+  const bound = (t: object, k: string | symbol, rec: unknown) => {
+    const v = Reflect.get(t, k, rec) as unknown;
+    return typeof v === 'function' ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+  };
+  const counted = (repo: Repository, sizes: number[]): Repository => new Proxy(repo, {
+    get: (t, k, rec) => k === 'takePack'
+      ? (chunks: AsyncIterable<Uint8Array>, bounds?: unknown) => t.takePack((async function* () {
+        for await (const c of chunks) {
+          sizes.push(c.length);
+          yield c;
+        }
+      })(), bounds as Parameters<Repository['takePack']>[1])
+      : bound(t, k, rec),
+  });
+  return new Proxy(r, {
+    get: (t, k, rec) => k === 'quarantine'
+      ? async (o?: { alone?: boolean }) => {
+        const held = await t.quarantine(o);
+        const sizes: number[] = [];
+        takes.push(sizes);
+        return new Proxy(held, { get: (h, hk, hrec) => (hk === 'repo' ? counted(h.repo, sizes) : bound(h, hk, hrec)) });
+      }
+      : bound(t, k, rec),
+  });
+};
 
 /** A link to `from`, as the taking device sees it: its sealed refs as said, and its sealed repository served on a stream. */
 async function linkTo(from: ReturnType<typeof workspace>, o: { cutAt?: number; got?: { bytes: number } } = {}): Promise<PeerLink> {
@@ -371,6 +411,32 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     b.refs.close();
   });
 
+  // 1000 A16: the fetch went on with the link it began with, and ended with it: what the device said on the link that
+  // replaced it meanwhile was not fetched until it said it again.
+  it('fetch what a device says on a link that replaced the one a fetch from it began with, once that one ends', async () => {
+    const a = workspace();
+    const b = workspace(OTHER);
+    await a.refs.append(SPACE, { main: a.commit('plan.md', 'p\n') });
+    const first = await linkTo(a);
+    const fetchFrom = b.refs.fetchFrom.bind(b.refs);
+    let once = false;
+    b.refs.fetchFrom = async (l: PeerLink) => {
+      const n = await fetchFrom(l);
+      if (!once) {
+        once = true;
+        // The device moves on, and reconnects as the first fetch from it ends: its old link closed, a new one says so.
+        await a.refs.append(SPACE, { main: a.commit('notes.md', 'n\n') });
+        (first as { closed: boolean }).closed = true;
+        await b.refs.heard(await linkTo(a));
+      }
+      return n;
+    };
+    await b.refs.heard(first);
+    expect(await b.refs.said()).toEqual(await a.refs.said());
+    a.refs.close();
+    b.refs.close();
+  });
+
   it('take nothing of a device whose person does not read the space, nor commits not signed by its key now', async () => {
     const a = workspace();
     const b = workspace(OTHER);
@@ -386,6 +452,29 @@ describe('sealed refs, offered and taken (0868, step 3)', () => {
     expect(await b.refs.said()).toEqual({});
     a.refs.close();
     b.refs.close();
+  });
+
+  it('take the chain of a device that signed in again with a new key: made whole at once, all of it signed by that key (0433, 1004)', async () => {
+    const w = workspace();
+    const other = workspace('12'.repeat(32));
+    await w.refs.append(SPACE, { main: w.commit('plan.md', 'the plan\n') });
+    const before = await w.refs.append(SPACE, { main: w.commit('two.md', 'more\n') });
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    w.signInAgain();
+    // Nothing of the space moved since: its chain is made again all the same, as nobody takes the one before now.
+    const refs = { main: git(w.dir, 'rev-parse', 'HEAD') };
+    const again = await w.refs.append(SPACE, refs);
+    expect(again).not.toBe(before);
+    expect((await (await w.refs.sealed()).commit(again!))!.parents).toEqual([]);
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    // Then as ever: nothing where nothing moved, and a thin pack on it where it did.
+    expect(await w.refs.append(SPACE, refs)).toBeNull();
+    const next = await w.refs.append(SPACE, { main: w.commit('three.md', 'and more\n') });
+    expect((await (await w.refs.sealed()).commit(next!))!.parents).toEqual([again]);
+    expect(await other.refs.fetchFrom(await linkTo(w))).toBe(1);
+    expect(other.said.filter((m) => m.includes('not taken'))).toEqual([]);
+    w.refs.close();
+    other.refs.close();
   });
 
   it('take up a fetch broken off at the blob it broke at, the chain taken only once all of it is here', async () => {
@@ -704,11 +793,11 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     b.refs.close();
   }, 60_000);
 
-  it('write a whole pack whose kept entry is a change of a binary file left out, and read it by itself with that file beside it (2026-12-18)', async () => {
+  it('write a whole pack holding a version under the size of a binary file left out by itself, and read it (2026-12-18; 1000 S3)', async () => {
     const a = workspace();
     const b = workspace(OTHER);
-    // A picture over the size, then a version of it under: git stores the small one as a change of the large one,
-    // which is left out of the pack; the pack by itself then has a hole, which the whole pack's check must not see.
+    // A picture over the size, then a version of it under: git would store the small one as a change of the large one,
+    // which the pack leaves out; built without it (1000 S3), the pack holds the small one by itself.
     const picture = randomBytes(100 * 1024);
     const first = a.commit('picture.png', picture);
     const second = a.commit('picture.png', picture.subarray(0, 40 * 1024));
@@ -717,15 +806,10 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     const envelope = await envelopeOf(a, c1!);
     expect(envelope.kind).toBe('whole');
     expect(Object.keys(envelope.large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
-    // The case is real: the pack cannot be indexed alone, and can with the large version beside it.
-    const pack = await packOf(a, c1!);
+    // The pack is indexed alone.
     const alone = temp();
     git(alone, 'init', '-q', '--bare');
-    expect(() => execFileSync('git', ['index-pack', '--stdin'], { cwd: alone, input: pack, stdio: 'pipe' })).toThrow();
-    const beside = temp();
-    git(beside, 'init', '-q', '--bare');
-    execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: beside, input: picture });
-    execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: beside, input: pack, stdio: 'pipe' });
+    execFileSync('git', ['index-pack', '--stdin'], { cwd: alone, input: await packOf(a, c1!), stdio: 'pipe' });
     expect(await a.refs.refused()).toEqual([]);
     // Another device reads it: the large version from its copy, the small one from the pack, as a change of it.
     expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
@@ -734,6 +818,57 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     expect(await b.refs.refused()).toEqual([]);
     expect(git(b.dir, 'cat-file', '-s', `${second}:picture.png`)).toBe(String(40 * 1024));
     expect(git(b.dir, 'cat-file', '-s', `${first}:picture.png`)).toBe(String(picture.length));
+    a.refs.close();
+    b.refs.close();
+  }, 60_000);
+
+  it('build the pack without its binary files, taken in apart once only, to check that it stands alone (1000 S3)', async () => {
+    const takes: number[][] = [];
+    const a = workspace(DEVICE, { git: piecesTaken(takes) });
+    a.commit('notes.md', 'n\n');
+    const picture = randomBytes(9 * 1024 * 1024);
+    const first = a.commit('picture.png', picture);
+    const c1 = (await a.refs.append(SPACE, { main: first }))!;
+    const envelope = await envelopeOf(a, c1);
+    expect(envelope.kind).toBe('whole');
+    expect(Object.keys(envelope.large ?? {})).toEqual([git(a.dir, 'rev-parse', `${first}:picture.png`)]);
+    // Its whole pack checked once by itself, and the picture never in what was taken in: not built into the pack to be
+    // taken out again.
+    expect(takes).toHaveLength(1);
+    expect(takes[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
+    expect(envelope.bytes).toBeLessThan(64 * 1024);
+    a.refs.close();
+  }, 60_000);
+
+  it('take a pack of parts into a quarantine from its file, and another device takes it in a part at a time, neither holding it whole (1000 S3)', async () => {
+    const takesA: number[][] = [];
+    const takesB: number[][] = [];
+    const taken: number[][] = [];
+    const a = workspace(DEVICE, { git: piecesTaken(takesA) });
+    const b = workspace(OTHER, { git: piecesTaken(takesB), pieces: taken });
+    // A file git takes for text (no zero byte, nor a carriage return to change), of 9 MiB that do not shrink: in the
+    // pack, which is then two parts.
+    const first = a.commit('data.dat', Buffer.from(randomBytes(9 * 1024 * 1024).map((x) => (x === 0 || x === 13 ? 1 : x))));
+    const c1 = (await a.refs.append(SPACE, { main: first }))!;
+    const envelope = await envelopeOf(a, c1);
+    expect(envelope).toMatchObject({ kind: 'whole', parts: 2 });
+    expect(envelope.bytes).toBeGreaterThan(PART_MOST);
+    // Checked that it stands alone from the file, in pieces.
+    expect(takesA).toHaveLength(1);
+    expect(Math.max(...takesA[0]!)).toBeLessThanOrEqual(PART_MOST);
+    expect(takesA[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
+    // Read by another device: checked and taken in a part at a time.
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([first]);
+    expect(taken).toHaveLength(1);
+    expect(taken[0]!.length).toBe(2);
+    expect(Math.max(...taken[0]!)).toBeLessThanOrEqual(PART_MOST);
+    expect(taken[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
+    expect(takesB.flat().length).toBeGreaterThan(1);
+    expect(Math.max(...takesB.flat())).toBeLessThanOrEqual(PART_MOST);
+    expect(git(b.dir, 'cat-file', '-s', `${first}:data.dat`)).toBe(String(9 * 1024 * 1024));
+    expect(git(b.dir, 'rev-parse', `${first}:data.dat`)).toBe(git(a.dir, 'rev-parse', `${first}:data.dat`));
     a.refs.close();
     b.refs.close();
   }, 60_000);

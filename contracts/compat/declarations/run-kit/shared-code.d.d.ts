@@ -72,17 +72,6 @@ type ResolvedLinks = {
         text: string | null;
     };
 };
-
-/**
- * A shell command updating apt's package lists, trying up to three times while
- * any could not be fetched (a mirror not reached, a mirror in the middle of a
- * sync), with a pause between that grows. After the third it goes on with what
- * it has, as a single `apt-get update` would: what fails then says why.
- * POSIX sh, for a Containerfile's RUN (`&&` after it) and for scripts run with
- * `set -eu`. apt before 2.1.16 does not know the option and ignores it.
- */
-declare const APT_UPDATE: string;
-
 /** One piece of a chunk's output, in the order it was produced (the session keeps them, its model says so). */
 type ChunkOutput = {
     type: 'text';
@@ -136,10 +125,6 @@ interface ChunkRef {
     /** The key of the chunk above it that the same engine runs; FRESH_STATE for the first (0842). @since kuraa.run.engines 1.1 */
     from?: string;
 }
-/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
-declare const FRESH_STATE = "fresh";
-/** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
-declare const STATE_KEY: RegExp;
 type RunState = 'queued' | 'running' | 'done' | 'failed' | 'interrupted' | 'cancelled';
 /**
  * A chunk's run as a session remembers it. A session's steps, in the order they
@@ -204,6 +189,21 @@ interface RunRecord {
     finishedAt: string | null;
     ms: number | null;
 }
+
+/**
+ * A shell command updating apt's package lists, trying up to three times while
+ * any could not be fetched (a mirror not reached, a mirror in the middle of a
+ * sync), with a pause between that grows. After the third it goes on with what
+ * it has, as a single `apt-get update` would: what fails then says why.
+ * POSIX sh, for a Containerfile's RUN (`&&` after it) and for scripts run with
+ * `set -eu`. apt before 2.1.16 does not know the option and ignores it.
+ */
+declare const APT_UPDATE: string;
+
+/** The state of a session where nothing has run (0842): the key above a document's first chunk. @since kuraa.run.engines 1.1 */
+declare const FRESH_STATE = "fresh";
+/** A state's key as pages make them (0842), or FRESH_STATE: anything else is no key. @since kuraa.run.engines 1.1 */
+declare const STATE_KEY: RegExp;
 /** The most files with changes not yet committed that a record names (MadeFrom.uncommitted). */
 declare const MADE_FROM_NAMED = 50;
 /** What an output was made from (0081), read back from a file or another device: its shape checked, or null. */
@@ -366,14 +366,14 @@ interface Environment {
     namesKeptMs?: number;
     /** Whether it can run processes now, and what to tell people (why not, or what it is). */
     check(options: unknown): Promise<EnvironmentStatus>;
-    /** Start a process. `options` are the operator's, for this environment. */
+    /** Start a process. `options` are its component's (1000 M1), as the device's owner set them. */
     start(req: StartRequest, options: unknown): Promise<SandboxProcess>;
 }
 /** What the host gives an engine for one workspace: its sessions and its package manager both get this. */
 interface ComponentContext {
     /** Where its processes run: start every one through this. */
     environment: Environment;
-    /** The operator's options for the environment, to pass to its start(). */
+    /** The environment's options (its component's, 1000 M1: as its manifest declares them and the device's owner set them), to pass to its start(). */
     environmentOptions: unknown;
     /** The workspace, on the host. */
     workspace: string;
@@ -391,7 +391,7 @@ interface ComponentContext {
      * it reaches a command, a Containerfile or a path.
      */
     requirements: unknown;
-    /** The operator's options for this engine. */
+    /** This engine's options: its component's (1000 M1), as its manifest declares them and the device's owner set them, its defaults filled in. */
     options: unknown;
     /**
      * Whether people here may install packages (the host's --allow-installs).
@@ -843,8 +843,18 @@ interface DocumentRenderer {
 }
 
 interface PackageContext extends ComponentContext {
-    /** Commit files the manager changed in the workspace (its manifest), crediting whoever asked. */
+    /**
+     * Commit files the manager changed in the workspace (its manifest), crediting whoever asked. Written beside the
+     * host's queue (writeWorkspaceFile), then committed: where the host gives `write`, write with it instead.
+     */
     commit(paths: string[], message: string): Promise<void>;
+    /**
+     * Write a workspace file (its manifest) whole and commit it, crediting whoever asked: in the host's turn, as every
+     * other write of the workspace is (1000 R3), confined as the host confines a path (never in .git, never through a
+     * link), and nothing where the file holds `text` already. Refused while no branch is checked out (an earlier version,
+     * a rebase). Absent from older hosts: there, writeWorkspaceFile and `commit`. @since kuraa.run.engines 1.2
+     */
+    write?(path: string, text: string, message: string): Promise<void>;
 }
 /**
  * Packages for a workspace. Refs and names come from people the host does not

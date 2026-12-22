@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base64, unbase64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SearchItem, type SpeechService } from '../src/index.js';
+import { base64, forPage, unbase64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SearchItem, type SpeechService } from '../src/index.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -194,13 +194,13 @@ describe('choosing (0369, step 4)', () => {
 });
 
 describe("the system's menus (0369, step 4)", () => {
-  it('hands the app the menu as words, keys and its point, and takes only an id as the item chosen', async () => {
+  it('hands the app the menu as words, keys, muted (1.2, 1000 C3) and its point, and takes only an id as the item chosen', async () => {
     const said: unknown[] = [];
     const answers: unknown[] = ['2', null, 3];
     const menus = makePlatform({ popupMenus: 1 }, async (service, method, args) => (said.push([service, method, ...args]), answers.shift())).get('popupMenus')!;
-    const menu = { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', disabled: false, keys: 'Mod-v' }] };
+    const menu = { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', disabled: false, keys: 'Mod-v' }, { id: '4', label: 'Elsewhere', muted: true }, { id: '5', label: 'Here', muted: false }] };
     expect(await menus.show(menu)).toBe('2');
-    expect(said).toEqual([['popupMenus', 'show', { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', keys: 'Mod-v' }] }]]);
+    expect(said).toEqual([['popupMenus', 'show', { at: { x: 10, y: 20 }, items: [{ id: '0', label: 'Cut', disabled: true }, null, { id: '2', label: 'Wrap', checked: false }, { id: '3', label: 'Paste', keys: 'Mod-v' }, { id: '4', label: 'Elsewhere', muted: true }, { id: '5', label: 'Here' }] }]]);
     expect(await menus.show(menu)).toBeNull();
     expect(await menus.show(menu)).toBeNull();
     // None where the app does not report it: the page draws its own.
@@ -227,6 +227,11 @@ describe("the device's power and network (0389)", () => {
     listeners.get('device:change')!({});
     expect(told).toHaveLength(1);
     expect(asked).toBe(1);
+  });
+
+  it('is the page’s alone: the host hears the device’s facts by the app’s own line, never its platform (1000 K10)', () => {
+    expect(reportFor('page', { device: '1.0' })).toEqual({ device: '1.0' });
+    expect(reportFor('host', { device: '1.0' })).toEqual({});
   });
 });
 
@@ -344,5 +349,14 @@ describe('models run by the app (0812)', () => {
   it('is the host’s side alone', () => {
     expect(reportFor('page', { onnx: '1.0' })).toEqual({});
     expect(reportFor('host', { onnx: '1.0' })).toEqual({ onnx: '1.0' });
+  });
+});
+
+describe('what a page is told of the app’s report, by the catalog alone (1000 K10)', () => {
+  it('tells the app’s own pages all of it, and another’s (a joined host’s) only what any page may ask', () => {
+    const report = { spelling: '1.0', speech: '1.2', device: '1.0', pick: '1.0', notify: '1.3', links: '1.0', dragOut: '1.0', searchIndex: '1.1', unknown: '1.0' };
+    expect(forPage(report, true)).toEqual(report);
+    expect(forPage(report, false)).toEqual({ spelling: '1.0', speech: '1.2', device: '1.0' });
+    expect(forPage(undefined, false)).toEqual({});
   });
 });

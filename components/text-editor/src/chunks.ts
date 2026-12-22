@@ -1,5 +1,5 @@
-// The runnable chunks an editor finds in its document (0423 §4, the editor's half of runs: its runner is the core's,
-// `kuraa.code` 1.1): each as its type reads it (0428 §3: `semantics.code`, a block that runs, its engine, label and
+// The runnable chunks an editor finds in its document (0423 §4, the editor's half of runs: its runner is Running code's,
+// `code.runner`, 1000 M2): each as its type reads it (0428 §3: `semantics.code`, a block that runs, its engine, label and
 // header as its format reads them), its code as it reads now. Their hashes, which runs name them by, are the runner's
 // to make.
 import type { DocumentSemantics } from '@kuraa-writer/format-kit';

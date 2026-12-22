@@ -26,8 +26,8 @@ import type { PastVersionsSetting } from './letGo.js';
 import { createOnly, keyJson, type SecretPair } from '../base/keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
-import { NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
-import { syncGitOf } from '../syncGit.js';
+import { LET_IN_AGAIN, NOT_MINE_TO_LET_IN, SERVER_ONE_PERSON } from './inviting.js';
+import { syncGitOf, type TokensAt } from '../syncGit.js';
 import { LinkRefused } from '../base/errors.js';
 import type { Login } from '../repository.js';
 import { parseAddress } from './tcp.js';
@@ -208,13 +208,17 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     let onlyOthers = false;
     // Reached only the workspace's servers, which let no one in by a link for anyone (0112): said so at the end.
     let onlyServers = false;
+    // Told by a device letting it in that it could not just now (1000 A7): said at the end, if no device let it in since.
+    let askAgain = false;
     // No device reached: why, as far as this computer can tell (0921), not a guess that the link was used; under it, for
     // Details, each try and why it failed, and how this computer stands on the network.
     const unreachedError = () => {
       const seen = node.joinSeen();
       return new Error([unreached(seen.tries, node.network().kind, !!(l.hints?.tcp?.length || relays.length)), ...(seen.lines.length ? ['', ...seen.lines] : [])].join('\n'));
     };
-    const timer = setTimeout(() => reject(onlyOthers
+    const timer = setTimeout(() => reject(askAgain
+      ? new LinkRefused('Could not join. The device letting you in could not finish just now. Try again in a moment.')
+      : onlyOthers
       ? new LinkRefused('Could not join. No device that can let you in was online. Try again when the person who sent the link has Kuraa open.')
       : onlyServers
       ? new LinkRefused('Could not join. This workspace’s server needs a link made for you alone, and no one’s device was online. Ask for one, or try again when the sender has Kuraa open.')
@@ -240,6 +244,12 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       // Nor a server's, turning away a link for anyone (0112): a device of a person in it may let this one in by it.
       if (reason.includes(SERVER_ONE_PERSON)) {
         onlyServers = true;
+        return;
+      }
+      // Nor one that could not let it in just now (1000 A7): nothing was used up, and it lets this one in as it connects
+      // again (Hyperswarm connects again by itself), so wait on.
+      if (reason.includes(LET_IN_AGAIN)) {
+        askAgain = true;
         return;
       }
       const why = reason.replace(/^not paired with this device, and /, '').replace(/^not paired with this device$/, 'the link was not accepted');
@@ -764,6 +774,8 @@ export interface BackupCopyOptions {
   backups: { name: string; url: string }[];
   /** The sign-in for an address's site (0285, 0440): the token you gave Kuraa for it, here or on another computer of yours. */
   login?: (url: string) => Promise<Login | null>;
+  /** Where a token for a site is added, said where the site asks for one (syncGit.ts). */
+  tokensAt?: TokensAt;
   /** Environment for git talking to the site: never a prompt (git.ts, NON_INTERACTIVE). */
   env?: Record<string, string>;
   /** What this device is called. */
@@ -810,7 +822,7 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   if (genesis) await identity.setPin(genesis);
   if (o.name) await identity.setDeviceName(o.name);
   await identity.takeRecords(records);
-  const sync = syncGitOf(git, o.login);
+  const sync = syncGitOf(git, o.login, false, o.tokensAt);
   const why: string[] = [];
   for (const b of o.backups) {
     stopIf(o.signal);

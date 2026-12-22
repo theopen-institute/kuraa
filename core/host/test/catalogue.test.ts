@@ -2,7 +2,7 @@
 // last read; and the version a host runs chosen from it, the carried copy its floor.
 import { describe, expect, it } from 'vitest';
 import { ed25519 } from '@noble/curves/ed25519.js';
-import { CATALOGUE_KEYS, chooseVersion, offeredFor, readCatalogue, versionProblem, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../src/catalogue.js';
+import { CATALOGUE_KEYS, chooseVersion, chooseVersions, offeredFor, providedOf, readCatalogue, versionProblem, type Catalogue, type CatalogueComponent, type CatalogueVersion } from '../src/catalogue.js';
 import { OFFERED } from '../src/manifest-schema.js';
 
 const secret = ed25519.utils.randomSecretKey();
@@ -129,5 +129,34 @@ describe('the version a host runs (0944 §4)', () => {
     expect(chooseVersion(c, 'node', { carried: '1.3.0' })).toBeNull();
     expect(chooseVersion(c, 'node', { carried: '1.1.0' })?.version).toBe('1.2.0');
     expect(chooseVersion(component([]), 'node')).toBeNull();
+  });
+});
+
+describe('versions chosen over the set (1000 K10)', () => {
+  /** Kuraa's own read aloud, providing its voices' point, and a voice requiring it. */
+  const reader = (v: string, provides: string) => ({ ...version(v), package: '@kuraa-writer/read-aloud', manifest: { ...manifest(), id: 'read-aloud', brings: { features: ['read-aloud'] }, provides: { 'read-aloud.voices': provides } } });
+  const voice = (v: string, needs: string) => ({ ...version(v), package: '@kuraa-writer/voice', manifest: { ...manifest(), id: 'voice', brings: { features: ['voice'] }, requires: { ...manifest().requires, 'read-aloud.voices': needs } } });
+  const listed = (id: string, versions: CatalogueVersion[]): CatalogueComponent => ({ id, label: id, description: '', author: { name: 'Kuraa' }, versions });
+  const carried = new Map([['read-aloud', '1.0.0'], ['voice', '1.0.0']]);
+  const set = providedOf([{ id: 'read-aloud', provides: { 'read-aloud.voices': '1.1' } }, { id: 'voice' }]);
+  const have = (id: string) => (carried.has(id) ? { carried: carried.get(id)! } : null);
+
+  it('passes over a version needing a point no component here provides at its minor, saying which', () => {
+    const c = listed('voice', [voice('1.1.0', '1.1'), voice('1.2.0', '1.2')]);
+    expect(chooseVersion(c, 'node', { carried: '1.0.0', set })?.version).toBe('1.1.0');
+    expect([...chooseVersions([c], 'node', have, set)].map(([id, v]) => [id, v.version])).toEqual([['voice', '1.1.0']]);
+    expect(offeredFor({ ...catalogue(), components: [listed('voice', [voice('1.2.0', '1.2')])] }, carried, 'node', undefined, set))
+      .toEqual({ voice: { version: '1.2.0', problem: 'it needs read-aloud.voices 1.2, which nothing here provides (here: 1.1)' } });
+  });
+
+  it('chooses it with the newer version of the one that brings the point', () => {
+    const chosen = chooseVersions([listed('voice', [voice('1.2.0', '1.2')]), listed('read-aloud', [reader('1.1.0', '1.2')])], 'node', have, set);
+    expect(Object.fromEntries([...chosen].map(([id, v]) => [id, v.version]))).toEqual({ voice: '1.2.0', 'read-aloud': '1.1.0' });
+  });
+
+  it('passes over a version of a provider that gives its point at another major, or no longer gives it', () => {
+    expect(chooseVersion(listed('read-aloud', [reader('1.1.0', '2.0')]), 'node', { carried: '1.0.0', set })).toBeNull();
+    expect(chooseVersion(listed('read-aloud', [reader('1.1.0', '1.0')]), 'node', { carried: '1.0.0', set })).toBeNull();
+    expect(chooseVersion(listed('read-aloud', [reader('1.1.0', '1.3')]), 'node', { carried: '1.0.0', set })?.version).toBe('1.1.0');
   });
 });

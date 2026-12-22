@@ -94,7 +94,9 @@ person used, the operations allowed (`judged`), that counted (`counted`) and tha
 passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits,
-[0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)).
+[0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
+commits held on a device has in its past waits there, up to an hour, while some of them have not come,
+[1000](../decisions/1000-what-the-review-of-21-december-found.md), A1).
 
 There is no step for keeping an admin: the owner cannot be made a member, taken out or leave, so the
 workspace always has one ([0070](../decisions/0070-an-owner.md)).
@@ -113,7 +115,7 @@ A workspace from before 0.34 began with a genesis of an older form, naming its o
 (0712: `start`, saying the policy as it stood), which every device followed by a rule of its own copy. Both are still
 read (`policyOps.ts`, `readEntry`, until 0.36): the start as the genesis it is, with its state and no parents, under
 its own ID; the old genesis as one whose state is its owner alone. A device still pinned to the old genesis moves its
-pin to the start it followed once, as the workspace opens, and your settings' store as it opens (`carries/genesis-from-start.ts`, `settings-genesis-from-start.ts`, by 0712's rule: the owner's,
+pin to the start it followed once, as the workspace starts syncing, and your settings' store as theirs does (`carries/genesis-from-start.ts`, `settings-genesis-from-start.ts`, by 0712's rule: the owner's,
 going on from that genesis, lifting no drop; of two, the lower ID); where no start is one to follow, the pin stays, and
 the old genesis is read as its owner alone.
 

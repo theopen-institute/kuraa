@@ -10,7 +10,7 @@ import { isMap, parseDocument, stringify } from 'yaml';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './base/errors.js';
 import { deleteFile, type MovesHost } from './file-moves.js';
-import { exists, writeAtomic } from './base/files.js';
+import { isThereAsync, writeAtomic } from './base/files.js';
 import type { HostPorts } from './host-ports.js';
 
 /** What a file's fields need of the host (0792 R1: its port): a file of them taken away as deleteFile takes it. */
@@ -86,7 +86,7 @@ export async function readFileFields(host: FieldsHost, path: string): Promise<Fi
  */
 export async function writeFileFields(host: FieldsHost, path: string, text: string | null, by: PresenceUser | null): Promise<boolean> {
   const abs = host.resolvePath(path);
-  if (!(await exists(abs))) throw new HttpError(404, 'No such file');
+  if (!(await isThereAsync(abs))) throw new HttpError(404, 'No such file');
   const at = fieldsPlaceOf(host, path);
   if (at.place === 'header') throw new HttpError(400, `${path} keeps its fields in its header: its own form changes them.`);
   const fields = fieldsFromYaml(text);
@@ -101,7 +101,7 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
       try {
         after = await at.properties.write(before, fields);
       } catch (e) {
-        throw new HttpError(400, (e as Error).message);
+        throw new HttpError(400, (e as Error).message, e);
       }
       if (Buffer.from(after).equals(Buffer.from(before))) return false;
       await writeAtomic(abs, Buffer.from(after));
@@ -114,7 +114,7 @@ export async function writeFileFields(host: FieldsHost, path: string, text: stri
 
   // Beside it: as typed (its comments and order kept), or taken away where none is left.
   if (!Object.keys(fields).length) {
-    if (!(await exists(host.resolvePath(at.file)))) return false;
+    if (!(await isThereAsync(host.resolvePath(at.file)))) return false;
     await deleteFile(host, at.file, { message, by: creditFor(by) });
     return true;
   }

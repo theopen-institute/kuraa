@@ -2,14 +2,19 @@
 // or off there or its settings changed, the workspace's slots (0417 §7), components' client halves (0196, step 6), and
 // everyone's own files beside a document by a companion suffix (0082). A feature's own routes are its own (0417 §8,
 // `RouteDef`), not these. The host's http.ts answers them (its featureRoutes), the page's hostApi.ts asks them.
-import type { FeatureSettings, FeatureStatus, SlotChoices } from '@kuraa-writer/feature-kit';
+import { FEATURE_ID_PATTERN, type FeatureSettings, type FeatureStatus, type SlotChoices } from '@kuraa-writer/feature-kit';
 import { coreRoute, wire } from './route.js';
 import type { Asker } from './files.js';
 
-/** A component's client half the host serves (0196, step 6): its id, where its module is, and the points it asks for. */
+/**
+ * A component's client half the host serves (0196, step 6): its id, where its module is, the points it asks for, and the
+ * features its manifest brings (1000 K3), the only ids its page parts may be.
+ */
 export interface ComponentClientInfo {
   id: string;
   url: string;
+  /** Its manifest's `brings.features`: a page part its module gives under another id is not used. None said (a host before 1000 K3): its id alone. */
+  features?: string[];
   requires?: { [point: string]: string };
   uses?: { [point: string]: string };
 }
@@ -21,8 +26,8 @@ export interface CompanionFile {
   text: string;
 }
 
-/** A feature's id (FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196) in a path. */
-export const FEATURE_ID_PATTERN = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
+/** A feature's id (FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196) in a path: the kit's (1000 K10). */
+export { FEATURE_ID_PATTERN };
 
 /** The workspace's slots, as chosen then. */
 const SLOTS = wire<{ slots: SlotChoices }>();

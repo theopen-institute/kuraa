@@ -1,12 +1,13 @@
-// The new on the disk before it is pointed at (0832, step 3): a history brought back into its folder is never left out
-// of it by a stop on the way, and edits kept for a file whose room is not open are never let go of with the file.
+// The new on the disk before it is pointed at (0832, step 3): a history brought back into its folder, or moved out of it
+// (1000 A16), is never left out of it by a stop on the way, and edits kept for a file whose room is not open are never
+// let go of with the file.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bringRepositoryIn, repositoryState } from '../src/repositoryHome.js';
+import { bringRepositoryIn, moveRepositoryOut, repositoryState } from '../src/repositoryHome.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -58,6 +59,58 @@ describe('a history brought back into its folder (0832)', () => {
       expect(await repositoryState(folder)).toEqual({ kind: 'inside' });
       expect(lstatSync(join(folder, '.git')).isDirectory()).toBe(true);
       expect(existsSync(join(folder, '.git.kuraa-bringing-in'))).toBe(false);
+      expect(git(folder, 'log', '--format=%s')).toBe('One');
+    }
+  });
+});
+
+describe('a history moved out of its folder (1000 A16)', () => {
+  /** A folder whose history is in it, and where it is to go. */
+  function insideIt(): { folder: string; to: string; home: string } {
+    const base = temp('out');
+    const folder = join(base, 'Novel');
+    const home = join(base, 'repositories');
+    mkdirSync(folder, { recursive: true });
+    mkdirSync(home);
+    git(folder, 'init', '-q', '-b', 'main');
+    git(folder, 'config', 'user.name', 'Ada');
+    git(folder, 'config', 'user.email', 'ada@example.org');
+    writeFileSync(join(folder, 'chapter.md'), '# Chapter\n');
+    git(folder, 'add', '-A');
+    git(folder, 'commit', '-q', '-m', 'One');
+    return { folder, to: join(home, 'Novel-abc123.git'), home };
+  }
+
+  it('leaves its pointer in its place, and nothing beside it', async () => {
+    const { folder, home } = insideIt();
+    const to = await moveRepositoryOut(folder, home);
+    expect(lstatSync(join(folder, '.git')).isFile()).toBe(true);
+    expect(readdirSync(folder).sort()).toEqual(['.git', 'chapter.md']);
+    expect(await repositoryState(folder, home)).toEqual({ kind: 'here', gitDir: to });
+    expect(git(folder, 'log', '--format=%s')).toBe('One');
+  });
+
+  it('cut short, is finished by the next look at the folder: never a folder with neither its history nor a pointer', async () => {
+    // Stopped once the history went whole, before its pointer took the place of `.git` (and on another disk, before
+    // what was set aside of the original was removed).
+    {
+      const { folder, to, home } = insideIt();
+      writeFileSync(join(folder, '.git.kuraa-moving-out'), `gitdir: ${to}\n`);
+      renameSync(join(folder, '.git'), to);
+      mkdirSync(join(folder, '.git.kuraa-moved-away-abc123', 'objects'), { recursive: true });
+      expect(await repositoryState(folder, home)).toEqual({ kind: 'here', gitDir: to });
+      expect(readdirSync(folder).sort()).toEqual(['.git', 'chapter.md']);
+      expect(git(folder, 'log', '--format=%s')).toBe('One');
+    }
+    // Stopped before it went, or with its copy whole on another disk and the original not yet set aside: the history
+    // is still the folder's, and the copy let go of.
+    for (const copied of [false, true]) {
+      const { folder, to, home } = insideIt();
+      writeFileSync(join(folder, '.git.kuraa-moving-out'), `gitdir: ${to}\n`);
+      if (copied) cpSync(join(folder, '.git'), to, { recursive: true });
+      expect(await repositoryState(folder, home)).toEqual({ kind: 'inside' });
+      expect(readdirSync(folder).sort()).toEqual(['.git', 'chapter.md']);
+      expect(existsSync(to)).toBe(false);
       expect(git(folder, 'log', '--format=%s')).toBe('One');
     }
   });

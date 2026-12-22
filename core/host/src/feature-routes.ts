@@ -1,8 +1,8 @@
 // A feature's routes as the host serves them (0417 §8): found by method and path (a typed route's `:params` matched),
 // and served as their definition says: the query and body checked, who asked from the page's header, a signal aborted
 // when the page stops asking, the reply checked as it is sent (a stream's chunk by chunk, 0907), and every failure in one
-// shape, `{ error: { code, message } }`. Until step 2 has moved every route, a route as feature 4 wrote one is served as
-// it was.
+// shape, the core's routes' (1000 K7): `{ error, code, kind? }`. Until step 2 has moved every route, a route as feature 4
+// wrote one is served as it was.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   ASKED_BY,
@@ -23,7 +23,7 @@ import {
   STREAM_TYPE,
 } from '@kuraa-writer/feature-kit';
 import type { HostRoute, PartRoute } from '@kuraa-writer/host-kit';
-import { HttpError, NotAllowed } from './base/errors.js';
+import { errorBody, errorStatus } from './error-kinds.js';
 import { personOf } from './input.js';
 
 /** A route found for a request: the route, and its path's params. */
@@ -100,11 +100,15 @@ function askedBy(req: IncomingMessage): Person | null {
   }
 }
 
-/** A failure, in the one shape, with its status. */
+/**
+ * A failure, with its status: a RouteError's own, else as a core route's (errorStatus: an HttpError's, a refusal 403, 500).
+ * Sent as a core route's (errorBody: its kind, what else the host says of it, `needIdentity` for one needing your
+ * identity's key), with its code; a 500's words a plain line, the rest logged by the caller.
+ */
 export function failureOf(e: unknown): { status: number; body: RouteFailure } {
-  if (e instanceof RouteError) return { status: e.status, body: { error: { code: e.code, message: e.message } } };
-  const status = e instanceof HttpError ? e.status : e instanceof NotAllowed ? 403 : 500;
-  return { status, body: { error: { code: codeOfStatus(status), message: e instanceof Error ? e.message : String(e) } } };
+  const status = e instanceof RouteError ? e.status : errorStatus(e);
+  const code = e instanceof RouteError ? e.code : codeOfStatus(status);
+  return { status, body: { ...errorBody(e, status), code } };
 }
 
 /** Send a reply of bytes (`sendFeatureFile`, http.ts), given so that this module need not import the server's. */
@@ -173,7 +177,7 @@ async function sendStream(res: ServerResponse, stream: Stream, answer: unknown, 
       // Failed on the way, its status sent: said on a line of its own.
       const f = failureOf(e);
       if (f.status >= 500) log(`a stream failed: ${(e as Error).stack ?? String(e)}`);
-      if (!res.destroyed) res.end(`${JSON.stringify(f.body satisfies StreamLine)}\n`);
+      if (!res.destroyed) res.end(`${JSON.stringify(f.body as StreamLine)}\n`);
     }
   } finally {
     // Stopped before its end (the page gone, a chunk not as its route says): the handler's own `finally` run.

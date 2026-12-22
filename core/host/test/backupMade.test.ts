@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { BACKUPS, contribute, defineHost, type BackupDeleteRequest, type BackupMakeRequest } from '@kuraa-writer/host-kit';
+import { GIT_SITES, contribute, defineHost, type RepositoryDeleteRequest, type RepositoryMakeRequest } from '@kuraa-writer/host-kit';
 import { RepositoryNotDeleted } from '../src/backups.js';
 import { createPerson } from '../src/peers/person.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
@@ -34,12 +34,12 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
 }
 
 const SITE = 'example.invalid';
-const asked: BackupMakeRequest[] = [];
-const deleted: BackupDeleteRequest[] = [];
+const asked: RepositoryMakeRequest[] = [];
+const deleted: RepositoryDeleteRequest[] = [];
 let refuse = false;
 const maker = defineHost({
   id: 'maker',
-  contributes: [contribute(BACKUPS, {
+  contributes: [contribute(GIT_SITES, {
     id: 'git',
     label: 'Personal backup',
     credential: { label: 'Token', perSite: true, travels: true, check: async ({ secret }) => ({ credential: secret, account: { name: 'oauth2' } }) },
@@ -58,7 +58,7 @@ const maker = defineHost({
     },
   })],
 });
-const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.backup-kinds': '1.2' } };
+const manifest = { id: 'maker', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['maker'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.credentials': '1.0' }, uses: { 'kuraa.git-sites': '1.2' } };
 
 describe('a repository made for a new workspace’s backup (0466)', () => {
   let testnet: Testnet;

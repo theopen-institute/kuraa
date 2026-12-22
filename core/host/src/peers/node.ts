@@ -1019,7 +1019,7 @@ export class PeerNode {
    * A hello for a device (hellos.ts, helloFor): as the node sends it at connecting, after a change and once the
    * network is known, and as the tests ask for it.
    */
-  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string } | null, proving = false): Promise<ControlMessage> {
+  private helloFor(link: PeerLink, same?: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string; refsSeq: number } | null, proving = false): Promise<ControlMessage> {
     return this.hellos.helloFor(link, same, proving);
   }
 
@@ -1073,9 +1073,10 @@ export class PeerNode {
    * whoever had it leave once those connected hold what it said (reached). Meanwhile its connections are kept: not cut
    * by making its swarm again under the secret its leaving made anew (nodeTransport.ts, rekey), nor by closing itself
    * as a record it takes says it is out (gossip.ts, changed). Either cut them as it waited, and what it had just said on them.
+   * `on` false: its leaving was not said after all (Members.leave: refused), and it is not leaving.
    */
-  leaving(): void {
-    this.left = true;
+  leaving(on = true): void {
+    this.left = on;
   }
 
   /** Whether this device is leaving the workspace by its person's own word (leaving). */
@@ -1127,8 +1128,8 @@ export class PeerNode {
   }
 
   /** Tell every connected device where this one's branches and device data are, and the spaces each may read (nodeHistory.ts, broadcastRefs). */
-  broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
-    return this.history.broadcastRefs(heads, data);
+  broadcastRefs(heads: Record<string, string>, data: Record<string, string>, refsSeq: number): Promise<void> {
+    return this.history.broadcastRefs(heads, data, refsSeq);
   }
 
   /** Tell every connected device something. */

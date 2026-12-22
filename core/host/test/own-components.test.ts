@@ -7,7 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { standardTypes } from '@kuraa-writer/own-components/formats';
-import { nodeFeatures, standardFeatures } from '@kuraa-writer/own-components/node';
+import { nodeFeatures, serverFeatures, standardFeatures } from '@kuraa-writer/own-components/node';
 import { loadComponents } from '../src/component-packages.js';
 import { manifests } from '../../own-components/made/manifests.js';
 import { ORDER } from '../../own-components/src/order.js';
@@ -38,8 +38,9 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     const loaded = await loadComponents(components);
     expect(loaded.components.filter((c) => c.problem)).toEqual([]);
     // The features for every host, and those that run under Node alone (nodeFeatures, the providers: R, Podman, Pandoc,
-    // TinyTeX, Zotero, Kokoro, Cloud voices, reMarkable).
-    expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures].map((f) => f.id).sort());
+    // TinyTeX, Zotero, Kokoro, Cloud voices, reMarkable), and a server's own (1001: the reports inbox, the wake relay).
+    expect(loaded.features.map((f) => f.id).sort()).toEqual([...standardFeatures, ...nodeFeatures, ...serverFeatures].map((f) => f.id).sort());
+    expect(serverFeatures.map((f) => f.id).sort()).toEqual(['server-push', 'server-reports']);
     expect(loaded.formats.map((t) => t.id).sort()).toEqual(standardTypes.map((t) => t.id).sort());
     expect(loaded.languages.map((l) => l.pack.locale)).toContain('en');
     // Each feature's client half, and each format's page half, found; the block renderer the page's alone.

@@ -3,7 +3,8 @@
 //                                          and settings with the app's data (--settings moves them)
 // kuraa --workspaces <folder> [...]   the same, with new workspaces in <folder> (its list in it)
 // kuraa --dir <workspace> [--init]    one folder; nothing is added from the app
-// Either way the server is a hub (hub.ts): each workspace at /w/<id>, its list at /hub/api.
+// Either way the server is a hub (hub.ts): each workspace at /w/<id>, its list at /hub/api. What it says is kept in
+// its data folder too (the settings' folder: logs/host.log), and one kuraa at a time serves from that folder (1000 S1).
 //   serving:      [--port 4321] [--host 127.0.0.1] [--token-file F | --token T] [--static dir] [--settings file]
 //                 (the access code: KURAA_TOKEN, or --token-file, a file only you may read, `-` for standard input;
 //                 --token's can be read by other users of the computer in its list of processes)
@@ -19,7 +20,6 @@
 //                 [--allow-write] [--allow-network] [--no-allow-installs] [--data-dir path]
 //                 [--render-where-code-runs]   Markdown rendered in Podman too, not by the built-in pandoc (0107)
 //                 [--memory 4g] [--cpus 2] [--disk 2g]
-//                 [--r-image <image>]...   base images a workspace may name for R (besides the default)
 //   devices:      [--bootstrap host:port]...   servers to find other computers through (shared workspaces always sync)
 //                 [--relay <key>]...           relays to go through to computers that cannot be reached directly
 //                                              (kuraa relay runs one; members offer each other theirs anyway)
@@ -43,7 +43,10 @@
 // The Components folder, beside the settings (components/), is loaded as the hub starts: one there that fails is
 // listed in Settings › Components, saying why, and the hub starts without it (0196, step 8).
 //   --allow-unsandboxed                an environment that is not sandboxed
-//   --podman <path>                    the Podman program (also KURAA_PODMAN)
+// A device's components' options (1000 M1), which win over those set in Settings › Components:
+//   --option <component>.<option>=<value>...   one each, a list's once for each word (engine-r.images=docker.io/…);
+//                                      a program's (env-podman.podman=/opt/podman/bin/podman) only so
+//   --r-image <image>..., --podman <path>   the same as --option engine-r.images=…, env-podman.podman=… (until 0.39)
 // A flag only, for now (0136: not yet a setting):
 //   --max-sessions N                   the most code sessions at once (default 8)
 //   --max-run MINUTES                  the longest a run of a chunk may take (default 60; 0: no longest, 0137)
@@ -55,7 +58,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
-import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
+import { closest, defaultDataDir, deviceStart, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, optionFlags, OWNER_OFF, parseOrExplain, personFile, readSecretFile, seenOnCommandLine, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
 import { PEER_COMMANDS, peerCommand } from '@kuraa-writer/host/peer-commands';
 import { releasedHost } from './host-released.js';
 
@@ -151,6 +154,7 @@ const { values } = parseOrExplain({
     memory: { type: 'string' },
     cpus: { type: 'string' },
     disk: { type: 'string' },
+    option: { type: 'string', multiple: true },
     'r-image': { type: 'string', multiple: true },
     podman: { type: 'string' },
     port: { type: 'string', default: '4321' },
@@ -172,6 +176,22 @@ const { values } = parseOrExplain({
     'commit-ms': { type: 'string' },
   },
 }, { program: PROGRAM, command: '', topics, say: (m) => { for (const l of m.split('\n')) console.error(`[kuraa] ${l}`); } });
+
+// Kept with the app's data, apart from the desktop app's (its preferences.json and list): its data folder, the
+// settings' (--settings moves both).
+const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings.json'));
+const dataFolder = dirname(settingsFile);
+
+/** How it stops, once it serves (`stop`, below): until then, at once. */
+let stopNow: (why: string) => void = () => process.exit(1);
+// The start every device's host passes through (deviceStart.ts, 1000 S1), as the desktop app's and the phone's: what it
+// says kept in a log in its data folder too (logs/host.log, put aside once large), what a report holds (0936); and an
+// error nothing caught, from here, before its start: said, everything saved that can be, and it goes on (lastresort.ts);
+// errors coming too fast stop it, saving first.
+const begun = deviceStart({
+  log: { file: join(dataFolder, 'logs', 'host.log') },
+  errors: { say: (m) => console.error(`[kuraa] ${m}`), stop: () => stopNow('too many errors') },
+});
 
 /** A number flag, if given: refused at once rather than failing later as NaN. */
 function numberFlag(flag: string, value: string | undefined, o: { min: number; whole: boolean }): number | undefined {
@@ -216,7 +236,6 @@ const flags: Partial<Settings> = Object.fromEntries(Object.entries({
   relays: values.relay,
   runCode: values.engine ? values.engine.some((e) => e !== 'none') : undefined,
   environment: values.env,
-  rImages: values['r-image'],
   memory: values.memory,
   cpus,
   disk: values.disk,
@@ -240,8 +259,6 @@ for (const [flag, given] of [['--format', values.format], ['--feature', values.f
   if (given?.length) console.log(`[kuraa] ${flag} no longer turns anything off: every one this host has is on (docs/decisions/0201)`);
 }
 
-// Kept with the app's data, apart from the desktop app's (its preferences.json and list).
-const settingsFile = resolve(values.settings ?? join(defaultDataDir(), 'settings.json'));
 const settings = new SettingsStore(settingsFile, flags);
 
 
@@ -260,6 +277,14 @@ if (values.dir && !existsSync(values.dir)) {
   }
   mkdirSync(values.dir, { recursive: true });
   console.log(`[kuraa] made ${resolve(values.dir)}, for a new workspace`);
+}
+
+// Its data folder held (host.lock): a second kuraa on it refused, rather than two keeping one list, one settings and one
+// Components folder (a workspace's folder was all either held). One there before that has gone is taken over.
+const heldBy = await begun.hold(join(dataFolder, 'host.lock'));
+if (heldBy) {
+  console.error(`[kuraa] another kuraa (process ${heldBy}) serves from ${dataFolder}: stop it first, or give this one a data folder of its own with --settings <folder>/settings.json`);
+  process.exit(1);
 }
 
 console.log(`[kuraa] starting: ${values.dir ? `the workspace in ${resolve(values.dir)}` : values.workspaces ? `your workspaces in ${resolve(values.workspaces)}` : 'your workspaces'}, on ${values.host}:${port}…`);
@@ -283,10 +308,12 @@ const hub = await startHub({
   // Components an author is making (0196, step 11): loaded again as their build changes.
   componentsDev: values['component-dev'],
   allowOrigins: values['allow-origin'],
+  // The device's components' options given here (1000 M1), checked as the hub starts.
+  componentOptions: optionFlags({ option: values.option, rImage: values['r-image'], podman: values.podman }),
   // Your settings' workspace (0205), beside your identity: kept here unless KURAA_YOU=off; only read with KURAA_YOU=read
   // (pnpm dev, by default: 0582), as the desktop app keeps it.
   ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()), ...(process.env.KURAA_YOU === 'read' ? { readOnly: true } : {}) } }),
-  // What only flags set: more components, the sandbox, the Podman program, engines named.
+  // What only flags set: more components, the sandbox, engines named.
   hosts: {
     // Kuraa's formats (0634: the host has none of its own), their services and manifests.
     types: standardTypes,
@@ -301,7 +328,6 @@ const hub = await startHub({
       ...(maxSessions !== undefined ? { maxSessions } : {}),
       ...(maxRun !== undefined ? { maxRunMs: maxRun * 60_000 } : {}),
       ...(values['allow-longer-runs'] ? { allowLongerRuns: true } : {}),
-      options: { podman: { podman: values.podman } },
     },
   },
   // A server's ways in (0053).
@@ -313,6 +339,8 @@ const hub = await startHub({
     // Said as devices connect and go: its output is how whoever runs it sees it working.
     sayConnections: true,
   }).filter(([, v]) => v !== undefined)),
+  // What a report holds (0936): its log now and the one put aside.
+  ...(begun.logs ? { logs: begun.logs } : {}),
   log: (m) => console.log(`[kuraa] ${m}`),
 }).catch((e: Error) => {
   // Why, and what to do about it where that is known (a port taken, one that needs leave).
@@ -321,10 +349,17 @@ const hub = await startHub({
   if (tip) console.error(`[kuraa] ${tip}`);
   process.exit(1);
 });
-const close = () => hub.close();
+// What saving after an error nothing caught saves: every workspace's edits.
+begun.saves(() => hub.hub.saveAll());
+/** Every edit written and committed, the hub closed, the data folder let go of. */
+const close = async () => {
+  await hub.close();
+  await begun.letGo();
+};
 if (!values.dir) console.log(`[kuraa] workspaces: ${hub.hub.root}`);
 else console.log(`[kuraa] workspace: ${hub.hub.root}`);
 console.log(`[kuraa] settings:  ${settingsFile}`);
+if (begun.logFile) console.log(`[kuraa] log:       ${begun.logFile}`);
 if (!hub.hub.owner) console.log(`[kuraa] ${OWNER_OFF}`);
 console.log(`[kuraa] url:       ${hub.url}`);
 console.log(`[kuraa] git:       ${gitInUse()}`);
@@ -377,7 +412,6 @@ if (values['auto-update'] || values['auto-update-all']) {
   }
 }
 
+stopNow = stop;
 process.on('SIGINT', () => stop('SIGINT'));
 process.on('SIGTERM', () => stop('SIGTERM'));
-// An error nothing caught: said, everything saved that can be, and the server goes on (lastresort.ts).
-lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: () => hub.hub.saveAll(), stop: () => stop('too many errors') });

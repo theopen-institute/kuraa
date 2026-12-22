@@ -9,6 +9,7 @@
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/own-components": "workspace:*",
-    "@kuraa-writer/server": "workspace:*"
+    "@kuraa-writer/server": "workspace:*",
+    "@kuraa-writer/server-reports": "workspace:*"
   }
 }

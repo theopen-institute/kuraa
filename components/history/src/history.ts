@@ -38,12 +38,9 @@ export function peopleOf(versions: DocumentVersion[]): string {
   return [...new Set(versions.flatMap((v) => (v.coAuthors.length ? v.coAuthors : [v.author]).map((a) => a.name || a.email)).filter(Boolean))].join(', ');
 }
 
-/** The parts of the document a session's saves changed, from their messages ("Edit Notes: Methods, Results (Ada)"). */
+/** The parts of the document a session's saves changed, as the core gives them (`parts`, kuraa.documents 1.1), each once, oldest first. */
 export function partsOf(versions: DocumentVersion[]): string[] {
   const parts: string[] = [];
-  for (const v of [...versions].reverse()) {
-    const m = /^(?:Edit|Create) .*?: (.*?)(?: and \d+ more)?(?: \([^)]*\))?$/.exec(v.subject);
-    for (const p of m?.[1]?.split(', ') ?? []) if (p && !parts.includes(p)) parts.push(p);
-  }
+  for (const v of [...versions].reverse()) for (const p of v.parts ?? []) if (p && !parts.includes(p)) parts.push(p);
   return parts;
 }

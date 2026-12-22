@@ -111,13 +111,19 @@ describe('a hub’s table of workspaces', () => {
     expect(why({ carriesSealed: true, anyConnected: true, came: all })).toEqual({ why: 'sealed' });
   });
 
-  it('keeps a workspace listed where its host would not close', async () => {
+  it('keeps a workspace listed where its host would not close, saying why it is not open (1000 B10)', async () => {
     const { t, registry } = table();
     await t.add(entry('thesis'));
     t.opened('thesis', host(async () => Promise.reject(new Error('could not commit'))));
     await expect(t.drop('thesis')).rejects.toThrow('could not commit');
     expect(t.get('thesis')).toBeDefined();
     expect(saved(registry!)).toEqual(['thesis']);
+    // Listed with no host: why, as for one that could not open, until it opens again.
+    expect(t.hostOf('thesis')).toBeUndefined();
+    expect(t.errorOf('thesis')).toBe('It could not be closed: could not commit');
+    expect(t.rows()[0]).toMatchObject({ error: 'It could not be closed: could not commit' });
+    t.opened('thesis', host());
+    expect(t.errorOf('thesis')).toBeUndefined();
   });
 
   it('lists a workspace as opening until its opening settles, unless another took its place', async () => {

@@ -3,21 +3,22 @@
 // workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
+import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders, checkedPagePart } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName, type SpeechHostAsk, type SpeechReading, type SpeechService } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
 import { dragFile, fileDropTarget } from './fileDrags.js';
 import { pageDrag } from './pageDrags.js';
 import { dialogOpen } from './focus.js';
-import { namedAs, offersOf, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type ServicePoint } from '@kuraa-writer/feature-kit';
+import { defaultForYou, fixedForYou, namedAs, onForYou, switchedAs, offersOf, pointOwner, servedHere, serves, serviceMajorProblem, serviceName, servicesByName, type FeatureSettings, type PersonChoices, type ServicePoint } from '@kuraa-writer/feature-kit';
 import { KURAA_SYNC_STATE, type SyncStateService } from '@kuraa-writer/page-kit';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { HostApi } from './api.js';
 import type { RouteDef } from '@kuraa-writer/feature-kit';
 import type { EditorView } from 'prosemirror-view';
+import { POINTS as PROSEMIRROR_POINTS } from '@kuraa-writer/prosemirror-kit';
 import { POINTS as EDITOR_POINTS, SHOWN_VIEW, type ShownView } from '@kuraa-writer/editor/contract';
-import { shallowRef, watch } from 'vue';
+import { markRaw, shallowRef, watch } from 'vue';
 import { S } from './strings.js';
 
 /**
@@ -198,6 +199,8 @@ export interface RunningFeature {
   readonly navigation: boolean;
   /** Its contributions while it runs; none while it does not. */
   readonly contributes: readonly Contribution[];
+  /** What was left out of what it gave as it started, each in words (1000 K2: no contribution, or one no reader could take). */
+  readonly leftOut: readonly string[];
   /** The services it offers while it runs (`PagePart.services`, only those under its own id); null while it does not. */
   services(): { readonly [name: string]: object } | null;
   /**
@@ -235,7 +238,7 @@ export class FeatureContexts {
    * given in use or not yet said to be (a view drawn before the host has said how features stand, as on reload).
    */
   service(name: string, by?: string): object | null {
-    const owner = name.slice(0, name.indexOf('.'));
+    const owner = pointOwner(name);
     const provider = this.inUse().find((f) => f.feature.id === owner) ?? (by === owner ? this.made.get(owner)?.active : undefined);
     return provider?.feature.services()?.[name] ?? null;
   }
@@ -261,20 +264,12 @@ export class FeatureContexts {
   }
 }
 
-/** Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id. */
-export interface FeatureChoices {
-  /** A person's features as you switched them: your default, everywhere (0657). */
-  person: Readonly<Record<string, boolean>>;
+/**
+ * Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id: yours as the
+ * host reads them too (feature-kit's `PersonChoices`, 1000 R7), with this device's and the server's name.
+ */
+export interface FeatureChoices extends PersonChoices {
   device: Readonly<Record<string, boolean>>;
-  /** A person's features set otherwise for the open workspace (0657), over your default. */
-  workspace?: Readonly<Record<string, boolean>>;
-  /** A person's features set otherwise on this device (0657), over the workspace's and your default. */
-  here?: Readonly<Record<string, boolean>>;
-  /**
-   * What the server keeping your identity sets for you (0699): a component on or off at first, under your own switch;
-   * or always (`fixed`), over every switch of yours, which is then not offered.
-   */
-  server?: Readonly<Record<string, Readonly<{ on: boolean; fixed: boolean }>>>;
   /** That server's name, to say where a switch is not offered. */
   serverName?: string;
 }
@@ -282,43 +277,24 @@ export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
 
 /**
  * Whether a feature is on by its scope's choice (0417 §10): a workspace's always (the host has said); a device's as
- * switched for this device; a person's as set on this device, else for the open workspace, else as your default (0657);
- * else as its manifest's `onByDefault` says.
+ * switched for this device; a person's as `onForYou` says (feature-kit, 1000 R7: the host's reading too); else as its
+ * manifest's `onByDefault` says.
  */
 export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean {
   const scope = status.scope ?? 'workspace';
   if (scope === 'workspace') return true;
-  const id = switchedAs(status);
-  if (scope === 'person') {
-    const fixed = fixedOn(status, choices);
-    return fixed ?? choices.here?.[id] ?? choices.workspace?.[id] ?? defaultOn(status, choices);
-  }
-  return choices.device[id] ?? status.onByDefault === true;
+  if (scope === 'person') return onForYou(status, choices);
+  return choices.device[switchedAs(status)] ?? status.onByDefault === true;
 }
 
-/**
- * A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception;
- * where you never switched it, as the server keeping your identity sets it (0699), else as its manifest says. Always
- * as that server sets it, where it fixed it.
- */
-export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => {
-  const id = switchedAs(status);
-  const set = choices.server?.[id];
-  return (set?.fixed ? set.on : undefined) ?? choices.person[id] ?? set?.on ?? status.onByDefault === true;
-};
+/** A person's feature as your default has it (0657), before any exception: feature-kit's `defaultForYou`. */
+export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => defaultForYou(status, choices);
 
 /** A person's feature the server keeping your identity set always on or off (0699): how; null where it did not. */
-export const fixedOn = (status: Pick<FeatureStatus, 'id' | 'listedWith'>, choices: FeatureChoices): boolean | null => {
-  const set = choices.server?.[switchedAs(status)];
-  return set?.fixed ? set.on : null;
-};
+export const fixedOn = (status: Pick<FeatureStatus, 'id' | 'listedWith'>, choices: FeatureChoices): boolean | null => fixedForYou(status, choices);
 
-/**
- * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one
- * (`listedWith`: Library sources, the Library's), so that it is switched with it; its own otherwise. Its own
- * `onByDefault` stands where neither is switched.
- */
-export const switchedAs = (status: Pick<FeatureStatus, 'id' | 'listedWith'>): string => status.listedWith ?? status.id;
+/** The id a feature's choice is kept under (0667): feature-kit's. */
+export { switchedAs };
 
 /** Exceptions to a person's default (0657): by workspace (its id where it syncs, else its id on this hub's list), each feature on or off. */
 export type PersonExceptions = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
@@ -406,6 +382,11 @@ export interface FeatureRelations {
   needs: string[];
   /** Of those, what is off here, or switched off for you or this device: why it is not in use. */
   waitingFor: string[];
+  /**
+   * The points it requires that no component here provides at the version it needs (1000 K10), as people read them:
+   * it is never on until one does. Not among `needs`, as no component here is the one it needs.
+   */
+  unprovided: string[];
   /** The features whose points it contributes to, on either part. */
   addsTo: string[];
   /** The features that contribute to its points. */
@@ -436,7 +417,7 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     const listed = s?.listedWith ? status.find((x) => x.id === s.listedWith) : undefined;
     return (listed ?? s)?.label ?? formats.get(id)?.label ?? id;
   };
-  const owner = (point: string) => point.slice(0, point.indexOf('.'));
+  const owner = pointOwner;
   // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which part offers
   // one, so each part is taken to.
   const own = (s: FeatureStatus) => Object.entries(s.points?.provides ?? {}).map(([id, v]) => ({ id, version: versionParts(v as `${number}.${number}`).major }));
@@ -454,11 +435,15 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
-    const needs = [...new Set((s.requires ?? []).map(label))];
+    // A point no component here provides the host says as a feature that is never on ('', 0146): said by the point,
+    // not by an empty name (1000 K10).
+    const needs = [...new Set((s.requires ?? []).filter((r) => r !== '').map(label))];
     const waitingFor = [...new Set((s.requires ?? []).filter((r) => {
+      if (r === '') return false;
       const x = status.find((y) => y.id === r);
       return !x?.on || !chosenOn(x, choices);
     }).map(label))];
+    const unprovided = (s.requires ?? []).includes('') ? unprovidedOf(s, status, formats, label) : [];
     const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
     const addsTo = new Set<string>();
     const builtOnBy = new Set<string>();
@@ -482,13 +467,29 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
     // Each as people read it; one the device has at an older version, with the version needed (0403).
     const needed = platformNeeds(s.points);
     const lacks = part ? platformLacks(needed, platform).map((name) => (platformServiceOf(`platform.${name}`) && platform.has(name as PlatformServiceName) ? `${platformServiceLabel(name)} ${needed[`platform.${name}`]}` : platformServiceLabel(name))) : [];
-    out.set(s.id, { needs, waitingFor, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
+    out.set(s.id, { needs, waitingFor, unprovided, addsTo: [...addsTo].map(label), builtOnBy: [...builtOnBy].map(label), passedOver: passed, otherVersion: part ? featureNotServed(s.points) : null, lacks, refused: [] });
   }
   return out;
 }
 
-/** The editor's feature (0423): the owner of the editor's points, as a point's id begins with its owner's. */
-const EDITOR_FEATURE = Object.keys(EDITOR_POINTS)[0]!.split('.')[0]!;
+/**
+ * The points a feature requires that nothing here provides at the version it asks (1000 K10): not the core's (the page's,
+ * the host's, the shell's), and not one a loaded component or a format provides at a version serving it. Each as people
+ * read it: a loaded component's point by its label, with the version needed.
+ */
+function unprovidedOf(s: FeatureStatus, status: FeatureStatus[], formats: ReadonlyMap<string, FeaturePoints & { label?: string }>, label: (id: string) => string): string[] {
+  const providers = [...status.filter((x) => x.id !== s.id).map((x) => x.points?.provides ?? {}), ...[...formats.values()].map((f) => f.provides ?? {})];
+  return Object.entries(s.points?.requires ?? {})
+    .filter(([point]) => !(point in POINTS) && !/^(kuraa|shell|shown|platform)\./.test(point))
+    .filter(([point, version]) => !providers.some((p) => p[point] !== undefined && serves(p[point] as `${number}.${number}`, version)))
+    .map(([point, version]) => {
+      const owner = pointOwner(point);
+      return status.some((x) => x.id === owner) ? S.components.pointOf(label(owner), point.slice(owner.length + 1), version) : `${point} ${version}`;
+    });
+}
+
+/** The editor's feature (0423): the owner of the editor's points. */
+const EDITOR_FEATURE = pointOwner(Object.keys(EDITOR_POINTS)[0]!);
 
 /**
  * Which feature each part serves (0585, step 1): a feature is a part of another when that is the one feature here it is
@@ -535,6 +536,7 @@ const OWN_ROUTE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*$/;
 export function pageContext(feature: { id: string }, status: () => FeatureStatus, app: FeatureApp, messages: FeatureMessages, services: (name: string) => object | null = () => null): PageContext {
   const id = feature.id;
   const named = (point: string) => namesPoint(status().points, point);
+  const pm = prosemirrorHold(id, () => status().points);
   const platform = (name: string): object | null => {
     if (!named(`platform.${name}`)) throw new Error(`The feature ${id} uses the device's ${name} without its manifest saying so ("uses": { "platform.${name}": "1.0" }).`);
     // Only where the device offers it at a version serving the one its manifest names (0403): a member since then the
@@ -628,8 +630,11 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
     service: ((asked: string | ServicePoint) => {
       // By its point's token (0468) or, as before it, by name; a token of another major than its manifest names, refused.
       const name = serviceName(asked);
-      const wrongMajor = serviceMajorProblem(asked, namedVersion(status().points, name));
+      const version = namedVersion(status().points, name);
+      const wrongMajor = serviceMajorProblem(asked, version);
       if (wrongMajor) throw new Error(`The feature ${id}: ${wrongMajor}.`);
+      // One of the core's in a major this page does not serve, a newer one: none, not the older typed as the newer (1000 K6).
+      if (version !== undefined && !servedHere(PAGE_SERVED, name, version, { newerMinor: true })) return null;
       const kuraa = name.startsWith('kuraa.') ? name.slice('kuraa.'.length) : null;
       if (kuraa && kuraa in host) return host[kuraa as CoreService];
       // A file shown by its format's view (`shown.view`). The editor inside a contribution (`editor.embed`) is the editor
@@ -647,7 +652,10 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       // them; ones that say nothing where the app gives none.
       if (name === KURAA_FORMATS.id || name === KURAA_BLOCKS.id) {
         if (!named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
-        return name === KURAA_FORMATS.id ? app.formats?.() ?? NO_FORMATS : app.blocks?.() ?? NO_BLOCKS;
+        if (name === KURAA_BLOCKS.id) return app.blocks?.() ?? NO_BLOCKS;
+        // A format's editor module is ProseMirror's (1000 K4): held to kuraa.prosemirror.
+        const formats = app.formats?.() ?? NO_FORMATS;
+        return { ...formats, editor: pm.held('reads a format’s editor module', (type: string) => formats.editor(type)) } satisfies FormatsService;
       }
       // Documents' rooms (0423 §4), only where its manifest names them, each opened only where it says it may
       // (`workspace.live`: the document live, every component's state in it); none where the app gives none.
@@ -656,16 +664,27 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
         const rooms = app.rooms?.();
         return rooms ? ({ open: (path, options) => {
           may('workspace.live', 'opens a document live');
-          return rooms.open(path, options);
+          // Its binding to ProseMirror held to kuraa.prosemirror (1000 K4); the room a view of the core's, this part's
+          // alone (1000 K5: its runner found by it, the shell's members out of its reach), closed with it (trackedContext).
+          const room = rooms.open(path, options);
+          room.prosemirror = pm.held('binds a room to ProseMirror', room.prosemirror);
+          return room;
         }, opens: (path) => rooms.opens(path) } satisfies RoomsService) : null;
       }
       // The device's, by the same name (0369): 'platform.speech'.
       if (name.startsWith('platform.')) return platform(name.slice('platform.'.length));
       // Its own (`library.references` the Library's) it provides, whether or not the host has said its manifest yet.
-      if (name.slice(0, name.indexOf('.')) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
+      if (pointOwner(name) !== id && !named(name)) throw new Error(`The feature ${id} uses the service ${name} without its manifest saying so ("uses": { "${name}": "1.0" }).`);
       return services(name);
     }) as PageContext['service'],
-    provider: (slot) => app.provider?.(slot) ?? null,
+    // A slot's provider (0417 §7), only where its manifest names the slot's point (1000 K4: `shell.citing` for citing),
+    // as a service is; given where the host has not said its manifest yet.
+    provider: (slot) => {
+      const point = SLOT_NAMED[slot];
+      const p = status().points;
+      if (p && !namesPoint(p, point)) throw new Error(`The feature ${id} asks for what provides ${slot} without its manifest saying so ("requires": { "${point}": "${POINTS[point]}" }).`);
+      return app.provider?.(slot) ?? null;
+    },
     budget: () => app.budget(),
     onBudget: (fn) => app.onBudget(fn),
     moment: (m) => app.moment(m),
@@ -719,7 +738,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       onPageAlone: (fn) => app.onPageAlone(fn),
       commandList: () => app.commandList(),
       onCommandListChange: (fn) => app.onCommandListChange(fn),
-      overEditor: (element, view) => app.overEditor?.(element, view) ?? (() => undefined),
+      overEditor: pm.held('draws over the editor', (element: HTMLElement, view: EditorView) => app.overEditor?.(element, view) ?? (() => undefined)),
       openLink: (href, from) => app.openLink?.(href, from),
       editorCommands: () => app.editorCommands?.() ?? [],
       onEditorCommandsChange: (fn) => app.onEditorCommandsChange?.(fn) ?? (() => undefined),
@@ -747,6 +766,40 @@ function ofPoint<T extends object>(id: string, point: string, doing: string, poi
   }
   return out;
 }
+
+/**
+ * What of the page is ProseMirror's (0434 §6: prosemirror-kit's `kuraa.prosemirror`), held to a part's manifest naming
+ * that point (1000 K4) as ofPoint holds `ctx.files`, `ctx.window` and `ctx.drag` to theirs: the editor's view (a
+ * surface's frame's, the open document's, the ⋯ menu's), the window over an editor, a room's binding, a format's editor
+ * module. Each refused, saying so, as it is asked; given where the host has not said the manifest yet.
+ */
+export function prosemirrorHold(id: string, points: () => FeaturePoints | undefined) {
+  const held = <A extends unknown[], R>(doing: string, fn: (...a: A) => R) => (...a: A): R => {
+    const p = points();
+    if (p && !namesPoint(p, KURAA_PROSEMIRROR)) throw new Error(`The feature ${id} ${doing} without its manifest saying so ("requires": { "${KURAA_PROSEMIRROR}": "${PROSEMIRROR_POINTS[KURAA_PROSEMIRROR]}" }).`);
+    return fn(...a);
+  };
+  const opened = new WeakMap<OpenDocument, OpenDocument>();
+  return {
+    held,
+    /** The open document as the part is given it (`opened()`): its view held, the rest as its surface gives it; the same each time. */
+    opened: (doc: OpenDocument | null): OpenDocument | null => {
+      if (!doc) return null;
+      let out = opened.get(doc);
+      if (!out) {
+        out = markRaw({ ...doc, view: held(READS_VIEW, () => doc.view()) });
+        opened.set(doc, out);
+      }
+      return out;
+    },
+  };
+}
+const KURAA_PROSEMIRROR = 'kuraa.prosemirror';
+
+/** The point each slot a part may ask for is (0434 §5), which its manifest names to ask for it (1000 K4). */
+const SLOT_NAMED = Object.freeze({ popupMenus: 'shell.popup-menus', citing: 'shell.citing', search: 'shell.search', openLink: 'shell.open-link', folderText: 'shell.folder-text' } as const satisfies { [K in Exclude<ProviderSlot, 'themeEditor'>]: keyof typeof POINTS });
+/** What a part reading the editor's view is said to do, refused. */
+export const READS_VIEW = 'reads the editor’s view';
 
 /** The points a page part's context is split into (0434 §5): its drags, the workspace's files, the window. */
 const KURAA_DRAG = 'kuraa.drag';
@@ -787,20 +840,42 @@ const NO_SYNC_STATE: SyncStateService = Object.freeze({ now: () => null, onChang
 const NO_FORMATS: FormatsService = Object.freeze({ editor: () => null, format: () => null, source: () => null, type: () => null, languages: () => ({}), onChange: () => () => undefined });
 const NO_BLOCKS: BlocksService = Object.freeze({ claims: () => null, draw: async () => ({ error: 'Nothing draws blocks here.' }), keep: () => undefined, onChange: () => () => undefined, needs: async () => [], fetch: async () => undefined, edit: async () => null });
 
+type Member = (...args: unknown[]) => unknown;
+
+/**
+ * A service as a part is given it (1000 K10): read through to the object offered, never a copy of its own properties, so
+ * a class's methods, a getter and a member given later are as it gives them, as the host gives a part a service
+ * (part-lifetime.ts' `view`). Each method is called on the service itself, as `wrap` makes it (null: as it is), the same
+ * function each time it is read.
+ */
+function through<T extends object>(service: T, wrap: (key: string, member: Member) => Member | null): T {
+  const made = new Map<string, { of: unknown; member: Member }>();
+  // Over an object of none of its own whose prototype is the service: a frozen service's members may be given wrapped
+  // (a proxy of the service itself must give a frozen member as it is).
+  return new Proxy(Object.create(service) as T, {
+    get: (_view, key) => {
+      const v: unknown = Reflect.get(service, key);
+      if (typeof v !== 'function' || typeof key !== 'string') return v;
+      let m = made.get(key);
+      if (!m || m.of !== v) {
+        const called: Member = (...args) => Reflect.apply(v as Member, service, args);
+        made.set(key, (m = { of: v, member: wrap(key, called) ?? called }));
+      }
+      return m.member;
+    },
+  });
+}
+
 /** A service whose calls answer only for the workspace they were asked of (forThisWorkspace). */
 function forWorkspaceOnly<T extends object>(service: T, current: () => unknown): T {
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(service)) {
-    out[k] = typeof v !== 'function' ? v : (...args: unknown[]) => {
-      const at = current();
-      const r = (v as (...a: unknown[]) => unknown)(...args);
-      return r instanceof Promise ? r.then((answer) => {
-        if (current() !== at) throw new WorkspaceChanged();
-        return answer;
-      }) : r;
-    };
-  }
-  return out as T;
+  return through(service, (_key, member) => (...args) => {
+    const at = current();
+    const r = member(...args);
+    return r instanceof Promise ? r.then((answer) => {
+      if (current() !== at) throw new WorkspaceChanged();
+      return answer;
+    }) : r;
+  });
 }
 
 /**
@@ -831,8 +906,9 @@ export function servicesFor(feature: { id: string }, points: () => FeaturePoints
  * A page part's context as it is started (0189), whose subscriptions (to messages, its settings, moments, the files,
  * contributions, the page alone, the budget, and the core's and other features' services' `on…`), its file drags'
  * handles and targets (0424), its drags (0426 H4: items, targets, lists scrolled, `onDrag`), and the popovers and
- * dialogs it opens are all undone by `undo`, after the part's own `close`: one it forgot is not carried into the next
- * workspace, nor made twice by a part started again. Everything else is the context's own, the same functions.
+ * dialogs it opens, and the documents' rooms it opens (`kuraa.rooms`, 1000 K5) are all undone by `undo`, after the
+ * part's own `close`: one it forgot is not carried into the next workspace, nor made twice by a part started again, nor
+ * left connected. Everything else is the context's own, the same functions.
  */
 export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): void } {
   const stops = new Set<() => void>();
@@ -845,8 +921,20 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
     stops.add(once);
     return once;
   };
-  // A service's own `on…`, tracked: the core's, and other features' (0298).
-  const tracking = (service: object) => Object.fromEntries(Object.entries(service).map(([k, v]) => [k, typeof v === 'function' && /^on[A-Z]/.test(k) ? track(v as (...a: unknown[]) => () => void) : v]));
+  // A service's own `on…`, tracked: the core's, and other features' (0298); the rest as it gives it, never copied.
+  const tracking = <T extends object>(service: T): T => through(service, (key, member) => (/^on[A-Z]/.test(key) ? track(member as (...a: unknown[]) => () => void) : null));
+  // The rooms it opens (`kuraa.rooms`): each closed with it, where it did not close it itself. Each room is a view of the
+  // core's of its own (rooms.ts), so its `close` is made the tracked one in place: the room stays the object the part was
+  // given (a room's runner is found by it).
+  const roomsTracked = (rooms: RoomsService): RoomsService => overlay(tracking(rooms), {
+    // Its other members (`opens`, and any a later minor adds) as the service gives them, its own `on…` tracked.
+    open: (path, options) => {
+      const room = rooms.open(path, options);
+      const close = room.close;
+      room.close = track((): (() => void) => () => close())();
+      return room;
+    },
+  });
   const services = new Map<string, { of: object; tracked: object }>();
   return {
     ctx: overlay(ctx, {
@@ -856,7 +944,7 @@ export function trackedContext(ctx: PageContext): { ctx: PageContext; undo(): vo
         if (!s || typeof s !== 'object') return s;
         const name = serviceName(asked);
         let m = services.get(name);
-        if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: tracking(s) }));
+        if (!m || m.of !== s) services.set(name, (m = { of: s, tracked: name === KURAA_ROOMS.id ? roomsTracked(s as RoomsService) : tracking(s) }));
         return m.tracked;
       }) as PageContext['service'],
       you: overlay(ctx.you, { onChanged: track(ctx.you.onChanged) }),
@@ -932,6 +1020,7 @@ export function pageFeatures(): (page: Page) => RunningFeature {
 /** A page part as the core runs it: started with its context (tracked), its contributions and services those it gave while it runs. */
 function runningFeature(page: Page): RunningFeature {
   const running = shallowRef<readonly Contribution[]>([]);
+  const leftOut = shallowRef<readonly string[]>([]);
   let services: { readonly [name: string]: object } | null = null;
   return {
     id: page.id,
@@ -939,12 +1028,26 @@ function runningFeature(page: Page): RunningFeature {
     get contributes() {
       return running.value;
     },
+    get leftOut() {
+      return leftOut.value;
+    },
     services: () => services,
     start(ctx) {
       const made = trackedContext(ctx);
       let part: PagePart;
+      // What it gives held to what the page kit says (1000 K2): one that is no part could not start (thrown, its
+      // subscriptions undone); an entry no reader could take left out, said, the rest of it used.
       try {
-        part = page.page(made.ctx) ?? {};
+        const given: unknown = page.page(made.ctx);
+        const checked = checkedPagePart(given);
+        if ('problem' in checked) {
+          // An async part's promise, rejecting later, is not left unhandled: it could not start already.
+          if (given && typeof (given as Promise<unknown>).then === 'function') (given as Promise<unknown>).then(undefined, () => undefined);
+          throw new Error(checked.problem);
+        }
+        part = checked.part;
+        for (const why of checked.leftOut) console.error(`[kuraa] the feature ${page.id}: ${why}`);
+        leftOut.value = checked.leftOut;
       } catch (e) {
         made.undo();
         throw e;
@@ -956,6 +1059,7 @@ function runningFeature(page: Page): RunningFeature {
       // styles and what it subscribed to through its context.
       return () => {
         running.value = [];
+        leftOut.value = [];
         services = null;
         try {
           part.close?.();
@@ -985,7 +1089,7 @@ function ownServices(feature: string, given: PagePart['services'], points?: Feat
   }
   for (const [name, service] of Object.entries(servicesByName(given) ?? {})) {
     if (wrong.has(name)) continue;
-    if (name.slice(0, name.indexOf('.')) !== feature || !service || typeof service !== 'object') {
+    if (pointOwner(name) !== feature || !service || typeof service !== 'object') {
       console.error(`[kuraa] the feature ${feature}'s service ${name} is not one of its own (${feature}.…), or not an object: left out`);
       continue;
     }

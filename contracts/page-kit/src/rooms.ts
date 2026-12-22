@@ -14,7 +14,7 @@
 // a component's word, tools changed). An editor reads none of it to do its work.
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
-import type { FeatureState } from './index.js';
+import type { FeatureState, Json } from './index.js';
 import type { DocumentTabFrame } from './shell.js';
 import { coreServicePoint } from './services.js';
 
@@ -28,7 +28,8 @@ export interface RoomsService {
    * from a room that was replaced, from the file's room under the name it had before a rename, from a page closed
    * offline). `draft`: a new document with no file yet (0097), its room empty, its file made when there is first
    * something in it. `tab`: the document tab it is drawn in (0423 step 4), whose pane holds it (its standing, its
-   * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes.
+   * access, its edits on their way, as the pane shows them); absent, held by none. Close it (`close`) as it goes: one
+   * the part leaves open is closed as the part stops (1000 K5).
    * @may workspace.live
    * @since kuraa.rooms 2.0
    */
@@ -88,6 +89,14 @@ export interface Room {
   state(feature: string): FeatureState | null;
   /** Be told when the room is seeded for a component after it opened (one turned on meanwhile). Returns how to stop. */
   onSeeded(fn: () => void): () => void;
+  /**
+   * Be told what a service of the host says of the document in its room, on the service's word: the run broker's of its
+   * runs on `kuraa.runs` (`RUNS_WORD`, `kuraa.running`), say. Whoever has the room hears it, as it has every component's
+   * state in it (`state`): a room is handed from part to part (the editor's to the runner that matches its chunks), and
+   * the word is the host's to everyone in the room. Returns how to stop.
+   * @since kuraa.rooms 2.1
+   */
+  onWord(word: string, fn: (message: Json) => void): () => void;
   /**
    * Whether the person may change the document (0066), as the core has it from the host: until the host has said, not,
    * unless nothing could say otherwise (a document just made here, a workspace not shared, which has no rules). Followed

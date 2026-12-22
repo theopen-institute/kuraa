@@ -21,7 +21,8 @@
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.1",
-      "kuraa.prosemirror": "1.8",
+      "kuraa.prosemirror": "1.9",
+      "shell.citing": "1.0",
       "shell.document-surface": "1.1",
       "shell.settings": "1.1"
     },
@@ -31,6 +32,7 @@
       "kuraa.formats": "2.1",
       "kuraa.blocks": "1.2",
       "kuraa.code": "1.1",
+      "code.runner": "1.0",
       "platform.spelling": "1.0"
     },
     "provides": {
@@ -78,6 +80,7 @@
     "@codemirror/search": "^6.7.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
+    "@kuraa-writer/code": "workspace:*",
     "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",

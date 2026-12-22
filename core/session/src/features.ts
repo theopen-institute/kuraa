@@ -15,8 +15,13 @@ import { FRAGMENT, type FeatureJson } from './model.js';
 
 /** The name of one person's map for a feature in a room. */
 export const featureMap = (id: string, person: string) => `feature:${id}:${person}`;
-/** A feature's id (feature-kit's FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196). */
-const ID = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
+/**
+ * A feature's id (feature-kit's FEATURE_ID: 'annotations', or 'acme.wordcloud' from elsewhere, 0196): the kernel's
+ * FEATURE_ID_PATTERN, written again as the session imports no package of Kuraa's (0627); its test holds it to the
+ * kernel's (1000 K10).
+ */
+export const FEATURE_ID_PATTERN = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
+const ID = FEATURE_ID_PATTERN;
 const MAP = new RegExp(`^feature:(${ID}):([0-9a-f]{64})$`);
 
 /**

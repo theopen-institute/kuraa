@@ -10,6 +10,7 @@ import crypto from 'hypercore-crypto';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { Identity } from '../src/peers/identity.js';
 import { PEOPLE_RECORDS_MOST } from '../src/peers/intake.js';
+import { PEOPLE_MOST, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { aboutItself, byPerson, sign, signRecord, signsMessage, statementMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
 
@@ -158,6 +159,11 @@ describe('records of who people are, taken', () => {
 
   it('past the number of records of people no one in knows, those ranked last are let go of: the device says so, and takes the rest (0793)', async () => {
     const { id, ws } = await workspace();
+    // A tenth of what a device keeps (50,000), as what is kept depends on the number alone: the whole of it took this
+    // test 4 to 5 minutes on CI's runners.
+    const MOST = PEOPLE_RECORDS_MOST / 10;
+    const BATCH = MOST / 10;
+    (id as unknown as { intake: { most: PeopleMost } }).intake.most = { ...PEOPLE_MOST, outsiders: MOST };
     // Bo's device in (a workspace with no policy yet: any person's), as Bo vouched for the key it signs with.
     const boDevice = crypto.keyPair();
     const bo = (() => {
@@ -187,25 +193,25 @@ describe('records of who people are, taken', () => {
       const icp = incept(k, k, 1);
       return signRecord({ kind: 'key-event', workspace: ws, subject: identityId(icp), event: icp }, stranger);
     };
-    const flood = Array.from({ length: PEOPLE_RECORDS_MOST + 10 }, () => record(crypto.keyPair()));
-    for (let i = 0; i < PEOPLE_RECORDS_MOST; i += 5000) expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(i, i + 5000))))).toHaveLength(5000);
+    const flood = Array.from({ length: MOST + 10 }, () => record(crypto.keyPair()));
+    for (let i = 0; i < MOST; i += BATCH) expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(i, i + BATCH))))).toHaveLength(BATCH);
     expect(id.tooLarge).toBeNull();
     // The message that goes past it, with Bo's next device: the stranger's ranked last let go of, Bo's taken.
     const next = boVouch(crypto.keyPair());
-    const taken = await id.takeRecords(JSON.parse(JSON.stringify([...flood.slice(PEOPLE_RECORDS_MOST), next])));
+    const taken = await id.takeRecords(JSON.parse(JSON.stringify([...flood.slice(MOST), next])));
     expect(taken.map((r) => r.sig)).toContain(next.sig);
     expect(id.tooLarge).toMatch(/far more records of who they are/);
     const kept = await id.records();
     const ofFlood = new Set(flood.map((r) => r.sig));
-    expect(kept.filter((r) => ofFlood.has(r.sig))).toHaveLength(PEOPLE_RECORDS_MOST);
+    expect(kept.filter((r) => ofFlood.has(r.sig))).toHaveLength(MOST);
     expect(kept.map((r) => r.sig)).toEqual(expect.arrayContaining([...bos, next].map((r) => r.sig)));
     // Those let go of, the last as they rank (by identity), whenever they came.
     const ranked = [...flood].sort((a, b) => (a.subject < b.subject ? -1 : 1));
-    expect(await id.identityState(ranked[PEOPLE_RECORDS_MOST]!.subject)).toBeNull();
-    expect(await id.identityState(ranked[PEOPLE_RECORDS_MOST - 1]!.subject)).toMatchObject({ disputed: false });
+    expect(await id.identityState(ranked[MOST]!.subject)).toBeNull();
+    expect(await id.identityState(ranked[MOST - 1]!.subject)).toMatchObject({ disputed: false });
     // Offered again (every device passes on what it has): passed over at once.
     const t = Date.now();
-    expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(PEOPLE_RECORDS_MOST - 5000))))).toEqual([]);
+    expect(await id.takeRecords(JSON.parse(JSON.stringify(flood.slice(MOST - BATCH))))).toEqual([]);
     expect(Date.now() - t).toBeLessThan(2000);
-  }, 300_000);
+  }, 120_000);
 });

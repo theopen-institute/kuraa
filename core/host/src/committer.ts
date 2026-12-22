@@ -18,8 +18,6 @@ export interface CommitterHost {
   readonly git: Repository;
   readonly spaces: Spaces;
   readonly peers: Peers | null;
-  /** Where merges and commits keep their temporary index. */
-  readonly tmpDir: string;
   readonly features: Pick<HostFeatures, 'emit'>;
   /** Throw where nothing may be written: as `at` says, where given (git's state as just read), else as read now. */
   requireWritable(at?: GitState): Promise<void>;
@@ -136,7 +134,7 @@ export class Committer {
     const head = await this.host.git.head();
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
     const made = await this.host.git.commitFiles({
-      base: head, changes: paths.map((path) => ({ path })), message: `${said.trimEnd()}\n`, ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
+      base: head, changes: paths.map((path) => ({ path })), message: `${said.trimEnd()}\n`, ref: 'HEAD', expect: head,
       ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}), ...(o.always ? { always: true } : {}),
     });
     if (!made) return spaced.commit;
@@ -178,7 +176,7 @@ export class Committer {
     if (!tip) throw new Error(`The branch ${branch} is gone: the edits to ${path} are kept in its room`);
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
     const made = await this.host.git.commitFiles({
-      base: tip, changes: [{ path, content: text }], message: `${message.trimEnd()}\n`, ref, expect: tip, tmpDir: this.host.tmpDir,
+      base: tip, changes: [{ path, content: text }], message: `${message.trimEnd()}\n`, ref, expect: tip,
       ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}), ...(o.always ? { always: true } : {}),
     });
     if (!made) return null;
@@ -238,7 +236,7 @@ export class Committer {
     if (!head) return;
     const made = await this.host.git.commitFiles({
       base: head, changes: [{ path, content: null }], message: `${message.trimEnd()}\n`, sign: (raw) => this.signRaw(raw),
-      ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
+      ref: 'HEAD', expect: head,
     });
     if (!made) return;
     // Out of the index too, as far as it can be: the commit is made, and is told of (0613 L6).

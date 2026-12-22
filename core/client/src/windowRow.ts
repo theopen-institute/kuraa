@@ -2,7 +2,7 @@
 // panes' corner, or beside navigation over the centre column; 0564, 0565), what it shows (the window's buttons' room, the
 // only pane's tabs and ⋯, whose window it is, what waits), what is at the window's lower right, and the panes along the
 // window's top that it leaves to drag the window by. App.vue draws it; this says where and what.
-// Browser specs: navigation.spec.ts, panes.spec.ts, touch.spec.ts
+// Browser specs: navigation.spec.ts, panes.spec.ts, touch.spec.ts, collab.spec.ts
 import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect, type Ref, type ShallowRef } from 'vue';
 import type { RoomStatus } from './types.js';
 import { useShellState } from './shellState.js';
@@ -134,6 +134,11 @@ export function useWindowRow(o: WindowRowOptions) {
   /** At the window's lower right (0564): who else has the open document open; and what waits, but where the row is along the window's top. */
   const cornerWaiting = computed(() => (rowTop.value ? null : rowWaiting.value));
   const cornerShown = computed(() => !pageAlone.value && !compact.value && (rowOthers.value.length > 0 || !!cornerWaiting.value));
+  /**
+   * At a phone's width (1000 C2) the lower right is the formatting bar's and the keyboard's: who else has the open
+   * document open is in its pane's top band, before its ⋯ (OthersHere.vue).
+   */
+  const bandOthers = computed(() => (compact.value && !pageAlone.value ? rowOthers.value : []));
   /** How far the short row over the panes' corner reaches into them (px), for what is drawn at their top to clear it. */
   const rowOver = ref(0);
   const shortRowEl = ref<{ $el: HTMLElement } | null>(null);
@@ -184,5 +189,5 @@ export function useWindowRow(o: WindowRowOptions) {
     else if (recoveryHere.value) o.openRecovery();
   }
 
-  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
+  return { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, bandOthers, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting };
 }

@@ -67,10 +67,9 @@ async function histories() {
   run(dir, 'commit', '-q', '-m', 'Base');
   const base = run(dir, 'rev-parse', 'HEAD');
   const git = repositoryAt(dir);
-  const tmp = join(dir, '.git', 'tmp');
   const commit = async (text: string, key: { publicKey: Buffer; secretKey: Buffer }) => {
     writeFileSync(join(dir, 'plans.md'), text);
-    return commitSigned(git, ['plans.md'], 'Plans', key, tmp);
+    return commitSigned(git, ['plans.md'], 'Plans', key);
   };
   run(dir, 'checkout', '-q', '--orphan', 'space');
   run(dir, 'rm', '-rfq', '--cached', '.');
@@ -80,7 +79,7 @@ async function histories() {
   writeFileSync(join(dir, 'plans.md'), '# Plans\n\nCy’s, after, dated long before.\n');
   const head = await git.head();
   const after = (await git.commitFiles({
-    base: head, changes: [{ path: 'plans.md' }], message: 'Plans\n', sign: (raw) => signCommitObject(raw, cy.key), ref: 'HEAD', expect: head, always: true, tmpDir: tmp,
+    base: head, changes: [{ path: 'plans.md' }], message: 'Plans\n', sign: (raw) => signCommitObject(raw, cy.key), ref: 'HEAD', expect: head, always: true,
     author: { name: 'Cy', email: 'cy@example.org', time: 978_307_200, zone: '+0000' },
   }))!.commit;
   run(dir, 'reset', '-q', '--hard', before);

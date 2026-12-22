@@ -226,7 +226,8 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
             </button>
           </template>
           <button v-else-if="c.source?.kind === 'zip'" type="button" :disabled="busy" :data-testid="`component-update-zip:${c.id}`" @click="chooseZip(c.id)">{{ S.elsewhere.updateFromZip }}</button>
-          <button type="button" :data-testid="`component-remove:${c.id}`" @click="remove(c.id)">{{ S.elsewhere.remove }}</button>
+          <!-- One in use is removed as Kuraa next starts; one that could not be loaded, at once (1000 K2). -->
+          <button type="button" :title="c.problem ? undefined : S.elsewhere.removeLater" :data-testid="`component-remove:${c.id}`" @click="remove(c.id)">{{ S.elsewhere.remove }}</button>
         </div>
       </li>
     </ul>

@@ -402,8 +402,9 @@ function xwingAd(purpose: string, publicKey: Buffer): Buffer {
   return Buffer.concat([Buffer.from(`kuraa-xwing-2\0${purpose}\0`), publicKey]);
 }
 
-// TRANSITION(0802, until 0.33): `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is
-// opened still, into the signer alone (lockboxOpen); nothing is sealed so, and nothing so is opened for the host (0971).
+// `xwing-1`'s associated data, a constant: an epoch's lockbox sealed so before 0802 is opened still, into the signer
+// alone (lockboxOpen); nothing is sealed so, and nothing so is opened for the host (0971). Kept for good (0754): without
+// it, the epochs whose lockboxes are sealed so could be read no more.
 const AD_BEFORE = Buffer.from('kuraa-xwing-1');
 
 /** A view of bytes as a Buffer, not a copy: so that wiping it wipes them. */
@@ -442,7 +443,7 @@ export function xwingSeal(publicKey: Buffer, plain: Buffer, purpose: string, dra
 
 /**
  * What was sealed `xwing-2` for `purpose` to `publicKey`, opened with its seed: null where it does not open, or was sealed
- * for another purpose or another key. `before`: what was sealed `xwing-1`, before 0802, opened too (TRANSITION, above):
+ * for another purpose or another key. `before`: what was sealed `xwing-1`, before 0802, opened too (kept for good, above):
  * a lockbox's alone.
  */
 function xwingOpen(seed: Buffer, publicKey: Buffer, sealed: Buffer, purpose: string, before = false): Buffer | null {

@@ -248,7 +248,6 @@ export interface HostGit {
   checkAll(turn: Turn): Promise<void>;
   heardOnDisk(rel: string): void;
   readonly mergeSignature: string;
-  readonly tmpDir: string;
   readonly gate: MergeGate;
   readonly backups: Backups | null;
   merge(x: string, y: string, space?: string | null): Promise<MergeOutcome>;

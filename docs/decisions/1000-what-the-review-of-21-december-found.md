@@ -188,8 +188,9 @@ copy.
   scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
   *Done (r1221-scope-next): fileOps' late answers, with R6.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
-  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Not built
-  (r1221-page-lows): where it is drawn at that width is the owner's choice (`## Not decided`).*
+  information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Settled
+  (owner, 2026-12-21): one monogram and how many more ("+2") before ⋯ in the pane's top band, the crumbs giving up the
+  room; pressed, who is there; nothing while alone.* *Done (r1221-settled-presence).*
 - **C3. Low.** A setting of yours changed before the hub's first answer is undone (`you.ts:266-275`, *plausible*).
   Sync on opening passed over while another workspace's runs (`workspaceSync.ts:176-193`). A PDF in two panes loses
   search's reveal after one closes (`shownFiles.ts`, *plausible*). `kuraa.sync-state`'s `policyWaits` is marked for
@@ -219,7 +220,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   (the page, the fakes, so `check`), the host half as it is loaded (shape, companion suffix, `requires` loop: the
   folder, Add, the catalogue's versions, `check`); Remove at once only for a component that could not be loaded, a
   loaded one's module staying in the process and in open pages until the app starts again. With it, a component from
-  elsewhere's credential kept (`CREDENTIAL_NAME` takes `features.acme.words/key`).*
+  elsewhere's credential kept (`CREDENTIAL_NAME` takes `features.acme.words/key`).* *Settled (owner, 2026-12-21): Remove
+  stays at the next start and says so; a page part that could not start is said in a line on its component's page. Done
+  (r1221-settled-kits).*
 - **K3. A loaded page part held to its manifest's id** (`componentClients.ts:89` keeps it by what its `definePage`
   says: a slip runs nowhere, unsaid, and a module naming another component's id runs with that one's `may`). As the
   host holds a host module to `brings`. *Done (r1221-page-ids): held to the features its manifest brings, which the
@@ -280,7 +283,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
   kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended. *And
   (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
-  not at all) keeps its plain download ids (0434), but for one that a component loaded already has.*
+  not at all) keeps its plain download ids (0434), but for one that a component loaded already has.* *Settled (owner,
+  2026-12-21): a component's own point may be dropped, told by `pnpm compat` and not refused, published or not. Done
+  (r1221-settled-kits), with a download's id under its publisher a minor of its point (`kuraa.host.downloads` 1.3).*
 
 ## 3. One rule where there are two
 
@@ -362,7 +367,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   of what runs code kept in the server's settings, for its hub and its server devices, `--option` winning.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
-  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*
+  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).* *Settled
+  (owner, 2026-12-21): the runner's types in Code's contract before the kits' first publish. Done (r1221-settled-kits):
+  `kuraa.code` 2.0 is the open document's session alone (`KURAA_CODE_2`), 1.2 served through its translation.*
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
   `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are
@@ -404,8 +411,9 @@ second way to hand a line over is wanted).
   (A2), bearing errors, a log file, memory and the network told, the early suspend handlers (B6). Built on one start
   that every device's host passes through (`deviceEntry`, which the `kuraa` host goes round too), or held to a list of
   what it must match. *Done in part (r1221-one-start): built on one start (`deviceStart.ts`) that the desktop's, the
-  phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) do not
-  yet tell their host memory short or the network changed, which it now hears.* *Settled (owner, 2026-12-21): the
+  phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) did not
+  yet tell their host memory short or the network changed, which it now hears.* *Done (r1221-settled-presence): both
+  tell it.* *Settled (owner, 2026-12-21): the
   `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Built and taken
   out again (r1221-settled-host): with `kuraa` run as a service the desktop app would not start, and a refusal in an
   update's first start counts as the update failing; the owner to say.*
@@ -417,13 +425,18 @@ second way to hand a line over is wanted).
   phone. *Done (r1221-sealed-pack-parts).*
 - **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
   file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
-  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin. *Done in
-  part (r1221-http-split): `http.ts` and `host.ts` (`git-http.ts`, `history.ts`' `documentHistory`, `file-list.ts`'
-  `fileTree`, `device-work.ts`, `syncing.ts`, `backups-kept.ts`); what is left: `App.vue`'s.*
+  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin. *Done
+  (r1221-http-split, r1221-app-parts): `http.ts` and `host.ts` (`git-http.ts`, `history.ts`' `documentHistory`,
+  `file-list.ts`' `fileTree`, `device-work.ts`, `syncing.ts`, `backups-kept.ts`); `App.vue`'s, each a composable taking
+  ShellState (`whoYouAre.ts`, `heldDeletions.ts`; join and unjoin `joinedPanes.ts`, since R6).*
 - **S5. The repository's contract as what is checked.** Packs taken in never reach the "long" worker
   (`repositoryThreaded.ts:367` asks `own !== null`, and a quarantine's repository is the worker's); `timeoutMs` is
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made
-  one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`.
+  one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`. *Done
+  (r1221-repo-contract): a quarantine, and all that is asked of it, on the worker for the long calls; `timeoutMs` kept to
+  with progress too; `setRefs` says what it does (all looked at first, then written one after another); `tmpDir` and
+  `staged()` gone; where each member of the contract is done is one list the types check, and why each `Proxy` is said
+  there. The notes host still takes a pack in on its own thread (0601).*
 - **S6. Small stores kept one way.** Five keep a small file, each with its own queue; `SettingsStore` drops on saving
   the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically. *Done (r1221-stores-leftovers): one
   store (`JsonStore`: read where there, changed in the file's one turn, `inTurn`, written whole, what is not what it should
@@ -438,10 +451,13 @@ second way to hand a line over is wanted).
   (r1221-stores-leftovers): 0705's move dropped; five routes out (`OUTSIDE_LINKS.sync` kept: three tests of other
   features sync by it); `sites` a devDependency, `site-ghost` not named; the floor's rule written and the dead branches
   marked; the veto half gone; the accounts' file read by `accountsKept` alone and the device rule written once
-  (`mayHaveDevice`). Left: `TRANSITION(0802)`, which 0980 kept, as dropping it loses lockboxes sealed `xwing-1` (the
-  owner's).*
+  (`mayHaveDevice`). `TRANSITION(0802)`, which 0980 kept, is no transition: dropping it loses lockboxes sealed
+  `xwing-1`, so the code stays for good, unmarked (r1221-settled-kits).*
 - **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
-  900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
+  900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks). *Done
+  (r1221-keys-one-place): `pageKeys.ts`, where each registers and a clash is refused as it is made (⌘Y, the app's redo,
+  now refused a component too); two widths, 700 and 900 px (`widths.ts`), Settings' 640 ([0879](0879-settings-on-a-phone-a-list-then-a-section.md))
+  now 700; `yourSettings.ts`, and a change that did not reach the hub sent again.*
 
 ## The order
 
@@ -483,6 +499,7 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
   the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
   lifted above the formatting bar and hidden while the keyboard is up.
+  *Settled (owner, 2026-12-21): the first of these.* *Done (r1221-settled-presence).*
 - Whether a file action of a workspace left can be undone on coming back to it (R6). Undo's stack is the window's,
   let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
   had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are

@@ -1,7 +1,7 @@
 // What each audience reads (0066): the space a file is in and the ref it is read from, what code run for a document
 // may read (0081, 0107), and the changes to a file a merge kept out (0072).
 import { lstat, readFile } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { relative, sep } from 'node:path';
 import { HttpError } from './base/errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import type { Peers } from './peers/index.js';
@@ -91,7 +91,7 @@ export class SpaceReads {
   async madeFromZip(made: MadeFrom, name: string): Promise<Buffer> {
     const missing = await missingFrom(this.host.git, made);
     if (missing) throw new HttpError(410, `The files it was made from are no longer all here (${missing.slice(0, 7)} is missing).`);
-    return zipOf(this.host.git, await putTogether(this.host.git, made, join(await this.host.git.gitDir(), 'kuraa', 'tmp')), name);
+    return zipOf(this.host.git, await putTogether(this.host.git, made), name);
   }
 
   /**

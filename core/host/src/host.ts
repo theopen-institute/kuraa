@@ -660,7 +660,7 @@ export class Host implements HostPorts, HostServed {
 
   /** Its spaces read: the branch their files in the folder are laid out for, where none is under way (followed once it can commit). */
   private async readSpaces(): Promise<string | undefined> {
-    this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
+    this.spaces = new Spaces(this.git, this.dir);
     // Read for the branch their files in the folder are laid out for: one switched from while no host ran is followed
     // once this host can commit (commitLeftFromBefore, 0613 H2).
     const laidOut = pausedBecause(this.following.gitState) ? undefined : await this.spaces.laidOutFor();
@@ -1522,11 +1522,6 @@ export class Host implements HostPorts, HostServed {
   /** A rename or move of files in spaces (0069): each stays in its space, at its new path. */
   carrySpaces(turn: Turn, from: string, to: string, isFolder: boolean): Promise<void> {
     return this.spaceMoves.carrySpaces(turn, from, to, isFolder);
-  }
-
-  /** Where merges keep their temporary index. */
-  get tmpDir(): string {
-    return join(this.cacheDir, '..', 'tmp');
   }
 
   /** Merge commits as every device does (see merging.ts), reading files with this host's document types (integrate.ts). */

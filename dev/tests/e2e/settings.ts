@@ -28,7 +28,7 @@ export async function componentsTab(page: Page, tab: ComponentsTab): Promise<voi
   await page.getByTestId(`components-${tab}`).waitFor();
 }
 
-/** The app's own features in the You tab (Sidebar, File tree…), folded at first (0585, step 4): unfolded. */
+/** The app's own features in the You tab (Sidebar, File tree…), open unless folded (1007): unfolded. */
 export async function unfoldAppsOwn(page: Page): Promise<void> {
   await componentsTab(page, 'you');
   const toggle = page.getByTestId('components-you').getByTestId('group-toggle:system');

@@ -120,11 +120,9 @@ export const settingsStrings = {
   sections: messages('core', {
     label: 'Settings',
     you: 'You',
-    /** Beneath Host in the list, where the host is elsewhere (0485): how many of this device's features are on. */
-    deviceAbout: (on: number, n: number) => `${on} of ${n} features on`,
     document: 'Document',
     workspace: 'Workspace',
-    /** This device's features (0417 §10) and the host's settings, one section (0485). */
+    /** The host's settings (the core's alone, 1007). */
     host: 'Host',
     /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
@@ -190,7 +188,6 @@ export const settingsStrings = {
     /** The longest a run may take here (0137), in minutes; null: none. */
     allowsLongestRun: (minutes: number | null) => (minutes === null ? 'Runs have no time limit.' : minutes === 60 ? 'A run can take an hour at most.' : `A run can take ${minutes % 60 === 0 ? `${minutes / 60} hours` : `${minutes} minutes`} at most.`),
     allowsNoInstalls: 'Nothing can be installed.',
-    running: 'Running code',
     run: 'Run R code in documents',
     where: 'Where code runs',
     onlyOne: 'The only one available',
@@ -518,6 +515,7 @@ export const settingsStrings = {
     featureSettingsFor: (workspace: string) => `For everyone in ${quote(workspace)}`,
     featureSettingsYou: 'For you, on this device',
     featureSettingsYouKept: 'For you, on all your devices',
+    featureSettingsDevice: 'For this device only',
     /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
     page: {
       open: (label: string) => `${label}: settings, and where it is on`,
@@ -557,8 +555,6 @@ export const settingsStrings = {
       notInUse: 'Its settings show here once it’s on.',
       /** With no workspace open (0874): off because there is none to be on in. */
       notInUseNoWorkspace: 'Its settings show here once it’s on in an open workspace.',
-      deviceSettings: 'Settings for this device:',
-      toHost: 'Host ›',
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -614,16 +610,13 @@ export const settingsStrings = {
       renderer: (label: string) => `Renders documents: ${label}.`,
       tool: (label: string) => label,
     },
-    /** Settings › Host (0417 §10): its features, on or off here, and their settings for it. */
-    deviceFeatures: 'This device',
-    deviceFeaturesAbout: 'On or off for this device only.',
+    /** Where this device's choices are kept, said with the Device tab's (?). */
     deviceKeptHub: 'Saved on this device.',
     deviceKeptBrowser: 'Saved in this browser.',
-    deviceNone: 'Nothing to switch for this device.',
     deviceOn: (label: string) => `${label} · on for this device`,
     /**
-     * The slots (0417 §7): what fills each where more than one feature offers to, chosen for the workspace (Settings ›
-     * Workspace) or for this device (Settings › Host). Kuraa's own is used where none is chosen.
+     * The slots (0417 §7): what fills each where more than one feature offers to, chosen for the workspace or for this
+     * device, at the head of its tab (1007). Kuraa's own is used where none is chosen.
      */
     slots: {
       workspace: 'Which one is used',
@@ -672,7 +665,7 @@ export const settingsStrings = {
     ready: (version: string) => `Version ${version} is downloaded, in use when Kuraa next starts.`,
     notFetched: (version: string) => `Version ${version} couldn’t be downloaded. Kuraa tries again tomorrow.`,
     failedHere: (version: string) => `Version ${version} didn’t work on this device, so the one before is in use.`,
-    toolsOff: 'Downloading tools is off in this host’s settings.',
+    toolsOff: 'Downloading tools is off on this host.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
     toolParts: (n: number, label: string) => (n ? ` ${n.toLocaleString()} ${label} added since.` : ''),

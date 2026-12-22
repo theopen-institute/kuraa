@@ -406,15 +406,19 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await page.getByTestId('settings-back').tap();
   await expect(page.getByTestId('settings-tab-you')).toBeVisible();
   await expect(page.getByTestId('settings-title')).toBeHidden();
-  // Components' boxes, and This device's (its features' boxes since 0417 step 5a: the same class, earlier in the window,
-  // drawn there while its section is hidden), each seen in its own section.
+  // No bar at the foot (1007): Done's is there only while something waits on it.
+  await expect(page.getByTestId('settings-close')).toBeHidden();
+  // Components' boxes.
   await page.getByTestId('settings-tab-components').tap();
   await expect(page.locator('.component-check').filter({ visible: true }).first()).toBeVisible();
   expect(await small(page)).toEqual([]);
   await page.getByTestId('settings-back').tap();
   await page.getByTestId('settings-tab-host').tap();
-  await expect(page.getByTestId('device-features').locator('.component-check').first()).toBeVisible();
+  await expect(page.getByTestId('host-settings')).toBeVisible();
   expect(await small(page)).toEqual([]);
+  // The × at the top closes it, from a section or the list.
+  await page.getByTestId('settings-x').tap();
+  await expect(page.getByTestId('settings-window')).toHaveCount(0);
 });
 
 /** Whether an event WebKit would send as its own long press begins (`selectstart`, `dragstart`) is turned away, sent on `at` now. */

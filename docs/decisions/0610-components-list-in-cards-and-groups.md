@@ -5,7 +5,7 @@ area: components
 # 0610 · Settings › Components in cards, every part grouped
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0614](0614-components-in-tabs-by-level.md).
+> Changed by [0614](0614-components-in-tabs-by-level.md) and [1007](1007-a-components-settings-on-its-page.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-10): *"Break the components page into distinct sections, each representing specific

@@ -182,7 +182,7 @@ or a list of them: what `brings` says, all of it and nothing more. A feature's n
 it on until someone turns it off are its manifest's (`label`, `description`, `onByDefault`); a feature whose work is all
 in the page has no host module, and is known by its manifest alone (0417). Where it is switched on is its `scope`:
 `workspace` (the default), `person` (for you, in every workspace and with none open: a host part for the person
-alone) or `device` (for the device it is on, in Settings › Host: a host part only contributing to running
+alone) or `device` (for the device it is on, in Settings › Components' Device tab: a host part only contributing to running
 code's points), each refused, saying why, where its host module has more (0417 §10). A feature's host part may ask
 the person for a key of theirs as a device does (`credentials`: each a name, what is entered, and a `check`): it is entered on the feature's page in
 Settings › Components, kept with the person's other keys and never in a workspace, and its parts have it from

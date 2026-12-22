@@ -59,7 +59,7 @@ export interface PageLine {
 // A component's page in Settings › Components (0585, step 2): everything about one component in one place, in place
 // of the list. What it is and how it stands with others (the feature it is part of, its parts, what it needs and adds
 // to); what keeps it from working; its settings at each level, and your keys for it; what this computer holds of it
-// (its downloads; for Running code, whether code runs and where, 0585 step 3, in the `computer` slot); and, always at
+// (its downloads; for Running code and Pandoc, the host's settings that are theirs, 1007, in the `computer` slot); and, always at
 // the foot, below all that is its own, where it is on, one level under another, each with its switch, or who decides
 // it where this person may not (never hidden, never a dash). Drawn only: SettingsComponents says what.
 import type { CredentialView, HostApi, ToolInfo } from './api.js';
@@ -91,8 +91,6 @@ const props = defineProps<{
   panels: PagePanel[];
   /** It has settings, but is not in use, so they cannot be shown: said so, in these words; null where they are, or it has none. */
   panelsLater: string | null;
-  /** Its settings for this device are in Settings › Host (they are not mounted twice). */
-  deviceSettings: boolean;
   credentials: CredentialView[];
   credentialNote: string;
   canConnect: boolean;
@@ -101,7 +99,7 @@ const props = defineProps<{
   tools: ToolInfo[];
   allowInstalls: boolean;
 }>();
-const emit = defineEmits<{ back: []; open: [id: string]; host: []; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
+const emit = defineEmits<{ back: []; open: [id: string]; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 // The place each panel is drawn for (0669), by its key: your default until another is chosen; one no longer offered,
@@ -133,8 +131,8 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
       <p v-for="(l, i) in problems" :key="`p${i}`" class="component-page-line component-unavailable" :data-testid="l.testid">{{ l.text }}</p>
     </section>
 
-    <!-- Its settings: the workspace's, yours; this device's where they are kept (Settings › Host). -->
-    <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
+    <!-- Its settings: the workspace's, yours; this device's. -->
+    <section v-if="panels.length || panelsLater" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
       <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note" data-testid="component-settings-later">{{ panelsLater }}</p>
@@ -154,9 +152,6 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
         </div>
         <FeatureMount :mount="placeOf(p)?.mount ?? p.mount" />
       </div>
-      <p v-if="deviceSettings" class="pref-note" data-testid="component-device-settings">
-        {{ S.components.page.deviceSettings }} <button type="button" class="link" data-testid="component-to-host" @click="emit('host')">{{ S.components.page.toHost }}</button>
-      </p>
     </section>
 
     <!-- Your keys for it (0298): yours alone, whichever level it is on at. -->
@@ -166,7 +161,7 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
       <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :kept-on-server="keptOnServer" />
     </section>
 
-    <!-- What this computer holds of it: what its owner decides of it (whether code runs, and where: 0585, step 3), its
+    <!-- What this computer holds of it: what its owner decides of it (whether code runs, where, within what limits: 1007), its
          downloads. -->
     <section v-if="tools.length || $slots.computer" class="settings-part" data-testid="component-tools">
       <h4>{{ S.components.page.thisComputer }}</h4>

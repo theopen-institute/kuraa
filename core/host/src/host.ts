@@ -213,7 +213,7 @@ export interface HostOptions extends PortOptions {
    */
   features?: HostFeature[];
   /**
-   * Whether one of the device's features is on here (0417 §10: Settings › Host), as the hub's settings say:
+   * Whether one of the device's features is on here (0417 §10: Settings › Components), as the hub's settings say:
    * what runs code (0427 §6) is read only from those on. Absent (no hub to switch them), every one given is on (0874).
    */
   deviceFeatureOn?: (id: string) => boolean;

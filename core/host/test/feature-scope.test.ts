@@ -118,7 +118,7 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     expect(features.find((f) => f.id === 'theme')).toMatchObject({ on: true, workspace: true, scope: 'person', settings: {} });
     // A workspace's says nothing of scope.
     expect(features.find((f) => f.id === 'words')!.scope).toBeUndefined();
-    expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Host, not for a workspace' } });
+    expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Components, in the Device tab, not for a workspace' } });
     expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components, in the You tab, not for a workspace');
     // A person's has settings for the workspace all the same (0592: Running code's packages), never its switch: the
     // `on` a workspace from before wrote for it dropped as they are saved.

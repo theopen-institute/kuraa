@@ -85,7 +85,7 @@ export interface Settings {
   saveBattery: SaveChoice;
   saveData: SaveChoice;
   /**
-   * The device's features switched on or off here (0417 §10: Settings › Host), by id; one not named is as its
+   * The device's features switched on or off here (0417 §10: Settings › Components), by id; one not named is as its
    * manifest's `onByDefault` says. Kept as the device's name is, apart from the rest (PUT /hub/api/device-features).
    */
   deviceFeatures: Record<string, boolean>;
@@ -96,7 +96,7 @@ export interface Settings {
    */
   personHere?: Record<string, boolean>;
   /**
-   * What this device chose for its slots (0417 §7: Settings › Host), by slot: the navigation region's surface (its
+   * What this device chose for its slots (0417 §7: Settings › Components), by slot: the navigation region's surface (its
    * id), the feature drawing the page's menus. One not named is Kuraa's own. Kept as `deviceFeatures` is (PUT
    * /hub/api/device-slots).
    */

@@ -12,8 +12,8 @@
 // Delete this workspace (0545: off all your computers, each folder in the Trash). Its branch and version are not shown here (0230). Its name is
 // the section's heading, renamed there (SettingsWindow, 0061). Which components
 // it uses (its features, and their settings; its online copy) is in Settings ›
-// Components, in its Workspace column (0095); which of them fills each of its slots, where more than one offers to
-// (0417 §7: search, citing, compiling…), is chosen here, kept in the workspace for everyone in it (SlotChoices). Each of these is done at once,
+// Components, in its Workspace tab (0095, 0614), and so is which of them does what several offer to (0417 §7, 1007).
+// Each of these is done at once,
 // asking first where it should, as it always was: none waits for the window to
 // close.
 import { computed, onMounted, ref, shallowRef } from 'vue';
@@ -28,8 +28,6 @@ import PrivacySection from './PrivacySection.vue';
 import MemberView from './MemberView.vue';
 import RemovalView from './RemovalView.vue';
 import { mayClaim as mayClaimHere, type Who } from './peopleView.js';
-import type { SlotOffer } from './featureHost.js';
-import SlotChoices from './SlotChoices.vue';
 import WorkspaceHealth from './WorkspaceHealth.vue';
 import WorkspaceKept from './WorkspaceKept.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
@@ -43,10 +41,6 @@ const props = defineProps<{
   hubWorkspace?: string | null;
   /** The host lets people take this workspace off its list. */
   canRemove: boolean;
-  /** The slots (0417 §7), the workspace's among them; whether you may choose them (as you may its features); choosing. */
-  slotOffers: SlotOffer[];
-  mayChooseSlots: boolean;
-  setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
 const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: [] }>();
@@ -154,7 +148,6 @@ async function claimed() {
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <!-- Privacy (0914): whether it is sealed, and whether its owner reads everything; changed there where it can be. -->
       <PrivacySection :api="api" @changed="loadPeers" />
-      <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <WorkspaceKept v-if="health" :facts="facts" />
       <!-- The commands (0876): Claim ownership…, for anyone but the owner; Switch to sealed refs…, the owner's. Seal… is
            Privacy's; Duplicate… is beside Rename… in the heading (0953); that sealed refs are used, WorkspaceKept's Sync. -->

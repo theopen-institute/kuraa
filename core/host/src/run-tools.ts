@@ -72,7 +72,7 @@ export class RunTools {
   /** Start downloading a tool (or join its download). Resolves once it has started; `done` when it has finished. */
   async downloadTool(id: string): Promise<{ ok: boolean; message: string; done: Promise<ToolResult> }> {
     const tool = this.toolOrThrow(id);
-    if (!this.environment.allowInstalls) return refused('Downloading tools is off. Turn it on in this host’s Settings.');
+    if (!this.environment.allowInstalls) return refused('Downloading tools is off. Turn it on in Settings › Components › Running code.');
     const env = await this.toolEnv();
     const why = this.tools.cannotInstall(tool, env.arch);
     if (why) return refused(why);
@@ -84,7 +84,7 @@ export class RunTools {
 
   async removeTool(id: string): Promise<{ ok: boolean; message: string; done: Promise<ToolResult> }> {
     const tool = this.toolOrThrow(id);
-    if (!this.environment.allowInstalls) return refused('Removing tools is off. Turn it on in this host’s Settings.');
+    if (!this.environment.allowInstalls) return refused('Removing tools is off. Turn it on in Settings › Components › Running code.');
     const done = this.tools.remove(tool);
     void done.catch((e: Error) => this.o.log(`tools: could not remove ${tool.id}: ${e.message}`));
     return { ok: true, message: `Removing ${tool.label}…`, done };
@@ -110,7 +110,7 @@ export class RunTools {
   async addToolParts(id: string, names: string[], by: PresenceUser | null, status?: (m: string) => void): Promise<ToolResult & { added: string[] }> {
     const tool = this.toolOrThrow(id);
     if (!tool.parts) return { ok: false, message: `${tool.label} has no parts to add.`, log: '', added: [] };
-    if (!this.environment.allowInstalls) return { ok: false, message: `Adding ${tool.parts.label} is off. Turn it on in this host’s Settings.`, log: '', added: [] };
+    if (!this.environment.allowInstalls) return { ok: false, message: `Adding ${tool.parts.label} is off. Turn it on in Settings › Components › Running code.`, log: '', added: [] };
     const result = await this.tools.addParts(tool, names, await this.toolEnv(), status);
     if (result.added.length) await this.recordParts(tool, result.added, by).catch((e: Error) => this.o.log(`could not record ${tool.parts!.label}: ${e.message}`));
     return result;
@@ -200,7 +200,7 @@ export class RunTools {
           const names = this.untried(tool, parts.missing(log).filter((n) => parts.valid(n) && !tried.has(n) && !have.get(tool.id)?.includes(n)));
           if (!names.length) continue;
           if (!this.environment.allowInstalls) {
-            return { ok: false, message: `It needs ${parts.label} this computer lacks: ${names.join(', ')}. Adding them is off in this host’s Settings.`, added: [] };
+            return { ok: false, message: `It needs ${parts.label} this computer lacks: ${names.join(', ')}. Adding them is off in Settings › Components › Running code.`, added: [] };
           }
           for (const n of names) tried.add(n);
           status(`Adding ${parts.label}: ${names.join(', ')}…`);

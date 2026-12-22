@@ -1,4 +1,4 @@
-// Scope (0417 §10, step 5a): a device's features switched in Settings › Host, kept by the hub where the page is
+// Scope (0417 §10, step 5a): a device's features switched in Settings › Components, kept by the hub where the page is
 // its owner's, else by the browser (one browser's choice not another's); a person's in Settings › Components, on
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHost, startHub } from '../../../core/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
-import { componentsTab, openComponents, openSettings, unfoldAppsOwn } from './settings.js';
+import { componentsTab, openComponentPage, openComponents, openSettings, unfoldAppsOwn } from './settings.js';
 import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../../apps/web/dist', import.meta.url));
@@ -46,25 +46,23 @@ async function openSettingsAnyhow(page: Page): Promise<void> {
   await expect(page.getByTestId('settings-window')).toBeVisible();
 }
 
-test('Settings › Host: its features this device runs, each with its settings here, kept by the hub; not a workspace’s to switch', async ({ page }) => {
+test('Settings › Components, Device: a feature of this device’s, its settings here on its page (1007), kept by the hub; not a workspace’s to switch', async ({ page }) => {
   const hub = await ownHub();
   try {
     await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
-    await page.getByTestId('settings-tab-host').click();
-    const device = page.getByTestId('settings-device');
-    await expect(device.getByTestId('component:device-feature:notifications')).toBeVisible();
-    // What a browser does not offer (the menu bar, the system's menus, touch feedback) is not listed here (0548).
-    for (const id of ['menu-bar', 'popup-menus', 'haptics']) await expect(device.getByTestId(`component:device-feature:${id}`)).toHaveCount(0);
-    const on = device.getByTestId('device-feature-notifications');
+    await page.getByTestId('settings-tab-components').click();
+    await componentsTab(page, 'device');
+    const on = page.getByTestId('components-device').getByTestId('feature-this-device-notifications');
     await expect(on).toBeChecked();
-    // Its settings for this device, under its switch.
-    await expect(device.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
-
-    await on.uncheck();
-    await expect(on).not.toBeChecked();
-    await expect(device.getByTestId('feature-device-notifications')).toHaveCount(0);
+    // Its settings for this device, on its page, where it is switched too.
+    await openComponentPage(page, 'notifications');
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    const switched = page.getByTestId('page-level-device').getByRole('checkbox');
+    await switched.uncheck();
+    await expect(switched).not.toBeChecked();
+    await expect(page.getByTestId('feature-device-notifications')).toHaveCount(0);
     // Kept by the hub, for its notices too.
     const kept = async () => (await (await fetch(`${hub.url}/hub/api/device-features`, { headers: { authorization: `Bearer ${hub.token}` } })).json()) as { features: Record<string, boolean> };
     await expect.poll(kept).toEqual({ features: { notifications: false } });
@@ -72,9 +70,6 @@ test('Settings › Host: its features this device runs, each with its settings h
     await page.reload();
     await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
     await openSettings(page);
-    await page.getByTestId('settings-tab-host').click();
-    await expect(page.getByTestId('device-feature-notifications')).not.toBeChecked();
-
     // Not the workspace's to switch: in Components, switched under the Device tab (0592, step 3; 0614); not under
     // the Workspace tab, how the workspace is organised.
     await page.getByTestId('settings-tab-components').click();
@@ -107,19 +102,20 @@ test('a device’s feature where no hub keeps them: on in one browser, off in an
       await p.goto(`${host.url}/?token=${host.token}&name=Owner`);
       await p.getByTestId('file:notes.md').waitFor();
       await openSettingsAnyhow(p);
-      await p.getByTestId('settings-tab-host').click();
-      return p.getByTestId('settings-device');
+      await p.getByTestId('settings-tab-components').click();
+      await componentsTab(p, 'device');
+      return p.getByTestId('components-device');
     };
     const first = await open(await one.newPage());
     // On by default; turned off in the first browser.
-    await expect(first.getByTestId('device-feature-notifications')).toBeChecked();
-    await first.getByTestId('device-feature-notifications').uncheck();
-    await expect(first.getByTestId('device-feature-notifications')).not.toBeChecked();
+    await expect(first.getByTestId('feature-this-device-notifications')).toBeChecked();
+    await first.getByTestId('feature-this-device-notifications').uncheck();
+    await expect(first.getByTestId('feature-this-device-notifications')).not.toBeChecked();
     const second = await open(await two.newPage());
-    await expect(second.getByTestId('device-feature-notifications')).toBeChecked();
+    await expect(second.getByTestId('feature-this-device-notifications')).toBeChecked();
     // The first keeps its own.
     const again = await open(await one.newPage());
-    await expect(again.getByTestId('device-feature-notifications')).not.toBeChecked();
+    await expect(again.getByTestId('feature-this-device-notifications')).not.toBeChecked();
   } finally {
     await one.close();
     await two.close();

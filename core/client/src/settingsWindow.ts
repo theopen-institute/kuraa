@@ -32,7 +32,8 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
   function openSettings(section?: SettingsSection) {
     ctx.docMenu.value = null;
     settingsSection.value = section ?? null;
-    settingsAt.value = null;
+    // This device's features (a component's place, or a link's): Components' Device tab (1007).
+    settingsAt.value = section === 'device' ? { tab: 'device' } : null;
     settingsYouAt.value = null;
     settingsOpen.value = true;
   }

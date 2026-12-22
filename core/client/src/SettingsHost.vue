@@ -1,22 +1,23 @@
 <script setup lang="ts">
 // Settings › Host (decisions 0064, 0083, 0084): how the host program itself
-// works, for everyone using it and every workspace on it: other computers,
-// running code's limits and permissions, new workspaces, saving. Its owner's to
+// works, for everyone using it and every workspace on it: battery and data,
+// updates, other computers, new workspaces, saving, disk use. Its owner's to
 // change (0047), the ones most people need in view and the others under
-// Advanced; a setting a flag overrides says so. What the host can do, its
-// components, is Settings › Components, beneath it in the window's list. To
-// anyone else, what it lets code do (0201): its operator's, shown, not changed.
+// Advanced; a setting a flag overrides says so. The core's settings alone
+// (1007): a component's, running code's and rendering's among them, are on its
+// page in Settings › Components.
 //
 // The owner's changes, here and in Components (one form, hostSettings.ts), are
 // applied once, as the window closes: every workspace reopens (writing and
 // committing first), then the page reloads; a value that is wrong is refused,
 // saying what (0063).
-import { shallowRef, watch } from 'vue';
-import type { HostAllows, HostApi, HubApi } from './api.js';
+import { shallowRef } from 'vue';
+import type { HostApi, HubApi } from './api.js';
 import type { NamedStyle } from '@kuraa-writer/theme-kit';
-import type { FolderPurpose, Shell } from './shell.js';
+import type { Shell } from './shell.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
+import { useFolderChoice } from './folderChoice.js';
 import { useForApi } from './forApi.js';
 import ErrorBanner from './ErrorBanner.vue';
 import FolderPicker from './FolderPicker.vue';
@@ -49,7 +50,7 @@ function chooseSaving(key: keyof SaveChoices, value: SaveChoice) {
 
 const props = defineProps<{
   hub: HubApi;
-  /** The open workspace's host: what it lets code do, said to anyone but its owner. */
+  /** The open workspace's host. */
   api: HostApi;
   shell: Shell;
   /** The host's settings, as its owner changes them (shared with Settings › Components). */
@@ -59,60 +60,20 @@ const props = defineProps<{
   /** Why they cannot be, if they cannot. */
   ownerOff: string | null;
 }>();
-const { view, loadError, error, f, editable, flagged } = props.form;
-
-/** What the host lets code do, to anyone but its owner (who sees the settings themselves). */
-const allows = shallowRef<HostAllows | null>(null);
-watch(() => [props.api, props.canChangeSettings] as const, ([api, owner]) => {
-  allows.value = null;
-  if (!owner) api.components().then((c) => {
-    if (api === props.api) allows.value = c.allows ?? null;
-  }, () => undefined);
-}, { immediate: true });
+const { view, loadError, f, editable, flagged } = props.form;
 
 /** The styles its owner added (0212, step 4), to say what they may do. */
 const { value: styles } = useForApi<NamedStyle[]>('styles', () => props.api, (api) => api.styles(), () => []);
 
-/** Choosing a folder: the shell's own dialog, else the page's. */
-const picking = shallowRef<{ purpose: FolderPurpose; title: string; start: string | null } | null>(null);
-async function choose(purpose: 'workspaces' | 'data') {
-  const current = purpose === 'data' ? f.dataDir ?? view.value!.defaultDataDir : f.workspaces ?? view.value!.defaultWorkspaces;
-  // The system's dialog where the app has one for its host (0369), else the page's own picker.
-  const folder = props.shell.platform?.get('pick')?.folder;
-  if (folder) {
-    const picked = await folder(purpose);
-    if (picked) chosen(purpose, picked);
-  } else {
-    picking.value = { purpose, title: purpose === 'data' ? S.preferences.whereData : S.preferences.whereNew, start: current };
-  }
-}
-function chosen(purpose: FolderPurpose, path: string) {
-  picking.value = null;
-  if (purpose === 'data') f.dataDir = path;
-  else f.workspaces = path;
-}
-
-defineExpose({ picking });
+/** Choosing where new workspaces go. */
+const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
 </script>
 
 <template>
   <div class="settings-host">
     <form :data-testid="canChangeSettings ? 'preferences' : undefined" novalidate @submit.prevent>
-      <div v-if="error" class="components-error" role="alert" data-testid="pref-error">{{ error }}</div>
       <div class="settings-cards" data-testid="host-settings">
         <p v-if="!canChangeSettings" class="pref-note" data-testid="settings-owner-off">{{ ownerOff ?? S.preferences.notYours }}</p>
-        <fieldset v-if="!canChangeSettings && allows" class="settings-part pref-group" data-testid="host-allows">
-          <legend>{{ S.preferences.allows }}</legend>
-          <ul class="host-allows">
-            <li data-testid="host-allows-run">{{ allows.runCode ? S.preferences.allowsRun(allows.environment?.label ?? '', allows.environment?.sandboxed ?? true) : S.preferences.allowsNoRun }}</li>
-            <template v-if="allows.runCode">
-              <li data-testid="host-allows-network">{{ allows.network ? S.preferences.allowsNetwork : S.preferences.allowsNoNetwork }}</li>
-              <li data-testid="host-allows-write">{{ allows.write ? S.preferences.allowsWrite : S.preferences.allowsNoWrite }}</li>
-              <li v-if="allows.longestRun !== undefined" data-testid="host-allows-longest">{{ S.preferences.allowsLongestRun(allows.longestRun === null ? null : Math.round(allows.longestRun / 60_000)) }}</li>
-            </template>
-            <li data-testid="host-allows-installs">{{ allows.installs ? S.preferences.allowsInstalls : S.preferences.allowsNoInstalls }}</li>
-          </ul>
-        </fieldset>
         <!-- Styles its owner added (0212, step 4): full access, said plainly, to its owner and everyone else. -->
         <fieldset v-if="styles.length" class="settings-part pref-group" data-testid="host-styles">
           <legend>{{ S.style.hostLegend }}<HelpTip :text="canChangeSettings ? S.style.hostOwner : S.style.hostOthers" :about="S.style.hostLegend" /></legend>
@@ -167,73 +128,11 @@ defineExpose({ picking });
             </details>
           </fieldset>
 
-          <fieldset class="settings-part pref-group">
-            <legend>{{ S.preferences.running }}</legend>
-            <label class="pref-check"><input v-model="f.allowInstalls" type="checkbox" :disabled="flagged('allowInstalls')" data-testid="pref-installs"> <span>{{ S.preferences.installs }}<HelpTip :text="S.preferences.installsHint" :about="S.preferences.installs" /></span>
-              <span v-if="flagged('allowInstalls')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowInstalls!) }}</span>
-            </label>
-            <label class="pref-check"><input v-model="f.renderWhereCodeRuns" type="checkbox" :disabled="flagged('renderWhereCodeRuns')" data-testid="pref-render-where-code-runs"> <span>{{ S.preferences.renderWhereCodeRuns }}<HelpTip :text="S.preferences.renderWhereCodeRunsHint" :about="S.preferences.renderWhereCodeRuns" /></span>
-              <span v-if="flagged('renderWhereCodeRuns')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderWhereCodeRuns!) }}</span>
-            </label>
-            <div class="pref-run-for">
-              <label for="pref-run-for" class="pref-note">{{ S.preferences.runFor }}</label><HelpTip :text="S.preferences.runForHint" :about="S.preferences.runFor" />
-              <select id="pref-run-for" v-model="f.runFor" :disabled="flagged('runFor')" data-testid="pref-run-for">
-                <option value="nobody">{{ S.preferences.runForNobody }}</option>
-                <option value="own">{{ S.preferences.runForOwn }}</option>
-                <option value="members">{{ S.preferences.runForMembers }}</option>
-              </select>
-              <span v-if="flagged('runFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runFor!) }}</span>
-            </div>
-            <div class="pref-run-for">
-              <label for="pref-render-for" class="pref-note">{{ S.preferences.renderFor }}</label><HelpTip :text="S.preferences.renderForHint" :about="S.preferences.renderFor" />
-              <select id="pref-render-for" v-model="f.renderFor" :disabled="flagged('renderFor')" data-testid="pref-render-for">
-                <option value="nobody">{{ S.preferences.runForNobody }}</option>
-                <option value="own">{{ S.preferences.runForOwn }}</option>
-                <option value="members">{{ S.preferences.runForMembers }}</option>
-              </select>
-              <span v-if="flagged('renderFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.renderFor!) }}</span>
-            </div>
-            <details data-testid="pref-run-advanced">
-              <summary>{{ S.preferences.advanced }}</summary>
-              <div>
-                <div>
-                  <div class="pref-note">{{ S.preferences.limits }}<HelpTip :text="S.preferences.limitsHint" :about="S.preferences.limits" /></div>
-                  <div class="pref-limits">
-                    <label class="field">{{ S.preferences.memory }} <input v-model="f.memory" type="text" :disabled="flagged('memory')" :placeholder="view.defaults.memory" data-testid="pref-memory" spellcheck="false"></label>
-                    <label class="field">{{ S.preferences.cpus }} <input v-model="f.cpus" type="number" :disabled="flagged('cpus')" min="0.1" step="0.1" :placeholder="String(view.defaults.cpus)" data-testid="pref-cpus"></label>
-                    <label class="field">{{ S.preferences.disk }} <input v-model="f.disk" type="text" :disabled="flagged('disk')" :placeholder="view.defaults.disk" data-testid="pref-disk" spellcheck="false"></label>
-                  </div>
-                  <span v-if="flagged('memory') || flagged('cpus') || flagged('disk')" class="pref-hint flag">{{ S.preferences.fromFlag(`${FLAGS.memory} / ${FLAGS.cpus} / ${FLAGS.disk}`) }}</span>
-                </div>
-                <div>
-                  <div class="pref-note">{{ S.preferences.mayAsk }}<HelpTip :text="S.preferences.mayAskHelp" :about="S.preferences.mayAsk" /></div>
-                  <label class="pref-check"><input v-model="f.allowWrite" type="checkbox" :disabled="flagged('allowWrite')" data-testid="pref-allow-write"> {{ S.preferences.allowWrite }}
-                    <span class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
-                    <span v-if="flagged('allowWrite')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowWrite!) }}</span>
-                  </label>
-                  <label class="pref-check"><input v-model="f.allowNetwork" type="checkbox" :disabled="flagged('allowNetwork')" data-testid="pref-allow-network"> {{ S.preferences.allowNetwork }}
-                    <span class="pref-hint warn">{{ S.preferences.allowNetworkHint }}</span>
-                    <span v-if="flagged('allowNetwork')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowNetwork!) }}</span>
-                  </label>
-                </div>
-                <div>
-                  <div class="pref-note">{{ S.preferences.dataDir }}<HelpTip :text="S.preferences.dataDirHint" :about="S.preferences.dataDir" /></div>
-                  <div class="pref-row">
-                    <input type="text" readonly :value="f.dataDir ?? view.defaultDataDir" :aria-label="S.preferences.dataDir" data-testid="pref-data-dir">
-                    <button type="button" :disabled="flagged('dataDir')" data-testid="pref-data-dir-choose" @click="choose('data')">{{ S.preferences.choose }}</button>
-                    <button type="button" :disabled="flagged('dataDir')" @click="f.dataDir = null">{{ S.preferences.default }}</button>
-                  </div>
-                  <span v-if="flagged('dataDir')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.dataDir!) }}</span>
-                </div>
-              </div>
-            </details>
-          </fieldset>
-
           <fieldset v-if="view.canAdd && !view.workspacesFixed" class="settings-part pref-group">
             <legend>{{ S.preferences.workspaces }}</legend>
             <div class="pref-row">
               <input type="text" readonly :value="f.workspaces ?? view.defaultWorkspaces" :aria-label="S.preferences.whereNew" data-testid="pref-workspaces">
-              <button type="button" :disabled="flagged('workspaces')" data-testid="pref-workspaces-choose" @click="choose('workspaces')">{{ S.preferences.choose }}</button>
+              <button type="button" :disabled="flagged('workspaces')" data-testid="pref-workspaces-choose" @click="folder.choose()">{{ S.preferences.choose }}</button>
               <button type="button" :disabled="flagged('workspaces')" @click="f.workspaces = null">{{ S.preferences.default }}</button>
             </div>
             <span v-if="flagged('workspaces')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.workspaces!) }}</span>
@@ -265,6 +164,6 @@ defineExpose({ picking });
         <SettingsDiskUse v-if="canChangeSettings" :hub="hub" />
       </div>
     </form>
-    <FolderPicker v-if="picking" :hub="hub" :title="picking.title" :start="picking.start" @chosen="(p) => chosen(picking!.purpose, p)" @cancel="picking = null" />
+    <FolderPicker v-if="folder.picking.value" :hub="hub" :title="folder.title" :start="folder.start()" @chosen="folder.chosen" @cancel="folder.cancel()" />
   </div>
 </template>

@@ -882,9 +882,14 @@ export class PeerNode {
     return this.signingKeyNow();
   }
 
-  /** Whether a device's person may change a file, by the workspace's write rules (access.ts, mayWrite). */
-  mayWrite(device: string, path: string): boolean {
-    return this.membership.access.mayWrite(device, path);
+  /** Whether a device's person may change a file, as the gate will judge it, in the space it is in (access.ts, mayWrite). */
+  mayWrite(device: string, path: string, space: string | null, beside?: boolean): boolean {
+    return this.membership.access.mayWrite(device, path, space, beside);
+  }
+
+  /** The policy who may do what is asked of now (mayWrite): another once it has changed; null before it is first read. */
+  get policyVersion(): string | null {
+    return this.membership.access.policy?.version ?? null;
   }
 
   /** Whether a device (this one too) is a server's, as the policy said when the members last changed (0099). */

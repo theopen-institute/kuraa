@@ -6,6 +6,7 @@
 // make a base. The membership and policy part of a workspace's node (node.ts: PeerNode in three, 0792 R6), which it
 // reaches through MembershipContext.
 import { join } from 'node:path';
+import { isThere } from '../base/files.js';
 import { writeAllowedSigners } from '../signing.js';
 import type { SigningKey } from '../signer.js';
 import type { StepTimer } from '../slowSteps.js';
@@ -162,6 +163,7 @@ export class NodeMembership {
       identity: ctx.identity,
       closing: () => ctx.closing(),
       sayHealth: () => ctx.sayHealth(),
+      isThere: (path) => isThere(join(o().dir, path)),
     });
   }
 

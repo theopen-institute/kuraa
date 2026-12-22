@@ -66,7 +66,7 @@ export class WorkElsewhere {
         return { key, person, name: (await this.node.identity.personOf(key))?.name ?? key.slice(0, 8) };
       },
       mayRead: (key, path) => this.node.mayReadSpace(key, this.host.spaceOf(path)),
-      mayWrite: (key, path) => this.node.mayWrite(key, path),
+      mayWrite: (key, path) => this.node.mayWrite(key, path, this.host.spaceOf(path)),
       log: (m) => this.host.log(m),
     });
   }

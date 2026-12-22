@@ -51,7 +51,7 @@
 import { hashing, randomBytes } from '../base/crypto.js';
 import * as decoding from 'lib0/decoding';
 import * as encoding from 'lib0/encoding';
-import { covers, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
+import { covers, documentBeyond, type PresenceUser, type Relay } from '@kuraa-writer/session/server';
 import type { Repository } from '../repository.js';
 import { first, holderAmong, readView, together, VIEW_MOST, type View } from './leadership.js';
 import { commitSigner } from '../signing.js';
@@ -132,8 +132,8 @@ export interface RoomsHost {
   namedVersion(name: string, message: string): Promise<string | null>;
   /** Write and commit a room now, if this device leads it (one moving to another session). */
   settleRoom(name: string): Promise<void>;
-  /** Move a room to another device's session of the file (0077), only while `ready`; else false. */
-  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean>;
+  /** Move a room to another device's session of the file (0077), only while `ready`; else false. `why`: what its people are told, where it is not that others were joined. */
+  switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean, why?: string): Promise<boolean>;
 }
 
 /** Bytes: as they are on the rooms channel, base64 from a device that has only the control channel (link.ts). */
@@ -245,6 +245,10 @@ interface Local {
   /** Holding the lead, it cannot save now, as last looked (0865): said in its view, so another session is kept in a meeting. */
   paused: boolean;
   stuckTimer: NodeJS.Timeout | null;
+  /** The document was changed here, by a person who might (1000 R1): looked at if they no longer may (yieldText). */
+  wrote: boolean;
+  /** The others asked what they hold of it (yieldText). */
+  yieldingText: boolean;
 }
 
 /** How long a device waits for another's answer (a session's state, a named version). */
@@ -253,6 +257,10 @@ const ASK_MS = 5000;
 const MEET_MS = 250;
 /** How long one that passed a holder over waits for it to hand the lead on, before going on without it (0246). */
 const HANDOVER_MS = 10_000;
+/** How long an edit is given to go from one device to another, before it is asked whether it was taken (yieldText). */
+const TAKEN_MS = 1000;
+/** What a room's people are told where what they wrote was not taken, as they might no longer change the file (yieldText). */
+const NOT_TAKEN = 'You may no longer change this file. What you wrote in it since is not kept, and it is shown as the others have it.';
 /** The least time a holder is given to commit before it is passed over (HostTimings.stallMs): a busy computer is slow, not stalled. */
 const STALL_LEAST_MS = 60_000;
 /** How many commits said, not yet proven, a room keeps. */
@@ -399,6 +407,8 @@ export class Rooms implements RoomsAcross {
   private closed = false;
   /** Git here in the middle of an operation, or without a branch (0865): said in this device's views. */
   private gitPaused = false;
+  /** The policy the rooms were last looked at by (rulesMoved). */
+  private rules: string | null = null;
 
   constructor(private readonly host: RoomsHost, private readonly node: PeerNode) {
     const relay = host.sessionRelay;
@@ -415,6 +425,8 @@ export class Rooms implements RoomsAcross {
         for (const link of this.peersIn(room)) if (link.key !== via) this.send(link, { type: 'room', op: 'update', key: room.key, update, sync: true });
         return;
       }
+      const mine = this.local.get(room.key);
+      if (mine?.session === room.session && !mine.wrote) mine.wrote = this.may(this.node.myKey, room.path);
       // Made here: signed, so that every device it reaches through others takes it as this one's (0807).
       const by = source.from === 'host' ? null : source.user;
       const signed = this.signEdit(room.session, room.key, update);
@@ -479,7 +491,7 @@ export class Rooms implements RoomsAcross {
    * own maps. Where no feature keeps state in rooms here, as before.
    */
   private takes(room: RoomView, update: Uint8Array, link: string, origin: string | null): boolean {
-    const docOk = this.node.mayWrite(link, room.path) && (origin === null || this.node.mayWrite(origin, room.path));
+    const docOk = this.may(link, room.path) && (origin === null || this.may(origin, room.path));
     if (!this.host.features.keepsRoomState()) return docOk;
     if (origin === null && docOk) return true;
     const w = this.host.sessionRelay.whatChanged(room.name, update);
@@ -548,6 +560,66 @@ export class Rooms implements RoomsAcross {
   }
 
   /**
+   * Who may change what may have changed (1000 R1). Devices hear of it one after another, so meanwhile one took edits
+   * another did not, and their rooms hold different texts. Each, as it hears, says again how far its rooms are, and is
+   * told how far the others' are: what it did not take and may now comes to it, and what it took goes to those that did
+   * not (`open`, `sync`). What was written here by a person who may change the file no longer, and no one took: yieldText.
+   */
+  rulesMoved(): void {
+    const now = this.node.policyVersion;
+    if (this.closed || now === this.rules) return;
+    this.rules = now;
+    for (const room of this.host.liveRooms()) {
+      for (const link of this.peersIn(room)) this.send(link, this.openMessage(room));
+      this.review(room.key);
+      this.yieldSoon(room.key);
+    }
+  }
+
+  private yieldSoon(key: string): void {
+    void this.yieldText(key).catch((e: Error) => this.log(`could not look whether what was written here was taken: ${e.message}`));
+  }
+
+  /**
+   * What was written here in a file this device's person may no longer change (1000 R1): the others, who knew so before
+   * this device did, may not have taken it, and never will. Were it left, this room would show a text no one else sees.
+   * Asked of each device with this one that may change the file: where they hold it all between them, it is in the text
+   * and nothing is done; else the room goes on from theirs, and its people are told (`reseeded`, `why`). A room this
+   * device leads is not looked at here: the others go on without it in a session of their own (goOn), to which it moves
+   * (meetOnce), and what it committed is refused where it comes, and said (Host.notKept).
+   */
+  private async yieldText(key: string): Promise<void> {
+    const room = this.host.liveRoom(key);
+    const l = this.local.get(key);
+    if (!room?.session || !l?.wrote || l.yieldingText || l.session !== room.session || room.leading || this.may(this.node.myKey, room.path)) return;
+    // None with this one: looked at again once one is (`sync`).
+    if (!this.peersIn(room).some((p) => this.may(p.key, room.path))) return;
+    const held = this.host.sessionRelay.state(room.name);
+    if (!held) return;
+    l.yieldingText = true;
+    try {
+      await new Promise((r) => setTimeout(r, TAKEN_MS));
+      const still = () => !this.closed && this.local.get(key) === l && l.session === this.host.liveRoom(key)?.session && !this.may(this.node.myKey, room.path);
+      if (!still()) return;
+      const theirs: { by: string; state: Uint8Array; base: string | null }[] = [];
+      await Promise.all(this.peersIn(room).filter((p) => this.may(p.key, room.path)).map(async (p) => {
+        const m = await this.ask(p, { type: 'room', op: 'want', key, id: '' });
+        if (m?.op === 'state' && m.session === room.session && m.state) theirs.push({ by: p.key, state: bytesOf(m.state), base: m.base ?? null });
+      }));
+      if (!theirs.length || !still()) return;
+      l.wrote = false;
+      if (!documentBeyond(held, theirs.map((t) => t.state))) return;
+      const from = theirs.find((t) => t.by === l.leader) ?? theirs[0]!;
+      if (await this.host.switchRoom(room.name, room.session, from.state, from.base, still, NOT_TAKEN)) {
+        this.log(`${room.path}: what was written here was not taken, as it may no longer be changed here: shown as the others have it`);
+        this.left(key, null);
+      } else l.wrote = true;
+    } finally {
+      l.yieldingText = false;
+    }
+  }
+
+  /**
    * Connected devices of this workspace that may read a document: none out of it, its link being let go of (0072), nor
    * held back (0670: node.ts, heldBack); and only those of this room protocol, unless `any` (what an older device has open is still counted: devicesWith).
    */
@@ -569,9 +641,14 @@ export class Rooms implements RoomsAcross {
     return this.linksFor(pathOf(key)).filter((l) => this.said(l.key, key)?.session === session);
   }
 
+  /** Whether a device's person may change a file, in the space it is in: as the gate would judge a commit of it (1000 R1). */
+  private may(device: string, path: string): boolean {
+    return this.node.mayWrite(device, path, this.host.spaceOf(path));
+  }
+
   /** Whether a device may change a room's document (0066). */
   private writes(room: { path: string }): (device: string) => boolean {
-    return (d) => this.node.mayWrite(d, room.path);
+    return (d) => this.may(d, room.path);
   }
 
   /** The devices with this one in a room's session (0246): those a path of links between devices that may change it reaches. */
@@ -601,7 +678,7 @@ export class Rooms implements RoomsAcross {
   }
 
   private fresh(session: string | null): Local {
-    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, paused: false, stuckTimer: null };
+    return { session, told: false, granted: false, holding: false, leader: null, with: [], views: new Map(), said: '', seq: 0, handedTo: null, lost: null, orphan: false, forks: new Map(), committed: new Map(), passedOver: new Set(), goingOn: false, owed: null, proven: null, provenBy: null, claims: [], stall: null, passing: null, yielding: false, stuck: 0, paused: false, stuckTimer: null, wrote: false, yieldingText: false };
   }
 
   private stopTimers(l: Local): void {
@@ -706,7 +783,7 @@ export class Rooms implements RoomsAcross {
     // (Not while going on without it, or waiting for it to hand on: it is passed over already. One passed over before, in
     // a session this device came to since, is watched as any.)
     // Nor on a device that may not change the document: its own edits, refused, are in its room and never committed.
-    if (room.leading || !holder || holder === this.node.myKey || l.granted || l.goingOn || l.passing || !this.node.mayWrite(this.node.myKey, room.path)) return clear();
+    if (room.leading || !holder || holder === this.node.myKey || l.granted || l.goingOn || l.passing || !this.may(this.node.myKey, room.path)) return clear();
     if (l.provenBy !== holder) {
       l.proven = null;
       l.provenBy = holder;
@@ -840,7 +917,7 @@ export class Rooms implements RoomsAcross {
 
   /** What this device sees of a room's session, said to the others there if it changed (0246); none from a device that may not change it. */
   private sayView(room: RoomView, l: Local): void {
-    if (!this.node.mayWrite(this.node.myKey, room.path)) return;
+    if (!this.may(this.node.myKey, room.path)) return;
     const sees = this.peersIn(room).map((p) => p.key).filter(this.writes(room)).sort().slice(0, VIEW_MOST);
     const paused = this.gitPaused || (room.leading && l.paused);
     const said = JSON.stringify([room.session, sees, room.leading, l.leader, paused]);
@@ -876,8 +953,8 @@ export class Rooms implements RoomsAcross {
    * together are linked through writers alone (withOf), so a view that came only through a reader names none of them.
    */
   private takeView(room: RoomView, l: Local, from: PeerLink, device: string, v: View): boolean {
-    if (device === this.node.myKey || !this.node.mayWrite(device, room.path)) return false;
-    if (from.key !== device && !this.node.mayWrite(from.key, room.path)) return false;
+    if (device === this.node.myKey || !this.may(device, room.path)) return false;
+    if (from.key !== device && !this.may(from.key, room.path)) return false;
     const had = l.views.get(device);
     if ((had && had.seq >= v.seq) || (!had && l.views.size >= VIEW_MOST)) return false;
     l.views.set(device, v);
@@ -934,7 +1011,9 @@ export class Rooms implements RoomsAcross {
   /** Go on in another session with the same document (a fork, made here or by another): told to every device, with the one before (`was`). */
   private follow(room: RoomView, session: string, was: string): void {
     this.host.setSession(room.name, session);
-    this.renew(room.key, session);
+    const wrote = this.local.get(room.key)?.wrote ?? false;
+    // The same document, what was written in it here too.
+    this.renew(room.key, session).wrote = wrote;
     const now = this.host.roomView(room.name)!;
     for (const link of this.linksFor(now.path)) this.send(link, this.openMessage(now, was));
   }
@@ -1066,7 +1145,7 @@ export class Rooms implements RoomsAcross {
   private handOn(key: string, l: Local, base: string | null, at: Uint8Array | null): void {
     const path = pathOf(key);
     if (!l.session || path === null) return;
-    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.node.mayWrite(d, path)), this.later(l));
+    const to = first(l.session, l.with.filter((d) => d !== this.node.myKey && this.may(d, path)), this.later(l));
     l.holding = false;
     if (!to) return;
     l.handedTo = to;
@@ -1147,7 +1226,7 @@ export class Rooms implements RoomsAcross {
     let kept: { session: string; links: PeerLink[] } | null = null;
     for (const s of led.length ? led : sessions) if (!kept || s.session < kept.session) kept = s;
     if (!kept) return null;
-    const source = kept.links.find((l) => this.node.mayWrite(l.key, pathOf(key) ?? '')) ?? null;
+    const source = kept.links.find((l) => this.may(l.key, pathOf(key) ?? '')) ?? null;
     if (!source) return null;
     const m = await this.ask(source, { type: 'room', op: 'want', key, id: '' });
     if (!m || m.op !== 'state' || typeof m.session !== 'string' || !m.state) return null;
@@ -1167,7 +1246,7 @@ export class Rooms implements RoomsAcross {
       const s = this.said(l.key, key)?.session;
       if (s && s !== except) by.set(s, [...(by.get(s) ?? []), l]);
     }
-    return [...by].filter(([, links]) => links.some((l) => this.node.mayWrite(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader), passed: links.some((l) => this.passed(l.key, key)), paused: links.some((l) => !!this.said(l.key, key)?.paused) }));
+    return [...by].filter(([, links]) => links.some((l) => this.may(l.key, path))).map(([session, links]) => ({ session, links, led: links.some((l) => !!this.said(l.key, key)?.leader), passed: links.some((l) => this.passed(l.key, key)), paused: links.some((l) => !!this.said(l.key, key)?.paused) }));
   }
 
   /**
@@ -1205,7 +1284,7 @@ export class Rooms implements RoomsAcross {
     if (!room?.session || !holder || holder === this.node.myKey) return null;
     const m: Extract<RoomMessage, { op: 'version' }> = { type: 'room', op: 'version', key: room.key, id: '', message: message.slice(0, 2000) };
     const direct = this.peersIn(room).find((p) => p.key === holder);
-    const through = direct ?? this.peersIn(room).find((p) => this.node.mayWrite(p.key, room.path));
+    const through = direct ?? this.peersIn(room).find((p) => this.may(p.key, room.path));
     if (!through) return null;
     const a = await this.ask(through, direct ? m : { ...m, to: holder, from: this.node.myKey }, holder);
     return a?.op === 'versioned' && typeof a.commit === 'string' ? a.commit : null;
@@ -1254,7 +1333,7 @@ export class Rooms implements RoomsAcross {
         }
         const now = this.host.liveRoom(m.key)!;
         if (m.session === now.session) {
-          const theyMay = this.node.mayWrite(link.key, now.path);
+          const theyMay = this.may(link.key, now.path);
           // Who edited it there since its last commit: credited by whichever device commits (its person, as the records say).
           if (m.people?.length && theyMay) this.host.addContributors(now.name, [this.credit(link.key)]);
           if (m.op === 'sync' && this.takes(now, bytesOf(m.update), link.key, null)) relay.applyPeerUpdate(now.name, bytesOf(m.update), link.key, null, { sync: true });
@@ -1270,6 +1349,8 @@ export class Rooms implements RoomsAcross {
             const local = this.local.get(now.key);
             const own = local?.session === now.session ? this.ownView(now, local) : null;
             if (own) this.send(link, own);
+            // With one that may change it: what was written here since this device's person might not (yieldText).
+            this.yieldSoon(now.key);
           }
           const people = relay.awarenessState(now.name);
           if (people) this.send(link, { type: 'room', op: 'awareness', key: now.key, update: people });
@@ -1299,7 +1380,7 @@ export class Rooms implements RoomsAcross {
         if (m.id !== undefined && !this.firstSeen(`base:${m.id}`)) return;
         const by = m.by ?? link.key;
         said.base = commit;
-        if (room && room.session === m.session && this.node.mayWrite(link.key, room.path) && this.node.mayWrite(by, room.path)) {
+        if (room && room.session === m.session && this.may(link.key, room.path) && this.may(by, room.path)) {
           const l = this.localOf(m.key);
           this.host.roomHolds(room.name, commit, atOf(m.at));
           if (m.sv !== undefined) {
@@ -1310,7 +1391,7 @@ export class Rooms implements RoomsAcross {
           }
           // Passed on, by a device of the session that may change it: to every device with the file (those of another
           // session hear what this one holds, to meet it).
-          if (m.id !== undefined && this.node.mayWrite(this.node.myKey, room.path)) {
+          if (m.id !== undefined && this.may(this.node.myKey, room.path)) {
             for (const other of this.linksFor(room.path)) if (other !== link && other.key !== by) this.send(other, { ...m, by });
           }
         }
@@ -1344,7 +1425,7 @@ export class Rooms implements RoomsAcross {
         return;
       }
       case 'pass': {
-        if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
+        if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.may(link.key, room.path)) return;
         const { over, to } = m;
         // Only the asker's own word: from it, or signed by it (0613 L15).
         if (!saidBy(link, to, m.sig, () => Buffer.from(roomPassText(m.session, m.id, over, to)))) {
@@ -1364,7 +1445,7 @@ export class Rooms implements RoomsAcross {
         return;
       }
       case 'lead': {
-        if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
+        if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.may(link.key, room.path)) return;
         const { from, to } = m;
         // Only the holder's own word: from it, or signed by it, however far passed on (0613 L15).
         if (!saidBy(link, from, m.sig, () => leadText(m.session, m.id, from, to, m.base ?? null, atOf(m.at)))) {
@@ -1380,7 +1461,7 @@ export class Rooms implements RoomsAcross {
         const v = l.views.get(from);
         if (v) l.views.set(from, { ...v, holds: false });
         if (!room.leading) {
-          if (to === this.node.myKey && this.node.mayWrite(to, room.path)) {
+          if (to === this.node.myKey && this.may(to, room.path)) {
             l.granted = true;
             this.log(`${room.path}: the lead of its session handed to this device`);
           } else l.handedTo = to;
@@ -1441,7 +1522,7 @@ export class Rooms implements RoomsAcross {
         if (!q || (q.device !== link.key && !(m.op === 'versioned' && m.to === this.node.myKey && m.from === q.device))) return;
         this.asked.delete(m.id);
         // A session's state is taken only from a device that may change the document.
-        q.answer(m.op === 'state' && !this.node.mayWrite(link.key, about ?? '') ? null : m);
+        q.answer(m.op === 'state' && !this.may(link.key, about ?? '') ? null : m);
         return;
       }
       case 'version': {
@@ -1460,7 +1541,7 @@ export class Rooms implements RoomsAcross {
           this.firstSeen(`versioned:${m.id}`);
           if (room) for (const other of this.peersIn(room)) this.send(other, answer);
         };
-        if (!room || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path) || !this.node.mayWrite(asker, room.path) || !room.leading) return reply(null);
+        if (!room || theirs.get(m.key)?.session !== room.session || !this.may(link.key, room.path) || !this.may(asker, room.path) || !room.leading) return reply(null);
         void this.host.namedVersion(room.name, m.message).then(reply, () => reply(null));
         return;
       }
@@ -1534,7 +1615,7 @@ export class Rooms implements RoomsAcross {
 
   /** This device's room moved into the session kept, its state asked of a device in it: whether it moved. */
   private async moveTo(key: string, name: string, kept: { session: string; links: PeerLink[]; led: boolean; passed: boolean }, ready: () => boolean): Promise<boolean> {
-    const source = kept.links.find((l) => this.node.mayWrite(l.key, pathOf(key) ?? '')) ?? kept.links[0]!;
+    const source = kept.links.find((l) => this.may(l.key, pathOf(key) ?? '')) ?? kept.links[0]!;
     const m = await this.ask(source, { type: 'room', op: 'want', key, id: '' });
     if (!m || m.op !== 'state' || m.session !== kept.session || !m.state) return false;
     if (!(await this.host.switchRoom(name, kept.session, bytesOf(m.state), m.base ?? null, ready))) return false;

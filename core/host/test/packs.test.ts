@@ -640,7 +640,7 @@ describe('what a device is served of its refs (0970)', () => {
       can: () => false,
     } as unknown as Policy;
     const identity = { members: async () => [{ key: 'them' }], whoIs: async (d: string) => (d === 'them' ? 'person' : 'me'), policy: async () => policy } as unknown as Identity;
-    const access = new Access({ git: () => { throw new Error('not here'); }, myKey: () => 'mine', identity, closing: () => false, sayHealth: async () => undefined });
+    const access = new Access({ git: () => { throw new Error('not here'); }, myKey: () => 'mine', identity, closing: () => false, sayHealth: async () => undefined, isThere: () => false });
     await access.update();
     return access;
   }

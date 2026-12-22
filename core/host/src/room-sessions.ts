@@ -232,16 +232,17 @@ export class RoomSessions {
    * never combine; the one whose leader has the higher key gives way, once the
    * other holds all of it): its people move to the new room, and edits of theirs
    * not yet here are carried across by the app. Only while `ready` (nothing in
-   * this session that is not in a commit the other holds); else false.
+   * this session that is not in a commit the other holds); else false. Told why (`why`), where it is not that others
+   * were joined: the same session taken again, as the others have it (1000 R1: rooms.ts, yieldText).
    */
-  async switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean): Promise<boolean> {
+  async switchRoom(name: string, session: string, state: Uint8Array, base: string | null, ready: () => boolean, why?: string): Promise<boolean> {
     return this.host.serial(async () => {
       const rec = this.port.rooms().named(name);
       if (!rec?.session || !this.port.relay().isOpen(name) || rec.dirty && leads(rec) || !ready()) return false;
       const old = this.port.rooms().renew(rec, this.host.workspace);
       rec.moveToSession(session, state, base);
       this.host.log(`moved ${rec.path} to another device's session of it`);
-      this.port.relay().broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room });
+      this.port.relay().broadcast(old, { type: 'reseeded', at: new Date().toISOString(), room: rec.room, ...(why ? { why } : {}) });
       this.port.relay().closeRoom(old);
       this.port.relay().release(old);
       this.port.scheduleDrop(rec);

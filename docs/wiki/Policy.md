@@ -273,7 +273,11 @@ made at the same time the one giving less counted). Once a checkpoint comes, it 
   room takes no edit of theirs to its document (their own comments still go in), rather than a commit the
   other devices then keep out (1000 R1).
 - **Live editing.** A document opens read only for whoever may not change it, and a person's own files
-  (their comments, say) take changes only from them. Who leads a session is read from each device's view,
+  (their comments, say) take changes only from them. A device takes another's edits as the gate would judge a commit
+  of them: in the space the file is in, someone's own file by the document it is beside, and `.kuraa/format.json` from
+  admins alone. Devices hear of a new permission one after another: once each has, the rooms on them hold one text
+  again. What someone wrote before their device heard that they may no longer change the file, and no one took, goes
+  from their page too, which says so (1000 R1). Who leads a session is read from each device's view,
   taken only from that device or passed on by one that may change the document (0975).
 - **Who is connected.** A device out has its links closed as soon as the others hold its removal: nothing
   that takes away ever waits.

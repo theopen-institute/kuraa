@@ -261,6 +261,8 @@ export interface PeerRooms {
   disconnected(link: PeerLink): void;
   /** Where another device's spaces are, or this one's, moved (1000 A17: which devices have a file's move into a space). */
   spacesMoved?(): void;
+  /** Who may change what, as this device knows it, may have changed (1000 R1). */
+  rulesMoved?(): void;
   message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void;
   /** The devices in a session of this path now. */
   devicesWith(path: string): PeerLink[];
@@ -377,6 +379,7 @@ export class Peers {
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
+      this.rooms?.rulesMoved?.();
       this.statusChanged();
       // What the change brings about here (0919, reacting.ts): places given back or by links, a lost key's links closed,
       // stale links unlinked; each once per change.

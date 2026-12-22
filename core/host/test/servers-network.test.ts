@@ -194,8 +194,8 @@ describe('a server in a workspace (0099)', () => {
     expect(own.servers).toMatchObject([{ key: sk, you: true }]);
     expect((await s.host.peers!.access('notes.md')).canWrite).toBe(false);
     // Its device never leads a room, nor are its edits taken in one: it may change no document.
-    expect(a.host.peers!.node.mayWrite(s.host.peers!.node.myKey, 'notes.md')).toBe(false);
-    expect(a.host.peers!.node.mayWrite(a.host.peers!.node.myKey, 'notes.md')).toBe(true);
+    expect(a.host.peers!.node.mayWrite(s.host.peers!.node.myKey, 'notes.md', null)).toBe(false);
+    expect(a.host.peers!.node.mayWrite(a.host.peers!.node.myKey, 'notes.md', null)).toBe(true);
     // No identity was made for it.
     expect((await s.host.peers!.status()).device.person).toBeNull();
   });

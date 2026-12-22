@@ -387,7 +387,7 @@ second way to hand a line over is wanted).
   `peerRooms` as the concrete `Rooms`.
 - **S3. A sealed-refs pack not held whole in memory** (`peers/sealedRefs.ts:393, 540, 560, 1226`, with no bound of
   size): built without the binary files in the first place, sealed part by part. Before a large workspace meets a
-  phone.
+  phone. *Done (r1221-sealed-pack-parts).*
 - **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
   file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
   life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin.

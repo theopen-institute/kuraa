@@ -922,5 +922,6 @@ minor with the member.
 
 A break is let through only at a kit's major, for an old declaration whose point's old major is still served through
 its translation. A component's own point taking a new major is refused whether its package is published or not: a new
-point instead. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
+point instead. Dropping a component's own point is let through, told and not refused, with what of its contract is
+marked `@since` that point: it is its owner's to drop. Until a kit is first published, its breaks are told, not refused. The JSON Schemas of the manifest, a theme, a language pack and a workspace's
 `features.json` are in `@kuraa-writer/component-test/schemas`.

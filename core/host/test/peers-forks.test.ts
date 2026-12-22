@@ -637,7 +637,8 @@ describe('equal members, and forks', () => {
         await until(() => ['unsent.md', 'laptop.md'].every((f) => existsSync(join(dir, f))) && readFileSync(join(dir, both), 'utf8').includes('From the phone.'), 40_000, `all of it on the ${whose}`);
       }
       // By a commit of its key now; and once: taken away since, it stays away.
-      expect(git(dirA, 'log', '--format=%s', '--', 'unsent.md').split('\n')).toContain('Put back what this device wrote before it was signed in again');
+      // (Its files come to the folder a moment before the branch is moved to the commit that has them.)
+      await until(() => git(dirA, 'log', '--format=%s', '--', 'unsent.md').split('\n').includes('Put back what this device wrote before it was signed in again'), 20_000, 'put back by a commit of its own');
       rmSync(join(dirA, 'unsent.md'));
       await a.host.serial((turn) => a.host.commitPaths(turn, ['unsent.md'], 'Not wanted'));
       await until(() => !existsSync(join(dirB, 'unsent.md')), 20_000, 'taken away on the phone');

@@ -82,6 +82,10 @@ every merge (`node dev/scripts/release-notes.mjs v0.1.0 v0.2.0` shows the draft 
 the people who will install it, delete the draft's first line, and run the same command again: the notes go
 in the tag's message, and the Release workflow publishes them, on the release's page and in `latest.json`, so
 installed copies show them with the update ([0262](../decisions/0262-release-notes-shown-in-the-app.md)).
+For now devices sync only with those of their own protocol: the oldest a device syncs in is its own, kept so by the
+owner rather than the one before ([1000](../decisions/1000-what-the-review-of-21-december-found.md), its *Not
+decided*), so a release that raises the protocol cuts off every device not yet updated, and what raises it is gathered
+into one release.
 `--notes <file>` takes notes written already, with no draft. The push runs the **Check** workflow (lint, typecheck and the unit tests)
 once, on the release commit; once it passes on a commit with a version tag, the **Release** workflow
 (`.github/workflows/release.yml`) builds it. If Check fails (a flaky test, say), re-running it starts

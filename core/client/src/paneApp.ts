@@ -13,8 +13,7 @@ import type { ShellState } from './shellState.js';
 /** What the shared state does not give: read as they are now, or done. */
 export type PaneAppParts = Omit<PaneGroupApp, 'ready' | 'editingSettings' | 'api' | 'settings' | 'workspace' | 'path' | 'shell' | 'shownDrawn' | 'docMenu' | 'features' | 'overPanels' | 'footPanels' | 'openSync' | 'narrow' | 'fh' | 'documentOf' | 'documentTick' | 'documentView' | 'editorSettings'> & {
   shell: () => Shell;
-  /** Each shown file's drawing (workspaceTree.ts), the ⋯ menu open, the open document as panels follow it, one pane seen at a time. */
-  shownDrawn: Readonly<Ref<Map<string, number>>>;
+  /** The ⋯ menu open, the open document as panels follow it, one pane seen at a time. */
   docMenu: Readonly<Ref<PaneGroupApp['docMenu']>>;
   openSync: Readonly<Ref<PaneGroupApp['openSync']>>;
   narrow: Readonly<Ref<boolean>>;
@@ -26,7 +25,7 @@ export type PaneAppParts = Omit<PaneGroupApp, 'ready' | 'editingSettings' | 'api
 };
 
 export function makePaneApp(state: ShellState, parts: PaneAppParts): PaneGroupApp {
-  const { shell, shownDrawn, docMenu, openSync, narrow, fh, docs, openSettingsAt, ...rest } = parts;
+  const { shell, docMenu, openSync, narrow, fh, docs, openSettingsAt, ...rest } = parts;
   return {
     get ready() { return state.ready.value; },
     get editingSettings() { return state.editingSettings.value; },
@@ -34,7 +33,8 @@ export function makePaneApp(state: ShellState, parts: PaneAppParts): PaneGroupAp
     get settings() { return state.settings.value; },
     get workspace() { return state.workspace.value; },
     get shell() { return shell(); },
-    get shownDrawn() { return shownDrawn.value; },
+    // Each shown file's drawing (workspaceTree.ts).
+    get shownDrawn() { return state.shownDrawn(); },
     get docMenu() { return docMenu.value; },
     get features() { return fh.features.value; },
     get overPanels() { return fh.overPanels.value; },

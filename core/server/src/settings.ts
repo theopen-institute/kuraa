@@ -69,6 +69,33 @@ const REPORTS = 'server-reports';
 export const reportsTaken = (s: ServerSettings): boolean => s.componentOptions?.[REPORTS]?.takes === true;
 /** Who may use it as one of their devices (0950), besides people with accounts: `members` the default, never kept. */
 export type DevicesFor = 'anyone' | 'members' | 'admins' | 'none';
+
+/** Who is asking for a server device, as far as `mayHaveDevice` asks: each looked up only where the rule needs it. */
+export interface DeviceAsker {
+  /** Whether they are this server's owner or an admin (0451). */
+  role(): boolean;
+  /** Whether they have an account here. */
+  account(): Promise<boolean>;
+  /** Whether they are in a workspace this server holds. */
+  member(): Promise<boolean>;
+}
+
+/**
+ * Who may have this server as one of their devices (0950), as its owner says (`devicesFor`, `members` the default):
+ * written once (1000 S7), asked as one is made for someone (`make`) and as it is used (`use`). Anyone using Kuraa, where
+ * it says so. Made: by its owner and admins, unless it says no one; by anyone in a workspace it holds, by default. Used:
+ * by whoever it was made for, by default (being in a workspace is asked as it is made, not again); where it says no one,
+ * or admins, by those with an account here (whose account is their server device, 0713), and by its owner and admins
+ * where it says admins.
+ */
+export async function mayHaveDevice(devicesFor: DevicesFor | undefined, asked: 'make' | 'use', who: DeviceAsker): Promise<boolean> {
+  const d = devicesFor ?? 'members';
+  if (d === 'anyone') return true;
+  if (asked === 'use') return d === 'members' || (await who.account()) || (d === 'admins' && who.role());
+  if (d === 'none') return false;
+  if (who.role()) return true;
+  return d === 'members' && (await who.member());
+}
 export type { ServerSettingsChange, ServerSettingsShown };
 export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'devicesFor', 'deviceMemory', 'keepRemovedDays', 'autoUpdate', 'reports'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */

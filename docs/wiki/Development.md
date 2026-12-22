@@ -86,8 +86,8 @@ staying in that browser. `KURAA_YOU=on pnpm dev` keeps them instead (with the de
 them at a time); `KURAA_YOU=off` leaves them alone.
 
 `pnpm dev`'s host runs with no app, so your identity is as a host's with none: it reads the identity of whoever is signed in in
-the desktop app's window (`~/.kuraa/people/<folder>/person.json`, by `~/.kuraa/people.json`; `~/.kuraa/person.json` on a
-computer whose app has not moved its first person into a folder of their own yet, [0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)).
+the desktop app's window (`~/.kuraa/people/<folder>/person.json`, by `~/.kuraa/people.json`,
+[0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)).
 Where the app has moved this device's own keys (its signing key, its box key, your settings keys, your recovery key, each workspace's device key)
 into the key store ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md), [0577](../decisions/0577-the-recovery-key-in-the-key-store.md), [0696](../decisions/0696-a-copied-folder-is-not-that-device.md)),
 on a Mac it reads them from the Keychain too, and keys it makes stay in files until the app moves them. With

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DeviceHub, DevicePeople, FIRST, startHub } from '../../../core/host/test/kuraa-host.js';
+import { DeviceHub, DevicePeople, startHub } from '../../../core/host/test/kuraa-host.js';
 import { createPerson, readPerson, recoveryLine, severalPeople } from '../../../core/host/src/peers/person.js';
 import { youDir } from '../../../core/host/src/youStore.js';
 import { standardFeatures } from '../../../core/own-components/src/node.js';
@@ -21,7 +21,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
   const was = process.env.KURAA_PERSON;
   const data = join(base, 'data');
   const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
-  await createPerson('Ada', people.personFileOf(FIRST));
+  await createPerson('Ada', people.personFileOf((await people.settle())!));
   let port = 0;
   const device = new DeviceHub({
     people,
@@ -85,7 +85,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
   const was = process.env.KURAA_PERSON;
   const data = join(base, 'data');
   const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
-  const ada = await createPerson('Ada', people.personFileOf(FIRST));
+  const ada = await createPerson('Ada', people.personFileOf((await people.settle())!));
   let port = 0;
   const device = new DeviceHub({
     people,
@@ -167,7 +167,7 @@ test('makes a new identity in the place of one lost for good, which takes your c
   const was = process.env.KURAA_PERSON;
   const data = join(base, 'data');
   const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
-  await createPerson('Ada', people.personFileOf(FIRST));
+  await createPerson('Ada', people.personFileOf((await people.settle())!));
   let port = 0;
   const device = new DeviceHub({
     people,

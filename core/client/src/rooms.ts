@@ -53,8 +53,6 @@ export interface RoomsContext {
   me: (feature: string) => string | null;
   /** A pane's room said its document was committed. */
   committed(): void;
-  /** Files changed under everyone (work from another device came in). */
-  filesChanged(): void;
   /** A tool is being downloaded, changed or removed. */
   toolsChanged(): void;
   /** A component's host half told its page halves something (0082). */
@@ -221,7 +219,7 @@ export function useRooms(ctx: RoomsContext) {
         update({ notice: { kind: 'info', text: m.why ?? S.editor.joinedOther } });
         setTimeout(() => void replaced(m.why ?? null), 50);
       } else if (m.type === 'files-changed') {
-        if (pane) ctx.filesChanged();
+        if (pane) state.treeSoon();
       } else if (m.type === 'gone') {
         // Closed for good: the panes open where it went, if anywhere (which closes this room).
         wentTo = m.to;
@@ -438,7 +436,7 @@ export function useRooms(ctx: RoomsContext) {
   }));
 
   const services = new Map<string | null, RoomsService>();
-  return {
+  const rooms = {
     /** The service as an editor is given it (a page part's context would give it so), its rooms held by `holder`: a pane's group, or none. */
     serviceFor(holder: string | null): RoomsService {
       let s = services.get(holder);
@@ -465,6 +463,8 @@ export function useRooms(ctx: RoomsContext) {
       for (const p of [...carried.keys()]) if (p !== path) carried.delete(p);
     },
   };
+  state.rooms.value = rooms;
+  return rooms;
 }
 
 export type Rooms = ReturnType<typeof useRooms>;

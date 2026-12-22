@@ -158,7 +158,8 @@ copy.
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
 - **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
-  every listing and commit: on Linux, a server.
+  every listing and commit: on Linux, a server. *Done (libgit2-kuraa-10): such a file left out of the status and
+  said once in the log; in the builds of libgit2 from es-git-326e273-kuraa.10.*
 - **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then
   refuses it ("history not here", `hub-folders.ts:116`) though its list's entry says where the history is.
   *Settled (owner, 2026-12-21): refused plainly, saying to share it through Kuraa. A pointer is another computer's where
@@ -182,6 +183,7 @@ copy.
   (`workspaceActions.ts:366-372`; `invite()` the same). Other late answers put into the layout with no look at the
   workspace: `renames.ts:71-74`, `App.vue:662-671`, `newFiles.ts:55-72`. Go with R6. *Done (r1221-workspace-owned): the
   scope's `isOpen()` in those five; fileOps' other late answers (`byHand`, `naming`, `act`'s refresh) not yet.*
+  *Done (r1221-scope-next): fileOps' late answers, with R6.*
 - **C2. At a phone's width nothing says who else is in the document** (`windowRow.ts:69,136`): a width that takes
   information away, where the rule is layout alone. (The recovery and update signs: 0949 has them.) *Not built
   (r1221-page-lows): where it is drawn at that width is the owner's choice (`## Not decided`).*
@@ -273,7 +275,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
   contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
   declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
-  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended. *And
+  (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
+  not at all) keeps its plain download ids (0434), but for one that a component loaded already has.*
 
 ## 3. One rule where there are two
 
@@ -319,7 +323,12 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   first step, `WorkspaceScope` (workspaceScope.ts) in ShellState, made anew as the workspace chosen or its address
   changes, holding the pane last closed, held reveals, carried edits, the live maps and the renames on their way, the
   leaving done by it; the late members made its own, and the rest per workspace (`joined`, the tree's timers, the drafts
-  and documents made here, `shownDrawn`), are the next steps.*
+  and documents made here, `shownDrawn`), are the next steps.* *Done (r1221-scope-next): the panes joined where one is
+  seen at a time (joinedPanes.ts, kept unjoined for their workspace), the file list's timer, `shownDrawn`, the drafts and
+  documents made here, and fileOps' names given by hand, the open workspace's scope's (a kind may say its `leave`); a
+  file action answered after another was chosen does nothing in it; the panes, the file list's parts and the rooms
+  members of ShellState (select was), App.vue's lambdas and `roomsLate` gone. Undo's stack is as it was (`## Not
+  decided`).*
 - **R7. "On for this person" said by one function, for page and host.** The page decides it; the host reads the switch
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
   decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
@@ -409,12 +418,21 @@ second way to hand a line over is wanted).
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made
   one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`.
 - **S6. Small stores kept one way.** Five keep a small file, each with its own queue; `SettingsStore` drops on saving
-  the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically.
+  the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically. *Done (r1221-stores-leftovers): one
+  store (`JsonStore`: read where there, changed in the file's one turn, `inTurn`, written whole, what is not what it should
+  hold set aside) for the hub's settings, its reports, a hub's address and a device's links, `writePrivate` and the
+  settings keys' ring in the same turn; `SettingsStore` keeps a newer version's fields. Across processes no lock: not one
+  file of two processes as things are.*
 - **S7. Left behind.** `TRANSITION(0705, until 0.31)` in `devicePeople.ts` and `deviceHub.ts`, `TRANSITION(0802, until
   0.33)` at `signerCore.ts:405`. Six routes no page asks (`HUB_PEOPLE.signInNew`, `show`, `signInAlso`,
   `HUB_SERVERS.open`, `OUTSIDE_LINKS.sync`, `TOOLS.parts`). `sites` and `site-ghost` among `core/host`'s
   `dependencies`. `turnAwayOlder` and the workspace floors, which nothing can reach while the floor is the protocol.
-  `HookBus`'s veto half. The accounts' file's three readers; "who may use this server as a device" written twice.
+  `HookBus`'s veto half. The accounts' file's three readers; "who may use this server as a device" written twice. *Done in part
+  (r1221-stores-leftovers): 0705's move dropped; five routes out (`OUTSIDE_LINKS.sync` kept: three tests of other
+  features sync by it); `sites` a devDependency, `site-ghost` not named; the floor's rule written and the dead branches
+  marked; the veto half gone; the accounts' file read by `accountsKept` alone and the device rule written once
+  (`mayHaveDevice`). Left: `TRANSITION(0802)`, which 0980 kept, as dropping it loses lockboxes sealed `xwing-1` (the
+  owner's).*
 - **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
   900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
 
@@ -458,6 +476,11 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   drawer's button, Back and Forward, the crumbs and ⋯. One monogram with a count ("+2") before ⋯ in the pane's top band,
   the crumbs giving up its room (suggested); a count on the drawer's button; or the lower right as on a computer,
   lifted above the formatting bar and hidden while the keyboard is up.
+- Whether a file action of a workspace left can be undone on coming back to it (R6). Undo's stack is the window's,
+  let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
+  had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are
+  (its steps holding their host), would let ⌘Z undo there what was done before leaving it; or as it is, undo reaching
+  only what was done since the workspace was last opened.
 
 - How a workspace deleted everywhere stays deleted (B10). The deletion is a sealed value of `workspace:<id>` like any
   other (`yourWorkspaces.ts` `deleting`), and the later entry wins whole (`you.ts` `mergeYouFile`), so a computer

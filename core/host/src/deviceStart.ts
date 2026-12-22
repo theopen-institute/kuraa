@@ -96,12 +96,6 @@ export function keepConsole(o: KeptConsole): string | null {
 
 // ---- The start ----
 
-/** Who holds a data folder: its process, and which program that is where its lock says (null: one before 1000 S1). */
-export interface DataHolder {
-  pid: number;
-  as: string | null;
-}
-
 export interface DeviceStartOptions {
   /** Its log (keepConsole); none, the console alone, as it was. */
   log?: KeptConsole;
@@ -136,10 +130,9 @@ export interface DeviceStart {
   heard(o: unknown): boolean;
   /**
    * The data folder held by this process, by a lock file in it (processLock.ts): another process holding it waited for
-   * up to `waitMs` (one still closing; asked of who holds it), said once. Null where held; else who holds it still, to
-   * be asked again later. `as`: which program this is, for whoever is refused to say (`app`, `kuraa`). Once a start.
+   * up to `waitMs` (one still closing), said once. 0 where held; else the process that holds it still. Once a start.
    */
-  hold(file: string, o?: { as?: string; waitMs?: number | ((by: DataHolder) => number); say?(m: string): void }): Promise<DataHolder | null>;
+  hold(file: string, o?: { waitMs?: number; say?(m: string): void }): Promise<number>;
   /** The data folder let go of, where held (as the process goes). */
   letGo(): Promise<void>;
 }
@@ -156,7 +149,7 @@ export function deviceStart(o: DeviceStartOptions): DeviceStart {
   });
   const memory = new DeviceMemory();
   const network = new Set<() => void>();
-  let holding: Promise<DataHolder | null> | null = null;
+  let holding: Promise<number> | null = null;
   let release: (() => Promise<void>) | null = null;
   return {
     logFile,
@@ -191,18 +184,14 @@ export function deviceStart(o: DeviceStartOptions): DeviceStart {
     },
     hold: (file, h = {}) => (holding ??= (async () => {
       mkdirSync(dirname(file), { recursive: true });
-      const since = Date.now();
+      const until = Date.now() + (h.waitMs ?? 0);
       for (let said = false; ; said = true) {
-        const took = await lockForProcess(file, { as: h.as });
+        const took = await lockForProcess(file);
         if ('release' in took) {
           release = took.release;
-          return null;
+          return 0;
         }
-        const by: DataHolder = { pid: took.heldBy, as: took.as ?? null };
-        if (Date.now() - since >= (typeof h.waitMs === 'function' ? h.waitMs(by) : (h.waitMs ?? 0))) {
-          holding = null;
-          return by;
-        }
+        if (Date.now() >= until) return took.heldBy;
         if (!said) h.say?.(`waiting for process ${took.heldBy}, which holds ${dirname(file)}, to finish closing`);
         await new Promise((r) => setTimeout(r, 500));
       }

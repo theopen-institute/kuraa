@@ -4,7 +4,6 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { lockForProcess } from '@kuraa-writer/host';
 
 const dirs: string[] = [];
 
@@ -134,23 +133,7 @@ describe('pnpm host', () => {
       await new Promise((r) => child.once('exit', r));
     }
     // Let go of as it stopped.
-    await until(() => !existsSync(join(base, 'hub.lock')), 10_000, 'its data folder let go of');
-  });
-
-  it('refuses to start beside the desktop app on one data folder, saying it is the app that runs (1000 S1)', async () => {
-    const base = temp('kuraa-cli-app-');
-    // The app's hold of its data folder: a process running (this one).
-    expect(await lockForProcess(join(base, 'hub.lock'), { as: 'app' })).toHaveProperty('release');
-    const lock = readFileSync(join(base, 'hub.lock'), 'utf8');
-    const refused = await new Promise<{ code: number | null; out: string; err: string }>((done) => {
-      const c = execFile(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['apps/kuraa/src/host-cli.ts', '--settings', join(base, 'settings.json'), '--port', '0'], {
-        cwd: join(import.meta.dirname, '../../..'), env: { ...process.env, KURAA_YOU: 'off', KURAA_PERSON: join(base, 'person', 'person.json') }, timeout: 30_000,
-      }, (_e, o, err) => done({ code: c.exitCode, out: String(o), err: String(err) }));
-    });
-    expect(refused.code).toBe(1);
-    expect(refused.err).toContain(`the Kuraa app (process ${process.pid}) is running, and uses ${base}: quit it first`);
-    expect(refused.out).not.toContain('starting:');
-    expect(readFileSync(join(base, 'hub.lock'), 'utf8')).toBe(lock);
+    await until(() => !existsSync(join(base, 'host.lock')), 10_000, 'its data folder let go of');
   });
 
   it('refuses the flags that are gone, saying why', () => {

@@ -392,8 +392,9 @@ second way to hand a line over is wanted).
   what it must match. *Done in part (r1221-one-start): built on one start (`deviceStart.ts`) that the desktop's, the
   phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) do not
   yet tell their host memory short or the network changed, which it now hears.* *Settled (owner, 2026-12-21): the
-  `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Done
-  (r1221-settled-host).*
+  `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Built and taken
+  out again (r1221-settled-host): with `kuraa` run as a service the desktop app would not start, and a refusal in an
+  update's first start counts as the update failing; the owner to say.*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
   `peerRooms` as the concrete `Rooms`.

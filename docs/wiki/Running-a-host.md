@@ -28,8 +28,7 @@ says each device of a workspace as it connects and goes. `--dir` with `--init` m
 leaves the token out, as its output is a log file. What it says is also kept in a log beside its settings
 (`logs/host.log`, put aside as `host.old.log` once it passes 5 MB), which a report sends with it; and one host at a time
 serves from that folder: a second is refused, saying which process holds it (give it a folder of its own with
-`--settings`). The desktop app counts as one: on a Mac both keep their data in the same folder unless told otherwise, so
-`kuraa` does not start while the app runs, nor the app while `kuraa` does (as a service too), each saying which runs ([1000](../decisions/1000-what-the-review-of-21-december-found.md) S1).
+`--settings`), as the desktop app holds its own ([1000](../decisions/1000-what-the-review-of-21-december-found.md) S1).
 
 **Whoever has the access code of a host listening only on this computer is its owner**, as the
 person using the desktop app is ([decision 0047](../decisions/0047-browser-equals-desktop.md)):

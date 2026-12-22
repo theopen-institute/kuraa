@@ -4,7 +4,6 @@
 // shortcuts sheet. Pure: featureHost.ts and Editor.vue use these.
 import type { FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, NavigationView, ShellMenus, ShellSearch, Surface } from '@kuraa-writer/page-kit';
 import type { FormatEditor, HelpItem } from '@kuraa-writer/prosemirror-kit';
-import { APP_KEYS, RESERVED_KEYS, tabNumberSpec, WORKSPACE_NUMBERS } from './keys.js';
 import { surfaceCommand } from './surfaces.js';
 
 /** A command as the core holds it: whose it is, and how it is done. */
@@ -74,22 +73,9 @@ export function commandsOf(feature: { id: string }, group: string, o: CommandSou
   return [...own, ...viewed, ...search, ...opened];
 }
 
-/**
- * Keys no feature may take: the app's own, and those the editor modules (that are on) list, each as it is now
- * (`editorKeys`: a module's key as you changed it, 0526); the browser's own (`browser`).
- */
-export function takenKeys(editors: Record<string, FormatEditor>, editorKeys: (keys: string) => string = (k) => k, browser: string[] = []): KeyOwner[] {
-  return [
-    ...Object.entries(APP_KEYS).filter(([, keys]) => keys).map(([what, keys]) => ({ keys, by: `the app (${what})` })),
-    ...Object.entries(RESERVED_KEYS).map(([what, keys]) => ({ keys, by: `the app or the browser (${what})` })),
-    ...browser.map((keys) => ({ keys, by: 'the browser' })),
-    // The workspaces' keys (0394), in an app and in a browser on a Mac: kept for them, whether there are that many workspaces or not (0532).
-    ...WORKSPACE_NUMBERS.flatMap((n) => [`Mod-${n}`, `Ctrl-Mod-${n}`].map((keys) => ({ keys, by: `the app (workspace ${n})` }))),
-    // A tab's by its place (0993): ⌃1–⌃9 on a Mac, Alt+1–9 elsewhere; both kept, as a component's keys are the same on each.
-    ...WORKSPACE_NUMBERS.flatMap((n) => [tabNumberSpec(n, true), tabNumberSpec(n, false)].map((keys) => ({ keys, by: `the app (tab ${n})` }))),
-    ...Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map(editorKeys).filter(Boolean).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` })))),
-  ];
-}
+/** The keys editor modules list, each as it is now (`editorKeys`: a module's key as you changed it, 0526): no command's to take. */
+export const editorsKeys = (editors: Record<string, FormatEditor>, editorKeys: (keys: string) => string = (k) => k): KeyOwner[] =>
+  Object.entries(editors).flatMap(([id, m]) => (m.help ?? []).flatMap((h) => (h.keys ?? []).map(editorKeys).filter(Boolean).map((keys) => ({ keys, by: `the ${id} editor (${h.does})` }))));
 
 /** Keys as one spelling, to compare: modifiers in one order (Mod, Ctrl, Alt, Shift), a letter's case ignored. */
 export function normalKeys(spec: string): string {

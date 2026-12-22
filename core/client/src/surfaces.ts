@@ -7,7 +7,7 @@ import type { FileIcon } from '@kuraa-writer/kernel';
 import type { EditorView } from 'prosemirror-view';
 import { providesPoint } from './features.js';
 import { ownTo, refusal } from './pointsInUse.js';
-import { COMPACT_QUERY, ONE_PANE_QUERY } from './navColumn.js';
+import { ONE_PANE_QUERY, PHONE_QUERY } from './widths.js';
 import type { ActiveFeature } from './features.js';
 
 /** A surface in use: the feature in use whose it is, and the surface. */
@@ -106,7 +106,7 @@ export function narrowForm(s: Surface): SurfaceNarrow | null {
 }
 
 /** The media query a narrow form is used at (0294's widths): a sheet below 900px, the rest at a phone's 700px. */
-export const narrowQuery = (form: SurfaceNarrow): string => (form === 'sheet' ? ONE_PANE_QUERY : COMPACT_QUERY);
+export const narrowQuery = (form: SurfaceNarrow): string => (form === 'sheet' ? ONE_PANE_QUERY : PHONE_QUERY);
 
 /** Whether a surface's narrow form is in use now (the window as narrow as its form is for). */
 export function isNarrow(s: Surface): boolean {

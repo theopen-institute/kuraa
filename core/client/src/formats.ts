@@ -3,14 +3,14 @@
 // has on; which editor modules this person turned off (Components); and a file's type by them. What a document's format
 // does in an editor is given the editor as `kuraa.formats` (0423 §4): its editor module, its page half, the languages
 // formats give, told as they change.
-import { computed, markRaw, ref, shallowRef, watch } from 'vue';
+import { computed, markRaw, shallowRef, watch } from 'vue';
 import { isShownType, TypeRegistry, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import type { FormatPageContext, FormatView, HighlightLanguage } from '@kuraa-writer/format-kit';
 import type { EditorFormat, FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { serviceName, servicesByName, type Contributed, type ContributionPoint, type FormatsService } from '@kuraa-writer/page-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
-import { loadEditingHere, loadEditingIn, loadEditorsOff, saveEditingHere, saveEditingIn } from './editor-choices.js';
-import type { PersonExceptions } from './features.js';
+import { loadEditingHere, saveEditingHere } from './editor-choices.js';
+import type { YourSettings } from './yourSettings.js';
 
 export interface FormatsContext {
   /** The app's own types and formats' page halves (AppProps): first where a component's have the same id. */
@@ -24,6 +24,8 @@ export interface FormatsContext {
   isDraft: (p: string) => boolean;
   /** The open workspace, as your exceptions name it (0657, 0662): its id where it syncs, else its id on the hub's list. */
   workspaceKey?: () => string | null;
+  /** Your settings (1000 S8): the editor modules you turned off, and for which workspaces otherwise (0662). */
+  yours: Pick<YourSettings, 'value'>;
   /** The contributions of the page parts in use to a format's own point (0906: the feature host's); none without. */
   contributions?: <T>(point: ContributionPoint<T>) => Contributed<T>[];
 }
@@ -103,8 +105,7 @@ export function useFormats(ctx: FormatsContext) {
 
   // Each format's editor module, unless this person turned it off (Components): your default, and its exceptions (0662),
   // on this device first, then for the open workspace.
-  const editorsOff = ref(loadEditorsOff());
-  const editingIn = shallowRef<PersonExceptions>(loadEditingIn());
+  const { editorsOff, editingIn } = ctx.yours.value;
   const editingHere = shallowRef<Record<string, boolean>>(loadEditingHere());
   /** Formatting as you type for a format, where you are now. */
   const editingOn = (typeId: string) => {
@@ -116,10 +117,6 @@ export function useFormats(ctx: FormatsContext) {
   const editorFor = (typeId: string) => (editorsOffNow.value.includes(typeId) ? undefined : allEditors.value[typeId]);
   /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
   const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOffNow.value.includes(id))));
-  function setEditingIn(all: PersonExceptions) {
-    editingIn.value = all;
-    saveEditingIn(all);
-  }
   function setEditingHere(switches: Record<string, boolean>) {
     editingHere.value = switches;
     saveEditingHere(switches);
@@ -166,5 +163,5 @@ export function useFormats(ctx: FormatsContext) {
     contributions: (point) => ctx.contributions?.(point) ?? [],
   };
 
-  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
 }

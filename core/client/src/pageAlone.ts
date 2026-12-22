@@ -4,6 +4,7 @@
 // Browser specs: composition.spec.ts (it defines no test id: `pnpm e2e-for` finds the spec by this line)
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref } from 'vue';
 import type { EditorView as PMView } from 'prosemirror-view';
+import { useShellState } from './shellState.js';
 
 export interface PageAloneContext {
   /** Whether the page is alone (the features' runtime keeps it). */
@@ -34,22 +35,21 @@ export function usePageAlone(ctx: PageAloneContext) {
     if (!document.fullscreenElement && wentFull && pageAlone.value) ctx.setPageAlone(false);
     if (!document.fullscreenElement) wentFull = false;
   }
-  function onPageAloneKey(e: KeyboardEvent) {
-    if (!pageAlone.value || e.key !== 'Escape') return;
-    // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
-    if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    ctx.setPageAlone(false);
-  }
-  onMounted(() => {
-    document.addEventListener('fullscreenchange', onFullscreen);
-    window.addEventListener('keydown', onPageAloneKey, true);
+  useShellState().keys.register('page-alone', {
+    // What is open over the page is looked for below, not by the dialogs' count.
+    inDialog: () => true,
+    hear: (e) => {
+      if (!pageAlone.value || e.key !== 'Escape') return false;
+      // A menu or a dialog over the page takes Escape first; otherwise it is the page alone's, before the editor's own.
+      if (document.querySelector('dialog[open], [role="menu"], [role="dialog"]')) return false;
+      e.preventDefault();
+      e.stopPropagation();
+      ctx.setPageAlone(false);
+      return true;
+    },
   });
-  onBeforeUnmount(() => {
-    document.removeEventListener('fullscreenchange', onFullscreen);
-    window.removeEventListener('keydown', onPageAloneKey, true);
-  });
+  onMounted(() => document.addEventListener('fullscreenchange', onFullscreen));
+  onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreen));
   watch(ctx.shown, (shown) => {
     if (!shown) ctx.setPageAlone(false);
   });

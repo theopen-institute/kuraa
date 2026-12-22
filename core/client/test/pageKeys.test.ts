@@ -222,7 +222,8 @@ describe('the page’s keys, in one place (1000 S8)', () => {
   });
 
   it('close the drawer by Escape, a peek with it (0294, 0490)', () => {
-    vi.stubGlobal('window', { innerWidth: 390, addEventListener: () => undefined, matchMedia: () => ({ matches: true, addEventListener: () => undefined }) });
+    vi.stubGlobal('window', { innerWidth: 390, addEventListener: () => undefined });
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined }));
     const keys = makePageKeys();
     const nav = withShellState(testShellState({ keys }), () => useNavColumn({ drawn: () => true, focusPage: () => undefined }));
     const peek = vi.fn(() => true);

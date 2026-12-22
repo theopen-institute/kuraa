@@ -21,7 +21,8 @@ import { useNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
-import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
+import { NAV_MIN, useNavColumn } from './navColumn.js';
+import { ONE_PANE_QUERY, useNarrow } from './widths.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useShownFiles } from './shownFiles.js';
@@ -578,14 +579,7 @@ function openDraftIn(p: string) {
  * One pane seen at a time (0343; style.css's, at this width: too narrow for two side by side): the panes joined into one
  * (0443), its tabs with ＋ at their right; no pane offered beside.
  */
-const oneAtATime = ref(false);
-{
-  const q = typeof matchMedia === 'function' ? matchMedia(ONE_PANE_QUERY) : null;
-  const changed = () => (oneAtATime.value = !!q?.matches);
-  changed();
-  q?.addEventListener('change', changed);
-  onBeforeUnmount(() => q?.removeEventListener('change', changed));
-}
+const oneAtATime = useNarrow(ONE_PANE_QUERY);
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
 // The light beside the workspace's name: how it syncs (0662), and its warning, read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
 // The same as before kept, where the standing changed but not what is said of it (edits on their way, at each

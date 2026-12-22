@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { browserStorage } from '@kuraa-writer/page-kit';
 import { useShellState } from './shellState.js';
+import { ONE_PANE_WIDTH, PHONE_QUERY, useNarrow } from './widths.js';
 
 export interface NavColumnContext {
   /** Whether a surface draws navigation: with none, the column is not there to be styled. */
@@ -18,10 +19,6 @@ export const NAV_MIN = 180;
 const NAV_MAX = 640;
 const NAV_PAGE_MIN = 360;
 const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
-/** A phone's width (0294): below it, navigation is a drawer over the page, not a column beside it. */
-export const COMPACT_QUERY = '(max-width: 700px)';
-/** Too narrow for panes side by side (0178, 0343): one seen at a time, as style.css has it. */
-export const ONE_PANE_QUERY = '(max-width: 900px)';
 
 export function useNavColumn(ctx: NavColumnContext) {
   // Navigation hidden (0168): put away (still mounted, so its place and search are as they were), for a quieter page;
@@ -29,15 +26,8 @@ export function useNavColumn(ctx: NavColumnContext) {
   const storedHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
   // A window as narrow as a phone (0294): navigation a drawer over the page, closed until asked for and closed again
   // once something is opened from it; whether it is open is not kept, and leaves the choice above as it was.
-  const compactQuery = window.matchMedia(COMPACT_QUERY);
-  const compact = ref(compactQuery.matches);
   const drawerOpen = ref(false);
-  const onCompact = (e: MediaQueryListEvent) => {
-    compact.value = e.matches;
-    drawerOpen.value = false;
-  };
-  compactQuery.addEventListener('change', onCompact);
-  onBeforeUnmount(() => compactQuery.removeEventListener('change', onCompact));
+  const compact = useNarrow(PHONE_QUERY, () => (drawerOpen.value = false));
   const navHidden = computed(() => (compact.value ? !drawerOpen.value : storedHidden.value));
   function setNavHidden(hidden: boolean) {
     if (hidden === navHidden.value) return;
@@ -80,7 +70,7 @@ export function useNavColumn(ctx: NavColumnContext) {
   onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize));
   const navMax = computed(() => Math.max(NAV_MIN, Math.min(NAV_MAX, windowWidth.value - NAV_PAGE_MIN)));
   /** The column as drawn: the width chosen, else the first (280px; 236px in a narrow window, as the stylesheet has it). */
-  const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= 900 ? 236 : 280), navMax.value));
+  const navDrawn = computed(() => Math.min(navWidth.value ?? (windowWidth.value <= ONE_PANE_WIDTH ? 236 : 280), navMax.value));
   /** The column's style: the width chosen, if any, while it is shown. */
   const navStyle = computed(() => {
     if (!ctx.drawn() || compact.value || navHidden.value) return undefined;

@@ -11,7 +11,7 @@
 // (`settings-key-anew.json`, 0660).
 import { hashing, randomBytes } from './base/crypto.js';
 import { readFile, rm } from 'node:fs/promises';
-import { readIfThere } from './base/files.js';
+import { inTurn, readIfThere, writeAtomic } from './base/files.js';
 import { dirname, join } from 'node:path';
 import { writePrivate } from './base/keys.js';
 import { personFile } from './peers/person.js';
@@ -44,9 +44,6 @@ export class RingDamaged extends Error {}
 
 const damaged = (where: string, why: string) =>
   new RingDamaged(`Your settings' keys in ${where} ${why}. They are left as they are, and nothing is sealed here meanwhile; move the file aside to take the key again from your other computers.`);
-
-/** Each person's ring written in turn, by their file. */
-const ringWrites = new Map<string, Promise<unknown>>();
 
 /** A ring as written, checked: null where it is not one (a key not of the form, anything but keys). */
 function ringOf(v: unknown): Ring | null {
@@ -123,7 +120,8 @@ async function readRing(person: string): Promise<Ring> {
 }
 
 /**
- * The ring written: in the key store where it goes there (as `settings-key`, the file naming it and which version it is,
+ * The ring written, in the file's turn (changeRing: so whole, not by writePrivate, which would wait for that turn): in
+ * the key store where it goes there (as `settings-key`, the file naming it and which version it is,
  * so a copy held in memory is known to be the one), else in the file; what the file named before let go of.
  */
 async function writeRing(person: string, ring: Ring, was: string | null): Promise<void> {
@@ -132,18 +130,19 @@ async function writeRing(person: string, ring: Ring, was: string | null): Promis
   if (goesInStore(file, !!was)) {
     const name = storeName(file, 'settings-key');
     if (await keepInStore(name, text, file)) {
-      await writePrivate(file, `${JSON.stringify({ keyStore: name, digest: digestOf(text), format: KEY_FORMAT })}\n`);
+      await writeAtomic(file, `${JSON.stringify({ keyStore: name, digest: digestOf(text), format: KEY_FORMAT })}\n`, { mode: 0o600 });
       if (was && was !== name) await outOfStore(was, file);
       return;
     }
   }
-  await writePrivate(file, `${JSON.stringify({ ...ring, format: KEY_FORMAT })}\n`);
+  await writeAtomic(file, `${JSON.stringify({ ...ring, format: KEY_FORMAT })}\n`, { mode: 0o600 });
   if (was) await outOfStore(was, file);
 }
 
 /** The ring changed, in turn, and written. Null from `change`: as it is. */
 function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<Ring> {
-  const run = (ringWrites.get(person) ?? Promise.resolve()).then(async () => {
+  // In the file's one turn (inTurn, 1000 S6), whole writes of it from elsewhere waiting for it too.
+  return inTurn(sealKeyFile(person), async () => {
     const now = await ringAt(person);
     const next = change(now.ring);
     if (!next) return now.ring;
@@ -151,8 +150,6 @@ function changeRing(person: string, change: (r: Ring) => Ring | null): Promise<R
     await writeRing(person, kept, now.name);
     return kept;
   });
-  ringWrites.set(person, run.catch(() => undefined));
-  return run;
 }
 
 /** The settings key this computer seals with, or null where it has none yet (none sealed here or carried to it). */

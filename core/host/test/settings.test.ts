@@ -189,6 +189,26 @@ describe('settings', () => {
     expect(JSON.parse(readFileSync(join(closed, keptAside[0]!), 'utf8'))).toEqual({ memory: '3g' });
   });
 
+  it('keep, on saving, what a newer version wrote that this one does not know (1000 S6)', async () => {
+    const file = join(temp('kuraa-settings-newer-'), 'settings.json');
+    // A newer version's: a field this one has not, and a value of a field it has that it cannot read (as its default).
+    writeFileSync(file, JSON.stringify({ memory: '3g', newerThing: { on: true }, runFor: 'servers', componentOptions: { 'engine-r': { images: ['a'] } } }));
+    const store = new SettingsStore(file);
+    expect(store.saved).toMatchObject({ memory: '3g', runFor: 'nobody' });
+    expect(store.saved).not.toHaveProperty('newerThing');
+    expect(await store.save({ ...store.saved, deviceName: 'Desk' })).toBe(true);
+    const kept = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    expect(kept).toMatchObject({ memory: '3g', deviceName: 'Desk', newerThing: { on: true }, runFor: 'servers' });
+    // What this version does change is written as it says: a value set, a field taken away.
+    const { componentOptions: _gone, ...rest } = store.saved;
+    await store.save({ ...rest, runFor: 'own' });
+    const after = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    expect(after).toMatchObject({ runFor: 'own', newerThing: { on: true } });
+    expect(after).not.toHaveProperty('componentOptions');
+    // Read again, the newer field is still passed over.
+    expect(new SettingsStore(file).saved).not.toHaveProperty('newerThing');
+  });
+
   it('keep packages and tools only in an empty folder, a new one, or one already used for them', async () => {
     const base = temp('kuraa-data-');
     const app = join(base, 'app');

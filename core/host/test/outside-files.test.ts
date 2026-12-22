@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
+import { OutsideFiles } from '../src/outside-files.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 600, maxCommitMs: 5000, dropMs: 400, outsideCommitMs: 200 };
@@ -116,14 +117,44 @@ describe('files changed outside the app (0373)', () => {
     expect(readFileSync(join(dir, 'chapter-3.md'), 'utf8')).toBe('# 3\n');
     expect(await held()).toEqual([]);
     expect(committed(dir)).toEqual(expect.arrayContaining(['chapter-2.md', 'chapter-3.md', 'chapter-4.md']));
-    // Again, and deleted for everyone: once the watcher has told of the files put back (one made and deleted in the
-    // same moment it tells of not at all, as nothing changed).
-    await new Promise((r) => setTimeout(r, 1000));
+    // Again at once, before the watcher has looked at them all put back (it tells nothing of one it had not), and
+    // deleted for everyone.
     for (const i of [2, 3, 4]) unlinkSync(join(dir, `chapter-${i}.md`));
     await until(async () => (await held()).length === 3, 15_000, 'held again');
     await ask({ method: 'POST', body: JSON.stringify({ answer: 'delete' }) });
     await until(() => !committed(dir).some((p) => /^chapter-[234]/.test(p)), 15_000, 'the deletions committed once the person said so');
     expect(committed(dir)).toEqual(expect.arrayContaining(['notes.md', 'chapter-5.md']));
+  });
+
+  it.each([{ told: 10 }, { told: 0 }])('holds files put back and deleted again at once, all together, though the watcher tells of $told of 11 (0821)', async ({ told }) => {
+    const dir = repo();
+    mkdirSync(join(dir, 'chapters'));
+    const names = Array.from({ length: 30 }, (_, i) => `chapters/${i + 1}.md`);
+    for (const n of names) writeFileSync(join(dir, n), `# ${n}\n`);
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Chapters');
+    // No watcher: what it tells of is said here, to what commits outside changes, alone.
+    const h = await startHost({ dir, timings: FAST, watchFiles: false });
+    running.push(h);
+    await until(() => committed(dir).includes('.kuraa/format.json'), 15_000, 'the workspace’s format committed');
+    const outside = new OutsideFiles(h.host, { held: () => false, asks: true });
+    try {
+      const head = git(dir, 'rev-parse', 'HEAD');
+      const gone = names.slice(0, 11);
+      for (const n of gone) unlinkSync(join(dir, n));
+      for (const n of gone) outside.soon(n);
+      await until(() => outside.held().length === 11, 15_000, 'the deletions held');
+      await h.host.serial((turn) => outside.answerHeld(turn, 'restore'));
+      expect(gone.every((n) => existsSync(join(dir, n)))).toBe(true);
+      for (const n of gone) unlinkSync(join(dir, n));
+      for (const n of gone.slice(0, told)) outside.soon(n);
+      // Ten of thirty-one alone are not many: judged without the eleventh, they would go for everyone unasked.
+      await until(() => outside.held().length > 0 || git(dir, 'rev-parse', 'HEAD') !== head, 15_000, 'the deletions looked at again');
+      expect(outside.held()).toEqual([...gone].sort());
+      expect(git(dir, 'rev-parse', 'HEAD')).toBe(head);
+    } finally {
+      outside.close();
+    }
   });
 
   it('counts deletions made outside the app over minutes: a few at a time, many are held all the same (0832)', async () => {

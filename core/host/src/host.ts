@@ -1743,6 +1743,7 @@ export class Host implements HostPorts, HostServed {
         if (told.space) await this.commitIntoSpace(turn, told.space, back, message);
         else await this.commitPaths(turn, back, message, [], [], { told: true });
         this.filesChanged(back, { rooms: true });
+        this.outsideFiles.lookAgainAt(back);
       }
       this.deletedElsewhere.dismiss(id);
       this.log(`put back for everyone ${back.length} of ${told.paths.length} files deleted on another device`);

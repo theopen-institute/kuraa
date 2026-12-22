@@ -13,13 +13,13 @@ import type { Platform } from '@kuraa-writer/platform-kit';
 import { HttpError } from './base/errors.js';
 import { initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { dropPointer, followMove, moveRepositoryOut, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
+import { dropPointer, followMove, moveRepositoryOut, pointerFromElsewhere, removeWithHistory, repositoryState, separateRepository } from './repositoryHome.js';
 import { cloudService } from './cloud.js';
 import type { PersonKeys } from './peers/person.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { SerialQueue } from './base/serial.js';
 import type { HubNodes } from './hub-nodes.js';
-import { DUPLICATE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';
+import { DUPLICATE, ELSEWHERE, NOWHERE, type WorkspaceTable } from './hub-workspaces.js';
 import type { Entry, FolderListing, HubWorkspace } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 
@@ -104,7 +104,9 @@ export class HubFolders {
 
   /**
    * A listed workspace's history, kept beside its folder (0700), checked as it opens: a record left behind by a move
-   * followed; a folder on another's history, or whose history is not here, not opened, saying why.
+   * followed; a folder on another's history, or whose history is not here, not opened, saying why. Where its history is
+   * here as its entry noted, and the folder points to another computer's (1000 B8: a cloud storage service brought that
+   * one's pointer), said so: two computers cannot work in one folder.
    */
   async repositoryChecked(e: Entry): Promise<void> {
     const state = await repositoryState(e.dir, this.p.repositories);
@@ -114,6 +116,10 @@ export class HubFolders {
     } else if (state.kind === 'duplicate') {
       throw new Error(`${DUPLICATE} ${state.of}, on the same history: open it with Open a folder… to make it a workspace of its own`);
     } else if (state.kind === 'nowhere') {
+      if (e.repository && isThereFollowing(e.repository) && (await pointerFromElsewhere(state.pointer, this.p.repositories))) {
+        const service = await cloudService(e.dir);
+        throw new Error(`${ELSEWHERE}${service ? `, synced there by ${service}` : ''}. Two computers cannot work in one folder: share the workspace with the other through Kuraa instead. (Its history here is whole, in ${e.repository})`);
+      }
       throw new Error(`${NOWHERE}${state.pointer ? ` (it was kept in ${state.pointer})` : ''}`);
     }
   }
@@ -226,6 +232,7 @@ export class HubFolders {
         throw new HttpError(409, e.message, e);
       });
       if (!info.repoRoot) {
+        await this.notAnotherComputers(dir);
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
         // A pointer to a history that is not here (0700: a copy from elsewhere): its files made a workspace as any.
         await dropPointer(dir, this.p.repositories);
@@ -237,6 +244,19 @@ export class HubFolders {
       await this.p.add({ id, name: label, dir, added: new Date().toISOString(), ...(sealed ? { sealedRefs: true as const } : {}) });
       return id;
     }));
+  }
+
+  /**
+   * A folder another computer's Kuraa works in, brought here by a cloud storage service, refused (1000 B8): opened here,
+   * it would be given a history of this computer's, and the service would take that pointer back to the other, whose
+   * workspace would then open no more. One no service keeps (a copy sent, or carried here) is its files, as any folder.
+   */
+  private async notAnotherComputers(dir: string): Promise<void> {
+    const state = await repositoryState(dir, this.p.repositories);
+    if (state.kind !== 'nowhere' || !(await pointerFromElsewhere(state.pointer, this.p.repositories))) return;
+    const service = await cloudService(dir);
+    if (!service) return;
+    throw new HttpError(409, `“${basename(dir)}” is open in Kuraa on another computer, and ${service} syncs it here. Two computers cannot work in one folder: share it from that computer through Kuraa instead. To use only its files here, move it out of ${service} first.`);
   }
 
   /**
@@ -257,6 +277,8 @@ export class HubFolders {
     } catch { /* not there */ }
     if (!isDir) throw new HttpError(400, `There is no folder at ${path}.`);
     const info = await inspectFolder(path);
+    // Inside another repository or not: the folder chosen is what is opened.
+    if (info.repoRoot !== info.dir) await this.notAnotherComputers(info.dir);
     if (!info.repoRoot && !init) {
       throw Object.assign(new HttpError(409, `${info.dir} does not keep versions yet`), { notRepository: { name: basename(info.dir), path: info.dir, entries: info.entries } });
     }

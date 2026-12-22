@@ -30,6 +30,8 @@ export interface OutsidePort {
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   closeGone(rec: RoomRecord, to: string | null): void;
+  /** Whether a room this device leads holds edits its files do not: its text, or what features keep beside it (saving.ts). */
+  holdsUnwritten(rec: RoomRecord): Promise<boolean>;
   takenByCommit(path: string): Promise<string | null | undefined>;
   /** A path changed outside the app: committed once it settles, where no room holds it (outside-files.ts, 0373). */
   commitSoon(path: string): void;
@@ -37,7 +39,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon' | 'documentIds'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<HostPorts, 'log' | 'dir' | 'git' | 'folder' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon' | 'documentIds'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;
@@ -168,14 +170,7 @@ export class OutsideChanges {
       if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(turn, rec);
       // Moved or renamed in the file browser, its folder still there (0800): followed, where it is found.
       if (leads(rec) && !rec.draft && (await this.port.movedOutside(rec))) return this.port.folderGone(turn, rec);
-      // Renamed or deleted by a commit (another device's, a push, git outside the app): the room closes, so
-      // it never writes the old path again. One with edits not yet in a commit keeps them, and its file.
-      if (rec.uncommitted || (rec.dirty && leads(rec))) return;
-      const to = await this.port.takenByCommit(rec.path);
-      if (to === undefined) return this.deletedOutside(rec);
-      this.host.log(`${rec.path} was ${to ? `renamed to ${to}` : 'deleted'} by a commit: its room is closed`);
-      this.port.closeGone(rec, to);
-      return;
+      return this.fileGone(turn, rec);
     }
     const bytes = await readNoFollow(abs);
     if (!isUtf8(bytes)) {
@@ -190,17 +185,37 @@ export class OutsideChanges {
   }
 
   /**
-   * A room's file deleted outside the app (the file browser, another program), its folder still there, and no commit
-   * took it (1000 A3): the room is closed as one whose file a commit deleted is (its people told it is gone), and the
-   * deletion handed to what commits changes made outside the app, as any file's is, which passes over a file a room
-   * holds. The pages told, as the watcher tells them of a file no room holds. A draft has no file yet; one this device
-   * leads holding what is in no commit was dealt with before (its edits kept, and its file written again).
+   * A room's file gone, its folder still there: deleted outside the app (the file browser, another program), or renamed
+   * or deleted by a commit (another device's, a push, git outside the app). Edits are never lost with it (1000 A3):
+   * - edits not yet written (told by what the room holds, not by `dirty`: edits that came to nothing are none) are
+   *   written, and the file with them, its people told so (flushNow);
+   * - edits written and in no commit are kept beside where the file was, the room closed and its people sent there;
+   * - else the room is closed, so it never writes the old path again, its people told it is gone, or where it went.
+   * A deletion no commit made is handed to what commits changes made outside the app, as any file's is, which passes
+   * over a file a room holds; and the pages told, as the watcher tells them of a file no room holds. A draft has no file
+   * yet; and nothing is judged deleted while the workspace's folder is not there (0821).
    */
-  private deletedOutside(rec: RoomRecord): void {
-    if (rec.draft) return;
-    if (leads(rec) && (rec.companions.size || rec.type.serialize(this.port.current(rec), rec.previous) !== rec.previous.text)) return;
-    this.host.log(`${rec.path} was deleted outside the app: its room is closed, and the deletion committed`);
-    this.port.closeGone(rec, null);
+  private async fileGone(turn: Turn, rec: RoomRecord): Promise<void> {
+    if (rec.draft || !(await this.host.folder.here())) return;
+    if (!leads(rec) && rec.uncommitted) return;
+    const to = await this.port.takenByCommit(rec.path);
+    // This person's own files written from the room (0082): committed once it is closed, as they are.
+    const beside = [...rec.companions];
+    if (!leads(rec)) this.port.closeGone(rec, to ?? null);
+    else {
+      if (await this.port.holdsUnwritten(rec)) {
+        rec.edited();
+        // Taken by a commit just brought in: written with the room's next save.
+        return to === undefined ? this.host.flushNow(turn, rec) : undefined;
+      }
+      rec.editsTaken();
+      // Written as committed, but for what is beside it: nothing of its own to keep.
+      if (rec.uncommitted && (await this.host.textAt(this.host.refFor(rec.path), rec.path)) === rec.previous.text) rec.allCommitted();
+      await this.port.folderGone(turn, rec);
+    }
+    this.host.log(`${rec.path} was ${to ? `renamed to ${to} by a commit` : to === null ? 'deleted by a commit' : 'deleted outside the app'}: its room is closed`);
+    for (const c of beside) this.port.commitSoon(c);
+    if (to !== undefined) return;
     this.host.filesChanged([rec.path]);
     this.port.commitSoon(rec.path);
   }

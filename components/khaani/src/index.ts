@@ -20,10 +20,9 @@ import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND
 import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
-import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { basesOf, checkShape, inFolders, SHAPE_DEFINITIONS, shapeInPlaceOf, SHAPES_SERVICE, starterFields, type Shape } from '@kuraa-writer/shapes/contract';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
-import { basesOf, inFolders, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
 export { ARRANGING, freeName } from './arrange.js';

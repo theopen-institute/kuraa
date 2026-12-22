@@ -23,10 +23,6 @@
       "./host": {
         "types": "./dist/host.d.ts",
         "import": "./dist/host.js"
-      },
-      "./shapes": {
-        "types": "./dist/shapes.d.ts",
-        "import": "./dist/shapes.js"
       }
     }
   },

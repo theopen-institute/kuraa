@@ -1,6 +1,6 @@
 // A shape's items and their categories, managed in place (0607): a section that takes a list of items (a concept map's
 // claims) and named groups of them (its categories: a heading inside the section, its items under it) is a *holder*,
-// read from what the checker matched and what its part's expression takes (format-kit's `partTakes`), for any shape.
+// read from what the checker matched and what its part's expression takes (`partTakes`), for any shape.
 // Here, the edits made from the editor's controls (./editor.ts): an item added at a holder's foot or under its heading, a
 // category added, an item moved to another category, up or down, a category moved, taken away with its items kept, or
 // deleted. Each is one transaction over the document as it is now; none changes a word of what it moves.
@@ -8,7 +8,7 @@ import type { Node } from 'prosemirror-model';
 import { TextSelection, type EditorState, type Transaction } from 'prosemirror-state';
 import { canJoin } from 'prosemirror-transform';
 import type { DocumentSemantics } from '@kuraa-writer/format-kit';
-import { partTakes, shapePartName, type Shape, type ShapeMatch, type ShapeTakes } from '@kuraa-writer/format-kit/shapes';
+import { partTakes, shapePartName, type Shape, type ShapeMatch, type ShapeTakes } from './contract.js';
 import type { Checked } from './check.js';
 
 interface Range {

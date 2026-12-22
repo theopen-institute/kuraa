@@ -21,7 +21,7 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.3 (0543): an image's own bytes from the workspace (`WorkspaceFiles.imageFile`), for an image copied.
   // kuraa.format 4.4 (0586): what shapes read of a document's nodes (`DocumentSemantics`' paragraph, list, item, quote,
   // table, div, span and an empty span; made: a heading with its id, a span, a div), and the shapes themselves
-  // (`@kuraa-writer/format-kit/shapes`).
+  // (`@kuraa-writer/shapes/contract`'s since 1000 M5).
   // kuraa.format 4.5 (0607): an item and a list made (`make.item`, `make.list`), for a shape's items added in place;
   // a shape's part says what it is called (`label`), and what a part takes is read from its expression (`partTakes`).
   // kuraa.format 4.6 (0630): a shown type's files cleaned before they are kept (`ShownType.clean`: an image's details

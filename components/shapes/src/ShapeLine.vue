@@ -4,7 +4,7 @@
 // it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
 // `under: true`, after it on the same line past a divider, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
 // number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
-// format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies. A field's name, pressed,
+// the checker (./shape.ts); nothing is changed but by a press. Nothing drawn where no shape applies. A field's name, pressed,
 // goes to its box (a label for it). A date not set offers the dates the document's other fields say (0602: an
 // import's `created-time: 2025-12-13`), taken at a press.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
@@ -12,7 +12,7 @@ import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import { appliesTo, dateIn, SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, dateIn, SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from './contract.js';
 import { basesOf } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument, shapeNames } from './choose.js';

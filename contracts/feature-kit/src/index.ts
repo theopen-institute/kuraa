@@ -52,9 +52,6 @@ export type {
 } from '@kuraa-writer/kernel';
 export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 
-/** The marks made on a PDF's page away from Kuraa (a tablet's): Devices' and References' contracts share them. */
-export type { DeviceHighlight, DeviceInk, InkPlace } from './pdf-marks.js';
-
 /** A contract's version as people read it: '2.3'. */
 export const versionText = (major: number, minor = 0): string => `${major}.${minor}`;
 

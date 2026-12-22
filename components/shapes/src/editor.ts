@@ -3,7 +3,7 @@
 //
 // - Guarded: an edit of the person's own that would break what holds is refused, said once where it happened. What
 //   arrives from others, from a merge, by Undo and Redo, comes through (the room's `isRemote`), and a document that
-//   came in not fitting stays editable: only what holds is kept (format-kit's `guardRefuses`, by the shape's `guard`).
+//   came in not fitting stays editable: only what holds is kept (`guardRefuses`, by the shape's `guard`).
 //   Typing in a paragraph no part keeps is let through unchecked; anything else is checked before and after.
 // - Cues: a missing section shown as a faint line where it belongs, with its repair; a block no part takes, and an
 //   item that does not start with the link its part asks for, marked at its side.
@@ -24,7 +24,7 @@ import { watch } from 'vue';
 import type { PageContext, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts } from '@kuraa-writer/editor/contract';
 import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit';
-import { guardRefuses, shapePartName, type Shape, type ShapeField, type ShapeFinding, type ShapeMatch, type ShapePart } from '@kuraa-writer/format-kit/shapes';
+import { guardRefuses, shapePartName, type Shape, type ShapeField, type ShapeFinding, type ShapeMatch, type ShapePart } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument } from './choose.js';
 import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveItem, moveItemBy, ungroup, type Holder } from './lists.js';

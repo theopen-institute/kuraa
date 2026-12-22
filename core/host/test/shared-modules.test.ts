@@ -66,6 +66,15 @@ describe('the table of what is shared', () => {
     for (const m of MODULES) if (m.name.startsWith('@kuraa-writer/')) expect(() => sourceOf(m.name), m.name).not.toThrow();
   });
 
+  // TRANSITION(1000, until 0.39): a component built before the shapes' language was Shapes' contract's (Khaani 0.1.1).
+  it('serves the shapes’ language by the name it had, the contract’s one copy', async () => {
+    const before = '@kuraa-writer/format-kit/shapes';
+    expect(MODULES.find((m) => m.name === before)).toMatchObject({ host: true, page: true, published: false });
+    const [was, now] = (await Promise.all([import('@kuraa-writer/format-kit/shapes'), import('@kuraa-writer/shapes/contract')])) as [Record<string, unknown>, Record<string, unknown>];
+    expect(Object.keys(was).length).toBe(15);
+    for (const [name, value] of Object.entries(was)) expect(now[name], name).toBe(value);
+  });
+
   it('says each module from elsewhere at the range the app depends on it by', () => {
     const deps = ['core/client', 'core/session', 'core/session-prosemirror', 'core/host'].map((p) => ({ ...json(`${p}/package.json`).dependencies } as Record<string, string>));
     for (const m of MODULES) {

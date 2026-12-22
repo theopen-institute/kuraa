@@ -1,9 +1,12 @@
 // Shapes' contract (docs/decisions/0586-shapes.md §9): the point a component contributes the shapes it defines to, and
 // what a document's shapes are, read the same way on the host and the page. A shape is data, as its author wrote it
-// (a YAML file's value), read by format-kit's `readShape`: a component never runs code for it. A workspace writes
+// (a YAML file's value), read by `readShape` (./shape.ts): a component never runs code for it. A workspace writes
 // shapes of its own too (`.kuraa/shapes/<id>.yml`, step 4), read here with the components'.
 import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
-import { appliesTo, readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, readShape, type Shape } from './shape.js';
+
+// The shapes' language, and its checker (1.2; format-kit's `/shapes` before 1000).
+export * from './shape.js';
 
 /** What a component defines (`shapes.definitions` 1.x): its shapes, each as its author wrote it. @since shapes.definitions 1.0 */
 export interface ShapeDefinitions {

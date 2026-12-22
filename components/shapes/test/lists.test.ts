@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Transaction } from 'prosemirror-state';
 import { fakeEditorDocument, fakePageContext } from '@kuraa-writer/component-fakes';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { partTakes, readShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { partTakes, readShape, type Shape } from '@kuraa-writer/shapes/contract';
 import { checkDocument } from '../src/check.js';
 import { shapesEditor } from '../src/editor.js';
 import { addGroup, addItem, deleteGroup, holdersOf, itemUnderHeading, moveGroupBy, moveItem, moveItemBy, ungroup, type Holder } from '../src/lists.js';

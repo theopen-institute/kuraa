@@ -2,8 +2,7 @@
 // field the shape applies by, where it is begun from a shape by name; `shape-version` where it records one) and its
 // required parts, no title. Shared by Shapes' service (`starter`), which Templates asks for a draft's text.
 import type { DocumentType } from '@kuraa-writer/format-kit';
-import { starterBlocks, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
-import { shapesOf } from './contract.js';
+import { shapesOf, starterBlocks, starterFields, type Shape } from './contract.js';
 
 /** The field a shape applies to documents by, and its value (the first it names), or null where it applies otherwise. */
 export function fieldOf(shape: Shape): { field: string; is: string } | null {

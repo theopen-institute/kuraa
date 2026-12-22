@@ -14,7 +14,6 @@
     "contracts/run-kit/src/node.ts",
     "contracts/format-kit/src/index.ts",
     "contracts/format-kit/src/host.ts",
-    "contracts/format-kit/src/shapes.ts",
     "contracts/prosemirror-kit/src/index.ts",
     "contracts/text-type/src/index.ts",
     "core/editor/src/contract.ts",

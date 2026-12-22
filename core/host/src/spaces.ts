@@ -63,7 +63,7 @@ export class Spaces {
   /** The branch the index is for: the one the folder's files of spaces are laid out for (refresh). */
   private branch: string | null = null;
 
-  constructor(private readonly git: Repository, private readonly dir: string, private readonly tmpDir: string) {}
+  constructor(private readonly git: Repository, private readonly dir: string) {}
 
   /** The space a file is in (for the branch checked out); null: the workspace's own. */
   spaceOf(path: string): string | null {
@@ -311,7 +311,7 @@ export class Spaces {
     const tip = own || (from ? ((await this.git.commitAt(from)) ?? '') : '');
     const made = await this.git.commitFiles({
       base: tip || null, changes: changes.map((c) => ({ path: c.path, ...(c.content !== undefined ? { content: c.content } : {}) })),
-      message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, tmpDir: this.tmpDir, ...(o.always ? { always: true } : {}),
+      message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, ...(o.always ? { always: true } : {}),
     });
     if (made && !o.keepIndex) await this.took(id, branch, made.commit);
     return made?.commit ?? null;

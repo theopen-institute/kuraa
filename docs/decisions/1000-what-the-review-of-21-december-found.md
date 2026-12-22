@@ -423,7 +423,11 @@ second way to hand a line over is wanted).
 - **S5. The repository's contract as what is checked.** Packs taken in never reach the "long" worker
   (`repositoryThreaded.ts:367` asks `own !== null`, and a quarantine's repository is the worker's); `timeoutMs` is
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made
-  one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`.
+  one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`. *Done
+  (r1221-repo-contract): a quarantine, and all that is asked of it, on the worker for the long calls; `timeoutMs` kept to
+  with progress too; `setRefs` says what it does (all looked at first, then written one after another); `tmpDir` and
+  `staged()` gone; where each member of the contract is done is one list the types check, and why each `Proxy` is said
+  there. The notes host still takes a pack in on its own thread (0601).*
 - **S6. Small stores kept one way.** Five keep a small file, each with its own queue; `SettingsStore` drops on saving
   the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically. *Done (r1221-stores-leftovers): one
   store (`JsonStore`: read where there, changed in the file's one turn, `inTurn`, written whole, what is not what it should

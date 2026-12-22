@@ -2609,12 +2609,6 @@ importers:
       '@kuraa-writer/session-prosemirror':
         specifier: workspace:*
         version: link:../session-prosemirror
-      '@kuraa-writer/site-ghost':
-        specifier: workspace:*
-        version: link:../../components/site-ghost
-      '@kuraa-writer/sites':
-        specifier: workspace:*
-        version: link:../../components/sites
       '@kuraa-writer/text-type':
         specifier: workspace:*
         version: link:../../contracts/text-type
@@ -2793,6 +2787,9 @@ importers:
       '@kuraa-writer/shapes':
         specifier: workspace:*
         version: link:../../components/shapes
+      '@kuraa-writer/sites':
+        specifier: workspace:*
+        version: link:../../components/sites
       '@kuraa-writer/subdocuments':
         specifier: workspace:*
         version: link:../../components/subdocuments

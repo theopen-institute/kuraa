@@ -16,8 +16,8 @@ import { creditChangesTo, type TreeFile, type WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
 import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
-import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
+import { makeYourSettings } from './yourSettings.js';
 import { useFormats } from './formats.js';
 import { useDocumentNotices, useNotices } from './notices.js';
 import { useConnectionLost } from './connectionLost.js';
@@ -55,7 +55,7 @@ import { useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
-import { useYou, type YouKey } from './you.js';
+import { useYou, walked, type YouKey } from './you.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, type AppKeyName } from './keys.js';
@@ -91,7 +91,7 @@ import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { makeFeatureApp } from './featureApp.js';
-import { exceptionKey, exceptionsOf, withException, withoutExceptions } from './features.js';
+import { exceptionKey, withException, withoutExceptions } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
@@ -112,7 +112,7 @@ import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { useHostLooks } from './hostLooks.js';
-import { chosenTheme, onThemeChosen, refreshOwnThemes, takeChosenTheme, setThemeKeeper } from './theme.js';
+import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
 
 // The windows and dialogs shown only when asked for (0910): each loaded when first shown, not with the page, so the
 // files and the open document are drawn sooner.
@@ -139,9 +139,13 @@ for (const b of props.blocks ?? []) {
 
 // Class instances (the registry, the API, the runner, document types) are held
 // as they are: never proxied by Vue.
+const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
+/** Your settings as this browser keeps them, each a row of one table (1000 S8, yourSettings.ts); changed, sent with `you`. */
+const yours = makeYourSettings({ settings, changed: (some) => you.change(some) });
+const { editorsOff, editingIn, formatBar, personFeatures, personFeaturesIn } = yours.value;
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editingHere, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
@@ -149,14 +153,14 @@ const { service: formatsService, formatContext, componentFormats, allEditors, al
   isDraft: (p) => drafts.value.has(p),
   // The open workspace, as your exceptions to formatting as you type name it (0662).
   workspaceKey: () => openWorkspaceKey(),
+  yours,
   // The contributions to a format's own points (0906), as the feature host gathers them: asked once it is there.
   contributions: (point) => fh.formatContributions(point),
 });
 
-const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
-const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
+const nameInFiles = useNameInFiles({ name: () => settings.value.name, yours });
 /** A server a sign-in link names while the welcome is shown (0642, 0643): its sign-in opened there. */
 const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
@@ -351,7 +355,7 @@ const helpChanging = ref(false);
 // Your shortcuts (0526): the one keyboard map's keys as you changed them, a setting of yours that follows you; the
 // app's written into APP_KEYS, the components' commands claiming theirs (featureHost.ts), the editors' changed at the
 // page's edge (shortcuts.ts).
-const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, changed: (c) => you.change({ shortcuts: c }) });
+const shortcuts = useShortcuts({ inBrowser: !!props.shell.unsent, yours });
 /**
  * The desktop app's Accounts menu signing this window's person out (0554): said over the page while every workspace is
  * saved and synced, until the page is loaded again for whoever is next or the window closes; taken away where it failed.
@@ -460,6 +464,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   device: deviceFeatures,
   // The open workspace, as your exceptions to a feature's default name it (0657).
   workspaceKey: () => openWorkspaceKey(),
+  yours,
   budget: deviceBudget,
   you: () => you,
   nameInFiles,
@@ -816,36 +821,26 @@ const header = computed(() => {
 /** The sheet's lines: the editor modules', and those of the features in use (0082). */
 const helpEditors = computed(() => ({ ...editorsOn.value, ...fh.help.value }));
 /** The formatting bar over the text, on a computer (0396): shown or hidden by this person, on all their devices. */
-const formatBar = ref(loadFormatBar());
-function setFormatBar(shown: boolean) {
-  formatBar.value = shown;
-  saveFormatBar(shown);
-  you.change({ formatBar: shown });
-}
+const setFormatBar = (shown: boolean) => yours.set({ formatBar: shown });
 /**
  * Formatting as you type, your default for each format, switched in Settings › Components (kept with your settings).
  * A format switched there is that everywhere (0662): its exceptions, for a workspace or this device, given up.
  */
 function setEditorsOff(ids: string[]) {
   const changed = [...new Set([...ids, ...editorsOff.value])].filter((id) => ids.includes(id) !== editorsOff.value.includes(id));
-  editorsOff.value = ids;
-  saveEditorsOff(ids);
   const was = editingIn.value;
   let exceptions = was;
   for (const id of changed) exceptions = withoutExceptions(exceptions, id);
-  if (exceptions !== was) setEditingIn(exceptions);
   if (changed.some((id) => id in editingHere.value)) {
     const here = { ...editingHere.value };
     for (const id of changed) delete here[id];
     setEditingHere(here);
   }
-  you.change({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
+  yours.set({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
 }
 /** Formatting as you type for a format set otherwise for one workspace (0662), or (null) as your default there. */
 function setEditingInWorkspace(workspace: string, id: string, on: boolean | null) {
-  const next = withException(editingIn.value, workspace, id, on);
-  setEditingIn(next);
-  you.change({ editingIn: next });
+  yours.set({ editingIn: withException(editingIn.value, workspace, id, on) });
 }
 /** Formatting as you type for a format set otherwise on this device (0662), or (null) as elsewhere: this device's alone. */
 function setEditingOnDevice(id: string, on: boolean | null) {
@@ -869,8 +864,7 @@ const workspaceKeys = useWorkspaceKeys({
   inBrowser: !!props.shell.unsent,
   settingsOpen: () => settingsOpen.value,
   open: (id) => void openWorkspace(id),
-  orderChanged: (order) => you.change({ workspaceOrder: order }),
-  hiddenChanged: (hidden) => you.change({ workspaceHidden: hidden }),
+  yours,
 });
 /**
  * A workspace opened by its key (0532), Settings open or not: open, Settings stays open on it (0552), the open document's
@@ -896,32 +890,10 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, workspaceHidden: workspaceKeys.hidden.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  // As this page has each of them (yourSettings.ts).
+  ...walked(yours.rows),
   // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
-  apply: (s) => {
-    const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
-    if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
-      saveSettings(next);
-      settings.value = next;
-    }
-    if (s.editorsOff && JSON.stringify(s.editorsOff) !== JSON.stringify(editorsOff.value)) {
-      editorsOff.value = s.editorsOff;
-      saveEditorsOff(s.editorsOff);
-    }
-    if (s.editingIn && JSON.stringify(s.editingIn) !== JSON.stringify(editingIn.value)) setEditingIn(exceptionsOf(s.editingIn));
-    if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
-    if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
-    if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
-    if (s.workspaceHidden) workspaceKeys.applyHidden(s.workspaceHidden);
-    if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
-      formatBar.value = s.formatBar;
-      saveFormatBar(s.formatBar);
-    }
-    if (s.nameInFiles !== undefined) nameInFiles.apply(s.nameInFiles);
-    if (s.theme) takeChosenTheme(s.theme);
-    if (s.shortcuts) shortcuts.apply(s.shortcuts);
-  },
 });
 watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server, components: by.sets.components } : undefined), { immediate: true });
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
@@ -936,19 +908,14 @@ watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
  * switched, it is that everywhere (0657): its exceptions, for a workspace or this device, given up.
  */
 function setPersonFeature(id: string, on: boolean) {
-  const next = { ...fh.personChosen.value, [id]: on };
-  fh.setPersonChoices(next);
-  const was = fh.personIn.value;
+  const was = personFeaturesIn.value;
   const exceptions = withoutExceptions(was, id);
-  if (exceptions !== was) fh.setPersonExceptions(exceptions);
   if (id in fh.personHere.value) fh.setPersonHere(id, null);
-  you.change({ personFeatures: next, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
+  yours.set({ personFeatures: { ...personFeatures.value, [id]: on }, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
 }
 /** A feature for you set otherwise for one workspace (0657), or (null) as your default there: kept with your settings. */
 function setPersonFeatureIn(workspace: string, id: string, on: boolean | null) {
-  const next = withException(fh.personIn.value, workspace, id, on);
-  fh.setPersonExceptions(next);
-  you.change({ personFeaturesIn: next });
+  yours.set({ personFeaturesIn: withException(personFeaturesIn.value, workspace, id, on) });
 }
 /** A feature for you set otherwise on this device (0657), or (null) as elsewhere: this device's alone. */
 function setPersonFeatureHere(id: string, on: boolean | null) {

@@ -16,6 +16,7 @@ import { makePageKeys, type PageKeys } from '../src/pageKeys.js';
 import { testShellState, withShellState } from '../src/shellState.js';
 import { useShortcuts } from '../src/shortcuts.js';
 import { useWorkspaceKeys } from '../src/workspaceKeys.js';
+import { makeYourSettings } from '../src/yourSettings.js';
 
 const mac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform);
 type Pressed = KeyboardEvent & { stopped: string };
@@ -64,7 +65,8 @@ function page(o: { tabKeys?: boolean; workspaces?: string[]; editors?: Record<st
   const [helpOpen, settingsOpen, pageAlone] = [ref(false), ref(false), ref(false)];
   const component = vi.fn((_e: KeyboardEvent) => false);
   const typed = ref(false);
-  const shortcuts = useShortcuts({ inBrowser: false, changed: () => undefined });
+  const yours = makeYourSettings({ changed: () => undefined });
+  const shortcuts = useShortcuts({ inBrowser: false, yours });
   onTestFinished(() => shortcuts.resetAll());
   shortcuts.resetAll();
   shortcuts.register(state.keys, () => o.editors ?? {});
@@ -76,7 +78,7 @@ function page(o: { tabKeys?: boolean; workspaces?: string[]; editors?: Record<st
       stepTab: (s) => did.push(`tab ${s}`), showTabAt: (n) => did.push(`tab at ${n}`), stepPane: (s) => did.push(`pane ${s}`),
       commandKey: component, commandsTyped: () => typed.value,
     } as AppKeysContext);
-    useWorkspaceKeys({ inBrowser: false, settingsOpen: () => settingsOpen.value, open: (id) => did.push(`open ${id}`), orderChanged: () => undefined, hiddenChanged: () => undefined });
+    useWorkspaceKeys({ inBrowser: false, settingsOpen: () => settingsOpen.value, open: (id) => did.push(`open ${id}`), yours });
     useAppCommands({
       activeTab: () => null, stillThere: () => true, newDocumentKeys: () => undefined, canAddWorkspace: () => false, tabKeys: () => true, workspaces: () => [],
       navigationDrawn: () => false, navHidden: ref(false), type: () => ({ id: 'md' }), viewing: () => null, document: () => null, showSource: ref(false), formatBar: ref(true),

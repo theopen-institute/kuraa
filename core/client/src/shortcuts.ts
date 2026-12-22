@@ -7,12 +7,12 @@
 // claim their keys as changed (featureHost.ts); an editor module's keys, built into its own key bindings, are changed at
 // the page's edge: a key you gave one, pressed in the editor, is handed to the editor as the module's own key, and its
 // own key, given away, never reaches it.
-import { computed, ref, watchEffect, type Ref } from 'vue';
-import { browserStorage } from '@kuraa-writer/feature-kit/storage';
+import { computed, watchEffect, type Ref } from 'vue';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { editorsKeys, normalKeys } from './commands.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, browserKeys, codeFor, isMac, keyMatches, parseKeys, type AppKeyName } from './keys.js';
 import type { PageKeys } from './pageKeys.js';
+import type { YourSettings } from './yourSettings.js';
 
 /** Your changes, by slot: the keys it has now ('' for none), where they are not its default. */
 export type ShortcutChanges = Record<string, string>;
@@ -93,22 +93,6 @@ export function keysOfPress(e: Pick<KeyboardEvent, 'key' | 'code' | 'metaKey' | 
   return `${ctrl ? 'Ctrl-' : ''}${mod ? 'Mod-' : ''}${e.altKey ? 'Alt-' : ''}${e.shiftKey ? 'Shift-' : ''}${key}`;
 }
 
-const KEY = 'kuraa:shortcuts';
-
-/** Your changes as this browser keeps them (as the hub's are, where it keeps your settings). */
-export function loadShortcuts(): ShortcutChanges {
-  try {
-    const v = JSON.parse(browserStorage().local.get(KEY) ?? '{}') as unknown;
-    return checkedShortcuts(v) ?? {};
-  } catch {
-    return {};
-  }
-}
-
-export function saveShortcuts(c: ShortcutChanges): void {
-  browserStorage().local.set(KEY, JSON.stringify(c));
-}
-
 /** Changes as kept: each a slot's name and its keys, or '' (none); the rest passed over. The host checks them alike. */
 export function checkedShortcuts(v: unknown): ShortcutChanges | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -160,8 +144,8 @@ function press(target: EventTarget, spec: string): boolean {
 export interface ShortcutsOptions {
   /** Whether the page is in a browser (which keeps some keys for itself), not the desktop app. */
   inBrowser: boolean;
-  /** Your changes changed here: sent with your settings. */
-  changed: (c: ShortcutChanges) => void;
+  /** Your settings (1000 S8), your changes among them. */
+  yours: Pick<YourSettings, 'value' | 'set'>;
 }
 
 export interface Shortcuts {
@@ -177,8 +161,6 @@ export interface Shortcuts {
   set: (id: string, keys: string, initial: string) => void;
   /** Every slot back to its default. */
   resetAll: () => void;
-  /** Your changes as another device of yours made them. */
-  apply: (c: ShortcutChanges) => void;
   /**
    * The editors' keys, registered with the page's: those the modules (`editors`) list and the browser's own claimed, and
    * your changes to them made at the page's edge: a key you gave an editor module's key, pressed in an editor, handed to
@@ -188,7 +170,7 @@ export interface Shortcuts {
 }
 
 export function useShortcuts(o: ShortcutsOptions): Shortcuts {
-  const changes = ref<ShortcutChanges>(loadShortcuts());
+  const changes = o.yours.value.shortcuts;
   const taken = browserKeys(o.inBrowser);
   const takenSet = new Set(taken.map(normalKeys));
   /** The keys you gave, each to the slot that has it. */
@@ -218,25 +200,16 @@ export function useShortcuts(o: ShortcutsOptions): Shortcuts {
     }
   }, { flush: 'sync' });
 
-  function store(next: ShortcutChanges) {
-    changes.value = next;
-    saveShortcuts(next);
-  }
   function set(id: string, keys: string, initial: string) {
     const next = { ...changes.value };
     const def = initial && !takenSet.has(normalKeys(initial)) ? initial : '';
     const same = keys ? !!def && normalKeys(keys) === normalKeys(def) : !def;
     if (same) delete next[id];
     else next[id] = keys;
-    store(next);
-    o.changed(next);
+    o.yours.set({ shortcuts: next });
   }
   function resetAll() {
-    store({});
-    o.changed({});
-  }
-  function apply(c: ShortcutChanges) {
-    if (JSON.stringify(c) !== JSON.stringify(changes.value)) store(c);
+    o.yours.set({ shortcuts: {} });
   }
 
   /** The editor modules' keys changed: each new key to the module's own, and those given away. */
@@ -284,5 +257,5 @@ export function useShortcuts(o: ShortcutsOptions): Shortcuts {
     keys.register('editors-changed', { typed: () => true, inDialog: () => true, hear });
   }
 
-  return { changes, keysOf, editorKeys, browserKeys: taken, set, resetAll, apply, register };
+  return { changes, keysOf, editorKeys, browserKeys: taken, set, resetAll, register };
 }

@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { copyPlaceOf, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
+import { copyPlaceOf, PART_MOST, placeOf, SealedRefs, SEALED_BEFORE, sealedHead, WHOLE_LEAST, type RefEnvelope } from '../src/peers/sealedRefs.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { makeEpochKey, openBlock, type EpochKey } from '../src/signer.js';
 import { splitSignature, sshSigner } from '../src/signing.js';
@@ -40,7 +40,7 @@ const notReading = new Set<string>();
 /** The epochs every reader here holds (in these tests an epoch's name is its key). */
 const epochs = new Set<EpochKey>();
 
-function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null } } = {}) {
+function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { value: number }; room?: { value: number }; readsNothing?: boolean; git?: (r: Repository) => Repository; progress?: { value: CopyProgress | null }; pieces?: number[][] } = {}) {
   const dir = temp();
   git(dir, 'init', '-q', '-b', 'main');
   const commit = (file: string, content: string | Buffer) => {
@@ -74,8 +74,12 @@ function workspace(device = DEVICE, o: { carryMost?: number; wholeLeast?: { valu
     readsHere: () => !o.readsNothing,
     ...(o.progress ? { progress: () => o.progress!.value } : {}),
     open: async (_space, name) => [...epochs].find((e) => (e as unknown as string) === name) ?? null,
-    takeIn: async (by, space, envelope, data) => {
-      execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: data });
+    takeIn: async (by, space, envelope, pack) => {
+      // The pieces it came in, each as it came (1000 S3).
+      const pieces: Buffer[] = [];
+      for await (const c of pack.chunks()) pieces.push(Buffer.from(c));
+      o.pieces?.push(pieces.map((p) => p.length));
+      execFileSync('git', ['index-pack', '--stdin', '--fix-thin'], { cwd: dir, input: Buffer.concat(pieces) });
       taken.push({ by, space, refs: envelope.refs });
     },
   });
@@ -806,6 +810,39 @@ describe('sealed refs, binary files on their own (0868, step 5)', () => {
     expect(takes[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
     expect(envelope.bytes).toBeLessThan(64 * 1024);
     a.refs.close();
+  }, 60_000);
+
+  it('take a pack of parts into a quarantine from its file, and another device takes it in a part at a time, neither holding it whole (1000 S3)', async () => {
+    const takesA: number[][] = [];
+    const takesB: number[][] = [];
+    const taken: number[][] = [];
+    const a = workspace(DEVICE, { git: piecesTaken(takesA) });
+    const b = workspace(OTHER, { git: piecesTaken(takesB), pieces: taken });
+    // A file git takes for text (no zero byte, nor a carriage return to change), of 9 MiB that do not shrink: in the
+    // pack, which is then two parts.
+    const first = a.commit('data.dat', Buffer.from(randomBytes(9 * 1024 * 1024).map((x) => (x === 0 || x === 13 ? 1 : x))));
+    const c1 = (await a.refs.append(SPACE, { main: first }))!;
+    const envelope = await envelopeOf(a, c1);
+    expect(envelope).toMatchObject({ kind: 'whole', parts: 2 });
+    expect(envelope.bytes).toBeGreaterThan(PART_MOST);
+    // Checked that it stands alone from the file, in pieces.
+    expect(takesA).toHaveLength(1);
+    expect(Math.max(...takesA[0]!)).toBeLessThanOrEqual(PART_MOST);
+    expect(takesA[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
+    // Read by another device: checked and taken in a part at a time.
+    expect(await b.refs.fetchFrom(await linkTo(a))).toBe(1);
+    await b.refs.read();
+    expect(b.taken.map((t) => t.refs.main)).toEqual([first]);
+    expect(taken).toHaveLength(1);
+    expect(taken[0]!.length).toBe(2);
+    expect(Math.max(...taken[0]!)).toBeLessThanOrEqual(PART_MOST);
+    expect(taken[0]!.reduce((n, x) => n + x, 0)).toBe(envelope.bytes);
+    expect(takesB.flat().length).toBeGreaterThan(1);
+    expect(Math.max(...takesB.flat())).toBeLessThanOrEqual(PART_MOST);
+    expect(git(b.dir, 'cat-file', '-s', `${first}:data.dat`)).toBe(String(9 * 1024 * 1024));
+    expect(git(b.dir, 'rev-parse', `${first}:data.dat`)).toBe(git(a.dir, 'rev-parse', `${first}:data.dat`));
+    a.refs.close();
+    b.refs.close();
   }, 60_000);
 
   it('name the copies already sealed again in a whole pack, not sealing them again', async () => {

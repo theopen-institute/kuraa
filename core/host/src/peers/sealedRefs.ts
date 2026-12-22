@@ -58,7 +58,8 @@
 // **A whole pack stands on its own** (step 6, item 7): its writer checks so before sealing it, and each reader before
 // taking it in, by the pack alone (a quarantine seeing none of the device's objects): one with a hole is not written, or
 // not read, and said in Health (refused).
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { mkdir, open, readdir, rm, stat, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { hashing, randomBytes } from '../base/crypto.js';
@@ -71,7 +72,7 @@ import { signCommitObject } from '../signing.js';
 import { openBlock, sealBlock, type EpochKey } from '../signer.js';
 import { splitSignature, sshSigner } from '../signing.js';
 import { checkReached } from './objectCheck.js';
-import { frame, NO_ANSWER, Reader } from './packs.js';
+import { frame, NO_ANSWER, Reader, type PackSource } from './packs.js';
 import type { PeerLink } from './link.js';
 import { CARRY_MOST } from './sealedPacks.js';
 import type { CopyProgress } from './copyProgress.js';
@@ -92,6 +93,8 @@ export const BINARY_ALONE = 64 * 1024;
  * fetch (the trial, 2026-12-18). A busy device's week (step 1: about 1.3 MB a day) still comes to one.
  */
 export const WHOLE_LEAST = 4 * 1024 * 1024;
+/** The pieces a pack is read from its file in, to be taken in (1000 S3). */
+const PIECE = 1024 * 1024;
 /** A binary file's sealed copy's name: random, so that its place says nothing of the file. */
 const COPY = /^[0-9a-f]{32}$/;
 /** What a part begins with: the epoch's name, the nonce and the tag. */
@@ -182,7 +185,7 @@ export interface SealedRefsContext {
   /** An epoch's key of a space, where it opens here (SpaceKeyring.open); null where not (yet). */
   open(space: string, epoch: string): Promise<EpochKey | null>;
   /** A pack taken into the history as a pack log's is, its branches set on the signer's sealed-spaces refs (SealedPacks.takeIn). */
-  takeIn(by: string, space: string, envelope: { refs: Record<string, string>; data?: Record<string, string>; builds: string[] }, data: Buffer): Promise<void>;
+  takeIn(by: string, space: string, envelope: { refs: Record<string, string>; data?: Record<string, string>; builds: string[] }, pack: PackSource): Promise<void>;
 }
 
 /**
@@ -290,6 +293,17 @@ function sizesOf(v: unknown): Map<string, number> | null {
   const out = new Map<string, number>();
   for (const [id, n] of Object.entries(v)) {
     if (ID.test(id) && typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 && n <= PART_MOST + HEAD_BYTES) out.set(id, n);
+  }
+  return out;
+}
+
+/** `length` bytes of a file from `from`, read until all have come. */
+async function readAt(file: FileHandle, from: number, length: number): Promise<Buffer> {
+  const out = Buffer.alloc(length);
+  for (let got = 0; got < length; ) {
+    const { bytesRead } = await file.read(out, got, length - got, from + got);
+    if (!bytesRead) throw new Error('a pack shorter than it was written');
+    got += bytesRead;
   }
   return out;
 }
@@ -412,34 +426,40 @@ export class SealedRefs {
         this.ctx.log(`peers: binary files kept in the sealed pack: ${(e as Error).message}`);
         [large, copies] = [{}, []];
       }
+      // The pack read from its file a part at a time (1000 S3), as a plain pack is sent: never whole in memory.
       const tmp = join(this.ctx.stateDir(), `sealed-ref-${randomBytes(6).toString('hex')}.pack`);
-      let pack: Buffer;
+      const parts: { name: string; oid: string }[] = [];
+      let bytes: number;
       try {
         await git.writePack(want, builds, tmp, Object.keys(large).length ? { leave: Object.keys(large) } : {});
-        pack = await readFile(tmp);
+        bytes = (await stat(tmp)).size;
+        // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it
+        // names, checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays
+        // where it was, and Health says so, till the history is mended (0826, 0860).
+        if (whole) {
+          const hole = await this.holeOf(() => createReadStream(tmp, { highWaterMark: PIECE }), want, new Set(Object.keys(large)));
+          if (hole) {
+            this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
+            await this.refuse(space, device, hole);
+            return null;
+          }
+          await this.unrefuse(space, device);
+        }
+        const file = await open(tmp, 'r');
+        try {
+          for (let i = 0, from = 0; from < bytes || i === 0; i++, from += PART_MOST) {
+            const name = String(i + 1).padStart(4, '0');
+            const body = await readAt(file, from, Math.min(PART_MOST, bytes - from));
+            parts.push({ name, oid: await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, `pack/${name}`), body)) });
+          }
+        } finally {
+          await file.close();
+        }
       } finally {
         await rm(tmp, { force: true });
       }
-      // A whole pack stands on its own (item 7): every object its branches reach is in it, but the binary files it names,
-      // checked by the pack alone, not by this device's history. One with a hole is not written: its chain stays where it
-      // was, and Health says so, till the history is mended (0826, 0860).
-      if (whole) {
-        const hole = await this.holeOf(pack, want, new Set(Object.keys(large)));
-        if (hole) {
-          this.ctx.log(`peers: a whole sealed pack not written, as it does not hold the whole history: ${hole}`);
-          await this.refuse(space, device, hole);
-          return null;
-        }
-        await this.unrefuse(space, device);
-      }
-      const parts: { name: string; oid: string }[] = [];
-      for (let i = 0, from = 0; from < pack.length || i === 0; i++, from += PART_MOST) {
-        const name = String(i + 1).padStart(4, '0');
-        const body = pack.subarray(from, from + PART_MOST);
-        parts.push({ name, oid: await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, `pack/${name}`), body)) });
-      }
       const envelope: RefEnvelope = {
-        v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes: pack.length,
+        v: 1, kind: whole ? 'whole' : 'pack', refs, ...(Object.keys(data).length ? { data } : {}), builds, parts: parts.length, bytes,
         ...(Object.keys(large).length ? { large } : {}),
       };
       const env = await sealed.writeObject('blob', sealedBytes(epoch, placeOf(workspace, space, device, 'envelope'), Buffer.from(JSON.stringify(envelope))));
@@ -457,8 +477,8 @@ export class SealedRefs {
       if (!(await sealed.setRef(ref, commit, { expect: at ?? null, mayFail: true }))) throw new Error('this device’s sealed ref moved while it was written');
       state[space] = {
         commit, refs, ...(Object.keys(data).length ? { data } : {}),
-        since: whole ? 0 : before.since + pack.length,
-        whole: whole ? { commit, bytes: Math.max(pack.length, 1) } : before.whole,
+        since: whole ? 0 : before.since + bytes,
+        whole: whole ? { commit, bytes: Math.max(bytes, 1) } : before.whole,
         ...(Object.keys(named).length ? { named } : {}),
       };
       await writePrivate(this.file, JSON.stringify(state));
@@ -533,13 +553,11 @@ export class SealedRefs {
    * change of one, which a reader has before the pack), and every object `tips` reach looked for in it, the binary files
    * `named` aside.
    */
-  private async holeOf(pack: Buffer, tips: string[], named: Set<string>, aside?: (write: (bytes: Buffer) => Promise<void>) => Promise<void>): Promise<string | null> {
+  private async holeOf(pack: () => AsyncIterable<Uint8Array>, tips: string[], named: Set<string>, aside?: (write: (bytes: Buffer) => Promise<void>) => Promise<void>): Promise<string | null> {
     const held = await this.ctx.git().quarantine({ alone: true });
     try {
       await aside?.(async (bytes) => void (await held.repo.writeBlob(bytes)));
-      await held.repo.takePack((async function* () {
-        yield pack;
-      })());
+      await held.repo.takePack(pack());
       return await checkReached(held.repo, tips, [], { blobs: async (absent) => absent.filter((id) => !named.has(id)) });
     } catch (e) {
       // A change of an object it does not hold, most often: the pack cannot be taken in by itself.
@@ -1194,15 +1212,27 @@ export class SealedRefs {
       if (!envelope) return failed('an envelope that does not open, or is not one');
       // It waits until the commits it builds on have come, from another chain or this one's whole pack.
       for (const oid of envelope.builds) if (!(await git.has(oid))) return taken;
-      const parts: Buffer[] = [];
+      // Its parts each opened here, and coming to the size its envelope says, before any is taken in; then opened again
+      // as the pack is taken in, a part at a time, never joined into one (1000 S3).
+      const partPath = (i: number) => `pack/${String(i).padStart(4, '0')}`;
+      let bytes = 0;
       for (let i = 1; i <= envelope.parts; i++) {
-        const part = await opened(`pack/${String(i).padStart(4, '0')}`);
+        const part = await opened(partPath(i));
         if (part === 'wait') return taken;
         if (!part) return failed('a part that does not open');
-        parts.push(part);
+        bytes += part.length;
       }
-      const data = Buffer.concat(parts);
-      if (data.length !== envelope.bytes) return failed('a pack not the size its envelope says');
+      if (bytes !== envelope.bytes) return failed('a pack not the size its envelope says');
+      const pack: PackSource = {
+        bytes,
+        chunks: async function* () {
+          for (let i = 1; i <= envelope.parts; i++) {
+            const part = await opened(partPath(i));
+            if (!part || part === 'wait') throw new Error('a part that does not open');
+            yield part;
+          }
+        },
+      };
       // The binary files it left out (item 6), each opened from its sealed copy and checked by its id, into the
       // history before the pack, whose trees name them (and a change in it may be of one).
       const copies = ((await this.loadCopies())[space] ??= {});
@@ -1231,7 +1261,7 @@ export class SealedRefs {
       // it moves.
       if (envelope.kind === 'whole') {
         const named = Object.keys(envelope.large ?? {});
-        const hole = await this.holeOf(data, [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(named), async (write) => {
+        const hole = await this.holeOf(() => pack.chunks(), [...new Set([...Object.values(envelope.refs), ...Object.values(envelope.data ?? {})])], new Set(named), async (write) => {
           for (const id of named) await write(await git.read(id));
         });
         if (hole) {
@@ -1241,7 +1271,7 @@ export class SealedRefs {
         await this.unrefuse(space, device);
       }
       try {
-        await this.ctx.takeIn(by, space, envelope, data);
+        await this.ctx.takeIn(by, space, envelope, pack);
       } catch (e) {
         return failed((e as Error).message);
       }

@@ -316,6 +316,37 @@ describe('each carry in the list', () => {
     checkpointing.close();
   });
 
+  it('checkpoint-from-base: where the policy names no owner yet, the base and its order kept for a later try (1000 A2)', async () => {
+    const dir = folder();
+    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+    const state = join(dir, '.git', 'kuraa');
+    const id = new Identity(repositoryAt(dir), state);
+    const ws = (await id.found()).id;
+    const ada = person('Ada');
+    const adaKey = crypto.keyPair();
+    await id.signsWith(adaKey);
+    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
+    const self = (await id.deviceKey()).publicKey.toString('hex');
+    const { log } = logged();
+    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
+    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
+    const write = async () => {
+      const order = movingOrder(await id.records(), ws);
+      writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length, records: order }));
+    };
+    await write();
+    expect((await id.policy()).owner).toBeFalsy();
+    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: false, why: 'still needed after carrying' }]);
+    expect(existsSync(join(state, 'base-order.json'))).toBe(true);
+    // The records that name them come: carried.
+    await id.ensureGenesis(ada.id, adaKey, true);
+    await write();
+    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: true }]);
+    expect((await id.settled()).chain).toHaveLength(1);
+    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
+    checkpointing.close();
+  });
+
   it('checkpoint-from-base: closed meanwhile, the base and its order kept and the carry still needed; carried once open; elsewhere than on the owner’s device, taken away (1000 A2)', async () => {
     const dir = folder();
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });

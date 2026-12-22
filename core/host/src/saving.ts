@@ -39,6 +39,8 @@ export interface SavingPort {
   /** Where a room's file went in the file browser, where that can be told (room-closing.ts, 0800). */
   movedOutside(rec: RoomRecord): Promise<string | null>;
   branchGone(turn: Turn, rec: RoomRecord, text: string): Promise<void>;
+  /** A room looked at against its file, here gone (outside.ts). */
+  checkOutside(turn: Turn, rec: RoomRecord): Promise<void>;
   saveBeside(rec: RoomRecord, content: string | Buffer): Promise<string>;
   applyOutside(turn: Turn, rec: RoomRecord, text: string, quiet?: boolean): Promise<void>;
   roomCache(): RoomCache;
@@ -89,17 +91,20 @@ export class Saving {
       this.saveFailed(rec, e);
       throw e;
     }
+    // Gone while git writes the folder (a branch switched outside the app): looked at again in a moment.
+    const deleted = !disk && !rec.draft;
+    if (deleted && st.writing) return this.flushAgain(rec);
     // Its folder renamed or deleted outside the app, or the file moved in the file browser to where it is found (0800):
     // gone, not to be made again there (folderGone).
-    if (!disk && !rec.draft && (!isFolder(dirname(abs)) || (await this.port.movedOutside(rec)))) return this.port.folderGone(turn, rec);
+    if (deleted && (!isFolder(dirname(abs)) || (await this.port.movedOutside(rec)))) return this.port.folderGone(turn, rec);
+    // Deleted, its folder still there (1000 A3): what the room holds and its files do not is written, and the file with
+    // it, and said.
+    const restored = deleted && (await this.holdsUnwritten(rec));
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
       // Changed by git, writing the folder now (a branch switched outside the app, HEAD not moved with the file yet):
       // not an edit made outside, nor to be written over; looked at again in a moment (outside.ts, checkOutside).
-      if (st.writing) {
-        rec.timers.flush = setTimeout(() => void this.host.serial((turn) => this.host.flushNow(turn, rec)).catch((e) => this.host.log(`flush failed: ${e}`)), WRITING_RETRY_MS);
-        return;
-      }
+      if (st.writing) return this.flushAgain(rec);
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
       return this.port.applyOutside(turn, rec, disk.toString('utf8'));
     }
@@ -112,7 +117,7 @@ export class Saving {
     const view = this.port.featureView(rec);
     const text = rec.type.serialize(doc, rec.previous);
     rec.editsTaken();
-    if (text !== rec.previous.text || notText) {
+    if (text !== rec.previous.text || notText || restored) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
       const making = rec.draft && !(await isThereAsync(abs));
       // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
@@ -142,6 +147,11 @@ export class Saving {
       }
       const flushedAt = rec.written(text);
       this.port.broadcast(rec, { type: 'flushed', at: flushedAt, hash: rec.lastHash });
+      if (restored) {
+        this.port.broadcast(rec, { type: 'outside-change', at: flushedAt, merged: false, restored: true });
+        this.host.filesChanged([rec.path], { rooms: true });
+        this.host.log(`${rec.path} was deleted outside the app with edits not yet written: written again, with them`);
+      }
       // Committed after the usual wait, even if a commit made meanwhile let go of the one set for it.
       if (!rec.timers.commit) this.host.commitSoon(rec.room);
       void this.host.features.emit('save', { path: rec.path, text });
@@ -185,6 +195,11 @@ export class Saving {
       state: () => this.port.relay().diff(rec.room, new Uint8Array()),
     } : undefined;
     await this.port.roomCache().removeUnsaved(rec.key, again);
+  }
+
+  /** A room's file written in a moment, git writing the folder now. */
+  private flushAgain(rec: RoomRecord): void {
+    rec.timers.flush = setTimeout(() => void this.host.serial((turn) => this.host.flushNow(turn, rec)).catch((e) => this.host.log(`flush failed: ${e}`)), WRITING_RETRY_MS);
   }
 
   async commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
@@ -239,9 +254,11 @@ export class Saving {
     let committed: string | null;
     let text = message;
     try {
-      // Written and not committed, its folder since renamed or deleted outside the app: no commit of its file taken away.
-      if (st.branch === rec.branch && rec.uncommitted && !rec.draft && !isFolder(dirname(this.host.resolvePath(rec.path)))) {
-        await this.port.folderGone(turn, rec);
+      // Its file, or its folder, since renamed or deleted outside the app: no commit of its file taken away as an edit;
+      // what it wrote is kept (1000 A3). Still open after (git writing the folder, the folder away): tried again.
+      if (st.branch === rec.branch && !rec.draft && !(await isThereAsync(this.host.resolvePath(rec.path)))) {
+        await this.port.checkOutside(turn, rec);
+        if (!rec.gone && !rec.timers.commit) this.host.commitSoon(rec.room);
         return null;
       }
       if (st.branch === rec.branch) {
@@ -396,9 +413,13 @@ export class Saving {
     await this.host.commitPaths(turn, written, describeEdit(rec.type, rec.path, parsed.text, parsed.text, [], beside.length ? beside : this.host.features.labelsOf(written)));
   }
 
-  /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */
-  async saveUnsaved(rec: RoomRecord): Promise<void> {
-    if (!rec.dirty) return;
+  /** Whether a room holds edits its files do not: in its text, or in what features keep beside it (0082). Not told by `dirty`: edits may come to nothing. */
+  async holdsUnwritten(rec: RoomRecord): Promise<boolean> {
+    return !!(await this.unwritten(rec)) || !!rec.keptCompanions;
+  }
+
+  /** What a room holds that its files do not: its text, and its companions' where they differ (0082); null where nothing. */
+  private async unwritten(rec: RoomRecord): Promise<{ pending: string; companions?: Record<string, string | null> } | null> {
     const doc = this.port.current(rec);
     const pending = rec.type.serialize(doc, rec.previous);
     // What features keep beside it (0082), as their companions would be written: kept where it differs from the files.
@@ -413,7 +434,15 @@ export class Saving {
         if (now !== text) (companions ??= {})[c] = text;
       }
     }
-    if (pending === rec.previous.text && !companions) return;
+    return pending === rec.previous.text && !companions ? null : { pending, ...(companions ? { companions } : {}) };
+  }
+
+  /** Keep a room's edits not yet written, for the next time the host starts (only while they cannot be written). */
+  async saveUnsaved(rec: RoomRecord): Promise<void> {
+    if (!rec.dirty) return;
+    const held = await this.unwritten(rec);
+    if (!held) return;
+    const { pending, companions } = held;
     const entry: Unsaved = { key: rec.key, path: rec.path, branch: rec.branch, typeId: rec.type.id, typeVersion: rec.type.version, lastHash: rec.lastHash, text: rec.previous.text, pending, baseCommit: rec.baseCommit, ...(companions ? { companions } : {}), ...(rec.draft ? { draft: true } : {}), space: rec.openedIn };
     await this.port.roomCache().writeUnsaved(entry);
   }

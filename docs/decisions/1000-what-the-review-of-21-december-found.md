@@ -58,11 +58,15 @@ copy.
   `peers/checkpointing.ts:82` writes no checkpoint while `base-order.json` is there. **Before the `until 0.36` carries
   are dropped.** With it: `carries/checkpoint-from-base.ts:47-53` removes the base and its order where `fromBase`
   answered false because the node was closed (the carry is not awaited): removed only on "written" or "surely nothing
-  to write". *Done (r1221-notes-host).*
+  to write". *Done (r1221-notes-host).* *Settled (owner, 2026-12-21): where the policy names no owner yet, that is "not
+  now", and the base's order is kept. Done (r1221-settled-host).*
 - **A3. A document deleted in the file browser while open, or kept warm, has no owner.** `outside.ts:163-175` returns
   as no commit took it; `outside-files.ts:235` passes it over as held; the pages are not told; typing writes the file
   again (`saving.ts:87-94`), else the deletion waits uncommitted for the host's next start. The room told gone and
-  closed, the path handed to the outside look. *Done (r1221-host-rooms).*
+  closed, the path handed to the outside look. *Done (r1221-host-rooms).* *Settled (owner, 2026-12-21): no edit is lost
+  with it. What was not yet written is written back, and the person told in a line; what was written and not committed is
+  kept beside, and the document closed; edits that came to nothing, by the text and not by a flag, count as none. Done
+  (r1221-settled-host).*
 - **A4. A file list asked on the change feed's word can be one from before the change.** `hostApi.ts:177-193` shares a
   GET still on its way; `workspaceTree.ts:65-70` asks so, and the host lists the files before its slow part
   (`http.ts:343-374`). The same for peers and backups read on a feed topic. A reading asked because something changed
@@ -145,19 +149,26 @@ copy.
   has five minutes to seal (`serverDeviceProcess.ts:43`) and they close before the hub. And a server device whose
   start fails after its copy was opened is stopped without sealing (`serverDeviceProcess.ts:417-419`).
   *Done in part (r1221-server-process): services installed before keep `TimeoutStopSec=90` (launchd's 20 s) until
-  installed again.*
+  installed again.* *Settled (owner, 2026-12-21): the server says in its log at start that its service file has older
+  limits, and how to mend it (`kuraa install --service`); it never rewrites the file. Done (r1221-settled-server).*
 - **B5. A call to a server device's process has no limit of time** (`serverDeviceProcess.ts:239-249`): one that does
   not answer holds the sweep for all (*plausible*). Nothing bounds how many run at once.
-  *Done in part (r1221-server-process): each call bounded, the sweep four at a time; how many server devices run at
-  once is left.*
+  *Done in part (r1221-server-process): each call bounded, the sweep four at a time.* *Settled (owner, 2026-12-21): four
+  run at once at most, the rest in line, one not in use giving its place to one waiting. Built and taken out again
+  (r1221-settled-server): a fifth person working would wait until one of the four stops; the owner to say whether only
+  how many start at once is held to four.*
 - **B6. Notes on a phone hears suspend, resume and wakeup only once its start is done** (`host-bare/src/notes.ts:
   183-216`: 0984's mend, the main app's alone), and its suspend has no four-second limit (`notes-host.ts:225-235`).
   The phone bears uncaught errors only after its start (`phone.ts:293-296`); Notes not at all. Goes with S1. *Done (r1221-notes-host).*
 - **B7. One file name that is not UTF-8 makes every status throw** (`core/git-native/build/es-git.patch:1495`), so
-  every listing and commit: on Linux, a server.
+  every listing and commit: on Linux, a server. *Done (libgit2-kuraa-10): such a file left out of the status and
+  said once in the log; in the builds of libgit2 from es-git-326e273-kuraa.10.*
 - **B8. A folder in a cloud-synced place opened on a second computer** takes the first's pointer; the first then
   refuses it ("history not here", `hub-folders.ts:116`) though its list's entry says where the history is.
-  *Plausible.*
+  *Settled (owner, 2026-12-21): refused plainly, saying to share it through Kuraa. A pointer is another computer's where
+  the person's folder it names (random for each device, 0705) is unknown here; a folder moved or put back on the
+  computer it is of is followed as before. Done (r1221-settled-host), where a service known to Kuraa syncs the folder,
+  or this computer's list has it.*
 - **B9. Switching person**: `deviceHub.ts:217-240` sets `running = null` and awaits before signing in; `ensure()`
   (`:163`, outside the turn) meanwhile starts a hub for the person leaving. *Plausible.* *Done (r1221-hub-lows).*
 - **B10. Low.** `hub-joins.ts:216,225`: `hostOf(…)!` after its turn (a TypeError). `hub-workspaces.ts:205-209`: a
@@ -267,7 +278,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   compat` holds each `@since` to its point's table, published or not, a method's parameters as a function's (a
   contribution point's token compared as what components give), and the manifest's JSON Schema, kept beside the
   declarations, and `may`'s names against the last release's; one pattern for a feature's id and a point's, the
-  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended.*
+  kernel's (the session's copy held to it by its test, as it imports no package of Kuraa's); the words mended. *And
+  (frozen-downloads) a component from elsewhere built before the prefix (it names `kuraa.host.downloads` below 1.3, or
+  not at all) keeps its plain download ids (0434), but for one that a component loaded already has.*
 
 ## 3. One rule where there are two
 
@@ -323,7 +336,8 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   three ways for backups (`host.ts:716`, `hub.ts:649`, `backupMaking.ts:42`), none as the page does. See `## Not
   decided` 1. *Done (r1221-off-for-you): feature-kit's `onForYou`, the page's and the host's; the host keeps a person's
   feature off for you wherever it serves you alone (its workspace part, part for you, routes, rounds and contributions),
-  this device's exceptions kept by the hub so that it can.*
+  this device's exceptions kept by the hub so that it can.* *Settled (owner, 2026-12-21): the device's own services
+  (the system's search, models run by its app) are held to it too. Done (r1221-settled-host).*
 - **R8. Carries placed by what they change**, not by who calls them (A2 is what follows): the workspace's where `Peers`
   starts. `runScope` stops at a carry that failed where the order matters; a lowest version carried from, said at the
   start; the `holder` scope has no carry. *Done (r1221-carries-turns).*
@@ -343,7 +357,9 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   Kuraa starts, added), not a Standard Schema on run-kit's types, so that it is drawn and read with the component off;
   kept in the hub's settings (`componentOptions`), drawn on the component's page under This computer, `--option`
   (`--r-image`, `--podman` its spellings until 0.39), the carry `r-images-an-option`; a run with no header the engine's
-  named.*
+  named.* *Settled (owner, 2026-12-21): no second schema on `Engine`; Podman's build limit in minutes; a server's set by
+  `kuraa server components`. Done (r1221-settled-server): `buildMinutes`, its carry `podman-build-minutes`; the options
+  of what runs code kept in the server's settings, for its hub and its server devices, `--option` winning.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
   feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*
@@ -389,7 +405,10 @@ second way to hand a line over is wanted).
   that every device's host passes through (`deviceEntry`, which the `kuraa` host goes round too), or held to a list of
   what it must match. *Done in part (r1221-one-start): built on one start (`deviceStart.ts`) that the desktop's, the
   phone's, the `kuraa` host's and the Notes host's entries pass through; the Notes apps (notes-mac, notes-ios) do not
-  yet tell their host memory short or the network changed, which it now hears.*
+  yet tell their host memory short or the network changed, which it now hears.* *Settled (owner, 2026-12-21): the
+  `kuraa` host and the desktop app exclude each other on one data folder, a refusal naming which runs. Built and taken
+  out again (r1221-settled-host): with `kuraa` run as a service the desktop app would not start, and a refusal in an
+  update's first start counts as the update failing; the owner to say.*
 - **S2. A link's life as a state.** It is some ten flags on five objects, `Hearing.heard` 200 lines of early returns.
   And `Peers` as the way in: 49 modules of `peers/` are imported from outside it, and `host-ports.ts:207` types
   `peerRooms` as the concrete `Rooms`.
@@ -398,7 +417,9 @@ second way to hand a line over is wanted).
   phone. *Done (r1221-sealed-pack-parts).*
 - **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
   file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
-  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin.
+  life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin. *Done in
+  part (r1221-http-split): `http.ts` and `host.ts` (`git-http.ts`, `history.ts`' `documentHistory`, `file-list.ts`'
+  `fileTree`, `device-work.ts`, `syncing.ts`, `backups-kept.ts`); what is left: `App.vue`'s.*
 - **S5. The repository's contract as what is checked.** Packs taken in never reach the "long" worker
   (`repositoryThreaded.ts:367` asks `own !== null`, and a quarantine's repository is the worker's); `timeoutMs` is
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made

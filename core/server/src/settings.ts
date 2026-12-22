@@ -253,8 +253,9 @@ export function componentsKept(data: string): ComponentsKept {
 }
 
 /**
- * A component of its own turned on or off (null: as its manifest says), and its options set (null: unset), kept with its
- * settings (1001 §4: `kuraa server components`). The rest kept as it is.
+ * A component of its own turned on or off (null: as its manifest says), and its options, or those of one that runs code
+ * (codeComponents.ts), set (null: unset), kept with its settings (1001 §4: `kuraa server components`). The rest kept as
+ * it is.
  */
 export async function keepComponent(data: string, id: string, change: { on?: boolean | null; options?: { [option: string]: string | number | boolean | string[] | null } }): Promise<ComponentsKept> {
   const kept = readServerSettings(data);

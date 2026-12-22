@@ -32,6 +32,8 @@ export interface DeviceServicesPort {
   list(): HubWorkspace[];
   /** Whether a feature's contributions are read here (0427 §6). */
   runsHere(id: string): boolean;
+  /** Whether a person's feature is on for the person here, as they switched it; any other's always (1000 R7). */
+  onForYou(id: string): boolean;
   /** Your settings' keeper (0205), where the hub keeps it. */
   you(): YouKeeper | null;
   /** The servers this hub's person runs, as Your servers says (0995): their trouble told as theirs to mend. */
@@ -132,17 +134,22 @@ export class DeviceServices {
 
   /**
    * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
-   * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
-   * only while it is on for its person); models run by the app (0812: Kokoro's on an iPhone), as the app offers them;
-   * null where the device's app offers none, on a server, or for any other.
+   * search, its person's alone (each document given as theirs, 0479); models run by the app (0812: Kokoro's on an
+   * iPhone), as the app offers them. To a feature loaded here and on for its person (1000 R7); null where it is off for
+   * them, where the device's app offers none, on a server, or for any other. The search given while it was on takes
+   * nothing more once it is off (what was given may still be taken out).
    */
   devicePlatform(name: string, feature: string): SearchIndexService | OnnxService | null {
-    if (name === 'onnx') return this.p.profile.usesDeviceServices && this.p.runsHere(feature) ? this.p.platform.get('onnx') : null;
-    const index = name === 'searchIndex' && this.p.profile.usesDeviceServices ? this.p.platform.get('searchIndex') : null;
-    if (!index || !this.p.runsHere(feature)) return null;
+    const on = () => this.p.runsHere(feature) && this.p.onForYou(feature);
+    if (!this.p.profile.usesDeviceServices || !on()) return null;
+    if (name === 'onnx') return this.p.platform.get('onnx');
+    const index = name === 'searchIndex' ? this.p.platform.get('searchIndex') : null;
+    if (!index) return null;
     const person = this.personWord;
     return {
-      put: (items) => index.put(items.map((item) => ({ ...item, person }))),
+      put: async (items) => {
+        if (on()) await index.put(items.map((item) => ({ ...item, person })));
+      },
       remove: (workspace, paths) => index.remove(workspace, paths, person),
       forget: (workspace) => index.forget(workspace, person),
       clear: () => index.clear(person),

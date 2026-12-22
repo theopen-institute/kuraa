@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 474 left for later, in 379 records.
+324 not decided and 477 left for later, in 380 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 99
+- [Identity, keys and permissions](#identity-keys-and-permissions): 101
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 69
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2175,6 +2175,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Retiring from some workspaces only: As decided, it is all or none: an identity half retired is two identities again.
 - Retiring into an identity on no device of yours (someone else's): the four words would let it.
 
+### [1004](1004-a-device-listed-once-and-told-it-was-removed.md) A device listed once, and told it was removed
+
+*Later* ([Later](1004-a-device-listed-once-and-told-it-was-removed.md#later)):
+
+- Why the iPhone's You found no key of its cut, when its workspaces said it was out: the log line of step 3 should say, the next time.
+- Copies left behind by joining again could go from the records themselves, not only from the list: a copy deleted on its device could say so as it goes.
+
 ## Hosts, hubs and servers
 
 ### [0052](0052-the-server-updates-itself.md) The server, released on its own, updates itself
@@ -2549,11 +2556,11 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1001-a-server-takes-components.md#not-decided)):
 
 - A component's commands.
-- Where a server component's settings are drawn in the app.
 - Whether a component from elsewhere may ever name a path at the top, or only under `/c/<id>/`.
 
 *Later* ([Later](1001-a-server-takes-components.md#later)):
 
+- A server's components' settings on that server's page in the app, for its owner alone (Not decided's second item, settled).
 - A server's other small parts as components, where there is a reason: TLS issuance (`tls.ts`), mail (`mail.ts`), the meeting point (`meeting.ts`).
 - A server part's contributions to what a person's server device does (none today: the two are apart by design).
 

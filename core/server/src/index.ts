@@ -45,6 +45,7 @@ import { Web } from './web.js';
 import { Accounts, accountKeysSealed } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
 import { SETTING_KEYS, ServerSettingsFile, componentsKept, mayHaveDevice, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { codeOptionsKept } from './codeComponents.js';
 import { ServerParts, serverFeatures, type ServerComponents, type ServerFeature } from './serverParts.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
@@ -57,6 +58,7 @@ export { newAccountsRecoveryKey } from './accountsKey.js';
 export { runServerDeviceProcess, SERVER_DEVICE_COMMAND } from './serverDeviceProcess.js';
 export { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS } from './stopping.js';
 export { ServerParts, serverPartFolder, type ServerComponents, type ServerFeature } from './serverParts.js';
+export { codeComponentsOf } from './codeComponents.js';
 export { keepComponent, componentsKept, type ComponentsKept } from './settings.js';
 export { optionProblem, optionsFor, optionTyped, type OptionValue } from '@kuraa-writer/host';
 
@@ -365,6 +367,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // serverDevices.ts.)
     // What runs code given its components' options (1000 M1), where its operator turned it on.
     componentOptions: runCodeOptions(o.runCode),
+    keptComponentOptions: () => codeOptionsKept(data),
     hosts: {
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,

@@ -68,6 +68,6 @@ describe('Kuraa’s own engine’s and environment’s options (1000 M1)', () =>
     const podman = of('env-podman')!;
     expect(podman.properties.podman).toMatchObject({ program: true });
     expect(keptOptions(podman, { podman: '/tmp/evil' }).kept).toEqual({});
-    expect(optionsFor(podman, undefined, { podman: '/opt/podman/bin/podman' }).options).toEqual({ podman: '/opt/podman/bin/podman', buildTimeoutMs: 3_600_000 });
+    expect(optionsFor(podman, undefined, { podman: '/opt/podman/bin/podman' }).options).toEqual({ podman: '/opt/podman/bin/podman', buildMinutes: 60 });
   });
 });

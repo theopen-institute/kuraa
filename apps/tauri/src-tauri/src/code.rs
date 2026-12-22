@@ -493,6 +493,14 @@ impl Trial {
         }
     }
 
+    /// Its hub not started for a reason not the code's (its data in use by another program, 1000 S1): as if not asked.
+    pub fn hub_refused(&self) {
+        let mut s = self.state.lock().unwrap();
+        if matches!(s.hub, Hub::Asked(_)) {
+            s.hub = Hub::NotAsked;
+        }
+    }
+
     pub fn hub_started(&self, now: Instant) {
         let mut s = self.state.lock().unwrap();
         s.hub = Hub::Started;
@@ -827,6 +835,27 @@ mod tests {
         trial.answered(s(90));
         assert!(trial.on_trial(s(149)));
         assert!(!trial.on_trial(s(150)));
+    }
+
+    #[test]
+    fn a_hub_refused_its_data_folder_is_not_the_codes_failing() {
+        let at = Instant::now();
+        let s = |secs: u64| at + Duration::from_secs(secs);
+        // Refused (the kuraa host runs, 1000 S1): never late for it, and past its trial a minute from its hello.
+        let trial = Trial::begun_at(at);
+        trial.answered(s(1));
+        trial.hub_asked(s(2));
+        trial.hub_refused();
+        assert_eq!(trial.overdue(s(30)), None);
+        assert!(!trial.on_trial(s(61)));
+        // Asked again while on trial, and failing then: the code's.
+        let trial = Trial::begun_at(at);
+        trial.answered(s(1));
+        trial.hub_asked(s(2));
+        trial.hub_refused();
+        trial.hub_asked(s(10));
+        assert_eq!(trial.failed(true, s(11)), Failed::RunOwn);
+        assert!(trial.overdue(s(310)).is_some());
     }
 
     #[test]

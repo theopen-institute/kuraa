@@ -343,6 +343,11 @@ impl Shell {
     pub(crate) async fn start_hub(&self, app: &AppHandle) -> Result<Value, String> {
         self.trial.hub_asked(std::time::Instant::now());
         match self.host()?.ask("start", json!({})).await {
+            // The data folder in use by the `kuraa` host (1000 S1): said, and nothing the code did wrong.
+            Ok(hub) if hub["inUse"].is_string() => {
+                self.trial.hub_refused();
+                Err(hub["inUse"].as_str().unwrap_or_default().to_string())
+            }
             Ok(hub) => {
                 self.trial.hub_started(std::time::Instant::now());
                 Ok(hub)

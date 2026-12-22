@@ -6,7 +6,7 @@
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
 import type { Format } from '@kuraa-writer/format-kit';
-import { computed, ref, watch, type Ref } from 'vue';
+import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
@@ -318,11 +318,18 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */
   const forSettings = features;
+  /** Those whose function threw, and why, in a line: not started again (at every change) until they go out of use and come back. */
+  const failedToStart = shallowRef<ReadonlyMap<string, string>>(new Map());
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
-  // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
+  // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place), and why its page part
+  // could not start (1000 K2).
   const relations = computed(() => {
     const out = featureRelations(statusNow.value, clients(), choices.value, contexts.platform(), formatPoints.value);
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
+    for (const [id, why] of failedToStart.value) {
+      const at = out.get(id);
+      if (at) at.couldNotStart = why;
+    }
     return out;
   });
   // The page parts in use changed, or what one contributes (made as it starts: 0417 §3), or one's settings (what it
@@ -542,22 +549,22 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // Page parts in use are started, and stopped when they go out of use or another workspace opens: their own close,
   // then every subscription made through the context they were started with (0189).
   const activated = new Map<string, () => void>();
-  /** Those whose function threw: not started again (at every change) until they go out of use and come back. */
-  const failedToStart = new Set<string>();
   const stop = (id: string, fn: () => void) => {
     try { fn(); } catch (e) { console.error(`[kuraa] the feature ${id} did not stop cleanly`, e); }
   };
   watch(startable, (list) => {
     const keep = new Set<string>();
+    const failed = new Map(failedToStart.value);
     for (const f of list) {
       const id = f.feature.id;
       keep.add(id);
-      if (activated.has(id) || failedToStart.has(id)) continue;
+      if (activated.has(id) || failed.has(id)) continue;
       try {
         activated.set(id, f.feature.start(f.ctx));
       } catch (e) {
         console.error(`[kuraa] the feature ${id} could not start`, e);
-        failedToStart.add(id);
+        // Its error's first line, for its page in Settings.
+        failed.set(id, (e instanceof Error ? e.message : String(e)).trim().split('\n')[0]!.trim());
       }
     }
     for (const [id, fn] of [...activated]) {
@@ -565,7 +572,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       activated.delete(id);
       stop(id, fn);
     }
-    for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
+    for (const id of [...failed.keys()]) if (!keep.has(id)) failed.delete(id);
+    if (failed.size || failedToStart.value.size) failedToStart.value = failed;
     // Running code's service of runners (1000 M2) come or gone with its part: `kuraa.code` asks the one there is now.
     codeServiceChanged();
   }, { immediate: true });
@@ -575,7 +583,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     stopClients();
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
-    failedToStart.clear();
+    failedToStart.value = new Map();
   }
   /**
    * The slots as Settings offers them (0417 §7), each with what may fill it: a page's provider, the features in use that

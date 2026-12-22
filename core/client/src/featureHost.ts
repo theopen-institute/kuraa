@@ -9,7 +9,7 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, type Page, type CodeSession, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
 import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
@@ -31,6 +31,7 @@ import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
 import { useComponentClients } from './componentClients.js';
 import { tell, useCoreHost } from './featureCoreHost.js';
+import { CODE_RUNNER, type CodeRunnerLike } from './codeOne.js';
 import { useFeatureCommands } from './featureCommands.js';
 import { useFeatureStatus } from './featureStatus.js';
 import { SURFACE, usePanels } from './panels.js';
@@ -133,8 +134,8 @@ export interface FeatureHostOptions {
   shownKeys?(keys: string): string;
   /** Do a feature's `editor` command in the open document (its `editor.plugins` contribution's `commands`). */
   runEditorCommand?(feature: string, id: string): boolean | undefined;
-  /** The open document's code session (0092), if it runs code. */
-  codeSession?(): CodeSession | null;
+  /** What the open workspace's host runs, and where (0368): `kuraa.running`'s (1000 M2). */
+  runInfo?(): RunInfo | undefined;
   /** The workspace is shared through a server, where pages can be published from it (0268, 0328). */
   shared?(): boolean;
   /** A feature's marks on files changed (0093): navigation asks for them again. */
@@ -158,8 +159,6 @@ export interface FeatureHostOptions {
   /** What a document's format does in an editor, and block renderers (0423 §4: `kuraa.formats`, `kuraa.blocks`). */
   formatsService?(): FormatsService | null;
   blocksService?(): BlocksService | null;
-  /** A room's runner (0423 §4: `kuraa.code` 1.1), the core's, made with the room. */
-  runnerOf?(room: Room): DocumentRunner | null;
   /** A link followed as ⌘-click does (the `openLink` slot's provider, else the core's: a web address, a file). */
   followLink?(href: string, from: string | null): void;
 }
@@ -190,7 +189,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const { clients, stop: stopClients } = useComponentClients(o);
   const { status, known, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
-  const { coreHost, toolsChanged, codeChanged, historyChanged } = useCoreHost(o);
+  // `kuraa.code` 1 asks Running code's service of runners while it is in use (1000 M2), as other parts would.
+  const { coreHost, toolsChanged, codeChanged, codeServiceChanged, historyChanged } = useCoreHost(o, { codeRunner: () => contexts.service(CODE_RUNNER) as CodeRunnerLike | null });
   const app: FeatureApp = {
     api: () => api.value,
     person: () => o.person(),
@@ -566,6 +566,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       stop(id, fn);
     }
     for (const id of [...failedToStart]) if (!keep.has(id)) failedToStart.delete(id);
+    // Running code's service of runners (1000 M2) come or gone with its part: `kuraa.code` 1 asks the one there is now.
+    codeServiceChanged();
   }, { immediate: true });
   function dispose() {
     stopShowingHost();

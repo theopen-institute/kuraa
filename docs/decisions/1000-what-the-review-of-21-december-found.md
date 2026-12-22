@@ -340,7 +340,7 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   named.*
 - **M2. The page's chunk runner** (`core/client/src/runs.ts`, `run-states.ts`, `code.ts`, the `ChunkRunner` in
   `rooms.ts`: about 670 lines, made with every room, `code` on or off) into the Code component: a room's word for a
-  feature, the run routes. Before `kuraa.code` is an interface to keep.
+  feature, the run routes. Before `kuraa.code` is an interface to keep. *Done (r1221-chunk-runner).*
 - **M3. The Markdown format's commands and its conflicts.** `appCommands.ts:152-153` lists `insertTable` and
   `nextConflict` as the core's, `PaneGroup.vue:349-352` draws the conflicts bar: entered by the format through
   `shell.menus`, the count a mark the format gives. Ends A13. *Done in part (r1221-format-commands): the commands are

@@ -109,6 +109,9 @@ export const POINTS = Object.freeze({
   'kuraa.tools': '1.0', // service point
   // kuraa.code 1.2: a session's state named by the chunks' keys, and what is out of date run (0842).
   'kuraa.code': '1.2', // service point
+  // What the open workspace's host runs, and its routes for running a document's chunks, its session and packages (1000
+  // M2, running.ts): what the Code component's runner asks.
+  'kuraa.running': '1.0', // service point
   'kuraa.publications': '1.0', // service point
   // How the open workspace's other devices and online copies stand (0417 §6, sync.ts): a page part's, by name. 1.1: work
   // waiting for its key (`keyAwaitedSince`); 1.2 (0899): work held back for the policy (`policyWaits`).
@@ -116,7 +119,8 @@ export const POINTS = Object.freeze({
   // A document's live state, its room over the session (0423 §4, rooms.ts): a page part's, by name, `workspace.live` in
   // its manifest's `may`. 2.0 (0434 §6): without ProseMirror's binding (`prosemirror`), now `kuraa.prosemirror`'s; 1.0
   // served, a component naming it given the binding as before (src/translate/kuraa-rooms-1.ts).
-  'kuraa.rooms': '2.0', // service point
+  // 2.1 (1000 M2): what a service of the host says of a document in its room, on its word (`Room.onWord`).
+  'kuraa.rooms': '2.1', // service point
   // What a document's format does in an editor (its editor module, the languages formats give), and the blocks block
   // renderers draw in it (0423 §4, formats.ts): page parts', by name; 1.1 a page half by its type (`format(type)`, 0428
   // step 3). The host's service of a document type by its id is host-kit's `kuraa.document-types` (0434 §5). 2.0 (0434

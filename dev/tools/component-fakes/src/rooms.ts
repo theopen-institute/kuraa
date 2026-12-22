@@ -1,10 +1,11 @@
-// Documents' rooms, faked (`kuraa.rooms` 1.0, 0423 §4): each room in memory, ready at once, its standing, who may
-// change it, its components' states and its files as the test says, replaced or gone when the test says. ProseMirror's adapter is a
+// Documents' rooms, faked (`kuraa.rooms` 2.1, 0423 §4): each room in memory, ready at once, its standing, who may
+// change it, its components' states and its files as the test says, replaced or gone, or a service's word said in it
+// (1000 M2), when the test says. ProseMirror's adapter is a
 // plain one: no live sync (Yjs is the session's alone), undo and redo that do nothing, a transaction remote only where
 // the test marks it so (`FAKE_REMOTE`), and a snapshot as the test gives it.
 import type { Node as PMNode, Schema } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
-import type { FeatureState, Room, RoomStanding, RoomsService } from '@kuraa-writer/page-kit';
+import type { FeatureState, Json, Room, RoomStanding, RoomsService } from '@kuraa-writer/page-kit';
 import { listeners } from './base.js';
 
 /** A room's ProseMirror binding (prosemirror-kit's, 0434 §6), as a room gives it. */
@@ -55,6 +56,8 @@ export interface FakeRooms extends RoomsService {
   replace(path: string): void;
   /** A document's file renamed or moved (to `to`) or deleted (null): each of its rooms told (`onGone`). */
   gone(path: string, to: string | null): void;
+  /** A service of the host says something of a document on its word (`kuraa.runs`, say): each of its rooms told (`onWord`). */
+  say(path: string, word: string, message: Json): void;
 }
 
 /** What a room's part is told, and how it stands. */
@@ -64,6 +67,7 @@ interface Told {
   replaced: Listeners<[]>;
   gone: Listeners<[string | null]>;
   may: Listeners<[boolean]>;
+  words: Map<string, Listeners<[Json]>>;
   now: RoomStanding;
 }
 type Listeners<A extends unknown[]> = ReturnType<typeof listeners<A>>;
@@ -79,7 +83,7 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
   const live = (path: string) => opened.filter((r) => r.path === path && !r.closed());
   function open(path: string, options: { draft?: boolean } = {}): FakeRoom {
     let closed = false;
-    const t: Told = { standing: listeners<[RoomStanding]>(), seeded: listeners<[]>(), replaced: listeners<[]>(), gone: listeners<[string | null]>(), may: listeners<[boolean]>(), now: { ...CONNECTED, ...o.standing } };
+    const t: Told = { standing: listeners<[RoomStanding]>(), seeded: listeners<[]>(), replaced: listeners<[]>(), gone: listeners<[string | null]>(), may: listeners<[boolean]>(), words: new Map(), now: { ...CONNECTED, ...o.standing } };
     const room: FakeRoom = {
       path,
       draft: !!options.draft,
@@ -89,6 +93,11 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
       onStanding: t.standing.add,
       state: (feature) => states[path]?.[feature] ?? null,
       onSeeded: t.seeded.add,
+      onWord: (word, fn) => {
+        let hear = t.words.get(word);
+        if (!hear) t.words.set(word, (hear = listeners<[Json]>()));
+        return hear.add(fn);
+      },
       mayChange: () => may[path] ?? true,
       onMayChange: t.may.add,
       fileText: async () => (options.draft ? '' : (o.texts?.[path] ?? '')),
@@ -136,6 +145,9 @@ export function fakeRooms(o: FakeRoomsOptions = {}): FakeRooms {
     },
     gone: (path, to) => {
       for (const r of live(path)) told.get(r)!.gone.tell(to);
+    },
+    say: (path, word, message) => {
+      for (const r of live(path)) told.get(r)!.words.get(word)?.tell(message);
     },
   };
 }

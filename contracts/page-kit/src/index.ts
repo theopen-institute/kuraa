@@ -6,7 +6,7 @@
 // (@kuraa-writer/feature-kit and its /storage, re-exported). Its own kit since 0434.
 //
 // A file for each point (0792 R7): the core's services to pages each in its own (documents.ts, renders.ts, tools.ts,
-// code.ts, publications.ts, backups.ts, rooms.ts, formats.ts, sync.ts), the shell's (shell.ts, surfaces.ts,
+// code.ts, running.ts, publications.ts, backups.ts, rooms.ts, formats.ts, sync.ts), the shell's (shell.ts, surfaces.ts,
 // theme-editor.ts), the files' (files.ts), what several share (shared.ts); this entry gives them all.
 import type { SentComment } from '@kuraa-writer/kernel';
 export * from '@kuraa-writer/feature-kit';
@@ -21,6 +21,7 @@ export * from './documents.js';
 export * from './renders.js';
 export * from './tools.js';
 export * from './code.js';
+export * from './running.js';
 export * from './publications.js';
 export * from './backups.js';
 export * from './theme-editor.js';

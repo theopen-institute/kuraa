@@ -20,6 +20,7 @@
     "core/editor/src/contract.ts",
     // Kuraa's components' contracts, published as the editor's is (0426, H3): the table's (shared-modules.json).
     "components/annotations/src/contract.ts",
+    "components/code/src/contract.ts",
     "components/coding/src/contract.ts",
     "components/compile/src/contract.ts",
     "components/details/src/contract.ts",

@@ -133,6 +133,26 @@ copy.
   transfer's thin-pack retry (and a stream asked of a closed link), bringing's and sealedRefs' newest link, downloads'
   fetch refused during a removal. objectCheck.ts and repositoryHome.ts left.* *Done (r1221-git-bare): the tree's
   names carried as bytes (two that read the same were one entry, the rest lost), and the history's way out resumable.*
+- **A17. A file just given to fewer people could still be written for everyone.** The move is two commits, one in each
+  history: into the space, then out of the workspace's own. A reader's device that had the first and not the second kept
+  the file as everyone's (0066: of two at one path, the wider shows), so what was written there meanwhile went into
+  everyone's history, where it stays, and live to people the file had been taken from. Now the commit that puts a file
+  into a space says which commit of the workspace's own history it was moved from (`Kuraa-Moved-From`, a line of its
+  message that earlier releases pass over: no change of protocol), and the removal is always made on that commit. So a
+  device tells the two cases apart from history alone (`limited.ts`):
+  - **a move under way**: the space's commit says it was moved, and the workspace's own history here holds no removal of
+    the file made on the commit it names. The file is the space's on this device from then on, whatever the way it is
+    changed, and is shared live only with devices that have the move too. What was written here before is merged into it;
+  - **a collision**, two files made at one name, or **a move that is whole** with a file at its path again (given back,
+    or kept as someone changed it apart): the workspace's own, everyone's, as before.
+
+  Given back to everyone, it is everyone's at once, in whichever order the histories come. A removal that never comes
+  leaves the file the space's, seen and written by its readers; choosing its readers again finishes the move. The line
+  counts only where whoever signed the commit may change the file in the workspace's own history. So someone who forges
+  it does no more than they could by moving the file: the edits of that space's readers go to the space, not to everyone,
+  until the file is given back. Nothing is shown to anyone who could not read it. *Left:* a move made by an earlier
+  release says nothing, and is taken as before; and a device on one, until the removal reaches it, still writes for
+  everyone, and passes on what it is shared live. *Done (r1221-limited-file).*
 
 ### 1b. Servers, hubs and the shells
 
@@ -529,7 +549,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   let go of as another workspace is chosen (fileOps.ts), and an action answered after the switch now keeps no step (it
   had been kept on the next one's stack, acting on its host). A stack for each workspace, kept with it as its panes are
   (its steps holding their host), would let ⌘Z undo there what was done before leaving it; or as it is, undo reaching
-  only what was done since the workspace was last opened.
+  only what was done since the workspace was last opened. *Settled (owner, 2026-12-22): as it is. The files may have
+  changed meanwhile, and what was deleted can be had back from history.*
 
 - How a workspace deleted everywhere stays deleted (B10). The deletion is a sealed value of `workspace:<id>` like any
   other (`yourWorkspaces.ts` `deleting`), and the later entry wins whole (`you.ts` `mergeYouFile`), so a computer

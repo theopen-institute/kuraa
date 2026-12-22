@@ -341,6 +341,17 @@ function mergeText(path: string, base: string, a: string, b: string, ctx: MergeC
 }
 
 /**
+ * Two versions of a file both made from `base` merged as a merge of commits merges them (null `base`: not known): the
+ * text, or null where they cannot be merged as text.
+ */
+export function mergeFile(path: string, base: Buffer | null, a: Buffer, b: Buffer, typeFor: MergeOptions['typeFor'], sides: [MergeSide, MergeSide]): Buffer | null {
+  if (a.equals(b) || base?.equals(b)) return a;
+  if (base?.equals(a)) return b;
+  if (!base || isBinary(base) || isBinary(a) || isBinary(b)) return null;
+  return Buffer.from(mergeText(path, base.toString('utf8'), a.toString('utf8'), b.toString('utf8'), { typeFor, sides, keeps: new Map() }).text, 'utf8');
+}
+
+/**
  * Merge `t1` and `t2`, both made from `base`: what to set in `t1` to make the
  * merge. Each file is decided on its own, from its three versions.
  */

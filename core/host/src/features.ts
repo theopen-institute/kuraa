@@ -88,6 +88,8 @@ export interface FeaturePort {
   writeAtomic(abs: string, text: string): Promise<void>;
   commitPaths(turn: Turn, paths: string[], message: string, coAuthors?: Person[]): Promise<string | null>;
   commitIntoSpace(turn: Turn, id: string, paths: string[], message: string): Promise<string | null>;
+  /** A person's own file beside a document in a space, into that space, out of the workspace's own history where it was in it (1000 A17). */
+  commitBeside(turn: Turn, space: string, path: string, message: string): Promise<void>;
   spaceOf(path: string): string | null;
   /** The space a new file is made into: its document's for a document's own files, else its folder's (0938, 1b). */
   spaceForNewFile(path: string): Promise<string | null>;
@@ -466,7 +468,7 @@ export class HostFeatures {
       if (text === null) await this.removeOwn(path);
       else await this.port.writeAtomic(abs, text);
       const space = this.port.spaceOf(doc);
-      if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(turn, space, [path], message);
+      if (text !== null && space && this.port.spaceOf(path) === null) await this.port.commitBeside(turn, space, path, message);
       else await this.port.commitPaths(turn, [path], message);
       return 'sent';
     };
@@ -1134,7 +1136,7 @@ export class HostFeatures {
       else {
         await this.port.writeAtomic(this.port.resolvePath(c), text);
         const space = this.port.spaceOf(path);
-        if (before === null && space && this.port.spaceOf(c) !== space) await this.port.commitIntoSpace(turn, space, [c], `Add ${c} with its document`);
+        if (space && this.port.spaceOf(c) === null) await this.port.commitBeside(turn, space, c, `${before === null ? 'Add' : 'Move'} ${c} with its document`);
       }
       written.push(c);
     }

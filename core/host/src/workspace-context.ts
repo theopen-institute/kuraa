@@ -185,7 +185,8 @@ export function contextFor(features: HostFeatures, port: FeaturePort, base: Comp
         // A new file of its own that is no document's: where its folder's, or its document's, files go (0938, 1b), not
         // onto the workspace's own branch whoever reads its folder.
         const space = mine.doc !== null ? port.spaceOf(mine.doc) : text !== null && before === null ? await port.spaceForNewFile(path) : null;
-        if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(turn, space, [path], message);
+        if (text !== null && mine.doc !== null && space && port.spaceOf(path) === null) await port.commitBeside(turn, space, path, message);
+        else if (text !== null && before === null && space && port.spaceOf(path) !== space) await port.commitIntoSpace(turn, space, [path], message);
         else await port.commitPaths(turn, [path], message, by);
       });
     },

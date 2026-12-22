@@ -4,6 +4,7 @@ import { execFile, execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { lockForProcess } from '@kuraa-writer/host';
 
 const dirs: string[] = [];
 
@@ -67,7 +68,7 @@ describe('pnpm host', () => {
     const settings = join(base, 'settings.json');
     writeFileSync(settings, JSON.stringify({ runCode: false }));
     // Run as a release's service runs it (0311: release.ts tells the command line, host-released.ts).
-    const asService = 'data:text/javascript,globalThis.kuraaServer={service:true,updateItself(){}}';
+    const asService = 'data:text/javascript,globalThis.kuraaServer={service:true,uncountStart(){},updateItself(){}}';
     const child = spawn(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['--import', asService, 'apps/kuraa/src/host-cli.ts', '--dir', dir, '--init', '--settings', settings, '--port', '0', '--static', base], {
       cwd: join(import.meta.dirname, '../../..'),
       env: { ...process.env, KURAA_TOKEN: 'service-secret-token' },
@@ -133,7 +134,26 @@ describe('pnpm host', () => {
       await new Promise((r) => child.once('exit', r));
     }
     // Let go of as it stopped.
-    await until(() => !existsSync(join(base, 'host.lock')), 10_000, 'its data folder let go of');
+    await until(() => !existsSync(join(base, 'hub.lock')), 10_000, 'its data folder let go of');
+  });
+
+  it('refuses to start beside the desktop app on one data folder, saying it is the app that runs (1000 S1)', async () => {
+    const base = temp('kuraa-cli-app-');
+    // The app's hold of its data folder: a process running (this one).
+    expect(await lockForProcess(join(base, 'hub.lock'), { as: 'app' })).toHaveProperty('release');
+    const lock = readFileSync(join(base, 'hub.lock'), 'utf8');
+    const refused = await new Promise<{ code: number | null; out: string; err: string }>((done) => {
+      // As a release's service, updating itself: the refusal is not to count against its version.
+      const asService = 'data:text/javascript,globalThis.kuraaServer={service:true,uncountStart(){console.log("not counted")},updateItself(){}}';
+      const c = execFile(join(import.meta.dirname, '../../../node_modules/.bin/tsx'), ['--import', asService, 'apps/kuraa/src/host-cli.ts', '--settings', join(base, 'settings.json'), '--port', '0', '--auto-update'], {
+        cwd: join(import.meta.dirname, '../../..'), env: { ...process.env, KURAA_YOU: 'off', KURAA_PERSON: join(base, 'person', 'person.json') }, timeout: 30_000,
+      }, (_e, o, err) => done({ code: c.exitCode, out: String(o), err: String(err) }));
+    });
+    expect(refused.code).toBe(1);
+    expect(refused.out).toContain('not counted');
+    expect(refused.err).toContain(`the Kuraa app (process ${process.pid}) is running, and uses ${base}: quit it first`);
+    expect(refused.out).not.toContain('starting:');
+    expect(readFileSync(join(base, 'hub.lock'), 'utf8')).toBe(lock);
   });
 
   it('refuses the flags that are gone, saying why', () => {

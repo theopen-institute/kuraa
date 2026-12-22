@@ -156,7 +156,8 @@ export class Welcomes {
         link.close();
         return;
       }
-      link.accepted = true;
+      // Taken whole though its connection closed meanwhile: what it gives is the workspace's, not the link's.
+      link.letIn();
       link.remote = name;
       members = members.filter((x) => known.has(x.key));
       // Neither the link's maker nor a server (0670): it may have been taken out since the link was made, its records

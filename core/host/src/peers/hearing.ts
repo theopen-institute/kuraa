@@ -87,6 +87,8 @@ export interface HearingContext {
   signingKeyNow(): Promise<SigningKey>;
   /** A link let in: the listener counts it no longer (connections.ts, settle). */
   settle(conn: PeerLink['conn']): void;
+  /** A device let in, told to the node's events: once on a link (node.ts, sayLetIn). */
+  sayLetIn(link: PeerLink): void;
   /** A server's health said to a device let in (transfer.ts, sayHealth). */
   sayHealth(link: PeerLink): Promise<void>;
   /** Tell the devices connected here whom this one is connected to (reach.ts). */
@@ -107,8 +109,6 @@ export class Hearing {
    * acted on but as versionNews says. A member's alone (anyone can say hello), so it is as long as the members.
    */
   readonly releases = new Map<string, string>();
-  /** Links this device said bye on: told nothing more (prove), and nothing more taken from (message). */
-  readonly turnedAway = new WeakSet<PeerLink>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
   /** The protocol each link's hello said. */
@@ -126,13 +126,19 @@ export class Hearing {
     if (!policy?.someSealed) return;
     for (const link of links) {
       const theirs = this.protocols.get(link);
-      if (theirs === undefined || theirs >= minProtocolFor(policy.sealed, policy.sealedRefs, true) || this.turnedAway.has(link) || link.closed) continue;
+      if (theirs === undefined || theirs >= minProtocolFor(policy.sealed, policy.sealedRefs, true) || link.state.at === 'turned-away' || link.closed) continue;
       this.ctx.log(`peers: ${link.key.slice(0, 8)}… runs an older kuraa, which a workspace with sealed files does not sync with until it is updated`);
-      link.send({ type: 'bye', reason: THEY_ARE_OLDER });
-      this.turnedAway.add(link);
-      setTimeout(() => link.close(), 100);
+      this.bye(link, THEY_ARE_OLDER);
     }
   }
+
+  /** Told to go, and why, and closed in a moment: told nothing more (prove), and nothing more taken from it (inbox.ts). */
+  private bye(link: PeerLink, reason: string): void {
+    link.send({ type: 'bye', reason });
+    link.turnedAway();
+    setTimeout(() => link.close(), 100);
+  }
+
   /**
    * The proofs being weighed now, by device: a device connected twice at once (each end dialling the other) proves
    * itself on each link, and its second proof, within a second of the first (mayWeigh), was turned away as not in
@@ -211,12 +217,12 @@ export class Hearing {
       if (this.versions.size > MAX_VERSIONS) this.versions.delete(this.versions.keys().next().value!);
       if (known !== theirs) this.ctx.log(`peers: ${saidByPeer(h.name ?? 'a device')} (${link.key.slice(0, 8)}…) runs ${theirs > PROTOCOL ? 'a newer' : 'an older'} kuraa; the two do not sync until ${theirs > PROTOCOL ? 'this one is' : 'it is'} updated`);
       if (theirs > PROTOCOL && inWorkspace) heardNewerProtocol(theirs, this.ctx.ws().id);
-      link.send({ type: 'bye', reason: theirs > PROTOCOL ? I_AM_OLDER : THEY_ARE_OLDER });
-      this.turnedAway.add(link);
-      setTimeout(() => link.close(), 100);
-      return;
+      return this.bye(link, theirs > PROTOCOL ? I_AM_OLDER : THEY_ARE_OLDER);
     }
     this.versions.delete(link.key);
+    // Closed since it said it (1000 S2): what it says of itself is kept, above, and nothing more is done for a link that
+    // is gone. A device whose joining was under way is heard as it connects again.
+    if (link.closed) return;
     // Again, from a device already accepted: what it now knows of the members.
     if (link.accepted) {
       // Out since it was let in: nothing it now says is taken, and it is let go of (letGo), whoever took it out.
@@ -229,15 +235,12 @@ export class Hearing {
       link.takeRefs(h);
       if (h.workspace === this.ctx.ws().id && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
       if (h.workspace === this.ctx.ws().id) await this.ctx.gossiping.asked(link, { gossip: true });
+      if (link.closed) return;
       // Its branches or the spaces this device may read changed (it may have been let read one): fetched (0071).
       if (JSON.stringify([link.heads, link.spaces]) !== before) this.ctx.events().refs?.(link);
       return;
     }
-    const bye = (reason: string) => {
-      link.send({ type: 'bye', reason });
-      this.turnedAway.add(link);
-      setTimeout(() => link.close(), 100);
-    };
+    const bye = (reason: string) => this.bye(link, reason);
     // One that may come back (0433) is heard out: shown to know the secret, its proof may show a new key (below).
     if (this.ctx.isOut(link.key) && !(this.ctx.mayComeBack(link.key) && h.workspace === this.ctx.ws().id)) return bye('this device was removed from the workspace');
     const same = h.workspace === this.ctx.ws().id;
@@ -255,6 +258,7 @@ export class Hearing {
       // once its welcome shows the link's maker vouches for it (welcomed).
       if (same && this.ctx.ticket()) {
         link.hello = h;
+        link.awaits('joining');
         return;
       }
       return bye('not paired with this device');
@@ -319,6 +323,7 @@ export class Hearing {
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
       if (same && link.belongs && !h.proof && (h.link === undefined || this.ctx.mayComeBack(link.key))) {
         link.hello = h;
+        link.awaits('proving');
         return;
       }
       if (!same || h.link === undefined) return bye('not in this workspace');
@@ -335,8 +340,7 @@ export class Hearing {
     }
     // Its connection closed while it was being let in: not let in on it (it would be counted connected, and never
     // gone, as its closing came first); a device let in by a link is welcomed on the one it has now (letIn).
-    if (link.closed) return;
-    link.accepted = true;
+    if (!link.letIn()) return;
     // Let in: the listener counts it no longer (0121).
     this.ctx.settle(link.conn);
     link.remote = member.name;
@@ -346,13 +350,15 @@ export class Hearing {
     if (same && !link.belongs && !(h.link !== undefined && h.signer !== undefined)) this.ctx.handSecret(link);
     link.takeRefs(h);
     if (same) await this.ctx.gossiping.asked(link, { gossip: true });
+    // Closed meanwhile (1000 S2): told gone already, so not told let in after it.
+    if (link.closed) return;
     // Where to reach others (relays, DHT nodes, addresses): only from a device that is someone here, a person's or a
     // server's (0099), not from one let in by a link a moment ago.
     if (same && this.ctx.access.hintsFrom(link.key)) this.ctx.hintsStore.noteHints(link.key, h);
     this.ctx.hints().seen[link.key] = Date.now();
     // A server says how it stands to each member let in, and every few minutes after (0121).
     if (this.ctx.can(this.ctx.myKey(), 'exposed')) void this.ctx.sayHealth(link).catch(() => undefined);
-    this.ctx.events().accepted?.(link);
+    this.ctx.sayLetIn(link);
     this.ctx.tellPresence();
     this.ctx.sayAlso(link);
     // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.

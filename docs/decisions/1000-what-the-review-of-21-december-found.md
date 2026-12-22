@@ -394,11 +394,13 @@ What changes or tightens a contract, cheapest while no one outside builds agains
   author by the renderer (`RenderRequest.author`, `takesAuthor`: `kuraa.run.renderers` 1.3; render-pandoc's and
   engine-r's each their own), the interchange by its name in the type (`interchange`, `kuraa.format` 4.13, `toPandoc`
   read as its `pandoc`) and the renderer (`reads`), the own components' order and brokers from their manifests
-  (`after`, `broker`). Left: the shapes language, `pdf-marks.ts`, `readable.ts`,
+  (`after`, `broker`). Left: `readable.ts`,
   the features' settings held as fixed keys.* *Done in part (r1221-server-admin): the server's administration beside
   the peer layer (`serverAdmin.ts`, `yourServersAdmin.ts`), `peers/serverAdd.ts` keeping the connection and `add`,
   `keep-settings` and `claim`. The fixed keys wait for the protocol's next raise: a device before reads the old key alone.
-  Only `formatBar` has a feature that reads it.*
+  Only `formatBar` has a feature that reads it.* *Done in part (r1221-contracts-out): the shapes' language in Shapes'
+  contract (`shapes.definitions` 1.2), its old name served until 0.39 for Khaani 0.1.1; a tablet's marks in References'
+  contract, given by Devices' too, as Devices depends on References and not the other way.*
 
 **Into the core:**
 

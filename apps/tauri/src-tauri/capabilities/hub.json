@@ -32,6 +32,8 @@
     "allow-device-facts",
     "allow-notify-show",
     "allow-notify-allow",
+    "allow-notify-clear",
+    "allow-notify-withdraw",
     "allow-links-take",
     "allow-drag-out",
     "allow-drag-out-end",

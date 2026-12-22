@@ -324,6 +324,16 @@ pub fn for_tag(tag_said: &str) -> Option<String> {
     s.windows.contains_key(&b.person.label).then(|| b.person.label.clone())
 }
 
+/// Whose a Kuraa window is, by the tag the system is told whose a thing is by: None for the main one where the device
+/// keeps one person alone; refused for a window of no one signed in.
+pub fn tag_at(label: &str) -> Result<Option<String>, String> {
+    let s = state();
+    if label == "main" {
+        return Ok(s.signed_in.window.as_ref().map(|p| p.tag.clone()));
+    }
+    s.signed_in.beside.iter().find(|b| b.person.label == label).map(|b| Some(b.person.tag.clone())).ok_or_else(|| "No one’s window.".into())
+}
+
 /// Someone's window, shown: the main one where they are in it, else theirs (made where their hub runs and it is not).
 pub fn show(app: &AppHandle, folder: &str) {
     let (window, beside) = {

@@ -1077,7 +1077,7 @@ export class Hub implements HubServed, HubParts {
         ...(this.profile.managesPerson ? {
           otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
           workspacesHere: this.here,
-          devicePlatform: (name: string, feature: string) => this.services.devicePlatform(name, feature),
+          devicePlatform: (name: string, feature: string, o?: { takeOut?: boolean }) => this.services.devicePlatform(name, feature, o),
         } : {}),
         // The system's Trash, for what deletes held once let go of (0809).
         trash: () => this.platform.get('trash') ?? null,

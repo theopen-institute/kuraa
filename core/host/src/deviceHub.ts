@@ -166,6 +166,23 @@ export class DeviceHub {
     return [...(this.running ? [this.running] : []), ...this.others.values()];
   }
 
+  /**
+   * The page of everyone signed in whose hub runs, the window's first, each with whose it is as the device's services
+   * are told it (0479: `personTag`): what a page asks of the device's notifications is its person's alone.
+   */
+  pages(): { url: string; person: string }[] {
+    const window = this.o.people?.signedIn();
+    return [
+      ...(this.running ? [{ url: this.running.url, person: this.tagOf(window ?? '') }] : []),
+      ...[...this.others].map(([folder, h]) => ({ url: h.url, person: this.tagOf(folder) })),
+    ];
+  }
+
+  /** Someone's word, the device's first person's theirs from before they had a folder of their own (0705). */
+  private tagOf(folder: string): string {
+    return personTag(this.o.people?.isFirst(folder) ? FIRST : folder);
+  }
+
   /** The window's hub, started for whoever is signed in if none is running (or the one starting); then theirs beside it. */
   ensure(): Promise<RunningHub> {
     this.stopped = false;
@@ -546,8 +563,7 @@ export class DeviceHub {
   /** Whose a link, result or notification is, asked by the hub of `asking` (PeopleOnHub.whose). */
   private async whose(asking: string, o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null> {
     const people = this.o.people!;
-    // The device's first person's word is theirs from before they had a folder of their own (0705).
-    const tag = (f: string) => personTag(people.isFirst(f) ? FIRST : f);
+    const tag = (f: string) => this.tagOf(f);
     if (o.person !== undefined && o.person === tag(asking)) return 'mine';
     const window = people.signedIn();
     const others = [window, ...people.alsoSignedIn()].filter((f) => f !== asking);

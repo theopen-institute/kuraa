@@ -15,13 +15,20 @@ import { SERVER_DEVICE_STOP_MS, SERVER_STOP_MS, SERVICE_STOP_SECONDS } from '../
 
 /** Every server device's process started, as it was started: its program, its words, its options (environment and all). */
 const forks = vi.hoisted(() => [] as { file: string; args: string[]; options: { execArgv?: string[]; env?: NodeJS.ProcessEnv } }[]);
+/** Those whose process is held as it starts, by id: stopped by a signal, it never says it is ready. Its number, once started. */
+const hung = vi.hoisted(() => new Map<string, number>());
 vi.mock('node:child_process', async (actual) => {
   const real = await actual<typeof import('node:child_process')>();
   return {
     ...real,
     fork: (file: string, args: string[], options: { execArgv?: string[]; env?: NodeJS.ProcessEnv }) => {
       forks.push({ file, args, options });
-      return real.fork(file, args, options);
+      const child = real.fork(file, args, options);
+      if (hung.has(args[1]!)) {
+        hung.set(args[1]!, child.pid!);
+        child.kill('SIGSTOP');
+      }
+      return child;
     },
   };
 });
@@ -41,6 +48,7 @@ afterEach(async () => {
   for (const s of open.splice(0)) await s.close().catch(() => undefined);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   forks.length = 0;
+  hung.clear();
   delete process.env.KURAA_TOKEN;
 });
 
@@ -61,7 +69,7 @@ async function until<T>(cond: () => T | Promise<T>, ms = 20_000, what = 'conditi
 }
 
 /** A server's server devices, its own hub a stand-in that holds no workspaces (none is copied in). */
-async function serverDevices(data = tmp('data'), o: Pick<ServerDevicesOptions, 'idleMs' | 'callMs' | 'log'> = {}): Promise<ServerDevices & { data: string }> {
+async function serverDevices(data = tmp('data'), o: Pick<ServerDevicesOptions, 'idleMs' | 'callMs' | 'startMs' | 'log'> = {}): Promise<ServerDevices & { data: string }> {
   const server = { workspacesOf: async () => [], source: async () => null, keysEnded: async (asked: unknown[]) => asked.map(() => null), keyRevoked: async () => false };
   const s = new ServerDevices({ data, server: server as never, name: 'Test server', peers: { bootstrap: testnet.bootstrap as never }, deviceMemory: 700, idleMs: 60_000, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, here: () => ({ name: 'Test server', key: 'ab'.repeat(32), role: null }), ...o });
   await s.start();
@@ -203,6 +211,18 @@ describe('a call its process does not answer (1000 B5)', () => {
       e.child.kill('SIGKILL');
     }
     await until(() => !processAlive(e.pid), 10_000, 'Eve’s process gone');
+  }, 120_000);
+});
+
+describe('a start that hangs (1000 B5)', () => {
+  it('is given up on within its limit and said, its process gone (so its turn is free: serverDevices.test.ts)', async () => {
+    const logged: string[] = [];
+    const s = await serverDevices(tmp('data'), { startMs: 1000, log: (m) => logged.push(m) });
+    const eve = await made(s, 'Eve');
+    hung.set(eve.id, 0);
+    await expect(s.open(eve.id, async () => eve.vault)).rejects.toThrow('was not ready within 1 s, and was stopped');
+    expect(processAlive(hung.get(eve.id)!)).toBe(false);
+    expect(logged.some((m) => m.includes('was not ready within 1 s'))).toBe(true);
   }, 120_000);
 });
 

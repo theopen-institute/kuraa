@@ -228,8 +228,12 @@ async function main(): Promise<void> {
     registryOf,
     // Everyone's page in the app's one window, switching between them (0479, step 6).
     oneWindow: true,
-    // The pages of everyone signed in, told the app as they change: it answers each (the platform's services).
-    changed: () => tell({ pages: device.all().map((h) => h.url) }),
+    // The pages of everyone signed in, told the app as they change: it answers each (the platform's services),
+    // a notification it asks for or takes away its person's alone, so with whose each is (`people`, in the same order).
+    changed: () => {
+      const pages = device.pages();
+      tell({ pages: pages.map((p) => p.url), people: pages.map((p) => p.person) });
+    },
     signedOut: outOfSight,
     log: say,
   });

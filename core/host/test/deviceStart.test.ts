@@ -77,15 +77,30 @@ describe("a device host's start", () => {
     writeFileSync(file, `${process.ppid} ${bootedAt()}${bootId() ? ` ${bootId()}` : ''}\n`);
     const said: string[] = [];
     const started = Date.now();
-    expect(await deviceStart({ errors: quietErrors() }).hold(file, { waitMs: 700, say: (m) => void said.push(m) })).toBe(process.ppid);
+    expect(await deviceStart({ errors: quietErrors() }).hold(file, { waitMs: 700, say: (m) => void said.push(m) })).toEqual({ pid: process.ppid, as: null });
     expect(Date.now() - started).toBeGreaterThanOrEqual(600);
     expect(said).toEqual([`waiting for process ${process.ppid}, which holds ${data}, to finish closing`]);
     // Let go of meanwhile: held, and let go of again as it goes.
     rmSync(file);
     const begun = deviceStart({ errors: quietErrors() });
-    expect(await begun.hold(file)).toBe(0);
+    expect(await begun.hold(file)).toBeNull();
     expect(readFileSync(file, 'utf8').split(' ')[0]).toBe(String(process.pid));
     await begun.letGo();
     expect(existsSync(file)).toBe(false);
+  });
+
+  it('says which program holds it, waits by which it is, and may be asked again once refused (1000 S1)', async () => {
+    const file = join(temp(), 'hub.lock');
+    writeFileSync(file, `${process.ppid} ${bootedAt()}${bootId() ? ` ${bootId()}` : ''} as=kuraa\n`);
+    const begun = deviceStart({ errors: quietErrors() });
+    const app = { as: 'app', waitMs: (by: { as: string | null }) => (by.as === 'kuraa' ? 0 : 60_000) };
+    const asked = Date.now();
+    expect(await begun.hold(file, app)).toEqual({ pid: process.ppid, as: 'kuraa' });
+    expect(Date.now() - asked).toBeLessThan(5_000);
+    // It stopped: held now, by this one, said as the app.
+    rmSync(file);
+    expect(await begun.hold(file, app)).toBeNull();
+    expect(readFileSync(file, 'utf8')).toMatch(new RegExp(`^${process.pid} .* as=app\\n$`));
+    await begun.letGo();
   });
 });

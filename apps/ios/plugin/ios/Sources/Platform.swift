@@ -196,10 +196,12 @@ enum PlatformServices {
 
   /**
    * What the page asks of the platform (the crate's commands, by way of the plugin's `platform`), answered on the main
-   * thread: its value (NSNull for none), or why there is none. `view`: the page's, for what is shown over it.
+   * thread: its value (NSNull for none), or why there is none. `view`: the page's, for what is shown over it; `person`,
+   * whose the page is (0479), as the host said.
    */
   @MainActor
-  static func pageCall(_ service: String, _ method: String, _ args: [Any], from view: WKWebView?, reply: @escaping (Any?, String?) -> Void) {
+  static func pageCall(_ service: String, _ method: String, _ args: [Any], from view: WKWebView?, person: String?, reply: @escaping (Any?, String?) -> Void) {
+    let notTheirs = "A page asks of its own person's notifications alone."
     switch (service, method) {
     case ("share", "share"):
       Sharing.share(args.first as? [String: Any] ?? [:], from: view) { reply($0, $1) }
@@ -223,9 +225,24 @@ enum PlatformServices {
       Haptics.notice(args.first as? String ?? "")
       reply(NSNull(), nil)
     case ("notify", "show"):
-      SystemNotifications.shared.show(args.first as? [String: Any] ?? [:]) { reply($0, nil) }
+      // The page's person's (0479), as the host's are its hub's person's: taken away with theirs.
+      var n = args.first as? [String: Any] ?? [:]
+      let whose = AppleIds.ofPage(person, personOf(n["person"]))
+      guard whose.allowed else { return reply(nil, notTheirs) }
+      if let theirs = whose.person { n["person"] = theirs }
+      SystemNotifications.shared.show(n) { reply($0, nil) }
     case ("notify", "allow"):
       SystemNotifications.shared.allow { reply($0, nil) }
+    case ("notify", "clear"):
+      let whose = AppleIds.ofPage(person, personOf(args.first))
+      guard whose.allowed else { return reply(nil, notTheirs) }
+      SystemNotifications.shared.clear(whose.person)
+      reply(NSNull(), nil)
+    case ("notify", "withdraw"):
+      let whose = AppleIds.ofPage(person, personOf(args.dropFirst().first))
+      guard whose.allowed else { return reply(nil, notTheirs) }
+      if let tag = args.first as? String, !tag.isEmpty { SystemNotifications.shared.withdraw(tag, whose.person) }
+      reply(NSNull(), nil)
     case ("links", "take"):
       reply(Links.shared.take(), nil)
     case ("spelling", "suggest"):

@@ -78,11 +78,26 @@ export function searchItem(workspace: { id: string; name: string }, path: string
 
 const hashOf = (item: SearchItem) => createHash('sha1').update(JSON.stringify(item)).digest('hex');
 
+/**
+ * What was given of the person's taken out of the system's search, it being off for them (1000 R7): nothing asked where
+ * there is no record, as nothing was given or all is out. The record is first made one that says nothing is known, so
+ * that where the search cannot be cleared now (thrown) it is asked again, and where it is on again meanwhile everything
+ * is given again. Left where the device offers no search now.
+ */
+export async function takeOut(index: SearchIndexService | null, kept: Kept): Promise<void> {
+  if (!index || (await kept.read()) === null) return;
+  await kept.setJson({ version: 0 });
+  await index.clear();
+  await kept.remove();
+}
+
 /** The system's search, kept in step with the person's workspaces here. */
 export class SystemSearch {
   private record: Record | null = null;
   /** The person left the device (ended): nothing more given or kept. */
   private ended = false;
+  /** Its part closing: nothing more given, what was given already kept in the record. */
+  private stopped = false;
   /** One round at a time. */
   private busy: Promise<void> | null = null;
 
@@ -118,7 +133,7 @@ export class SystemSearch {
    * round asked for while one runs is that one. Nothing where there is no index to give to.
    */
   keep(): Promise<void> {
-    if (this.ended) return Promise.resolve();
+    if (this.ended || this.stopped) return Promise.resolve();
     if (this.busy) return this.busy;
     const run = (async () => {
       const index = this.o.index();
@@ -126,7 +141,7 @@ export class SystemSearch {
       const record = await this.load(index);
       const listed = await this.o.workspaces.list();
       for (const ws of listed.filter((w) => w.open)) {
-        if (this.ended) return;
+        if (this.ended || this.stopped) return;
         try {
           await this.keepOne(index, record, ws);
         } catch (e) {
@@ -167,6 +182,12 @@ export class SystemSearch {
     await this.o.kept.remove();
   }
 
+  /** Its part closing: nothing more given, a round under way waited for; what was given stays, its record saying it. */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    await this.busy?.catch(() => undefined);
+  }
+
   private async keepOne(index: SearchIndexService, record: Record, ws: WorkspaceHere): Promise<void> {
     const docs = await this.o.workspaces.documents(ws.id);
     const was = record.workspaces[ws.id];
@@ -178,7 +199,7 @@ export class SystemSearch {
     let batch: { item: SearchItem; stamp: string; hash: string }[] = [];
     let size = 0;
     const send = async () => {
-      if (!batch.length || this.ended) return;
+      if (!batch.length || this.ended || this.stopped) return;
       await index.put(batch.map((b) => b.item));
       for (const b of batch) now[b.item.path] = [b.stamp, b.hash];
       batch = [];
@@ -186,6 +207,7 @@ export class SystemSearch {
       changed = true;
     };
     for (const doc of docs) {
+      if (this.stopped) break;
       const had = given.items[doc.path];
       if (had && had[0] === doc.stamp) {
         now[doc.path] = had;
@@ -207,6 +229,14 @@ export class SystemSearch {
     }
     await send();
     if (this.ended) return;
+    if (this.stopped) {
+      // Cut short: what was given of it kept with what was known, by the name that was given.
+      if (Object.keys(now).length) {
+        record.workspaces[ws.id] = { name: was?.name ?? ws.name, items: { ...before, ...now } };
+        await this.save();
+      }
+      return;
+    }
     const gone = Object.keys(before).filter((p) => !now[p]);
     if (gone.length) {
       await index.remove(ws.id, gone);

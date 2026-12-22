@@ -6,7 +6,7 @@
   "host-kit": {
     "points": {
       "kuraa.host": "6.7",
-      "kuraa.host.person": "1.0",
+      "kuraa.host.person": "1.1",
       "kuraa.server": "1.0",
       "server.web": "1.1",
       "server.requests": "1.0",

@@ -92,6 +92,18 @@ async fn notify_allow(app: AppHandle) -> Result<Value, String> {
     ask(&app, "notify", "allow", json!([])).await
 }
 
+/// The notifications of the page's person taken away (0402, 0479): the Swift says whose the page is.
+#[tauri::command]
+async fn notify_clear(app: AppHandle, person: Option<String>) -> Result<Value, String> {
+    ask(&app, "notify", "clear", json!([person])).await
+}
+
+/// The page's person's notification of this tag taken away, if it is still there (0651).
+#[tauri::command]
+async fn notify_withdraw(app: AppHandle, tag: String, person: Option<String>) -> Result<Value, String> {
+    ask(&app, "notify", "withdraw", json!([tag, person])).await
+}
+
 /// The links to Kuraa other apps opened since last asked (0391, step 2), taken.
 #[tauri::command]
 async fn links_take(app: AppHandle) -> Result<Value, String> {
@@ -165,6 +177,8 @@ pub fn run() {
             device_facts,
             notify_show,
             notify_allow,
+            notify_clear,
+            notify_withdraw,
             links_take,
             share,
             open_link,

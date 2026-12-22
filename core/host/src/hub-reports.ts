@@ -4,8 +4,7 @@
 // whether it is running.
 import { release, type as osType } from 'node:os';
 import { dirname, join } from 'node:path';
-import { readIfThere } from './base/files.js';
-import { writePrivate } from './base/keys.js';
+import { JsonStore } from './json-store.js';
 import { makeReport, packReport, ReportNotSent, reportsOrigin, sendReport, type LogApart, type Report, type ReportWhy } from './reports.js';
 import { failedJoins } from './peers/joinReport.js';
 import type { YouSettings } from './you.js';
@@ -75,21 +74,23 @@ export class HubReports {
     return this.p.now?.() ?? Date.now();
   }
 
-  private get file(): string {
-    return join(dirname(this.p.personFile), 'reports.json');
-  }
+  /** What is kept of reports, beside their person's identity: in its turn, read and written whole (JsonStore, 1000 S6). */
+  private readonly store = new JsonStore<Kept>(() => join(dirname(this.p.personFile), 'reports.json'), {
+    private: true,
+    read: (text) => {
+      const v = text === null ? {} : (JSON.parse(text) as unknown);
+      if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not what is kept of reports');
+      return v as Kept;
+    },
+    write: (v) => `${JSON.stringify(v)}\n`,
+  });
 
-  private async kept(): Promise<Kept> {
-    try {
-      const v = JSON.parse((await readIfThere(this.file)) ?? '{}') as Kept;
-      return v && typeof v === 'object' ? v : {};
-    } catch {
-      return {};
-    }
+  private kept(): Promise<Kept> {
+    return this.store.get().catch(() => ({}));
   }
 
   private async keep(change: Kept): Promise<void> {
-    await writePrivate(this.file, `${JSON.stringify({ ...(await this.kept()), ...change })}\n`).catch((e: Error) => this.p.log(`reports: ${e.message}`));
+    await this.store.change((now) => ({ ...now, ...change })).catch((e: Error) => this.p.log(`reports: ${e.message}`));
   }
 
   /** Begun as the hub's settings open: an unexpected stop before noted, and the day's report looked for. */

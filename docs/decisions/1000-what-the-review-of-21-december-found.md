@@ -395,7 +395,7 @@ second way to hand a line over is wanted).
   `peerRooms` as the concrete `Rooms`.
 - **S3. A sealed-refs pack not held whole in memory** (`peers/sealedRefs.ts:393, 540, 560, 1226`, with no bound of
   size): built without the binary files in the first place, sealed part by part. Before a large workspace meets a
-  phone.
+  phone. *Done (r1221-sealed-pack-parts).*
 - **S4. `http.ts` (1,351 lines) left to HTTP**: git's smart-HTTP backend (140 lines), a document's history and the
   file list's assembly into the layers below, one a merge. `host.ts`'s runs and renders for other devices, the peers'
   life and `startBackups` each a module. `App.vue`'s who-you-are at the start, held deletions, join and unjoin.
@@ -404,12 +404,21 @@ second way to hand a line over is wanted).
   dropped by the git program where progress is asked (`gitProgram.ts:164`); `setRefs` says "at once" over writes made
   one by one; `tmpDir` and `staged()` are left from the git program; three layers stand for a repository by `Proxy`.
 - **S6. Small stores kept one way.** Five keep a small file, each with its own queue; `SettingsStore` drops on saving
-  the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically.
+  the fields this version does not know; `deviceEntry.ts`'s kept address is not written atomically. *Done (r1221-stores-leftovers): one
+  store (`JsonStore`: read where there, changed in the file's one turn, `inTurn`, written whole, what is not what it should
+  hold set aside) for the hub's settings, its reports, a hub's address and a device's links, `writePrivate` and the
+  settings keys' ring in the same turn; `SettingsStore` keeps a newer version's fields. Across processes no lock: not one
+  file of two processes as things are.*
 - **S7. Left behind.** `TRANSITION(0705, until 0.31)` in `devicePeople.ts` and `deviceHub.ts`, `TRANSITION(0802, until
   0.33)` at `signerCore.ts:405`. Six routes no page asks (`HUB_PEOPLE.signInNew`, `show`, `signInAlso`,
   `HUB_SERVERS.open`, `OUTSIDE_LINKS.sync`, `TOOLS.parts`). `sites` and `site-ghost` among `core/host`'s
   `dependencies`. `turnAwayOlder` and the workspace floors, which nothing can reach while the floor is the protocol.
-  `HookBus`'s veto half. The accounts' file's three readers; "who may use this server as a device" written twice.
+  `HookBus`'s veto half. The accounts' file's three readers; "who may use this server as a device" written twice. *Done in part
+  (r1221-stores-leftovers): 0705's move dropped; five routes out (`OUTSIDE_LINKS.sync` kept: three tests of other
+  features sync by it); `sites` a devDependency, `site-ghost` not named; the floor's rule written and the dead branches
+  marked; the veto half gone; the accounts' file read by `accountsKept` alone and the device rule written once
+  (`mayHaveDevice`). Left: `TRANSITION(0802)`, which 0980 kept, as dropping it loses lockboxes sealed `xwing-1` (the
+  owner's).*
 - **S8. Keys heard in one place.** Six hear a key, a clash kept off by a list of taken keys; three widths (640, 700,
   900 px) decide behaviour; each setting of yours wired by hand in four places (a table `you.ts` walks).
 

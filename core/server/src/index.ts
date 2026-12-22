@@ -26,7 +26,7 @@ import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { nodeFeatures, nodeManifests, serverFeatures as ownServerFeatures, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/node';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { carryServer, isLoopback, optionFlags, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair, isThereFollowing } from '@kuraa-writer/host';
+import { carryServer, isLoopback, optionFlags, keepServerRelayKey, keptKey, lockForProcess, meetingPoint, processAlive, serverAdds, setUpdatesItself, signHex, startHub, writeAtomic, writePrivate, type PeerOptions, type RunningHub, type SecretPair } from '@kuraa-writer/host';
 import { ServerDevices } from './serverDevices.js';
 import { Paired, type ServerReleases } from './paired.js';
 import { ServerMeeting } from './meeting.js';
@@ -42,9 +42,9 @@ export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } fro
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
-import { Accounts } from './accounts.js';
+import { Accounts, accountKeysSealed } from './accounts.js';
 import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
-import { SETTING_KEYS, ServerSettingsFile, componentsKept, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
+import { SETTING_KEYS, ServerSettingsFile, componentsKept, mayHaveDevice, type DevicesFor, type ServerSettings, type SettingKey } from './settings.js';
 import { ServerParts, serverFeatures, type ServerComponents, type ServerFeature } from './serverParts.js';
 import { smtpMailer, type Mailer } from './mail.js';
 
@@ -471,8 +471,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     keyRevoked: (key) => hub.hub.nodes.keyRevoked(key),
     // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
     devices: () => serverDevices && site ? {
-      // Who may (0950): its owner and admins, anyone in a workspace it holds, or anyone using Kuraa, as its owner lets them.
-      may: async (person, role) => (o.web?.devicesFor === 'none' ? false : role || o.web?.devicesFor === 'anyone' ? true : o.web?.devicesFor === 'admins' ? false : (await hub.hub.nodes.workspacesOf(person)).length > 0),
+      // Who may (0950), as its owner lets them: the one rule (mayHaveDevice), as one is made.
+      may: (person, role) => mayHaveDevice(o.web?.devicesFor, 'make', { role: () => !!role, account: async () => false, member: async () => (await hub.hub.nodes.workspacesOf(person)).length > 0 }),
       keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person), ...serverDevices!.deviceXwing(person) }),
       make: async (person, vouched, you, xwing) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you, xwing)),
       vaultFor: (person, box) => serverDevices!.vaultFor(person, box),
@@ -511,8 +511,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         // With what its owner sets for the people using it (0699, 0950), laid over their settings there.
         here: async (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person), ...(forPeople ? { sets: await forPeople.forYou() } : {}) }),
-        // Who may use theirs (0950): as its owner says, and anyone with an account here.
-        mayUse: async (person) => w.devicesFor !== 'none' && w.devicesFor !== 'admins' ? true : (!!accounts && (await accounts.holds(person))) || (w.devicesFor === 'admins' && !!paired.people.roleOf(person)),
+        // Who may use theirs (0950): the one rule (mayHaveDevice), as one is used.
+        mayUse: (person) => mayHaveDevice(w.devicesFor, 'use', { role: () => !!paired.people.roleOf(person), account: async () => !!accounts && (await accounts.holds(person)), member: async () => (await hub.hub.nodes.workspacesOf(person)).length > 0 }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
         // Accounts that cannot be read (their key missing: Accounts says why) stop no one else signing in.
         // Accounts on and not to be read: thrown, never taken for none (0832), which read a server device as one nothing
@@ -544,7 +544,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // The key their identities' keys are sealed with at rest (0702, M2), kept apart from the data folder: made with
         // the first account; where accounts are kept already and it is missing, they are not opened (Accounts says so).
         const sealKeyFile = accountsKeyFile(data, a.keyFile);
-        const sealKey = await accountsKey(sealKeyFile, !isThereFollowing(join(data, 'accounts.json')) || !(await readFile(join(data, 'accounts.json'), 'utf8')).includes('"sealed:'));
+        const sealKey = await accountsKey(sealKeyFile, !(await accountKeysSealed(join(data, 'accounts.json'))));
         // Its recovery key (0709), outside the data folder: with it, a passcode mailed restores an account; without, it signs in only.
         const recovery = await accountsRecoveryKey(data, a.recoveryKeyFile);
         if (!recovery) o.log?.(`web: accounts have no recovery key here: a passkey added by a passcode mailed signs in only, and every passkey needs a PRF; to let mail restore an account, give --accounts-recovery-key-file (the command “accounts new-recovery-key <file>” makes one), kept outside the data folder and its backups`);

@@ -252,37 +252,6 @@ const peopleRoutes: HubRoute[] = [
     const page = people.pageOf ? await people.pageOf(folder) : null;
     return page ?? refused(c.res, 404, 'No one by that folder is signed in on this device');
   }),
-  // Someone new signed in beside the others (0479, step 5): their hub's welcome makes them, in a window of theirs.
-  served(HUB_PEOPLE.signInNew, 'owner', async (c) => {
-    const people = peopleOr404(c);
-    if (!people) return SENT;
-    if (!people.signInNew) return refused(c.res, 404, 'Not found');
-    const started = await people.signInNew().catch((e: Error) => {
-      throw new HttpError(400, e.message, e);
-    });
-    return withStatus(201, started);
-  }),
-  // The window of someone signed in here brought forward (0479, step 5), where the app has a window for each.
-  served(HUB_PEOPLE.show, 'owner', async (c) => {
-    const people = peopleOr404(c);
-    if (!people) return SENT;
-    const { folder } = await c.body(z.object({ folder: z.string() }, { error: 'Whose window to show (folder)' }));
-    if (!people.show) return refused(c.res, 404, 'This app has one window');
-    if (!(await people.list()).some((p) => p.folder === folder && p.signedIn)) return refused(c.res, 404, 'No one by that folder is signed in on this device');
-    people.show(folder);
-    return { ok: true as const };
-  }),
-  // Someone kept here signed in beside the others (0479): their hub's address and access code, for a window of theirs.
-  served(HUB_PEOPLE.signInAlso, 'owner', async (c) => {
-    const people = peopleOr404(c);
-    if (!people) return SENT;
-    const { folder } = await c.body(z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
-    if (!people.signInAlso) return refused(c.res, 404, 'Not found');
-    const started = await people.signInAlso(folder).catch((e: Error) => {
-      throw new HttpError(400, e.message, e);
-    });
-    return withStatus(201, started);
-  }),
   // Whose a link, a search result or a notification is (0479): this window's person's, or someone else's signed in.
   served(HUB_PEOPLE.whose, 'owner', async (c) => {
     const people = peopleOr404(c);
@@ -617,11 +586,6 @@ const serverRoutes: HubRoute[] = [
     if (!servers) return SENT;
     const b = await c.body(body({ newWorkspaces: z.boolean().optional() }));
     return { server: await servers.set(c.params.key, b) };
-  }),
-  // Your server device there opened by this device, for a while, without a browser (0073, step 4b; its Decided, 7).
-  served(HUB_SERVERS.open, 'owner', async (c) => {
-    const servers = serversOr404(c);
-    return servers ? servers.openDevice(c.params.key) : SENT;
   }),
   served(HUB_SERVERS.remove, 'owner', async (c) => {
     const servers = serversOr404(c);

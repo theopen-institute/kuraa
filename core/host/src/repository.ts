@@ -384,9 +384,10 @@ export interface Repository {
    * `takePack` writes into the pack as it takes it: 0073's spike). Each `have` must be here, and wholly there. Written
    * to `file` as it is made, never whole in memory (a server sends a first copy of a large workspace so); how many
    * bytes it has. `thin: false`: no delta of a version the receiver has, each sent whole or as a delta of one in the
-   * pack, for a receiver that let go of the version a delta would name (0756).
+   * pack, for a receiver that let go of the version a delta would name (0756). `leave`: objects not put in it, nor any
+   * change of them (1000 S3: a sealed pack's binary files, each sealed on its own); such a pack is never thin.
    */
-  writePack(want: string[], have: string[], file: string, o?: { thin?: boolean }): Promise<number>;
+  writePack(want: string[], have: string[], file: string, o?: { thin?: boolean; leave?: string[] }): Promise<number>;
   /**
    * A pack as `writePack`'s, whole (no thin deltas), that leaves out past versions (0769): each file the commits
    * `want` no longer have that is not here (let go of, 0756), and, given `minBytes`, each of that size or more. Each

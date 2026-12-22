@@ -20,7 +20,7 @@
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { bareFeatures, bareManifests, standardFeatures, standardFormatManifests, standardFormatServices, standardManifests, standardTypes } from '@kuraa-writer/own-components/bare';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { appBegan, startLine, deviceEntry, deviceStart, DevicePeople, FIRST, gitProgramFlag, newHubToken, portFree, refuseDownloads, SettingsStore, type DeviceEntry, type DeviceHubFor, type HostTimings, type PersonStart } from '@kuraa-writer/host';
@@ -108,11 +108,11 @@ async function main(): Promise<void> {
   mkdirSync(app, { recursive: true });
   // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
   // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
-  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705: moved there
-  // from the app's folder as the app starts), their own data with them. One given (KURAA_PERSON: the tests) is the only
-  // one. What else is in the app's folder is the app's: its log, the workspaces of those signed out, where it measured.
+  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705), their own
+  // data with them. One given (KURAA_PERSON: the tests) is the only one. What else is in the app's folder is the app's:
+  // its log, the workspaces of those signed out, where it measured.
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
-  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'), [], ['folders.json', 'away', 'bench', 'host', ...(dirname(root) === app ? [basename(root)] : [])]);
+  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'));
   env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
   // What it says, to its log in the app's folder too (keepConsole, above): an app's worklet has no console anyone sees.

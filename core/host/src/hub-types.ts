@@ -529,13 +529,10 @@ export interface PeopleOnHub {
    */
   switchTo(folder: string | null, o?: SwitchOptions): Promise<void>;
   /**
-   * Sign someone kept here in beside the others (0479): their hub started on an address of its own, which is said. Only
-   * someone whose keys are here.
+   * Show the window of someone signed in here (0479, step 5), the app's to do; absent where the app has no such windows
+   * (the page told so: `windows`). Signing someone in beside the others is the app's (its channel to the host:
+   * DeviceHub.signInAlso, signInNew), never the page's.
    */
-  signInAlso?(folder: string): Promise<{ url: string; token: string }>;
-  /** Someone new signed in beside the others (0479, step 5): a folder of their own, their hub's welcome to make them in. */
-  signInNew?(): Promise<{ folder: string; url: string; token: string }>;
-  /** Show the window of someone signed in here (0479, step 5), the app's to do; absent where the app has no such windows. */
   show?(folder: string): void;
   /** This hub's person was made or named: who is signed in is told again, by name (step 5). */
   named?(): void;

@@ -457,6 +457,44 @@ export function nameOf(v: unknown): string {
   return name;
 }
 
+/** What the accounts' file (accounts.json) holds, as written. */
+interface AccountsKept {
+  accounts: Record<string, Account>;
+  invitations: Record<string, Invitation>;
+}
+
+/**
+ * The accounts' file as written: its accounts, each key as kept (sealed by the server's accounts key, in its vault, or
+ * hex), and its invitations (0642); none where there is no file. The one reader of its form (1000 S7): Accounts, and
+ * what the server asks of it where it opens no accounts (accountKeysSealed, passkeysKept). Thrown where it cannot be read.
+ */
+export async function accountsKept(file: string): Promise<AccountsKept> {
+  try {
+    const v = JSON.parse(await readFile(file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
+    return { accounts: v.accounts ?? {}, invitations: v.invitations ?? {} };
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
+    throw new Error(`The accounts kept in ${file} could not be read: ${(e as Error).message}`, { cause: e });
+  }
+}
+
+/**
+ * Whether accounts kept in `file` have their keys sealed by the server's accounts key (0702, M2): where they do, that
+ * key is never made anew where it is missing (accountsKey), as what it sealed would open no more. A file that cannot be
+ * read is taken as sealed: no key is made over what it may hold.
+ */
+export async function accountKeysSealed(file: string): Promise<boolean> {
+  const kept = await accountsKept(file).catch(() => null);
+  return !kept || Object.values(kept.accounts).some((a) => typeof a?.key === 'string' && isSealed(a.key));
+}
+
+/** Each account's person and the passkeys it keeps (0713), as written: given back to their server devices where accounts are off. */
+export async function passkeysKept(file: string): Promise<{ person: string; passkeys: AccountPasskey[] }[]> {
+  return Object.values((await accountsKept(file)).accounts).flatMap((a) =>
+    typeof a?.person === 'string' ? [{ person: a.person, passkeys: (Array.isArray(a.passkeys) ? a.passkeys : []).filter((p): p is AccountPasskey => !!p && typeof p.id === 'string' && typeof p.publicKey === 'string') }] : [],
+  );
+}
+
 export class Accounts {
   private kept: Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> | null = null;
   private readonly passcodes = new Map<string, Passcode>();
@@ -485,17 +523,15 @@ export class Accounts {
   }
 
   /** The accounts and the invitations (0642), as kept in one file. */
-  private both(): Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> {
+  private both(): Promise<AccountsKept> {
     this.kept ??= (async () => {
+      const kept = await accountsKept(this.o.file);
       try {
-        const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
-        const accounts = v.accounts ?? {};
-        for (const a of Object.values(accounts)) a.key = this.opened(a.key, `${a.person}\0key`);
-        return { accounts, invitations: v.invitations ?? {} };
+        for (const a of Object.values(kept.accounts)) a.key = this.opened(a.key, `${a.person}\0key`);
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
         throw new Error(`The accounts kept in ${this.o.file} could not be read: ${(e as Error).message}`, { cause: e });
       }
+      return kept;
     })();
     return this.kept;
   }

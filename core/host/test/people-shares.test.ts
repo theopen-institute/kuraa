@@ -13,7 +13,8 @@ import crypto from 'hypercore-crypto';
 import { RecordIntake, type IntakeContext } from '../src/peers/intake.js';
 import { RecordStore } from '../src/peers/recordStore.js';
 import { serialQueue } from '../src/base/serial.js';
-import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { eventBody } from '@kuraa-writer/kernel/signed';
+import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { overOutsiders, overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
@@ -198,4 +199,23 @@ describe('each maker’s share of records of who people are (0793)', () => {
       { numRuns: 25, seed: SEED },
     );
   }, 120_000);
+});
+
+describe('recoveries anyone makes up (1011, 1)', () => {
+  // Known and not mended: it fails until it is, then this says so. Ten times, as which are let go of falls to their hashes.
+  it.fails('take no room from the true one', () => {
+    const lost = Array.from({ length: 10 }, () => {
+      const ada = someone();
+      const [device, stranger] = [crypto.keyPair(), crypto.keyPair()];
+      const event = (e: KeyEvent, by: Key) => signRecord({ kind: 'key-event', workspace: WS, subject: ada.id, event: e }, by);
+      const recovered = event(rotate(ada.events, ada.recovery, crypto.keyPair(), [], 2), device);
+      const made = Array.from({ length: 40 }, () => {
+        const key = crypto.keyPair();
+        const rot = { v: 1 as const, t: 'rot' as const, id: ada.id, seq: 1, prior: eventHash(ada.events[0]!), key: hex(key), next: 'dd'.repeat(32), keep: [], at: 2 };
+        return event(readEvent({ ...rot, sig: sign(Buffer.from(eventBody(rot)), key, 'identity') })!, stranger);
+      });
+      return overShares([...events(ada, device), ...made, recovered], MOST).over.has(recovered);
+    });
+    expect(lost).not.toContain(true);
+  });
 });

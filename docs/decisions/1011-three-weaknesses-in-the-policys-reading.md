@@ -19,10 +19,8 @@ by reading the code, and are to be shown by a failing test before they are mende
 - **To reproduce.** Shown on `main`'s `peopleQuota.ts` with the share at 4 and 40 made-up recoveries: the true one is
   over the share. An identity with its first event (`icp`), and its true recovery at `seq` 1. Beside them, 40 events
   `{ t: 'rot', id: <hers>, seq: 1, prior: <hash of her icp>, key: <a new key>, next: <anything> }`, each signed with its
-  own new key. Then `overShares(list, { ...PEOPLE_MOST, keyEvents: 4 })`, and look whether `over` has the true one. The
-  test is on the branch `retire-identity-1003-unfinished` (`c9884bb99`), `core/host/test/retire.test.ts`: *keeps a
-  recovery before what another checkpoint says, and before recoveries anyone makes up*, its second half. Its first
-  half is 1003's alone.
+  own new key. Then `overShares(list, { ...PEOPLE_MOST, keyEvents: 4 })`, and look whether `over` has the true one. It is
+  `people-shares.test.ts`, *take no room from the true one*, marked as failing until this is mended.
 - **Tried, and wrong.** Ranking last what does not go on from the identity's first event, by keys that could make it.
   `identity-properties.test.ts` then failed (seed 792): a device was left without a true recovery. Probably it had come
   before the change it goes on from, and was let go of as made up; not traced.

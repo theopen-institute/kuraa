@@ -708,7 +708,9 @@ describe('a report on a device several people use (0998)', () => {
     // The device's one log, every hub's lines in it as the desktop app writes them.
     const log = join(base, 'logs', 'kuraa.log');
     mkdirSync(dirname(log), { recursive: true });
-    const said = (m: string) => appendFileSync(log, `${new Date().toISOString()} [hub] ${m}\n`);
+    // A line said as the hubs end, the folder gone by then, is no one's.
+    const said = (m: string) => { if (existsSync(log)) appendFileSync(log, `${new Date().toISOString()} [hub] ${m}\n`); };
+    writeFileSync(log, '');
     let port = 0;
     const device = new DeviceHub({
       people,

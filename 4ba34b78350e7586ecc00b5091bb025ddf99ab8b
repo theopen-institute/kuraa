@@ -1,0 +1,58 @@
+Kuraa-Release: v0.36.3
+
+Kuraa 0.36.3
+
+Settings are easier to find your way around, files for only a few people are better protected, and many rare ways of losing work are closed. It syncs with 0.36.2.
+
+## New
+
+- **Settings by topic.** **Editor** and **Notifications** have their own places in Settings' list: how the editor behaves as you type, and which notifications this device shows. The list now has three groups: You, Document, Workspace and Host; what components bring; and Acknowledgments.
+- **Private files encrypted end to end** (experimental, off unless you turn it on). In a workspace that isn't encrypted, its owner can have the files that only some people may read kept from its servers too: Settings › Workspace, under **Privacy**.
+- **A workspace folder taken over by another computer can be taken back** by the computer it was on, where a folder in iCloud, Dropbox or the like was opened from two.
+
+## Changed
+
+- **A component's settings are on its own page** in Settings › Components, or under its topic. Running code's settings are on Running code's page, and rendering's on Pandoc's, no longer in Host.
+- **Groups in Settings › Components fold**, and stay as you leave them.
+- **The theme editor opens in a window of its own.**
+- **On a phone, Settings closes with a ×** at the top right, and who else has the document open is shown beside ⋯.
+- **System search, turned off, takes your documents out** of Spotlight or your system's search.
+
+## Fixed: your work
+
+- **A file given to fewer people is theirs alone from the start.** Something written in it just after could still reach everyone in the workspace.
+- **Work a device had not sent before it was removed is put back** when you sign in on it again. It could disappear from the device without reaching the others.
+- **Files put back and deleted again within moments** are noticed, and the others are not deleted for everyone without asking.
+- **A feature you turn off while a workspace is opening is off in it too**, and a backup added at that moment is seen.
+- **Letting a device in** no longer fails when another program is using the workspace's settings at that moment.
+- **Folders written by some older programs** are sent to your other devices with everything in them.
+
+## Fixed: on the iPhone
+
+- **"Your access code was not accepted"** no longer appears after coming back to the app. Before, only quitting it helped.
+- **A peek's × can be seen and pressed**, and a document with pictures stays at its top as they load.
+- **Folder names line up with file names**, and Settings says which release you have.
+
+## Servers
+
+- **If you are updating from before 0.36.2, back up the server's data folder first**: the first start moves its error reports to a new place in it.
+- **`kuraa` and the desktop app no longer run on the same data folder at once.** On a Mac both use the same one unless told otherwise: whichever starts second says which is running. To use both, give `kuraa` a folder of its own with `--settings`.
+- **Where many people have a device on a server**, at most four start at the same moment, and the rest follow in turn.
+
+## Kuraa Notes
+
+- Uses less memory when the device is short of it, and notices sooner when the network changes.
+
+## Which file to download
+
+| To run Kuraa on | Download |
+|---|---|
+| a Mac with Apple silicon (M1 or later) | `Kuraa-mac-arm64.dmg` |
+| a Mac with an Intel processor | `Kuraa-mac-x64.dmg` |
+| Windows | `Kuraa-windows-x64-setup.exe` |
+| Debian, Ubuntu, Mint and the like | `Kuraa-linux-x64.deb` |
+| Fedora, openSUSE and the like | `Kuraa-linux-x64.rpm` |
+| any other Linux | `Kuraa-linux-x64.AppImage` |
+| a server | `kuraa-server-0.36.3-linux-x64.tar.gz`, or another system's: see [Servers](https://github.com/theopen-institute/kuraa/wiki/Servers) |
+
+On Linux, `arm64` in place of `x64` is for Arm processors. Kuraa updates itself once installed: `latest.json`, the `update-…` files and each server's `.sig` are what installed copies and servers update from, not to open.

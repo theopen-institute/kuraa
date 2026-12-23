@@ -11,11 +11,10 @@
 import { hashing } from '../base/crypto.js';
 import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import TinyQueue from 'tinyqueue';
-import { evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
+import { evaluateFrom, evaluateInOrder, linearOrder, type PolicyContext, type SaidState } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
 import { identitiesOf, ownWrapped, parentsFirst, personOfKey, revocationsCounting, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
-import type { Cut } from './cuts.js';
 
 /** The kinds the log holds, each with a place in it. */
 export const LOG_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
@@ -264,7 +263,7 @@ const WHO_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['key-event', 'vo
  * before stands. A handover is its giver's identity's key's as that identity stood at the handover. Nothing after an
  * entry is asked about it: the same log read again, with more after it, judges it the same.
  */
-export function policyByLog(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
+export function policyByLog(order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   interface Then { w: Who; ids: Map<string, IdentityState> }
@@ -299,7 +298,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
     const { w } = then(e);
     return w.personOf.has(key) ? undefined : w.cut.get(key);
   };
-  return evaluateInOrder(entries, {
+  const ctx: PolicyContext = {
     workspace,
     pin,
     personOf: (key, e) => {
@@ -320,33 +319,30 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       const state = e && then(e).ids.get(person);
       return !!state && keyNow(state, key);
     },
-  });
+  };
+  // Taken up from a state said in full (a checkpoint's), where one is given: what it covers is not judged again.
+  return from ? evaluateFrom(entries, ctx, from) : evaluateInOrder(entries, ctx);
 }
 
 /**
  * What the log makes, said one way and hashed (1013): what a checkpoint says of the log up to its last place
  * (`order`: what it and those before it place, logOrder's), and every device works out again before following it. In
- * it: which operations counted, who owns the workspace, who is in each group and as what, what each may read and
- * change, the spaces, the servers, who and which keys are out and what of theirs still counts, the links used and
- * ended, what is published, how it is sealed; and whose each signing key is, or was. Not in it: names and box keys (a
- * later statement of the same claim changes them, and nothing of who is in), and what a device alone knows (what it
- * waits for). A change to what this says is a change of protocol: a device reading otherwise follows no checkpoint.
+ * it: all the entries after are judged by (judging.ts, stateSaid: who owns the workspace, who is in each group and as
+ * what, what each may read and change, the spaces, the servers, who and which keys are out and what of theirs still
+ * counts, the links used and ended, what is published, how it is sealed, each maker's share), and whose each signing
+ * key is, or was. Not in it: names and box keys (a later statement of the same claim changes them, and nothing of who
+ * is in), what a device alone knows (what it waits for), and which entries were refused and why. The same whether read
+ * from the genesis or taken up from a state said in full on the way (`from`). A change to what this says is a change
+ * of protocol: a device reading otherwise follows no checkpoint.
  */
-export function logState(order: readonly MemberRecord[], workspace: string, pin: string | null): string {
-  const p = policyByLog(order, workspace, pin);
+export const logState = (order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): string => logStateOf(order, workspace, pin, from).state;
+
+/** logState, with what it is the hash of on the judging's side: the state in full (`said`), which a checkpoint may carry. */
+export function logStateOf(order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): { state: string; said: string } {
+  const p = policyByLog(order, workspace, pin, from);
+  const said = p.said();
   const list = order.filter((r) => r.workspace === workspace);
   const w = whoOf(list, identitiesOf(list));
   const pairs = <V>(m: Map<string, V>, of: (v: V) => unknown) => [...m].sort(([a], [b]) => least(a, b)).map(([k, v]) => [k, of(v)]);
-  const cut = (c: Cut) => [c.person, c.commits, c.inSpaces ?? null, c.why, c.spaces ? pairs(c.spaces, (x) => x) : null];
-  return hashing('sha256').update(JSON.stringify([
-    'kuraa-log-state-1', workspace, pin, p.owner, p.handovers, [...p.counted].sort(),
-    pairs(p.groups, (g) => pairs(g, (role) => role)),
-    pairs(p.perms, (x) => [x.write ?? null, x.read ?? null, x.space ?? null]),
-    pairs(p.spaces, (x) => [x.audience, x.by, x.agreed ?? null, !!x.sealed]),
-    [...p.servers].sort(), pairs(p.out.keys, cut), pairs(p.out.people, cut),
-    [...p.usedLinks].sort(), pairs(p.usedBy, (x) => x), [...p.unlinked].sort(),
-    pairs(p.publications, (x) => [x.path, x.space, x.version, x.kind, x.by, x.op]), [...p.unpublished].sort(),
-    [p.sealed, p.unsealed, p.ownerReads, p.sealedRefs, p.privateSealed],
-    pairs(w.personOf, (x) => x.key), pairs(w.cut, (c) => c.person),
-  ])).digest('hex');
+  return { said, state: hashing('sha256').update(JSON.stringify(['kuraa-log-state-2', workspace, pin, said, pairs(w.personOf, (x) => x.key), pairs(w.cut, (c) => c.person)])).digest('hex') };
 }

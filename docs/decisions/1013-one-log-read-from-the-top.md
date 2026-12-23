@@ -98,6 +98,14 @@ with what it undid.
 - **A handover made final by a chain of before 1013 is read as not placed, once**, as each log begins again: where its
   giver has since recovered their identity, it counts for nothing (the rule above), and the workspace is its giver's
   again until handed over anew. None of the owner's workspaces has both (the review of 22 December, 2).
+- **With a state said in full, what was before it is taken at the owner's device's word** by a device that did not
+  work it out: one joining by a link (the link's maker vouching for the checkpoint it names), and any device at a
+  checkpoint it agreed with once. Devices there as it is written still work it out and say where they read
+  otherwise. What was refused before that state (the list above) is known only to a device that read the log from
+  further back: the state holds which entries counted, not why the others did not. Each state said in full stays
+  in the records for good (some kilobytes for a small workspace; 4 MB at most). And who is who (identities, their
+  keys, what is revoked) is still worked out from the records each time, not carried in the state: the forms of
+  before stay read for it.
 - **A statement counts from its place in the log on**: what a key signed before its claim counts for nothing (the tail
   has the claim first; a checkpoint that placed them the other way round would be the owner's doing).
 
@@ -381,8 +389,18 @@ weight:
   next entry is judged by in one state; the owner's workspaces read as before it. Who is who is still worked out from
   the log's slices, `log.ts`.)* **The reader as one step**, from a state and an entry to a state, who is who with the policy: 5 by how it is
   built, and a checkpoint asked of for what it places alone.
-- *(The owner, 23 December: yes. Not built yet: the judging starts only from a genesis today, with each
-  operation's past and the cuts worked out over the whole order, so the reader as one step, above, comes first.)*
+- *(Built 23 December, the owner having said yes. A checkpoint may carry `full`, the whole state the judging holds
+  at its last place (`judging.ts`'s `stateSaid`: who is in and as what, what each may do, the links, the keys and
+  people out, what each entry rested on, the operations counted), in its ID with the rest. The owner's device says
+  it in a workspace's first checkpoint and after every 200 entries placed (`FULL_EVERY`). A device reads the log from
+  the last such checkpoint of its chain that it agrees with (`evaluateFrom`), not from the genesis: a checkpoint
+  after it is asked of for what was placed since alone. `state`, the hash, is now of that state in full, with whose
+  each key is and which are out (`kuraa-log-state-2`), so two devices that agree on a checkpoint hold the same of
+  all the next entry is judged by. One that says a state in full this device works out otherwise is not followed,
+  as before; one this device agreed with before (`kuraa.agreed`) is taken at its word and not worked out again, so
+  a release that mends the judging of an old entry leaves the devices there on their chain. An invite link names
+  the last such checkpoint its maker read (`from`, signed with the rest), and the device joining by it takes that
+  one at its word: it reads the same as its inviter from there on. What it costs is under* What it gives up.*)*
   **The state said in full, now and then**, as the genesis says one (0915), a new device beginning from the last:
   4, the cost of reading, the forms of before, and 0979's transition. Its cost: a new device takes the owner's
   device's word for it; those there already still work it out and say where they read otherwise.
@@ -458,7 +476,8 @@ weight:
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link. *Settled by this record's
   step 4: by themselves.*
-- **Whether a checkpoint says its state in full** (the review's 4): it would mend a device that reads otherwise, spare a
+- **Whether a checkpoint says its state in full** (the review's 4). *Settled 23 December: it does, the first and
+  then every 200 entries (the audit's proposals).* It would mend a device that reads otherwise, spare a
   new one the history and let the forms of before go, and makes the owner's device's word what the others take where
   they cannot work it out.
 - **How a disagreement is mended** (the review's 3): by the owner's device writing beside the checkpoint, by itself or

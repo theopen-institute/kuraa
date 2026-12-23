@@ -79,7 +79,7 @@ const WORKSPACE_FILES = ['records.json', 'hints.json', 'names-seen.json'];
 const DEVICE_SETTINGS = ['kuraa.devicename'];
 
 /** Those of the workspace it synced as: its id, secret, where it came from, and who is out of it. */
-const WORKSPACE_SETTINGS = ['kuraa.workspace', 'kuraa.secret', 'kuraa.forkedfrom', 'kuraa.originsecret', 'kuraa.genesis', 'kuraa.handover', 'kuraa.removed', 'kuraa.revokedlinks'];
+const WORKSPACE_SETTINGS = ['kuraa.workspace', 'kuraa.secret', 'kuraa.forkedfrom', 'kuraa.originsecret', 'kuraa.genesis', 'kuraa.handover', 'kuraa.agreed', 'kuraa.removed', 'kuraa.revokedlinks'];
 
 /**
  * Make a copied folder this computer's, before a host opens it. `device`: a device of this person's anew in the same

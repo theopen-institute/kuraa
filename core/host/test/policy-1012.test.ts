@@ -92,10 +92,10 @@ let world: { records: MemberRecord[]; pin: string } | null = null;
  * place (1013): the one given (nextCheckpoint's), or, made by hand, as the records of the workspace made last have it now
  * (what it places must be among them already).
  */
-function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing): MemberRecord {
+function checkpoint(said: { previous: string | null; placed: string[]; state?: string; full?: string }, d: Device, signing = d.signing): MemberRecord {
   const state = said.state ?? stateSaid(world!.records, WS, world!.pin, said.previous, said.placed);
-  const id = checkpointId(said.previous, said.placed, state);
-  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
+  const id = checkpointId(said.previous, said.placed, state, said.full);
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.full !== undefined ? { full: said.full } : {}), ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
 }
 
 /** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
@@ -266,6 +266,43 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(w.read().tail).toEqual([]);
     // And the one not followed is past: the chain went on beside it, so nothing says the two disagree any more.
     expect(w.read().disagrees).toEqual([]);
+  });
+
+  it('the first says the state in full, and what comes after is judged from it: nothing before it judged again', () => {
+    const w = workspace();
+    const [bo, cy] = [person(), person()];
+    const toBo = w.op(member(bo), w.laptop);
+    const first = w.settle(w.laptop)!;
+    expect(first.full).toBeDefined();
+    const toCy = w.op(member(cy), w.laptop);
+    const read = w.read();
+    expect(read.base?.covered.has(toBo.id)).toBe(true);
+    const p = w.policy();
+    expect([p.role(bo.id), p.role(cy.id)]).toEqual(['member', 'member']);
+    // Bo's grant is the state's word, not judged here; Cy's is judged.
+    expect(p.judged).toEqual([toCy.id]);
+    // The same as the whole log read from its first entry.
+    expect(p.said()).toBe(policyRead({ order: read.order }, WS, w.genesis.id).said());
+    // The next says it only once enough is placed since.
+    expect(w.settle(w.laptop)!.full).toBeUndefined();
+  });
+
+  it('one whose state in full is not what this device works out is not followed; one agreed with before is taken at its word', () => {
+    const w = workspace();
+    const bo = person();
+    w.op(member(bo), w.laptop);
+    const said = nextCheckpoint(w.read())!;
+    // The same places and the same hash, the state in full another: Bo an admin.
+    const other = checkpoint({ ...said, full: said.full!.replace('"member"', '"admin"') }, w.laptop);
+    expect(other.full).not.toBe(said.full);
+    w.records.push(other);
+    expect(w.read().chain).toEqual([]);
+    expect(w.read().disagrees).toEqual([other.subject]);
+    expect(w.policy().role(bo.id)).toBe('member');
+    // A device that agreed with it before (kept from an earlier start, or named by what it joined by) asks no more.
+    const trusting = recordOrder(w.records, WS, w.genesis.id, undefined, null, new Set([other.subject]));
+    expect(trusting.chain.map((c) => c.id)).toEqual([other.subject]);
+    expect(policyRead(trusting, WS, w.genesis.id).role(bo.id)).toBe('admin');
   });
 
   it('one that says none, as before 1013, is read by no one', () => {

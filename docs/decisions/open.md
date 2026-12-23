@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-331 not decided and 482 left for later, in 385 records.
+330 not decided and 482 left for later, in 385 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 109
+- [Identity, keys and permissions](#identity-keys-and-permissions): 108
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2216,7 +2216,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Whether each workspace's log starts afresh: The owner's workspaces on this Mac (23 read) hold 31 joins and 45 admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`.
 - Each row of the tables proposed otherwise than keep.
 - Whether the app offers, as a key is revoked, to undo what it did since.
-- Whether a checkpoint says its state in full (the review's 4): it would mend a device that reads otherwise, spare a new one the history and let the forms of before go, and makes the owner's device's word what the…
 - How a disagreement is mended (the review's 3): by the owner's device writing beside the checkpoint, by itself or when asked.
 - Whether a device holds to the checkpoints it has followed (the audit's 2 and 3), and what is shown where two of the owner's follow one.
 - Whether the reader is made one step from state to state (the audit's 5), before or after the release.

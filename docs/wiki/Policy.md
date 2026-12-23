@@ -117,8 +117,14 @@ device signs with (`signs`) are not placed: nothing of who is in depends on them
 may do, which keys and people are out, and whose each signing key is: `logState`). A device follows a checkpoint
 only where it works out the same state from the same entries; where it does not, it passes the checkpoint over,
 reads what it placed as not placed yet, and Health says at once that this device and the owner's read the
-workspace differently (two versions of Kuraa, or a bug). The owner's device writes nothing on top of one it reads
-otherwise. A checkpoint's ID is the hash of what it says; it
+workspace differently (two versions of Kuraa, or a bug). The owner's device writes on from the last
+checkpoint it agrees with, beside the one it reads otherwise. The workspace's first checkpoint, and then one
+after every 200 entries placed, also says that state **in full** (`full`: all the next entry is judged by). A
+device reads the log from the last such checkpoint it agrees with, not from the top each time, and takes one it
+agreed with before at its word (`kuraa.agreed`, its own note), so a later release that judges an old entry
+otherwise does not part it from its chain. An invite link names the last state said in full its maker read
+(`from`), and the device joining by it begins there, at its inviter's word
+([1013](../decisions/1013-one-log-read-from-the-top.md)). A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
 ([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 

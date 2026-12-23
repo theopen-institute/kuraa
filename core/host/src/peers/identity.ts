@@ -141,6 +141,7 @@ export class Identity {
       deviceName: () => this.deviceName(),
       pin: () => this.pin(),
       handover: () => this.handover(),
+      fromState: () => this.fromState(),
       policy: (list) => this.policy(list),
       records: () => this.records(),
       who: (list) => this.who(list),
@@ -854,6 +855,18 @@ export class Identity {
   async setHandover(handover: string): Promise<void> {
     await this.settings.setHandover(handover);
     this.followed = handover;
+  }
+
+  /** The last checkpoint of the chain read that says the state in full (1013): what a link names for the device joining by it; null, none. */
+  async fromState(): Promise<string | null> {
+    return [...(await this.settled()).chain].reverse().find((c) => c.full !== undefined)?.id ?? null;
+  }
+
+  /** Take a checkpoint as agreed with, it and those before it, at the word of the link joined by (join.ts): the log is read from the state it says. */
+  async setAgreed(checkpoint: string): Promise<void> {
+    await this.settings.setAgreed(checkpoint);
+    this.agreedKept = this.agreedSeed = checkpoint;
+    this.orderMemo = null;
   }
 
   /** The chain read makes a later handover final than the one kept: followed from here on (0942). */

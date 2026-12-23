@@ -290,6 +290,8 @@ export interface PolicyParts {
   unpublished?: Set<string>;
   /** Why `by`, signing with `signer`, may not make `op` as the policy stands now: the rules themselves (judging.ts, refusal). */
   refuses?: (op: PolicyOp, by: string, signer: string) => Refusal | null;
+  /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid). */
+  said?: () => string;
 }
 
 export class Policy {
@@ -353,9 +355,12 @@ export class Policy {
    * make one again). Null: they may, as far as the log has come here. With no policy, nothing is refused.
    */
   readonly refuses: (op: PolicyOp, by: string, signer?: string) => Refusal | null;
+  /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid); '' with no policy. */
+  readonly said: () => string;
 
   constructor(p: PolicyParts) {
     this.refuses = (op, by, signer = '') => p.refuses?.(op, by, signer) ?? null;
+    this.said = () => p.said?.() ?? '';
     this.groups = p.groups;
     this.geneses = p.geneses;
     this.awaits = p.awaits ?? null;

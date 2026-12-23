@@ -464,9 +464,8 @@ describe('the policy in one order (0504, its spike)', () => {
             for (const e of order.slice(k)) judgeNext(after, e);
             expect(stateSaid(after)).toBe(stateSaid(whole));
             const [p, q] = [policyNow(after), policyNow(whole)];
-            expect({ ...summary(p), counted: 0, clashes: 0 }).toEqual({ ...summary(q), counted: 0, clashes: 0 });
-            const later = new Set(order.slice(k).map((e) => e.id));
-            expect([...p.counted].filter((id) => id !== genesis.id).sort()).toEqual([...q.counted].filter((id) => id !== genesis.id && later.has(id) && !before.said.counted.has(id)).sort());
+            expect({ ...summary(p), clashes: 0 }).toEqual({ ...summary(q), clashes: 0 });
+            expect([...p.counted].sort()).toEqual([...q.counted].sort());
           }
         }), { numRuns: RUNS, seed: SEED + 6 });
       });

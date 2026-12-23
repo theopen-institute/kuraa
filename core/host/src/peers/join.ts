@@ -196,6 +196,8 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   if (l.grant?.genesis) await node.identity.setPin(l.grant.genesis);
   // And the latest handover its maker had followed (0942): no chain of checkpoints without it is read here.
   if (l.grant?.genesis && l.handover) await node.identity.setHandover(l.handover);
+  // And the last state said in full its maker had agreed with (1013): taken at its word, and the log read from there.
+  if (l.grant?.genesis && l.from) await node.identity.setAgreed(l.from);
   if (o.name) await node.identity.setDeviceName(o.name);
   // The device that made the link is the first to look for.
   await node.identity.addRemote(l.issuer.key, l.issuer.name);

@@ -50,6 +50,20 @@ describe('invite links', () => {
     expect(linkSigned(without)).toBe(false);
   });
 
+  it('name the state said in full their maker last agreed with, signed with the rest (1013)', () => {
+    const base = full();
+    const from = 'ad'.repeat(32);
+    const signature = crypto.sign(linkMessage(ws.id, base.id, base.expires, true, base.issuer.key, base.topic, base.tip, base.grant!.linkKey, base.secretHash, base.workspace.forkedFrom, undefined, from), issuer.secretKey).toString('hex');
+    const link = { ...base, signature, from };
+    const read = decodeLink(encodeLink(link));
+    expect(read).toEqual(link);
+    expect(linkSigned(read)).toBe(true);
+    expect(linkSigned({ ...read, from: 'ae'.repeat(32) })).toBe(false);
+    const { from: _, ...without } = read;
+    void _;
+    expect(linkSigned(without)).toBe(false);
+  });
+
   it('survive encoding, for one person or anyone', () => {
     for (const once of [false, true]) {
       const link = make(0, { once });

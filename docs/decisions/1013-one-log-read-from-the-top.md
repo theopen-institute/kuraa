@@ -53,6 +53,14 @@ Kept few, and each for a reason that can be said in a line:
 Not adopted: an order by rank (the owner's first, then admins'), and removals before all else. Neither is needed for
 what is above; each is a rule more.
 
+## Where two things clash, the careful one
+
+The owner (2026-12-22): *"In cases of conflict, we should fall back to the more conservative case. Requiring an action
+to be repeated is not a huge deal, especially if the UI can indicate it coherently and clearly. Likewise, we don't need
+to automatically undo actions done with stolen keys. They can be undone as new records if it makes things simpler."* So
+where a rule would have to choose, the entry is refused, said plainly to whoever made it, and made again; no rule is
+kept only to save someone that.
+
 ## What it gives up
 
 - **A revocation reaches back no more** (0708): what a stolen device did before its key was revoked stands until

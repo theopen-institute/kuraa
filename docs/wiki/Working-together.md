@@ -131,8 +131,7 @@ files and history without being able to read them, and members' computers merge 
 as the workspace's rule: **Owner can read everything**, under **Permissions**. Files made after it are
 the owner's to read at once; for each file already there, its readers are asked, under **Permissions** (**Yes**,
 **No**, or all at once) or in the file's **Permissions…**, and the owner reads it once one of them says yes. The rule
-is said to everyone, and to whoever is invited: pasting an invite link under **Add a workspace** says how its
-workspace is read before joining. Choosing who reads a file then offers **The workspace's owner**, whoever has the
+is said to everyone in the workspace, under **Privacy** in its settings. Choosing who reads a file then offers **The workspace's owner**, whoever has the
 role. Turned off, the owner reads only what names them from then on, keeping what they had.
 
 In a sealed workspace every member's computer passes on, sealed, the files it does not read, as a server does

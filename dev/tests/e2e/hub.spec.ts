@@ -451,7 +451,7 @@ test('another workspace opened in Settings, by its key or the chooser, Settings 
     await expect(page.getByTestId('settings-switch-workspace')).toHaveValue('fieldwork');
     await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
 
-    // The chooser at the list's foot, from another section: it stays there.
+    // The chooser at the window's foot, from another section: it stays there.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('settings-switch-workspace').selectOption('thesis');
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');

@@ -1157,10 +1157,11 @@ button.device-tag:disabled { cursor: progress; }
 /* The list's three groups (1009), a line between each: the core's, what components bring, and Acknowledgments at the foot. */
 .settings-nav-group { display: grid; gap: var(--sp-2); min-width: 0; }
 .settings-nav-group + .settings-nav-group { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
-.settings-nav > .settings-nav-group:last-child { margin-top: auto; }
-.settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
-.settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
-.settings-switch select { min-width: 0; font-size: var(--fs-13); }
+.settings-nav > .settings-nav-group:last-of-type { margin-top: auto; }
+.settings-nav > .settings-nav-group:nth-last-of-type(2) { margin-bottom: var(--sp-8); }
+/* Another workspace (0552), at the left of the bar at the foot, in line with the list's words; it gives way to what the bar says. */
+.settings-switch { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; margin-right: auto; font-size: var(--fs-12); color: var(--muted); }
+.settings-switch select { min-width: 0; max-width: 240px; font-size: var(--fs-13); text-overflow: ellipsis; }
 /* The release the host runs: in the heading's row, small and faint. */
 .settings-release { font-size: var(--fs-11); color: var(--muted); opacity: 0.75; user-select: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .settings-tab-about { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1212,7 +1213,7 @@ button.device-tag:disabled { cursor: progress; }
 /* The workspace's devices and online copy, as in the rest of the window. */
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
-.modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
+.modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24) var(--sp-12) var(--sp-20); border-top: 1px solid var(--border); margin: 0; }
 /* The theme editor's window (1008): its name, the editor scrolling on the ground Settings' sections have, its parts its own
    cards (0560), and Done. On a phone the whole screen, closed by a × as Settings is, below. */
 .modal.theme-window { position: relative; width: min(680px, 94vw); height: min(700px, 90vh); max-height: none; overflow: hidden; padding: 0; gap: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -1235,7 +1236,11 @@ button.device-tag:disabled { cursor: progress; }
   .settings.list-shown .settings-tab.active .settings-tab-label { font-weight: inherit; }
   .settings-nav .settings-tab { position: relative; padding: var(--sp-10) var(--sp-32) var(--sp-10) var(--sp-12); border-radius: 0; border-bottom: 1px solid var(--border); }
   .settings-nav-group { gap: 0; }
-  .settings-nav-group + .settings-nav-group, .settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-24); padding-top: 0; border-top: 0; }
+  .settings-nav-group + .settings-nav-group { margin-top: var(--sp-24); padding-top: 0; border-top: 0; }
+  .settings-nav > .settings-nav-group:nth-last-of-type(2) { margin-bottom: var(--sp-24); }
+  /* The workspace chooser at the list's foot, its label above it. */
+  .settings-nav > .settings-switch { display: grid; gap: var(--sp-4); margin: 0; padding: var(--sp-24) var(--sp-12) 0; }
+  .settings-nav > .settings-switch select { max-width: none; }
   .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
   .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }
   .settings-nav .settings-tab-about { font-size: var(--fs-13); }

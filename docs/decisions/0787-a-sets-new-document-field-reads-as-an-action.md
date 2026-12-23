@@ -5,6 +5,10 @@ changes: [0681]
 ---
 # 0787 · A set's new-document field reads as an action
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1015](1015-the-iphones-reports-of-23-december.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-14), from a tester's report; built.** *"New document seems to be in the
 document box"*, a tester wrote, with a set's list beside it: the field for a new document's title, at the top since
 0681, drawn as a dashed box the width of the titles, read as one of the documents, an empty one, among them.

@@ -1163,7 +1163,7 @@ const saving = computed(() => status.value?.saving ?? null);
 const { answerHeld, putBackDeletedElsewhere, seenDeletedElsewhere } = useHeldDeletions({ loadLink });
 // The connection to the host, said plainly while it is lost (0662), after a few seconds; the page's code refused
 // (connectionLost.ts).
-const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value });
+const { offline, rejected } = useConnectionLost({ status: () => status.value, typed: () => !!type.value, link: () => link.value, own: () => props.shell.managesHost });
 // How many edits are not yet sent, told to a shell that asks (a browser's tab, before it is closed with any: 0136).
 // Every pane's (0178): a document not shown in the active pane has edits on their way too.
 watch(() => rooms.unsent(), (n) => props.shell.unsent?.(n));
@@ -1475,7 +1475,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       <template v-else>{{ S.offline.rejected }} <button type="button" data-testid="change-code" @click="openSettings('you')">{{ S.offline.changeCode }}</button></template>
     </div>
     <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner">
-      <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span data-testid="offline-unsent">{{ S.offline.unsent(status?.unsynced ?? 0) }}</span>
+      <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span v-if="status?.unsynced" data-testid="offline-unsent">{{ S.offline.unsent(status.unsynced) }}</span>
       <button type="button" data-testid="offline-retry" @click="path && type ? rooms.reconnect(layout.active) : loadLink()">{{ S.offline.retry }}</button>
     </div>
     <div v-if="saving" class="banner warn" role="status" data-testid="saving-banner">
@@ -1644,13 +1644,6 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             :data-how="layout.peek?.how"
           >
             <div class="peek-bar">
-              <button type="button" :title="`${S.peek.close} (Esc)`" :aria-label="S.peek.close" data-testid="peek-close" @click="closePeek">×</button>
-              <button type="button" :title="S.peek.openAsPage" :aria-label="S.peek.openAsPage" data-testid="peek-open" @click="unpeek('here')">
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-              </button>
-              <button v-if="!oneAtATime" type="button" :title="S.peek.openBeside" :aria-label="S.peek.openBeside" data-testid="peek-beside" @click="unpeek('beside')">
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 3v10" stroke="currentColor" stroke-width="1.3" /></svg>
-              </button>
               <button
                 type="button"
                 :title="layout.peek?.how === 'side' ? S.peek.toCenter : S.peek.toSide"
@@ -1661,6 +1654,13 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
                 <svg v-if="layout.peek?.how === 'side'" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="4.5" y="5" width="7" height="6" rx="1" fill="currentColor" /></svg>
                 <svg v-else viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><rect x="8.5" y="4.5" width="4" height="7" rx="1" fill="currentColor" /></svg>
               </button>
+              <button v-if="!oneAtATime" type="button" :title="S.peek.openBeside" :aria-label="S.peek.openBeside" data-testid="peek-beside" @click="unpeek('beside')">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M8 3v10" stroke="currentColor" stroke-width="1.3" /></svg>
+              </button>
+              <button type="button" :title="S.peek.openAsPage" :aria-label="S.peek.openAsPage" data-testid="peek-open" @click="unpeek('here')">
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+              <button type="button" :title="`${S.peek.close} (Esc)`" :aria-label="S.peek.close" data-testid="peek-close" @click="closePeek">×</button>
             </div>
             <div class="peek-pane">
               <PaneGroup :v="peekView" :count="1" :app="paneApp" />

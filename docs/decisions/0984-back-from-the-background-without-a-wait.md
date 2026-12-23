@@ -6,7 +6,7 @@ changes: [0717, 0943, 0804, 0327]
 # 0984 · Back from the background: a slow host waited for, nothing synced into the freeze, a moment away kept short
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1006](1006-the-iphones-reports-of-21-december.md).
+> Changed by [1006](1006-the-iphones-reports-of-21-december.md) and [1015](1015-the-iphones-reports-of-23-december.md).
 <!-- /made -->
 
 > Changes [0717](0717-the-phones-bar-keyboard-and-page.md) (the page looked at on coming back),

@@ -25,6 +25,10 @@ remedy is offered), and one asks for the reverse of a decision.
    lists are positioned, so WebKit no longer fills the gap left of their text. Selected items read as even bands
    starting at the text, with every bullet left untinted, as in most word processors. Checked with screenshots in
    WebKit and Chromium (Chromium was already even and is unchanged). *Built* (styles.css).
+   The room above a list was then filled in the system's blue (*"Why does this highlight oddly"*, 2026-12-23): WebKit
+   fills it in the page's own selection colour, which had none of ours. The page now takes the same tint. *Built*
+   (styles.css). Left: the Mac's WebKit, unlike Playwright's, still tints the gap between a bullet and its item's first
+   line.
 
 ## Not built
 

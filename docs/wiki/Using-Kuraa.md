@@ -606,8 +606,8 @@ A **peek** opens a document over the page without leaving it: **Open in a side p
 **Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree; or **Peek** on
 the bubble of a link to a document, which shows it the way your last peek was shown, at the side at first
 ([0596](../decisions/0596-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
-open in it, ‹ going back. Its bar closes it (×), opens it as a page (in place of the one under it, ‹ back to that), in a
-pane beside, or shows it the other way. Esc, a click on the page or in the sidebar also close it. A peek is not kept when
+open in it, ‹ going back. The buttons at its top right show it the other way, open it in a pane beside or as a page (in
+place of the one under it, ‹ back to that), and close it (×). Esc, a click on the page or in the sidebar also close it. A peek is not kept when
 the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)).
 
 ## Corkboard and outline
@@ -1096,7 +1096,7 @@ two on a workspace's row. A workspace with nothing to sync with has no light. It
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type
 ([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost for more than a few seconds, a banner says so (*Connection lost.*), with how many
-changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)). A file of its own that Kuraa cannot read (a disk's error, a permission) is never taken for one not there: what it was doing stops, saying which file, rather than writing over it, or saving a file it could not look at as deleted. One it reads but cannot make sense of is moved aside beside itself (`<name>.unreadable-<time>`) where Kuraa can make it again, and otherwise left as it is for you to look at ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)).
+changes are waiting to be sent, if any, and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts. Kuraa also checks this computer's copy of each workspace's history, a minute after it starts and each day (every file read once a week), and mends anything damaged or missing from your devices that keep a whole copy; where it cannot, a bar says so, your files untouched ([decision 0826](../decisions/0826-history-checked-and-mended.md)). A file of its own that Kuraa cannot read (a disk's error, a permission) is never taken for one not there: what it was doing stops, saying which file, rather than writing over it, or saving a file it could not look at as deleted. One it reads but cannot make sense of is moved aside beside itself (`<name>.unreadable-<time>`) where Kuraa can make it again, and otherwise left as it is for you to look at ([decision 0832](../decisions/0832-no-step-taken-on-a-guess.md)).
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
 actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).

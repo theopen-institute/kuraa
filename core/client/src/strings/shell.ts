@@ -31,7 +31,7 @@ export const shellStrings = {
   offline: messages('core', {
     title: 'Connection lost.',
     kept: 'Your changes are kept.',
-    unsent: (n: number) => (n ? `${count(n, 'change', 'changes')} to send.` : 'Nothing to send.'),
+    unsent: (n: number) => `${count(n, 'change', 'changes')} to send.`,
     retry: 'Try again now',
     rejectedManaged: 'Kuraa lost its connection to your workspaces.',
     reconnect: 'Reconnect',

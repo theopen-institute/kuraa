@@ -50,10 +50,6 @@ export const S = {
   title: 'Title',
   untitled: 'Untitled',
   newItem: 'New document…',
-  /** The toolbar's button to the field (1002): where a new document is typed, at the top of the list. */
-  newItemButton: 'New document',
-  /** Its name for a screen reader: not the window's own ＋ New document, which makes one elsewhere. */
-  newItemButtonLabel: 'New document in this set',
   /** A document made from a picture pasted with nothing typed (0679). */
   pictureTitle: 'Picture',
   newItemLabel: 'New document’s title',

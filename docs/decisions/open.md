@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-323 not decided and 479 left for later, in 383 records.
+328 not decided and 480 left for later, in 384 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 63
 - [How Kuraa is made](#how-kuraa-is-made): 34
 
 ## Writing in the editor
@@ -2795,6 +2795,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0998-a-report-holds-its-persons-lines-alone.md#not-decided)):
 
 - A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are not told apart.
+
+### [1015](1015-the-iphones-reports-of-23-december.md) The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen
+
+*Not decided* ([Not decided](1015-the-iphones-reports-of-23-december.md#not-decided)):
+
+- One peek on a phone: The two look alike there, and a set's Open in has offered one since 0679.
+- Where a document opens, as a list: Recommended: the ways of opening (page, tab, beside, side peek, centre peek) become one list in the core, each with its name, where it fits and how it opens, which the menus, sets…
+- A document opened from a set as Return is pressed: Made, it opens; on the phone that took 1.5 s just after a start (0.4 s listing the workspace, 0.4 s committing, 0.5 s placing it in its folder's order).
+- Settings by topic, whole: Recommended: 1009's steps 2 and 3 (Connections, Running code), after which Components is what is installed, on or off, and a component's page says where its settings are.
+- iOS's own menus: Recommended: the system's menu for a long press on a file and for ⋯, through the platform's `popupMenus` (0369), which the desktop app has and the phone does not; disclosure triangles stay.
+
+*Later* ([Later](1015-the-iphones-reports-of-23-december.md#later)):
+
+- Tried on the iPhone: away for some minutes, with and without a network, then its log's started again by the app lines.
 
 ## How Kuraa is made
 

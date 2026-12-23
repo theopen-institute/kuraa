@@ -138,7 +138,7 @@ installer registers them, so a portable AppImage does not open them.
 | `kuraa://settings?section=you&open=save-recovery` | Opens your recovery key's **Save it…**, where it is on this device only |
 
 Values are percent-encoded. Opening a document or Settings is never asked about. Making and adding ask first, naming
-what and where, until you tick **Don't ask again on this device** (undone in Settings › This computer); running a
+what and where, until you tick **Don't ask again on this device** (undone in Settings › Host, which lists it only once ticked); running a
 command always asks, as any web page may open such a link ([0702](../decisions/0702-one-holder-and-devices.md)). A
 link never carries pairing words or a server's code, nor fills them in: it opens the place where you show or type them
 yourself, so a web page cannot sign a device of its own in as you.

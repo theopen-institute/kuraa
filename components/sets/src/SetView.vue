@@ -723,11 +723,6 @@ function openJustAdded(e: KeyboardEvent) {
   justAdded = null;
   openAs(path, openIn(e));
 }
-/** The toolbar's New document (1002): to the field at the top of the list, seen. */
-function toNewField() {
-  newField.value?.focus();
-  newField.value?.scrollIntoView({ block: 'nearest' });
-}
 function addItem(byReturn = false) {
   const title = newTitle.value.trim().replace(/\s+/g, ' ');
   if (!title) return;
@@ -981,8 +976,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
         <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(choiceLabel(openChoiceOf(openRoom, set.list.open))) }}</button>
-        <!-- Where a new one is made (1002): the field at the top of the list, from where the eye looks for it. -->
-        <button type="button" class="sets-new-button" :aria-label="S.newItemButtonLabel" data-testid="set-new-button" @click="toNewField"><span aria-hidden="true">＋ </span>{{ S.newItemButton }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
@@ -1022,7 +1015,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem(true)">
-          <!-- An action, not a document (0787): ＋ and its words, drawn as a field only as it is pointed at or typed in. -->
+          <!-- An action, not a document (0787): ＋ and its words, drawn as a field, so it is seen as where to type (1015). -->
           <label class="sets-new-field" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }">
             <span class="sets-new-plus" aria-hidden="true">＋</span>
             <input ref="newField" v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @keydown.enter="openJustAdded" @input="forgetJustAdded" @blur="addOnLeave" @paste="pastePicture" />

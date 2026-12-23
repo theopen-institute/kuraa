@@ -17,8 +17,6 @@
 .sets-tools > button { font-size: var(--fs-12); padding: var(--sp-3) var(--sp-10); }
 .sets-tools > button.sets-on, .sets-tools > button[aria-expanded='true'] { background: var(--selected); }
 /* New document (1002): the one to press, at the toolbar's end, in the accent; it takes you to the field. */
-.sets-tools > button.sets-new-button { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 500; }
-.sets-tools > button.sets-new-button:hover { background: var(--accent); filter: brightness(1.08); }
 .sets-chip { display: inline-flex; align-items: center; gap: var(--sp-4); font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4) var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-10); background: var(--panel); color: var(--text); cursor: default; }
 button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-x { border: 0; background: none; padding: 0 var(--sp-4); font: inherit; line-height: 1; color: var(--muted); cursor: pointer; }
@@ -154,12 +152,12 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-row.sets-row-finished > .sets-cell:not(.sets-check), .sets-row.sets-row-finished > .sets-body { opacity: 0.5; }
 .sets-row.sets-row-finished .sets-item-title input { text-decoration: line-through; }
 .sets-finished { margin: 8px 6px 0; font-size: var(--fs-12); color: var(--muted); }
-/* The field for a new document (0787): ＋ and its words, muted, as an action reads, not a box among the documents; its
-   outline dashed as it is pointed at, whole as it is typed in. */
-.sets-new-field { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; padding: var(--sp-2) var(--sp-4); border: 1px solid transparent; border-radius: var(--r-4); color: var(--muted); cursor: text; }
-.sets-new-field:hover { border-color: var(--border); border-style: dashed; color: var(--text); }
-.sets-new-field:focus-within { border-color: var(--border); border-style: solid; background: var(--surface, var(--panel)); color: var(--text); }
-.sets-new-plus { line-height: 1; }
+/* The field for a new document (0787): ＋ in the accent and its words, muted, as an action reads; drawn as a field, so
+   that it is seen without a button leading to it (1015), its outline the accent's as it is typed in. */
+.sets-new-field { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; padding: var(--sp-4) var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); color: var(--muted); cursor: text; }
+.sets-new-field:hover { border-color: var(--muted); color: var(--text); }
+.sets-new-field:focus-within { border-color: var(--accent); background: var(--surface, var(--panel)); color: var(--text); }
+.sets-new-plus { line-height: 1; color: var(--accent); }
 .sets-new-field > input { flex: 1; min-width: 0; border: 0; padding: 0; background: none; font: inherit; color: var(--text); outline: none; }
 .sets-new-field > input::placeholder { color: var(--muted); opacity: 1; }
 .sets-new-field:hover > input::placeholder { color: var(--text); }

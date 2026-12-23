@@ -53,7 +53,8 @@ it was the log could not tell, as the app's own lines are not in it.
   (0.4 s listing the workspace, 0.4 s committing, 0.5 s placing it in its folder's order). Recommended, with the item
   above: the peek or page opens at once with the title typed, and its text can be written in once the document is made.
 - **Settings by topic, whole.** Recommended: [1009](1009-components-settings-by-topic.md)'s steps 2 and 3 (Connections,
-  Running code), after which Components is what is installed, on or off, and a component's page says where its settings are.
+  Running code), after which Components is what is installed, on or off, and a component's page says where its settings are. *Done in
+  [1009](1009-components-settings-by-topic.md).*
 - **iOS's own menus.** Recommended: the system's menu for a long press on a file and for ⋯, through the platform's
   `popupMenus` (0369), which the desktop app has and the phone does not; disclosure triangles stay.
 

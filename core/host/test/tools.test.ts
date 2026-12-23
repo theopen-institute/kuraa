@@ -218,7 +218,7 @@ describe('tools', () => {
     const { api } = await host(dir, { dataDir: data, allowInstalls: false });
     const r = await render(api, 'boxes.md');
     expect(r.state).toBe('failed');
-    expect(r.message).toBe('LaTeX failed. It needs fake packages this computer lacks: boxes. Adding them is off in Settings › Components › Running code.');
+    expect(r.message).toBe('LaTeX failed. It needs fake packages this computer lacks: boxes. Adding them is off in Settings › Running code.');
     expect(calls().some((c) => c.argv[0] === 'fake-add')).toBe(false);
   });
 

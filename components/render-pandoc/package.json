@@ -11,6 +11,7 @@
     "description": "Renders to HTML, Word, PDF and EPUB, and imports files. Runs no code.",
     "scope": "device",
     "category": "code",
+    "settingsTopic": "running-code",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": ["node", "bare"],

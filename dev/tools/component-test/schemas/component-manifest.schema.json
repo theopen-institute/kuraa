@@ -52,7 +52,7 @@
       "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
     },
     "settingsTopic": {
-      "description": "The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: \"editor\" (how writing and its formatting behave), \"notifications\" (what tells you something happened). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.",
+      "description": "The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: \"editor\" (how writing and its formatting behave), \"notifications\" (what tells you something happened), \"connections\" (your accounts and devices elsewhere: their addresses and keys, and what Kuraa may change there), \"running-code\" (where documents’ code runs and what renders them; only where code can run, else on its page). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.",
       "type": "string",
       "pattern": "^[a-z][a-z-]{0,39}$"
     },

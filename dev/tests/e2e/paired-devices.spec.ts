@@ -22,7 +22,7 @@ import { TestCloud } from '../../../components/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../../components/format-pdf/src/text.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { KEYS } from './env.js';
-import { openComponents } from './settings.js';
+import { openComponents, openTopic } from './settings.js';
 import { showView } from './sidebar.js';
 
 const CODE = 'abcdefgh';
@@ -620,9 +620,8 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(nb.getByTestId('ink-off')).toContainText('turn on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
-  // Switched on in Settings › Components, in Devices' own panel: the notebook open is read again, with the pen.
-  await openComponents(page);
-  await page.getByTestId('open-component-devices').click();
+  // Switched on in Settings › Connections, in Devices' own panel: the notebook open is read again, with the pen.
+  await openTopic(page, 'connections');
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
   await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
@@ -700,8 +699,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(first.locator('.format-pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
 
   // Switched off: no pen again.
-  await openComponents(page);
-  await page.getByTestId('open-component-devices').click();
+  await openTopic(page, 'connections');
   await page.getByTestId('feature-you-devices').getByTestId('devices-writes').uncheck();
   await page.keyboard.press('Escape');
   await expect(doc.getByTestId('ink-bar')).toHaveCount(0);
@@ -831,9 +829,8 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
-    // Switched on in Settings › Components, in Devices' panel, said there; the view takes it at once.
-    await openComponents(page);
-    await page.getByTestId('open-component-devices').click();
+    // Switched on in Settings › Connections, in Devices' panel, said there; the view takes it at once.
+    await openTopic(page, 'connections');
     const sub = page.getByTestId('feature-you-devices');
     await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
     await sub.getByTestId('devices-writes').check();

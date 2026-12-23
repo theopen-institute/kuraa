@@ -12,7 +12,7 @@ const stop = (error: string) => (/[.!?…]$/.test(error) ? '' : '.');
 
 export const syncTroubleWords = messages('core', {
   /** Where to look said once (0924): not where the error says it already. */
-  online: (error: string) => `Your personal backup did not sync: ${error}${stop(error)} Kuraa will try again${error.includes('Settings ›') ? '.' : '. If this lasts, check Settings › Components › Personal backup.'}`,
+  online: (error: string) => `Your personal backup did not sync: ${error}${stop(error)} Kuraa will try again${error.includes('Settings ›') ? '.' : '. If this lasts, check Settings › Connections › Personal backup.'}`,
   /** A failure that may pass, being tried again (0782): nothing to do yet. */
   onlineRetrying: (error: string) => `Your personal backup did not sync. Trying again: ${error}${stop(error)}`,
   removed: 'This device was removed from the workspace and no longer syncs. Ask an admin for a new invite link.',

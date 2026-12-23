@@ -2,7 +2,7 @@
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/page-kit';
 
 /** Where your libraries are switched, and your keys reached from (0427: References' panel). */
-const SETTINGS_PLACE = 'Settings › Components › Library';
+const SETTINGS_PLACE = 'Settings › Connections';
 
 export const S = {
   title: 'Library',

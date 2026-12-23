@@ -60,20 +60,26 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(switches.getByTestId('components-tab:workspace')).toHaveAttribute('aria-selected', 'true');
     await expect(switches.getByTestId('components-you')).toHaveCount(0);
     await componentsTab(page, 'you');
-    // Whether code runs, and where: on Running code's page (0585, step 3), its owner's.
-    await page.getByTestId('open-component-code').click();
-    await expect(page.getByTestId('component-page:code').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
+    // Whether code runs, and where: its owner's, in Running code (1009).
+    await page.getByTestId('settings-tab-running-code').click();
+    const topic = page.getByTestId('settings-topic-running-code');
+    const running = topic.getByTestId('topic-card-code');
+    await expect(running.getByTestId('components-run').getByTestId('pref-run')).toBeVisible();
     await expect(page.getByTestId('pref-environments')).not.toBeEmpty();
     // With all that is running code's (1007), none of it left in Host.
-    const running = page.getByTestId('component-page:code');
     await expect(running.getByTestId('pref-installs')).toBeVisible();
     await expect(running.getByTestId('pref-run-for')).toBeVisible();
-    await page.getByTestId('subpanel-back').click();
+    // Whom Pandoc renders for, a card of its own; what is the workspace's, another.
+    await expect(topic.getByTestId('topic-card-render-pandoc').getByTestId('pref-render-for')).toBeVisible();
+    await expect(topic.getByTestId('topic-card-code:more')).toContainText('For everyone in “Notes”');
     await page.getByTestId('settings-tab-host').click();
     await expect(prefs.getByTestId('pref-network-advanced')).toBeVisible();
     for (const id of ['pref-installs', 'pref-run-for', 'pref-render-for', 'pref-memory']) await expect(prefs.getByTestId(id)).toHaveCount(0);
+    // Nor on its page in Components: the way there.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('open-component-code').click();
+    await expect(page.getByTestId('component-page:code').getByTestId('pref-run')).toHaveCount(0);
+    await page.getByTestId('open-topic-running-code').click();
 
     // No Save button: changes take effect on closing, as said by Done once something is changed.
     await expect(page.getByTestId('pref-save')).toHaveCount(0);
@@ -107,11 +113,9 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     // Kept: the dialog opens with them, from the keyboard too (⌥⌘, as in the desktop app).
     await page.keyboard.press('ControlOrMeta+Alt+Comma');
     await page.getByTestId('settings-tab-host').click();
-    await page.getByTestId('settings-tab-components').click();
-    await page.getByTestId('open-component-code').click();
+    await page.getByTestId('settings-tab-running-code').click();
     await running.getByTestId('pref-run-advanced').locator('summary').click();
     await expect(running.getByTestId('pref-memory')).toHaveValue('3g');
-    await page.getByTestId('subpanel-back').click();
     await page.getByTestId('settings-tab-host').click();
     // Battery and data (0389): as the system asks, until chosen; a choice kept at once, nothing opened again.
     const saving = prefs.getByTestId('pref-battery-data');
@@ -125,15 +129,9 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     expect(reloads).toBe(0);
     // Looking for updates (0964) is not offered where nothing looks: a browser's page, on a hub with no Components folder.
     await expect(prefs.getByTestId('pref-update-looks')).toHaveCount(0);
-    // A device's component's options (1000 M1): R's images on its own page, under This computer, where it is on still
-    // last; its owner's, kept at once.
-    await page.getByTestId('settings-tab-components').click();
-    await componentsTab(page, 'device');
-    await page.getByTestId('open-component-engine-r').click();
-    const rPage = page.getByTestId('component-page:engine-r');
-    const parts = await rPage.locator('section.settings-part').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    expect(parts.slice(-2)).toEqual(['component-tools', 'component-levels']);
-    const images = rPage.getByTestId('component-option-engine-r.images').locator('textarea');
+    // A device's component's options (1000 M1): R's images, a card of Running code's; its owner's, kept at once.
+    await page.getByTestId('settings-tab-running-code').click();
+    const images = topic.getByTestId('topic-card-engine-r').getByTestId('component-option-engine-r.images').locator('textarea');
     await images.fill('docker.io/rocker/r-ver:4.4.2');
     await images.blur();
     await expect.poll(() => (JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as Record<string, unknown>).componentOptions).toEqual({ 'engine-r': { images: ['docker.io/rocker/r-ver:4.4.2'] } });

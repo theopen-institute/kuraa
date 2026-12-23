@@ -1,7 +1,7 @@
 // The Settings window's sections (decisions 0064, 0084, 0095), by who they apply
 // to and where they are kept: you (this browser), the open document (its file),
 // the open workspace (the workspace), and this host (its settings file), each the core's alone (1007); then
-// what components bring: the topics their settings are listed under (1009: Editor, Notifications), and every component,
+// what components bring: the topics their settings are listed under (1009: Editor, Notifications, Connections, Running code), and every component,
 // a tab for each of you, the workspace and this device.
 // Each place that opens Settings opens it at one of them, or at a place in
 // Components: a kind's tab, and one component's own settings (0183). Last, the

@@ -13,6 +13,7 @@
     "onByDefault": true,
     "scope": "person",
     "category": "in-and-out",
+    "settingsTopic": "connections",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

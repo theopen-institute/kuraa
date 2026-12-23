@@ -238,6 +238,8 @@ const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.s
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : id === 'editor' ? S.sections.editorAbout
     : id === 'notifications' ? S.sections.notificationsAbout
+    : id === 'connections' ? S.sections.connectionsAbout
+    : id === 'running-code' ? S.sections.runningCodeAbout
     : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
@@ -261,8 +263,10 @@ const heading = computed((): { title: string } => {
     case 'you': return { title: S.sections.you };
     case 'document': return { title: props.docName ?? S.sections.document };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace };
-    case 'editor': return { title: S.sections.editor };
-    case 'notifications': return { title: S.sections.notifications };
+    case 'editor':
+    case 'notifications':
+    case 'connections':
+    case 'running-code': return { title: S.sections[section.value] };
     case 'components': return { title: S.sections.components };
     case 'acknowledgments': return { title: S.sections.acknowledgments };
     default: return { title: S.sections.host };
@@ -460,7 +464,7 @@ function onEscape() {
             @permissions="(p) => thenClose(() => emit('permissions', p))"
             @open="(p) => thenClose(() => emit('openFile', p))"
           />
-          <!-- The core's settings for this computer (1007): a component's are on its page. -->
+          <!-- The core's settings for this computer (1007): a component's are in its topic (1009) or on its page. -->
           <SettingsHost
             v-show="section === 'host'"
             :hub="hub"

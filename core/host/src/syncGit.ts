@@ -53,7 +53,7 @@ export type TokensAt = () => string | null;
 export function signInHint(shown: string, given: boolean, at: string | null): string {
   const said = given ? `${shown} refused Kuraa’s token.` : `${shown} needs a token, and this computer has none.`;
   if (!at) return said;
-  return `${said} ${given ? 'Add a new one' : 'Add one'} in Settings › Components › ${at}.`;
+  return `${said} ${given ? 'Add a new one' : 'Add one'} in Settings › Connections › ${at}.`;
 }
 
 /**

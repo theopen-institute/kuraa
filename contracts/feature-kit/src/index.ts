@@ -129,7 +129,7 @@ export type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
  * manifest's `settingsTopic` names one, and its settings are there and not on its page. The core's list: a component
  * cannot add one, and one this Kuraa does not know leaves its settings on its page.
  */
-export const SETTINGS_TOPICS = ['editor', 'notifications'] as const;
+export const SETTINGS_TOPICS = ['editor', 'notifications', 'connections', 'running-code'] as const;
 export type SettingsTopic = (typeof SETTINGS_TOPICS)[number];
 
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */

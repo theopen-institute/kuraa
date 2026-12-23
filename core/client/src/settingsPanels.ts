@@ -1,5 +1,6 @@
 // What Settings draws of components' settings (0417, 0585, 1009): their panels, each perhaps for a place chosen (0669),
 // on a component's page (ComponentPage) or as the cards of a topic (SettingsTopic).
+import type { CredentialView } from './api.js';
 
 /** A place your settings may be drawn for (0669): your default, this device, a workspace. */
 export interface SettingsAt {
@@ -32,13 +33,25 @@ export interface PagePanel {
   places?: PagePlace[];
 }
 
-/** A component's card in a topic (1009): its settings; or, where they cannot be shown, why, and its switch. */
+/**
+ * A component's card in a topic (1009): its settings, your keys for it, what this computer's owner sets of it, and the
+ * components that serve it (Zotero, the Library); or, where they cannot be shown, why, and its switch.
+ */
 export interface TopicCard {
+  /** Its component's id; of a second card of one component's, with whom that is for. */
   id: string;
+  /** Every component whose settings are in it: a place asking for one of them goes here. */
+  components: string[];
   title: string;
   /** Whom its settings are for, where not you alone. */
   who: string | null;
   panels: PagePanel[];
+  /** Your keys for it (0298). */
+  keys: CredentialView[];
+  /** Its settings for this computer, the core's to draw (1007): Running code's, Pandoc's, an engine's options. */
+  computer: boolean;
+  /** Those that serve it and have only a key, or are off: in its card, each under its name. */
+  parts: TopicCard[];
   /** Not in use: what keeps it from being (null: only that it is off), turning it on where this person may, and whether that is set place by place, on its page. */
   off: { why: string | null; turnOn: (() => void) | null; byPlace: boolean } | null;
 }

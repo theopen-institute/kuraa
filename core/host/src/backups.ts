@@ -314,7 +314,7 @@ export class Backups {
     if (url.startsWith('kuraa://')) throw new Error(device);
     // An address that could be read two ways (0968): a token chosen for one site, sent to another.
     if (oddAddress(url)) throw new Error(`${url} is not a git repository’s address. Paste one like https://github.com/you/notes`);
-    if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address. Add the site’s token in Settings › Components instead.');
+    if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address. Add the site’s token in Settings › Connections instead.');
     // A server device's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
     if (this.o.serverDevice) {
       const refused = serverDeviceAddressRefused(t);

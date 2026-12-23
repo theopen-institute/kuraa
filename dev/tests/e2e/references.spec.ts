@@ -20,7 +20,7 @@ import { SettingsStore, startHost, startHub, type RunningHost } from '../../../c
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { markdownToNote as toNote, noteTitle, noteToMarkdown as toMarkdown, roundTrip as tripOf, type NoteWriting } from '../../../components/references-zotero/src/note.js';
 import { KEYS } from './env.js';
-import { openComponents } from './settings.js';
+import { openTopic } from './settings.js';
 import { showView } from './sidebar.js';
 import { tinyPdf } from './pdfs.js';
 /** A document's text without the id it was given as it was made (0182), which these checks are not about. */
@@ -164,7 +164,7 @@ const testRefs = defineHost({
   }],
   person: (ctx) => ({ contributes: [contribute(REFERENCE_SOURCES, sourceOf(ctx))] }),
 });
-const TEST_REFS = { id: 'test-refs', label: 'Refs', description: 'A library of the test’s own.', scope: 'person', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' } };
+const TEST_REFS = { id: 'test-refs', label: 'Refs', description: 'A library of the test’s own.', scope: 'person', settingsTopic: 'connections', onByDefault: true, host: './host.js', brings: { features: ['test-refs'] }, requires: { 'kuraa.host': '6.0', 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0', 'references.sources': '1.0' } };
 /** The key's name, as the core keeps it: its provider's credential. */
 const KEY_NAME = 'features.test-refs/key';
 const authorized = () => ({ authorization: `Bearer ${host.token}`, 'content-type': 'application/json' });
@@ -209,15 +209,14 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Components › Library: References' panel, under Library sources (0667), says the source has no key yet,
-  // and leads to its provider's row.
-  await openComponents(page);
-  await page.getByTestId('open-component-library').click();
-  let panel = page.getByTestId('feature-you-references');
+  // Settings › Connections, the Library's card (1009): References' panel says the source has no key yet, and leads to it.
+  await openTopic(page, 'connections');
+  const panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
   await panel.getByTestId('references-add-key:refs').click();
-  // The key, the provider's own, in its row's subpanel (the broker never holds it).
-  const key = page.getByTestId(`credential:${KEY_NAME}`);
+  // The key, the provider's own, in the same card (the broker never holds it): ready to be typed.
+  const key = page.getByTestId('topic-card-library').getByTestId(`credential:${KEY_NAME}`);
+  await expect(key.getByTestId('credential-secret')).toBeFocused();
   await key.getByTestId('credential-secret').fill('wrong-key-0000');
   await key.getByTestId('credential-keep').click();
   await expect(key).toContainText('Refs did not accept this key.');
@@ -225,18 +224,21 @@ test('a key added and its libraries switched under Components, and @ citing from
   await key.getByTestId('credential-keep').click();
   await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
   await expect(page.getByTestId('settings-window')).not.toContainText(KEY);
-  await page.getByTestId('subpanel-back').click();
 
-  // In References' panel, on the Library's page: every library it reaches on, its copy made on this computer.
-  await page.getByTestId('open-component-library').click();
-  panel = page.getByTestId('feature-you-references');
+  // In the panel over it: every library it reaches on, its copy made on this computer.
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
   // Editing a library's notes from Kuraa: off until the person says (0191); only where the key may write notes.
   await expect(panel.getByTestId('references-edits:lib/1')).not.toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items, updated');
-  await page.getByTestId('subpanel-back').click();
+  // The Library's page, in Components, has none of it: the way there.
+  await page.getByTestId('settings-tab-components').click();
+  await page.getByTestId('open-component-library').click();
+  await expect(page.getByTestId('feature-you-references')).toHaveCount(0);
+  await expect(page.getByTestId('component-keys')).toHaveCount(0);
+  await page.getByTestId('open-topic-connections').click();
+  await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -274,11 +276,9 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.keyboard.press('Escape');
 
   // The group switched off: no longer offered.
-  await openComponents(page);
-  await page.getByTestId('open-component-library').click();
+  await openTopic(page, 'connections');
   await page.getByTestId('references-on:lib/2').uncheck();
   await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
-  await page.getByTestId('subpanel-back').click();
   await page.keyboard.press('Escape');
   await editor.getByText('As shown.', { exact: false }).click();
   await page.keyboard.press(KEYS.lineEnd);
@@ -705,37 +705,31 @@ test('the Library is yours (0429): the library, how far down and what is typed, 
   await expect(rows).toHaveCount(10);
 });
 
-test('the Library without a key, or with every library off, links to where that is set: the Library’s page in Settings › Components, References’ panel on it (0183, 0427, 0667)', async ({ page }) => {
+test('the Library without a key, or with every library off, links to where that is set: Settings › Connections, References’ panel in the Library’s card (0183, 0427, 1009)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
-  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Library.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Connections.');
 
-  // The link: Settings at Components, You, the Library's page, References' panel on it under Library sources (0667),
-  // which leads on to Refs' key.
+  // The link: Settings at Connections, References' panel in the Library's card, which leads on to Refs' key.
   await library.getByTestId('library-open-settings').click();
   const panel = page.getByTestId('feature-you-references');
-  await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('subpanel-title')).toHaveText('Library');
+  await expect(page.getByTestId('settings-tab-connections')).toHaveAttribute('aria-current', 'page');
   await panel.getByTestId('references-add-key:refs').click();
   const key = page.getByTestId(`credential:${KEY_NAME}`);
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
   await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
-  await page.getByTestId('subpanel-back').click();
-  await page.getByTestId('open-component-library').click();
 
   // Every library switched off there: the Library says so, its link going back to the same place.
   await panel.getByTestId('references-on:lib/1').uncheck();
   await panel.getByTestId('references-on:lib/2').uncheck();
   await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
-  await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('components-you')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
-  await expect(library.getByTestId('library-empty')).toHaveText('All your libraries are off in Settings › Components › Library.');
+  await expect(library.getByTestId('library-empty')).toHaveText('All your libraries are off in Settings › Connections.');
   await library.getByTestId('library-open-settings').click();
   await panel.getByTestId('references-on:lib/1').check();
   await panel.getByTestId('references-on:lib/2').check();

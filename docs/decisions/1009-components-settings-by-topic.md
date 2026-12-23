@@ -5,7 +5,7 @@ changes: [1007, 0064, 0585, 0662]
 ---
 # 1009 · Components' settings by topic, in the Settings sidebar
 
-**Status: step 1 (Editor and Notifications) asked for by the owner and built (2026-12-22); the rest proposed.** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
+**Status: built: step 1 (Editor and Notifications) on 2026-12-22, the rest on 2026-12-23, asked for by the owner, but for Links in step 4, still proposed.** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
 *"keep you/document/workspace/host as fixed to core but … provide thematic sections for components that can appear in
 the settings sidebar. This way, somebody looking for editor settings or notifications might have a clearer sense of
 where to go, and it would break up the mass of components that keeps accumulating. Is this a coherent design?"* Shown what follows: *"Build it, but make sure there's a clear separation between the core
@@ -67,7 +67,7 @@ What the sorting shows:
 ## Proposed
 
 The sidebar, in three groups with a line between: the core's; what components bring; and, at the foot, what Kuraa is built
-on (*Connections* and *Running code* once built):
+on:
 
 ```text
 You
@@ -119,11 +119,25 @@ Acknowledgments
      and its topic must still list it.
    - Formatting as you type is one card of Editor's, a box for each format, with 0669's **For** menu in place of the
      column under Document formats and of *Except* on each format's page. Its default still sets it everywhere (0662).
-2. **Connections**, with its components' keys.
-3. **Running code**, whose settings the core draws, and which is the most to move.
-4. Read aloud, Shapes and Links opened from where they are used.
-
-Stopping after step 1 leaves nothing half done.
+2. **Connections**, with its components' keys. **Built**, with these particulars:
+   - Its cards are Devices, Library, Personal backup and Sites. What serves one of them and has only a key (Zotero,
+     reMarkable, Ghost) is a part of its card, its key there; off, it is one line in that card. Library sources, listed
+     with the Library (0667), are in the Library's card.
+   - Whatever asked for a provider's page (the Library without a key, say) opens the card with the key's field ready to
+     type in.
+   - A provider from elsewhere that names no topic keeps its key on its own page.
+3. **Running code**, whose settings the core draws, and which is the most to move. **Built**, with these particulars:
+   - Running code is two cards, as it is for two: *On this computer* (whether, where, for whom, limits), and the
+     workspace's packages, *For everyone in* it. Pandoc, R and Podman are a card each, for this computer.
+   - The topic is listed only where code can run: something here gives a language, or a place to run it. Where none does (a
+     phone), Pandoc's settings stay on its page.
+   - Off for you, Running code leaves its line, and this computer's settings under it: the computer may still run code
+     for others.
+   - A value refused as Settings closes opens the topic, with **Advanced** open where it may be.
+4. Read aloud, Shapes and Links opened from where they are used. **Built** for two: **Choose voices…** beside the voice
+   in Read aloud's player opens its page, and a document's kind, under its title, has **Show the shapes…** last in its
+   menu. **Links** is still proposed: its one setting saves a filter for Pandoc and Quarto run outside Kuraa, so there is
+   no place in Kuraa where it is used.
 
 ## Instead
 
@@ -136,7 +150,8 @@ Stopping after step 1 leaves nothing half done.
 
 ## Not decided
 
-- Whether to go on after step 1.
+- Whether to go on after step 1. *Settled: the owner, 2026-12-23, steps 2 to 4.*
 - Whether *Connections* is the right word: it holds your library's sources, your devices, your sites and your backups,
   and not the servers a workspace syncs with.
+- Where Links' filter would be looked for, if anywhere but its page.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.

@@ -551,14 +551,15 @@ Its manifest says `"scope": "device"` (what runs code is the computer's: each tu
 Components' Device tab), `"brings": { "features": ["acme.julia"] }`, and requires each point it contributes to (`"kuraa.host": "6.0",
 "kuraa.run.engines": "1.0"`); a contribution to a point its manifest does not name is passed over. Its host part has
 nothing else (`acknowledges` aside): the host reads what it gives as it starts, from those on for the device. Whether
-code runs at all stays the host's operator's (on Running code's page in Settings › Components, and the flags `--engine`
+code runs at all stays the host's operator's (in Settings › Running code, and the flags `--engine`
 and `--env`): with it on, every engine on for the device runs. Settings › Components lists it, on or off for this
 device, and its page says what it gives.
 
 What its owner may choose of it (an engine's base images, an environment's program) are its options, declared in its
 manifest's `"options"` as a server's part declares its own ([A server's part](#a-servers-part): a JSON Schema of an
 object, each a string, number, integer or boolean), and a list of words besides (`{ "type": "array", "items": { "type":
-"string", "pattern": "…" } }`). The device's owner sets them on its page in Settings › Components, under This computer,
+"string", "pattern": "…" } }`). The device's owner sets them on its page in Settings › Components, under This computer
+(or in the topic it names, [below](#where-its-settings-are-settingstopic): Kuraa's own name `"running-code"`),
 or where Kuraa starts, `--option <id>.<option>=<value>`, which wins; each is checked by its manifest, its defaults
 filled in, and its engine or environment given them (its context's `options`, an environment's start's `options`). A
 program it runs with the owner's rights is `"program": true`: given only where Kuraa starts, never from a page
@@ -838,9 +839,11 @@ there, it is listed as any other.
 A feature's settings (`shell.settings`) are on its page in Settings › Components. Where people would look for them by what
 they are about, its manifest names a topic of Settings instead
 ([1009](../decisions/1009-components-settings-by-topic.md)): `"settingsTopic": "editor"` (how writing and its formatting
-behave) or `"notifications"` (what tells you something happened). Its panels are then a card there, headed by the panel's
-`label`; its page links to them, `openSettings` at its page goes to them, and while it is off the topic has a line with
-its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
+behave), `"notifications"` (what tells you something happened), `"connections"` (what of yours elsewhere Kuraa reaches: a
+library, a device, a site, a backup) or `"running-code"` (what runs code, or renders, on a computer). Its panels are
+then a card there, headed by the panel's `label`, with its keys and its options for this computer; one
+that serves another feature of the topic and has only a key is a part of that feature's card. Its page links to them,
+`openSettings` at its page goes to them, and while it is off the topic has a line with its switch. The list is the core's (`SETTINGS_TOPICS` in `@kuraa-writer/feature-kit`): a topic a Kuraa does not know
 leaves the settings on the page.
 
 ## Testing

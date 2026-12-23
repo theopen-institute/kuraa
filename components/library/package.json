@@ -12,6 +12,7 @@
     "onByDefault": true,
     "scope": "person",
     "category": "research",
+    "settingsTopic": "connections",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

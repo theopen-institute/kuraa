@@ -61,10 +61,11 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(page.getByTestId('components')).toBeHidden();
     await page.getByTestId('settings-tab-components').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Components');
-    // The list's three groups (1009): the core's own; what components bring, by topic, then all; and, last, what Kuraa is built on.
+    // The list's three groups (1009): the core's own; what components bring, by topic, then all; and, last, what Kuraa is
+    // built on. Running code is listed once the host has said what could run code: R, though none runs here.
     const listed = async (group: string) => page.getByTestId(`settings-group-${group}`).locator('.settings-tab-label').allTextContents();
     expect(await listed('core')).toEqual(['You', 'Document', 'Workspace', 'Host']);
-    expect(await listed('components')).toEqual(['Editor', 'Notifications', 'Components']);
+    await expect.poll(() => listed('components')).toEqual(['Editor', 'Notifications', 'Connections', 'Running code', 'Components']);
     expect(await listed('about')).toEqual(['Acknowledgments']);
     // A tab for each level a feature is switched at (0614, after 0592's parts), the filter gone: You, where it opens;
     // Workspace, how the workspace is organised; Device, this device's. Only the tab shown is in the page.
@@ -106,11 +107,15 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(yours.getByTestId('group-toggle:formats')).toHaveAttribute('aria-expanded', 'false');
     await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
     await yours.getByTestId('group-toggle:formats').click();
-    // What the host lets code do, said on Running code's page (0201, 1007): nothing runs here.
+    // What the host lets code do, said in Running code (0201, 1009), its page having the way there: nothing runs here.
     await openComponentPage(page, 'code');
+    await page.getByTestId('open-topic-running-code').click();
     await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
     await expect(page.getByTestId('host-allows-network')).toHaveCount(0);
     await expect(page.getByTestId('host-allows-installs')).toBeVisible();
+    // An engine's options are its owner's: none here.
+    await expect(page.getByTestId('topic-card-engine-r')).toHaveCount(0);
+    await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('subpanel-back').click();
     // Each group a card of its own, the formats too (0610).
     for (const card of ['component-group:writing', 'components-formats']) await expect(yours.getByTestId(card)).toHaveClass(/settings-part/);
@@ -176,9 +181,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await page.getByTestId('subpanel-back').click();
     // A personal backup is yours (0422), a person's feature whose panel is yours: kept by your own computers, so none
     // added on a host that isn't yours.
-    await componentsTab(page, 'you');
-    await page.getByTestId('open-component-sync-git').click();
-    await expect(page.getByTestId('subpanel-title')).toHaveText('Personal backup');
+    await page.getByTestId('settings-tab-connections').click();
     await expect(page.getByTestId('feature-you-sync-git')).toContainText('Add backups in the desktop app');
     await expect(page.getByTestId('sync-address')).toHaveCount(0);
   } finally {

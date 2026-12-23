@@ -41,7 +41,11 @@ export interface Log {
 }
 
 /** Which of the tail's entries goes first, of those free to go (logOrder). */
-const REVOCATION = 0, CLAIM = 1, OPERATION = 2, EVENT = 3;
+// An identity's change that leaves keys behind (a recovery, a move) goes last: what those keys made, held and not
+// placed, was made before anyone could know of it, and still counts (someone let in by a device since lost stays
+// in; a handover alone comes after it, below). Before, which of an identity's beginning and another's recovery went
+// first was by their keys, and by that chance the one let in was out.
+const REVOCATION = 0, CLAIM = 1, OPERATION = 2, EVENT = 3, CHANGE = 4;
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -116,7 +120,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const brought = new Map<string, MemberRecord>();
   for (const [key, r] of held) {
     if (r.kind !== 'key-event' || done.has(key)) continue;
-    node(key, r, EVENT);
+    node(key, r, r.event!.t === 'icp' ? EVENT : CHANGE);
     byHash.set(eventHash(r.event!), key);
     const k = `${r.subject}\0${r.event!.key}`;
     const other = brought.get(k);

@@ -1109,6 +1109,31 @@ describe('what the last review of 23 December found (1013)', () => {
     expect(w.policy().clashes.map((c) => c.lost)).toContain(drop.id);
   });
 
+  it('someone let in by a device of the owner’s since lost stays in when she recovers, whichever identity’s key is the lesser', () => {
+    // By chance of the keys before: one in two. Tried until both orders of the two keys have been read.
+    const seen = new Set<boolean>();
+    for (let i = 0; i < 40 && seen.size < 2; i++) {
+      const w = workspace();
+      while (w.settle(w.laptop));
+      const bo = person();
+      const bos = device();
+      w.records.push(...who(bo, bos));
+      const link = 'ab'.repeat(8);
+      w.op({ t: 'admit', link, key: hex(bos.signing) }, w.laptop);
+      const join = w.op(joinOp(WS, w.genesis.id, { signer: hex(bos.signing), granter: w.laptop.signing, link, role: 'member', once: true, issuer: hex(w.laptop.device) }), bos);
+      // Ada's laptop lost before it placed any of it; she recovers on a new computer, keeping no key.
+      const fresh = device();
+      const rot = rotate(w.ada.events, w.ada.recovery!, crypto.keyPair(), []);
+      const now: Person = { id: w.ada.id, key: w.ada.recovery!, events: [...w.ada.events, rot] };
+      w.records.push(signRecord({ kind: 'key-event', workspace: WS, subject: w.ada.id, event: rot, at: at() }, fresh.device), statement(fresh, now), signs(fresh));
+      seen.add(w.ada.id < bo.id);
+      expect(w.policy().clashes).toEqual([]);
+      expect(w.policy().counted.has(join.id)).toBe(true);
+      expect(w.policy().role(bo.id)).toBe('member');
+    }
+    expect(seen.size).toBe(2);
+  });
+
   it('entries resting on each other in a ring hold nothing back: all settle, and what is made after them', () => {
     const w = workspace();
     w.op(member(person()), w.laptop);

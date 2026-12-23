@@ -372,8 +372,9 @@ describe('a handover is final, whoever reads (0974)', () => {
   // Since 0.37 a handover is its giver's identity's act alone, and a device of the owner's holds the identity's key: so
   // a stolen one can make it. The act is the identity's whatever is said of the device key since (0979: or its giver
   // could take a handover back by revoking the key and forking from before it), so the branch that makes it final
-  // wins, though the other had revoked the key first. The two cannot be told apart from the records. Known, and the
-  // owner's to weigh (1013, the audit's 7): by a device's key alone, as before 0.37, such a handover took nothing.
+  // wins, though the other had revoked the key first. The two cannot be told apart from the records. Left so by the
+  // owner (1013, 23 December): the way out is the workspace claimed again, a fork, not a rule. By a device's key alone,
+  // as before 0.37, such a handover took nothing.
   it('a stolen device’s handover by its owner’s identity’s act, on a branch from before its key’s revocation, takes the workspace', () => {
     const w = workspace();
     const phone = device();

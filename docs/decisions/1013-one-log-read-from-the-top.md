@@ -493,7 +493,11 @@ weight:
   then every 200 entries (the audit's proposals).* It would mend a device that reads otherwise, spare a
   new one the history and let the forms of before go, and makes the owner's device's word what the others take where
   they cannot work it out.
-- **A handover made on a stolen device of the owner's, from before its key's revocation** (found 23 December, as
+- **A handover made on a stolen device of the owner's, from before its key's revocation.** *Settled by the owner
+  (23 December): left as it is.* "We don't need to solve all problems with policy. Social conventions are still the
+  most important." The way out is the fork there already: the workspace claimed again (0753, before it 0688) from a
+  copy, the others told and sent a new link, the owner's identity recovered. No rule added; the wiki's Policy page
+  says what to do. (Found 23 December, as
   the tests that made handovers by a device's key alone were made the identity's act). A device of the owner's
   holds their identity's key, so a stolen one can sign a handover as the owner. Made on a branch of its own from
   before the checkpoint placing its key's revocation, that handover is final there, and the rule of 0974 and 0979
@@ -505,7 +509,7 @@ weight:
   Ways out, each the owner's: a branch whose handover was placed by a key the other branch has cut loses (the careful
   one: a handover its giver then disowns must be made again, and a giver can take one back until the receiver's
   device has written on after it); or a device holds to the chain it has agreed with (`kuraa.agreed`) and says the
-  other as a conflict; or it is left, as the stolen identity's key is the owner's in every other way too.
+  other as a conflict; or it is left, as the stolen identity's key is the owner's in every other way too.)
 - **How a disagreement is mended** (the review's 3): by the owner's device writing beside the checkpoint, by itself or
   when asked.
 - **Whether a device holds to the checkpoints it has followed** (the audit's 2 and 3), and what is shown where two

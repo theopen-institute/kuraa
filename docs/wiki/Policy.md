@@ -156,9 +156,12 @@ names the signing key it is said with and carries that key's signature
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
   followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
-  so a former owner's chain from before it, however long, is no chain there. The cost, while a handover by a device's
-  key alone is still read (until 0.37, below): one made on a stolen device of the owner's is final too once a
-  checkpoint places it, and is mended only by claiming the workspace again (0753). Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
+  so a former owner's chain from before it, however long, is no chain there. The cost: a device of the owner's holds their identity's key, so a handover made on a stolen one is the owner's
+  act as any other, final once a checkpoint places it, on a branch from before its key's revocation too. The policy
+  does not undo it (the owner, 23 December, [1013](../decisions/1013-one-log-read-from-the-top.md): not every problem
+  is the policy's to solve). **What to do if it happens:** the owner, or anyone with a copy, claims the workspace
+  again (Claim ownership…, a fork: 0753), tells the others and sends them a new invite link, and recovers their
+  identity, as the thief holds its key. The workspace left behind is the thief's, with what that device could read. Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
   devices place a handover whose key its own person has revoked only together with that revocation, and wait where
   they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
   chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite

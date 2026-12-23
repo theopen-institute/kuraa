@@ -639,7 +639,8 @@ each, and where it is not what the list said:
 5. **Retiring an identity (1010) is not offered in 0.37.** *Built as its button not shown* (`SettingsWindow.vue`,
    `RETIRE_OFFERED`); the code, its tests and its record stay, and its browser test is skipped. It reaches some
    fifty files and the signer, so taking it out of the branch would have been the larger risk. Before it is offered:
-   `retiring.json` is removed only on Stop, never by signing out, and is not among the key files (found by reading,
+   `retiring.json` was removed only on Stop (since the last review it goes with the keys, where they are deleted;
+   signing out alone leaves it, as it leaves all else of theirs, to go on when they sign in again) (found by reading,
    not run).
 6. **Two small mends.** *Built.* Checkpoints are written one at a time (the timer's write and `placeAll`'s each
    read before writing, and could write two after the same one); and a place is passed on (`goOnAs`) only where its
@@ -755,13 +756,15 @@ the count of entries waiting.
 
 - **A key's unplaced past, claimed by two identities.** Where nothing of a key is placed yet, an identity with a
   lesser ID that also claims it stands first; only the key's holder can make such a claim. One way: the identity the
-  key's own operations name stands. (The last review, 23 December.)
+  key's own operations name stands. (The last review, 23 December.) *Settled by the owner (23 December, "do what you recommend"): left as it is.*
+  Only the key's holder can do it, and to themselves.
 - **A first checkpoint over more than 500 unplaced entries** after a recovery or a handover cannot be written. The
-  real logs hold a hundred at most. Recommended: left.
+  real logs hold a hundred at most. *Settled by the owner (23 December, "do what you recommend"): left as it is.*
 - **Where a revocation falls in the part not placed** is said by whoever passes it on (the heads it names are not
-  under the identity's proof). It errs to the careful side. Recommended: left.
+  under the identity's proof). It errs to the careful side. *Settled by the owner (23 December, "do what you recommend"): left as it is.*
 - **A removed person's late changes to a file limited to a group** are judged by the rules as they stand now, as on
-  `main`; with it, *removal at the door*.
+  `main`; with it, *removal at the door*. *Settled by the owner (23 December, "do what you recommend"): left as it is.* What is refused is said in Health, and they
+  are asked back in or the change made again by someone in.
 - **Whether each workspace's log starts afresh.** *Settled by the owner (23 December): no. It was offered only if it made things simpler, and it does
   not without the workspaces there are being claimed again; the forms of before stay read, and the rest of step 5 is left.* The owner's workspaces on this Mac (23 read) hold 31 joins and 45
   admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`. So for the

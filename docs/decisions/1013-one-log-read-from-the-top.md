@@ -680,6 +680,14 @@ the checkpoints and the gate, each with tests of its own. What was mended:
    ([0915](0915-one-genesis-and-the-rules-in-one-place.md)) marked to be read until 0.39, as the owner decided they
    stay; what a device or a link of before 0.37 said of a handover followed, marked to go at 0.39.
 
+9. **Someone let in by a device since lost stays in when its owner recovers** (found by the whole integration
+   suite, run after the above: `recoveryByLink` failed one time in three here, never on `main`). The join and the
+   recovery were both free to go in the part not placed, and which went first was by which of two keys was the
+   lesser; with the recovery first, the join read as let in by a dropped key, and the one let in, the only holder of
+   the workspace, was out. An identity's change that leaves keys behind now goes last of what is free to go.
+   `server-device-copy`'s sealed case failed twice beside other tests and never alone, on the branch or on `main`
+   (eight runs each): taken as the load's, not looked into further.
+
 **Looked at and left.** `effect()`'s nine "nothing to change" branches are reached by no test and by none of the
 real workspaces (tried by making each throw): they are the second check behind `refusal`, and stay as that.
 `Chain.final` is read only by tests and the replay; kept, as they say by it which handovers are final.

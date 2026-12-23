@@ -377,7 +377,9 @@ weight:
   it); a new device takes the chain's end from the link it joins by, as it takes the handover; two checkpoints of
   the owner's after one are said as a conflict (Health, and to the owner and admins), not chosen between. It mends
   2 and 3 and lets most of 7 go. Its cost: devices that followed two branches stay apart until someone acts.
-- **The reader as one step**, from a state and an entry to a state, who is who with the policy: 5 by how it is
+- *(Begun 23 December: the judging is one step, `judging.ts`'s `judgingFrom`, `judgeNext`, `policyNow`, with all the
+  next entry is judged by in one state; the owner's workspaces read as before it. Who is who is still worked out from
+  the log's slices, `log.ts`.)* **The reader as one step**, from a state and an entry to a state, who is who with the policy: 5 by how it is
   built, and a checkpoint asked of for what it places alone.
 - *(The owner, 23 December: yes. Not built yet: the judging starts only from a genesis today, with each
   operation's past and the cuts worked out over the whole order, so the reader as one step, above, comes first.)*
@@ -385,9 +387,9 @@ weight:
   4, the cost of reading, the forms of before, and 0979's transition. Its cost: a new device takes the owner's
   device's word for it; those there already still work it out and say where they read otherwise.
 - **No handover by a device's key alone from 0.37**: the two workspaces that hold one handed over again by their
-  owner's identity's act. *Done (23 December).* The two are the owner's (handed to Peter by Mateo, and by
-  "this-gavagai"): in each the giver owns it again as 0.37 reads it, until they hand it over again, and what the
-  taker did since as its owner (admins made or unmade) counts for nothing until made again.
+  owner's identity's act. *Done (23 December).* The replay of the owner's workspaces against 0.36.3
+  shows no owner changed by it: in the two that hold such a handover, the genesis each is pinned to names its owner
+  already, and the handover is history from before it. Nothing to hand over again.
 
 ## Steps
 

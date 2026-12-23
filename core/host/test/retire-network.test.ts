@@ -139,4 +139,20 @@ describe('an identity that goes on as another, between devices (1010)', () => {
     await until(async () => !(await one(a, old.person.id)) && !(await one(c, old.person.id)), 20_000, 'the old identity out');
     expect(await one(c, now.person.id)).toMatchObject({ role: 'admin', continues: { id: old.person.id } });
   }, 180_000);
+
+  it('where the other has the place already: no one is asked, and whom they go on from is said once the old one has left', async () => {
+    const [ada, old, now] = [await someone('Ada'), await someone('Bo'), await someone('Bo now')];
+    const a = await start(repo(), ada);
+    const { h: b } = await joined(a, old);
+    const { h: n } = await joined(a, now);
+    await until(async () => (await people(a)).people.length === 3 && (await people(b)).people.length === 3 && (await people(n)).people.length === 3, 20_000, 'all in');
+
+    await goOn(b, old, now);
+    await ready(b, now);
+    expect((await one(a, old.person.id))?.goesOn).toBeUndefined();
+    await held(b);
+    await leave(b);
+    await until(async () => !(await one(a, old.person.id)) && !(await one(n, old.person.id)), 20_000, 'the old identity out');
+    await until(async () => (await one(a, now.person.id))?.continues?.id === old.person.id && (await one(n, now.person.id))?.continues?.id === old.person.id, 20_000, 'whom they go on from, said to the owner and to themselves');
+  }, 180_000);
 });

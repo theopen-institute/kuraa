@@ -24,6 +24,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { branchTips, tipsApart, type TipsApart } from './tips.js';
 import { cutoffHere, cutoffsToSay, heldSpaces } from './spaceCutoffs.js';
+import { HttpError } from '../base/errors.js';
 import { SPACES, spaceOfRef } from '../base/spaceRefs.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
@@ -63,6 +64,9 @@ function addressOf(conn: unknown): string {
   const addr = raw?.remoteHost ?? raw?.remoteAddress ?? '';
   return addr ? addressGroup(addr) : '';
 }
+
+/** A removal asked of a copy that does not hold the workspace yet (cutoffFor). */
+export const STILL_ARRIVING = 'This copy of the workspace is still arriving. Try again once it is here.';
 
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
@@ -835,9 +839,12 @@ export class PeerNode {
 
   /**
    * A removal's cutoff made here (0066, 0959): the commits this device has, the spaces' apart (1000 A1), and the spaces of
-   * `person`'s it holds nothing of (null: of no one's, a server's key).
+   * `person`'s it holds nothing of (null: of no one's, a server's key). None from a copy that does not hold the
+   * workspace yet (joining, copying, waiting for its history), as for revocations (self.ts, 0806): of the little it has,
+   * its cutoff would void all the person did (1013, the review's 13). The removal is refused, to be made once it is here.
    */
   async cutoffFor(person: string | null): Promise<{ cutoff: string[]; inSpaces: string[]; open?: string[] }> {
+    if (!this.membership.holdsWorkspace()) throw new HttpError(409, STILL_ARRIVING);
     return cutoffHere(this.o.git, (await this.policy()).policy, person);
   }
 

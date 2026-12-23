@@ -203,6 +203,9 @@ export class HubRetire {
     return this.inTurn(async () => {
       const s = await this.successor(into);
       const p = await this.mine();
+      await this.p.opened();
+      // Every workspace here as it is retired is passed on (items) or stays as it is; only one that comes after is new.
+      const listed = this.p.entries().map((e) => e.id);
       const plan = await this.plan(into);
       const stay = [...plan.workspaces.filter((w) => w.stays), ...plan.elsewhere, ...plan.servers.filter((x) => x.stays).map((x) => ({ id: x.key, name: x.name }))];
       const unsaid = stay.filter((w) => !leave.includes(w.id));
@@ -240,7 +243,7 @@ export class HubRetire {
       const was = await this.read();
       await this.write({
         to, ...(into.folder !== undefined ? { folder: into.folder } : {}), at: Date.now(), items: [...(was?.items.filter((w) => w.dir) ?? []), ...items], servers: failed,
-        settled: plan.workspaces.filter((w) => w.stays).map((w) => w.id), ...(revocation ? { revocation } : {}),
+        settled: [...new Set([...listed, ...plan.workspaces.filter((w) => w.stays).map((w) => w.id)])].filter((id) => !items.some((w) => w.id === id)), ...(revocation ? { revocation } : {}),
       });
       this.waits.clear();
       this.met.clear();
@@ -374,7 +377,8 @@ export class HubRetire {
     if (at === 'ready') {
       if (!whole) {
         const theirs = w.how === 'leaves' || [...(await peers.node.identity.devices()).in.values()].some((d) => d.person === r.to.id);
-        if (!theirs || (await peers.onlyHere()).length) return 'way';
+        // Held by a device that stays: not by another of this identity's alone, which is out as it leaves.
+        if (!theirs || (await peers.onlyHere((await this.mine()).id)).length) return 'way';
       }
       const before = await peers.recordsNow();
       await peers.leave();

@@ -121,4 +121,61 @@ describe('retiring an identity, what is said first (1010)', () => {
     await vi.waitFor(() => expect(left).toHaveBeenCalled());
     retire.close();
   });
+
+  /** A workspace open, this identity in it as `place` (null: out of it), the other in it or not; what holds its work, by whose devices do not count. */
+  function workspace(o: { place: () => string | null; there: boolean; onlyHere: (but?: string) => string[] }) {
+    const ids = { me: '', to: '' };
+    const policy = async () => ({ founded: true, role: (id: string) => (id === ids.to ? (o.there ? 'member' : null) : id === ids.me ? o.place() : null), isOwner: () => false, groups: new Map([['workspace', new Map(o.place() ? [[ids.me, 'member']] : [])]]), perms: new Map() });
+    const [leave, goOnAs] = [vi.fn(async () => undefined), vi.fn(async () => undefined)];
+    const peers = {
+      node: { ws: { id: 'ws' }, policy: async () => ({ policy: await policy() }), identity: { policy, devices: async () => ({ in: new Map([['d', { person: ids.to }]]) }) } },
+      goOnAs, goingOnAs: async () => (o.place() ? 'ready' : 'gone'), leave, onlyHere: async (but?: string) => o.onlyHere(but), recordsNow: async () => new Set(), reachedSince: async () => undefined,
+    };
+    const hosts = new Map<string, never>([['w1', { host: { peers, serial: async (f: () => Promise<void>) => f(), commitAll: async () => undefined } } as never]]);
+    return { ids, hosts, leave, goOnAs };
+  }
+
+  it('does not leave a workspace while only another device of its own holds its work, which leaves with it', async () => {
+    let elsewhere = false;
+    const asked: (string | undefined)[] = [];
+    const w = workspace({ place: () => 'member', there: true, onlyHere: (but) => (asked.push(but), but === w.ids.me && !elsewhere ? ['main'] : []) });
+    const { retire, left, id } = await setUp({ entries: () => [{ id: 'w1', name: 'Thesis', dir: '/nowhere' } as Entry], hosts: w.hosts });
+    w.ids.me = id;
+    w.ids.to = (await retire.plan({ folder: 'grace' })).to.id;
+    await retire.retire({ folder: 'grace' }, []);
+    await retire.start();
+    await vi.waitFor(() => expect(asked).toEqual([id]));
+    await new Promise((r) => setTimeout(r, 200));
+    expect((await retire.shown())!.waiting).toEqual([{ id: 'w1', name: 'Thesis', why: 'way' }]);
+    expect([w.leave.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
+    // Held by a device that stays.
+    elsewhere = true;
+    await retire.start();
+    await vi.waitFor(() => expect(left).toHaveBeenCalled());
+    expect(w.leave).toHaveBeenCalledTimes(1);
+    retire.close();
+  });
+
+  it('retired again with a workspace left already, the other in it: signs out, not waiting for it for ever', async () => {
+    let place: string | null = 'member';
+    const w = workspace({ place: () => place, there: true, onlyHere: () => [] });
+    w.leave.mockImplementation(async () => void (place = null));
+    const { retire, left, id } = await setUp({ entries: () => [{ id: 'w1', name: 'Thesis', dir: '/nowhere' } as Entry], hosts: w.hosts, servers: async () => [server('k1', 'Near')], passServer: async () => {
+      if (place) throw new Error('it is full');
+    } });
+    w.ids.me = id;
+    w.ids.to = (await retire.plan({ folder: 'grace' })).to.id;
+    // The workspace is left; the server's role could not be passed, so it is not signed out.
+    await retire.retire({ folder: 'grace' }, []);
+    await retire.start();
+    await vi.waitFor(() => expect(w.leave).toHaveBeenCalledTimes(1));
+    await vi.waitFor(async () => expect((await retire.shown())!.waiting).toEqual([{ id: 'k1', name: 'Near', why: 'again' }]));
+    // Again, for the server: the workspace left is nothing to wait for.
+    expect((await retire.plan({ folder: 'grace' })).workspaces).toEqual([]);
+    await retire.retire({ folder: 'grace' }, []);
+    expect((await retire.shown())!.waiting).toEqual([]);
+    await retire.start();
+    await vi.waitFor(() => expect(left).toHaveBeenCalled());
+    retire.close();
+  });
 });

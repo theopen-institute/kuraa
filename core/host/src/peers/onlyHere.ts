@@ -10,18 +10,19 @@ import { PEER_SPACES } from './transfer.js';
 
 /**
  * Each of `heads` (this device's branches, by name) and of its spaces not held by another device: by branch, or
- * `space <id>/<branch>`. `said`: the spaces of each device connected, by `<id>/<branch>`, as it says them.
+ * `space <id>/<branch>`. `said`: the spaces of each device connected, by `<id>/<branch>`, as it says them. `counts`:
+ * which devices' holding counts, by their remote's name (1010: not those that leave with this one); none given, all.
  */
-export async function onlyHere(git: Pick<Repository, 'refs' | 'isAncestor'>, heads: Record<string, string>, said: readonly Record<string, string>[] = []): Promise<string[]> {
+export async function onlyHere(git: Pick<Repository, 'refs' | 'isAncestor'>, heads: Record<string, string>, said: readonly Record<string, string>[] = [], counts: (remote: string) => boolean = () => true): Promise<string[]> {
   const tips = new Map<string, string[]>();
   const tip = (key: string, oid: string) => tips.set(key, [...(tips.get(key) ?? []), oid]);
   for (const { name, oid } of await git.refs('refs/remotes/')) {
-    const branch = /^refs\/remotes\/[^/]+\/(.+)$/.exec(name)?.[1];
-    if (branch && branch !== 'HEAD') tip(branch, oid);
+    const m = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(name);
+    if (m && m[2] !== 'HEAD' && counts(m[1]!)) tip(m[2]!, oid);
   }
   for (const { name, oid } of await git.refs(PEER_SPACES)) {
-    const m = /^[^/]+\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name.slice(PEER_SPACES.length));
-    if (m) tip(`space ${m[1]}/${m[2]}`, oid);
+    const m = /^([^/]+)\/([0-9a-f]{32})\/heads\/(.+)$/.exec(name.slice(PEER_SPACES.length));
+    if (m && counts(m[1]!)) tip(`space ${m[2]}/${m[3]}`, oid);
   }
   for (const s of said) for (const [name, oid] of Object.entries(s)) tip(`space ${name}`, oid);
   const mine: [string, string][] = Object.entries(heads);

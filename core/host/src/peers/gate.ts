@@ -173,9 +173,10 @@ export interface GateContext {
    */
   waitForCutoff?(wait: string): boolean;
   /**
-   * Whether to wait still for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
-   * does), rather than judge what the person did by what is here; asked once for each, it says no once waited on long
-   * enough. None: never waited for, judged by what is here (cut, unless a commit held here keeps it).
+   * Whether to wait for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
+   * does), rather than judge what the person did by what is here. Bringing work in always waits (bringing.ts: a refusal
+   * resting on a commit not here would be written into a merge, for everyone). None: never waited for, judged by what
+   * is here (cut, unless a commit held here keeps it), for who writes no refusal by it (a join's first copy, join.ts).
    */
   waitForCommit?(commit: string): boolean;
   /** As membersOnly found it: the person a key is, in the workspace or not (0121). */

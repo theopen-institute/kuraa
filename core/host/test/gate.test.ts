@@ -1,5 +1,5 @@
 // Who may change what, where work comes in: cutoffs, and merges made again (gate.ts, decision 0066 step 4).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,11 @@ import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, mayChange, mayChangeHere, policyWaits, type GateContext } from '../src/peers/gate.js';
 import { firstCopyRefused } from '../src/peers/join.js';
+import { Bringing } from '../src/peers/bringing.js';
+import { POLICY_WAIT_MS } from '../src/peers/policyWaiting.js';
+import { PeerNode, STILL_ARRIVING } from '../src/peers/node.js';
+import { personFile } from '../src/peers/person.js';
+import { PersonKeys } from '../src/peers/personKeys.js';
 import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
@@ -270,6 +275,40 @@ describe('the gate, step 4', () => {
     expect((await gate(r.git, before, kept, waiting)).waitFor).toEqual([]);
     // The other order, `h` here before Bo's work is judged: counted at once, nothing waited for.
     expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
+  });
+
+  it('goes on waiting for a cutoff’s commit not here as work is brought in, however long: no refusal rests on it (1013, the review’s 12)', async () => {
+    // Bo's change from before he was taken out, and a removal whose cutoff names a commit this device does not hold.
+    const r = repo();
+    const before = await commit(r, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
+    const absent = 'ee'.repeat(20);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [absent] });
+    // As a device brings work in (Bringing.gate), with only what that reads: the policy held, and this repository.
+    const sync = Object.assign(Object.create(Bringing.prototype) as object, {
+      host: { git: r.git, log: () => undefined }, node: { ws: { id: WS, forkedFrom: null } }, bringing: null, gateCache: null, verdicts: new Map(), unheld: new Map(),
+      policyWaiting: { givenUp: new Set() }, waitedFor: new Map(), cutoffWaitedFor: new Map(), gateContext: async () => p,
+    }) as unknown as Bringing;
+    const now = vi.spyOn(Date, 'now');
+    try {
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+      // More than the hour it waited before being cut (and the cut written into a merge, for everyone): waiting still.
+      const later = Date.now() + 2 * POLICY_WAIT_MS;
+      now.mockReturnValue(later);
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('makes no removal’s cutoff on a copy of the workspace still arriving, which would cut all the person did (1013, the review’s 13)', async () => {
+    const r = repo();
+    const node = (o: { copying?: boolean; joining?: boolean }) => new PeerNode({ dir: r.dir, git: r.git, stateDir: join(r.dir, '.git', 'kuraa'), branch: async () => 'main', keys: new PersonKeys(personFile()), log: () => undefined, ...o });
+    // Holding the workspace: the commits it has, as before.
+    expect(await node({}).cutoffFor(null)).toEqual({ cutoff: [r.base], inSpaces: [] });
+    // Copying or joining it still (or waiting for its history: holdsWorkspace): refused, saying so.
+    await expect(node({ copying: true }).cutoffFor(null)).rejects.toThrow(STILL_ARRIVING);
+    await expect(node({ joining: true }).cutoffFor(null)).rejects.toThrow(STILL_ARRIVING);
   });
 
   it('says of a first copy whose verdict rests on a cutoff’s commit it lacks that it may count yet, never that no one who may made it (1000, A1)', async () => {

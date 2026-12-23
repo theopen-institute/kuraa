@@ -29,7 +29,9 @@ a rule of its own (0939, 0942, 0945, 0974, 0979, 1011, 1012).
    revocations of those keys.
 2. **Read from the top, once.** An entry counts if its maker might make it as the log stood just before it: the policy
    all before it makes, who was who as the entries before it say. Nothing after an entry is asked about it. So the same
-   log, with more after it, judges it the same; and undoing is a new entry.
+   log, with more after it, judges it the same; and undoing is a new entry. This holds for the order as it is: what a
+   checkpoint has placed is in it for good, while what is not placed yet may still be put in another order by a
+   revocation or a recovery that comes later (the rules below), and is judged by the order it then has.
 3. **The owner's checkpoints fix the order, and say the result.** Each places what came since the one before, and says
    the state after it (who is in, as what, with which keys). Any device works that state out from the log; one that
    reads another says so and does not follow the checkpoint. What no checkpoint places yet counts at once, in an order
@@ -91,6 +93,9 @@ with what it undid.
 - **Of two identities' claims on one signing key, neither placed, the first by key is the one** (before: the key was
   no one's until the owner's device placed them as they came to it). Only who holds the key can make such a claim, and
   it undoes at most what that key did since the last checkpoint.
+- **A handover made final by a chain of before 1013 is read as not placed, once**, as each log begins again: where its
+  giver has since recovered their identity, it counts for nothing (the rule above), and the workspace is its giver's
+  again until handed over anew. None of the owner's workspaces has both (the review of 22 December, 2).
 - **A statement counts from its place in the log on**: what a key signed before its claim counts for nothing (the tail
   has the claim first; a checkpoint that placed them the other way round would be the owner's doing).
 
@@ -182,6 +187,13 @@ test); the rest by reading. Nothing here is decided: each is the owner's, and st
    (`n`) disagrees until it comes, and Health says so as failing. Not traced: whether the app states a key left behind
    again in use. *Proposed:* a statement that could change whose a key is (the first under each of the identity's
    keys) is an entry, placed by a key of its own; in the placed part only placed statements are read.
+   *Done (22 December):* a claim is the identity, the signing key and the identity's key that states it
+   (`records.ts`, `claimKey`), so a statement under another of the identity's keys has a place of its own and counts
+   from there; what a key signs comes after every claim on it not placed. And the number of the statement an
+   operation names (0918) is no longer read in the log: a later statement of the same claim replaces the one held, and
+   would have made an operation placed before it count where it had not (d). A statement is an entry before the
+   operation, or the key is not its maker's yet. Left: a vouch from before 0702 (no box key) replaced in the store by
+   a statement of the same three is still read at the vouch's place; no device makes such a vouch since.
 2. **A handover is undone as the log begins again.** With nothing placed a handover comes after every recovery of its
    giver's identity and is refused (`log.ts`, the `owner` case; the rule above), and step 4 lets go of the chain that
    made it final and of the handover each device followed. Shown: Ada hands the workspace to Bo, Bo makes Cy an admin,
@@ -189,34 +201,53 @@ test); the rest by reading. Nothing here is decided: each is the owner's, and st
    writes the first checkpoint, for good. The replay of the owner's 27 workspaces shows it only if one has that past.
    *Proposed:* the carry keeps which handovers the chain of before made final, read as placed first; or the first
    checkpoint is written only by whoever that chain says owns the workspace.
+   *Agreed, and given up (22 December):* of the owner's 23 workspaces on this Mac, two hold a handover and none a
+   recovery of an identity, so none reads otherwise as its log begins again; a workspace elsewhere with both is
+   handed over again by whoever the log then says owns it. Said under *What it gives up*. The second proposal does not
+   work as written: the others judge the first checkpoint's writer by the log with nothing placed too.
 3. **A disagreement has no way out.** The owner's device writes nothing while any checkpoint held disagrees
    (`checkpointing.ts`, `writeNow`), and no record is let go of: one such checkpoint ends settling for good. Safe, as
    every device then reads the same order with nothing placed after the last agreed; not graceful, as Health says
    "Update Kuraa on both" for good, which mends nothing where the cause is 1. *Proposed:* the owner's device writes
    beside it, from the last checkpoint it agrees with (the longer chain wins already), after a wait or when asked;
    Health says what differs.
+   *Done (22 December):* the owner's device writes from the last checkpoint it agrees with, after its usual wait
+   (`checkpointing.ts`, `writeNow`), and a checkpoint the chain has gone on beside is no longer said to disagree
+   (`readChain`): Health says it only on a device whose chain ends before one it reads otherwise. What differs is not
+   said: the state is a hash (4).
 4. **The state is a hash: it tells, and mends nothing.** A device that reads another state learns that it does, not
    what the owner's is; a new device still reads the whole history; the forms of before must still be read (the first
    item under *Not decided*). Said in full, a state would serve all three. It would then hold what `logState` leaves
    out today, each of which later judging reads: whom each link let in and who let them in (`admitted`, `admitters`),
    who was taken out (`takenOut`), links ended for one group (`unlinkedIn`), the spaces a removal left open and their
    readers' cutoffs (`opens`, `spaceCuts`), keys once servers' (`wasServer`).
+   *Answered (22 December):* as a hash it lacks nothing by leaving these out. Each is made by the operations that
+   counted, in their order, and nothing else: the order is in the checkpoint's ID and which counted is in the state, so
+   two devices that agree on both hold the same of each. They matter only to a state said in full, which stays under
+   *Not decided*.
 5. **Every checkpoint's state is worked out again at each start**, and the owner's device writes one a second or two
    after each change. Measured on the owner's Mac, the first reading after a start: 101 checkpoints (20 people) 0.2 s,
    201 0.5 s, 401 (40 people) 2.5 s: faster than the square of the chain; read again with what was agreed kept,
    0.4 s for the last, which grows too (`judgeFor`, `is`, works who is who out for each checkpoint). A phone is slower.
    *Proposed:* what was agreed kept on disk, once 1 is mended (till then it would hide 1 for good).
-6. **How one chain is chosen of two is as before** (`readChain`: a branch by a key since revoked, a handover taken up,
+   *Done (22 December):* the last checkpoint of the chain agreed with is kept in the device's settings
+   (`kuraa.agreed`), and it and those before it are not worked out again at the next start; let go of with the chain.
+   What grows with the chain in reading the last (`judgeFor`, `is`) is left.
+6. *(Left for the owner's review, step 7: nothing changed.)* **How one chain is chosen of two is as before** (`readChain`: a branch by a key since revoked, a handover taken up,
    given away, by an identity's act or a device's key), where *Decided* 4 says it goes; step 3 kept it for the owner.
    Most of it defends a handover from its giver: one rule in its place is to be looked for before step 6 shows
    anything by it.
 7. **Left over:** `PolicyContext.final` is read by the judging and given by nothing (`policyByLog` passes none);
    `TRANSITION(0979, until 0.37)` is read still in `judging.ts` and `checkpoints.ts`, and 0915's forms are past due.
+   *Done in part (22 December):* `final` is gone. 0979's transition stays, marked until 0.39: both handovers in the
+   owner's workspaces are of the form it reads (a device's key alone), and without it their owner would be the one of
+   before. It and 0915's forms go when each log starts afresh (*Not decided*).
 8. **The order of what is not placed is the most intricate part** (`logOrder`: five ranks, operations kept back for a
    revocation, the least of two revocations that each name what the other's key did, and what is stuck waiting for
    whichever wait is first in a map). The same on every device; where the next surprise will come from. And *nothing
    after changes what is before* is true of what is placed alone: while the owner is away, a late revocation or
    recovery still puts what the admins did in another order. To say so where the record promises it.
+   *Done (22 December):* said in *Decided* 2. The order itself is as it was.
 
 **Beside this record, on the same branch** (each read by an agent; the line each turns on read again by the reviewer;
 none run).
@@ -226,24 +257,37 @@ none run).
    (`introduce` puts it there in the act) and any other device holds this one's work, the retiring person's own phone
    too, which the leaving puts out. *Proposed:* leave only once a device of the successor's has said it holds this
    device's tips.
+   *Done (22 December), otherwise than proposed:* it leaves once a device of anyone who stays holds its work (the
+   successor's, another member's, a server's: `Peers.onlyHere(but)`), not one of its own person's, nor one not in the
+   workspace. The successor's alone could wait for ever on a space the successor does not read yet.
 10. **1010: Retire run again strands it.** The file's `settled` is made again from the plan, so a workspace left
     already is in neither list, `since()` says it waits for ever, and the sign-out never runs. `retiring.json` says
     again most of what the policy says: worked out at each look, only `to`, `folder` and a folder on its way need
     keeping.
+    *Done (22 December):* every workspace listed as the identity is retired is settled unless it is passed on; only
+    one that comes after counts as new. The file is as it was: not all it holds is the policy's to say.
 11. **1010: nothing says who goes on as whom where the successor has the place already** (`members.ts`, `goOnAs`: no
     `goes-on`, no `continues`), so the name beside theirs never shows.
+    *Done (22 December):* the leaving person's device says `continues` there, as the owner's path does.
 12. **[1000](1000-what-the-review-of-21-december-found.md) A1: the wait ends in the refusal it was to prevent.** A
     commit waiting for a tip a cutoff names that is not here is cut once the hour is over (`gate.ts`: `under.is`
     still `'waits'`, so `cut`), and a merge then takes the person's work out for everyone; the hour is kept in memory
     (`bringing.ts`, `commitWaitedFor`), so on a device that starts often it never ends instead. *Proposed:* no refusal
     written that rests on a commit not here; or the cutoff names, for each tip, the newest before it another device
     holds.
+    *Done (22 December), the first:* the commit waits for as long as the tip is not here (`bringing.ts`: the hour and
+    its memory gone), and nothing is refused by it. The cost: work resting on a tip that never comes (a branch its
+    remover let go of) waits for good, with what is built on it from that device. A space's cutoff waited for
+    (0959, `waitForCutoff`) still ends after an hour kept in memory: the same shape, left.
 13. **1000 A1: a removal made on a copy still arriving cuts all the person did** (`members.ts` asks `cutoffFor` with no
     `holdsWorkspace()`, as `self.ts` has for a revocation).
+    *Done (22 December):* `cutoffFor` (`node.ts`) refuses while this copy is still arriving ("Try again once it is
+    here"), for every removal that asks it.
 14. **1000 A1: one thing said three ways**: the remover's tips (`cutoff`, `inSpaces`), the spaces left open with their
     readers' `cutoff`s, and the genesis's one list (`founding.ts`). One way would do, every space the person read left
     open and the remover's device saying its cutoff as a reader; it names the tips by space, which the owner declined
     on 22 December.
+    *Left:* as the owner declined it.
 
 ## Steps
 

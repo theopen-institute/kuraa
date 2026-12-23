@@ -105,7 +105,8 @@ passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits,
 [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
-commits held on a device has in its past waits there, up to an hour, while some of them have not come; what is in the
+commits held on a device has in its past waits there while some of them have not come, for as long as they have not
+(1013's review of 22 December: after an hour it was refused, and a merge took it out for everyone); what is in the
 workspace's own history waits for commits of that history alone, never for those of a space the device does not read,
 [1000](../decisions/1000-what-the-review-of-21-december-found.md), A1).
 

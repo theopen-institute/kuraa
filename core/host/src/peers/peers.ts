@@ -787,10 +787,17 @@ export class Peers {
 
   /**
    * This device's work that no other device is known to hold (0402: before its copy is removed): onlyHere.ts. Empty:
-   * everything here is held elsewhere too, as far as this device last heard.
+   * everything here is held elsewhere too, as far as this device last heard. `but`: a person whose devices do not count,
+   * nor any device not in the workspace (1010: their other devices are out as they leave, and what only those hold is
+   * held by no one who stays).
    */
-  async onlyHere(): Promise<string[]> {
-    return onlyHere(this.host.git, await this.node.heads(), this.workspaceLinks().map((l) => l.spaces ?? {}));
+  async onlyHere(but?: string): Promise<string[]> {
+    const links = this.workspaceLinks();
+    if (but === undefined) return onlyHere(this.host.git, await this.node.heads(), links.map((l) => l.spaces ?? {}));
+    const { in: inside } = await this.node.identity.devices();
+    const stays = (key: string) => inside.has(key) && inside.get(key)!.person !== but;
+    const remotes = new Set((await this.node.identity.members()).filter((m) => stays(m.key)).map((m) => m.name));
+    return onlyHere(this.host.git, await this.node.heads(), links.filter((l) => stays(l.key)).map((l) => l.spaces ?? {}), (remote) => remotes.has(remote));
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */

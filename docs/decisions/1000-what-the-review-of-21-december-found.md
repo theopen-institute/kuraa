@@ -597,7 +597,8 @@ Each item a branch of its own with the test that shows it, merged one at a time,
   a server a stolen computer added stays too, until taken off your list).*
 - Whether a removal says which space each tip is of (A1). `inSpaces` is one list for all of them, so someone who reads
   one space may wait up to an hour on a tip of another they do not read, before a removed person's work there is
-  refused. Said per space there is no such wait, but every member, and a server carrying the workspace, is told which
+  refused (since 1013's review of 22 December it waits with no end, and is not refused: a refusal resting on a commit
+  not here took the person's work out for everyone). Said per space there is no such wait, but every member, and a server carrying the workspace, is told which
   space each tip is of; 0959's `cutoff` tells that already, of the spaces a removal leaves open alone. It changes what
   is signed: with protocol 34 or at a later raise. *Settled (owner, 2026-12-22): not said; one list, as built.*
 

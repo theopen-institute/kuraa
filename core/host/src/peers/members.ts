@@ -524,7 +524,8 @@ export class Members {
    * This person's place here for another identity of theirs, `s` (1010), who is put on record here first. The owner's
    * passes at once: given by the operations there are, then handed on by their identity's own act (`word.handover`), and
    * placed by this device, which alone may. Anyone else's is asked for: their identity says it goes on as the other
-   * (`word.goesOn`), for an admin to give the place (recognise). Nothing where the other has it already.
+   * (`word.goesOn`), for an admin to give the place (recognise); where the other has it already, only said by this
+   * device that they go on in it (`continues`), for their name to be shown beside the other's once they have left.
    */
   async goOnAs(s: Successor, word: { handover: HandoverGiver; goesOn: GoesOnGiver }): Promise<void> {
     const { policy, me } = await this.node.policy();
@@ -533,7 +534,10 @@ export class Members {
     await this.node.identity.introduce(s);
     if (!policy.isOwner(me)) {
       if (!hasPlace(policy, me, to)) await this.sayGoesOn(me, to, word.goesOn);
-      else await this.node.membersChanged();
+      else {
+        await sayContinues(this.continuityWork(), me, to);
+        await this.node.membersChanged();
+      }
       return;
     }
     await this.node.checkpointing.placeAll();

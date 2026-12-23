@@ -109,19 +109,12 @@ export interface Publication { id: string; path: string; space: string | null; v
 export interface Perm { write?: string[]; read?: string[]; space?: string }
 
 /**
- * Why an operation did not count (0078, judged in one order since 0504; where there is no base too since 0616):
- * refused, its maker could not make it where it fell in the order (`refused` says why). (A join by a link for one
- * person used before it is refused too, `linkUsed`.)
+ * A clash (0078, judged in one order since 0504): an operation that did not count, as its maker could not make it
+ * where it fell in the order. Nothing wins over it: it was refused.
  */
-export type ClashWhy = 'refused';
-
-/** A clash (0078): the operation that did not count, the one it lost to, and why. */
 export interface Clash {
   lost: string;
-  /** None: nothing wins over a refused operation, it was not allowed where it fell (kept for the clash's shape). */
-  won: string | null;
-  why: ClashWhy;
-  /** Where it was refused in the one order (0504): why its maker could not make it there. */
+  /** Why its maker could not make it there (none: it was passed over, made on a device no longer theirs). */
   refused?: Refusal;
 }
 

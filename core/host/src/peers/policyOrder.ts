@@ -25,9 +25,6 @@ export function pinIn(records: MemberRecord[], workspace: string): string | null
   return starts[0] ?? genesis;
 }
 
-/** The policy as the records make it with no checkpoint counting (log.ts), from what it begins with (pinIn). */
-export const policyOf = (records: MemberRecord[], workspace: string): Policy => policyByLog(logOrder(records, workspace, []).order, workspace, pinIn(records, workspace));
-
 export interface SettledRecords {
   /** The log (log.ts, logOrder): the records in the one order, what the chain places and then the tail. */
   order: MemberRecord[];
@@ -110,19 +107,8 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
 }
 
 /** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
-export const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], from?: SaidState): string =>
+const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], from?: SaidState): string =>
   logState(logOrder(records, workspace, keys, false).order, workspace, pin, from);
-
-/**
- * The state a checkpoint after `previous` placing `placed` says, as the records make it: for one made by hand (a test's),
- * its chain followed back by the checkpoints on record, none of them judged.
- */
-export function stateSaid(records: readonly MemberRecord[], workspace: string, pin: string | null, previous: string | null, placed: readonly string[]): string {
-  const byId = new Map(records.filter((r) => r.kind === 'checkpoint' && r.workspace === workspace).map((r) => [r.subject, r]));
-  const keys: string[][] = [[...placed]];
-  for (let at = previous ? byId.get(previous) : undefined; at; at = at.previous ? byId.get(at.previous) : undefined) keys.push(at.placed ?? []);
-  return stateAt(records.filter((r) => ORDERED_KINDS.has(r.kind)), workspace, pin, keys.reverse().flat());
-}
 
 /** The policy as the log read makes it (log.ts, policyByLog). */
 export const policyRead = (read: Pick<SettledRecords, 'order'> & { base?: SaidState | null }, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin, read.base ?? undefined);
@@ -209,6 +195,3 @@ export function possibleOwners(records: readonly MemberRecord[], workspace: stri
   }
   return owners;
 }
-
-/** The log with no checkpoint counting (a device judging with none, or before it is pinned). */
-export const movingOrder = (records: readonly MemberRecord[], workspace: string): MemberRecord[] => logOrder(records.filter((r) => ORDERED_KINDS.has(r.kind)), workspace, []).order;

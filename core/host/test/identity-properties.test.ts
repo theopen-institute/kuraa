@@ -42,7 +42,8 @@ import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
 import { policyByLog as policyInOrder } from '../src/peers/log.js';
-import { recordOrder, stateSaid } from '../src/peers/policyOrder.js';
+import { recordOrder } from '../src/peers/policyOrder.js';
+import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;

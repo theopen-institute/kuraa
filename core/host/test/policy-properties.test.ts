@@ -419,8 +419,8 @@ function brokenInOrder(p: Policy, order: PolicyEntry[], forged: Set<string>): st
   // Every one judged that did not count is on record, refused.
   const lost = new Set(p.clashes.map((c) => c.lost));
   for (const id of p.judged) if (!p.counted.has(id) && !lost.has(id)) out.push(`${byId.get(id)!.op.t} did not count, with no clash on record`);
-  for (const c of p.clashes) if (c.why === 'refused' && p.counted.has(c.lost)) out.push('a refused operation counted');
-  for (const c of p.clashes) if (c.why === 'refused' && !c.refused) out.push('a refused operation says not why');
+  for (const c of p.clashes) if (p.counted.has(c.lost)) out.push('a refused operation counted');
+  for (const c of p.clashes) if (!c.refused) out.push('a refused operation says not why');
   return out;
 }
 
@@ -490,7 +490,7 @@ describe('the policy in one order (0504, its spike)', () => {
     const cyOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], cy.key);
     const boOut = makeOp(WS, { t: 'revoke', group: WORKSPACE, who: dee.id }, [head], bo.key);
     const policy = evaluateInOrder([...entries, cyOut, boOut], ctx);
-    expect(policy.clashes).toEqual([{ lost: boOut.id, won: null, why: 'refused', refused: 'alreadyOut' }]);
+    expect(policy.clashes).toEqual([{ lost: boOut.id, refused: 'alreadyOut' }]);
     const byId = new Map([...entries, cyOut, boOut].map((e) => [e.id, e]));
     const names = new Map([[cy.id, 'Cy'], [dee.id, 'Dee']]);
     // Dee is out, as Bo's would have had it: nothing to say, nor to make again (0883), though the clash stays on record.
@@ -518,7 +518,7 @@ describe('the policy with no base, in the order parents first then by ID (0616)'
       const counted = p.applied.slice(1);
       applied += counted.length;
       if (counted.some((a) => counted.some((b) => a !== b && !past.get(a)!.has(b) && !past.get(b)!.has(a)))) withConcurrent++;
-      for (const c of p.clashes) whys.add(c.refused ?? c.why);
+      for (const c of p.clashes) whys.add(c.refused ?? 'refused');
       if (p.servers.size) withServer++;
       const ops = all.filter((e) => p.applied.includes(e.id));
       if (ops.some((r) => r.op.t === 'revoke' && serverIds.includes(r.op.who))) serverOut++;

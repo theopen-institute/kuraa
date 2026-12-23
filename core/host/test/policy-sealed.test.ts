@@ -62,7 +62,7 @@ describe('the sealed marker (0073, Decided 15)', () => {
     expect(h.now().sealed).toBe(false);
     h.add({ t: 'sealed' }, A.key);
     expect(h.now().sealed).toBe(false);
-    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'ownersOnly' });
+    expect(h.lastClash()).toMatchObject({ refused: 'ownersOnly' });
     h.add({ t: 'sealed' }, h.O.key);
     expect(h.now().sealed).toBe(true);
   });
@@ -188,7 +188,7 @@ describe('readers only (0073, step 5)', () => {
   it('the owner as an audience (`owner`) is refused before the marker, and holds whoever is the owner after it', () => {
     const { h, A, B } = workspace();
     h.space(B, [B.id, 'owner']);
-    expect(h.lastClash()).toMatchObject({ why: 'refused', refused: 'other' });
+    expect(h.lastClash()).toMatchObject({ refused: 'other' });
     h.add({ t: 'sealed' }, h.O.key);
     const s = h.space(B, [B.id, 'owner']);
     expect([...h.now().audienceReaders(s)].sort()).toEqual([B.id, h.O.id].sort());

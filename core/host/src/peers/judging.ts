@@ -154,7 +154,7 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
   s.heads.add(e.id);
   const refused = refusal(e, who, s, j.env);
   if (refused) {
-    said.clashes.push({ lost: e.id, won: null, why: 'refused', refused });
+    said.clashes.push({ lost: e.id, refused });
     return;
   }
   s.counted.add(e.id);

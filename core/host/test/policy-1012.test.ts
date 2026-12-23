@@ -8,7 +8,8 @@ import { checkpointMessage, revokeKeyMessage, sign, signRecord, signsMessage, vo
 import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { policyRead, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
+import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
+import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { joinOp } from './policyOf.js';
 import { causeOf, clashWords, type Refusals } from '../src/peers/clashes.js';
@@ -360,7 +361,7 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(w.policy().clashes).toEqual([]);
     expect(w.policy().role(cy.id)).toBeNull();
     const fromTop = policyRead({ order: read.order }, WS, w.genesis.id);
-    expect(fromTop.clashes).toEqual([{ lost: refused.id, won: null, why: 'refused', refused: 'notAdmin' }]);
+    expect(fromTop.clashes).toEqual([{ lost: refused.id, refused: 'notAdmin' }]);
     expect(fromTop.judged).toContain(refused.id);
   });
 

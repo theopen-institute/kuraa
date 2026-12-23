@@ -49,7 +49,7 @@ export interface RulesInfo {
   /** The owner's alone (0687): files they hold that their file list leaves out, their readers not including them; who reads each in words. */
   notListed?: { path: string; readers: string }[];
   /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing), and what that does where it is not the same change (0923). */
-  clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean; redoWords?: string; place?: number; cause?: { id: string; place?: number }; where?: string }[];
+  clashes?: { lost: string; words: string; redo: boolean; redoWords?: string; place?: number; cause?: { id: string; place?: number }; where?: string }[];
   /**
    * Sealed (0073, step 5): spaces you read whose audience proposes someone you have not agreed to (the owner, by the
    * workspace's rule), each by one of its files, with how many it holds, who reads it now and who is proposed, in words.

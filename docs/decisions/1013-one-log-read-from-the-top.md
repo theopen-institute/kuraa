@@ -461,8 +461,11 @@ It is now asked as at the log's end, with a test.
 7. **`parentsFirst`** moves an operation a checkpoint placed before its parent; the judging would pass it over.
 8. **The statement's number in an operation** (0918) is written and read by nothing in the judging.
 9. **Refusal reasons that say one thing** (`alreadyOut` and `alreadyDone`; `other` for a dozen causes).
-10. Exports only tests use (`policyOf`, `movingOrder`, `stateSaid`, `NO_STATE`, the judge given to `recordOrder`): to
-    move beside the tests.
+10. Exports only tests use: `policyOf`, `movingOrder` and `stateSaid` moved beside the tests since
+    (`test/policyOrderOf.ts`); `NO_STATE` and the judge given to `recordOrder` left.
+
+Since, also removed: a clash's `won` and `why`, which said `null` and `refused` of every one (from the route's answer
+too; the page read neither).
 
 ## What the audit of 23 December found
 

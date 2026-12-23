@@ -40,9 +40,9 @@ describe('a workspace’s health', () => {
 
   it('says each change that did not count, failing, with the one to make again where you may (0078, 0876)', () => {
     const rules = { admin: true, rules: [], groups: [], clashes: [
-      { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false, place: 12, cause: { id: 'd'.repeat(64), place: 9 }, where: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.' },
-      { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
-      { lost: 'c'.repeat(64), won: null, why: 'refused', words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
+      { lost: 'a'.repeat(64), words: 'You took Bo out: it did not count, as they were already out', redo: false, place: 12, cause: { id: 'd'.repeat(64), place: 9 }, where: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.' },
+      { lost: 'b'.repeat(64), words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
+      { lost: 'c'.repeat(64), words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
     ] };
     expect(healthLines(facts({ rules }), NOW)).toEqual([
       // Each may be dismissed on this device (0937).

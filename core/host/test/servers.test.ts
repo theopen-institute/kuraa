@@ -248,7 +248,7 @@ describe('servers in the policy (0099)', () => {
     // The drop first: the join, by a key dropped, is refused. The join first: the drop takes the server out after it.
     const p = h.inOrder([drop, join]);
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'droppedKey' }]);
+    expect(p.clashes).toEqual([{ lost: join.id, refused: 'droppedKey' }]);
     expect(h.inOrder([join, drop]).isServer(s.id)).toBe(false);
     expect(h.now().isServer(s.id)).toBe(false);
     const again = evaluate([...h.entries].reverse(), h.ctx());
@@ -265,7 +265,7 @@ describe('servers in the policy (0099)', () => {
     const join = h.join(s, ada, { link: '5678567856785678', admitter: null, parents: at });
     const p = h.inOrder([unlink, join]);
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'unlinked' }]);
+    expect(p.clashes).toEqual([{ lost: join.id, refused: 'unlinked' }]);
     // An unlink takes back no join before it (0504; with no base, 0616).
     expect(h.inOrder([join, unlink]).isServer(s.id)).toBe(true);
   });
@@ -370,14 +370,14 @@ describe('the owner, in control of the workspace (0110)', () => {
     expect(p.mayRead(ada.id, cys)).toBe(true);
     expect(p.mayChangeSpace(bo.id, cys)).toBe(false);
     expect(p.mayChangeSpace(cy.id, cys)).toBe(true);
-    expect(p.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'notTheirs' }]);
+    expect(p.clashes).toEqual([{ lost: bos.id, refused: 'notTheirs' }]);
     // Put first (not placed yet, his ID ground lower): no space is made without a nonce, which makes its ID its
     // maker's, so his makes none and hers stands. Before 0932 it was his, and hers refused.
     const q = h.inOrder([bos, cys1]);
     expect(q.mayChangeSpace(bo.id, cys)).toBe(false);
     expect(q.mayChangeSpace(cy.id, cys)).toBe(true);
     expect(q.mayRead(bo.id, cys)).toBe(false);
-    expect(q.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'other' }]);
+    expect(q.clashes).toEqual([{ lost: bos.id, refused: 'other' }]);
     // Nor with a nonce of his own: the ID is not his.
     const forged = h.add({ t: 'space', id: cys, audience: [bo.id], nonce: 'ab'.repeat(16) }, bo, before);
     expect(h.inOrder([forged, cys1]).mayChangeSpace(bo.id, cys)).toBe(false);

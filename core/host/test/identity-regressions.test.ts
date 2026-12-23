@@ -10,7 +10,7 @@ import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
 import { policyByLog as policyInOrder } from '../src/peers/log.js';
-import { movingOrder } from '../src/peers/policyOrder.js';
+import { movingOrder } from './policyOrderOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }

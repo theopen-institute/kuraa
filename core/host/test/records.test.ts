@@ -417,7 +417,7 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     await id.takeRecords([record(out), record(up)]);
     const policy = await id.policy();
     expect(policy.role(c.person.id)).toBe('admin');
-    expect(policy.clashes).toEqual([{ lost: out.id, won: null, why: 'refused', refused: 'ownersOnly' }]);
+    expect(policy.clashes).toEqual([{ lost: out.id, refused: 'ownersOnly' }]);
     const { clashWords } = await import('../src/peers/clashes.js');
     const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo'], [c.person.id, 'Cy']]);
     const [said] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k);
@@ -458,7 +458,7 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     // to do first; no Make it again while Bo is not in.
     const grant = makeOp(ws.id, { t: 'grant', group: 'team', who: b.person.id, role: 'member' }, (await id.policy()).heads, myKey);
     await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: grant.id, op: grant.op, parents: grant.parents, signer: grant.signer, proof: grant.proof }, bo)]);
-    expect((await id.policy()).clashes).toEqual([{ lost: grant.id, won: null, why: 'refused', refused: 'notMember' }]);
+    expect((await id.policy()).clashes).toEqual([{ lost: grant.id, refused: 'notMember' }]);
     const at = Date.UTC(new Date().getFullYear(), 11, 19, 12);
     const [said] = await clashWords(await id.policy(), await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k, () => at);
     expect(said).toMatchObject({ lost: grant.id, redo: false, words: 'You put Bo in team on 19 Dec, but it had no effect: they weren’t in the workspace at that point. They need to be invited to the workspace first.' });

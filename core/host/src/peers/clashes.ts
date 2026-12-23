@@ -4,17 +4,15 @@
 // Workspace's Health, with whether this person may make the one that lost again,
 // and what doing so does (0923).
 import { CHANGERS } from './changers.js';
-import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
+import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import { logKey } from './log.js';
 import type { MemberRecord } from './records.js';
 
 /** A clash as the app shows it. */
 export interface ClashInfo {
-  /** The change that did not count, and the one it lost to (none: it was refused where it fell in the order). */
+  /** The change that did not count: refused where it fell in the order. */
   lost: string;
-  won: string | null;
-  why: ClashWhy;
   words: string;
   /** Whether this person may make the change that lost again, after both. */
   redo: boolean;
@@ -85,7 +83,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
   const at = new Map(from.judged.map((id, i) => [id, i]));
   // With the changes refused where they fell, those a key signed after it was signed out (1013: passed over, `cut`):
   // they had no effect either, and nothing else says so.
-  const cut: Policy['clashes'] = [...(refusals?.passedOver ?? [])].filter(([, why]) => why === 'cut').map(([lost]) => ({ lost, won: null, why: 'refused' }));
+  const cut: Policy['clashes'] = [...(refusals?.passedOver ?? [])].filter(([, why]) => why === 'cut').map(([lost]) => ({ lost }));
   const list = [...from.clashes, ...cut].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
   const signedOut = new Set(cut.map((c) => c.lost));
@@ -108,7 +106,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${why}.${first ? ` ${first}` : ''}`;
     const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
     const placed = refusals ? await whereOf(refusals, c.lost, lost, c.refused, lostBy, signedOut.has(c.lost), counted, personOf, name, path, madeAt) : {};
-    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo, ...(again ? { redoWords: again } : {}), ...placed });
+    out.push({ lost: c.lost, words, redo, ...(again ? { redoWords: again } : {}), ...placed });
   }
   return out;
 }

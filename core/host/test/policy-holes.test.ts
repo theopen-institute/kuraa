@@ -8,7 +8,8 @@ import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey,
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { ORDERED_KINDS, judgeFor, policyRead, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
+import { ORDERED_KINDS, judgeFor, policyRead, recordOrder } from '../src/peers/policyOrder.js';
+import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { logKey } from '../src/peers/log.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';

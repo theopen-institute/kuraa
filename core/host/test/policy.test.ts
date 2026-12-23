@@ -288,7 +288,7 @@ describe('a workspace’s policy', () => {
     const inOrder = (h: ReturnType<typeof history>, order: PolicyEntry[]) => evaluateInOrder([...linearOrder(h.entries.filter((e) => !order.includes(e))), ...order], h.ctx());
     /** Two made at the same time, as a device with no base puts them: the lower ID first. */
     const noBase = (a: PolicyEntry, b: PolicyEntry) => (a.id < b.id ? [a, b] : [b, a]);
-    const refused = (refusal: string, ...lost: PolicyEntry[]) => lost.map((e) => ({ lost: e.id, won: null, why: 'refused', refused: refusal })).sort((x, y) => (x.lost < y.lost ? -1 : 1));
+    const refused = (refusal: string, ...lost: PolicyEntry[]) => lost.map((e) => ({ lost: e.id, refused: refusal })).sort((x, y) => (x.lost < y.lost ? -1 : 1));
 
     it('are put in one order with no base, the lower ID first, whatever order they came in', () => {
       const { h, base } = start();

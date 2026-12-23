@@ -130,7 +130,7 @@ export const settingsStrings = {
     noDocument: 'Open a document to change its settings.',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
-    /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
+    /** In the bar at the window's foot, on a phone at the foot of the list (0552): another workspace opened, Settings staying open on it. */
     switchWorkspace: 'Workspace',
     /** Beside the heading of the list, quietly: the release this device's host runs, or that it runs from the repository. */
     release: (version: string | null) => (version ? `Kuraa ${version}` : 'Kuraa, from the repository'),

@@ -63,17 +63,6 @@ function judged(j: Judging, order: PolicyEntry[]): Policy {
 }
 
 /**
- * The policy in one order, taken up from a state said in full (stateSaid; a checkpoint's: checkpoints.ts): `order` is
- * what comes after it, judged as evaluateInOrder judges, and nothing before it is judged again, or needed. So how an
- * entry before the state was judged is whoever said the state's word, and a change to the judging changes nothing
- * before it.
- */
-export function evaluateFrom(order: PolicyEntry[], ctx: PolicyContext, state: string): Policy {
-  if (!ctx.pin) return evaluateInOrder([], ctx);
-  return judged(judgingAt(ctx.pin, state, ctx), order);
-}
-
-/**
  * The judging as it goes (1013: the reader as one step): the policy's state (`s`: all the next entry is judged by, and
  * all a policy is made from), and what is said of the entries judged so far (`said`), which nothing is judged by.
  * judgingFrom begins it, from a genesis's state; judgeNext takes the next entry of the order; policyNow is the policy
@@ -184,15 +173,17 @@ const read = (v: unknown): unknown => {
 };
 
 /**
- * The judging's state said in full, one way (1013: what a checkpoint may carry, and every device holding the log up to
- * it works out the same): all the entries after it are judged by. Not in it: what is said of the entries judged so far
+ * The judging's state said in full, one way (1013: what a checkpoint says the hash of, log.ts, logState, and every
+ * device holding the log up to it works out the same): all the entries after it are judged by. Not in it: what is said of the entries judged so far
  * (which counted, which were refused and why), which nothing is judged by.
  */
 export const stateSaid = (j: Judging): string => JSON.stringify(canonical(j.s));
 
 /**
  * The judging taken up from a state said in full (stateSaid), at the genesis `id`: the entries after it judged as if
- * all before had been: nothing before it is needed.
+ * all before had been. No device reads so (every one reads the log from the top); it is what shows that the state
+ * holds all the next entry is judged by (policy-properties.test.ts), which is what two devices saying the same state
+ * agree on.
  */
 export function judgingAt(id: string, state: string, ctx: PolicyContext): Judging {
   return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx, grants: new Map() }, said: { judged: [], passedOver: new Map(), clashes: [] } };

@@ -5,9 +5,8 @@ import { claimants, identitiesOf, personOfKey, whoOf, type Who } from './who.js'
 import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
-import { checkpointsOf, readChain, type Base, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import type { SaidState } from './log.js';
-import { LOG_KINDS, logKey, logOrder, logState, logStateOf, policyByLog } from './log.js';
+import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
+import { LOG_KINDS, logKey, logOrder, logState, policyByLog } from './log.js';
 
 /** The records the policy is read from: the log's (log.ts, LOG_KINDS), and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
@@ -50,35 +49,22 @@ export interface SettledRecords {
   owner: string | null;
   /** Checkpoints by the owner's device whose state this device works out otherwise (1013; readChain): not followed. */
   disagrees: string[];
-  /** The last state said in full by a checkpoint of the chain this device agreed with (1013), with the operations it covers: what the log after it is judged from; null, from the genesis. */
-  base: SaidState | null;
   /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
   stateAfter(placed: readonly string[]): string;
-  /** That state in full (judging.ts, stateSaid), where the next checkpoint is to say it; else undefined. */
-  fullAfter(placed: readonly string[]): string | undefined;
 }
-
-
-/** After how many entries placed since the last state said in full a checkpoint says it again (1013). */
-export const FULL_EVERY = 200;
-
-/** A chain's base as the log is read from it (log.ts, policyByLog): the state, and the entries it stands for, the first `count` places. */
-export const saidBy = (keys: readonly string[], base: Base | null | undefined): SaidState | undefined =>
-  (base ? { state: base.state, covered: new Set(keys.slice(0, base.count)) } : undefined);
 
 /**
  * The workspace's log as the records held make it (1013; log.ts): what the chain of the owner's checkpoints places, in
  * its order, then what is not placed yet. No checkpoint counts without a `pin`.
  * `judge`: what reads the chain, for a test that counts what it asks (else the records', judgeFor).
- * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings.
+ * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings while it runs.
  */
 export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
   const held = new Map(mine.filter((r) => LOG_KINDS.has(r.kind)).map((r) => [logKey(r), r]));
-  const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, keys: [], base: null, final: [], waitingFor: null, disagrees: [] };
-  const from = saidBy(read.keys, read.base);
+  const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, keys: [], final: [], waitingFor: null, disagrees: [] };
   const log = logOrder(mine, workspace, read.keys);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
@@ -95,20 +81,16 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,
-    base: from ?? null,
-    stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed], from),
-    // The first checkpoint says the state in full, and one does again once FULL_EVERY entries are placed since the last.
-    fullAfter: (placed) => (!read.chain.length || read.keys.length + placed.length - (read.base?.count ?? 0) >= FULL_EVERY
-      ? logStateOf(logOrder(mine, workspace, [...read.keys, ...placed], false).order, workspace, pin, from).said : undefined),
+    stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
   };
 }
 
 /** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
-const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[], from?: SaidState): string =>
-  logState(logOrder(records, workspace, keys, false).order, workspace, pin, from);
+const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string =>
+  logState(logOrder(records, workspace, keys, false).order, workspace, pin);
 
 /** The policy as the log read makes it (log.ts, policyByLog). */
-export const policyRead = (read: Pick<SettledRecords, 'order'> & { base?: SaidState | null }, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin, read.base ?? undefined);
+export const policyRead = (read: Pick<SettledRecords, 'order'>, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin);
 
 /** What the chain is read by (readChain), from the records held: the log over what a chain places, and who is who by it. */
 export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>): ChainJudge {
@@ -142,15 +124,13 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
   };
   return {
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
-    policy: (keys, base) => policyByLog(placedOnly(keys), workspace, pin, saidBy(keys, base)),
+    policy: (keys) => policyByLog(placedOnly(keys), workspace, pin),
     is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
-    agrees: (c, keys, base) => {
+    agrees: (c, keys) => {
       if (agreed?.has(c.id)) return true;
-      // And the state it says in full, where it says one, is the one this device works out: the hash is of it.
-      const mine = logStateOf(placedOnly(keys), workspace, pin, saidBy(keys, base));
-      const same = c.state === mine.state && (c.full === undefined || c.full === mine.said);
+      const same = c.state === stateAt(mine, workspace, pin, keys);
       if (same) agreed?.add(c.id);
       return same;
     },

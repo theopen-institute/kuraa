@@ -10,9 +10,9 @@
 import { hashing } from '../base/crypto.js';
 import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import TinyQueue from 'tinyqueue';
-import { canonical, evaluateFrom, evaluateInOrder, judgingAt, linearOrder, type PolicyContext } from './judging.js';
+import { canonical, evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
-import { factRecords, identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type Who, type WhoFact } from './who.js';
+import { identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type Who, type WhoFact } from './who.js';
 import type { Policy } from './policy.js';
 
 /** The kinds the log holds, each with a place in it. */
@@ -215,28 +215,6 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
 }
 
-/**
- * A state said in full that the log is read from (1013; a checkpoint's: checkpoints.ts), and the entries it stands for,
- * by key (logKey): those the chain had placed by then. Nothing of them is read again, nor needed.
- */
-export interface SaidState {
-  state: string;
-  covered: ReadonlySet<string>;
-}
-
-/** A state in full, as its text holds it: the judging's (judging.ts, stateSaid), and what its entries said of who is who (who.ts). */
-interface Full { judging: string; who: WhoFact[] }
-/** Null: not a state in full (a text taken at another's word that is none): the log is then read from the top. */
-function readFull(state: string): Full | null {
-  try {
-    const v = JSON.parse(state) as { judging?: unknown; who?: unknown } | null;
-    if (!v || typeof v.judging !== 'object' || !v.judging || !Array.isArray(v.who)) return null;
-    return { judging: JSON.stringify(v.judging), who: v.who as WhoFact[] };
-  } catch {
-    return null;
-  }
-}
-
 /** The kinds who is who is worked out from. */
 const WHO_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key']);
 
@@ -248,14 +226,11 @@ const WHO_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['key-event', 'vo
  * before stands. A handover is its giver's identity's key's as that identity stood at the handover. Nothing after an
  * entry is asked about it: the same log read again, with more after it, judges it the same.
  */
-export function policyByLog(order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): Policy {
+export function policyByLog(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   interface Then { w: Who; ids: Map<string, IdentityState> }
-  // From a state said in full: who is who begins from what it says of the entries it stands for, which are passed by.
-  const base = from ? readFull(from.state) : null;
-  const stood = base ? factRecords(base.who, workspace) : null;
-  const before: MemberRecord[] = stood ? [...stood.records] : [];
+  const before: MemberRecord[] = [];
   const at = new Map<string, () => Then>();
   // Who was who after the first `n` entries: worked out only where an operation asks, once for all between two changes.
   const thenAt = (n: number) => {
@@ -264,13 +239,12 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       if (made) return made;
       const list = before.slice(0, n);
       const ids = identitiesOf(list);
-      return (made = { w: whoOf(list, ids, true, stood?.servers), ids });
+      return (made = { w: whoOf(list, ids, true), ids });
     };
   };
   let now: (() => Then) | null = null;
   const entries = [];
-  const after = order.filter((x) => x.workspace === workspace && !(base && from!.covered.has(logKey(x))));
-  for (const r of parentsFirst(after, workspace, base ? judgingAt(pin, base.judging, none).s.known : [])) {
+  for (const r of parentsFirst(order.filter((x) => x.workspace === workspace), workspace)) {
     if (r.kind === 'policy') {
       const e = policyEntry(r);
       if (!at.has(e.id)) {
@@ -299,8 +273,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       return !!state && keyNow(state, key);
     },
   };
-  // Taken up from a state said in full (a checkpoint's), where one is given: what it covers is not judged again.
-  return base ? evaluateFrom(entries, ctx, base.judging) : evaluateInOrder(entries, ctx);
+  return evaluateInOrder(entries, ctx);
 }
 
 /**
@@ -310,24 +283,18 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
  * what, what each may read and change, the spaces, the servers, who and which keys are out and what of theirs still
  * counts, the links used and ended, what is published, how it is sealed, each maker's share, which operations a later
  * one may name), and what each entry said of who is who (who.ts, WhoFact). Not in it: names and box keys (a later statement of the same claim changes them, and nothing of who
- * is in), what a device alone knows (what it waits for), and which entries were refused and why. The same whether read
- * from the genesis or taken up from a state said in full on the way (`from`). A change to what this says is a change
- * of protocol: a device reading otherwise follows no checkpoint.
+ * is in), what a device alone knows (what it waits for), and which entries were refused and why. A change to what
+ * this says is a change of protocol: a device reading otherwise follows no checkpoint.
  */
-export const logState = (order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): string => logStateOf(order, workspace, pin, from).state;
-
-/** logState, with what it is the hash of: the state in full (`said`), which a checkpoint may carry. */
-export function logStateOf(order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): { state: string; said: string } {
-  const p = policyByLog(order, workspace, pin, from);
-  const base = from ? readFull(from.state) : null;
-  const after = order.filter((r) => r.workspace === workspace && !(base && from!.covered.has(logKey(r))));
+export function logState(order: readonly MemberRecord[], workspace: string, pin: string | null): string {
+  const p = policyByLog(order, workspace, pin);
   // What the entries say of who is who, each once, in the log's order: with the judging's state, all the next entry
-  // is judged by, and all a device beginning here needs of what came before.
+  // is judged by.
   const facts = new Map<string, WhoFact>();
-  for (const f of [...(base?.who ?? []), ...after.map(whoFact)]) if (f) facts.set(JSON.stringify(canonical(f)), canonical(f) as WhoFact);
+  for (const f of order.filter((r) => r.workspace === workspace).map(whoFact)) if (f) facts.set(JSON.stringify(canonical(f)), canonical(f) as WhoFact);
   const who = [...facts.values()];
   // One text: the judging's own (said one way already; null where the log holds no policy yet), then the facts.
   const said = `{"judging":${p.said() || 'null'},"who":${JSON.stringify(who)}}`;
   // The hash is of that text, with the workspace and the genesis it is read from: nothing beside it.
-  return { said, state: hashing('sha256').update(JSON.stringify(['kuraa-log-state-3', workspace, pin, said])).digest('hex') };
+  return hashing('sha256').update(JSON.stringify(['kuraa-log-state-3', workspace, pin, said])).digest('hex');
 }

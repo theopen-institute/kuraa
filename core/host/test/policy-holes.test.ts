@@ -90,10 +90,10 @@ let world: { records: MemberRecord[]; pin: string } | null = null;
  * place (1013): the one given (nextCheckpoint's), or, made by hand, as the records of the workspace made last have it now
  * (what it places must be among them already).
  */
-function checkpoint(said: { previous: string | null; placed: string[]; state?: string; full?: string }, d: Device, signing = d.signing): MemberRecord {
+function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing): MemberRecord {
   const state = said.state ?? stateSaid(world!.records, WS, world!.pin, said.previous, said.placed);
-  const id = checkpointId(said.previous, said.placed, state, said.full);
-  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.full !== undefined ? { full: said.full } : {}), ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
+  const id = checkpointId(said.previous, said.placed, state);
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
 }
 
 /** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */

@@ -141,7 +141,6 @@ export class Identity {
       deviceKey: () => this.deviceKey(),
       deviceName: () => this.deviceName(),
       pin: () => this.pin(),
-      fromState: () => this.fromState(),
       policy: (list) => this.policy(list),
       records: () => this.records(),
       who: (list) => this.who(list),
@@ -830,31 +829,7 @@ export class Identity {
 
   /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
   async pin(): Promise<string | null> {
-    // With it, the last checkpoint agreed with, once: every reader of the order asks the pin first.
-    const [pin, agreed] = await Promise.all([this.settings.pin(), this.agreedKept === undefined ? this.settings.agreed() : null]);
-    if (this.agreedKept === undefined) this.agreedKept = this.agreedSeed = pin ? agreed : null;
-    return pin;
-  }
-
-  /** The last checkpoint of the chain read that says the state in full (1013): what a link names for the device joining by it; null, none. */
-  async fromState(): Promise<string | null> {
-    return [...(await this.settled()).chain].reverse().find((c) => c.full !== undefined)?.id ?? null;
-  }
-
-  /** Take a checkpoint as agreed with, it and those before it, at the word of the link joined by (join.ts): the log is read from the state it says. */
-  async setAgreed(checkpoint: string): Promise<void> {
-    await this.settings.setAgreed(checkpoint);
-    this.agreedKept = this.agreedSeed = checkpoint;
-    this.orderMemo = null;
-  }
-
-  /** The last checkpoint of the chain read, agreed with, kept (kuraa.agreed): the log is read from there after a start. */
-  private async keepAgreed(read: SettledRecords): Promise<void> {
-    const tip = read.chain.at(-1)?.id ?? null;
-    if (tip && this.agreedKept !== undefined && tip !== this.agreedKept && this.agreed.has(tip)) {
-      this.agreedKept = tip;
-      await this.settings.setAgreed(tip);
-    }
+    return this.settings.pin();
   }
 
   /** Keep the genesis this device trusts: made or founded here, or named by the link it joined by (pin). */
@@ -927,9 +902,7 @@ export class Identity {
   /** What this device kept of the chain it read let go of: the checkpoint it agreed with (and, from before 0.37, a handover it followed). */
   private async forgetChain(): Promise<void> {
     await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
-    await this.settings.write((g) => g.unsetSetting('kuraa.agreed'));
     this.agreed.clear();
-    this.agreedKept = this.agreedSeed = null;
   }
 
   /**
@@ -978,8 +951,6 @@ export class Identity {
     }
     const policy = Promise.resolve().then(async () => {
       const read = this.orderOf(records, ws?.id ?? '', pin);
-      // This device's own records (not a list another device sent): the last checkpoint agreed with is kept.
-      if (!list) await this.keepAgreed(read).catch(() => undefined);
       return policyRead(read, ws?.id ?? '', pin);
     });
     this.policyMemo = { key, asked, policy };
@@ -994,17 +965,14 @@ export class Identity {
   }
 
   /**
-   * What was refused in the whole log, each at its place (1013: "derivable in a fixed way from the log"): the log read
-   * once from the top, as the policy is where no checkpoint says a state in full. A policy taken up from such a state
-   * knows only what was refused after it (the state says which entries counted, not why the others did not), so what
-   * shows the refusals (Health, pathRules.ts) asks here. Worked out once for the same policy.
+   * What was refused in the whole log, each at its place (1013: "derivable in a fixed way from the log"): as the
+   * policy has it, read from the top as it always is, with where the chain places each entry. What shows the refusals
+   * (Health, pathRules.ts) asks here. Worked out once for the same policy.
    */
   async refusals(): Promise<Refusals> {
     const policy = await this.policy();
     if (this.refusalsMemo?.policy === policy) return this.refusalsMemo.said;
-    const [ws, pin] = [await this.workspace(), await this.pin()];
-    const read = await this.settled();
-    const p = read.base ? policyRead({ order: read.order }, ws?.id ?? '', pin) : policy;
+    const [read, p] = [await this.settled(), policy];
     // Each entry's place: what the chain places, counted from 1; what is not placed yet has none (it may still move).
     const places = new Map(read.keys.map((k, i) => [k, i + 1]));
     const said: Refusals = { clashes: p.clashes, judged: p.judged, passedOver: p.passedOver, counted: p.counted, places, order: read.order };
@@ -1021,23 +989,12 @@ export class Identity {
    */
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
-  /** The checkpoints whose state this device has worked out and found as they say (policyOrder.ts, judgeFor): not worked out again at each reading. */
+  /** The checkpoints whose state this device has worked out and found as they say (policyOrder.ts, judgeFor): not worked out again at each reading, while it runs. */
   private readonly agreed = new Set<string>();
-  /** The last checkpoint agreed with as the settings keep it (config.ts, agreed); undefined: not read yet (pin). */
-  private agreedKept: string | null | undefined;
-  /** That checkpoint, until the records are first read: it and those before it were agreed with before this start. */
-  private agreedSeed: string | null = null;
 
   private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
     const key = `${workspace}\0${pin ?? ''}\0${this.listKey(records)}`;
     if (this.orderMemo?.key === key) return this.orderMemo.value;
-    if (this.agreedSeed) {
-      // What this device agreed with before it last stopped: the checkpoint kept and each before it. A checkpoint's
-      // ID says all before it and its state, so one agreed with stays so.
-      const previous = new Map(records.filter((r) => r.kind === 'checkpoint' && r.workspace === workspace).map((r) => [r.subject, r.previous]));
-      for (let at: string | undefined = this.agreedSeed; at && previous.has(at) && !this.agreed.has(at); at = previous.get(at)) this.agreed.add(at);
-      this.agreedSeed = null;
-    }
     const value = recordOrder(records, workspace, pin, this.agreed);
     this.orderMemo = { key, value };
     return value;
@@ -1054,9 +1011,7 @@ export class Identity {
   async settled(): Promise<SettledRecords> {
     const ws = await this.workspace();
     const records = await this.records();
-    const read = this.orderOf(records, ws?.id ?? '', await this.pin());
-    await this.keepAgreed(read).catch(() => undefined);
-    return read;
+    return this.orderOf(records, ws?.id ?? '', await this.pin());
   }
 
   /** The policy operations on record in this workspace, by ID. */

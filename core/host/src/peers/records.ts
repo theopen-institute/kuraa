@@ -134,11 +134,6 @@ export interface MemberRecord {
   /** checkpoint: what it says the log makes up to its last place (1013; log.ts, logState). One from before says none, and is read by no device. */
   state?: string;
   /**
-   * checkpoint: now and then, all the entries after it are judged by, said in full (1013; judging.ts, stateSaid): a
-   * device that has agreed with the checkpoint takes the judging up from here, and judges nothing before it again.
-   */
-  full?: string;
-  /**
    * continues (0686): `subject`, a removal from the workspace (a policy operation's hash) that took out someone who lost
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
    * whose `proof` signs continuesMessage. Said only: what the policy gives each is its operations'.
@@ -326,8 +321,6 @@ const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
 /** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
 export const MOST_PLACED = 500;
-/** The most a checkpoint's state said in full may be (1013), in characters: far more than a workspace's policy takes. */
-export const FULL_MOST = 4_000_000;
 /**
  * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
  * identity's claim on a signing key by the two (claimKey, 0939).
@@ -342,7 +335,7 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, full: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
@@ -354,7 +347,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
   // `state`: what it says the log makes up to its last place (1013; log.ts, logState); one from before says none, and is read by no device (checkpointsOf).
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional(), full: z.string().max(FULL_MOST).optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).

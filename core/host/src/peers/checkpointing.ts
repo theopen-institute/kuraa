@@ -80,7 +80,7 @@ export class Checkpointing {
     if (!(await this.ownersDevice(read))) return null;
     const next = nextCheckpoint(read);
     if (!next) return null;
-    const id = checkpointId(next.previous, next.placed, next.state, next.full);
+    const id = checkpointId(next.previous, next.placed, next.state);
     // Written already, and not counted (the chain reads this device as no owner's where it would go): said once, not again.
     if (id === this.written) {
       if (!this.notCountedSaid) this.ctx.log(`peers: the policy's checkpoint ${id.slice(0, 8)}… written here does not count in the chain as read; not written again`);
@@ -109,10 +109,10 @@ export class Checkpointing {
 
   /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
-    const id = checkpointId(said.previous, said.placed, said.state, said.full);
+    const id = checkpointId(said.previous, said.placed, said.state);
     const key = await this.ctx.signing();
     const ws = await this.ctx.identity.workspace();
-    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.full !== undefined ? { full: said.full } : {}), ...(said.previous ? { previous: said.previous } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
+    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.previous ? { previous: said.previous } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
     return id;
   }
 

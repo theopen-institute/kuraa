@@ -194,8 +194,6 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   };
   // The workspace's genesis, as the link's grant names it: no other policy counts here (0066).
   if (l.grant?.genesis) await node.identity.setPin(l.grant.genesis);
-  // And the last state said in full its maker had agreed with (1013): taken at its word, and the log read from there.
-  if (l.grant?.genesis && l.from) await node.identity.setAgreed(l.from);
   if (o.name) await node.identity.setDeviceName(o.name);
   // The device that made the link is the first to look for.
   await node.identity.addRemote(l.issuer.key, l.issuer.name);

@@ -75,8 +75,8 @@ const SHOWN = 20;
 /**
  * The policy's clashes in words, the latest first (by where the change that
  * lost is in the one order). `path`: a permission's path in the clear, where
- * this device knows it (null: a private one). `refusals`: what was refused in the whole log (Identity.refusals), where
- * the policy was taken up from a state said in full and knows only what was refused since (1013).
+ * this device knows it (null: a private one). `refusals`: what was refused in the log, each with its place in it
+ * (Identity.refusals; 1013).
  */
 export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined, refusals?: Refusals): Promise<ClashInfo[]> {
   const from = refusals ?? policy;

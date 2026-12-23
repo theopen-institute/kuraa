@@ -419,11 +419,6 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect((await a.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     expect((await b.host.peers!.status()).settling).toMatchObject({ unmovedSince: null, waitingFor: null });
     const invitation = await inviteFrom(b);
-    // And the last state said in full its maker read (1013): a device joining by it reads the log from there, and reads the same.
-    const saidInFull = (await idB.records()).filter((r) => r.kind === 'checkpoint' && r.full !== undefined).map((r) => r.subject);
-    expect(saidInFull.length).toBeGreaterThan(0);
-    expect(saidInFull).toContain(decodeLink(invitation).from);
-    expect((await settledOn(idB)).chain).toContain(decodeLink(invitation).from);
     const cy = await createPerson('Cy', join(people, 'cy', 'person.json'));
     const dirC = join(mkdtempSync(join(tmpdir(), 'kuraa-peer-c-')), 'notes');
     dirs.push(join(dirC, '..'));

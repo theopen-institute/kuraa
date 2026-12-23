@@ -100,12 +100,6 @@ export interface InviteLink {
    * device or held by a server (withoutSecret, boundTo), as the link's secret half is not.
    */
   historyKey?: string;
-  /**
-   * The last checkpoint saying the state in full that its maker had agreed with (1013), its ID, signed with the rest:
-   * the device joining takes the judging up from there, at its maker's word, as it takes the genesis, and works out
-   * only what comes after. None: none said yet, and the log is read from its first entry.
-   */
-  from?: string;
 }
 
 /** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
@@ -204,12 +198,10 @@ const HINTS_READ = 8;
  * workspace is read. The list after its maker's key, empty, was the devices it came into the workspace through
  * (0761: no longer in a link), kept in the text so that what is signed is the same on every version.
  */
-export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, topic: string, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null, from?: string) =>
+export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, topic: string, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null) =>
   Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList([]), topic, ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
     // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
-    ...(forkedFrom ? [`fork:${forkedFrom}`] : []),
-    // The last state said in full its maker had agreed with (1013).
-    ...(from ? [`from:${from}`] : [])));
+    ...(forkedFrom ? [`fork:${forkedFrom}`] : [])));
 
 // A link written compactly (0761): its fields as bytes, not as hex in text, by compact-encoding (Holepunch's, as the
 // peers' messages are), behind a first byte that says the form; base64url after `kuraa-invite:`. About half as long as
@@ -231,7 +223,6 @@ const OWNER_READS = 256;
 const READERS_READ = 512;
 const HISTORY_KEYED = 1024;
 const HANDED_OVER = 2048;
-const FROM_STATE = 4096;
 
 const ROLES: readonly JoinRole[] = ['admin', 'member', 'server'];
 
@@ -267,7 +258,7 @@ function compactFields(l: InviteLink): Field[] {
   // The seed alone: the public half is the grant's linkKey (decodeLink puts the two together again).
   const seed = l.linkSecret && l.grant?.linkKey ? l.linkSecret.slice(0, 64) : undefined;
   const flags = (l.once ? ONCE : 0) | (l.workspace.forkedFrom ? FORKED : 0) | (hints ? HINTED : 0) | (l.grant ? GRANTED : 0) | (l.tip ? TIPPED : 0) | (seed ? KEYED : 0)
-    | (l.secretHash ? HASHED : 0) | (l.bound ? BOUND : 0) | (l.reading === 'owner' ? OWNER_READS : l.reading === 'readers' ? READERS_READ : 0) | (l.historyKey ? HISTORY_KEYED : 0) | (l.from ? FROM_STATE : 0);
+    | (l.secretHash ? HASHED : 0) | (l.bound ? BOUND : 0) | (l.reading === 'owner' ? OWNER_READS : l.reading === 'readers' ? READERS_READ : 0) | (l.historyKey ? HISTORY_KEYED : 0);
   const fs = [field(c.uint8, FORM), field(c.uint, flags), field(c.hex, l.workspace.id), field(key32, l.topic)];
   if (l.workspace.forkedFrom) fs.push(field(c.string, l.workspace.forkedFrom));
   fs.push(field(key32, l.issuer.key), field(c.string, l.issuer.name), field(linkId, l.id), field(c.uint, l.expires), field(signature, l.signature));
@@ -281,7 +272,6 @@ function compactFields(l: InviteLink): Field[] {
   if (l.secretHash) fs.push(field(key32, l.secretHash));
   if (l.bound) fs.push(field(key32, l.bound.signer), field(signature, l.bound.proof));
   if (l.historyKey) fs.push(field(key32, l.historyKey));
-  if (l.from) fs.push(field(key32, l.from));
   return fs;
 }
 
@@ -326,14 +316,13 @@ function decodeCompact(bytes: Buffer): InviteLink {
   const historyKey = flags & HISTORY_KEYED ? key32.decode(s) : undefined;
   // A link of before 0.37 named the handover its maker had followed (0942): read past, as no device reads by one now.
   if (flags & HANDED_OVER) key32.decode(s);
-  const from = flags & FROM_STATE ? key32.decode(s) : undefined;
   if (!id || !hex.test(id) || !Number.isSafeInteger(expires) || (tip !== undefined && !/^[0-9a-f]{40,64}$/.test(tip)) || (seed && !grant?.linkKey)) throw new Error('damaged');
   return {
     workspace: { id, forkedFrom }, topic, issuer, id: lid, expires, once: !!(flags & ONCE), signature: sig,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}),
     ...(seed ? { linkSecret: `${seed}${grant!.linkKey!}` } : {}), ...(secretHash ? { secretHash } : {}), ...(bound ? { bound } : {}),
     ...(flags & OWNER_READS ? { reading: 'owner' as const } : flags & READERS_READ ? { reading: 'readers' as const } : {}),
-    ...(historyKey ? { historyKey } : {}), ...(from ? { from } : {}),
+    ...(historyKey ? { historyKey } : {}),
   };
 }
 
@@ -369,5 +358,5 @@ export function checkLink(l: InviteLink, o: { workspace: string; members: string
 
 /** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
 export function linkSigned(l: InviteLink): boolean {
-  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.topic, l.tip, l.grant?.linkKey, l.secretHash, l.workspace.forkedFrom, l.from), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
+  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.topic, l.tip, l.grant?.linkKey, l.secretHash, l.workspace.forkedFrom), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
 }

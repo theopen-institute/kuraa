@@ -159,6 +159,92 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
   key).
 - **[1010](1010-an-identity-retired-without-a-new-rule.md)** needs no protocol of its own, and is released with it.
 
+## What the review of 22 December found
+
+A second chat read the branch at `f9bf88332` (steps 1 to 4 and the first of 5 built), at the owner's asking: is this a
+coherent model of records; what is missing, said twice, or more complicated than it need be; does it fail safely. The
+first two and the cost were shown by running them (scripts over `log.test.ts`'s helpers, not kept: each is to be a
+test); the rest by reading. Nothing here is decided: each is the owner's, and struck as it is done.
+
+**The log.**
+
+1. **A statement has no place of its own, so what is placed still changes.** A checkpoint places a claim (the identity
+   and the signing key), and every statement held for it is read at the claim's place (`log.ts`, `put`). After any
+   change of an identity each device states its key again under the identity's new key (`keyRecords.ts`, `vouch`: it
+   looks only for a statement by the key now), and the store keeps it beside the first (`saidKey` has the identity's
+   key in it). That statement is never placed, and counts from the old place. Shown: Bo, an admin, recovers his
+   identity without his phone; the phone's key then lets Di in, refused; all of it placed. A statement of the same key
+   under Bo's new identity key then comes: with the same places, `stateAt` gives another state, and Di's admission
+   counts. So (a) *more after it changes nothing before* does not hold for what is placed; (b) the state a checkpoint
+   says is not the chain's alone, and a device that holds the statement after the owner's wrote the checkpoint reads
+   another for good, the owner's own among them; (c) what a device agreed with is kept in memory (`Identity.agreed`),
+   so it shows only after a restart; (d) a device holding an operation and not yet the later statement it names
+   (`n`) disagrees until it comes, and Health says so as failing. Not traced: whether the app states a key left behind
+   again in use. *Proposed:* a statement that could change whose a key is (the first under each of the identity's
+   keys) is an entry, placed by a key of its own; in the placed part only placed statements are read.
+2. **A handover is undone as the log begins again.** With nothing placed a handover comes after every recovery of its
+   giver's identity and is refused (`log.ts`, the `owner` case; the rule above), and step 4 lets go of the chain that
+   made it final and of the handover each device followed. Shown: Ada hands the workspace to Bo, Bo makes Cy an admin,
+   Ada later recovers her identity; read with nothing placed, Ada owns it again and Cy is no admin. Ada's device then
+   writes the first checkpoint, for good. The replay of the owner's 27 workspaces shows it only if one has that past.
+   *Proposed:* the carry keeps which handovers the chain of before made final, read as placed first; or the first
+   checkpoint is written only by whoever that chain says owns the workspace.
+3. **A disagreement has no way out.** The owner's device writes nothing while any checkpoint held disagrees
+   (`checkpointing.ts`, `writeNow`), and no record is let go of: one such checkpoint ends settling for good. Safe, as
+   every device then reads the same order with nothing placed after the last agreed; not graceful, as Health says
+   "Update Kuraa on both" for good, which mends nothing where the cause is 1. *Proposed:* the owner's device writes
+   beside it, from the last checkpoint it agrees with (the longer chain wins already), after a wait or when asked;
+   Health says what differs.
+4. **The state is a hash: it tells, and mends nothing.** A device that reads another state learns that it does, not
+   what the owner's is; a new device still reads the whole history; the forms of before must still be read (the first
+   item under *Not decided*). Said in full, a state would serve all three. It would then hold what `logState` leaves
+   out today, each of which later judging reads: whom each link let in and who let them in (`admitted`, `admitters`),
+   who was taken out (`takenOut`), links ended for one group (`unlinkedIn`), the spaces a removal left open and their
+   readers' cutoffs (`opens`, `spaceCuts`), keys once servers' (`wasServer`).
+5. **Every checkpoint's state is worked out again at each start**, and the owner's device writes one a second or two
+   after each change. Measured on the owner's Mac, the first reading after a start: 101 checkpoints (20 people) 0.2 s,
+   201 0.5 s, 401 (40 people) 2.5 s: faster than the square of the chain; read again with what was agreed kept,
+   0.4 s for the last, which grows too (`judgeFor`, `is`, works who is who out for each checkpoint). A phone is slower.
+   *Proposed:* what was agreed kept on disk, once 1 is mended (till then it would hide 1 for good).
+6. **How one chain is chosen of two is as before** (`readChain`: a branch by a key since revoked, a handover taken up,
+   given away, by an identity's act or a device's key), where *Decided* 4 says it goes; step 3 kept it for the owner.
+   Most of it defends a handover from its giver: one rule in its place is to be looked for before step 6 shows
+   anything by it.
+7. **Left over:** `PolicyContext.final` is read by the judging and given by nothing (`policyByLog` passes none);
+   `TRANSITION(0979, until 0.37)` is read still in `judging.ts` and `checkpoints.ts`, and 0915's forms are past due.
+8. **The order of what is not placed is the most intricate part** (`logOrder`: five ranks, operations kept back for a
+   revocation, the least of two revocations that each name what the other's key did, and what is stuck waiting for
+   whichever wait is first in a map). The same on every device; where the next surprise will come from. And *nothing
+   after changes what is before* is true of what is placed alone: while the owner is away, a late revocation or
+   recovery still puts what the admins did in another order. To say so where the record promises it.
+
+**Beside this record, on the same branch** (each read by an agent; the line each turns on read again by the reviewer;
+none run).
+
+9. **[1010](1010-an-identity-retired-without-a-new-rule.md): the identity retired leaves before its successor holds
+   the work.** `hub-retire.ts`, `goOn`: it leaves, and then signs out, once a device of the successor's is on record
+   (`introduce` puts it there in the act) and any other device holds this one's work, the retiring person's own phone
+   too, which the leaving puts out. *Proposed:* leave only once a device of the successor's has said it holds this
+   device's tips.
+10. **1010: Retire run again strands it.** The file's `settled` is made again from the plan, so a workspace left
+    already is in neither list, `since()` says it waits for ever, and the sign-out never runs. `retiring.json` says
+    again most of what the policy says: worked out at each look, only `to`, `folder` and a folder on its way need
+    keeping.
+11. **1010: nothing says who goes on as whom where the successor has the place already** (`members.ts`, `goOnAs`: no
+    `goes-on`, no `continues`), so the name beside theirs never shows.
+12. **[1000](1000-what-the-review-of-21-december-found.md) A1: the wait ends in the refusal it was to prevent.** A
+    commit waiting for a tip a cutoff names that is not here is cut once the hour is over (`gate.ts`: `under.is`
+    still `'waits'`, so `cut`), and a merge then takes the person's work out for everyone; the hour is kept in memory
+    (`bringing.ts`, `commitWaitedFor`), so on a device that starts often it never ends instead. *Proposed:* no refusal
+    written that rests on a commit not here; or the cutoff names, for each tip, the newest before it another device
+    holds.
+13. **1000 A1: a removal made on a copy still arriving cuts all the person did** (`members.ts` asks `cutoffFor` with no
+    `holdsWorkspace()`, as `self.ts` has for a revocation).
+14. **1000 A1: one thing said three ways**: the remover's tips (`cutoff`, `inSpaces`), the spaces left open with their
+    readers' `cutoff`s, and the genesis's one list (`founding.ts`). One way would do, every space the person read left
+    open and the remover's device saying its cutoff as a reader; it names the tips by space, which the owner declined
+    on 22 December.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -226,3 +312,8 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link. *Settled by this record's
   step 4: by themselves.*
+- **Whether a checkpoint says its state in full** (the review's 4): it would mend a device that reads otherwise, spare a
+  new one the history and let the forms of before go, and makes the owner's device's word what the others take where
+  they cannot work it out.
+- **How a disagreement is mended** (the review's 3): by the owner's device writing beside the checkpoint, by itself or
+  when asked.

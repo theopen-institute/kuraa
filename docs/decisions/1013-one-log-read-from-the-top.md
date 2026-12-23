@@ -464,6 +464,67 @@ It is now asked as at the log's end, with a test.
 10. Exports only tests use (`policyOf`, `movingOrder`, `stateSaid`, `NO_STATE`, the judge given to `recordOrder`): to
     move beside the tests.
 
+## What the audit of 23 December found
+
+The second audit, asked for by the owner of a chat apart from the one building, once the state said in full and the
+review above were in (at `d7d42f439`): the new chain rule, the state said in full and what a joining or returning
+device takes at its word, the judging as one step. One case run as a test that prints (not kept in the repository);
+the rest read. The judging itself was not read again line by line: its property tests (taken up from a state reads
+the same as from the top) were relied on. Not looked at, as before: the gate, sealed spaces, 1010's retiring, 1000's
+cutoffs, and `clashes.ts`.
+
+**Mended, as the first audit asked** (by reading and by the tests added; not run again here): the made-up revocation
+(its 1: only a revocation that is its person's word keeps operations back, `itsPersonsWord`); the lost device key
+alone (its 2: it hands nothing over, and its branch loses to the one that places its revocation, `cutAt`). The window
+until the revocation is placed stays, as said under *What it gives up*.
+
+**One case, run: the identity's key of before takes the workspace after the recovery, with a shorter chain.** Ada has
+a laptop, which holds her identity's key and wrote the first checkpoint, and a phone. The laptop is lost; Ada recovers
+on the phone (`rotate`, keeping the phone's key), and the phone places everything: 5 checkpoints, owner Ada, nothing
+left in the tail. Whoever holds the laptop then forks from the first checkpoint: a revocation of the phone's key
+signed by the identity's key of before, someone let in, the workspace handed to them by the identity's act. Every
+reader takes that branch, owner changed, no disagreement said: with 10 checkpoints, and with 4, shorter than Ada's 5.
+By reading, why: each branch counts the other's writers as cut (`cutAt`), so that rule decides nothing, and
+`givenAway` then makes Ada's branch lose whatever the lengths, as it was written by the giver.
+
+How it stands beside the owner's decision of 23 December (under *Not decided*: a handover made on a stolen device,
+from before its key's revocation, left as it is): that text speaks of a branch from before the *device* key's
+revocation. Here the identity itself was recovered and the recovery placed before the fork was made, and the fork
+need not be longer, so recovering closes nothing: the key of before can do this at any later time, and the way out
+stays the workspace claimed again. Whether the decision was meant to reach this is the owner's to say. If not, the
+mend has the shape of the rule just built: a branch whose handover was made by an identity's key that the other
+branch has since replaced (a `rotate` placed there) loses to it. Its cost is the one said there already: a giver who
+recovers their identity after handing over could then take the handover back, until the receiver's device has written
+on after it.
+
+**Read, and found to hold:**
+
+- **The state said in full.** Devices there already still work it out, and pass over one they read otherwise. A
+  checkpoint's ID covers what it says in full (`checkpointId`), so the text cannot be changed under it. A device
+  joining takes the checkpoint its link names (`from`) at its maker's word: an admin who lies there misleads only
+  whom they invite, who would have had the admin's word for the workspace anyway.
+- **A mend to the judging in a later release** leaves devices on the chain they agreed with (`kuraa.agreed`), and new
+  ones begin from the link's state. A device that loses its settings and does not join again by a link works the
+  chain out from the genesis (the first checkpoint always is), and may then read otherwise than the rest; joining
+  again by a link mends it.
+
+**Not finished, nothing wrong by it:**
+
+- The one step covers the judging alone. Who is who is still worked out from slices of the log (`thenAt` in
+  `policyByLog`), and whose device wrote each checkpoint from the top (`whoAt` in `judgeFor`), so the cost of reading
+  still grows with the chain, and a state said in full is two things side by side (the judging's state, and who is
+  who as records with no signature, `factRecords`).
+- A revocation's proof still covers the key alone, not whose it is nor what its maker had seen (the first audit's 1,
+  the part answered *Not built*).
+- `judgingAt` takes a state's text with no check of its shape beyond `readFull`; it is the owner's device's word
+  either way, and a device there already compares what it works out.
+- In `logOrder`, what an entry waits for is named by the map's order (`waits`): shown only, never read by the judging.
+
+**Simpler, still:** the ten items the review of 23 December left are agreed with; its 1 to 3 (the handover followed
+and `givenAway`, operations kept back for a revocation in the tail, `takenUp`) take the most away, and its 1 is the
+rule the case above turns on, so the two are best decided together. Beside them: who is who made part of the one
+step, so a state said in full is one thing.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -567,3 +628,8 @@ It is now asked as at the log's end, with a test.
 - **Whether a device holds to the checkpoints it has followed** (the audit's 2 and 3), and what is shown where two
   of the owner's follow one.
 - **Whether the reader is made one step from state to state** (the audit's 5), before or after the release.
+- **Whether the handover on a stolen device, left as it is, reaches one made after the owner's identity was
+  recovered** (the audit of 23 December): the identity's key of before takes the workspace then too, with a shorter
+  chain. Left, or a branch whose handover was made by an identity's key the other branch has replaced loses.
+- **Whether who is who joins the one step** (the audit of 23 December), so a state said in full is one thing and
+  no checkpoint's writer is worked out from the top.

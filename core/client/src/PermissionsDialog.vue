@@ -82,13 +82,21 @@ watch([() => read.value.mode, me], () => {
   if (!folder.value && read.value.mode === 'chosen' && me.value && !read.value.chosen.includes(me.value)) read.value.chosen = [me.value, ...read.value.chosen];
 });
 
-/** The group of the people chosen to change the workspace, as a permission names it (0508); null where there are none. */
-const changersEntry = computed(() => (people.value?.changers === 'chosen' && people.value.changersGroup ? `group:${people.value.changersGroup}` : null));
+/**
+ * Whether a group is offered: one with anyone in it. The app's own, of the people chosen to change the workspace (0508),
+ * only while they are chosen, or where this permission names it already: while everyone may change things, links put
+ * people in it all the same (0729), and it is no group anyone made.
+ */
+function offered(group: { name: string; entries: unknown[] }): boolean {
+  if (group.name !== people.value?.changersGroup) return group.entries.length > 0;
+  const named = [...(info.value?.own?.read ?? []), ...(info.value?.own?.write ?? []), ...(info.value?.readers ?? [])];
+  return people.value.changers === 'chosen' || named.includes(`group:${group.name}`);
+}
 const namer = computed(() => permissionNamer(people.value));
 const nameOf = (w: string) => namer.value(w);
 /** Who can be chosen: groups first (they last as people come and go), then the admins, then people. */
 const choices = computed(() => [
-  ...groups.value.filter((g) => g.entries.length || `group:${g.name}` === changersEntry.value).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
+  ...groups.value.filter(offered).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
   { value: 'admins', label: S.permissions.admins, group: true },
   // The owner as such, in a sealed workspace (0073, step 5): whoever has the role.
   ...(people.value?.sealed ? [{ value: 'owner', label: S.permissions.theOwner, group: true }] : []),

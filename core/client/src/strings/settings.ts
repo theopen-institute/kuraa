@@ -48,7 +48,6 @@ export const settingsStrings = {
      * someone who already uses Kuraa, where each way in is said plainly.
      */
     existing: 'I already use Kuraa',
-    existingQuestion: 'Sign in',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
     signInAbout: 'On your other device, open Settings › You › Add a device… and type these words.',
@@ -75,7 +74,7 @@ export const settingsStrings = {
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
-    yoursLegend: 'Your workspaces',
+    yoursLegend: 'Copy to this device',
     /** Settings › You › Your workspaces, beneath their order (0484): those on your other devices, not here. */
     yoursElsewhere: 'On your other devices',
     /** Where it would be copied from (0464): "from", so that it is not read as on this device already. */

@@ -137,7 +137,6 @@ function onEscape() {
       />
       <!-- Someone who already uses Kuraa (0854): the ways in, each said plainly, and back to making an identity here. -->
       <template v-else-if="welcome && existing">
-        <p class="welcome-question">{{ S.settings.existingQuestion }}</p>
         <SubpanelLink
           v-if="person"
           class="welcome-other-device"

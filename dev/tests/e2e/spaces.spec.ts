@@ -146,6 +146,9 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     await expect(dialog).toContainText('Permissions for the folder plans');
     await expect(dialog.getByTestId('permissions-read').getByRole('radio', { name: 'Only you', exact: true })).toBeVisible();
     await dialog.getByTestId('read-chosen').check();
+    // The app's own group, of who may change the workspace, is not offered while everyone may (0508, 0729).
+    await expect(dialog.getByTestId('read-person:Bo')).toBeVisible();
+    await expect(dialog.getByTestId('permissions-read')).not.toContainText('can-change');
     await expect(dialog.getByTestId('reads-everything')).toContainText('As owner, you can read everything.');
     await dialog.getByTestId('read-group:The workspace’s admins').check();
     await dialog.getByTestId('permissions-save').click();

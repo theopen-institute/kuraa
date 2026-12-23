@@ -314,7 +314,7 @@ function decodeCompact(bytes: Buffer): InviteLink {
   const secretHash = flags & HASHED ? key32.decode(s) : undefined;
   const bound = flags & BOUND ? { signer: key32.decode(s), proof: signature.decode(s) } : undefined;
   const historyKey = flags & HISTORY_KEYED ? key32.decode(s) : undefined;
-  // A link of before 0.37 named the handover its maker had followed (0942): read past, as no device reads by one now.
+  // TRANSITION(1013, until 0.39): a link of before 0.37 named the handover its maker had followed (0942): read past, as no device reads by one now.
   if (flags & HANDED_OVER) key32.decode(s);
   if (!id || !hex.test(id) || !Number.isSafeInteger(expires) || (tip !== undefined && !/^[0-9a-f]{40,64}$/.test(tip)) || (seed && !grant?.linkKey)) throw new Error('damaged');
   return {

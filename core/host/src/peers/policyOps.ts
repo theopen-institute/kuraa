@@ -105,7 +105,7 @@ export type PolicyOp =
    */
   | { t: 'private-sealed'; on: boolean };
 
-// TRANSITION(0915, until 0.36): the two operations a workspace from before began with, read as the one genesis.
+// TRANSITION(0915, until 0.39): the two operations a workspace from before began with, read as the one genesis.
 /**
  * The forms a workspace from before was signed in (0712): a genesis naming its first admin, its owner, and after it a
  * fresh start from that genesis saying the policy as it stood, which every device pinned. Still read, as the records
@@ -140,7 +140,7 @@ export interface GenesisState {
   publications: Publication[];
   /** Publications' IDs unpublished, gone for good (0268). */
   unpublished: string[];
-  /** TRANSITION(0915, until 0.36): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
+  /** TRANSITION(0915, until 0.39): the base a start from before named its order to go on in (0504, gone with 0903); read, never made. */
   base?: string;
   /**
    * Sealed (0073, *Decided* 15): `true`, sealed as it was founded; `false`, founded unsealed by its owner's choice (0914),
@@ -224,7 +224,7 @@ export interface SignedEntry extends Omit<PolicyEntry, 'op'> {
 /**
  * The operation judging reads (0915): as signed, but for the forms from before (OldOp), read as the one genesis: a
  * start as a genesis with its state and no parents (its ID its own, so what names it still does), a genesis of the old
- * form as one whose state is its owner alone. TRANSITION(0915, until 0.36): the conversion.
+ * form as one whose state is its owner alone. TRANSITION(0915, until 0.39): the conversion.
  */
 export function readEntry(e: SignedEntry): PolicyEntry {
   const op = e.op;
@@ -248,7 +248,7 @@ const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${sig
 
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
-    // TRANSITION(0915, until 0.36): a genesis of the old form, by its admins.
+    // TRANSITION(0915, until 0.39): a genesis of the old form, by its admins.
     case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
@@ -266,7 +266,7 @@ function encodeOp(op: SignedOp): string {
     case 'owner-reads': return signedText('owner-reads', op.on ? 'on' : 'off');
     case 'sealed-refs': return signedText('sealed-refs');
     case 'private-sealed': return signedText('private-sealed', op.on ? 'on' : 'off');
-    // TRANSITION(0915, until 0.36): a start from before.
+    // TRANSITION(0915, until 0.39): a start from before.
     case 'start': return signedText('start', op.from, stateText(op.state));
   }
 }
@@ -431,7 +431,7 @@ export const policyOp = z.discriminatedUnion('t', [
   z.object({ t: z.literal('private-sealed'), on: z.boolean() }),
 ]);
 
-// TRANSITION(0915, until 0.36): the forms from before (OldOp), as records hold them signed.
+// TRANSITION(0915, until 0.39): the forms from before (OldOp), as records hold them signed.
 const oldOp = z.union([
   z.object({ t: z.literal('genesis'), admins: sortedUnique(hexKey), legacy: z.literal(false) }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => genesisState) }),

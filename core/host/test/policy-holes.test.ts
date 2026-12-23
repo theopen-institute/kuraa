@@ -128,9 +128,7 @@ describe('a handover is final (0942)', () => {
       previous = c.subject;
     }
     expect(w.policy().owner).toBe(bo.id);
-    // A device that joined by a link naming the handover reads the same; and since 0974 one that never followed it too:
-    // the giver's chain loses to the one making her handover final, however long.
-    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
+    // Every device reads the same (0974): the giver's chain loses to the one making her handover final, however long.
     expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
   });
 
@@ -165,7 +163,7 @@ describe('a handover is final (0942)', () => {
     expect(w.read().chain.length).toBe(3);
   });
 
-  it('nor does a chain of the giver’s from before it, placing that revocation first: no chain to a device that followed the handover', () => {
+  it('nor does a chain of the giver’s from before it, placing that revocation first', () => {
     const { w, phone, bo, first, handover } = handedOver();
     expect(w.policy().owner).toBe(bo.id);
     const cut = revocation(w, w.laptop.signing, phone, [w.genesis.id]);
@@ -280,7 +278,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     return { w, bo, bos, grant, first, handover, placing };
   }
 
-  it('a former owner’s longer chain from before their handover, shown by a link naming none, does not make them owner', () => {
+  it('a former owner’s longer chain from before their handover does not make them owner', () => {
     const { w, bo, grant, first, placing } = handed();
     // Ada, an admin still, with her laptop's key: Bo taken out, and more, each in a checkpoint of her own from before it.
     const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop, [grant.id]);
@@ -297,8 +295,6 @@ describe('a handover is final, whoever reads (0974)', () => {
     const dee = newcomer(w);
     expect(dee(w.records.filter((r) => !(r.kind === 'checkpoint' && late.has(r.subject)))).owner).toBe(w.ada.id);
     expect(dee().owner).toBe(bo.id);
-    // And a device that followed the handover, as before.
-    expect(newcomer(w)().owner).toBe(bo.id);
   });
 
   it('nor does one with keys she stated since, or an admin she made on it, who writes nothing', () => {

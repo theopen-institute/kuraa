@@ -1,4 +1,4 @@
-// TRANSITION(0915, until 0.36): your settings' store pinned to the fresh start its devices followed, as each workspace is (genesis-from-start.ts).
+// TRANSITION(0915, until 0.39): your settings' store pinned to the fresh start its devices followed, as each workspace is (genesis-from-start.ts).
 //
 // Your settings' store is a workspace of its own, its owner you, its other devices your computers and the servers you
 // handed it to (0830); its policy is judged as any workspace's. Founded before 0915, it was pinned to a genesis of the

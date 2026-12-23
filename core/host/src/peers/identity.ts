@@ -901,6 +901,7 @@ export class Identity {
 
   /** What this device kept of the chain it read let go of: the checkpoint it agreed with (and, from before 0.37, a handover it followed). */
   private async forgetChain(): Promise<void> {
+    // TRANSITION(1013, until 0.39): the handover a device of before 0.37 kept as followed, unset.
     await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
     this.agreed.clear();
   }

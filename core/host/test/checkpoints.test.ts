@@ -67,7 +67,7 @@ function history() {
   // The chain judged as the order is, by who is who as the test says it (no identities on record here).
   const byKeys = (keys: readonly string[]) => keys.map((k) => records.find((r) => recordKey(r) === k)).filter((r): r is MemberRecord => !!r);
   const revokedIn = (keys: readonly string[], k: string) => byKeys(keys).some((r) => r.kind === 'revoke-key' && r.subject === k && personOf(k) === r.person);
-  const chainJudge = { policy: (keys: readonly string[]) => judge(byKeys(keys)), is: (keys: readonly string[], k: string, p: string) => personOf(k) === p && !revokedIn(keys, k), holds: (k: string, p: string) => personOf(k) === p, cutAt: revokedIn, recoveries: () => 0 };
+  const chainJudge = { policy: (keys: readonly string[]) => judge(byKeys(keys)), is: (keys: readonly string[], k: string, p: string) => personOf(k) === p && !revokedIn(keys, k), cutAt: revokedIn, recoveries: () => 0 };
   const read = (list: MemberRecord[] = records) => recordOrder(list, WS, pin, undefined, chainJudge);
   /** The next checkpoint as the order reads it, written by `d`. */
   const next = (d: Device) => {

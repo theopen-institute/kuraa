@@ -1,6 +1,6 @@
 // How a workspace's policy is worked out from its operations (0066; docs/wiki/Policy-in-full.md): from the genesis it
-// is pinned to, whose state it begins with (0915; 0712's one set of rules), in one order, the checkpoints' (0903), or
-// where there is none parents first, then by hash (linearOrder, 0616), each operation judged by everything before it
+// is pinned to, whose state it begins with (0915; 0712's one set of rules), in one order, the log's (1013: log.ts, what
+// the checkpoints place, then the rest in logOrder's), each operation judged by everything before it
 // (refusal), and applied if it counts (effect). What each operation is, and who may make it, is said at the top of
 // policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
@@ -35,12 +35,12 @@ export interface PolicyContext {
 
 /**
  * The policy (see the top of this file, and docs/wiki/Policy-in-full.md), in one order (0504): each operation judged by everything
- * before it in `order` (the base's, the same on every device; where there is none, linearOrder's: 0616), not by its own
+ * before it in `order` (the log's, the same on every device: 1013, log.ts), not by its own
  * past; none made at the same time as another, so no restrictive wins (0078) and nothing narrowed together: one not
  * allowed where it falls is refused (a clash, `refused`, won by no one). What anyone ever made an admin
  * and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
- * parents (the checkpoints' does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
+ * parents (the log's does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
  * is given each operation it is asked about (1013: log.ts, policyByLog, asks the statement it names, and where the
  * order had come when it was made).
  */

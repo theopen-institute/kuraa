@@ -5,7 +5,7 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what two more reviews of 23
+**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what three more reviews of 23
 December found built too (below); the owner's review and the release left (2026-12-23).** The owner, after the
 review of [1012](1012-the-policy-reviewed-settled-work-judged-once.md): *"I think what I want should be extremely simple:
 an ongoing log of membership policy changes. It should be possible for everyone to build them from scratch, producing a
@@ -653,6 +653,43 @@ out from the top; unnoticed at a hundred entries); a link for one person used th
 has no reader; *removal at the door* (the second reviewer's D: someone taken out refused as their work arrives,
 not by a cutoff worked out after), for the owner's review.
 
+## What the last review found, and what was built of it (23 December, night)
+
+The owner asked for one more review of all the policy's code, then for what it recommended to be done, the simpler
+way wherever there were two. Two reviewers read the branch on their own, one the log and the judging, one the chain,
+the checkpoints and the gate, each with tests of its own. What was mended:
+
+1. **A drop comes after the claims on the key it drops.** Where neither was placed yet, the drop could fall first,
+   and the key's claim after it read as a key no one's.
+2. **A ring in the part not placed is broken, not left.** Entries that each wait for another (made so on purpose)
+   used to stay out for good; now the least of them, by kind then key, goes first, the same on every device.
+3. **A statement naming no box key is no entry.** The old vouches of before the box key were entries that gave no
+   fact; they are not in the log now. On the real workspaces this changes only how many entries wait, never who is
+   in or what counts.
+4. **A checkpoint that waits for a record no one has, by a key not the owner's, is passed over**, not waited for:
+   anyone could have held a chain back with one.
+5. **The gate judges a change under the key's cut and the person's cut both**, and asks one question of a commit
+   and of a merge (`mayChangeCounted`): they could disagree before.
+6. **A wait counts only the time spent asking.** A device asleep for a day no longer comes back to find its hour
+   spent.
+7. **Of several branches**, where only branches that merely wait are left, all are read again by length; and the
+   last tie is broken by what is waited for, so two devices never read two.
+8. Leftovers: comments that still spoke of the base and of the order by hash; three tests saying a thing twice or
+   naming a device "that followed the handover", which no device does now; the forms of before
+   ([0915](0915-one-genesis-and-the-rules-in-one-place.md)) marked to be read until 0.39, as the owner decided they
+   stay; what a device or a link of before 0.37 said of a handover followed, marked to go at 0.39.
+
+**Looked at and left.** `effect()`'s nine "nothing to change" branches are reached by no test and by none of the
+real workspaces (tried by making each throw): they are the second check behind `refusal`, and stay as that.
+`Chain.final` is read only by tests and the replay; kept, as they say by it which handovers are final.
+
+**Left to the owner** (also under *Not decided*): a second identity with a lesser ID taking a key's unplaced past;
+a first checkpoint over more than 500 unplaced entries after a recovery; where a revocation falls in the part not
+placed being said by whoever passes it on; a removed person's late changes to files limited to a group.
+
+Checked: typecheck, lint, the host's unit tests, the gate's tests, and the real workspaces read as before but for
+the count of entries waiting.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -716,6 +753,15 @@ not by a cutoff worked out after), for the owner's review.
 
 ## Not decided
 
+- **A key's unplaced past, claimed by two identities.** Where nothing of a key is placed yet, an identity with a
+  lesser ID that also claims it stands first; only the key's holder can make such a claim. One way: the identity the
+  key's own operations name stands. (The last review, 23 December.)
+- **A first checkpoint over more than 500 unplaced entries** after a recovery or a handover cannot be written. The
+  real logs hold a hundred at most. Recommended: left.
+- **Where a revocation falls in the part not placed** is said by whoever passes it on (the heads it names are not
+  under the identity's proof). It errs to the careful side. Recommended: left.
+- **A removed person's late changes to a file limited to a group** are judged by the rules as they stand now, as on
+  `main`; with it, *removal at the door*.
 - **Whether each workspace's log starts afresh.** *Settled by the owner (23 December): no. It was offered only if it made things simpler, and it does
   not without the workspaces there are being claimed again; the forms of before stay read, and the rest of step 5 is left.* The owner's workspaces on this Mac (23 read) hold 31 joins and 45
   admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`. So for the

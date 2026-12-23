@@ -365,8 +365,8 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
 }
 
 /**
- * The order with each of the workspace's operations after the operations it names as its parents (0504). The base
- * orders what devices append as they append it, and an operation can reach it before one it was made after (made
+ * The order with each of the workspace's operations after the operations it names as its parents (0504). A checkpoint
+ * places what its writer held as it held it, and an operation can be placed before one it was made after (made
  * while the base was still opening, its parent appended later; taken from a device before its parent was). Such an
  * operation waits until right after the last of its parents, and those waiting on it after it: the same on every
  * device, as it follows from the order alone, and nothing before it is judged otherwise. One whose parents never come

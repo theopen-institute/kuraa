@@ -172,7 +172,9 @@ names the signing key it is said with and carries that key's signature
   handover comes after every revocation, not placed yet, of the key that made it that had not seen it, and so
   counts for nothing: it is made again, if it was meant
   ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A revocation waits for nothing: one
-  naming a change not held here is placed all the same, after those of the changes it names that are here. Of
+  naming a change not held here is placed all the same, after those of the changes it names that are here. A key's drop comes after the
+  claims on that key; and where entries not placed yet each wait for another, the least of them goes first, so
+  nothing stays out for good. Of
   two branches ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)), one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them

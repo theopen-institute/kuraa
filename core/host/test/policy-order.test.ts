@@ -1,6 +1,6 @@
-// The policy's records in the one order (0504, 0903: policyOrder.ts, recordOrder) where no checkpoint counts yet: who is
-// who first, the operations parents first, each revocation after what its maker had seen, a recovery's changes after
-// its own revocations' heads; as a workspace from before was moved into its base, and as the tail is read today.
+// The policy's records in the one order (1013: log.ts, logOrder) where no checkpoint places them yet, as the tail is
+// read: each entry after what it rests on (a claim after its identity's key, an operation after its parents, a
+// revocation after what its maker had seen), the same on every device.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { checkpointMessage, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';

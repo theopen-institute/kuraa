@@ -22,7 +22,7 @@ import crypto from 'hypercore-crypto';
 import { clashWords } from '../src/peers/clashes.js';
 import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
 import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { evaluateInOrder, linearOrder, type PolicyContext } from '../src/peers/judging.js';
+import { evaluateInOrder, judgeNext, judgingAt, judgingFrom, linearOrder, policyNow, stateSaid, type PolicyContext } from '../src/peers/judging.js';
 import { evaluate, joinOp } from './policyOf.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
@@ -445,6 +445,30 @@ describe('the policy in one order (0504, its spike)', () => {
             expect(part.clashes).toEqual(whole.clashes.filter((c) => ids.has(c.lost)));
           }
         }), { numRuns: RUNS, seed: SEED + 4 });
+      });
+
+      it('taken up from its state said in full at any place, goes on as if it had read all before (1013)', () => {
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          const genesis = order.find((e) => e.op.t === 'genesis' && e.id === ctx.pin);
+          if (!genesis || genesis.op.t !== 'genesis') return;
+          const whole = judgingFrom(genesis.id, genesis.op.state, ctx);
+          for (const e of order) judgeNext(whole, e);
+          for (let k = 0; k <= order.length; k += Math.max(1, Math.floor(order.length / 6))) {
+            const before = judgingFrom(genesis.id, genesis.op.state, ctx);
+            for (const e of order.slice(0, k)) judgeNext(before, e);
+            // Those passed over for their parents are not among what later ones may name.
+            const seen = [...before.said.seen].filter((id) => before.said.passedOver.get(id) !== 'parents');
+            const after = judgingAt(genesis.id, stateSaid(before), ctx, seen);
+            for (const e of order.slice(k)) judgeNext(after, e);
+            expect(stateSaid(after)).toBe(stateSaid(whole));
+            const [p, q] = [policyNow(after), policyNow(whole)];
+            expect({ ...summary(p), counted: 0, clashes: 0 }).toEqual({ ...summary(q), counted: 0, clashes: 0 });
+            const later = new Set(order.slice(k).map((e) => e.id));
+            expect([...p.counted].filter((id) => id !== genesis.id).sort()).toEqual([...q.counted].filter((id) => id !== genesis.id && later.has(id) && !before.said.counted.has(id)).sort());
+          }
+        }), { numRuns: RUNS, seed: SEED + 6 });
       });
 
       it('is the same from the same order, any operation repeated', () => {

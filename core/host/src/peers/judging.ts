@@ -163,6 +163,39 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
   if (op.t === 'revoke' && op.group === WORKSPACE) s.removals.push({ who: op.who, id: e.id, ...(op.cutoff ? { cutoff: op.cutoff } : {}), ...(op.inSpaces ? { inSpaces: op.inSpaces } : {}) });
 }
 
+const byKey = (a: [string, unknown], b: [string, unknown]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+/** A value of the state said one way: a map as its entries by key, a set as its members in order, an object's fields by name. */
+const said = (v: unknown): unknown => {
+  if (v instanceof Map) return { $map: [...v].map(([k, x]) => [k, said(x)] as [string, unknown]).sort(byKey) };
+  if (v instanceof Set) return { $set: [...v].sort() };
+  if (Array.isArray(v)) return v.map(said);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(byKey).map(([k, x]) => [k, said(x)]));
+  return v;
+};
+const read = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(read);
+  if (!v || typeof v !== 'object') return v;
+  const o = v as Record<string, unknown>;
+  if (Array.isArray(o.$map)) return new Map((o.$map as [string, unknown][]).map(([k, x]) => [k, read(x)]));
+  if (Array.isArray(o.$set)) return new Set(o.$set as string[]);
+  return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, read(x)]));
+};
+
+/**
+ * The judging's state said in full, one way (1013: what a checkpoint may carry, and every device holding the log up to
+ * it works out the same): all the entries after it are judged by. Not in it: what is said of the entries judged so far
+ * (which counted, which were refused and why), which nothing is judged by.
+ */
+export const stateSaid = (j: Judging): string => JSON.stringify(said(j.s));
+
+/**
+ * The judging taken up from a state said in full (stateSaid), at the genesis `id`: the entries after it judged as if
+ * all before had been. `seen`: the operations the order had come to by then, which those after may name as parents.
+ */
+export function judgingAt(id: string, state: string, ctx: PolicyContext, seen: Iterable<string>): Judging {
+  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx, grants: new Map() }, said: { seen: new Set([id, ...seen]), judged: [], counted: new Set(), passedOver: new Map(), clashes: [] } };
+}
+
 /** The policy as the judging stands: made from its state alone, with what is said of the entries judged so far. */
 export function policyNow(j: Judging): Policy {
   const { s, ctx, said } = j;

@@ -135,10 +135,14 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
 
   // The caret at the end of the text, scrolled to, at the screen's foot.
   const last = editor.locator('p', { hasText: 'The last line.' });
-  await last.scrollIntoViewIfNeeded();
+  const height = await page.evaluate(() => innerHeight);
+  // (Its foot 100 px above the screen's: brought into view alone, WebKit puts it at the middle, by the keyboard's edge.)
+  await last.evaluate((el, foot) => {
+    const scroller = el.closest('.editor-scroll')!;
+    scroller.scrollTop += el.getBoundingClientRect().bottom - foot;
+  }, height - 100);
   await last.tap();
   await page.keyboard.press('End');
-  const height = await page.evaluate(() => innerHeight);
   const caret = () => page.evaluate(() => document.getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
 
   // A keyboard covering its lower 320 pixels, as iOS has the visual viewport say it: the caret, now, where it will be.

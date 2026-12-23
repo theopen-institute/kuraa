@@ -289,6 +289,84 @@ none run).
     on 22 December.
     *Left:* as the owner declined it.
 
+## What the audit of 22 December found
+
+A third chat read the branch at `7f6233c80`, at the owner's asking: is it overly complicated, is it insecure, what
+could be better. Read: this record, `log.ts`, `checkpoints.ts`, `checkpointing.ts`, `policyOrder.ts`, `who.ts`,
+`judging.ts`, and how `records.ts` takes a record. Not read: the gate, the sealed spaces, 1010's retiring, 1000's
+cutoffs. The first two were shown by running them (a scratch test over `policy-holes.test.ts`'s helpers, not kept in
+the repository: each is to be a test); the rest by reading. Nothing here is decided or mended: each is the owner's,
+and struck as it is done.
+
+**Holes.**
+
+1. **An admin keeps the owner's changes from ever settling** *(shown)*. A revocation's proof is its `personKey`'s
+   signature over the key revoked alone (`records.ts`, `revokeKeyMessage(subject)`): not the person it names, nor
+   `policyHeads`. `readRecord` asks no more, and `judge` takes a revocation from any admin's device (`managers`). So an
+   admin's device makes one that names the owner as `person` and the owner's signing key as `subject`, signed by the
+   admin's own identity's key, with a `policyHeads` no one holds. It counts for nothing in `whoOf`
+   (`revocationsCounting`), but `logOrder` keeps operations back for it all the same (`cutting`: only
+   `claimant.get(r.subject) === r.person` is asked, not whether the revocation counts, nor whose device passed it
+   on): as it waits for good on the operation not held, all the owner's key signs from then on is kept back for
+   good, last in the tail and never placed. Shown: Ada makes Bo an admin, all placed; Bo's device makes that
+   revocation; Ada takes Bo out, and the removal is never placed (`settles` 0, waiting for the made-up operation);
+   Bo, not naming the removal, lets Cy in, and that is placed and counts, for good. So an admin taken out stays one
+   in effect for as long as they like, and the owner's device is silent until it signs with another key.
+   *Proposed:* operations are kept back only for a revocation that counts by its identity's log as the log stands
+   (`revocationCounts`) and was passed on by a device of the key's own person (`ownWrapped`), as `who.ts` asks for a
+   cutoff already; and the identity's signature covers the person and what it says it had seen, so no one wraps
+   another's word.
+2. **A lost device of the owner's writes a longer chain from before, and it is read** *(shown)*. Of two branches the
+   one with a checkpoint by a key since cut loses (`readChain`, `compare`, `revoked`), asked of the part of each after
+   where they part, by all the records held (`judge.cut`). Where the owner had one device, the honest chain's own
+   past was written by the key now cut, so from an early checkpoint on both branches are a cut key's, and the longer
+   wins. Shown: Ada's laptop writes four checkpoints and is lost; her new device revokes its key and places the
+   revocation (five); the laptop's key, from the first checkpoint, places six operations of its own, lets Mal in and
+   hands the workspace to Mal, a checkpoint each: every reader takes that chain (nine), Mal owns the workspace, and
+   the handover is final. The handover is one by a device's key alone, read still (`TRANSITION(0979, until 0.39)`);
+   without it the lost key cannot hand over, but still writes over what the owner's device places for as long as it
+   likes, each time from before its revocation.
+3. **What is placed is not placed for good** *(read)*. A device keeps only the handover it followed (`Identity`,
+   `followed`); what it agreed with (`kuraa.agreed`) spares it work and holds it to nothing. So a longer branch from
+   before takes the place of what it read: in 2; where two devices of the owner's write at once (the wait of a second
+   or two at random makes it seldom, not never), and the loser's places go back to the tail, to be placed again in
+   what order the tail then has; and where the owner's device writes beside a checkpoint it reads otherwise (the
+   review's 3). *Decided* 2 and the first rule ("placed stays placed") say more than this.
+4. **The state as a hash makes a mend to the judging a break** *(read)*. A later release that judges any entry of
+   before otherwise (a bug mended) works out another state for the checkpoints that placed it. A device that kept
+   `kuraa.agreed` does not ask again and goes on; a new device, or one whose settings are gone, asks of each from the
+   first, never agrees, and follows no chain from there on, with the others holding it for good. The owner asked for
+   snapshots "to protect against erratic behavior in the case of future bugs"; this does the other thing. It speaks
+   for the item under *Not decided*, a state said in full.
+
+**More complicated than the model.** About 5,200 lines read the policy (`log.ts`, `checkpoints.ts`,
+`checkpointing.ts`, `policyOrder.ts`, `who.ts`, `judging.ts`, `policy.ts`, `policyOps.ts`, `kel.ts`, `records.ts` and
+what they lean on), 29 transitions marked, 19 kinds of operation. The rules above are few; three parts carry the
+weight:
+
+5. **Read once from the top is not how it runs.** `policyByLog` works who is who out again from a slice of the log at
+   each change (`thenAt`: `identitiesOf` and `whoOf`, made for all the records at once), and a checkpoint's state is
+   the whole log read again (`stateAt`), once for each checkpoint (the review's 5: 2.5 s for 401). That nothing after
+   changes what is before is so a property tested for, not how the reader is built.
+6. **The order of what is not placed** (the review's 8): 1 is in it.
+7. **Which of two chains is read** (the review's 6): some 200 lines (`compare`, `takenUp`, `givenAway`, 0979's
+   transition, the handover followed), and 2 passes through them.
+
+**Proposed**, each the owner's:
+
+- 1 mended now: a few lines, and a test.
+- **A device does not leave a checkpoint it has followed.** It keeps the last (as `kuraa.agreed` does, now holding
+  it); a new device takes the chain's end from the link it joins by, as it takes the handover; two checkpoints of
+  the owner's after one are said as a conflict (Health, and to the owner and admins), not chosen between. It mends
+  2 and 3 and lets most of 7 go. Its cost: devices that followed two branches stay apart until someone acts.
+- **The reader as one step**, from a state and an entry to a state, who is who with the policy: 5 by how it is
+  built, and a checkpoint asked of for what it places alone.
+- **The state said in full, now and then**, as the genesis says one (0915), a new device beginning from the last:
+  4, the cost of reading, the forms of before, and 0979's transition. Its cost: a new device takes the owner's
+  device's word for it; those there already still work it out and say where they read otherwise.
+- **No handover by a device's key alone from 0.37**: the two workspaces that hold one handed over again by their
+  owner's identity's act.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -361,3 +439,6 @@ none run).
   they cannot work it out.
 - **How a disagreement is mended** (the review's 3): by the owner's device writing beside the checkpoint, by itself or
   when asked.
+- **Whether a device holds to the checkpoints it has followed** (the audit's 2 and 3), and what is shown where two
+  of the owner's follow one.
+- **Whether the reader is made one step from state to state** (the audit's 5), before or after the release.

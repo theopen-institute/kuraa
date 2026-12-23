@@ -12,7 +12,7 @@ export default carry({
   id: 'settings-genesis-from-start',
   record: '0915',
   version: '0.34.1',
-  until: '0.36',
+  until: '0.39',
   scope: 'settings',
   what: 'your settings pinned to the fresh start your computers followed, as every workspace is, so the servers that carry them count again',
   ...pinToStart,

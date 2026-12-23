@@ -134,7 +134,7 @@ export default carry({
   id: 'genesis-from-start',
   record: '0915',
   version: '0.34.0',
-  until: '0.36',
+  until: '0.39',
   scope: 'workspace',
   what: 'pinned to the fresh start its devices followed, which is its genesis now, not the old genesis before it',
   ...pinToStart,

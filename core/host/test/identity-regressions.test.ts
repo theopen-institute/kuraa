@@ -214,8 +214,8 @@ describe('records judged from a device out (0792, A2)', () => {
     expect(judge(vouch, standing())).toBe('take');
     const genesis = makeOp(ws, { t: 'genesis', state: firstState(p.id) }, [], key);
     expect(judge(signRecord({ kind: 'policy', workspace: ws, subject: genesis.id, op: genesis.op, parents: genesis.parents, signer: genesis.signer, proof: genesis.proof }, device), standing())).toBe('take');
-    // Not what the device says of its own (its secret, its name for the workspace): refused, as before.
-    expect(judge(signRecord({ kind: 'secret', workspace: ws, subject: 'ee'.repeat(32) }, device), standing())).toBe('refuse');
+    // Not what the device says of its own (how much of the policy it holds, its name for the workspace): refused, as before.
+    expect(judge(signRecord({ kind: 'ack', workspace: ws, subject: 'ee'.repeat(32), policyHeads: [] }, device), standing())).toBe('refuse');
   });
 
   it('takes its person’s revocation from a device whose own key the thief revoked, once it says who it is again', () => {

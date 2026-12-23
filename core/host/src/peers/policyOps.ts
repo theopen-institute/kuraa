@@ -56,7 +56,6 @@ export type PolicyOp =
       /** What a server joined by it reads (0121): everything, as 0110 has it (the only reading there is yet). */
       reads?: 'all';
     }
-  | { t: 'rule'; path: string; by: string[] }
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
   | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
@@ -254,7 +253,6 @@ function encodeOp(op: SignedOp): string {
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
-    case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who, ...(op.given !== undefined ? [`n:${op.n}`, ...(op.link ? [`l:${op.link}`] : []), `k:${op.personKey}`, `g:${op.given}`] : []));
@@ -409,7 +407,6 @@ export const policyOp = z.discriminatedUnion('t', [
     .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
     .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
     .refine((o) => o.reads === undefined || o.role === 'server'),
-  z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
   z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
   z.object({ t: z.literal('owner'), who: hexKey, n: z.int().positive().optional(), link: linkId.optional(), personKey: identityKey.optional(), given: signature.optional() })
     // The identity's word (0979): its key, signature and number together, or none (made before); a link only with them.

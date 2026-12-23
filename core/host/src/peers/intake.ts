@@ -11,7 +11,6 @@ import type { KeyPair } from '../base/keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';
 import type { DevicesInOut } from './who.js';
 import type { RecordStore } from './recordStore.js';
-import { SECRET_KINDS } from './workspaceSecret.js';
 import { PEOPLE_KINDS, PEOPLE_MOST, checkpointsPast, overOutsiders, overShares, type PeopleMost } from './peopleQuota.js';
 
 /**
@@ -205,7 +204,7 @@ export class RecordIntake {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.ctx.store.keepRecord(r))) continue;
           // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
-          if (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind)) secret = true;
+          if (CHANGES_WHO.has(r.kind)) secret = true;
           await this.ctx.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
           if (CHANGES_WHO.has(r.kind)) stale = true;

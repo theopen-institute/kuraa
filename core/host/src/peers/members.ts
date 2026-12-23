@@ -763,7 +763,7 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     try {
       await this.node.identity.adminOp(op, await this.node.signingKeyNow());

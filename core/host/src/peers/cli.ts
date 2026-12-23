@@ -256,7 +256,9 @@ export async function peerCommand(argv: string[]): Promise<void> {
       const { key } = await asPerson(git, id, false);
       const by: string[] = [];
       for (const w of more) by.push(w === 'admins' || w.startsWith('group:') ? w : await personNamed(id, w));
-      await id.adminOp({ t: 'rule', path: arg, by: [...new Set(by)].sort() }, key);
+      // A permission that says its writers, and of reading what the path's said before (1013: no kind of its own).
+      const had = (await id.policy()).perms.get(arg);
+      await id.adminOp({ t: 'perm', path: arg, ...(by.length ? { write: [...new Set(by)].sort() } : {}), ...(had?.read ? { read: had.read } : {}), ...(had?.space ? { space: had.space } : {}) }, key);
       return say(by.length ? `Only ${more.join(', ')} can change ${arg || 'anything'} now; others' changes are kept out.` : `No rule for ${arg || 'everything'} now.`);
     }
     case 'group': {

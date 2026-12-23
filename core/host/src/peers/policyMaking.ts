@@ -154,22 +154,18 @@ export class PolicyMaking {
    * A change to the policy that only an admin may make (`group`'s, or the
    * workspace's): refused here first if this person may not, and checked after.
    */
-  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
+  async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>, key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
     const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.founded) throw new Error(NO_POLICY);
-    // The owner's (0070): making, unmaking or taking out admins; the owner is never made a member or taken out.
-    if ((op.t === 'grant' || op.t === 'revoke') && op.group === WORKSPACE) {
-      if (op.who === policy.owner && (op.t === 'revoke' || op.role !== 'admin')) throw new Error(OWNER_STAYS);
-      const admin = policy.groups.get(WORKSPACE)?.get(op.who) === 'admin';
-      if (((op.t === 'grant' && (op.role === 'admin' || admin)) || (op.t === 'revoke' && admin && op.who !== me)) && !policy.mayAssignAdmins(me)) {
-        throw new NotAllowed('Only the workspace’s owner makes, unmakes or takes out admins');
-      }
-    }
-    if (op.t === 'rule' || op.t === 'perm') {
-      if (!policy.isAdmin(me)) throw new NotAllowed('Only an admin can change who can change what');
-    } else if (!policy.isAdmin(me, op.group) && !(op.t === 'revoke' && op.who === me)) {
-      throw new NotAllowed(op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
+    // By the rules the log is judged by (Policy.refuses), said here before it is made: the owner is never made a member
+    // or taken out, admins are the owner's to make, unmake and take out (0070), the rest an admin's. Anything else it
+    // would be refused for is said as it is made (mustCount).
+    const why = me ? policy.refuses(op, me, key.publicKey.toString('hex')) : 'notIn';
+    if (why === 'theOwner') throw new Error(OWNER_STAYS);
+    if (why === 'ownersOnly') throw new NotAllowed('Only the workspace’s owner makes, unmakes or takes out admins');
+    if (why === 'notAdmin' || why === 'notIn') {
+      throw new NotAllowed(op.t === 'perm' ? 'Only an admin can change who can change what' : op.group === WORKSPACE ? 'Only an admin can change who is in this workspace' : `Only an admin of ${op.group} can change who is in it`);
     }
     const id = await this.makePolicy(op.t === 'revoke' ? await this.withSecret(op) : op, key, { mustCount: true });
     if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('That change is not allowed');

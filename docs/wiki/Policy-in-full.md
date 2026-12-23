@@ -32,7 +32,7 @@ person's, whatever vouches for it).
 | `owner` | someone in the workspace is the owner now | the owner, by their identity's own act: its key signs the handover (the workspace, its genesis, to whom, which handover, the key making it), asked with them there as a revocation is ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)); signed by a key the identity has moved from since, it counts still, but not by one a recovery replaced, unless this device followed the handover ([1012](../decisions/1012-the-policy-reviewed-settled-work-judged-once.md)); one by a device's key alone, as made before, read until 0.37 |
 | `sealed` | the workspace is judged by sealing's rules from now on; devices sync in it only in protocol 25 ([0073](../decisions/0073-encrypted-spaces.md), *Decided* 15) | the owner, once |
 | `private-sealed` | whether private files are sealed in a workspace that is not (`on`): on, every space there and each made after it, kept from the servers, the owner reading them still; off, those sealed stay so and new ones are not ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)) | the owner, in a workspace not sealed |
-| `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
+| `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: only with a `nonce`, the space's ID the hash of the workspace, its maker and the nonce, so no one else makes it: 0121, [0932](../decisions/0932-a-space-made-only-with-a-nonce.md)); whoever made it, or the owner (to change it; [0110](../decisions/0110-the-owner-reads-everything.md)). In a sealed workspace, someone who reads it may also say its audience again unchanged, agreeing to it; and whom a change by someone who does not read it adds reads only once a reader has agreed, while whom it takes out goes at once ([0073](../decisions/0073-encrypted-spaces.md), step 2b) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had; `inSpaces` and `open`, as for `revoke`) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
 | `cutoff` | a space's cutoff for a removal that left it open: the space's tips as the reader's device held them as it took the removal in ([0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md)). Several count together; until one has come, the removed person's work there waits, neither counted nor refused | anyone in the workspace who reads the space |
@@ -82,9 +82,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
    apart are simply one after the other, and what comes later never changes how one before it was
-   judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
-   genesis names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
-   owner, or from that person themselves. One exception, a handover made final
+   judged. An admin's place is the owner's to give and take (0070); who was an admin once
+   and is one no more is changed as anyone else is (1013: the rule that only the owner changes them went with
+   the order no one chooses). One exception, a handover made final
    ([0942](../decisions/0942-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
    the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
    so no revocation that comes after, saying its maker had not seen it, undoes it. Of two branches of the chain that

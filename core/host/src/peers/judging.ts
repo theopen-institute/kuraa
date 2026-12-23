@@ -94,8 +94,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
   const s = firstStateOf(genesis.id, genesis.op.state);
   // From the genesis's state (0915): its admins and owner those ever made admins.
-  const everAdmins = new Set<string>([s.owner, ...[...s.groups.get(WORKSPACE)!].filter(([, r]) => r === 'admin').map(([w]) => w)]);
-  const env: Env = { ctx, grants: new Map(), everAdmins };
+  const env: Env = { ctx, grants: new Map() };
   const judged: PolicyEntry[] = [];
   const counted = new Set<string>();
   const clashes: Clash[] = [];
@@ -116,7 +115,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
       judged.push(e);
       counted.add(e.id);
       if (effect(e, s.owner, s)) s.applied.push(e.id);
-      everAdmins.add(op.who);
       continue;
     }
     const person = ctx.personOf(e.signer, e);
@@ -154,11 +152,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     }
     counted.add(e.id);
     if (effect(e, who, s)) s.applied.push(e.id);
-    // As far as the order has come (0121's whole history, which a maker's choice of parents could reach into, is no
-    // longer needed: the order is no one's choice).
-    if (op.t === 'grant' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(op.who);
-    else if (op.t === 'owner') everAdmins.add(op.who);
-    else if (op.t === 'join' && op.group === WORKSPACE && op.role === 'admin') everAdmins.add(who);
   }
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
@@ -204,6 +197,8 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
+    // Asked of the policy as it stands at the end: the same rules each entry was judged by.
+    refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, { ...env, grants: new Map() }),
   });
 }
 
@@ -352,8 +347,6 @@ interface Env {
   ctx: PolicyContext;
   /** Grants in joins, checked once each: whether signed. */
   grants: Map<string, boolean>;
-  /** Everyone ever made an admin, or the owner, before (0121): only the owner overrides what they are. */
-  everAdmins: Set<string>;
 }
 
 /** Whether a join's grant is signed, checked once: as a link of its own key (0121); one of no key of its own lets no one in (0712). */
@@ -378,15 +371,12 @@ function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
  * its maker could have made it).
  */
 const namesOwner = (op: PolicyOp): boolean =>
-  op.t === 'space' ? op.audience.includes('owner') : op.t === 'rule' ? op.by.includes('owner') : op.t === 'perm' ? !!(op.write?.includes('owner') || op.read?.includes('owner')) : false;
+  op.t === 'space' ? op.audience.includes('owner') : op.t === 'perm' ? !!(op.write?.includes('owner') || op.read?.includes('owner')) : false;
 
 function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null {
   const now = view(s, env.ctx.workspace);
   const ws = s.groups.get(WORKSPACE)!;
   const op = e.op;
-  // By the rules of 0121: what anyone ever made an admin, or the owner, is, only the owner undoes (or they themselves):
-  // judged by who they ever were before it in the order, not only who they are there.
-  const guarded = (who: string | null) => !!who && env.everAdmins.has(who) && who !== by && !now.isOwner(by);
   /** Not an admin where it needed one: not one, or not in the workspace at all. */
   const notAdmin = (): Refusal => (now.role(by) ? 'notAdmin' : 'notIn');
   // Signed by a key dropped before it: no one's word (0072).
@@ -404,7 +394,6 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // Admins are the owner's to make and unmake; the owner is not made a member (0070).
       if (op.group === WORKSPACE && (op.role === 'admin' || ws.get(op.who) === 'admin') && !now.mayAssignAdmins(by)) return 'ownersOnly';
       if (op.group === WORKSPACE && op.who === s.owner && op.role !== 'admin') return 'theOwner';
-      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
       if (!may) return notAdmin();
       // Into another group, only someone in the workspace.
       return op.group === WORKSPACE || nested || ws.has(op.who) ? null : 'notMember';
@@ -416,7 +405,6 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // The owner does not leave, nor is taken out (they give the role first); an admin is taken out by the owner, or leaves (0070).
       if (op.group === WORKSPACE && op.who === s.owner) return 'theOwner';
       if (op.group === WORKSPACE && ws.get(op.who) === 'admin' && op.who !== by && !now.mayAssignAdmins(by)) return 'ownersOnly';
-      if (op.group === WORKSPACE && guarded(op.who)) return 'wasAdmin';
       if (!s.groups.get(op.group)?.has(op.who)) return 'alreadyOut';
       return may ? null : notAdmin();
     }
@@ -498,7 +486,6 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (s.servers.has(op.key) || s.wasServer.has(op.key)) return now.isOwner(by) ? null : 'ownersOnly';
       const whose = env.ctx.whose ? env.ctx.whose(op.key, e) : env.ctx.personOf(op.key);
       if (whose === by) return null;
-      if (guarded(whose)) return 'wasAdmin';
       const ofAdmin = !!whose && (ws.get(whose) === 'admin' || whose === s.owner);
       if (!now.isAdmin(by)) return 'notAdmin';
       return !ofAdmin || now.mayAssignAdmins(by) ? null : 'ownersOnly';
@@ -515,7 +502,6 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // Anyone in the workspace lets someone in by a link, as a device of theirs checks it; or a server (0099), always
       // there to: the link's grant, an admin's, is what lets them in, the admit only that the link held when it did.
       return now.role(by) || s.servers.has(by) ? null : 'notIn';
-    case 'rule':
     case 'perm':
       return now.isAdmin(by) ? null : notAdmin();
     case 'space': {
@@ -611,13 +597,9 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       ws.set(op.who, 'admin');
       s.handed++;
       return true;
-    case 'rule':
     case 'perm': {
-      // As a rule: its writers, and what the path's permission said of reading before it. It says instead of what was.
-      const had = op.t === 'rule' ? s.perms.get(op.path) : undefined;
-      const perm: Perm = op.t === 'perm'
-        ? { ...(op.write ? { write: op.write } : {}), ...(op.read ? { read: op.read } : {}), ...(op.space ? { space: op.space } : {}) }
-        : { ...(op.by.length ? { write: op.by } : {}), ...(had?.read ? { read: had.read } : {}), ...(had?.space ? { space: had.space } : {}) };
+      // It says instead of what was.
+      const perm: Perm = { ...(op.write ? { write: op.write } : {}), ...(op.read ? { read: op.read } : {}), ...(op.space ? { space: op.space } : {}) };
       if (perm.write || perm.read) s.perms.set(op.path, perm);
       else s.perms.delete(op.path);
       return true;

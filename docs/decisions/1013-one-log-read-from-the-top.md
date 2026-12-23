@@ -199,11 +199,29 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
    the history by which anyone can build the state from scratch, which is what this record is for; those forms are
    a few dozen lines, marked to go.
 5. **The kinds made fewer**, as the table above is decided, one at a time.
+   - *Built:* `rule` gone (`kuraa rule` writes a `perm` that says the path's readers again); `secret` and `rekey`
+     gone, read by nothing; *once an admin, only the owner changes their place* gone from the judging (`everAdmins`,
+     the refusal `wasAdmin`); the rules asked in one place, `Policy.refuses(op, by)`, which is the judging's own
+     `refusal` over the log as it stands: what the app asks before a change to who is in or who may change what
+     (`adminOp`), and before offering to make a refused change again (`mayRedo`). A link's own check
+     (`refuseGrant`) goes with the join's entry, below.
+   - *Waiting on the first item under Not decided:* the join as one entry, `unlink` alone, one `settings` entry,
+     `drop` gone, the forms of before 0915 (`start`), `xwing` in the statement.
 6. **What is refused shown** to the owner and the admins, with its place and its cause, as above.
 7. **The owner's review**, then the release.
 
 ## Not decided
 
+- **Whether each workspace's log starts afresh.** The owner's workspaces on this Mac (23 read) hold 31 joins and 45
+  admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`. So for the
+  join, the settings and `start`, a simpler entry written from now on leaves the reader no simpler: it must still
+  read what is there, or those workspaces lose who is in and how they are sealed. The reader is simpler only where
+  the owner's device writes one new first entry that states how the workspace stands (the genesis already carries
+  a whole state, 0915, and the pin has moved to a new one before, `genesis-from-start`), every device follows it,
+  and what was before it is let go. Step 4 says this was not proposed; the count is what speaks for it. Against:
+  each device must read the log of before once more, to know the owner whose word the new entry is, so the old
+  reader stays, set apart, until the release that drops it, and a device that sleeps through that release joins
+  again by a link.
 - Each row of the tables proposed otherwise than *keep*.
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link. *Settled by this record's

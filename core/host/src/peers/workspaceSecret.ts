@@ -3,9 +3,6 @@
 // the records' one order), opened here with this device's X-Wing key and put into git config, handed to a device in that
 // could not open it, and checked as a welcome hands it to a device joining. Part of Identity (identity.ts), which it
 // reaches through SecretContext.
-//
-// Before 0916 the secret was a record of its own (`secret`, in the clear, withheld from removed devices), with a mark
-// (`rekey`) the order placed (0517). TRANSITION(0916, until 0.36): those kinds are read and kept, never counted.
 import { randomBytes } from '../base/crypto.js';
 import { openSealedTo, sealToKey } from '../boxKey.js';
 import type { SigningKey } from '../signer.js';
@@ -14,15 +11,12 @@ import { secretHashOf, type InviteLink } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import type { SealedSecret } from './policyOps.js';
 import { pinIn, type SettledRecords } from './policyOrder.js';
-import { readRecord, type MemberRecord, type RecordKind } from './records.js';
+import { readRecord, type MemberRecord } from './records.js';
 import { lockboxFor } from './spaceKeys.js';
 import { identitiesOf, personOfKey, revocationsCounting, type DevicesInOut, type Who } from './who.js';
 
 /** What the secret is sealed for (0802, OpenedFor): the signer opens it for the host. */
 export const SECRET_PURPOSE = 'kuraa-workspace-secret' as const;
-
-/** TRANSITION(0916, until 0.36): the kinds that carried the secret and its mark before, read still (records.ts). */
-export const SECRET_KINDS = new Set<RecordKind>(['secret', 'rekey']);
 
 /** What the secret's life reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface SecretContext {

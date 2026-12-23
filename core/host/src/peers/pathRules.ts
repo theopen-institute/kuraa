@@ -146,7 +146,7 @@ export interface PermissionsInfo {
 
 /** What the path rules are given of Peers' own: an admin's operation, as this person, told to the others. */
 export interface PathRulesPort {
-  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>): Promise<void>;
+  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>): Promise<void>;
 }
 
 /** Who may change and read each path, and its pages published (0066, 0069, 0268). */

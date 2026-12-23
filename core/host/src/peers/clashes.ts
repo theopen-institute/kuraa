@@ -127,7 +127,6 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     // A join by a link that lets its people change things (0729) is not a joining of anything they see: said by what it gives.
     case 'join': return isChangers(op.group) ? `used an invite link that lets ${by && name(by) === 'you' ? 'you' : 'them'} change things` : op.group === WORKSPACE ? 'used an invite link to join the workspace' : `used an invite link to join ${op.group}`;
     case 'owner': return `gave the owner’s role to ${who(op.who)}`;
-    case 'rule': return `said who may change ${at(op.path)}`;
     case 'perm': return op.read && !op.write ? `said who reads ${at(op.path)}` : `said who may change ${at(op.path)}`;
     case 'space': return 'said who reads some files';
     case 'sealed': return 'sealed the workspace';
@@ -164,7 +163,6 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
         case 'grant': case 'revoke': return 'only the owner can make or unmake admins, or take out a server';
         default: return 'only the owner can make that change';
       }
-    case 'wasAdmin': return about === 'you' ? 'you have been an admin, so only the owner, or you yourself, can change that' : `${about ? 'they have' : 'whoever it was about has'} been an admin, so only the owner, or they themselves, can change that`;
     case 'theOwner': return op.t === 'grant' ? 'the owner is always an admin' : op.t === 'revoke' && op.who === lostBy ? 'the owner has to hand on the role before leaving' : 'the owner can’t be taken out';
     case 'alreadyOut': return op.t === 'revoke' && op.who === lostBy ? `${maker} had already left` : `${about ?? 'they'} ${group ? `were already not in ${group}` : 'had already left the workspace'}`;
     case 'notMember': return `${about ?? 'they'} weren’t in the workspace at that point`;
@@ -192,16 +190,15 @@ function mayRedo(policy: Policy, op: PolicyOp, by: string | null, me: string | n
   if (op.t === 'grant' && policy.role(op.who, op.group) === op.role) return false;
   // Refused as whom it put in was not in the workspace (0937): made again, it would be refused again while they are not.
   if (refused === 'notMember' && op.t === 'grant' && policy.role(op.who) === null) return false;
-  const admin = policy.isAdmin(me);
   switch (op.t) {
+    // Signed by its giver's identity as it is made (0979): the owner's alone to make again.
     case 'owner': return policy.isOwner(me);
-    case 'grant': return op.group === WORKSPACE && (op.role === 'admin' || policy.role(op.who) === 'admin') ? policy.mayAssignAdmins(me) : policy.isAdmin(me, op.group);
+    // Made again as a grant of the place the link gave.
     case 'join': return op.group === WORKSPACE && op.role === 'admin' ? policy.mayAssignAdmins(me) : !!by && policy.isAdmin(me, op.group);
-    case 'revoke': return op.who === me || (op.group === WORKSPACE && policy.role(op.who) === 'admin' ? policy.mayAssignAdmins(me) : policy.isAdmin(me, op.group));
-    case 'unlink': return policy.isAdmin(me, op.group);
     // Its maker's to make, and its maker's or the owner's to change (0110): an admin's would be refused again.
     case 'space': return policy.spaces.has(op.id) ? policy.mayChangeSpace(me, op.id) : by === me;
-    case 'drop': case 'rule': case 'perm': return admin;
+    // By the rules themselves, as the log stands now (Policy.refuses).
+    case 'grant': case 'revoke': case 'unlink': case 'drop': case 'perm': return policy.refuses(op, me) === null;
     default: return false;
   }
 }

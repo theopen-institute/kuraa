@@ -77,12 +77,6 @@ function history() {
     records.push(r);
     return r;
   };
-  /** A mark that a secret was made (0517), by `d`, saying the policy's heads as it has them (0903). */
-  const rekey = (d: Device) => {
-    const r = signRecord({ kind: 'rekey', workspace: WS, subject: crypto.randomBytes(32).toString('hex'), policyHeads: entries.length ? [entries[entries.length - 1]!.id] : [], at: at() }, d.device);
-    records.push(r);
-    return r;
-  };
   /** Someone let in by a link of `granter`'s (admitted by their device, then their join): the admit and the join. */
   const letIn = (granter: Device, who: { key: Device }, parents?: string[]) => {
     const j = joinOp(WS, genesis.id, { signer: hex(who.key.signing), granter: granter.signing, link: crypto.randomBytes(8).toString('hex'), role: 'member', once: false, issuer: hex(granter.signing) });
@@ -93,7 +87,7 @@ function history() {
   const keyOf = (e: PolicyEntry) => `p:${e.id}`;
   const keysOf = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [keyOf(x.admit), keyOf(x.joined)];
   const ids = (c: Checkpoint[]) => c.map((x) => x.id);
-  return { entries, records, add, person, O, genesis, read, judge, chainJudge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
+  return { entries, records, add, person, O, genesis, read, judge, chainJudge, ctx, letIn, checkpoint, next, revokeKey, keyOf, keysOf, ids };
 }
 const opsOf = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy').map((r) => r.subject);
 const subject = (r: MemberRecord) => r.subject;

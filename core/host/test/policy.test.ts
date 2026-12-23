@@ -212,9 +212,9 @@ describe('a workspace’s policy', () => {
     const h = history();
     const g = h.add({ t: 'genesis', state: firstState(ada.id) }, ada);
     // Many made at the same time, all after the genesis alone; then one after all of them, and some after that.
-    const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'rule', path: `d${i}/`, by: ['admins'] }, ada, [g.id]));
+    const side = Array.from({ length: 60 }, (_, i) => h.add({ t: 'perm', path: `d${i}/`, write: ['admins'] }, ada, [g.id]));
     const join = h.add({ t: 'perm', path: 'x/', write: ['admins'] }, ada, side.map((e) => e.id));
-    const after = Array.from({ length: 20 }, (_, i) => h.add({ t: 'rule', path: `e${i}/`, by: ['admins'] }, ada, [join.id]));
+    const after = Array.from({ length: 20 }, (_, i) => h.add({ t: 'perm', path: `e${i}/`, write: ['admins'] }, ada, [join.id]));
     const want = [g, ...[...side].sort((a, b) => (a.id < b.id ? -1 : 1)), join, ...[...after].sort((a, b) => (a.id < b.id ? -1 : 1))].map((e) => e.id);
     let seed = 7;
     const random = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31;
@@ -234,7 +234,7 @@ describe('a workspace’s policy', () => {
     expect(readOp({ t: 'verifier', key: 'ab'.repeat(32), url: 'https://verify.example.org' })).toBeNull();
     expect(readOp({ t: 'witness', who: bo.id, on: true })).toBeNull();
     expect(readOp({ t: 'grant', group: 'workspace', who: 'email:bo@uni.edu', role: 'member' })).toBeNull();
-    expect(readOp({ t: 'rule', path: '', by: ['email:bo@uni.edu'] })).toBeNull();
+    expect(readOp({ t: 'perm', path: '', write: ['email:bo@uni.edu'] })).toBeNull();
     const join = { t: 'join', group: 'workspace', role: 'member', link: '0123456789abcdef', once: true, granter: ada.id, grant: 'ab'.repeat(64) };
     expect(readOp(join)).toBeNull();
     expect(readOp({ ...join, expires: 0, issuer: bo.id })).toEqual({ ...join, expires: 0, issuer: bo.id });
@@ -249,11 +249,11 @@ describe('a workspace’s policy', () => {
     expect(h.now().mayWrite(bo.id, 'notes.md')).toBe(true);
     expect(h.now().mayWrite(null, 'notes.md')).toBe(true);
     // A member may not make rules; an admin may.
-    h.add({ t: 'rule', path: '', by: ['admins'] }, bo);
+    h.add({ t: 'perm', path: '', write: ['admins'] }, bo);
     expect(h.now().rules.size).toBe(0);
-    h.add({ t: 'rule', path: '', by: ['admins'] }, ada);
-    h.add({ t: 'rule', path: 'chapters/', by: ['group:editors'] }, ada);
-    h.add({ t: 'rule', path: 'chapters/bo.md', by: [bo.id] }, ada);
+    h.add({ t: 'perm', path: '', write: ['admins'] }, ada);
+    h.add({ t: 'perm', path: 'chapters/', write: ['group:editors'] }, ada);
+    h.add({ t: 'perm', path: 'chapters/bo.md', write: [bo.id] }, ada);
     const p = h.now();
     expect(p.mayWrite(ada.id, 'notes.md')).toBe(true);
     expect(p.mayWrite(bo.id, 'notes.md')).toBe(false);
@@ -265,7 +265,7 @@ describe('a workspace’s policy', () => {
     expect(p.mayWrite(cy.id, 'chapters/bo.md')).toBe(false);
     expect(p.ruleFor('chapters/sub/x.md')).toMatchObject({ path: 'chapters/', by: ['group:editors'] });
     // A rule naming no one is taken away.
-    h.add({ t: 'rule', path: 'chapters/', by: [] }, ada);
+    h.add({ t: 'perm', path: 'chapters/' }, ada);
     expect(h.now().ruleFor('chapters/one.md')).toMatchObject({ path: '', by: ['admins'] });
   });
 
@@ -302,7 +302,7 @@ describe('a workspace’s policy', () => {
       const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
       // Bo, at the same time, makes Dee a member and a rule.
       const letIn = h.add(grant(dee, 'member'), bo, base);
-      const rule = h.add({ t: 'rule', path: '', by: [bo.id] }, bo, base);
+      const rule = h.add({ t: 'perm', path: '', write: [bo.id] }, bo, base);
       const p = inOrder(h, [out, letIn, rule]);
       expect(p.role(bo.id)).toBeNull();
       expect(p.role(dee.id)).toBeNull();
@@ -363,8 +363,8 @@ describe('a workspace’s policy', () => {
 
     it('rules made at the same time: the later in the order says, none narrowed', () => {
       const { h, base } = start();
-      const wide = h.add({ t: 'rule', path: 'notes/', by: [bo.id, cy.id].sort() }, ada, base);
-      const narrow = h.add({ t: 'rule', path: 'notes/', by: [cy.id] }, bo, base);
+      const wide = h.add({ t: 'perm', path: 'notes/', write: [bo.id, cy.id].sort() }, ada, base);
+      const narrow = h.add({ t: 'perm', path: 'notes/', write: [cy.id] }, bo, base);
       expect(inOrder(h, [wide, narrow]).ruleFor('notes/a.md')?.by).toEqual([cy.id]);
       expect(inOrder(h, [narrow, wide]).ruleFor('notes/a.md')?.by).toEqual([bo.id, cy.id].sort());
       expect(inOrder(h, [narrow, wide]).clashes).toEqual([]);
@@ -378,8 +378,8 @@ describe('a workspace’s policy', () => {
       expect(h.now().readFor('secret/x.md')?.audience).toEqual(last!.op.t === 'perm' ? last!.op.read : null);
       // A rule taken away at the same time as one is made: likewise, the later.
       const then = h.now().heads;
-      const gone = h.add({ t: 'rule', path: 'notes/', by: [] }, ada, then);
-      const made = h.add({ t: 'rule', path: 'notes/', by: [bo.id] }, bo, then);
+      const gone = h.add({ t: 'perm', path: 'notes/' }, ada, then);
+      const made = h.add({ t: 'perm', path: 'notes/', write: [bo.id] }, bo, then);
       expect(inOrder(h, [made, gone]).ruleFor('notes/a.md')).toBeNull();
       expect(inOrder(h, [gone, made]).ruleFor('notes/a.md')?.by).toEqual([bo.id]);
       expect(evaluate([...h.entries].reverse(), h.ctx()).perms).toEqual(h.now().perms);
@@ -494,8 +494,8 @@ describe('a workspace’s policy', () => {
     expect(p.readFor('plans/sub/new.md')?.path).toBe('plans/');
     expect(p.readFor('plans/')?.path).toBe('plans/');
     expect(p.readFor('notes.md')).toBeNull();
-    // A rule made as before is the same as a perm's write, keeping what the perm says of reading.
-    h.add({ t: 'rule', path: 'plans/', by: [cy.id] }, ada);
+    // A permission says instead of what was: its writers, and its readers again.
+    h.add({ t: 'perm', path: 'plans/', write: [cy.id], read: [ada.id, bo.id] }, ada);
     expect(h.now().permAt('plans/')?.perm).toEqual({ write: [cy.id], read: [ada.id, bo.id] });
     h.add({ t: 'perm', path: 'plans/' }, ada);
     expect(h.now().permAt('plans/')).toBeNull();

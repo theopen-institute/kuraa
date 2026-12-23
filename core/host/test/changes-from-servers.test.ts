@@ -34,7 +34,7 @@ describe('changes made from a server (0870)', () => {
   });
 
   it('only since when asked, at most as many as asked, the server by its key where its name is not known', () => {
-    const records = [policy(seat, 'revoke', now - 50_000), policy(seat, 'rule', now - 2000), policy(seat, 'perm', now - 1000)];
+    const records = [policy(seat, 'revoke', now - 50_000), policy(seat, 'space', now - 2000), policy(seat, 'perm', now - 1000)];
     expect(changesFromServersOf(records, w, new Map(), now - 10_000, 1)).toEqual([{ by: 'Bo', server: `${server.slice(0, 8)}…`, what: 'perm', at: now - 1000 }]);
   });
 });

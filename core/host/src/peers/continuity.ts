@@ -40,7 +40,7 @@ export interface Recognised {
   spacesLeft: number;
 }
 
-/** Whether a person was ever made an admin, or the owner (judging.ts's everAdmins: only the owner then changes their place). */
+/** Whether a person was ever made an admin, or the owner (their place is the owner's to give to an identity they go on as). */
 export function everAdmin(policy: Policy, entries: Map<string, PolicyEntry>, person: string): boolean {
   if (policy.isAdmin(person) || policy.isOwner(person)) return true;
   // The genesis's state (0915): its owner and admins, as judging counts them.

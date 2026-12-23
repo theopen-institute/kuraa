@@ -98,7 +98,7 @@ describe('servers in the policy (0099)', () => {
     const s = server();
     h.join(s, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, s);
-    h.add({ t: 'rule', path: '', by: [s.id] }, s);
+    h.add({ t: 'perm', path: '', write: [s.id] }, s);
     const before = h.now().applied.length;
     expect(h.now().role(cy.id)).toBeNull();
     expect(h.now().rules.size).toBe(0);
@@ -139,7 +139,7 @@ describe('servers in the policy (0099)', () => {
     expect(p.mayRead(s.id, 'e5'.repeat(16))).toBe(false);
     // Nothing written: where no rule says, where a rule names it, its "own" files.
     expect(p.mayWrite(s.id, 'a.md')).toBe(false);
-    h.add({ t: 'rule', path: 'notes/', by: [s.id] }, ada);
+    h.add({ t: 'perm', path: 'notes/', write: [s.id] }, ada);
     p = h.now();
     expect(p.mayWrite(s.id, 'notes/a.md')).toBe(false);
     expect(p.mayWrite(s.id, `a.md.notes/@${s.id}.json`)).toBe(false);

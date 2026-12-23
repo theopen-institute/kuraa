@@ -39,7 +39,7 @@ import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } f
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
-import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
+import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
 import { Remotes } from './remotes.js';
@@ -96,7 +96,7 @@ export function changesFromServersOf(records: readonly MemberRecord[], w: { sign
 }
 
 /** The changes to a workspace itself (0174's list): who is in it, what they may do, its rules and spaces, its owner. */
-const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'rule', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs', 'private-sealed']);
+const SHAPING: ReadonlySet<string> = new Set(['grant', 'revoke', 'perm', 'space', 'owner', 'owner-reads', 'drop', 'unlink', 'admit', 'sealed', 'sealed-refs', 'private-sealed']);
 
 /**
  * A server's name (0099, 0856): what its newest device here calls itself, the devices given as they joined. A server set
@@ -936,7 +936,7 @@ export class Identity {
    * which key (signs, vouches, key events) stays on record.
    */
   private async letGoOfPolicy(): Promise<void> {
-    const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'rekey', 'link', 'revoke-link', 'checkpoint'];
+    const LET_GO: RecordKind[] = ['policy', 'ack', 'link', 'revoke-link', 'checkpoint'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
@@ -1167,7 +1167,7 @@ export class Identity {
   }
 
   /** A change to the policy that only an admin may make: refused here first if this person may not, and checked after (policyMaking.ts). */
-  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>, key: KeyPair): Promise<void> {
+  adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>, key: KeyPair): Promise<void> {
     return this.making.adminOp(op, key);
   }
 
@@ -1374,7 +1374,7 @@ export class Identity {
     if (r.kind === 'revoke-link' && !(await this.revokedLinks()).includes(r.subject)) await this.settings.write((g) => g.addSetting('kuraa.revokedlinks', r.subject));
     // A removal, which carries the secret (0916), a checkpoint, which orders them, or who is out, and so whose counts (0136);
     // `secretLater`: once for all the records being taken.
-    if (!o.secretLater && (r.kind === 'checkpoint' || SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
+    if (!o.secretLater && (r.kind === 'checkpoint' || CHANGES_WHO.has(r.kind))) await this.secret.applySecret();
     // signs, vouch, revoke-key, link, key-event: kept as they are, and read from the records.
   }
 

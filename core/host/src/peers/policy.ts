@@ -94,7 +94,7 @@
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
-import type { SpaceEntry } from './policyOps.js';
+import type { PolicyOp, SpaceEntry } from './policyOps.js';
 
 export type Role = 'admin' | 'member';
 
@@ -130,7 +130,6 @@ export interface Clash {
  * - droppedKey: the computer it was signed on had been removed, or, for a join, the one its link was made on (0702, M12);
  * - notIn / notAdmin: its maker was not in the workspace, or not an admin (of the group), by then;
  * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, a server out);
- * - wasAdmin: it is about someone who has been an admin, whom only the owner (or they themselves) changes;
  * - theOwner: the owner is not taken out, nor made a member only;
  * - alreadyOut: whom it takes out was no longer in;
  * - notMember: whom it puts in a group, or gives the owner's role, was not in the workspace;
@@ -144,7 +143,7 @@ export interface Clash {
  * - notTheirs: a space or a publication not its maker's to change;
  * - other: none of these (a malformed operation, say).
  */
-export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'wasAdmin' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
+export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
   | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'takenOut' | 'groupLink' | 'noGroup' | 'alreadyDone' | 'notTheirs' | 'other';
 
 export const WORKSPACE = 'workspace';
@@ -289,6 +288,8 @@ export interface PolicyParts {
   publications?: Map<string, Publication>;
   /** Their IDs unpublished, gone for good (0268): said again by a genesis founded again (0915). */
   unpublished?: Set<string>;
+  /** Why `by`, signing with `signer`, may not make `op` as the policy stands now: the rules themselves (judging.ts, refusal). */
+  refuses?: (op: PolicyOp, by: string, signer: string) => Refusal | null;
 }
 
 export class Policy {
@@ -346,7 +347,15 @@ export class Policy {
   /** How many handovers have counted (0979): the next one's identity signs the number after. */
   readonly handovers: number;
 
+  /**
+   * Why `by` (a person, or a server's key), signing with `signer`, may not make `op` now, by the rules every device
+   * judges the log by (1013: said once, in judging.ts; what the app asks before making a change, and before offering to
+   * make one again). Null: they may, as far as the log has come here. With no policy, nothing is refused.
+   */
+  readonly refuses: (op: PolicyOp, by: string, signer?: string) => Refusal | null;
+
   constructor(p: PolicyParts) {
+    this.refuses = (op, by, signer = '') => p.refuses?.(op, by, signer) ?? null;
     this.groups = p.groups;
     this.geneses = p.geneses;
     this.awaits = p.awaits ?? null;

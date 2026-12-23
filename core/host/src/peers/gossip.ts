@@ -74,14 +74,6 @@ const ASK_MS = 1000;
 /** The most policy operations a link's asks put together wait for (each ops message asks for 100 at the most). */
 const MAX_OPS_WAITING = 1000;
 
-/**
- * The records to give a device: all. TRANSITION(0916, until 0.36): but a secret's record from before (`secret`, in the
- * clear), never to a removed one (told it was removed, it must not learn where the others were); a removal since
- * carries the secret sealed, and goes to it with the rest.
- */
-function forDevice<R extends { kind: string }>(records: R[], key: string, removed: Set<string>): R[] {
-  return removed.has(key) ? records.filter((r) => r.kind !== 'secret') : records;
-}
 
 /** What a link asks (asked): records it lacks, saying which it has (want); operations (ops); this device's asking in turn (gossip). */
 interface Ask {
@@ -167,7 +159,6 @@ export class Gossip {
     if (!made.length || !links.length) return { reached: [], not: [] };
     const wanted = new Set(made.map(shortKey));
     const have = [...new Set((await this.ctx.identity.records()).map(shortKey))].filter((k) => !wanted.has(k));
-    const removed = new Set(await this.ctx.identity.removed());
     const left = new Map(links.map((l) => [l, new Set(wanted)]));
     const offs = links.map((link) => link.onMessage((m) => {
       if (m.type !== 'records') return;
@@ -182,7 +173,7 @@ export class Gossip {
       }
     }));
     for (const link of links) {
-      this.sendRecords(link, forDevice(made, link.key, removed));
+      this.sendRecords(link, made);
       link.send({ type: 'want', have, reply: true });
     }
     const until = Date.now() + ms;
@@ -275,7 +266,7 @@ export class Gossip {
   private async answerWant(link: PeerLink, have: unknown[], reply: boolean): Promise<void> {
     const theirs = new Set(have.filter((x): x is string => typeof x === 'string'));
     const mine = await this.ctx.identity.records();
-    const lacking = forDevice(mine.filter((r) => !theirs.has(shortKey(r))), link.key, new Set(await this.ctx.identity.removed()));
+    const lacking = mine.filter((r) => !theirs.has(shortKey(r)));
     this.sendRecords(link, lacking);
     if (reply) return;
     const known = new Set(mine.map(shortKey));
@@ -347,7 +338,7 @@ export class Gossip {
       // Told first, as the device that removed it does (Peers.removeDevice): one reached only through this
       // device would otherwise never hear it is out. Then let go of.
       const l = this.ctx.links().get(k);
-      if (l?.accepted) this.sendRecords(l, forDevice(taken, k, removed));
+      if (l?.accepted) this.sendRecords(l, taken);
       if (l) this.ctx.letGo(l);
       this.ctx.log(`peers: ${k.slice(0, 8)}… is out of the workspace`);
     }
@@ -425,7 +416,7 @@ export class Gossip {
       // Not sent back the records it brought; but told, by a new hello, which this device holds now: else it would know
       // only the digest of before, and never see that both hold the same (0670: a device held back there would stay
       // held, node.ts confirmHeld). Holding the same, it asks nothing more; lacking some, it asks for them (want).
-      if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, forDevice(l === except ? mine : fresh, l.key, removed));
+      if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, l === except ? mine : fresh);
       l.send(await this.ctx.helloFor(l, same));
     }
     // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,

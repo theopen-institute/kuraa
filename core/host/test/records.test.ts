@@ -1,6 +1,7 @@
 // Membership as signed records, taken from every member, and commits signed for
 // attribution (docs/decisions/0031-signed-membership.md, 0038-equal-peers.md).
 import { describe, expect, it } from 'vitest';
+import { signedList } from '@kuraa-writer/kernel/signed';
 import fc from 'fast-check';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -47,23 +48,23 @@ describe('signed records', () => {
   it('are refused with a name or workspace that holds their signed text’s separator, which could be read two ways (0361)', () => {
     const at = Date.now();
     // Signed as a device would have signed it by joining the fields by hand.
-    const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'secret', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', ''].join('\0');
-    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'secret', workspace, subject: 'ee'.repeat(32), name, by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo, 'device') });
+    const text = (name: string, workspace = WS) => ['kuraa-record', 1, 'ack', workspace, 'ee'.repeat(32), name, hex(bo), at, '', '', '', 'policyHeads', signedList([])].join('\0');
+    const made = (name: string, workspace = WS) => ({ v: 1, kind: 'ack', workspace, subject: 'ee'.repeat(32), name, policyHeads: [], by: hex(bo), at, sig: sign(Buffer.from(text(name, workspace)), bo, 'device') });
     expect(readRecord(made('Desk'))).not.toBeNull();
     expect(readRecord(made(`Desk\0${hex(cy)}`))).toBeNull();
     expect(readRecord(made('Desk', `${WS}\0x`))).toBeNull();
     // Nor made: what is signed is never a text that could be read two ways.
-    expect(() => signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32), name: 'a\0b' }, bo)).toThrow('NUL');
+    expect(() => signRecord({ kind: 'ack', workspace: WS, subject: 'ee'.repeat(32), policyHeads: [], name: 'a\0b' }, bo)).toThrow('NUL');
   });
 
   it('are taken only as signed, for this workspace; those not signed in themselves, only from a device in it', () => {
-    const r = signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32) }, bo);
+    const r = signRecord({ kind: 'ack', workspace: WS, subject: 'ee'.repeat(32), policyHeads: [] }, bo);
     expect(readRecord(JSON.parse(JSON.stringify(r)))).toEqual(r);
     // Changed after signing: not a record.
     expect(readRecord({ ...r, subject: 'ff'.repeat(32) })).toBeNull();
     expect(judge(r, standing())).toBe('take');
     // Another workspace's, or from a device out: refused. From a device not known to be in yet: later.
-    expect(judge(signRecord({ kind: 'secret', workspace: 'cd'.repeat(16), subject: 'ee'.repeat(32) }, bo), standing())).toBe('refuse');
+    expect(judge(signRecord({ kind: 'ack', workspace: 'cd'.repeat(16), subject: 'ee'.repeat(32), policyHeads: [] }, bo), standing())).toBe('refuse');
     expect(judge(r, standing({ removed: new Set([hex(bo)]) }))).toBe('refuse');
     expect(judge(r, standing({ members: new Set() }))).toBe('wait');
     // Signed in itself (0072): a device's key, a person's word, the policy; taken from a device not known yet, which is how it comes to be known.
@@ -478,7 +479,7 @@ describe('records of kinds no longer made (0078, 0163)', () => {
     const attestation = { v: 1, id: 'aa'.repeat(32), claim: 'email:bo@uni.edu', verifier: hex(cy), at: 1, expires: 2, sig: 'ab'.repeat(64) };
     const attest = signRecord({ kind: 'attest' as never, workspace: WS, subject: 'aa'.repeat(32), ...({ attestation } as object) }, bo);
     expect(readRecord(JSON.parse(JSON.stringify(attest)))).toBeNull();
-    expect(judge(signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32) }, bo), standing())).toBe('take');
+    expect(judge(signRecord({ kind: 'ack', workspace: WS, subject: 'ee'.repeat(32), policyHeads: [] }, bo), standing())).toBe('take');
     // A trustee rotation: not an event.
     const p = identity();
     const next = crypto.keyPair();
@@ -842,7 +843,7 @@ describe('a device and its records', () => {
     // Taken out of the workspace: Cy's devices are out with him, and nothing more is taken from them.
     await id.adminOp({ t: 'revoke', group: 'workspace', who: c.person.id }, myKey);
     expect(await id.removed()).toEqual([hex(cy)]);
-    expect(await id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'cd'.repeat(32) }, cy)])).toEqual([]);
+    expect(await id.takeRecords([signRecord({ kind: 'ack', workspace: ws.id, subject: 'cd'.repeat(32), policyHeads: [] }, cy)])).toEqual([]);
   });
 
   it('makes the remotes what the records say, if git config was held by another writer, before its next change', async () => {
@@ -924,9 +925,6 @@ describe('a device and its records', () => {
     const b = inRecords(ws.id, bo, 'Bo');
     await id.takeRecords(b.records);
     await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'member' }, myKey);
-    // A secret's record from before (0517), Bo's while in: read, and counting no more.
-    expect(await id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo)])).toHaveLength(1);
-    expect((await id.workspace())!.secret).toBe(ws.secret);
     // Taking Bo out: the removal carries a new secret, which this device goes on by, the old one kept beside; the
     // record holds its hash and what is sealed to each device still in, never the secret.
     await id.adminOp({ t: 'revoke', group: 'workspace', who: b.person.id, cutoff: [] }, myKey);
@@ -1000,12 +998,8 @@ describe('a device and its records', () => {
       expect(await c.secretMatches(after, ws.id, ws.secret, { secretHash: secretHashOf(ws.secret) } as InviteLink, true)).toBe(false);
     });
 
-    it('is handed, not opened, where the removal sealed it to no key of the device’s; a secret from before, dated ahead, counts no more (0136)', async () => {
+    it('is handed, not opened, where the removal sealed it to no key of the device’s (0136)', async () => {
       const { a, ws, another, secretOf, remove } = await shared();
-      // Bo's secret of the old kind, dated as far ahead as a clock may be: read while he is in, counting for nothing.
-      const bos = signRecord({ kind: 'secret', workspace: ws.id, subject: 'bb'.repeat(32), at: Date.now() + 5 * 60_000 }, bo);
-      expect(await a.id.takeRecords([bos])).toHaveLength(1);
-      expect(await secretOf(a.id)).toBe(ws.secret);
       // Ada's device named no X-Wing key: the removal is its own, so it has the secret all the same.
       const made = await remove();
       expect(await secretOf(a.id)).toBe(made);
@@ -1019,7 +1013,7 @@ describe('a device and its records', () => {
       expect(await secretOf(plain)).toBe(made);
       expect(await plain.handedSecret(made)).toBe(false);
       // Bo out: nothing more of his is taken.
-      expect(await a.id.takeRecords([signRecord({ kind: 'secret', workspace: ws.id, subject: 'cc'.repeat(32), at: Date.now() + 6 * 60_000 }, bo)])).toEqual([]);
+      expect(await a.id.takeRecords([signRecord({ kind: 'ack', workspace: ws.id, subject: 'cc'.repeat(32), policyHeads: [], at: Date.now() + 6 * 60_000 }, bo)])).toEqual([]);
       expect(await secretOf(a.id)).toBe(made);
     });
   });

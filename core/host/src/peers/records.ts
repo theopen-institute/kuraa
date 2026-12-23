@@ -7,7 +7,7 @@
 // and the policy has that person in the workspace, the key not dropped or
 // revoked. Records signed in themselves by people's and keys' own signatures
 // (key-event, vouch, revoke-key, signs, policy) are taken whoever made or
-// passed them on; the rest (link, revoke-link, secret, rekey) only from a device in. From
+// passed them on; the rest (link, revoke-link) only from a device in. From
 // a device not known to be in, only those about it, and only if they show it is
 // in (Identity.proven): nothing else a stranger sends is kept, or passed on.
 // Pairing records and removals from before 0072 (add, remove), keys held by a
@@ -29,13 +29,9 @@
 // Finding each other (0050): an invite link a member made, and the topic its
 // holders look the workspace up by (link: no secret in it, so a link revoked or
 // expired says nothing of where the devices are), which every member announces
-// while the link lets people in; and the workspace's secret, made anew (secret)
-// when a device is removed, so the removed device can no longer find the
-// others. Never passed to a removed device. Which secret counts is said by the policy's order (0517, 0903): with each
-// secret its maker marks that it made one (rekey: the secret record named by a hash of its signature, the secret not
-// in it, and, since 0903, the policy's heads its maker had seen), and the checkpoints order the marks; the secret the
-// last of them made under the latest policy names counts. Where there is no order yet, the
-// latest by its maker's clock.
+// while the link lets people in. The workspace's secret, made anew when a device
+// is removed so that it can no longer find the others, is carried sealed by the
+// removal itself (0916, workspaceSecret.ts): the last removal that counts in the log says it.
 //
 // Attestations (attest: email checks by a verifier) are no longer taken since
 // 0078: one from an older device is refused, as any record of no known kind.
@@ -53,14 +49,14 @@ import { identityKey, verifyHex } from './keyKinds.js';
 import { signHex, type Role, type SigningKey } from '../signer.js';
 import { backupXwingHolds } from './backupXwing.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'rekey' | 'continues' | 'founded' | 'joined' | 'goes-on' | 'xwing' | 'backup-xwing';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'key-event' | 'policy' | 'ack' | 'checkpoint' | 'continues' | 'founded' | 'joined' | 'goes-on' | 'xwing' | 'backup-xwing';
 
 export interface MemberRecord {
   v: 1;
   kind: RecordKind;
   /** The workspace it is about (a record of one workspace means nothing in another, or in a fork). */
   workspace: string;
-  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. secret: the workspace's secret. rekey: the secret record it marks (rekeyOf). key-event: the identity's ID. policy: the operation's hash. */
+  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. key-event: the identity's ID. policy: the operation's hash. */
   subject: string;
   /** vouch: what the person is called. revoke-link: 'used', for a link for one person that let them in. */
   name?: string;
@@ -198,14 +194,6 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
   return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
 }
-
-/**
- * What names a secret record in its mark (rekey, 0517): a hash of the record's signature, which is all the base (read
- * by every device ever let in, a removed one too) learns of it. Not the secret's hash (secretHashOf): that one is the
- * secret's alone, in links handed to outsiders; this one names one record, its maker and its date, and a signature
- * says nothing of what it signs to whoever lacks it.
- */
-export const rekeyOf = (secret: Pick<MemberRecord, 'sig'>) => hashing('sha256').update(signedText('kuraa-rekey', secret.sig)).digest('hex');
 
 /** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
 export const signsMessage = (device: string) => Buffer.from(signedText('kuraa-signs', device));
@@ -349,10 +337,6 @@ const anyRecord = z.object({
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
-  // TRANSITION(0916, until 0.36): the secret as a record of its own, and the mark that one was made (0517), made no more
-  // (the removal carries the secret): read and kept, as a checkpoint from before places marks.
-  anyRecord.extend({ kind: z.literal('secret') }),
-  anyRecord.extend({ kind: z.literal('rekey'), policyHeads: policyHeads.optional() }),
   anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
@@ -506,7 +490,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
-  if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
+  if ((r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
   // An invite link, from a device of someone who may make one (0974): a member's links let no one in (inviting.ts,
   // refuseGrant), and announced they pushed the others' out of what every device announces. One that may later waits.
   if (r.kind === 'link' && s.managers && !(s.linkMakers ?? s.managers).has(r.by)) return 'wait';

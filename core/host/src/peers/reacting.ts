@@ -17,7 +17,7 @@ import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
 
 /** An admin's operation (members.ts, adminOp). */
-export type AdminOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' }>;
+export type AdminOp = Extract<PolicyOp, { t: 'grant' | 'revoke' | 'perm' }>;
 /** A revocation of a key as lost or stolen (0454), as its record says. */
 export type LostRevocation = Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string };
 

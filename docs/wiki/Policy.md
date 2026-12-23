@@ -62,7 +62,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Retire this identity… ([1010](../decisions/1010-an-identity-retired-without-a-new-rule.md)) | Where they are the owner: `grant`s, `perm`s and `space`s naming the other identity beside theirs, then `owner`. Elsewhere none, only a `goes-on` record saying whom they go on as; an admin's **Give them the place…** makes the same `grant`s, `perm`s and `space`s, and a `continues` record. Then their own leaving, in each |
 | Invite back in their place… ([0738](../decisions/0738-a-lost-identity-succeeded.md)) | an ordinary link for one person; its place kept on the admin's device alone, given by the same operations as Give their place… as the join counts |
 | Claim ownership… (`POST /api/peers/fork`: a fork, for anyone with a copy, [0753](../decisions/0753-recovery-made-simple.md); before it Found again…, [0689](../decisions/0689-continuity-carried-further.md), [0738](../decisions/0738-a-lost-identity-succeeded.md), [0740](../decisions/0740-lost-identity-tidied.md)) | the claimant's `revoke` of themselves where they are in it, then, in their copy, a new `genesis` and its `start`; a `founded` record in the workspace before, reclaiming the owner's place or contesting it (`contests`), which only says things; a `joined` record from each who joins it, naming it. Both taken only from someone who left by themselves. Places are given back by ordinary `grant`s, as accepted |
-| A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
+| A file's or folder's Permissions… (`kuraa rule`) | `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
 | Sealing the workspace, the owner's alone (from the start since [0778](../decisions/0778-every-workspace-sealed-without-asking.md); one made before, by its owner's device as it opens), and a reader agreeing to whom someone who does not read a file added to its readers (`POST /api/audience/agree`) ([0073](../decisions/0073-encrypted-spaces.md)) | `sealed`, once; the agreement a `space` saying its audience again |
 | Encrypt private files end to end, under Privacy, the owner's alone (`POST /api/workspace/private-sealed`) ([0938](../decisions/0938-private-files-sealed-in-an-unsealed-workspace.md)) | `private-sealed`, on or off |
@@ -76,8 +76,7 @@ workspace keeps about itself: people's identities and their key changes (`key-ev
 [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
 `signs`), invite links (`link`, `revoke-link`), the checkpoints of the order (`checkpoint`), and how much of the policy
 a device holds (`ack`). The workspace's secret travels inside the operation or record that takes someone out, sealed to
-each device still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)); the records that carried it before
-(`secret`, `rekey`) are read until 0.36 and made no more. Records of kinds no longer made (`held`, `witness`, `add`,
+each device still in ([0916](../decisions/0916-the-removal-carries-the-secret.md)). Records of kinds no longer made (`secret`, `rekey`, `held`, `witness`, `add`,
 `remove`, `base`) are no longer read ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)). Each
 device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
 folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
@@ -219,8 +218,8 @@ effect as it arrives and takes its place once it is placed. Going through it, ev
    everything before it in the order makes ([the table](Policy-in-full.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
    made an admin of (and those its genesis names) and the spaces made are as far as the order has come, never
-   what comes after. A change about someone who was ever an admin (or the owner) counts only from the owner
-   or that person themselves.
+   what comes after. An admin's place is the owner's to give and take; someone no longer an admin is changed
+   as anyone else is (1013).
 3. **Two changes made apart are simply ordered.** Ada, an admin, adds Bo to the editors while the owner,
    offline, takes Ada out: the order puts one before the other, the same on every device, by no merit. If the
    removal comes first, Ada is no longer in when her change falls, and it is refused; if Ada's comes first,

@@ -57,7 +57,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer. Removing it would block this computer too. Take it off the list instead.';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; state?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
 
 /**
  * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
@@ -908,6 +908,29 @@ export class Identity {
     await this.setPin(genesis);
   }
 
+  /** The checkpoints held from before the log began again (1013): those saying no state, or naming no signing key, which no device reads. */
+  async checkpointsBefore(): Promise<number> {
+    return (await this.records()).filter((r) => r.kind === 'checkpoint' && (!r.state || !r.signer)).length;
+  }
+
+  /**
+   * The log begun again here (1013; carries/log-begun-again.ts): the checkpoints from before let go of, and the
+   * handover this device followed by them forgotten, as no chain of before is read and the owner's device places the
+   * whole log again (a handover it places is followed from there). How many checkpoints went.
+   */
+  async beginLogAgain(): Promise<number> {
+    return this.serial(async () => {
+      if (this.unapplied) await this.reconcileNow();
+      const records = await this.records();
+      const kept = records.filter((r) => !(r.kind === 'checkpoint' && (!r.state || !r.signer)));
+      if (kept.length === records.length) return 0;
+      await this.store.writeRecords(kept);
+      await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
+      this.followed = null;
+      return records.length - kept.length;
+    });
+  }
+
   /**
    * The workspace's policy, its order's checkpoints, links and secrets let go of here (fork, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
@@ -978,10 +1001,13 @@ export class Identity {
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
   /** The records in the one order, as recordOrder reads them: worked out once for the same records. */
+  /** The checkpoints whose state this device has worked out and found as they say (policyOrder.ts, judgeFor): not worked out again at each reading. */
+  private readonly agreed = new Set<string>();
+
   private orderOf(records: MemberRecord[], workspace: string, pin: string | null, handover: string | null = pin ? this.followed : null): SettledRecords {
     const key = `${workspace}\0${pin ?? ''}\0${handover ?? ''}\0${this.listKey(records)}`;
     if (this.orderMemo?.key === key) return this.orderMemo.value;
-    const value = recordOrder(records, workspace, pin, undefined, handover);
+    const value = recordOrder(records, workspace, pin, undefined, handover, this.agreed);
     this.orderMemo = { key, value };
     return value;
   }

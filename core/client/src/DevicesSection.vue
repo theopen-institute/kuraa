@@ -161,6 +161,7 @@ const noContact = (i: Info) =>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
     <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.lacksHandover ? S.devices.unsettledHandover(unsettled(info)!) : info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="!info.removed && info.settling?.disagrees" class="menu-facts warn" role="status" data-testid="disagrees">{{ S.devices.disagrees }}</p>
     <p v-if="!info.removed && networkSaid(info)" class="menu-facts warn" data-testid="this-network">{{ networkSaid(info) }}</p>
 
     <!-- Claims of ownership (0753): each a new beginning someone made, which you join by their link or not. -->

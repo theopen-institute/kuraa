@@ -165,7 +165,15 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
    operation judged by who was who before it). `log.test.ts`: the past bugs as logs; for any log, more after it changes
    nothing before; every device reads the same log. *Built.*
 2. **The checkpoints place the whole log**, and say the state after them; a device that reads another state does not
-   follow.
+   follow. *Built.* A checkpoint says `state`: a hash of what the log makes up to its last place (`log.ts`,
+   `logState`: the owner and the handovers, which operations count, the groups and roles, what each folder allows, the
+   spaces, the servers, who and which keys are out, the links used and ended, what is published, how the workspace is
+   sealed, and whose each signing key is; names are left out, as they change nothing). A device follows a checkpoint
+   only where it works out the same; one it reads otherwise is passed over and counted (`disagrees`), what it placed
+   stays read as not placed yet, and the owner's device writes nothing on top of a disagreement. Health and Devices
+   say it at once, as failing: "This device and the owner’s read who is in this workspace differently… Update Kuraa on
+   both." A claim placed now waits, like any entry, for a statement that makes it to be held (0939 let it count with
+   none: two devices would then work out different states from what each happened to hold).
 3. **The app reads by it; the reader of before deleted**, with its tests brought over or dropped, each said. *Built*
    (`policyOrder.ts` on `log.ts`; `policyInOrder`, `arrange`, `leavingBehind`, `countedEarlier` gone). Tests rewritten
    to the rules above: a revocation's reach (0708: by its place, and the tail's order), a statement counting from its
@@ -178,7 +186,18 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
    --against v0.36.3`). The four tests of the carries from before 0.34 (`checkpoint-from-base`, the pin from the
    start) fail until step 4 deletes those carries. Kept as they were, for the owner's review: how one chain is chosen
    of two after a handover (0942, 0974, 0979).
-4. **Each workspace's log begun again** from how it stands (the owner's device, as it opens it on 0.37).
+4. **Each workspace's log begun again** from how it stands (the owner's device, as it opens it on 0.37). *Built.* A
+   checkpoint that says no state, or names no signing key, is read by no device and taken from none, so every chain
+   of before falls away by itself. The carry `log-begun-again` (and its twin for your settings' store) lets go of
+   those checkpoints and forgets the handover the device followed by them; the owner's device then places the whole
+   log in a first checkpoint that says its state, and the others follow it as it comes: by themselves, no link
+   needed. Until the owner's device has opened the workspace, everyone reads the log with nothing placed, the same
+   people in and the same roles as before (step 3's replay). Deleted with it: the carries from before 0.34
+   (`checkpoint-from-base`, `checkpoints-signed` and their twins), the base's order read at start, and checkpoints
+   signed again. **Not done, and not proposed:** making each workspace a new first entry that states how it stands,
+   so the forms of before (the `start` operation, the operations of before 0915) need not be read. It would lose
+   the history by which anyone can build the state from scratch, which is what this record is for; those forms are
+   a few dozen lines, marked to go.
 5. **The kinds made fewer**, as the table above is decided, one at a time.
 6. **What is refused shown** to the owner and the admins, with its place and its cause, as above.
 7. **The owner's review**, then the release.
@@ -187,4 +206,5 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
 
 - Each row of the tables proposed otherwise than *keep*.
 - Whether the app offers, as a key is revoked, to undo what it did since.
-- How the others take up a log begun again: by themselves, or joining again by a link.
+- How the others take up a log begun again: by themselves, or joining again by a link. *Settled by this record's
+  step 4: by themselves.*

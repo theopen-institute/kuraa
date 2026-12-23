@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
 import { RecordStore } from '../src/peers/recordStore.js';
 import { decodeLink, secretHashOf, type InviteLink } from '../src/peers/invite.js';
-import { judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
+import { checkpointMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { nameXwing, readXwingStatement, xwingWord } from '../src/peers/xwingNamed.js';
 import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
 import { xwingMake } from '../src/signerCore.js';
@@ -89,7 +89,12 @@ describe('signed records', () => {
     // With no policy yet, anyone's (0038).
     expect(judge(link, standing({ persons }))).toBe('take');
     const placed = [`p:${'ee'.repeat(32)}`];
-    const checkpoint = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, bo);
+    const state = 'ab'.repeat(32);
+    const id = checkpointId(null, placed, state);
+    const signing = crypto.keyPair();
+    const checkpoint = signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device') }, bo);
+    // One from before the log began again (1013), saying no state: taken from no one.
+    expect(judge(signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed }, bo), standing({ managers: new Set(), persons, owners: new Set(['p1']) }))).toBe('refuse');
     expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p0']) }))).toBe('wait');
     expect(judge(checkpoint, standing({ managers: new Set(), persons, owners: new Set(['p1']) }))).toBe('take');
     expect(judge(checkpoint, standing({ managers: new Set(), once: persons, owners: new Set(['p1']) }))).toBe('take');

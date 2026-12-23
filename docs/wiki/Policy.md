@@ -113,7 +113,13 @@ a key its person's devices signed with, passed on by another device of theirs or
 each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
 identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and which key each
-device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint's ID is the hash of what it says; it
+device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint also says the
+**state** the log makes up to its last place (a hash of who owns the workspace, who is in and as what, what each
+may do, which keys and people are out, and whose each signing key is: `logState`). A device follows a checkpoint
+only where it works out the same state from the same entries; where it does not, it passes the checkpoint over,
+reads what it placed as not placed yet, and Health says at once that this device and the owner's read the
+workspace differently (two versions of Kuraa, or a bug). The owner's device writes nothing on top of one it reads
+otherwise. A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
 ([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 
@@ -126,8 +132,7 @@ names the signing key it is said with and carries that key's signature
   policy stood at the end of the checkpoint before it (the first: over its own places), theirs still as the log
   stands with the checkpoint's own places (so an owner who recovers their identity settles that themselves), and not
   dropped. Whatever its device says later of the key it signs with changes
-  nothing of it (0940); one from before, naming no key, is read by its device's latest word until the owner's
-  device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
+  nothing of it (0940). A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
   nothing, counts for nothing. A device takes one only from a device of someone who could own the workspace (its
   genesis's owner, or someone a handover made by one of them names), and passes over one said by no key of theirs
@@ -166,7 +171,8 @@ names the signing key it is said with and carries that key's signature
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.
-- **A record not held waits.** A checkpoint placing a record this device does not hold ends the chain there until
+- **A record not held waits.** A checkpoint placing a record this device does not hold (for a claim: no statement
+  that makes it) ends the chain there until
   the record comes (asked of every device connected, 0899's R2); the tail is still judged meanwhile, and nothing is
   written on top of a chain that waits. Nor is a record placed that names one not held: a change whose parent has not come, a
   revocation naming as seen a change that has not: a checkpoint places the tail up to it, and it waits, the
@@ -175,9 +181,10 @@ names the signing key it is said with and carries that key's signature
   before it and kept ([0929](../decisions/0929-the-policy-read-checked.md), 1013).
 - **One judge.** Whose turn it is to write is read by the same judging as the policy itself: the chain over what it
   places, the device writing asking the chain (0929).
-- **A workspace from before** ([0504](../decisions/0504-the-policy-settled.md)'s base): the owner's device places
-  what the base had settled, in the base's order, in its first checkpoint, so what counted counts, and every
-  device drops the base's store. A new workspace's first checkpoint places its genesis. A device still
+- **A workspace from before 0.37** (1013): its checkpoints say no state and are read by no device; each device
+  lets go of them as it opens the workspace (the carry `log-begun-again`), and the owner's device places the whole
+  log again in a first checkpoint that says its state. Until then everyone reads the log with nothing placed. A new
+  workspace's first checkpoint places its genesis. A device still
   joining reads the chain as the records come.
 
 **Commits name the policy they were made under.** A signed commit carries a `Kuraa-Policy` trailer: the

@@ -4,7 +4,7 @@
 // state set up, carried twice.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -12,13 +12,9 @@ import { carry, type AnyCarry, type Contexts } from '../src/carries/carry.js';
 import { CARRIES } from '../src/carries/index.js';
 import { carriedIn, carryDevice, carryHolder, carrySettings, carryWorkspace, forgetCarried } from '../src/carries/run.js';
 import backupXwingNamed from '../src/carries/backup-xwing-named.js';
-import checkpointFromBase from '../src/carries/checkpoint-from-base.js';
-import checkpointsSigned from '../src/carries/checkpoints-signed.js';
-import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import type { Host } from '../src/host.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
-import { movingOrder } from '../src/peers/policyOrder.js';
 import { recordKey } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { backupXwingFile, backupXwingHere } from '../src/peers/backupXwing.js';
@@ -272,128 +268,7 @@ describe('each carry in the list', () => {
     expect(await carryDevice({ ...ctx, server: true }, [backupXwingNamed as AnyCarry])).toEqual([]);
   });
 
-  it('checkpoint-from-base: what the base had settled placed in the first checkpoint, in its order, and the base taken away; twice, nothing done (0903)', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const state = join(dir, '.git', 'kuraa');
-    const id = new Identity(repositoryAt(dir), state);
-    const ws = (await id.found()).id;
-    const ada = person('Ada');
-    const adaKey = crypto.keyPair();
-    await id.signsWith(adaKey);
-    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-    await id.ensureGenesis(ada.id, adaKey, true);
-    await id.adminOp({ t: 'grant', group: 'workspace', who: person('Bo').id, role: 'member' }, adaKey);
-    const self = (await id.deviceKey()).publicKey.toString('hex');
-    const { lines, log } = logged();
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
-    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
-    // As before 0903 left it: the base's store, and its order written down, all of it settled but the last operation.
-    const order = movingOrder(await id.records(), ws);
-    expect(order[order.length - 1]!.op?.t).toBe('grant');
-    mkdirSync(join(state, 'base'), { recursive: true });
-    writeFileSync(join(state, 'base', 'db'), 'x');
-    writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length - 1, records: order }));
-    const settledOps = order.slice(0, -1).filter((r) => r.kind === 'policy').map(recordKey);
-    expect(settledOps).toHaveLength(1);
-    // Nothing written over the base's order while it is there (checkpointing.ts).
-    expect(await checkpointing.writeNow()).toBeNull();
-    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);
-    expect(existsSync(join(state, 'base'))).toBe(false);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
-    const read = await id.settled();
-    expect(read.chain).toHaveLength(1);
-    expect(read.chain[0]!.placed).toEqual(settledOps);
-    expect(read.placed.map(recordKey)).toEqual(settledOps);
-    expect(lines.some((l) => l.includes('carried into the first checkpoint'))).toBe(true);
-    // Again: not needed, nothing made.
-    const records = (await id.records()).length;
-    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toEqual([]);
-    expect((await id.records()).length).toBe(records);
-    // And the writer goes on from it: the last record placed in the next checkpoint.
-    expect(await checkpointing.writeNow()).toMatchObject({ previous: read.chain[0]!.id });
-    expect((await id.settled()).tail).toEqual([]);
-    checkpointing.close();
-  });
-
-  it('checkpoint-from-base: where the policy names no owner yet, the base and its order kept for a later try (1000 A2)', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const state = join(dir, '.git', 'kuraa');
-    const id = new Identity(repositoryAt(dir), state);
-    const ws = (await id.found()).id;
-    const ada = person('Ada');
-    const adaKey = crypto.keyPair();
-    await id.signsWith(adaKey);
-    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-    const self = (await id.deviceKey()).publicKey.toString('hex');
-    const { log } = logged();
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
-    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
-    const write = async () => {
-      const order = movingOrder(await id.records(), ws);
-      writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length, records: order }));
-    };
-    await write();
-    expect((await id.policy()).owner).toBeFalsy();
-    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: false, why: 'still needed after carrying' }]);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(true);
-    // The records that name them come: carried.
-    await id.ensureGenesis(ada.id, adaKey, true);
-    await write();
-    expect(await carryWorkspace(ctx, [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: true }]);
-    expect((await id.settled()).chain).toHaveLength(1);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
-    checkpointing.close();
-  });
-
-  it('checkpoint-from-base: closed meanwhile, the base and its order kept and the carry still needed; carried once open; elsewhere than on the owner’s device, taken away (1000 A2)', async () => {
-    const dir = folder();
-    execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-    const state = join(dir, '.git', 'kuraa');
-    const id = new Identity(repositoryAt(dir), state);
-    const ws = (await id.found()).id;
-    const ada = person('Ada');
-    const adaKey = crypto.keyPair();
-    await id.signsWith(adaKey);
-    await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
-    await id.ensureGenesis(ada.id, adaKey, true);
-    const self = (await id.deviceKey()).publicKey.toString('hex');
-    const { log } = logged();
-    const checkpointingOf = (signs: () => string) => new Checkpointing({ identity: id, stateDir: state, self: signs, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
-    const ctxOf = (checkpointing: Checkpointing | null) => ({ id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: checkpointing && { node: { checkpointing } } } as unknown as Host });
-    const order = movingOrder(await id.records(), ws);
-    const oldState = () => {
-      mkdirSync(join(state, 'base'), { recursive: true });
-      writeFileSync(join(state, 'base', 'db'), 'x');
-      writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length, records: order }));
-    };
-    oldState();
-    // Closed as the carry runs (the app quit, Settings saved): whether to write cannot be told; nothing taken away.
-    const closed = checkpointingOf(() => self);
-    closed.close();
-    expect(await carryWorkspace(ctxOf(closed), [checkpointFromBase as AnyCarry])).toMatchObject([{ id: 'checkpoint-from-base', carried: false, why: 'still needed after carrying' }]);
-    // Not syncing (no peer layer): the same.
-    expect(await carryWorkspace(ctxOf(null), [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: false }]);
-    expect(existsSync(join(state, 'base'))).toBe(true);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(true);
-    expect((await id.settled()).chain).toHaveLength(0);
-    // Open again: carried, the base's order in the first checkpoint, then taken away.
-    const open = checkpointingOf(() => self);
-    expect(await carryWorkspace(ctxOf(open), [checkpointFromBase as AnyCarry])).toMatchObject([{ id: 'checkpoint-from-base', carried: true }]);
-    expect((await id.settled()).chain).toHaveLength(1);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
-    open.close();
-    // Surely nothing to write: a checkpoint on record already, or not the owner's device. Taken away.
-    oldState();
-    const other = checkpointingOf(() => crypto.keyPair().publicKey.toString('hex'));
-    expect(await carryWorkspace(ctxOf(other), [checkpointFromBase as AnyCarry])).toMatchObject([{ carried: true }]);
-    expect(existsSync(join(state, 'base'))).toBe(false);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
-    other.close();
-  });
-
-  it('checkpoints-signed: the chain’s checkpoints from before said again by the owner’s device, signed by its signing key; twice, nothing done; a later `signs` then ends none (0940)', async () => {
+  it('log-begun-again: the checkpoints from before let go of and the handover followed by them forgotten; the owner’s device places the log again; twice, nothing done (1013)', async () => {
     const dir = folder();
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
     const state = join(dir, '.git', 'kuraa');
@@ -404,30 +279,37 @@ describe('each carry in the list', () => {
     await id.signsWith(adaKey);
     await id.vouch(ada, adaKey, { box: 'cd'.repeat(32) });
     await id.ensureGenesis(ada.id, adaKey, true);
+    await id.adminOp({ t: 'grant', group: 'workspace', who: person('Bo').id, role: 'member' }, adaKey);
     const self = (await id.deviceKey()).publicKey.toString('hex');
     const { lines, log } = logged();
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
-    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { checkpointing } } } as unknown as Host };
-    // As before 0940 wrote them: two checkpoints naming no signing key.
-    for (const who of ['Bo', 'Cy']) {
-      if (who === 'Cy') await id.adminOp({ t: 'grant', group: 'workspace', who: person(who).id, role: 'member' }, adaKey);
-      const said = nextCheckpoint(await id.settled())!;
-      await id.decide('checkpoint', checkpointId(said.previous, said.placed), { placed: said.placed, ...(said.previous ? { previous: said.previous } : {}) });
-    }
-    const chain = (await id.settled()).chain.map((c) => c.id);
-    expect(chain).toHaveLength(2);
-    expect(await carryWorkspace(ctx, [checkpointsSigned as AnyCarry])).toMatchObject([{ id: 'checkpoints-signed', carried: true }]);
-    const signed = (await id.records()).filter((r) => r.kind === 'checkpoint' && r.signer === adaKey.publicKey.toString('hex')).map((r) => r.subject);
-    expect(signed.sort()).toEqual([...chain].sort());
-    expect((await id.settled()).chain.map((c) => c.id)).toEqual(chain);
-    expect(lines.some((l) => l.includes('said again'))).toBe(true);
-    // Again: not needed, nothing made.
+    const checkpointing = new Checkpointing({ identity: id, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
+    const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { identity: id, checkpointing, membersChanged: async () => undefined } } } as unknown as Host };
+    // As a version before 1013 left it: two checkpoints placing the operations alone and saying no state, and the
+    // handover it followed by them kept.
+    const ops = (await id.records()).filter((r) => r.kind === 'policy').map(recordKey);
+    await id.decide('checkpoint', 'a1'.repeat(32), { placed: ops.slice(0, 1) });
+    await id.decide('checkpoint', 'a2'.repeat(32), { placed: ops.slice(1), previous: 'a1'.repeat(32) });
+    await id.setHandover('ee'.repeat(32));
+    // Read by no one: no chain, and with the handover kept, none looked for but one that places it.
+    expect((await id.settled()).chain).toEqual([]);
+    expect((await id.settled()).lacksHandover).toBe(true);
+    expect(await checkpointing.writeNow()).toBeNull();
+    expect(await carryWorkspace(ctx, CARRIES)).toMatchObject([{ id: 'log-begun-again', carried: true }]);
+    expect((await id.records()).filter((r) => r.kind === 'checkpoint')).toEqual([]);
+    expect(await id.handover()).toBeNull();
+    expect(lines.some((l) => l.includes('begins again'))).toBe(true);
+    // The owner's device places the whole log, who is who with it, in a checkpoint that says its state.
+    expect(await checkpointing.writeNow()).not.toBeNull();
+    const read = await id.settled();
+    expect(read.chain).toHaveLength(1);
+    expect(read.tail).toEqual([]);
+    expect(read.disagrees).toEqual([]);
+    expect(read.chain[0]!.placed.filter((k) => k.startsWith('e:') || k.startsWith('c:')).length).toBeGreaterThan(0);
+    expect((await id.policy()).owner).toBe(ada.id);
+    // Again: not needed, nothing let go of.
     const records = (await id.records()).length;
-    expect(await carryWorkspace(ctx, [checkpointsSigned as AnyCarry])).toEqual([]);
+    expect(await carryWorkspace(ctx, CARRIES)).toEqual([]);
     expect((await id.records()).length).toBe(records);
-    // The device says it signs with another key, one no one stated: the chain holds.
-    await id.signsWith(crypto.keyPair());
-    expect((await id.settled()).chain.map((c) => c.id)).toEqual(chain);
     checkpointing.close();
   });
 });

@@ -5,7 +5,7 @@
 // owner's word counts in it, and anyone may claim it (0753), the claim's genesis carrying what the policy says.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -16,7 +16,6 @@ import { CARRIES } from '../src/carries/index.js';
 import genesisFromStart, { followedStart } from '../src/carries/genesis-from-start.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
-import { movingOrder } from '../src/peers/policyOrder.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { boundGrantMessage, firstState, linkProofMessage, makeOp, type SignedEntry, type SignedOp } from '../src/peers/policyOps.js';
 import { foundedState, genesisOf } from '../src/peers/founding.js';
@@ -152,7 +151,7 @@ describe('a workspace from before 0915, carried', () => {
 // turned away the server it had handed them to ("the link was used, or revoked"), and settings-sealed, reading them as
 // never sealed, sealed them again. The settings' own carries move the pin and carry the base, before settings-sealed.
 describe('your settings from before 0915, carried', () => {
-  it('the pin moved to the start: the server you handed them to counted again, nothing sealed twice, the base carried; twice, nothing', async () => {
+  it('the pin moved to the start: the server you handed them to counted again, nothing sealed twice; twice, nothing', async () => {
     const { dir, id, ws, ada, adaKey, genesis, add } = await fromBefore('ada');
     const hex = (k: Key) => k.publicKey.toString('hex');
     const sign = (m: Buffer, k: Key) => crypto.sign(m, k.secretKey).toString('hex');
@@ -169,12 +168,6 @@ describe('your settings from before 0915, carried', () => {
       expires: 1, issuer: hex(adaKey), linkKey: hex(linkKey), linkProof: sign(linkProofMessage(ws.id, link, hex(S)), linkKey), reads: 'all',
     }, S);
     await id.takeRecords([start, sealed, admit, joined].map((e) => record(ws.id, e)));
-    // And the base's order written down, all of it settled, beside the base's store (0903).
-    const state = join(dir, '.git', 'kuraa');
-    mkdirSync(join(state, 'base'), { recursive: true });
-    writeFileSync(join(state, 'base', 'db'), 'x');
-    const order = movingOrder(await id.records(), ws.id);
-    writeFileSync(join(state, 'base-order.json'), JSON.stringify({ base: 'b'.repeat(64), settled: order.length, records: order }));
     // Read from the old genesis, as 0.34.0 left it: no server, and not sealed (settings-sealed would seal them again).
     expect((await id.policy()).servers.has(hex(S))).toBe(false);
     expect(await id.maySeal(adaKey)).toBe(true);
@@ -182,14 +175,13 @@ describe('your settings from before 0915, carried', () => {
     const told: string[] = [];
     const log = (m: string) => void told.push(m);
     const self = (await id.deviceKey()).publicKey.toString('hex');
-    const checkpointing = new Checkpointing({ identity: id, stateDir: state, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
+    const checkpointing = new Checkpointing({ identity: id, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
     const peers = { maySeal: () => id.maySeal(adaKey), seal: () => id.seal(adaKey), node: { identity: id, checkpointing, membersChanged: async () => void told.push('members changed') } };
     const ctx = { dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers } as unknown as Host };
     const sealsBefore = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t === 'sealed').length;
 
     expect(await carrySettings(ctx, CARRIES)).toMatchObject([
       { id: 'settings-genesis-from-start', carried: true },
-      { id: 'settings-checkpoint-from-base', carried: true },
     ]);
     expect(await id.pin()).toBe(start.id);
     const p = await id.policy();
@@ -197,9 +189,6 @@ describe('your settings from before 0915, carried', () => {
     expect(p.sealed).toBe(true);
     expect(p.servers.has(hex(S))).toBe(true);
     expect((await id.records()).filter((r) => r.kind === 'policy' && r.op?.t === 'sealed')).toHaveLength(sealsBefore);
-    expect(existsSync(join(state, 'base'))).toBe(false);
-    expect(existsSync(join(state, 'base-order.json'))).toBe(false);
-    expect((await id.settled()).chain).toHaveLength(1);
     expect(told).toContain('members changed');
     // Twice: nothing needed, nothing made.
     const records = (await id.records()).length;

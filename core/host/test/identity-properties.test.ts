@@ -36,13 +36,13 @@ import { RecordStore } from '../src/peers/recordStore.js';
 import { serialQueue } from '../src/base/serial.js';
 import { identityId, incept, move, nextDigest, resolveAll, rotate, type Inception, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
-import { recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { checkpointMessage, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
 import { policyByLog as policyInOrder } from '../src/peers/log.js';
-import { recordOrder } from '../src/peers/policyOrder.js';
+import { recordOrder, stateSaid } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -283,7 +283,10 @@ async function play(steps: Step[]) {
     const said = nextCheckpoint(v.read);
     if (!said) return false;
     const placed = r === P && stolen ? shuffle(said.placed, seed) : said.placed;
-    await make(r, signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(said.previous, placed), placed, ...(said.previous ? { previous: said.previous } : {}), at: at() }, r.self.device));
+    // Saying the state the log makes with these placed, as the device's own reading has it (1013); named and signed by its signing key (0940).
+    const state = placed === said.placed ? said.state : stateSaid(records, WS, PIN, said.previous, placed);
+    const id = checkpointId(said.previous, placed, state);
+    await make(r, signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(r.self.signing), proof: sign(checkpointMessage(WS, id), r.self.signing, 'device'), at: at() }, r.self.device));
     return true;
   };
   const adaEvents = async (r: Replica) => (await r.store.records()).filter((x) => x.kind === 'key-event' && x.subject === ada.id).map((x) => x.event!);

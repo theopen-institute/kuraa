@@ -3,12 +3,12 @@
 // its own revocations' heads; as a workspace from before was moved into its base, and as the tail is read today.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { checkpointMessage, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
+import { movingOrder, policyOf, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { recordKey } from '../src/peers/records.js';
 import { logKey } from '../src/peers/log.js';
@@ -189,7 +189,9 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const ops = [record(genesis, laptop.device), record(toBo, laptop.device), revoked, record(handover, phone.device)];
     const who = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo')];
     const placed = [...new Set([...who.filter((x) => x.kind !== 'signs'), ...ops].map(logKey))];
-    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, laptop.device);
+    const state = stateSaid([...who, ...ops], WS, genesis.id, null, placed);
+    const id = checkpointId(null, placed, state);
+    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, signer: hex(laptop.signing), proof: sign(checkpointMessage(WS, id), laptop.signing, 'device') }, laptop.device);
     const read = recordOrder([...who, ...ops, c1], WS, genesis.id);
     expect(read.chain.map((c) => c.id)).toEqual([c1.subject]);
     expect(read.owner).toBe(ada.id);

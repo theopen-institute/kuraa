@@ -8,7 +8,7 @@ import { checkpointMessage, revokeKeyMessage, sign, signRecord, signsMessage, vo
 import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
+import { policyRead, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { joinOp } from './policyOf.js';
 
@@ -56,6 +56,7 @@ function workspace() {
   const records: MemberRecord[] = [...who(ada, laptop)];
   const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
   records.push(record(genesis, laptop));
+  world = { records, pin: genesis.id };
   let tip = genesis.id;
   /** `parents`: made beside the others, after these alone; else after the last. */
   const op = (o: PolicyOp, d: Device, parents?: string[]) => {
@@ -72,22 +73,29 @@ function workspace() {
     return r;
   };
   const policy = () => policyRead(read(), WS, genesis.id);
-  /** The next checkpoint as the order reads it, written by `d`; `before`: as one from before 0940, naming no signing key. */
-  const settle = (d: Device, before = false) => {
+  /** The next checkpoint as the order reads it, written by `d`. */
+  const settle = (d: Device) => {
     const said = nextCheckpoint(read());
     if (!said) return null;
-    const c = checkpoint(said, d, before);
+    const c = checkpoint(said, d);
     records.push(c);
     return c;
   };
   return { ada, laptop, records, genesis, op, read, policy, settle, tip: () => tip };
 }
 
-/** A checkpoint by `d`, named and signed by the key it signs with (0940); `before`: naming none, as before. */
-function checkpoint(said: { previous: string | null; placed: string[] }, d: Device, before = false, signing = d.signing): MemberRecord {
-  const id = checkpointId(said.previous, said.placed);
-  const signed = before ? {} : { signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device') };
-  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, ...(said.previous ? { previous: said.previous } : {}), ...signed, at: at() }, d.device);
+/** The workspace made last (workspace): what a checkpoint made by hand says the state of. */
+let world: { records: MemberRecord[]; pin: string } | null = null;
+
+/**
+ * A checkpoint by `d`, named and signed by the key it signs with (0940), saying the state the log makes up to its last
+ * place (1013): the one given (nextCheckpoint's), or, made by hand, as the records of the workspace made last have it now
+ * (what it places must be among them already).
+ */
+function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing): MemberRecord {
+  const state = said.state ?? stateSaid(world!.records, WS, world!.pin, said.previous, said.placed);
+  const id = checkpointId(said.previous, said.placed, state);
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
 }
 
 /** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
@@ -230,5 +238,42 @@ describe('a genesis pinned and not held (1012)', () => {
     const p = policyRead(recordOrder(without, WS, w.genesis.id), WS, w.genesis.id);
     expect([p.founded, p.awaits]).toEqual([false, w.genesis.id]);
     expect(policyRead(recordOrder([], WS, null), WS, null).awaits).toBeNull();
+  });
+});
+
+describe('a checkpoint says the state its places make (1013)', () => {
+  it('one that says another is not followed, and said; what it placed stays read after the chain, and the next goes on from the last agreed', () => {
+    const w = workspace();
+    const bo = person();
+    w.op(member(bo), w.laptop);
+    const first = w.settle(w.laptop)!;
+    expect(w.read().chain.map((c) => c.id)).toEqual([first.subject]);
+    const cy = person();
+    w.op(member(cy), w.laptop);
+    // The owner's device reads the log otherwise (a bug, another version): the same places, another state.
+    const said = nextCheckpoint(w.read())!;
+    const other = checkpoint({ ...said, state: 'ee'.repeat(32) }, w.laptop);
+    w.records.push(other);
+    const read = w.read();
+    expect(read.chain.map((c) => c.id)).toEqual([first.subject]);
+    expect(read.disagrees).toEqual([other.subject]);
+    // Nothing lost by it: the change counts as any not placed yet does.
+    expect(read.tail).toHaveLength(1);
+    expect(w.policy().role(cy.id)).toBe('member');
+    // One that says the state this device works out is followed beside it.
+    const agreed = w.settle(w.laptop)!;
+    expect(w.read().chain.map((c) => c.id)).toEqual([first.subject, agreed.subject]);
+    expect(w.read().tail).toEqual([]);
+  });
+
+  it('one that says none, as before 1013, is read by no one', () => {
+    const w = workspace();
+    w.op(member(person()), w.laptop);
+    const said = nextCheckpoint(w.read())!;
+    const id = checkpointId(said.previous, said.placed, said.state);
+    const { state: _state, ...old } = checkpoint(said, w.laptop);
+    w.records.push({ ...old, subject: id } as MemberRecord);
+    expect(w.read().chain).toEqual([]);
+    expect(w.read().disagrees).toEqual([]);
   });
 });

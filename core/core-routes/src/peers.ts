@@ -48,8 +48,10 @@ export type PeersInfo =
        * devices have placed in the order, since when (ms since 1970) some have waited (null: none wait), and a change a
        * checkpoint placed that has not come here yet (its key), if one. Null before the first reading. `lacksHandover`:
        * what it waits for is the workspace's handover this device followed, which nothing it holds includes (0945).
+       * `disagrees`: how many of the owner's checkpoints this device does not follow, as it works out another state of
+       * the workspace than they say from the same records (1013).
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; lacksHandover?: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; lacksHandover?: boolean; disagrees?: number } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).

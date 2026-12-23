@@ -148,7 +148,6 @@ export class NodeMembership {
     });
     this.checkpointing = new Checkpointing({
       identity: ctx.identity,
-      stateDir: o().stateDir,
       self: () => ctx.myKey(),
       signing: () => this.signingKeyNow(),
       // Not while joining, nor copying: what this device holds is not the workspace's yet.

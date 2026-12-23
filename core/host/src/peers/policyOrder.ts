@@ -6,8 +6,7 @@ import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import { claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import { LOG_KINDS, logOrder, policyByLog } from './log.js';
-import { latestEach } from './recordIndex.js';
+import { LOG_KINDS, logKey, logOrder, logState, policyByLog } from './log.js';
 
 /** The records the policy is read from: the log's (log.ts, LOG_KINDS), and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
@@ -53,18 +52,24 @@ export interface SettledRecords {
   lacksHandover: boolean;
   /** Who owns the workspace at the chain's end (readChain): whose device may write the next checkpoint; none with no chain. */
   owner: string | null;
+  /** Checkpoints by the owner's device whose state this device works out otherwise (1013; readChain): not followed. */
+  disagrees: string[];
+  /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
+  stateAfter(placed: readonly string[]): string;
 }
 
 /**
  * The workspace's log as the records held make it (1013; log.ts): what the chain of the owner's checkpoints places, in
  * its order, then what is not placed yet. No checkpoint counts without a `pin`. `judge`: what reads the chain, for a
  * test (else the records', judgeFor). `handover`: the latest handover this device followed: only a chain that places it is read.
+ * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings.
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge, handover: string | null = null): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge, handover: string | null = null, agreed?: Set<string>): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
-  const checkpoints = pin ? checkpointsOf(records, workspace, signingKeyOf(mine)) : [];
-  const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind)).map((r) => [recordKey(r), r]));
-  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin), handover) : { chain: [], owner: null, keys: [], final: [], waitingFor: null };
+  const checkpoints = pin ? checkpointsOf(records, workspace) : [];
+  // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
+  const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind) || r.kind === 'vouch').map((r) => [logKey(r), r]));
+  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed), handover) : { chain: [], owner: null, keys: [], final: [], waitingFor: null, disagrees: [] };
   const log = logOrder(mine, workspace, read.keys);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
@@ -77,18 +82,35 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     }
   }
   return {
-    order: log.order, chain: read.chain, owner: read.owner, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x), claims, final: read.final,
+    order: log.order, chain: read.chain, owner: read.owner, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
     tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     lacksHandover: !!handover && !read.chain.length && read.waitingFor === `p:${handover}`,
+    disagrees: read.disagrees,
+    stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
   };
+}
+
+/** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
+export const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string =>
+  logState(logOrder(records, workspace, keys, false).order, workspace, pin);
+
+/**
+ * The state a checkpoint after `previous` placing `placed` says, as the records make it: for one made by hand (a test's),
+ * its chain followed back by the checkpoints on record, none of them judged.
+ */
+export function stateSaid(records: readonly MemberRecord[], workspace: string, pin: string | null, previous: string | null, placed: readonly string[]): string {
+  const byId = new Map(records.filter((r) => r.kind === 'checkpoint' && r.workspace === workspace).map((r) => [r.subject, r]));
+  const keys: string[][] = [[...placed]];
+  for (let at = previous ? byId.get(previous) : undefined; at; at = at.previous ? byId.get(at.previous) : undefined) keys.push(at.placed ?? []);
+  return stateAt(records.filter((r) => ORDERED_KINDS.has(r.kind)), workspace, pin, keys.reverse().flat());
 }
 
 /** The policy as the log read makes it (log.ts, policyByLog). */
 export const policyRead = (read: Pick<SettledRecords, 'order'>, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin);
 
 /** What the chain is read by (readChain), from the records held: the log over what a chain places, and who is who by it. */
-export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null): ChainJudge {
+export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>): ChainJudge {
   const placedOnly = (keys: readonly string[]) => logOrder(mine, workspace, keys, false).order;
   // Who is who as all the records held say, by one identity's claim on a key alone (0939): a second identity's claim
   // on the owner's key (whoever holds the key can make one) ends no checkpoint it wrote, and what could write one
@@ -121,6 +143,14 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
       return last.who.personOf.get(key)?.key === person;
     },
     holds,
+    // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
+    // all before it and its state, and what it places is placed by key, so one agreed with stays so.
+    agrees: (c, keys) => {
+      if (agreed?.has(c.id)) return true;
+      const same = c.state === logState(placedOnly(keys), workspace, pin);
+      if (same) agreed?.add(c.id);
+      return same;
+    },
     matters: (claim) => (claimed ??= claimants(mine)).has(claimOf(claim)?.key ?? ''),
     cut: (key) => [...((claimed ??= claimants(mine)).get(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
   };
@@ -154,12 +184,6 @@ export function possibleOwners(records: readonly MemberRecord[], workspace: stri
     }
   }
   return owners;
-}
-
-/** TRANSITION(0940, until 0.37): each device's signing key, as its latest `signs` among `records` says, for a checkpoint from before that names none (checkpointsOf; whoOf's, latestEach). */
-function signingKeyOf(records: readonly MemberRecord[]): (device: string) => string | null {
-  const latest = latestEach('signs', records);
-  return (device) => latest.get(device)?.subject ?? null;
 }
 
 /** The log with no checkpoint counting (a device judging with none, or before it is pinned). */

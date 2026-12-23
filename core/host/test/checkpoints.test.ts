@@ -10,9 +10,9 @@ import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { checkpointId, checkpointsOf, readChain, nextCheckpoint, type Checkpoint } from '../src/peers/checkpoints.js';
+import { NO_STATE, checkpointId, checkpointsOf, readChain, nextCheckpoint, type Checkpoint } from '../src/peers/checkpoints.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
-import { policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
+import { checkpointMessage, policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
 import type { Cut } from '../src/peers/cuts.js';
 import { joinOp } from './policyOf.js';
 
@@ -54,7 +54,9 @@ function history() {
   pin = genesis.id;
   /** A checkpoint record by `d`, saying `previous` and `placed`; kept among the records unless `keep` is false. */
   const checkpoint = (previous: string | null, placed: string[], d: Device, keep = true) => {
-    const r = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(previous, placed), placed, ...(previous ? { previous } : {}), at: at() }, d.device);
+    // The state it says is asked of no one here (the judges of this file's histories have no `agrees`).
+    const id = checkpointId(previous, placed, NO_STATE);
+    const r = signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state: NO_STATE, ...(previous ? { previous } : {}), signer: hex(d.signing), proof: sign(checkpointMessage(WS, id), d.signing, 'device'), at: at() }, d.device);
     if (keep) records.push(r);
     return r;
   };
@@ -241,14 +243,13 @@ describe('the policy settled by checkpoints (0903)', () => {
     const p2 = h.checkpoint(p1.subject, [h.keyOf(deeIn.joined)], phone);
     const p3 = h.checkpoint(p2.subject, h.keysOf(cyIn), phone);
     const held = new Map(h.records.filter((r) => r.kind === 'policy' || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
-    const signingKeyOf = (device: string) => h.records.find((r) => r.kind === 'signs' && r.by === device)?.subject ?? null;
     const cutKey = (k: string): Cut | undefined => (k === hex(phone.signing) ? { person: h.O.id, commits: null, ops: null, why: 'revoked' } : undefined);
     const judge = (cut?: typeof cutKey) => ({ ...h.chainJudge, cut: (k: string) => !!cut?.(k) });
-    const withCut = readChain(held, checkpointsOf(h.records, WS, signingKeyOf), judge(cutKey));
+    const withCut = readChain(held, checkpointsOf(h.records, WS), judge(cutKey));
     expect(withCut.chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
     // Without that word (the revocation not yet taken on a device), the longer chain would be read: the fork rule
     // alone does not know the phone; the placed revocation is what cuts it everywhere once held.
-    const without = readChain(held, checkpointsOf(h.records, WS, signingKeyOf), judge());
+    const without = readChain(held, checkpointsOf(h.records, WS), judge());
     expect(without.chain.map((c) => c.id)).toEqual([c1.subject, p1.subject, p2.subject, p3.subject]);
   });
 

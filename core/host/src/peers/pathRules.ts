@@ -683,7 +683,7 @@ export class PathRules {
     const ws = await id.workspace();
     const made = new Map((await id.records()).filter((r) => r.kind === 'policy' && r.workspace === ws?.id).map((r) => [r.subject, r.at]));
     const dismissed = new Set(await id.dismissedClashes());
-    const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op));
+    const all = await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown, (op) => made.get(op), await id.refusals());
     return all.filter((c) => !dismissed.has(c.lost));
   }
 

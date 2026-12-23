@@ -26,11 +26,12 @@ const SHOWN = 20;
 /**
  * The policy's clashes in words, the latest first (by where the change that
  * lost is in the one order). `path`: a permission's path in the clear, where
- * this device knows it (null: a private one).
+ * this device knows it (null: a private one). `refusals`: what was refused in the whole log (Identity.refusals), where
+ * the policy was taken up from a state said in full and knows only what was refused since (1013).
  */
-export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined): Promise<ClashInfo[]> {
-  const at = new Map(policy.judged.map((id, i) => [id, i]));
-  const list = [...policy.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
+export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined, refusals: Pick<Policy, 'clashes' | 'judged'> = policy): Promise<ClashInfo[]> {
+  const at = new Map(refusals.judged.map((id, i) => [id, i]));
+  const list = [...refusals.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
   const out: ClashInfo[] = [];
   for (const c of list) {

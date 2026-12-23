@@ -287,6 +287,26 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(w.settle(w.laptop)!.full).toBeUndefined();
   });
 
+  // What Health shows (Identity.refusals): a policy taken up from a state knows only what was refused since.
+  it('what was refused before a state said in full is still said by the log read from the top', () => {
+    const w = workspace();
+    const [bo, cy] = [person(), person()];
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op(member(bo), w.laptop);
+    // Bo, a member, lets Cy in: refused.
+    const refused = w.op(member(cy), bos);
+    expect(w.policy().clashes.map((c) => c.lost)).toEqual([refused.id]);
+    expect(w.settle(w.laptop)!.full).toBeDefined();
+    const read = w.read();
+    expect(read.base?.covered.has(refused.id)).toBe(true);
+    expect(w.policy().clashes).toEqual([]);
+    expect(w.policy().role(cy.id)).toBeNull();
+    const fromTop = policyRead({ order: read.order }, WS, w.genesis.id);
+    expect(fromTop.clashes).toEqual([{ lost: refused.id, won: null, why: 'refused', refused: 'notAdmin' }]);
+    expect(fromTop.judged).toContain(refused.id);
+  });
+
   it('one whose state in full is not what this device works out is not followed; one agreed with before is taken at its word', () => {
     const w = workspace();
     const bo = person();

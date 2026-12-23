@@ -102,7 +102,9 @@ with what it undid.
   work it out: one joining by a link (the link's maker vouching for the checkpoint it names), and any device at a
   checkpoint it agreed with once. Devices there as it is written still work it out and say where they read
   otherwise. What was refused before that state (the list above) is known only to a device that read the log from
-  further back: the state holds which entries counted, not why the others did not. Each state said in full stays
+  further back: the state holds which entries counted, not why the others did not. So what shows the refusals
+  (Health's list, `Identity.refusals`) reads the log once more from the top, which every device can while it holds
+  the records: derived from the log, as the owner asked, not kept. Each state said in full stays
   in the records for good (some kilobytes for a small workspace; 4 MB at most). And who is who (identities, their
   keys, what is revoked) is still worked out from the records each time, not carried in the state: the forms of
   before stay read for it.

@@ -1019,6 +1019,24 @@ export class Identity {
   }
 
   /**
+   * What was refused in the whole log, each at its place (1013: "derivable in a fixed way from the log"): the log read
+   * once from the top, as the policy is where no checkpoint says a state in full. A policy taken up from such a state
+   * knows only what was refused after it (the state says which entries counted, not why the others did not), so what
+   * shows the refusals (Health, pathRules.ts) asks here. Worked out once for the same policy.
+   */
+  async refusals(): Promise<Pick<Policy, 'clashes' | 'judged'>> {
+    const policy = await this.policy();
+    if (this.refusalsMemo?.policy === policy) return this.refusalsMemo.said;
+    const [ws, pin] = [await this.workspace(), await this.pin()];
+    const read = await this.settled();
+    const said = read.base ? policyRead({ order: read.order }, ws?.id ?? '', pin) : policy;
+    this.refusalsMemo = { policy, said };
+    return said;
+  }
+
+  private refusalsMemo: { policy: Policy; said: Pick<Policy, 'clashes' | 'judged'> } | null = null;
+
+  /**
    * The policy last worked out: by the operations it was worked out from (`key`), and by what was asked (`asked`: the
    * records by the store's counts), so that a change that changes none of its operations (an acknowledgement, a name)
    * keeps it, while the same records asked again cost no hash of them.

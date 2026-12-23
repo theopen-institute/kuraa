@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Your sites (decision 0873): for each kind of site its providers give, whether you have given a site's address and
-// key (on the provider's page in Settings › Components), and, with a workspace open, the places of it linked to a site:
+// Your sites (decision 0873): for each kind of site its providers give, the site you have given, or, where its address
+// and key are not entered in the same card (1009), a link to where they are; and, with a workspace open, the places of it linked to a site:
 // how each stands, kept in step now, or unlinked; and a site linked to the whole workspace or to a folder of it.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
@@ -8,7 +8,7 @@ import type { SiteLinkView } from './contract.js';
 import { KEEP, LINK, LINKS, SITES, UNLINK } from './routes.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: PageContext }>();
+const props = defineProps<{ ctx: PageContext; keyHere?: (feature: string) => boolean }>();
 
 interface Site { id: string; label: string; feature: string; account: { name: string; address: string } | null }
 
@@ -51,6 +51,8 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stop?.());
 
+/** A kind with no site given is left out where its fields are in the same card: they say it. */
+const listed = computed(() => (sites.value ?? []).filter((s) => s.account || !props.keyHere?.(s.feature)));
 const given = computed(() => (sites.value ?? []).filter((s) => s.account));
 const place = (path: string) => (path ? S.folder(path) : S.whole);
 const when = (at: string | null) => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -94,9 +96,9 @@ const unlink = (l: SiteLinkView) => act(`unlink:${l.path}`, async () => {
     <p v-else-if="!sites" class="sites-note">{{ S.loading }}</p>
     <p v-else-if="!sites.length" class="sites-note">{{ S.none }}</p>
     <template v-else>
-      <h3>{{ S.yours }}</h3>
-      <ul class="sites-list">
-        <li v-for="s in sites" :key="s.id" :data-testid="`sites:${s.id}`">
+      <h3 v-if="listed.length">{{ S.yours }}</h3>
+      <ul v-if="listed.length" class="sites-list">
+        <li v-for="s in listed" :key="s.id" :data-testid="`sites:${s.id}`">
           <strong>{{ s.label }}</strong>
           <span v-if="s.account" class="sites-note">{{ S.site(s.account.name, s.account.address) }}</span>
           <template v-else>

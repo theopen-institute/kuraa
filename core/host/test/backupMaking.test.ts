@@ -41,7 +41,7 @@ describe('repositories made for a new workspace’s backups (0466)', () => {
 
   it('says where there is no token, no such maker, or no https address', async () => {
     const makers = backupMakers([feature('backup', { make: async () => ({ url: 'git@example.org:ada/x.git' }) })], [manifest('backup')]);
-    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow('No token for example.org. Add one in Settings › Components › Example backup.');
+    await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: async () => null, log: () => undefined })).rejects.toThrow('No token for example.org. Add one in Settings › Connections › Example backup.');
     await expect(makeBackup({ makers, key: 'backup.git@nowhere', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/can’t make a repository here/);
     await expect(makeBackup({ makers, key: 'backup.git@example.org', name: 'n', signIn: token, log: () => undefined })).rejects.toThrow(/no https address/);
   });
@@ -67,7 +67,7 @@ describe('a repository Kuraa made, deleted with its backup (0544)', () => {
     await expect(deleteMade(o)).rejects.toThrow(/reaches elsewhere\.example/);
     expect(given).toEqual({ id: '7', url: 'https://example.org/ada/n.git', site: 'example.org', token: 't0k', user: 'oauth2' });
     await expect(deleteMade({ ...o, made: { site: 'other.org', id: '7' } })).rejects.toThrow(/can’t delete repositories on other\.org/);
-    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow('No token for example.org. Add one in Settings › Components › Example backup.');
+    await expect(deleteMade({ ...o, signIn: async () => null })).rejects.toThrow('No token for example.org. Add one in Settings › Connections › Example backup.');
   });
 });
 
@@ -77,8 +77,8 @@ describe('where a site’s token is added, by its git site’s label (1000 K9)',
     const plain = feature('plain');
     expect(tokensAtOf([plain, keeping], [manifest('plain'), manifest('acme.gitea')])).toBe('Gitea backup');
     expect(tokensAtOf([plain], [manifest('plain')])).toBeNull();
-    expect(signInHint('example.org', false, 'Gitea backup')).toBe('example.org needs a token, and this computer has none. Add one in Settings › Components › Gitea backup.');
-    expect(signInHint('example.org', true, 'Gitea backup')).toBe('example.org refused Kuraa’s token. Add a new one in Settings › Components › Gitea backup.');
+    expect(signInHint('example.org', false, 'Gitea backup')).toBe('example.org needs a token, and this computer has none. Add one in Settings › Connections › Gitea backup.');
+    expect(signInHint('example.org', true, 'Gitea backup')).toBe('example.org refused Kuraa’s token. Add a new one in Settings › Connections › Gitea backup.');
     // No git site here takes a token: nothing named.
     expect(signInHint('example.org', false, null)).toBe('example.org needs a token, and this computer has none.');
   });

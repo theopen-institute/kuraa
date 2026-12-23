@@ -28,7 +28,7 @@ How it is kept (Settings › Workspace) says so
 ([0868](../decisions/0868-sealed-packs-on-refs-of-their-own.md); pictures, PDFs and other binary files of 64 KiB or more are sent on their own, each version once, not inside the
 copies; a `.gitattributes` line such as `*.dta text` keeps a kind with the text). **Add a workspace › Repository** copies a git repository by its address
 (`https://github.com/you/notes`, or an SSH address) into a new folder there, its history with it, on its `main` branch
-(else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Components ›
+(else `master`, else its only one): a private one with the token you gave Kuraa for its site (Settings › Connections ›
 Personal backup), or your own git sign-in for an SSH address. Its address stays its remote `origin`, which Kuraa
 neither pushes to nor fetches from by itself. An address that is the personal backup of one of your workspaces brings
 that workspace back instead, the same workspace, as **Your workspaces** does

@@ -4,7 +4,7 @@
 // reading (0692), and stop: one row, which a phone's width holds. The voice, chosen now and then, is folded under its
 // button: its list, and the voices that could be downloaded, open in a row above, and open of themselves where a voice
 // could not read. Its voices are those the person's setting lists (0721), and More voices… shows them all until it
-// closes.
+// closes; Choose voices… opens that setting (1009).
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { SurfaceFrame } from '@kuraa-writer/page-kit';
 import { reader, type Shown } from './reader.js';
@@ -12,7 +12,7 @@ import { SPEEDS } from './prefs.js';
 import { voiceGroups, type Voice } from './voices.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ frame: SurfaceFrame }>();
+const props = defineProps<{ frame: SurfaceFrame; chooseVoices: () => void }>();
 const shown = ref<Shown>(reader.state());
 const stop = reader.onChange((s) => (shown.value = s));
 onBeforeUnmount(stop);
@@ -111,6 +111,7 @@ function chooseSpeed(e: Event) {
         <span v-if="s.download!.state === 'downloading'" class="read-aloud-note" :data-testid="`read-aloud-fetching:${s.id}`">{{ s.download!.progress ?? S.fetching(s.label) }}</span>
         <button v-else type="button" class="read-aloud-text" :title="s.description" :data-testid="`read-aloud-fetch:${s.id}`" @click="reader.fetchVoices(s.id)">{{ S.fetch(s.label, mb(s.download!.bytes)) }}</button>
       </template>
+      <button type="button" class="read-aloud-text" data-testid="read-aloud-choose-voices" @click="chooseVoices()">{{ S.chooseVoices }}</button>
     </div>
     <div class="read-aloud-controls">
       <button type="button" class="read-aloud-button" :title="S.back" :aria-label="S.back" data-testid="read-aloud-back" @click="reader.sentence(-1)">

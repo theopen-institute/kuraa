@@ -13,6 +13,7 @@
     "onByDefault": true,
     "scope": "person",
     "category": "devices",
+    "settingsTopic": "connections",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],
@@ -24,7 +25,7 @@
       "kuraa.host.person": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.window": "1.0",
-      "shell.settings": "1.0",
+      "shell.settings": "1.2",
       "shell.tabs": "2.0",
       "shell.views": "1.1"
     },

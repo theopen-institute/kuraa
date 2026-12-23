@@ -3,9 +3,9 @@ import type { ComponentKind as Kind, ComponentsPlace } from './settingsSections.
 
 /** How many components are on for this person, out of how many the host has, and how many need attention (0585, step 3): said beside the section's name. */
 export type ComponentsAvailable = { on: number; of: number; attention: number };
-/** The feature whose page has whether code runs, and where (0585, step 3): Running code's. */
+/** The feature whose settings are whether code runs, and where (0585, step 3): Running code's. */
 const RUN_FEATURE = 'code';
-/** The feature whose page has whom this computer renders for, and with what (1007): Pandoc's. */
+/** The feature whose settings are whom this computer renders for, and with what (1007): Pandoc's. */
 const RENDER_FEATURE = 'render-pandoc';
 </script>
 
@@ -33,12 +33,14 @@ const RENDER_FEATURE = 'render-pandoc';
 // Library sources, through the Library) has no row: its parts are that one's, its settings and keys on that one's page.
 //
 // A component whose manifest names a topic (1009, `settingsTopic`) has its settings in that topic of Settings, drawn from
-// here (SettingsTopic) in place of the list, and only the way there on its page; a place asking for them goes there.
+// here (SettingsTopic) in place of the list, and only the way there on its page; a place asking for them goes there. With
+// them, your keys for it, and what this computer's owner sets of it. What only serves another and has a key alone is in
+// that one's card (Zotero, in the Library's). Running code is a topic only where code can run: on a phone, Pandoc's
+// settings are on its page.
 //
 // A component's name opens its page (0585, step 2, ComponentPage), in place of the list: the level it is switched
-// at, its settings for the workspace and for you, your keys for it, what it gives to running code, its downloads; and
-// for Running code, the host owner's switches for whether code runs and where (step 3); a device's component's options,
-// its owner's (1000 M1: an engine's images, under This computer). Which components the host has
+// at, its settings for the workspace and for you, your keys for it, what it gives to running code, its downloads; a
+// device's component's options, its owner's (1000 M1), under This computer. Which components the host has
 // is decided as it starts (--component); what may not be changed here is shown, not offered. How many are on for
 // this person, and how many need attention, is said to the window and at the head of the list (`available`).
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
@@ -50,7 +52,7 @@ import type { Shell } from './shell.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { SlotOffer } from './featureHost.js';
 import ComponentTool from './ComponentTool.vue';
-import ComponentOptions from './ComponentOptions.vue';
+import ComputerSettings from './ComputerSettings.vue';
 import ComponentPage, { type PageException, type PageLevel, type PageLine } from './ComponentPage.vue';
 import SettingsTopicPage from './SettingsTopic.vue';
 import type { FormattingFormat, FormattingPlace, PagePanel, PagePlace, TopicCard } from './settingsPanels.js';
@@ -64,8 +66,6 @@ import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { YouPlace } from './youLayers.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { explain } from './errors.js';
-import RenderSettings from './RenderSettings.vue';
-import RunSettings from './RunSettings.vue';
 import SlotChoices from './SlotChoices.vue';
 import HelpTip from './HelpTip.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
@@ -133,7 +133,7 @@ const props = defineProps<{
   youPlaces?: YouPlacesView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: [] }>();
-const { view, editable, options, setOption } = props.form;
+const { view, editable, options } = props.form;
 /** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
@@ -274,13 +274,20 @@ const toolsOf = (id: string) => tools.value?.tools.filter((t) => t.component ===
 const strayTools = computed(() => (tools.value?.tools ?? []).filter((t) => !t.component || (!featureRows.value.some((x) => x.id === t.component) && !formatRows.value.some((x) => x.id === t.component))));
 /** Code can run here: a component gives a language, or somewhere to run (known with no workspace open too). None on a phone. */
 const runsCode = computed(() => !!components.value?.engines.length || !!view.value?.environments.length);
-/** The page shown has something under This computer besides downloads: its options, or running code's or rendering's settings. */
-const hasComputer = computed(() => {
-  const id = shownPage.value?.id;
-  if (!id) return false;
+/** Whether that is known yet: what the host runs asked and answered, or its owner's settings read. */
+const runsCodeKnown = computed(() => !!components.value || !!componentsError.value || !!view.value || (!props.workspaceName && !props.canChangeSettings));
+/** A component has something set for this computer, besides its downloads: its options, or running code's or rendering's settings. */
+function hasComputer(id: string): boolean {
   if (id === RUN_FEATURE) return props.canChangeSettings ? editable.value && runsCode.value : !!components.value?.allows;
   return editable.value && (id === RENDER_FEATURE || !!optionsOf(id));
+}
+/** What draws a component's settings for this computer is given (ComputerSettings). */
+const computerOf = (id: string) => ({
+  id, is: id === RUN_FEATURE ? ('run' as const) : id === RENDER_FEATURE ? ('render' as const) : null,
+  hub: props.hub, shell: props.shell, form: props.form, allows: props.canChangeSettings ? null : components.value?.allows ?? null, options: editable.value ? optionsOf(id) : null,
 });
+/** The topic a manifest names, where this Kuraa has it, and here: Running code only where code can run (1009). */
+const topicHere = (name: string | null | undefined): SettingsTopic | null => (name === 'running-code' && !runsCode.value ? null : topicOf(name));
 
 // ── Formats: every one the host has, each on (0201); their editors, yours.
 const formatRows = computed(() => components.value?.formats
@@ -307,12 +314,12 @@ function toggleEditor(id: string, on: boolean) {
 type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: Exclude<FeatureScope, 'server'>; category: FeatureCategory | null; listedWith: string | null; topic: SettingsTopic | null };
 const featureRows = computed<FeatureRow[]>(() => {
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
-  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null, topic: topicOf(x.settingsTopic) });
+  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null, topic: topicHere(x.settingsTopic) });
   const rows: FeatureRow[] = props.features.map(row);
   // The features for you and for this device, with no workspace open too (0417 §10).
   for (const x of props.scopedFeatures ?? []) if (!rows.some((r) => r.id === x.id)) rows.push(row(x));
   // With no workspace open, its owner still sees every feature the host has.
-  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null, topic: topicOf(x.settingsTopic) });
+  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null, topic: topicHere(x.settingsTopic) });
   return rows;
 });
 /** Which feature each part serves (0585, step 1), among those the host lists. */
@@ -546,6 +553,9 @@ function exceptionRows(ex: PersonExceptionsView, id: string, dflt: boolean): Pag
     ...ex.workspaces.map((w): PageException => ({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[id]), set: (v) => ex.setIn(w.key, id, of(v)), testid: `exception-in-${id}` })),
   ];
 }
+/** Told to a feature's panel: whether another's key is in the same card of a topic (1009), as a provider's is. */
+const keyBeside = (id: string) => (other: string): boolean =>
+  [...topicsCards.value.values()].some((t) => [...t.first, ...t.rest].some((c) => c.panels.some((p) => p.feature === id) && c.components.includes(other)));
 /**
  * Each panel drawn for a place (0669), the same function each time it is asked for, so that a change made in it (which
  * draws the page again) does not draw the panel again.
@@ -555,7 +565,7 @@ function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPla
   const by = placeMounts.get(panel) ?? new Map<string, (el: HTMLElement) => () => void>();
   placeMounts.set(panel, by);
   let m = by.get(`${id}:${key}`);
-  if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place) })));
+  if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place), keyHere: keyBeside(id) })));
   return m;
 }
 /**
@@ -565,9 +575,9 @@ function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPla
  * backup's removal asked, 0544).
  */
 const panelMounts = new WeakMap<SettingsPanel, (el: HTMLElement) => () => void>();
-function panelMount(panel: SettingsPanel) {
+function panelMount(panel: SettingsPanel, id: string) {
   let m = panelMounts.get(panel);
-  if (!m) panelMounts.set(panel, (m = (el) => panel.mount(el, { beside: null })));
+  if (!m) panelMounts.set(panel, (m = (el) => panel.mount(el, { beside: null, keyHere: keyBeside(id) })));
   return m;
 }
 /** Where a `you` panel that says `varies` may be drawn for (0669): your default, this device, each workspace of this hub's. */
@@ -594,10 +604,12 @@ function pageAt(kind: Kind, id: string): Opened | 'topic' | null {
   // Back from it, the list is at its tab (0614).
   const x = kind === 'features' ? featureRows.value.find((r) => r.id === id) : undefined;
   if (x) {
+    // Whether its settings are in Running code or on its page is not known yet: waited for.
+    if ((id === RUN_FEATURE || id === RENDER_FEATURE || x.scope === 'device') && !runsCodeKnown.value) return null;
     tab.value = tabOf(x);
     // Its settings are in a topic (1009): there, at its card.
-    if (x.topic) {
-      emit('topic', x.topic, id);
+    if (topicWith(x)) {
+      emit('topic', topicWith(x)!, id);
       return 'topic';
     }
     return { kind: 'feature', id };
@@ -610,7 +622,7 @@ function pageAt(kind: Kind, id: string): Opened | 'topic' | null {
 }
 if (props.at?.tab) tab.value = props.at.tab;
 let waiting: { kind: Kind; id: string } | null = props.at?.kind && props.at.id ? { kind: props.at.kind, id: props.at.id } : null;
-watch([featureRows, formatRows], () => {
+watch([featureRows, formatRows, runsCodeKnown], () => {
   const o = waiting && pageAt(waiting.kind, waiting.id);
   if (!o) return;
   waiting = null;
@@ -667,7 +679,7 @@ function panelsOf(x: FeatureRow): PagePanel[] {
   const settings = settingsOf(x.part);
   const panels: PagePanel[] = [];
   const add = (key: 'workspace' | 'you' | 'device', panel: SettingsPanel, note: string, testid: string, places?: PagePlace[]) =>
-    panels.push({ key, feature: x.id, label: panel.label, note, mount: panelMount(panel), testid: `${testid}-${x.id}`, ...(places ? { places } : {}) });
+    panels.push({ key, feature: x.id, label: panel.label, note, mount: panelMount(panel, x.id), testid: `${testid}-${x.id}`, ...(places ? { places } : {}) });
   if (settings.workspace) add('workspace', settings.workspace, S.components.featureSettingsFor(props.workspaceName ?? ''), 'feature-settings');
   if (settings.you) add('you', settings.you, featureSettingsYou.value, 'feature-you', placesOf(x.id, settings.you));
   if (settings.device && x.status && chosenOn(x.status, choices.value)) add('device', settings.device, S.components.featureSettingsDevice, 'feature-device');
@@ -712,6 +724,7 @@ const featurePage = computed(() => {
   // Its exceptions (0657).
   const exceptions = x.scope === 'person' && st && props.exceptions && fixedOn(st, choices.value) === null ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   // Its settings, and those of the ones listed with it (0667), under their names; not those a topic has (1009).
+  const topic = topicWith(x);
   const panels = [...(x.topic ? [] : panelsOf(x)), ...listedHere.filter((r) => !r.topic).flatMap((r) => panelsOf(r).map((p) => ({ ...p, key: `${p.key}:${r.id}`, title: r.label })))];
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];
@@ -743,11 +756,11 @@ const featurePage = computed(() => {
   ];
   return {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
-    about, relations, problems, levels, exceptions, noLevel: null, panels, topic: topicSaid(x.topic),
+    about, relations, problems, levels, exceptions, noLevel: null, panels, topic: topicSaid(topic),
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw. With no
     // workspace open, off because there is none to be on in (0874): said so.
     panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)) ? (ws ? P.notInUse : P.notInUseNoWorkspace) : null,
-    credentials: [x, ...listedHere].flatMap((r) => featureKeys(r.id)), tools: [x, ...listedHere].flatMap((r) => toolsOf(r.id)),
+    credentials: [x, ...listedHere].filter((r) => !r.topic).flatMap((r) => featureKeys(r.id)), computer: !x.topic && hasComputer(x.id), tools: [x, ...listedHere].flatMap((r) => toolsOf(r.id)),
   };
 });
 const formatPage = computed(() => {
@@ -759,7 +772,7 @@ const formatPage = computed(() => {
     about: [...(t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : []), ...offeredOf(t.id)], relations: [], problems: [], levels: [], exceptions: [], noLevel: P.noLevel, panels: [],
     // Formatting as you type, where its editor has any: Editor's (1009).
     topic: topicSaid(formatsEdited.value.some((f) => f.id === t.id) ? 'editor' : null),
-    panelsLater: null, credentials: [], tools: toolsOf(t.id),
+    panelsLater: null, credentials: [], computer: false, tools: toolsOf(t.id),
   };
 });
 // ── The topics (1009): the settings of the components that name one, whichever tab each is listed under; the app's own
@@ -805,28 +818,66 @@ function offWhy(x: FeatureRow): string | null {
   // Wanted, but what it needs is on in no workspace, as none is open (0874).
   return !x.part && !props.workspaceName ? P.notInUseNoWorkspace : null;
 }
-/** A feature's card in its topic; null where it is on with nothing to set (yet). */
-function topicCard(x: FeatureRow): TopicCard | null {
-  const panels = panelsOf(x);
+/** Those listed with a feature (0667), whose settings are with its own: Library sources, the Library's. */
+const listedOf = (x: FeatureRow) => featureRows.value.filter((r) => listedWithIn(r, featureRows.value) === x);
+/**
+ * A feature's cards in its topic: none where it is on with nothing to set (yet). One, but where its settings are for
+ * different people (Running code's, for this computer and for the workspace): one for each. `serving`: the features of
+ * the same topic that serve it, in its card.
+ */
+function topicCards(x: FeatureRow, serving: FeatureRow[] = []): TopicCard[] {
+  const listed = listedOf(x).filter((r) => r.topic === x.topic);
+  const components = [x, ...listed, ...serving].map((r) => r.id);
+  const own = panelsOf(x);
   const why = offWhy(x);
-  if (panels.length) {
+  if (!own.length && (!wanted(x) || why)) {
+    const lacks = !!props.featureRelations.get(x.id)?.lacks.length;
+    // Off for you, a computer of yours may run code for others all the same: what its owner sets of it, still there.
+    return [{
+      id: x.id, components, title: x.label, who: null, panels: [], keys: [], computer: x.scope === 'person' && hasComputer(x.id), parts: [],
+      off: { why, turnOn: wanted(x) || lacks ? null : turnOnOf(x), byPlace: !!x.status && x.scope === 'person' && excepted(x.id) },
+    }];
+  }
+  const panels = [...own, ...listed.flatMap(panelsOf)];
+  const keys = [x, ...listed].flatMap((r) => featureKeys(r.id));
+  const parts = serving.flatMap((r) => topicCards(r));
+  const computer = hasComputer(x.id);
+  const cards: TopicCard[] = [];
+  const card = (c: Partial<TopicCard>) => cards.push({ id: x.id, components, title: x.label, who: null, panels: [], keys: [], computer: false, parts: [], off: null, ...c });
+  if (computer) card({ computer, who: P.thisComputer });
+  if (panels.length || keys.length || parts.length) {
     const device = panels.every((p) => p.key === 'device');
     const you = panels.every((p) => p.key === 'you');
-    return { id: x.id, title: panels.length === 1 ? panels[0]!.label : x.label, who: you || panels.length > 1 ? null : device ? S.components.featureSettingsDevice : panels[0]!.note, panels, off: null };
+    card({
+      id: computer ? `${x.id}:more` : x.id, title: own.length === 1 && panels.length === 1 ? own[0]!.label : x.label,
+      who: you || panels.length > 1 ? null : device ? S.components.featureSettingsDevice : panels[0]!.note, panels, keys, parts,
+    });
   }
-  if (wanted(x) && !why) return null;
-  const lacks = !!props.featureRelations.get(x.id)?.lacks.length;
-  return { id: x.id, title: x.label, who: null, panels: [], off: { why, turnOn: wanted(x) || lacks ? null : turnOnOf(x), byPlace: !!x.status && x.scope === 'person' && excepted(x.id) } };
+  return cards;
 }
 const topicRows = (t: SettingsTopic) => featureRows.value.filter((x) => x.topic === t);
+/**
+ * Each topic's cards: the app's own first (and Running code before what it runs in), then the rest by name; one that
+ * serves another there, with nothing set of it but a key, in that one's card.
+ */
+const topicsCards = computed(() => new Map(SETTINGS_TOPICS.map((t) => {
+  const rows = topicRows(t).toSorted((a, b) => a.label.localeCompare(b.label));
+  const servedBy = (x: FeatureRow) => rows.find((r) => r.id === partOf.value.get(x.id)) ?? null;
+  const within = (x: FeatureRow) => !!servedBy(x) && !settingsOf(x.part).you && !settingsOf(x.part).workspace && !settingsOf(x.part).device && !hasComputer(x.id);
+  const cards = (some: FeatureRow[]) => some
+    .filter((x) => !within(x) && !listedWithIn(x, rows))
+    .flatMap((x) => topicCards(x, rows.filter((r) => within(r) && servedBy(r) === x && !listedWithIn(r, rows))));
+  const leads = (x: FeatureRow) => x.category === 'system' || x.id === RUN_FEATURE;
+  return [t, { first: cards(rows.filter(leads)), rest: cards(rows.filter((x) => !leads(x))) }] as const;
+})));
+/** The topic a feature's settings are in, where it has any there: its own, or that of one listed with it. */
+const topicWith = (x: FeatureRow): SettingsTopic | null =>
+  SETTINGS_TOPICS.find((t) => [...topicsCards.value.get(t)!.first, ...topicsCards.value.get(t)!.rest].some((c) => c.components.includes(x.id))) ?? null;
 const topicPage = computed(() => {
   const t = props.topic;
   if (!t) return null;
-  const cards = (rows: FeatureRow[]) => rows.toSorted((a, b) => a.label.localeCompare(b.label)).flatMap((x) => topicCard(x) ?? []);
-  const rows = topicRows(t);
   return {
-    topic: t, at: props.topicAt ?? null,
-    first: cards(rows.filter((x) => x.category === 'system')), rest: cards(rows.filter((x) => x.category !== 'system')),
+    topic: t, at: props.topicAt ?? null, ...topicsCards.value.get(t)!,
     formats: t === 'editor' ? formatsEdited.value : [], formattingPlaces: formattingPlaces.value,
   };
 });
@@ -854,7 +905,17 @@ watch(shownPage, (p) => {
     <!-- A topic (1009), in place of the list, which stays as it was. -->
     <template v-if="topicPage">
       <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
-      <SettingsTopicPage :key="topicPage.topic" v-bind="topicPage" @open="openFromTopic" @you="emit('you')" />
+      <SettingsTopicPage
+        :key="topicPage.topic"
+        v-bind="topicPage"
+        :api="api"
+        :can-connect="!!credentials?.canConnect"
+        :kept-on-server="!!credentials?.onServer"
+        @open="openFromTopic"
+        @you="emit('you')"
+      >
+        <template #computer="{ id }"><ComputerSettings v-bind="computerOf(id)" /></template>
+      </SettingsTopicPage>
     </template>
     <!-- A component's page (0585, step 2), in place of the list. -->
     <ComponentPage
@@ -871,13 +932,9 @@ watch(shownPage, (p) => {
       @topic="(t) => emit('topic', t, shownPage?.id ?? null)"
       @tool="(t, a) => toolAction(t, a)"
     >
-      <!-- Running code's settings for this computer, on its page (0585, step 3; 1007), and rendering's on Pandoc's; a
-           device's component's options (1000 M1: an engine's images), its owner's too, on its own. -->
-      <template v-if="hasComputer" #computer>
-        <ComponentOptions v-if="editable && optionsOf(shownPage.id)" v-bind="optionsOf(shownPage.id)!" :set-option="(name, value) => setOption(shownPage!.id, name, value)" />
-        <RunSettings v-if="shownPage.id === RUN_FEATURE" :hub="hub" :shell="shell" :form="form" :allows="canChangeSettings ? null : components?.allows ?? null" />
-        <RenderSettings v-if="shownPage.id === RENDER_FEATURE && editable" :form="form" />
-        <p v-if="shownPage.id === RUN_FEATURE && editable && tools && tools.tools.some((t) => !t.always) && !tools.allowInstalls" class="muted components-note">{{ S.components.toolsOff }}</p>
+      <!-- A device's component's options (1000 M1: an engine's images), its owner's; and rendering's settings, where code runs nowhere. -->
+      <template v-if="shownPage.computer" #computer>
+        <ComputerSettings v-bind="computerOf(shownPage.id)" />
       </template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>

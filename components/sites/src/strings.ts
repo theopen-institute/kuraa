@@ -5,7 +5,7 @@ export const S = {
   none: 'No kind of site is turned on.',
   yours: 'Your sites',
   notGiven: (label: string) => `No ${label} site yet.`,
-  give: (label: string) => `Open ${label}’s page`,
+  give: (label: string) => `Add your ${label} site`,
   site: (name: string, address: string) => `${name}, at ${address}`,
 
   here: 'Linked to this workspace',

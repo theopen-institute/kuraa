@@ -113,7 +113,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
         mount(element, frame) {
           header = () => frame.document?.header() ?? null;
           path = () => frame.document?.path() ?? null;
-          const app = createApp(Player, { frame });
+          const app = createApp(Player, { frame, chooseVoices: () => ctx.window.openSettings({ section: 'components', kind: 'features', id: ctx.status().id }) });
           app.mount(element);
           return () => {
             app.unmount();

@@ -36,8 +36,8 @@ export interface PageLine {
 <script setup lang="ts">
 // A component's page in Settings › Components (0585, step 2): everything about one component in one place, in place
 // of the list. What it is and how it stands with others (the feature it is part of, its parts, what it needs and adds
-// to); what keeps it from working; its settings at each level, and your keys for it; what this computer holds of it
-// (its downloads; for Running code and Pandoc, the host's settings that are theirs, 1007, in the `computer` slot); and, always at
+// to); what keeps it from working; its settings at each level, and your keys for it, or the topic of Settings that has
+// them (1009); what this computer holds of it (its downloads; its options, in the `computer` slot); and, always at
 // the foot, below all that is its own, where it is on, one level under another, each with its switch, or who decides
 // it where this person may not (never hidden, never a dash). Drawn only: SettingsComponents says what.
 import type { SettingsTopic } from '@kuraa-writer/feature-kit';
@@ -77,6 +77,8 @@ defineProps<{
   canConnect: boolean;
   /** A server device keeps the keys added (0385): said on each row. */
   keptOnServer: boolean;
+  /** Its settings for this computer are here (the `computer` slot): its options (1000 M1), where no topic has them. */
+  computer: boolean;
   tools: ToolInfo[];
   allowInstalls: boolean;
 }>();
@@ -129,9 +131,8 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :kept-on-server="keptOnServer" />
     </section>
 
-    <!-- What this computer holds of it: what its owner decides of it (whether code runs, where, within what limits: 1007), its
-         downloads. -->
-    <section v-if="tools.length || $slots.computer" class="settings-part" data-testid="component-tools">
+    <!-- What this computer holds of it: what its owner sets of it (1000 M1), its downloads. -->
+    <section v-if="tools.length || computer" class="settings-part" data-testid="component-tools">
       <h4>{{ S.components.page.thisComputer }}</h4>
       <slot name="computer" />
       <ComponentTool v-for="t in tools" :key="t.id" :tool="t" :allow-installs="allowInstalls" @action="(a) => emit('tool', t, a)" />

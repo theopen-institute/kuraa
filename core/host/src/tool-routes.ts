@@ -29,7 +29,7 @@ function idOf(c: Pick<Context, 'host'>, v: unknown): string {
 function allowed(c: Pick<Context, 'host'>, id: string): void {
   if (c.host.downloads.get(id)) return;
   if (!c.host.runner.enabled) throw new HttpError(403, 'Running code is off on this host, so tools can’t be used.');
-  if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is off. Turn it on in Settings › Components › Running code.');
+  if (!c.host.runner.allowInstalls) throw new HttpError(403, 'Downloading tools is off. Turn it on in Settings › Running code.');
 }
 
 /** A tool asked for by id. */

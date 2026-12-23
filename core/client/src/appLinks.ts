@@ -26,14 +26,14 @@ import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/sto
 import { handBack } from './accountAsk.js';
 import type { BoundCommand } from './commands.js';
 import { folderName, pathForTitle } from './filenames.js';
-import type { SettingsTopic } from '@kuraa-writer/feature-kit';
+import { SETTINGS_TOPICS, type SettingsTopic } from '@kuraa-writer/feature-kit';
 import type { ComponentKind } from './settingsSections.js';
 import { S } from './strings.js';
 
 /** In You, what a link may open (0502): where pairing words or a server's code are shown or typed, never filled in. */
 export type YouPart = 'add-device' | 'add-browser' | 'sign-in' | 'save-recovery';
 const YOU_PARTS: readonly YouPart[] = ['add-device', 'add-browser', 'sign-in', 'save-recovery'];
-const SECTIONS = ['you', 'device', 'document', 'workspace', 'host', 'editor', 'notifications', 'components'] as const;
+const SECTIONS = ['you', 'device', 'document', 'workspace', 'host', ...SETTINGS_TOPICS, 'components'] as const;
 const KINDS: readonly ComponentKind[] = ['formats', 'blocks', 'features'];
 
 /**

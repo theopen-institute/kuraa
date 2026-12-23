@@ -36,11 +36,11 @@ describe('what keeps a workspace from syncing', () => {
 
   it('says why a backup’s last sync failed, in its first line', () => {
     const [line] = syncTrouble(null, [target({ error: 'fatal: could not read from remote repository\nPlease make sure you have access' })], NOW);
-    expect(line).toBe('Your personal backup did not sync: fatal: could not read from remote repository. Kuraa will try again. If this lasts, check Settings › Components › Personal backup.');
+    expect(line).toBe('Your personal backup did not sync: fatal: could not read from remote repository. Kuraa will try again. If this lasts, check Settings › Connections › Personal backup.');
   });
 
   it('says it in plain words where the host leads with its own, or tells its kind', () => {
-    const hint = 'github.com needs a token, and this computer has none. Add one in Settings › Components › Personal backup.';
+    const hint = 'github.com needs a token, and this computer has none. Add one in Settings › Connections › Personal backup.';
     const [told] = syncTrouble(null, [target({ error: `${hint}\nfatal: could not read Username for 'https://github.com': terminal prompts disabled` })], NOW);
     expect(told).toBe(`Your personal backup did not sync: ${hint} Kuraa will try again.`);
     const [kind] = syncTrouble(null, [target({ error: "fatal: repository 'https://github.com/a/b/' not found", errorKind: 'remote-missing' })], NOW);
@@ -177,7 +177,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
       ],
     };
     expect(troubleOf(service.now(), NOW)).toEqual([
-      'Your personal backup did not sync: denied. Kuraa will try again. If this lasts, check Settings › Components › Personal backup.',
+      'Your personal backup did not sync: denied. Kuraa will try again. If this lasts, check Settings › Connections › Personal backup.',
       S.syncTrouble.serverFull('srv'),
     ]);
     now = { removed: true, offline: false, noContactSince: null, standings: [] };

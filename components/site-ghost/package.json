@@ -11,6 +11,7 @@
     "description": "Your Ghost site, for Sites to link to a workspace.",
     "scope": "person",
     "category": "in-and-out",
+    "settingsTopic": "connections",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

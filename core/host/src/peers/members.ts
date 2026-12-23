@@ -540,11 +540,13 @@ export class Members {
       }
       return;
     }
-    await this.node.checkpointing.placeAll();
+    // Nothing made where a handover of before still waits to be placed; and not passed on, as its caller hears
+    // (hub-retire.ts: tried again), where this one could not be placed here: no one else may place it.
+    if (!(await this.node.checkpointing.placeAll())) throw new Error('An earlier handover of this workspace is not settled here yet');
     await givePlace(this.continuityWork(), me, to, { beside: true });
     await sayContinues(this.continuityWork(), me, to);
     await this.handOver(to, word.handover);
-    await this.node.checkpointing.placeAll();
+    if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
   }
 
   /** That this person goes on here as themselves after all (1010): no admin is asked any more. Nothing where none was. */

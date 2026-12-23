@@ -249,6 +249,11 @@ const people = shallowRef<PeopleHere | null>(null);
 const signingOut = ref(false);
 /** Retire this identity… (1010), open. */
 const retiring = ref(false);
+/**
+ * Whether it is offered: not in 0.37 (the owner, 23 December, after that day's reviews: it is untried on real devices, and
+ * waits for a review of its own). Only its button is not shown; all behind it stays, and its tests.
+ */
+const RETIRE_OFFERED = false;
 /** The release the host runs, quietly at the foot of the list: null from the repository; undefined not said (an older hub). */
 const release = ref<string | null | undefined>(undefined);
 onMounted(async () => {
@@ -423,7 +428,7 @@ function onEscape() {
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
               <!-- Retired into another identity of yours (1010): beside signing out, as it ends in it. -->
-              <button v-if="section === 'you' && people && !shell.signedIn" type="button" data-testid="device-retire" @click="retiring = true">{{ S.retire.open }}</button>
+              <button v-if="RETIRE_OFFERED && section === 'you' && people && !shell.signedIn" type="button" data-testid="device-retire" @click="retiring = true">{{ S.retire.open }}</button>
             </div>
           </header>
           <SignOutDialog v-if="signingOut && people" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />

@@ -15,6 +15,8 @@ const STATIC = fileURLToPath(new URL('../../../apps/web/dist', import.meta.url))
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
 test('retires an identity into another signed in on the device', async ({ page }) => {
+  // Not offered in 0.37 (SettingsWindow.vue, RETIRE_OFFERED): run again when it is.
+  test.skip(true, 'Retire this identity… is not offered in 0.37 (1010)');
   test.setTimeout(120_000);
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-retire-'));
   const data = join(base, 'data');

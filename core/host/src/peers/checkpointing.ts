@@ -70,8 +70,20 @@ export class Checkpointing {
     this.timer.unref?.();
   }
 
-  /** Read how far the order has settled, and write the next checkpoint where this device may. What was written, if anything. */
-  async writeNow(): Promise<CheckpointSaid | null> {
+  /**
+   * Read how far the order has settled, and write the next checkpoint where this device may. What was written, if
+   * anything. One at a time: the timer's and placeAll's, each reading before it writes, would else write two
+   * checkpoints after the same one, a fork of this device's own making.
+   */
+  writeNow(): Promise<CheckpointSaid | null> {
+    const next = this.writing.then(() => this.writeNext());
+    this.writing = next.catch(() => null);
+    return next;
+  }
+
+  private writing: Promise<unknown> = Promise.resolve();
+
+  private async writeNext(): Promise<CheckpointSaid | null> {
     if (this.closed) return null;
     const { read } = this.note(await this.ctx.identity.settled());
     // A checkpoint this device reads otherwise is no reason to write nothing: it writes from the last it agrees

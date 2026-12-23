@@ -297,11 +297,9 @@ async function rename(current: string) {
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">
           <button type="button" class="danger" :disabled="busy" data-testid="member-remove" @click="remove">{{ m.kind === 'server' ? S.servers.removeFromWorkspace : S.people.removeFromWorkspace }}</button>
-          <span class="menu-facts">{{ m.kind === 'server' ? S.servers.removeAbout : S.people.removeAbout }}</span>
         </template>
         <template v-if="mayBlockServer">
           <button type="button" class="danger member-block" :disabled="busy" data-testid="server-block" @click="blockServer">{{ S.servers.block }}</button>
-          <span class="menu-facts">{{ S.servers.blockAbout }}</span>
         </template>
       </div>
       <ErrorBanner v-if="error" :error="error" inline />

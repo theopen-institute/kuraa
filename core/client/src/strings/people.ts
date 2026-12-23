@@ -184,7 +184,6 @@ export const peopleStrings = {
     remove: 'Remove…',
     removeAsk: (name: string) => `Remove the server ${name}? It stops syncing and deletes its copy.`,
     removeFromWorkspace: 'Remove from workspace…',
-    removeAbout: 'It stops syncing and deletes its copy.',
     holdsMine: 'Holds your latest work.',
     /** It lacks your latest work, for a moment only: on its way (0459). */
     takingMine: 'Taking in your latest work…',
@@ -196,7 +195,6 @@ export const peopleStrings = {
     behindTag: 'behind',
     behindTitle: 'It does not have your latest work',
     block: 'Block this server’s access…',
-    blockAbout: 'Only if someone else may have its key. It can never sync here again.',
     blockButton: 'Block access',
     former: 'Removed servers',
   }, 'servers'),
@@ -385,7 +383,6 @@ export const peopleStrings = {
     /** The choices in a person's role menu: the owner's hands the role over, so it asks first. */
     roleChoice: { member: 'Member', admin: 'Admin', owner: 'Owner…' } as Record<'member' | 'admin' | 'owner', string>,
     removeFromWorkspace: 'Remove from workspace…',
-    removeAbout: 'Their computers stop syncing here. You can invite them back.',
     memberTitle: 'Members read and change what permissions allow.',
     role: 'Role',
     server: 'server',

@@ -26,7 +26,7 @@ import { serveRenderTool } from './render-page.js';
 import { tradeOnce, type OnceCodes } from './once-codes.js';
 import { serveComponentFile } from './component-packages.js';
 import { COMPONENT_FILE, notFound, openPathOf, pageFile, preflight, READS, type OpenAsked, type OpenPath } from './open-paths.js';
-import { decodeLink, identityAct, type InviteLink, kuraaVersion, type PersonKeys } from './peers/index.js';
+import { identityAct, kuraaVersion, type PersonKeys } from './peers/index.js';
 import type { ServerSettingsChange } from './serverAdmin.js';
 import { CONSOLE_MOST, ReportNotSent, WHAT_MOST } from './reports.js';
 import type { HubReports } from './hub-reports.js';
@@ -453,20 +453,6 @@ const ownerRoutes: HubRoute[] = [
   served(HUB_SETTINGS.acknowledgments, 'token', async ({ parts }) => ({ acknowledgments: await parts.components.acknowledgments() })),
   served(HUB_SETTINGS.save, 'owner', { body: { max: PART_BODY } }, async ({ parts, body: read }) => parts.preferences.saveSettings(await read(anyObject))),
   // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them.
-  // What an invite link says before anyone joins by it (0073, step 5): who made it, and how its workspace is read
-  // (`open`: not sealed, the owner and its servers reading everything). Null where it is no link.
-  served(HUB_WORKSPACES.inviteAbout, 'owner', async ({ body: sent }) => {
-    const text = (await sent(body({ invitation: opaque }))).invitation;
-    const read = (): InviteLink | null => {
-      try {
-        return typeof text === 'string' ? decodeLink(text) : null;
-      } catch {
-        return null;
-      }
-    };
-    const l = read();
-    return l ? { by: l.issuer.name, reading: l.reading ?? ('open' as const) } : null;
-  }),
   served(HUB_WORKSPACES.backupOffers, 'owner', async ({ hub }) => ({ offers: await hub.backupOffers() })),
   // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
   // From a git repository or a zip file too (0925): a zip file's bytes in the body, as base64.

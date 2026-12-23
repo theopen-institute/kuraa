@@ -14,14 +14,12 @@ export const S = messages('words', {
   todayLine: message('Your total today: {net, number, ::sign-except-zero}', 'net'),
   more: 'More…',
   documentTarget: 'Target for this document',
-  documentTargetAbout: 'Shared with everyone who opens it.',
   noHeader: 'This kind of document can’t have a target.',
   todayTitle: 'Today',
   net: 'net',
   added: 'added',
   netAbout: 'Net is the change in length. Added counts every word written, rewrites too.',
   dayTarget: 'Target for a day, in words added',
-  dayAbout: 'Counted on all your devices.',
   daysTitle: 'The last seven days',
   everyone: 'Everyone today',
   you: ' (you)',
@@ -29,5 +27,4 @@ export const S = messages('words', {
   none: 'None',
   /** A day's net words, signed: +12, 0, −3. */
   signed: message('{net, number, ::sign-except-zero}', 'net'),
-  folders: 'For a folder’s words, right-click it and choose Export….',
 });

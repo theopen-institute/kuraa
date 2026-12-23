@@ -74,7 +74,6 @@ async function remove(): Promise<void> {
         <option v-for="o in options" :key="o.locale" :value="o.locale === SOURCE_LOCALE ? '' : o.locale" :lang="o.locale">{{ labelOf(o) }}</option>
       </select>
     </label>
-    <p v-if="option?.description" class="menu-facts" data-testid="language-description">{{ option.description }}</p>
     <p v-if="reloading" class="menu-facts" role="status">{{ S.language.reloading }}</p>
     <p v-if="covered" class="menu-facts" data-testid="language-coverage">{{ S.language.coverage(covered.translated, covered.total) }}</p>
     <details v-if="refused.length" class="language-refused" data-testid="language-refused">

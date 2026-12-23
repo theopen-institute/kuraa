@@ -74,11 +74,11 @@ const folder = useFolderChoice(props.form, () => props.shell, 'data');
         <div>
           <div class="pref-note">{{ S.preferences.mayAsk }}<HelpTip :text="S.preferences.mayAskHelp" :about="S.preferences.mayAsk" /></div>
           <label class="pref-check"><input v-model="f.allowWrite" type="checkbox" :disabled="flagged('allowWrite')" data-testid="pref-allow-write"> {{ S.preferences.allowWrite }}
-            <span class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
+            <span v-if="f.allowWrite" class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
             <span v-if="flagged('allowWrite')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowWrite!) }}</span>
           </label>
           <label class="pref-check"><input v-model="f.allowNetwork" type="checkbox" :disabled="flagged('allowNetwork')" data-testid="pref-allow-network"> {{ S.preferences.allowNetwork }}
-            <span class="pref-hint warn">{{ S.preferences.allowNetworkHint }}</span>
+            <span v-if="f.allowNetwork" class="pref-hint warn">{{ S.preferences.allowNetworkHint }}</span>
             <span v-if="flagged('allowNetwork')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowNetwork!) }}</span>
           </label>
         </div>

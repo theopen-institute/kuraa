@@ -104,7 +104,6 @@
 .khaani-page-head { display: flex; flex-direction: column; gap: var(--sp-6); }
 .khaani-crumbs { display: flex; align-items: baseline; gap: var(--sp-6); font-size: var(--fs-12); color: var(--muted); }
 .khaani-page-head h2 { color: var(--khaani-hue, var(--text)); }
-.khaani-about { margin: 0; color: var(--muted); max-width: 70ch; }
 .khaani-filter { margin-left: auto; font: inherit; font-size: var(--fs-12); min-width: 180px; }
 
 /* A concept map's arguments, each with the theory memos taking it up; ＋ one, quietly, where none does. */

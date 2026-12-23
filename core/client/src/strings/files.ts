@@ -183,7 +183,6 @@ export const filesStrings = {
     alt: 'Description (alt text)',
     working: 'Getting it ready…',
     removed: (details: string[]) => `Removed from the file: ${listOf(details)}.`,
-    nothingHidden: 'Nothing else is stored in the file.',
     detail: {
       location: 'where it was taken',
       camera: 'the camera and its settings',
@@ -195,8 +194,6 @@ export const filesStrings = {
       software: 'the software that made it',
       other: 'other hidden details',
     } as Record<string, string>,
-    resaved: 'Its file could not be read as it is, so it was saved again.',
-    keptAsIs: 'GIFs and SVGs keep their size.',
     notImage: 'Not an image Kuraa can add. Use PNG, JPEG, GIF, WebP or SVG.',
     noCleaner: 'Images cannot be added here.',
     unreadable: 'This image could not be read.',

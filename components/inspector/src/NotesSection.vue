@@ -103,6 +103,5 @@ onBeforeUnmount(() => {
       @click="make"
     >{{ document ? S.writeNotes : S.writeProjectNotes }}</button>
     <div v-show="state === 'there'" ref="target" class="inspector-notes-editor" />
-    <p v-if="state === 'none'" class="inspector-quiet">{{ document ? S.notesAbout : S.projectNotesAbout }}</p>
   </div>
 </template>

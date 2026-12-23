@@ -108,16 +108,13 @@ onMounted(() => {
                   <option v-for="x in c.choices" :key="x.longest" :value="x.longest" :disabled="x.size === null">{{ label(x) }}</option>
                 </select>
               </label>
-              <p v-else-if="c.asIs" class="add-image-note">{{ S.images.keptAsIs }}</p>
               <label v-if="described !== false" class="field">
                 <span>{{ S.images.alt }}</span>
                 <input ref="alt" v-model="c.alt" name="alt" spellcheck="true" data-testid="add-image-alt">
               </label>
-              <p v-if="c.resaved" class="add-image-note">{{ S.images.resaved }}</p>
               <p v-if="c.removed.length" class="add-image-removed" data-testid="add-image-removed">
                 {{ S.images.removed(c.removed.map((d) => S.images.detail[d] ?? d)) }}
               </p>
-              <p v-else-if="!c.reading" class="add-image-note" data-testid="add-image-removed">{{ S.images.nothingHidden }}</p>
             </template>
           </div>
         </li>
@@ -132,7 +129,7 @@ onMounted(() => {
           <span class="add-images-bar-added" :style="{ width: `${bar.added}%` }" />
         </div>
         <p v-if="large" class="add-images-large" data-testid="add-images-large">{{ described === false ? S.images.largeFile : S.images.large }}</p>
-        <p class="add-image-note">{{ described === false ? S.images.forGoodFiles : S.images.forGood }}</p>
+        <p v-if="large" class="add-image-note">{{ described === false ? S.images.forGoodFiles : S.images.forGood }}</p>
       </div>
       <div class="modal-actions">
         <button type="button" @click="emit('done', null)">{{ S.common.cancel }}</button>

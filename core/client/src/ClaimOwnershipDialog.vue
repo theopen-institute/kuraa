@@ -65,7 +65,6 @@ const asks = computed(() => !!plan.value?.owner && plan.value.owner.id !== plan.
 const steps = computed(() => (asks.value ? [1, 2, 3, 4] : [1, 3, 4]));
 const at = computed(() => steps.value.indexOf(step.value) + 1);
 const places = computed(() => (plan.value ? (reclaims.value ? plan.value.places.reclaiming : plan.value.places.contesting) : 0));
-const others = computed(() => (plan.value?.people ?? []).filter((p) => p.id !== plan.value?.owner?.id).map((p) => p.name || S.claim.someone));
 const named = computed(() => typed.value.trim() === props.workspace.trim());
 const mayNext = computed(() => !!plan.value && (step.value !== 2 || reclaims.value !== null));
 
@@ -124,7 +123,6 @@ function cancel() {
           <p v-else-if="plan.owner" class="menu-facts" data-testid="claim-owner">
             {{ ownerOnline ? S.claim.ownerOnline(ownerName) : ownerSeen ? S.claim.ownerSeen(ownerName, ago(ownerSeen)) : S.claim.ownerNotSeen(ownerName) }}
           </p>
-          <p v-if="others.length" class="menu-facts">{{ S.claim.alsoIn(others) }}</p>
           <template v-if="plan.claims.length">
             <p class="menu-facts">{{ S.claim.claimsBefore }}</p>
             <ul class="claim-list" data-testid="claim-claims">
@@ -155,8 +153,6 @@ function cancel() {
           <input v-model="offer" type="checkbox" data-testid="claim-offer">
           <span>{{ S.claim.offer(places) }}</span>
         </label>
-        <p v-else class="menu-facts">{{ S.claim.offerNone }}</p>
-        <p v-if="places && !offer" class="menu-facts" role="status">{{ S.claim.notOffered }}</p>
         <ul v-if="plan.sealed.length" class="claim-list" data-testid="claim-sealed">
           <li v-for="(sp, i) in plan.sealed" :key="i">
             {{ sp.readers.length ? S.claim.sealedWaits(sp.path ?? S.claim.sealedSpace, either(sp.readers.map((r) => r.name || S.claim.someone))) : S.claim.sealedNoReader(sp.path ?? S.claim.sealedSpace) }}

@@ -408,7 +408,7 @@ function onEscape() {
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
               <!-- Duplicate… (0914) beside it (0953), on a computer of your own: its folder copied beside it, the copy a
                    workspace of your own. -->
-              <span v-if="section === 'workspace' && workspace && canDuplicateWorkspace" class="settings-head-command"><button type="button" data-testid="menu-duplicate-workspace" @click="thenClose(() => emit('duplicateWorkspace'))">{{ S.menu.duplicateWorkspace }}</button><HelpTip :text="S.menu.duplicateAbout" :about="S.menu.duplicateWorkspace" /></span>
+              <span v-if="section === 'workspace' && workspace && canDuplicateWorkspace" class="settings-head-command"><button type="button" data-testid="menu-duplicate-workspace" @click="thenClose(() => emit('duplicateWorkspace'))">{{ S.menu.duplicateWorkspace }}</button></span>
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>

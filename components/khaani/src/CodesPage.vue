@@ -493,7 +493,6 @@ onBeforeUnmount(() => window.removeEventListener('dragend', dragEnd));
         <h2>{{ S.codes }} <span v-if="p.root.value" class="khaani-count">{{ p.codes.value.length }}</span></h2>
         <input v-model="text" class="khaani-filter" type="search" :placeholder="S.filterCodes" :aria-label="S.filterCodes" />
       </div>
-      <p class="khaani-about">{{ S.codesAbout }}</p>
     </header>
 
     <p v-if="!data" class="khaani-muted">{{ S.loading }}</p>
@@ -671,7 +670,7 @@ onBeforeUnmount(() => window.removeEventListener('dragend', dragEnd));
         </p>
       </div>
 
-      <p class="khaani-muted khaani-codes-keys">{{ S.keysHelp }}</p>
+      <details class="khaani-muted khaani-codes-keys"><summary>{{ S.keys }}</summary>{{ S.keysHelp }}</details>
 
       <section v-if="loose.length" class="khaani-kind" data-kind="concept-map">
         <h4>{{ S.mapsWithoutCode }} <span class="khaani-count">{{ loose.length }}</span></h4>

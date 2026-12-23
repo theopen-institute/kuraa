@@ -34,9 +34,6 @@ export const S = {
     noneYet: 'None installed yet.',
     removeTitle: (name: string) => `Remove ${name} from this workspace`,
     fromEnvironment: (n: number) => `From the environment (${n.toLocaleString()})`,
-    environmentAbout: 'Already part of the environment.',
-    kept: 'Everyone in this workspace gets the same packages.',
-    keptDetails: 'The list is .kuraa/r-packages.json, saved with the workspace.',
   },
   common: { close: 'Close', remove: 'Remove', details: 'Details', loading: 'Loading…' },
   /** A chunk's run controls and output (0322, chunks.ts): moved with them from the client. */

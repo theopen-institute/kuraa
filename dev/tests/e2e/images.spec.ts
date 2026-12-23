@@ -72,7 +72,7 @@ test('a pasted image is kept with the document and shown; a typed one too; both 
   }, PNG);
   // The dialog: nothing hidden in this one; its description from its name; Enter adds it.
   const dialog = page.getByTestId('add-images');
-  await expect(dialog.getByTestId('add-image-removed')).toHaveText('Nothing else is stored in the file.');
+  await expect(dialog.getByTestId('add-image-removed')).toHaveCount(0);
   await expect(dialog.getByTestId('add-image-alt')).toHaveValue('Growth Curve');
   await expect(dialog.getByTestId('add-image-size')).toHaveText('70 bytes');
   await expect(dialog.getByTestId('add-images-total')).toContainText('Adds 70 bytes to the workspace.');

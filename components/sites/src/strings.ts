@@ -28,7 +28,7 @@ export const S = {
   unlinkAsk: (place: string, site: string) => `Unlink ${place} from ${site}? Its documents stay.`,
 
   link: 'Link a site',
-  linkAbout: 'The site’s posts and pages become documents here. Changes you make to them here are undone by the site.',
+  linkAbout: 'The site undoes changes you make to its documents here.',
   which: 'Site',
   where: 'Where',
   whereWhole: 'The whole workspace',

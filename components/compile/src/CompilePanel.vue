@@ -489,7 +489,6 @@ onBeforeUnmount(() => {
             <input type="checkbox" :checked="topTitles" :disabled="busy" data-testid="compile-top-titles" @change="setTitles(folder ?? '', ($event.target as HTMLInputElement).checked)" />
             {{ S.topTitles }}
           </label>
-          <p class="compile-about">{{ S.about }}</p>
         </div>
       </div>
       <footer class="compile-foot">

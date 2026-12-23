@@ -253,9 +253,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await expect(page.getByTestId('devices')).toContainText('Only on this computer');
     await page.getByTestId('invite-button').click();
     const dialog = page.getByTestId('invite');
-    await expect(dialog).toContainText('This turns on syncing');
     // As a member, unless the link says admin (0066).
-    await expect(dialog).toContainText('can read and change everything here');
     await expect(dialog).toContainText('Invite as an Administrator');
     await dialog.getByTestId('invite-admin').check();
     // Its (?) says what an admin may do, and leaves the box as it was.

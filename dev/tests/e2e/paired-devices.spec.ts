@@ -291,7 +291,6 @@ test('a device paired under Components, and a document sent to it from Export', 
 
   // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
   await openComponents(page);
-  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
   await page.getByTestId('open-component-test-tablet').click();
   const sub = page.getByTestId(`credential:${PAIRING}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
@@ -308,7 +307,6 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -627,7 +625,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await page.getByTestId('open-component-devices').click();
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('Off, Kuraa only adds to its own folder');
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -837,7 +835,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await openComponents(page);
     await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('add files and folders, and move things to the trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');

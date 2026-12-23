@@ -65,5 +65,4 @@ export const S = {
   sent: (label: string, name: string, folder: string) => `Sent to your ${label}: ${name}, in ${folder}.`,
   saved: (name: string) => `Saved ${name}.`,
   details: 'Details',
-  about: 'In the file tree’s order. Folder names and document titles become headings.',
 };

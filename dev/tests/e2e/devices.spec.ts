@@ -133,7 +133,6 @@ test('people on two devices edit one document; a member made owner renames their
     // On Bo's device: a member, he may not invite or remove anyone, nor say Ada's computers are lost.
     await openSettings(bo);
     await bo.getByTestId('settings-tab-workspace').click();
-    await expect(bo.getByTestId('not-admin')).toContainText('Only admins');
     await expect(bo.getByTestId('invite-button')).toHaveCount(0);
     await bo.getByTestId('person:Ada').click();
     await expect(bo.getByTestId('member-remove')).toHaveCount(0);

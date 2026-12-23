@@ -111,7 +111,6 @@ test('someone invited to only read is told so, ticked by an admin to change thin
     await expect(invite.getByTestId('invite-can-change')).toHaveAttribute('aria-pressed', 'true');
     await expect(invite.getByTestId('invite-admin')).toBeVisible();
     await invite.getByTestId('invite-only-read').click();
-    await expect(invite).toContainText('Whoever joins can read everything here, and comment.');
     await expect(invite.getByTestId('invite-admin')).toHaveCount(0);
   } finally {
     await b.close();

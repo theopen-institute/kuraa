@@ -1,11 +1,12 @@
 ---
 status: in progress
 area: people
-changes: [0903, 0918, 0942, 1012]
+changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22); step 1 built, apart from the app; the rest not.** The owner, after the
+**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; the owner's review and the
+release left (2026-12-23).** The owner, after the
 review of [1012](1012-the-policy-reviewed-settled-work-judged-once.md): *"I think what I want should be extremely simple:
 an ongoing log of membership policy changes. It should be possible for everyone to build them from scratch, producing a
 common understanding of the status quo. If we need a single authority to determine sequencing, that's fine. If it's
@@ -528,6 +529,77 @@ and `givenAway`, operations kept back for a revocation in the tail, `takenUp`) t
 rule the case above turns on, so the two are best decided together. Beside them: who is who made part of the one
 step, so a state said in full is one thing.
 
+## What the owner decided of both, and what was built (23 December, later)
+
+The owner, shown the audit's case and the review's ten items: *"yes, mend it, and do all of your other
+recommendations. Logs can start afresh if that will be cleaner."* Built, each with the real workspaces read again
+(`dev/scripts/policy-replay.ts`) and the tests of what it changes restated:
+
+- **An owner who recovers their identity has the workspace** (the audit's case, mended; `checkpoints.ts`,
+  `recoveredSince`). Of two branches, nothing one says of a person's keys (a revocation that makes the other's
+  writer a cut key's) or by their identity (a handover the other's writer gave) counts against the branch where that
+  identity has been recovered since: more rotations of it placed, each made by the recovery key alone, which no
+  device holds. One rule, asked in the two places a branch loses by another's word (`compare`, `givenAway`). The
+  audit's case is a test, the fork longer and shorter (`policy-holes.test.ts`). **Its cost**, as the audit said: a
+  giver who recovers their identity after handing over, and writes a branch from before, has the workspace back; the
+  records cannot tell that from the lost device. And nothing bounds it now, as the next item took away what did.
+- **No device keeps a handover it followed** (the review's 1). `kuraa.handover`, the invite link's `handover`,
+  `lacksHandover` and its line in Health and Devices, the chains filtered by it: gone. It was the one place a
+  device's own past decided which chain it read, so two devices holding the same records could part for good (one
+  that followed a lost device's handover before the honest branch came would never have left it). Kept: `givenAway`,
+  which every device works out alike. What it alone decided is given up: a workspace handed to two people on two
+  branches is read by the rest of the order (the longer), on every device.
+- **A handover placed again at a longer chain's end** (`takenUp`, the review's 3): gone. A former owner's longer
+  chain from before their handover, with the same handover at its end, is read: the workspace is the new owner's on
+  it too, whom the former owner let in there is in until the new owner takes them out, and the new owner's device
+  writes on from it.
+- **A revocation holds nothing back** (the review's 2): the operations kept behind a revocation in the tail, and
+  `itsPersonsWord` with them, gone from `logOrder` (43 lines). A revocation goes first of what is free, after what
+  its maker had seen; what its key made beside it counts or not by where the two fall, and is undone by a new entry.
+  **One thing kept, found on the way:** a handover is the one entry nothing undoes, so it comes after every
+  revocation, not placed, of the key that made it (one line, beside the same rule for a recovery). Where that
+  revocation names a change not held, it has no place yet and holds nothing back: the handover is placed
+  (`policy-holes.test.ts` says so).
+- **The rank of a revocation that says nothing of what it had seen** (the review's 4): gone; it goes as any
+  revocation. No real workspace reads otherwise.
+- **The workspace sealed twice** (the review's 5) is refused as done already, and the judging's state keeps one list
+  of the operations that counted (`applied`; `counted` is that list as a set). Four real workspaces hold such a
+  second sealing: it no longer counts, changes nothing, and is said nowhere, as the workspace is sealed (`holdsNow`).
+  The guards in `effect` are left: no test and no real workspace reaches one, which is not a proof none can.
+
+**Not done, with why:**
+
+- *"The first claim on a key stands", written three times* (6): the three answer different questions (the tail's
+  order, who is who over a whole list, whose a key was for one person), and making them one is a change to who is
+  who with no line fewer in the judging. Left for the day who is who joins the one step.
+- *The statement's number in an operation* (8): it is under each operation's signature, so the operations there are
+  could not be checked without it. It goes when the forms of before go.
+- *Refusal reasons that say one thing* (9): `alreadyOut` and `alreadyDone` have words of their own in Health; `other`
+  is a matter of what is said to people, not of the reading.
+- *`parentsFirst`* (7) and the exports only tests use (10): as they were.
+
+**Whether logs start afresh: not built, and asked of the owner again**, as looked at closely it is not cleaner in
+0.37 by any way that keeps the workspaces there are:
+
+1. *As the checkpoints already allow.* A state said in full stands for all before it, so "afresh" could be reading
+   from the last one agreed with and nothing before. But the chain is chosen among branches from the first
+   checkpoint on, by what the records before say; to read nothing before a state, a device must hold to the
+   checkpoint it agreed with, which is the device's own past deciding its reading again (what was just taken out
+   with the handover followed, and under *Not decided* since the first audit).
+2. *A new first entry by the owner* (as 0915's fresh start, which 20 of the 23 real workspaces still begin with): the
+   owner's device states the workspace as it stands, every device moves its pin to it by a rule, and what was before
+   is let go. Clean in what it leaves, but 0.37 must still read every form of before to work that state out and to
+   check the entry, so the forms go only two releases later, and meanwhile there is one more mechanism, at the root
+   of trust. To be safe it should be the owner's identity's own act, like a handover (one place holds that key, so
+   two devices cannot each write one): asked of the owner, with them there, for each workspace.
+3. *No carrying at all*: 0.37 reads only the new forms, and each workspace there is is claimed again by its owner
+   (Claim ownership…) on 0.36 or begun anew, everyone invited again by a link. The only way that makes the code
+   simpler now: the forms of before, `start`, the two carries and the rest of step 5's old kinds go at once. Its
+   price is the owner's and everyone's hands on each of the workspaces there are, their servers too.
+
+The rest of step 5 (the join as one entry, one `settings` entry, `drop` gone, `xwing` in the statement) is far
+smaller to build after 3 than beside the forms of before, so it waits on the answer.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -591,7 +663,8 @@ step, so a state said in full is one thing.
 
 ## Not decided
 
-- **Whether each workspace's log starts afresh.** The owner's workspaces on this Mac (23 read) hold 31 joins and 45
+- **Whether each workspace's log starts afresh.** *The owner (23 December): it may, if that is cleaner. Looked at
+  again above (three ways, none cleaner in 0.37 but the one that carries nothing over): asked again.* The owner's workspaces on this Mac (23 read) hold 31 joins and 45
   admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`. So for the
   join, the settings and `start`, a simpler entry written from now on leaves the reader no simpler: it must still
   read what is there, or those workspaces lose who is in and how they are sealed. The reader is simpler only where
@@ -629,10 +702,12 @@ step, so a state said in full is one thing.
 - **How a disagreement is mended** (the review's 3): by the owner's device writing beside the checkpoint, by itself or
   when asked.
 - **Whether a device holds to the checkpoints it has followed** (the audit's 2 and 3), and what is shown where two
-  of the owner's follow one.
+  of the owner's follow one. *Since 23 December no device keeps a handover it followed either: the same records, the
+  same chain, on every device.*
 - **Whether the reader is made one step from state to state** (the audit's 5), before or after the release.
 - **Whether the handover on a stolen device, left as it is, reaches one made after the owner's identity was
   recovered** (the audit of 23 December): the identity's key of before takes the workspace then too, with a shorter
   chain. Left, or a branch whose handover was made by an identity's key the other branch has replaced loses.
+  *Settled by the owner (23 December): mended. Built: the branch where the identity has been recovered since wins.*
 - **Whether who is who joins the one step** (the audit of 23 December), so a state said in full is one thing and
   no checkpoint's writer is worked out from the top.

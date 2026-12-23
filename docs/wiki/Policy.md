@@ -153,29 +153,34 @@ names the signing key it is said with and carries that key's signature
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
   beside the one that places its revocation: a branch with a checkpoint by a key the other branch has revoked by its end loses to
   it, whatever its length, and whoever else's key says the same checkpoints beside it
-  ([1013](../decisions/1013-one-log-read-from-the-top.md), the audit of 22 December).
+  ([1013](../decisions/1013-one-log-read-from-the-top.md), the audit of 22 December). And **an owner who recovers
+  their identity has the workspace**: nothing a branch says of a person's keys (a revocation of them), or by their
+  identity (a handover), counts against a branch where that identity has been recovered since. A recovery is made by
+  the recovery key alone, which no device holds, so a lost device with the identity's key of before cannot write a
+  branch that wins over the one that places the recovery, longer or not (the audit of 23 December).
 - **A handover is final** ([0942](../decisions/0942-a-handover-is-final.md)). A handover that counts as the policy
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
-  undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
-  followed, as it keeps the genesis, and an invite link names it; a device reads only a chain that makes it final,
-  so a former owner's chain from before it, however long, is no chain there. The cost: a device of the owner's holds their identity's key, so a handover made on a stolen one is the owner's
-  act as any other, final once a checkpoint places it, on a branch from before its key's revocation too. The policy
-  does not undo it (the owner, 23 December, [1013](../decisions/1013-one-log-read-from-the-top.md): not every problem
-  is the policy's to solve). **What to do if it happens:** the owner, or anyone with a copy, claims the workspace
-  again (Claim ownership…, a fork: 0753), tells the others and sends them a new invite link, and recovers their
-  identity, as the thief holds its key. The workspace left behind is the thief's, with what that device could read. Placed in one checkpoint with the revocation that had not seen it, it is not final; so the owner's
-  devices place a handover whose key its own person has revoked only together with that revocation, and wait where
-  they cannot yet ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A device that holds no
-  chain with the handover it followed reads none: Health says so after an hour, and joining again by a new invite
-  link mends it. A device trusts the first handover it follows, as it trusts the genesis it is given. And whatever
-  a device followed ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)): of
-  two branches, one written by someone who gave the workspace away on the other, and not making that handover
+  undoes it. Every device holding the same records reads the same chain: none keeps a handover it followed, nor
+  reads by one (till 0.37 each did, and two devices could part for good). The cost: a device that holds its
+  owner's identity's key can make a handover that is the owner's act as any other, final once a checkpoint places
+  it. The policy does not undo it (the owner, 23 December, [1013](../decisions/1013-one-log-read-from-the-top.md):
+  not every problem is the policy's to solve). **What to do if a device of the owner's is lost:** recover the
+  identity with its recovery key on another device, leaving the lost device's key behind: the branch that holds the recovery then wins over any the lost device writes. Where a handover
+  the lost device made was placed already on the chain everyone reads, the owner, or anyone with a copy, claims
+  the workspace again (Claim ownership…, a fork: 0753), tells the others and sends them a new invite link. A
+  handover comes after every revocation, not placed yet, of the key that made it, and so counts for nothing: it is
+  made again, if it was meant ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md); a
+  revocation that names a change not held here has no place yet and holds nothing back). Of
+  two branches ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)), one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them
-  apart, and a device that followed neither reads the longer. A handover is the giver's identity's own act
+  apart, and every device reads the longer. Nor can it tell a giver who recovers their identity after handing over
+  and writes a branch from before: that branch holds the recovery, and is read; the way out is the workspace
+  claimed again. A former owner's longer chain that places the same handover at its end is
+  read too: the workspace is the new owner's on it, and what it let in they take out with a change of their own. A handover is the giver's identity's own act
   ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
   revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key; so a
-  stolen device hands nothing on, and no revocation of a device's key undoes a handover: a giver who revokes the key
+  device's key alone hands nothing on, and no revocation of a device's key undoes a handover: a giver who revokes the key
   that made it and forks from before it loses too. A handover by a device's key alone, as made before, counts
   for nothing since 0.37: a workspace that holds one is its giver's again until they hand it over anew
   ([1013](../decisions/1013-one-log-read-from-the-top.md)).
@@ -221,10 +226,10 @@ effect as it arrives and takes its place once it is placed. Going through it, ev
    order say (or a server's own, for its own join), and the operation descends from the genesis the device is
    pinned to. An operation that reaches the order before one of its parents waits until right after the last
    of them, the same on every device; one whose parents never come is left out. A key revoked cuts off only
-   what comes after that in the order; a dropped key's operations after its drop count for nothing. A key
-   revoked by its own person (lost or stolen): where neither is placed yet, whatever the key made that the revoking
-   device had not seen is put after the revocation, and counts for nothing; what a checkpoint placed before the
-   revocation stands, and is undone by a new change
+   what comes after that in the order; a dropped key's operations after its drop count for nothing. A
+   revocation holds nothing back: where neither is placed yet, it goes first of what is free to go, after the
+   changes its maker had seen, and what the key made beside it counts or not by where the two fall; what counted
+   and should not have is undone by a new change (a handover alone, which nothing undoes, always comes after it)
    ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [1013](../decisions/1013-one-log-read-from-the-top.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](Policy-in-full.md#operations)). Not by its own past, and
@@ -341,8 +346,7 @@ each holds, in any order a checkpoint might place them in (parents first):
 - a server is in no group, may change no file and reads every space; one taken out is back only by a join
   of its own after;
 - every change judged that did not count is on record as refused, and none on record as refused counted;
-- **nothing that comes later changes how one before it was judged**: settled stays settled; but for a key's
-  revocation by its own person, which takes back what the key made that its revoker had not seen (0708);
+- **nothing that comes later changes how one before it was judged**: settled stays settled;
 - the same order, with any operation repeated, gives the same policy.
 
 The same file checks the order used where nothing is placed yet (parents first, then by ID): the same

@@ -422,6 +422,11 @@ describe('clashes, on a device (0078; with no base, in one order: 0616)', () => 
     const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo'], [c.person.id, 'Cy']]);
     const [said] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k);
     expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out, but it had no effect: only the owner can make or unmake admins, or take out a server.' });
+    // As Health asks (pathRules.ts), with where it fell in the log (1013): no checkpoint here, so not settled; and it
+    // turns on a rule alone (only the owner takes an admin out), so no entry before it is named.
+    const [placed] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k, undefined, await id.refusals());
+    expect(placed).toMatchObject({ lost: out.id, words: said!.words, where: 'Not settled in the workspace’s log yet.' });
+    expect(placed!.cause).toBeUndefined();
     // Bo, an admin but not the owner, may not make it again.
     expect((await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, b.person.id, (k) => k))[0]!.redo).toBe(false);
     await id.redo(out.id, myKey, []);

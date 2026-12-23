@@ -460,7 +460,17 @@ weight:
      (`refuseGrant`) goes with the join's entry, below.
    - *Waiting on the first item under Not decided:* the join as one entry, `unlink` alone, one `settings` entry,
      `drop` gone, the forms of before 0915 (`start`), `xwing` in the statement.
-6. **What is refused shown** to the owner and the admins, with its place and its cause, as above.
+6. **What is refused shown** to the owner and the admins, with its place and its cause, as above. *Built (23
+   December), in Health, which is theirs already:* under each line of a change that had no effect, where it fell
+   ("Entry 41 in the workspace's log", or that it is not settled yet: a place is what the owner's checkpoints have
+   placed, counted from 1) and the entry before it that made it so, with its place ("Before it, entry 38: Ada took
+   Bo out on 19 Dec"). The cause is found one fixed way (`clashes.ts`, `causeOf`): the last entry before it that
+   counted and took out whom the refusal turns on, ended or used its link, removed its device, or did the same
+   already; none where it turns on a rule alone (only the owner may). A change a device made after it was signed out
+   (passed over, till now said nowhere) has a line too, with its key's revocation as the cause. All of it read from
+   the log from the top (`Identity.refusals`), not kept. *Not built:* a view of the log itself, entry by entry; what
+   undid something earlier shown with what it undid (a removal already says whom it took out); changes passed over
+   for other reasons (a maker no one knows, parents not held, a flood), which are not anyone's act to explain.
 7. **The owner's review**, then the release.
 
 ## Not decided

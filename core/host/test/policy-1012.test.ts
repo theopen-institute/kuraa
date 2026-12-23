@@ -11,6 +11,9 @@ import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } 
 import { policyRead, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { joinOp } from './policyOf.js';
+import { causeOf, clashWords, type Refusals } from '../src/peers/clashes.js';
+import { policyEntry } from '../src/peers/records.js';
+import { logKey } from '../src/peers/log.js';
 
 /**
  * A handover by its giver's identity's own act (0979): to `who` (or, with `link`, whoever joins by it), the `n`th of the
@@ -305,6 +308,51 @@ describe('a checkpoint says the state its places make (1013)', () => {
     const fromTop = policyRead({ order: read.order }, WS, w.genesis.id);
     expect(fromTop.clashes).toEqual([{ lost: refused.id, won: null, why: 'refused', refused: 'notAdmin' }]);
     expect(fromTop.judged).toContain(refused.id);
+  });
+
+  // Step 6: each refusal with its place in the log and the entry before it that made it so, found one way from the log.
+  it('a refused change is said with its place in the log and the entry that made it so; one by a key signed out, with its revocation', async () => {
+    const w = workspace();
+    const [bo, cy] = [person(), person()];
+    const [bos, phone] = [device(), device()];
+    w.records.push(...who(bo, bos), statement(phone, w.ada), signs(phone));
+    const toBo = w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    w.settle(w.laptop);
+    const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
+    w.settle(w.laptop);
+    // Bo, who had not heard, lets Cy in; and Ada's phone, signed out since, lets Dee in.
+    const refused = w.op(member(cy), bos, [toBo.id]);
+    const revoked = revocation(w, phone.signing, w.laptop, [w.tip()]);
+    w.records.push(revoked);
+    w.settle(w.laptop);
+    const dee = person();
+    const cut = w.op(member(dee), phone);
+    const said = async () => {
+      const read = w.read();
+      const p = policyRead({ order: read.order }, WS, w.genesis.id);
+      const refusals: Refusals = { clashes: p.clashes, judged: p.judged, passedOver: p.passedOver, counted: p.counted, places: new Map(read.keys.map((k, i) => [k, i + 1])), order: read.order };
+      const entries = new Map(w.records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
+      const whose = new Map([[hex(w.laptop.signing), w.ada.id], [hex(phone.signing), w.ada.id], [hex(bos.signing), bo.id]]);
+      const names = new Map([[w.ada.id, 'Ada'], [bo.id, 'Bo'], [cy.id, 'Cy'], [dee.id, 'Dee']]);
+      return { read, lines: await clashWords(w.policy(), entries, async (k) => whose.get(k) ?? null, names, null, (k) => k, () => undefined, refusals) };
+    };
+    const { read, lines } = await said();
+    const place = (id: string) => read.keys.indexOf(`p:${id}`) + 1;
+    const line = lines.find((l) => l.lost === refused.id)!;
+    expect(line.words).toBe('Bo made Cy a member, but it had no effect: Bo was not in the workspace at the time.');
+    expect(line).toMatchObject({ place: place(refused.id), cause: { id: out.id, place: place(out.id) } });
+    expect(line.where).toBe(`Entry ${place(refused.id)} in the workspace’s log. Before it, entry ${place(out.id)}: Ada took Bo out.`);
+    expect(place(out.id)).toBeLessThan(place(refused.id));
+    // The phone's, not placed yet: with no place, and its key's revocation before it.
+    expect(read.keys).not.toContain(`p:${cut.id}`);
+    const signedOut = lines.find((l) => l.lost === cut.id)!;
+    expect(signedOut.words).toBe('Ada made Dee a member, but it had no effect: the device it was made on was no longer theirs by then.');
+    expect(signedOut.place).toBeUndefined();
+    expect(signedOut.cause).toEqual({ id: revoked.subject, place: read.keys.indexOf(logKey(revoked)) + 1 });
+    // With the day its maker's clock said (the test's: a second into 1970, or the evening before where the clock is behind).
+    expect(signedOut.where).toMatch(new RegExp(`^Not settled in the workspace’s log yet\\. Before it, entry ${read.keys.indexOf(logKey(revoked)) + 1}: Ada signed that device out on \\d+ \\w+ 19\\d\\d\\.$`));
+    // A refusal that turns on a rule alone names no entry.
+    expect(causeOf(policyEntry(w.records.find((r) => r.subject === cut.id)!), 'ownersOnly', w.ada.id, [])).toBeNull();
   });
 
   it('one whose state in full is not what this device works out is not followed; one agreed with before is taken at its word', () => {

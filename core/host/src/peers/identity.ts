@@ -35,6 +35,7 @@ import { latestBy, latestEach } from './recordIndex.js';
 import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, recordsKey, revocationsCounting, standing, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
+import type { Refusals } from './clashes.js';
 import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
@@ -1024,17 +1025,20 @@ export class Identity {
    * knows only what was refused after it (the state says which entries counted, not why the others did not), so what
    * shows the refusals (Health, pathRules.ts) asks here. Worked out once for the same policy.
    */
-  async refusals(): Promise<Pick<Policy, 'clashes' | 'judged'>> {
+  async refusals(): Promise<Refusals> {
     const policy = await this.policy();
     if (this.refusalsMemo?.policy === policy) return this.refusalsMemo.said;
     const [ws, pin] = [await this.workspace(), await this.pin()];
     const read = await this.settled();
-    const said = read.base ? policyRead({ order: read.order }, ws?.id ?? '', pin) : policy;
+    const p = read.base ? policyRead({ order: read.order }, ws?.id ?? '', pin) : policy;
+    // Each entry's place: what the chain places, counted from 1; what is not placed yet has none (it may still move).
+    const places = new Map(read.keys.map((k, i) => [k, i + 1]));
+    const said: Refusals = { clashes: p.clashes, judged: p.judged, passedOver: p.passedOver, counted: p.counted, places, order: read.order };
     this.refusalsMemo = { policy, said };
     return said;
   }
 
-  private refusalsMemo: { policy: Policy; said: Pick<Policy, 'clashes' | 'judged'> } | null = null;
+  private refusalsMemo: { policy: Policy; said: Refusals } | null = null;
 
   /**
    * The policy last worked out: by the operations it was worked out from (`key`), and by what was asked (`asked`: the

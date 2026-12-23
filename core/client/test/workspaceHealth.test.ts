@@ -40,13 +40,14 @@ describe('a workspace’s health', () => {
 
   it('says each change that did not count, failing, with the one to make again where you may (0078, 0876)', () => {
     const rules = { admin: true, rules: [], groups: [], clashes: [
-      { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false },
+      { lost: 'a'.repeat(64), won: null, why: 'out', words: 'You took Bo out: it did not count, as they were already out', redo: false, place: 12, cause: { id: 'd'.repeat(64), place: 9 }, where: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.' },
       { lost: 'b'.repeat(64), won: null, why: 'revoked', words: 'Cy took Di out: it did not count, as the link was revoked', redo: true },
       { lost: 'c'.repeat(64), won: null, why: 'refused', words: 'Mateo used an invite link that lets them change things, but it didn’t go through', redo: true, redoWords: 'Let Mateo change things' },
     ] };
     expect(healthLines(facts({ rules }), NOW)).toEqual([
       // Each may be dismissed on this device (0937).
-      { level: 'failing', text: rules.clashes[0]!.words, dismiss: rules.clashes[0]!.lost },
+      // With where it fell in the log and what made it so (1013), under the line.
+      { level: 'failing', text: rules.clashes[0]!.words, detail: 'Entry 12 in the workspace’s log. Before it, entry 9: Cy took Bo out.', dismiss: rules.clashes[0]!.lost },
       { level: 'failing', text: rules.clashes[1]!.words, dismiss: rules.clashes[1]!.lost, redo: rules.clashes[1]!.lost },
       // A join made again is said by what it does (0923).
       { level: 'failing', text: rules.clashes[2]!.words, dismiss: rules.clashes[2]!.lost, redo: rules.clashes[2]!.lost, redoWords: 'Let Mateo change things' },

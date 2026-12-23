@@ -6,6 +6,8 @@
 import { CHANGERS } from './changers.js';
 import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
+import { logKey } from './log.js';
+import type { MemberRecord } from './records.js';
 
 /** A clash as the app shows it. */
 export interface ClashInfo {
@@ -18,6 +20,55 @@ export interface ClashInfo {
   redo: boolean;
   /** What making it again does, where it is not the same change (a join made again is a grant of its place: 0923). */
   redoWords?: string;
+  /** Its place in the workspace's log (1013: what the owner's checkpoints place, from 1); none while it is not placed yet. */
+  place?: number;
+  /** The entry before it that made it so (causeOf), with its place; none where the refusal turns on a rule alone. */
+  cause?: { id: string; place?: number };
+  /** Where it fell and what made it so, in words: said under the line. */
+  where?: string;
+}
+
+/**
+ * What was refused in the whole log (Identity.refusals; 1013): the changes refused where they fell, and those passed
+ * over, with the order they were judged in, which counted, each entry's place in the log by its key (log.ts, logKey:
+ * what the chain of checkpoints places, from 1; none for what is not placed yet), and the log itself.
+ */
+export interface Refusals extends Pick<Policy, 'clashes' | 'judged' | 'passedOver' | 'counted'> {
+  places: Map<string, number>;
+  order: readonly MemberRecord[];
+}
+
+/**
+ * The entry before a refused change that made it so (1013: "the last entry that touched the person, key or link the
+ * refusal turns on"), found one fixed way from the log: the last before it that counted and took out whom it turns on,
+ * ended its link, used it, removed its device, or did the same already. `before`: the changes that counted before it,
+ * in the log's order. Null where the refusal turns on a rule alone (only the owner may, a server is in no group), or
+ * on nothing that ever was (someone never let in).
+ */
+export function causeOf(lost: PolicyEntry, refused: Refusal | undefined, lostBy: string | null, before: readonly PolicyEntry[]): PolicyEntry | null {
+  const op = lost.op;
+  const last = (is: (o: PolicyOp, e: PolicyEntry) => boolean) => before.findLast((e) => is(e.op, e)) ?? null;
+  const tookOut = (who: string | null, group: string) => last((o) => o.t === 'revoke' && o.who === who && (o.group === group || o.group === WORKSPACE));
+  const group = 'group' in op ? op.group : WORKSPACE;
+  switch (refused) {
+    case 'notIn': case 'takenOut': return tookOut(lostBy, WORKSPACE);
+    // Taken out, or made a member where they were an admin.
+    case 'notAdmin': return last((o) => (o.t === 'revoke' && o.who === lostBy && (o.group === group || o.group === WORKSPACE)) || (o.t === 'grant' && o.who === lostBy && o.group === group && o.role === 'member'));
+    case 'alreadyOut': return op.t === 'revoke' ? tookOut(op.who, op.group) : null;
+    case 'notMember': return op.t === 'grant' || op.t === 'revoke' || op.t === 'owner' ? tookOut(op.who, WORKSPACE) : null;
+    case 'unlinked': return 'link' in op && op.link ? last((o) => o.t === 'unlink' && o.link === op.link) : null;
+    case 'linkUsed': return op.t === 'join' ? last((o) => o.t === 'join' && o.link === op.link) : null;
+    case 'droppedKey': return last((o) => o.t === 'drop' && (o.key === lost.signer || (op.t === 'join' && o.key === op.granter)));
+    case 'alreadyDone':
+      switch (op.t) {
+        case 'drop': return last((o) => o.t === 'drop' && o.key === op.key);
+        case 'unlink': return last((o) => o.t === 'unlink' && o.link === op.link && o.group === op.group);
+        case 'sealed': case 'sealed-refs': return last((o) => o.t === op.t);
+        case 'owner-reads': case 'private-sealed': return last((o) => o.t === op.t && o.on === op.on);
+        default: return null;
+      }
+    default: return null;
+  }
 }
 
 /** How many clashes are listed, the latest first. */
@@ -29,10 +80,17 @@ const SHOWN = 20;
  * this device knows it (null: a private one). `refusals`: what was refused in the whole log (Identity.refusals), where
  * the policy was taken up from a state said in full and knows only what was refused since (1013).
  */
-export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined, refusals: Pick<Policy, 'clashes' | 'judged'> = policy): Promise<ClashInfo[]> {
-  const at = new Map(refusals.judged.map((id, i) => [id, i]));
-  const list = [...refusals.clashes].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
+export async function clashWords(policy: Policy, entries: Map<string, PolicyEntry>, personOf: (key: string) => Promise<string | null>, names: Map<string, string>, me: string | null, path: (key: string) => string | null, madeAt: (id: string) => number | undefined = () => undefined, refusals?: Refusals): Promise<ClashInfo[]> {
+  const from = refusals ?? policy;
+  const at = new Map(from.judged.map((id, i) => [id, i]));
+  // With the changes refused where they fell, those a key signed after it was signed out (1013: passed over, `cut`):
+  // they had no effect either, and nothing else says so.
+  const cut: Policy['clashes'] = [...(refusals?.passedOver ?? [])].filter(([, why]) => why === 'cut').map(([lost]) => ({ lost, won: null, why: 'refused' }));
+  const list = [...from.clashes, ...cut].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
+  const signedOut = new Set(cut.map((c) => c.lost));
+  // The changes that counted, in the log's order, for what made each refusal so.
+  const counted = refusals ? refusals.judged.filter((id) => refusals.counted.has(id)).map((id) => entries.get(id)).filter((e) => !!e) : [];
   const out: ClashInfo[] = [];
   for (const c of list) {
     if (out.length >= SHOWN) break;
@@ -46,11 +104,36 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const redo = mayRedo(policy, lost.op, lostBy, me, c.refused);
     const when = madeAt(c.lost);
     const first = redo ? null : firstDo(policy, c.refused, lost.op, me);
-    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${refusedWhy(c.refused, lost.op, lostBy, me, name)}.${first ? ` ${first}` : ''}`;
+    const why = signedOut.has(c.lost) ? 'the device it was made on was no longer theirs by then' : refusedWhy(c.refused, lost.op, lostBy, me, name);
+    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${why}.${first ? ` ${first}` : ''}`;
     const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
-    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo, ...(again ? { redoWords: again } : {}) });
+    const placed = refusals ? await whereOf(refusals, c.lost, lost, c.refused, lostBy, signedOut.has(c.lost), counted, personOf, name, path, madeAt) : {};
+    out.push({ lost: c.lost, won: c.won, why: c.why, words, redo, ...(again ? { redoWords: again } : {}), ...placed });
   }
   return out;
+}
+
+/** Where a refused change fell in the log, and the entry before it that made it so (1013), with both in words. */
+async function whereOf(r: Refusals, id: string, lost: PolicyEntry, refused: Refusal | undefined, lostBy: string | null, signedOut: boolean, counted: readonly PolicyEntry[], personOf: (key: string) => Promise<string | null>, name: (id: string | null) => string, path: (key: string) => string | null, madeAt: (id: string) => number | undefined): Promise<Pick<ClashInfo, 'place' | 'cause' | 'where'>> {
+  const place = r.places.get(`p:${id}`);
+  const fell = place === undefined ? 'Not settled in the workspace’s log yet.' : `Entry ${place} in the workspace’s log.`;
+  const entry = (n: number | undefined) => (n === undefined ? 'an entry not settled yet' : `entry ${n}`);
+  if (signedOut) {
+    // The key's revocation before it in the log, as its person said it.
+    const i = r.order.findIndex((x) => x.kind === 'policy' && x.subject === id);
+    const revoked = r.order.slice(0, i < 0 ? 0 : i).findLast((x) => x.kind === 'revoke-key' && x.subject === lost.signer);
+    if (!revoked) return { ...(place === undefined ? {} : { place }), where: fell };
+    const at = r.places.get(logKey(revoked));
+    return { ...(place === undefined ? {} : { place }), cause: { id: revoked.subject, ...(at === undefined ? {} : { place: at }) }, where: `${fell} Before it, ${entry(at)}: ${name(lostBy)} signed that device out${revoked.at ? ` on ${day(revoked.at)}` : ''}.` };
+  }
+  const judged = new Map(r.judged.map((x, i) => [x, i]));
+  const mine = judged.get(id) ?? Infinity;
+  const cause = causeOf(lost, refused, lostBy, counted.filter((e) => (judged.get(e.id) ?? Infinity) < mine));
+  if (!cause) return { ...(place === undefined ? {} : { place }), where: fell };
+  const at = r.places.get(`p:${cause.id}`);
+  const by = await personOf(cause.signer);
+  const when = madeAt(cause.id);
+  return { ...(place === undefined ? {} : { place }), cause: { id: cause.id, ...(at === undefined ? {} : { place: at }) }, where: `${fell} Before it, ${entry(at)}: ${name(by)} ${doing(cause.op, by, name, path)}${when ? ` on ${day(when)}` : ''}.` };
 }
 
 /** A sentence's first word capitalised where it is one of ours ("you", "someone"), never a person's name as they wrote it. */

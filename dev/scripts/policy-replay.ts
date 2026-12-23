@@ -27,7 +27,7 @@ if (at >= 0 && !against) throw new Error('usage: policy-replay [--against <git r
 
 interface Reader {
   readRecord(v: unknown): unknown;
-  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; final: string[]; claims?: string[]; base?: unknown };
+  recordOrder(records: unknown[], workspace: string, pin: string | null): { order: unknown[]; chain?: unknown[]; tail?: unknown[]; settles?: number; tailWaitsFor?: string | null; final: string[]; claims?: string[]; base?: unknown };
   identitiesOf(list: unknown[]): Map<string, unknown>;
   standing(list: unknown[], claims: readonly string[]): unknown[];
   whoOf(list: unknown[], ids: Map<string, unknown>): unknown;

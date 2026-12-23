@@ -175,7 +175,7 @@ function joinAgain(group: string, who: string): string {
  * Whether what a refused change would have done holds now anyway (0883): made again, or by another (a join that
  * counted for nothing, its person put in the group by an admin since), so there is nothing to say, nor to make again.
  * Someone's join or grant, where they are in the group (an admin of it, where it made one; a server, where it let one
- * in); a removal, where they are out; a link unlinked; a key dropped. Any other change is said.
+ * in); a removal, where they are out; a link unlinked; a key dropped; the workspace sealed. Any other change is said.
  */
 function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
   const has = (who: string, group: string, role: string) => (role === 'admin' ? policy.isAdmin(who, group) : policy.role(who, group) !== null);
@@ -188,6 +188,8 @@ function holdsNow(policy: Policy, op: PolicyOp, by: string | null): boolean {
     case 'revoke': return policy.role(op.who, op.group) === null;
     case 'unlink': return policy.unlinks(op.link, op.group);
     case 'drop': return policy.out.keys.has(op.key);
+    // Sealed a second time (refused as done already since 1013): it is sealed.
+    case 'sealed': return policy.sealed;
     default: return false;
   }
 }

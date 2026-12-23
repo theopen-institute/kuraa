@@ -157,9 +157,8 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
     said.clashes.push({ lost: e.id, refused });
     return;
   }
-  s.counted.add(e.id);
-  if (!effect(e, who, s)) return;
   s.applied.push(e.id);
+  if (!effect(e, who, s)) return;
   // What a removal said still counts of whom it took out, and which key a drop cut: kept as they come, for those
   // out of the workspace as it stands (policyNow).
   if (op.t === 'drop') s.drops.push({ key: op.key, id: e.id });
@@ -233,7 +232,7 @@ export function policyNow(j: Judging): Policy {
   for (const r of s.removals) if (!s.groups.get(WORKSPACE)!.has(r.who) && !s.servers.has(r.who)) out(r.who, r, r.id);
   return new Policy({
     groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedBy: new Map(s.usedLinks), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: said.judged.map((e) => e.id), counted: new Set([j.genesis, ...s.counted]), passedOver: said.passedOver,
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: said.judged.map((e) => e.id), passedOver: said.passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
@@ -300,6 +299,7 @@ interface State {
   privateSealed: boolean;
   /** Links for one person used: whom each let in. */
   usedLinks: Map<string, string>;
+  /** The operations that counted (refused by nothing where they fell), in the order, the genesis first: what was done under them is asked of this (a server's join, a removal's secret). */
   applied: string[];
   /** Signing keys dropped (0072), each its cut (cuts.ts): the commits it signed that still count. */
   dropped: Map<string, Cut>;
@@ -335,8 +335,6 @@ interface State {
   removals: { who: string; id: string; cutoff?: string[]; inSpaces?: string[] }[];
   /** The drops of keys that applied, in the order. */
   drops: { key: string; id: string }[];
-  /** The operations that counted (refused by nothing where they fell), whether or not they changed anything: what was done under them is asked of this (a server's join, a removal's secret). */
-  counted: Set<string>;
   /**
    * Every operation the order has come to with all it names before it, the genesis too (1013): what a later one may
    * name as a parent. One naming any other is passed over.
@@ -361,7 +359,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map(), spaceCuts: new Map(), handed: 0,
-    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [], counted: new Set(), known: new Set([id]),
+    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [], known: new Set([id]),
   };
 }
 
@@ -493,7 +491,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
     }
     case 'sealed':
       // The owner's word alone (0073, *Decided* 15).
-      return by === s.owner ? null : 'ownersOnly';
+      return by !== s.owner ? 'ownersOnly' : s.sealed ? 'alreadyDone' : null;
     case 'sealed-refs':
       // The owner's word alone, in a sealed workspace, once (0868, *Tried first* 6).
       if (by !== s.owner) return 'ownersOnly';

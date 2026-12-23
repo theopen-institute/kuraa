@@ -221,7 +221,7 @@ export interface PolicyParts {
   geneses: string[];
   /** The genesis pinned and not held here (1012): a policy there is, but not to be read yet, unlike no policy at all. */
   awaits?: string | null;
-  /** The operations that counted and changed something, in the order they were applied. */
+  /** The operations that counted (refused by nothing where they fell), in the order, the genesis first. */
   applied: string[];
   /** The operations no other names as a parent: what a new one names. */
   heads: string[];
@@ -253,7 +253,7 @@ export interface PolicyParts {
   owner?: string | null;
   /** Operations judged (their key counting where they fell), whether or not they counted, in the one order. */
   judged?: string[];
-  /** Operations that counted (changing something or not). */
+  /** Operations that counted, where they are not `applied` (a test's). */
   counted?: Set<string>;
   /** Operations passed over before they were judged, and why (PassedOver). */
   passedOver?: Map<string, PassedOver>;

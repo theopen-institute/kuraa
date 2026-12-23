@@ -19,9 +19,8 @@ const emit = defineEmits<{ 'update:filter': [string] }>();
       </template>
     </nav>
     <div class="khaani-head">
-      <h2 :data-kind="kind">{{ kind ? KIND[kind].many : line.label }}</h2>
+      <h2 :data-kind="kind" :title="kind ? KIND[kind].about : line.about">{{ kind ? KIND[kind].many : line.label }}</h2>
       <input class="khaani-filter" type="search" :value="filter" :placeholder="S.filter" :aria-label="S.filter" @input="emit('update:filter', ($event.target as HTMLInputElement).value)" />
     </div>
-    <p class="khaani-about">{{ kind ? KIND[kind].about : line.about }}</p>
   </header>
 </template>

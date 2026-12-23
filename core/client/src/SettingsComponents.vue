@@ -935,7 +935,7 @@ watch(shownPage, (p) => {
                       <tr :class="['component-row', { 'component-part': serves }]" :data-part-of="serves?.id" :data-testid="`component:feature:${x.id}`">
                         <td class="component-text">
                           <!-- Its name opens its page (0585, step 2): where it is on, its settings, how it stands with others. -->
-                          <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(x.label)" :data-testid="`open-component-${x.id}`" @click="openPage('feature', x.id)">{{ x.label }}</button><HelpTip v-if="x.description" :text="x.description" :about="x.label" /></span>
+                          <span class="component-name"><button type="button" class="component-open" :title="x.description || S.components.page.open(x.label)" :data-testid="`open-component-${x.id}`" @click="openPage('feature', x.id)">{{ x.label }}</button></span>
                           <!-- The blocks it draws (0585). -->
                           <span v-for="b in blocksOf(x.id)" :key="`block:${b.id}`" class="component-about" :data-testid="`block:${b.id}`">{{ S.components.draws(b.languages) }}</span>
                           <!-- What keeps it from working, in its row (0146). -->
@@ -951,8 +951,6 @@ watch(shownPage, (p) => {
                           <span v-for="r in featureRelations.get(x.id)?.refused ?? []" :key="r" class="component-about component-unavailable" :data-testid="`feature-refused-${x.id}`">{{ S.components.refused(r) }}</span>
                           <!-- Where its code would run, not available (0427 §6): what to see to is on its page. -->
                           <span v-for="e in unavailableOf(x)" :key="`environment:${e.id}`" class="component-about component-unavailable" :data-testid="`feature-unavailable-${x.id}`">{{ S.components.unavailable(e.message) }}</span>
-                          <!-- How its credentials stand (0417's credentials step), yours: added on its page. -->
-                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.serverDevice && !c.serverDevice.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
                         </td>
                         <td class="component-cell">
                           <!-- For everyone in the open workspace (by whoever may change its settings). -->
@@ -1022,7 +1020,7 @@ watch(shownPage, (p) => {
                   <tbody>
                     <tr v-for="t in formatRows" :key="t.id" class="component-row" :data-testid="`component:format:${t.id}`">
                       <td class="component-text">
-                        <span class="component-name"><button type="button" class="component-open" :title="S.components.page.open(t.label)" :data-testid="`open-component-${t.id}`" @click="openPage('format', t.id)">{{ t.label }}</button><HelpTip v-if="t.description" :text="t.description" :about="t.label" /></span>
+                        <span class="component-name"><button type="button" class="component-open" :title="t.description || S.components.page.open(t.label)" :data-testid="`open-component-${t.id}`" @click="openPage('format', t.id)">{{ t.label }}</button></span>
                         <span v-if="t.extensions.length" class="component-about">{{ S.components.files(t.extensions.join(', ')) }}</span>
                       </td>
                     </tr>

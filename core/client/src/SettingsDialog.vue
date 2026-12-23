@@ -121,8 +121,6 @@ function onEscape() {
         <template v-if="!signingIn && !existing">
           <!-- What Kuraa is where this device keeps your work (0640): no one else to be asking. -->
           <p v-if="shell.managesHost" class="muted" data-testid="welcome-about">{{ S.settings.welcomeAbout }}</p>
-          <p v-if="recoveryOnlyHere" class="muted" data-testid="welcome-recovery">{{ S.settings.welcomeRecovery }}</p>
-          <p class="welcome-question">{{ S.settings.welcomeYou }}</p>
         </template>
       </template>
       <h2 v-else id="settings-title">{{ S.settings.title }}</h2>
@@ -140,12 +138,10 @@ function onEscape() {
       <!-- Someone who already uses Kuraa (0854): the ways in, each said plainly, and back to making an identity here. -->
       <template v-else-if="welcome && existing">
         <p class="welcome-question">{{ S.settings.existingQuestion }}</p>
-        <p class="muted">{{ S.settings.existingHow }}</p>
         <SubpanelLink
           v-if="person"
           class="welcome-other-device"
           :title="S.settings.haveKuraa"
-          :about="S.settings.haveKuraaAbout"
           testid="welcome-other-device"
           @open="signingIn = 'device'"
         />
@@ -154,14 +150,12 @@ function onEscape() {
           v-if="person?.account"
           class="welcome-other-device"
           :title="S.settings.useServer"
-          :about="S.settings.useServerAbout"
           testid="welcome-server-account"
           @open="signingIn = 'account'"
         />
         <!-- Others kept on this device (0402), each signed in again by choosing them: last, a fallback. -->
         <fieldset v-if="others.length" class="pref-group who-is" data-testid="who-is">
           <legend>{{ S.onDevice.whoIs }}</legend>
-          <p class="muted">{{ S.onDevice.whoIsAbout }}</p>
           <div class="menu-actions">
             <span v-for="p in others" :key="p.folder" class="who-is-person">
               <button type="button" :disabled="!!switching || !!forgetting" :data-testid="`who-is:${p.name}`" @click="choose(p)">
@@ -208,7 +202,6 @@ function onEscape() {
           v-if="welcome && (person || others.length)"
           class="welcome-other-device"
           :title="S.settings.existing"
-          :about="S.settings.existingAbout"
           testid="welcome-existing"
           @open="existing = true"
         />

@@ -39,8 +39,6 @@ export const identityStrings = {
     recoverySaved: 'You have your recovery key. Kuraa has no copy.',
     /** In Your identity's (?) (0767): its key's first digits, beside what it does. */
     identityKey: (start: string) => `Your identity key begins ${start}. It confirms each device is yours.`,
-    /** A device with no key store: its own keys in files (0576). */
-    keysInFiles: 'This device has no key store, so its keys are in files.',
     /** Add a device…, where another device of yours has your identity (0748). */
     identityKeyElsewhere: (holder: string | null) => `Add devices from ${holder ?? 'the device that has your identity key'}.`,
     /** Your settings say this device keeps your identity, but it has not the key (0748): moved, and not yet said, or gone from its key store. */
@@ -240,12 +238,11 @@ export const identityStrings = {
   onDevice: messages('core', {
     /** The welcome's last offer, where others are kept on this device. */
     whoIs: 'Continue as someone already on this computer',
-    whoIsAbout: 'Choose your name to carry on.',
     switching: (name: string) => `Signing in as ${name}…`,
     /** Settings › You. */
     signOut: 'Sign out…',
     signOutAsk: 'Sign out of this device?',
-    signOutAbout: 'Your workspaces stop syncing here. Anyone on this device can still sign in as you, unless you delete your keys.',
+    signOutAbout: 'Anyone on this device can still sign in as you.',
     signOutComputer: 'Your workspaces stay on this computer, where anyone using it can open them.',
     signOutPhone: 'Your workspaces stay on this device, hidden until you sign in again.',
     remove: 'Remove my workspaces from this device',
@@ -269,7 +266,6 @@ export const identityStrings = {
     recoveryLabel: 'Your recovery key',
     recoverySaved: 'I have saved it',
     deleteAnywayAsk: 'Delete your keys anyway?',
-    deleteAnywayAbout: 'Your work stays in your workspaces.',
     deleteAnyway: 'Delete them anyway',
     /** Signing in again where your keys were deleted. */
     signInAs: (name: string) => `Sign in as ${name}`,
@@ -308,9 +304,7 @@ export const identityStrings = {
   /** Your identity in a server's control (0611): an account, signed in to with a passkey on the server's page (0643), and Move… both ways. */
   serverAccount: messages('core', {
     open: 'Sign in with a server account…',
-    openAbout: 'On a server that has your identity key',
     title: 'Sign in with a server account',
-    about: 'A server with accounts keeps your identity key. You sign in on its page.',
     server: 'Server',
     serverPlaceholder: 'kuraa.example.org',
     serverGo: 'Continue',
@@ -322,8 +316,6 @@ export const identityStrings = {
     passcode: 'Passcode',
     passcodePlaceholder: '6 digits',
     confirm: 'Continue',
-    /** Where the server keeps it, said as it is chosen (0611). */
-    byServerAbout: 'On a new computer, you sign in with a code mailed to you.',
     signedIn: (server: string) => `Signed in. Your identity key is on ${server}.`,
     /** Signing in again on this device (0433), at the server keeping your identity. */
     againExplain: (server: string) => `Sign in on ${server}’s page, to your own account.`,
@@ -364,7 +356,6 @@ export const identityStrings = {
     passkeyAdd: 'Remember another computer…',
     passkeyLinkOpened: 'Continue on the page your browser opened.',
     changeEmailTitle: 'Change your account’s address',
-    changeEmailExplain: (server: string) => `A code is mailed to the new address. Then confirm it’s you on ${server}’s page.`,
     emailChanged: (email: string) => `Your account’s address is ${email} now.`,
     newEmail: 'New email address',
     leftOnServer: (server: string, why: string) => `${server} did not delete your account (${why}). Ask whoever runs it to.`,
@@ -374,7 +365,6 @@ export const identityStrings = {
     notManagedHere: 'Your identity key can be managed only on the computer running this host.',
     /** In Your identity's (?). */
     markedHelp: 'What you save on this device is marked as yours.',
-    serverIntro: 'Use Kuraa on a server from any browser.',
     /** Which server (0912): yours with a role, by name, then another by its address. */
     serverWhich: 'The server',
     serverOther: 'Another server, by its address',
@@ -420,11 +410,9 @@ export const identityStrings = {
     legend: 'Your servers',
     about: 'Servers you own or administer. They can hold your workspaces, and read everything in them.',
     none: 'No servers yet.',
-    newWorkspaces: 'New workspaces',
-    newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
+    newWorkspaces: 'Add to new workspaces',
     /** Its workspaces, in its own view (0718): ticked to add it to several at once. */
     workspacesHeading: 'Workspaces',
-    workspacesAbout: (name: string) => `Tick the workspaces to add ${name} to. It can read everything in them.`,
     workspacesLoading: 'Loading…',
     workspacesNone: 'No workspaces on this device.',
     /** Those it holds already, in a line above the boxes (1002): not boxes ticked and greyed, each saying Has it. */
@@ -432,14 +420,11 @@ export const identityStrings = {
     workspaceAdded: 'Added. It joins once reached',
     workspaceClosed: 'Not open on this device',
     workspaceNotOwner: (owner?: string) => (owner ? `Only its owner, ${owner}, can add a server` : 'Only its owner can add a server'),
-    workspacesTakeOut: 'To take it out of a workspace: Workspace settings › People.',
     addTicked: (n: number) => (n === 0 ? 'Add to the ticked workspaces' : n === 1 ? 'Add to 1 workspace' : `Add to ${n} workspaces`),
     addingTo: (workspace: string) => `Adding to ${workspace}…`,
     addedTo: (name: string, n: number) => `${name} added to ${n === 1 ? '1 workspace' : `${n} workspaces`}.`,
     notAddedTo: (workspace: string, why: string) => `Not added to ${workspace}: ${why}`,
     remove: 'Remove…',
-    /** Under Remove… in its own view (0647). */
-    removeAbout: 'Workspaces it has stay on it until you take it out of each.',
     removeAsk: (name: string, role: 'owner' | 'admin' | null) =>
       `Remove ${name} from your servers?${role === 'owner' ? ' It is left with no owner.' : ''} Workspaces it has stay on it until you take it out of each.`,
     removed: (name: string, r: { left: boolean }) =>
@@ -451,7 +436,7 @@ export const identityStrings = {
     stopCarryingConfirm: 'Stop keeping them',
     stoppedCarrying: (name: string) => `${name} no longer keeps your settings.`,
     pair: 'Pair a server…',
-    pairAbout: 'Type the four words from kuraa server pair, or from its owner. The first to pair becomes its owner.',
+    pairAbout: 'Type the four words from kuraa server pair, or from its owner.',
     words: 'Four words',
     wordsPlaceholder: 'maple guitar sunset ocean',
     pairing: 'Pairing…',
@@ -467,7 +452,6 @@ export const identityStrings = {
     /** The server keeping your identity, where it keeps the workspaces you own too (0697): in place of a role. */
     account: 'has your identity key',
     accountAbout: 'This server has your identity key, and the workspaces you own.',
-    newWorkspacesAccount: 'It is added to each workspace you own',
     accountRemoveAbout: 'It stays on your list while it has your identity key.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
     /** Beside its release, where a newer one is out (0951). */
@@ -533,7 +517,6 @@ export const identityStrings = {
 
   /** A server's settings and how it stands (0638), in its own view under Your servers (0647). */
   yourServerSettings: messages('core', {
-    aboutOwner: 'Changes take effect when the server restarts.',
     aboutAdmin: 'Only the owner changes these.',
     keys: {
       name: 'name',
@@ -656,7 +639,6 @@ export const identityStrings = {
     inviteAgain: 'Send again',
     inviteCancel: 'Cancel it',
     addPerson: 'Add a person…',
-    addAbout: 'They are mailed a link to make their identity key here, with a passkey. It works for two weeks.',
     addBrings: 'Workspaces they are given',
     addEmail: 'Email address',
     addName: 'Their name',
@@ -688,7 +670,6 @@ export const identityStrings = {
     forPeople: 'For people using it from a browser',
     /** What each account starts with (0952). */
     newAccounts: 'New accounts',
-    componentsAlsoBrowser: 'Components also apply to anyone using it from a browser.',
     /** The line the components' list is folded under (0722). */
     componentsSet: (set: number, all: number) => `Components: ${set === 0 ? 'none set' : `${set} set`}, ${all - set} as they choose`,
     setModeFor: (component: string) => `${component}, for people with accounts`,
@@ -702,9 +683,7 @@ export const identityStrings = {
     limitWorkspaces: 'Workspaces kept for each person',
     limitRoom: 'Room for each person, in GB',
     noLimit: 'No limit',
-    limitsAbout: 'Past a limit, the server takes no more of a person’s workspaces. Those it has keep syncing.',
     limitNotNumber: 'A limit is a whole number of workspaces, or a number of GB.',
-    forPeopleChanged: (by: string, when: string) => `Last changed by ${by} ${when}.`,
     leave: 'Let go…',
     leaveAsk: (workspace: string, server: string) => `Have ${server} delete its copy of ${workspace}? It stays a member until the workspace’s owner removes it.`,
   }, 'yourServerSettings'),

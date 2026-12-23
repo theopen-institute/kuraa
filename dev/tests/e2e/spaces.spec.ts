@@ -145,9 +145,8 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     const dialog = ada.getByTestId('permissions-dialog');
     await expect(dialog).toContainText('Permissions for the folder plans');
     await expect(dialog.getByTestId('permissions-read').getByRole('radio', { name: 'Only you', exact: true })).toBeVisible();
-    await expect(dialog.getByTestId('reads-everything')).toContainText('As owner, you can read everything.');
     await dialog.getByTestId('read-chosen').check();
-    await expect(dialog.getByTestId('groups-about')).toContainText('admins choose who is in it');
+    await expect(dialog.getByTestId('reads-everything')).toContainText('As owner, you can read everything.');
     await dialog.getByTestId('read-group:The workspace’s admins').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();
@@ -241,7 +240,6 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     await ada.getByTestId('ask').getByRole('button', { name: 'Encrypt' }).click();
     await expect(box).toBeChecked();
     await expect(privacy.getByTestId('reading-line')).toContainText('Only private files are end-to-end encrypted.');
-    await expect(privacy.getByTestId('private-files-line')).toContainText('You can read 2 encrypted files.');
     // On Bo's: said to him, not his to change; and a file everyone reads, narrowed, says what stays behind.
     await expect.poll(async () => (await b.host.peers!.people()).privateSealed?.on, { timeout: 20_000 }).toBe(true);
     await openSettings(bo);
@@ -255,8 +253,7 @@ test('a new private file (0687): Bo’s alone, told once that the owner can open
     const dialog = bo.getByTestId('permissions-dialog');
     await expect(dialog.getByTestId('read-narrowed')).toHaveCount(0);
     await dialog.getByTestId('read-me').check();
-    await expect(dialog.getByTestId('read-about')).toContainText('the servers can’t read it');
-    await expect(dialog.getByTestId('read-narrowed')).toContainText('Its name and earlier versions stay');
+    await expect(dialog.getByTestId('read-narrowed')).toContainText('can still read its name and earlier versions');
     await bo.keyboard.press('Escape');
     await ada.getByTestId('open:only-mine.md').click();
     await expect(ada.getByTestId('editor')).toContainText('Only mine.', { timeout: 30_000 });

@@ -44,7 +44,6 @@ const vFocus: Directive<HTMLElement, boolean | undefined> = {
 /** Fields components keep for themselves (0182: `kuraa-document-id`): not listed here, and left as they are. */
 const hiddenFields = computed(() => new Set(props.ctx.hidden ?? []));
 
-const name = computed(() => props.ctx.path.slice(props.ctx.path.lastIndexOf('/') + 1));
 /** The header as it is now: as it was last seen while the view is being opened again. */
 let seen: string | null = null;
 const live = () => {
@@ -264,7 +263,6 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
     <div class="header-form-top">
       <div class="header-form-heading">
         <h3 id="header-form-title">{{ adding ? S.add : W.title }}</h3>
-        <p class="muted">{{ W.about(name) }}</p>
       </div>
       <div v-if="!adding" class="header-form-segmented" role="tablist" :aria-label="S.editAs">
         <button type="button" role="tab" :aria-selected="mode === 'fields'" :class="{ 'header-form-mode-active': mode === 'fields' }" :disabled="!!yamlError(yaml)" data-testid="header-fields-tab" @click="toFields">{{ S.fields }}</button>
@@ -282,7 +280,6 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
       <input v-model="search" v-focus class="header-form-search" type="search" :placeholder="S.search" :aria-label="S.searchLabel" @keydown.enter.prevent="addFirst">
       <button v-if="custom" type="button" class="header-form-option" data-testid="header-custom" @click="add(custom)">
         <span class="header-form-option-name">{{ S.addCustom(custom) }}</span>
-        <span class="header-form-option-about">{{ W.customAbout }}</span>
       </button>
       <section v-for="g in groups" :key="g.group" class="header-form-group">
         <h3>{{ g.group }}</h3>
@@ -298,10 +295,9 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
     <div v-else-if="mode === 'fields'" class="header-form-body">
       <div v-if="!entries.length" class="header-form-empty">
         <p>{{ W.empty }}</p>
-        <p class="muted">{{ W.emptyAbout }}</p>
       </div>
       <div v-for="(e, i) in entries" v-show="!hiddenFields.has(e.key)" :key="e.key" class="header-form-row" :data-testid="`header-field:${e.key}`">
-        <label class="header-form-label" :for="fieldId(e.key)">
+        <label class="header-form-label" :for="fieldId(e.key)" :title="e.field?.description">
           <span class="header-form-label-name">{{ label(e) }}</span>
           <code v-if="e.field" aria-hidden="true">{{ e.key }}</code>
         </label>
@@ -336,8 +332,6 @@ const rows = (text: string) => Math.min(12, Math.max(2, text.split('\n').length)
           <p v-if="e.error" class="header-form-error">{{ e.error }}</p>
           <p v-else-if="missing.includes(e.key)" class="header-form-error" data-testid="header-required">{{ needs([e.key]) }}</p>
           <p v-else-if="e.kind === 'yaml' && e.field && e.field.kind !== 'structured'" class="header-form-help">{{ S.asYaml(e.field.kind === 'list') }}</p>
-          <p v-else-if="e.field?.description" class="header-form-help">{{ e.field.description }}</p>
-          <p v-else-if="!e.field" class="header-form-help">{{ S.own }}</p>
         </div>
         <span v-if="required(e.key)" class="header-form-remove-placeholder" />
         <button v-else type="button" class="header-form-remove" :title="S.removeField(label(e))" :aria-label="S.removeField(label(e))" @click="remove(i)">✕</button>

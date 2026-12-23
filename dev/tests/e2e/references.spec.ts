@@ -237,7 +237,6 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items, updated');
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId(`feature-key-${KEY_NAME}`)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 

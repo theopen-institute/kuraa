@@ -50,6 +50,8 @@ export function members(i: Info): Member[] {
 export const memberName = (m: Member) => (m.kind === 'person' ? nameOf(m.p) : m.s.name);
 /** What kind of member, in a word: owner, admin, member, server. */
 export const kindWord = (m: Member) => (m.kind === 'server' ? S.people.server : m.p.role === 'owner' ? S.people.owner : m.p.role === 'admin' ? S.people.admin : S.people.member);
+/** What their role may do, as a tooltip on it (1014); none for a server. */
+export const roleAbout = (m: Member) => (m.kind === 'server' ? undefined : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle);
 
 /**
  * Whether someone is online, from their computers: this one (you, or this

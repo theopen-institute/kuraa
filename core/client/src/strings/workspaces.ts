@@ -22,13 +22,8 @@ export const workspacesStrings = {
     folder: 'Existing folder',
     /** A git repository by its address (0788): one of your backups brings that workspace back; any other, a copy. */
     repository: 'Repository',
-    newAbout: 'A new folder. Every version is kept as you work.',
-    joinAbout: 'Paste an invite link, or type the four words read to you.',
     /** Opened from a workspace's People to join it again (0730): only a link for it is taken. */
     rejoinTitle: (name: string) => `Join ${name} again`,
-    rejoinAbout: 'Paste the new invite link, or type the four words read to you.',
-    folderAbout: 'A folder on this computer. Every version is kept from now on.',
-    repositoryAbout: 'Copies a git repository into a new folder. A backup of one of your workspaces brings that workspace back.',
     repositoryAddress: 'Address',
     repositoryPlaceholder: 'https://github.com/you/notes',
     needsAddress: 'Paste the address of a git repository.',
@@ -84,20 +79,17 @@ export const workspacesStrings = {
     chooseFolder: 'Choose a folder…',
     /** Your servers, each a box under the name, ticked where new workspaces go to it (0442). */
     addServer: (name: string) => `Add “${name}”`,
-    addServerAbout: 'Keeps it in sync while your devices are off. It can read everything in it.',
     /** Made, but a server ticked was not reached or refused (0442): said before the workspace opens. */
     serversFailed: 'The workspace is made, but not every server took it:',
     serverFailed: (name: string, why: string) => `${name}: ${why}`,
     serversRetry: 'Try again later with Add a server… in Workspace settings.',
-    /** A repository made for its backup (0466), a box under the name where a token for its site is kept. */
-    backupAbout: (site: string) => `A private repository on ${site}, made for this workspace.`,
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
     backupsRetry: 'Add one later in Settings › Components › Personal backup.',
     /** Made sealed (0914): its owner's choice as it is made, off at first, experimental; unsealed otherwise. */
     sealed: 'End-to-end encrypted (experimental)',
-    sealedAbout: 'Each file is read only by the people chosen for it, and servers can’t read it. Can’t be undone. Without it, the owner and the servers can read everything.',
+    sealedAbout: 'Servers can’t read it. Can’t be undone.',
     open: 'Open the workspace',
   }, 'addWorkspace'),
 
@@ -122,7 +114,7 @@ export const workspacesStrings = {
       `${quote(name)} is a duplicate of the folder at ${of}. Open it as a separate workspace? It won’t sync with the original.`,
     asOwn: 'Make a copy…',
     /** The box under Make a copy… and Duplicate… (0914): the copy made sealed; unsealed otherwise. */
-    sealedBox: 'End-to-end encrypted (experimental): servers can’t read it. Without it, the owner and the servers can read everything.',
+    sealedBox: 'End-to-end encrypted (experimental). Can’t be undone.',
   }, 'openFolder'),
 
   workspaceSwitcher: messages('core', {

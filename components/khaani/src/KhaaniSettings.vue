@@ -53,7 +53,7 @@ async function choose(folder: string, key: string) {
   <div class="khaani-settings">
     <div class="khaani-setting" data-testid="khaani-libraries-setting">
       <span>{{ S.librariesSetting }}</span>
-      <span class="khaani-setting-about">{{ refs ? S.librariesAbout : S.librariesNoLibrary }}</span>
+      <span v-if="!refs" class="khaani-setting-about">{{ S.librariesNoLibrary }}</span>
       <p v-if="!folders.length" class="khaani-setting-about">{{ S.noProjects }}</p>
       <label v-for="f in folders" :key="f" class="khaani-library-row" :data-testid="`khaani-library-row:${f}`">
         <span class="khaani-library-project">{{ f || S.top }}</span>

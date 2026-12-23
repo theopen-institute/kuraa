@@ -73,15 +73,14 @@ function saveDayTarget() {
         <input v-model="docField" type="text" inputmode="numeric" :placeholder="S.none" :disabled="!hasHeader" data-testid="words-document-target" @change="saveDocTarget" @keydown.enter="saveDocTarget" />
       </label>
       <div v-if="target" class="words-progress"><span :style="{ width: `${percent(words ?? 0, target)}%` }" /></div>
-      <p class="words-about">{{ hasHeader ? S.documentTargetAbout : S.noHeader }}</p>
+      <p v-if="!hasHeader" class="words-about">{{ S.noHeader }}</p>
     </section>
     <section>
       <h4>{{ S.todayTitle }}</h4>
-      <div class="words-today-figures">
+      <div class="words-today-figures" :title="S.netAbout">
         <p class="words-big" data-testid="words-panel-net">{{ S.signed(today.net) }} <span>{{ S.net }}</span></p>
         <p class="words-big" data-testid="words-panel-added">{{ today.added.toLocaleString() }} <span>{{ S.added }}</span></p>
       </div>
-      <p class="words-about">{{ S.netAbout }}</p>
       <label class="words-field">
         <span>{{ S.dayTarget }}</span>
         <input v-model="dayField" type="text" inputmode="numeric" :placeholder="S.none" data-testid="words-session-target" @change="saveDayTarget" @keydown.enter="saveDayTarget" />
@@ -93,7 +92,6 @@ function saveDayTarget() {
           <tr v-for="p in everyone" :key="p.email || p.name"><td>{{ p.name }}{{ isYou(ctx, p) ? S.you : '' }}</td><td>{{ S.signed(p.net) }} {{ S.net }}</td><td>{{ p.added.toLocaleString() }} {{ S.added }}</td></tr>
         </table>
       </template>
-      <p class="words-about">{{ S.dayAbout }}</p>
     </section>
     <section>
       <h4>{{ S.daysTitle }}</h4>
@@ -101,6 +99,5 @@ function saveDayTarget() {
         <tr v-for="d in week" :key="d.date"><td>{{ d.label }}</td><td>{{ S.signed(d.net) }} {{ S.net }}</td><td>{{ d.added.toLocaleString() }} {{ S.added }}</td></tr>
       </table>
     </section>
-    <p class="words-about">{{ S.folders }}</p>
   </div>
 </template>

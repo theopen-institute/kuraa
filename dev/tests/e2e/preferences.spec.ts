@@ -116,7 +116,7 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     // Battery and data (0389): as the system asks, until chosen; a choice kept at once, nothing opened again.
     const saving = prefs.getByTestId('pref-battery-data');
     await expect(saving.getByTestId('pref-saveBattery')).toHaveValue('system');
-    await expect(saving.getByTestId('pref-saving-now')).toHaveText('Saving neither now.');
+    await expect(saving.getByTestId('pref-saving-now')).toHaveCount(0);
     let reloads = 0;
     page.on('load', () => reloads++);
     await saving.getByTestId('pref-saveData').selectOption('always');

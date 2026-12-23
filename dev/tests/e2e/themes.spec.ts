@@ -56,7 +56,6 @@ test('a theme chosen in Settings › You: the host’s, one’s own from a file,
     await choice.selectOption({ label: 'Sepia' });
     await expect.poll(() => token(page, '--bg')).toBe('#f4ecd8');
     expect(unquoted(await token(page, '--serif'))).toBe('Literata, Iowan Old Style, serif');
-    await expect(theme.getByTestId('theme-description')).toHaveText('Warm paper, dark brown ink.');
     // It gives light colours only: in dark, the app's own colours, its fonts still.
     await page.emulateMedia({ colorScheme: 'dark' });
     await expect.poll(() => token(page, '--bg')).toBe('#171716');
@@ -113,7 +112,6 @@ test('a theme based on another (0566): Edit… on a host’s theme makes one of 
     await expect(theme.getByTestId('theme-edit-copy')).toHaveAttribute('title', 'Edit a copy of Sepia');
     await theme.getByTestId('theme-edit-copy').click();
     const editor = page.getByTestId('theme-editor');
-    await expect(editor.getByTestId('theme-editor-not-yours')).toContainText('This is your own theme, based on Sepia.');
     await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
     await expect(editor.getByTestId('theme-editor-changes')).toHaveText('The same as Sepia.');
     await expect(editor.getByTestId('theme-editor-reset-bg')).toBeDisabled();
@@ -126,7 +124,6 @@ test('a theme based on another (0566): Edit… on a host’s theme makes one of 
     await expect(editor.getByTestId('theme-editor-changes')).toHaveText('2 changes from Sepia.');
     await editor.getByTestId('theme-editor-reset-bg').click();
     await expect(editor.getByTestId('theme-editor-hex-bg')).toHaveValue('#f4ecd8');
-    await expect(editor.getByTestId('theme-editor-not-yours')).toHaveCount(0);
 
     // Based on Kuraa's own instead: the accent kept, Sepia's page gone.
     await editor.getByTestId('theme-editor-base').selectOption({ label: 'Kuraa Default' });
@@ -152,7 +149,6 @@ test('a theme based on another (0566): Edit… on a host’s theme makes one of 
     await theme.getByTestId('theme-edit').click();
     await expect(editor.getByTestId('theme-editor-base')).toHaveValue('host:acme.sepia');
     await expect(editor.getByTestId('theme-editor-changes')).toHaveText('One change from Sepia.');
-    await expect(editor.getByTestId('theme-editor-not-yours')).toHaveCount(0);
   } finally {
     await hub.close();
   }
@@ -174,7 +170,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(page.getByRole('dialog', { name: 'Theme editor' })).toBeVisible();
     await expect(page.getByTestId('settings-you').getByTestId('theme-editor')).toHaveCount(0);
     // Nothing kept until something is changed.
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as you go, in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveCount(0);
     await expect(editor.getByTestId('theme-editor-undo')).toBeDisabled();
     await editor.getByTestId('theme-editor-name').fill('Plum');
 
@@ -198,7 +194,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(editor.getByTestId('theme-editor-held')).toContainText('Saved as a draft, not in use: its dark "muted" (#333333) is too close to "bg"');
     await expect(editor.getByTestId('theme-editor-problem')).toHaveCount(0);
     await editor.getByTestId('theme-editor-reset-muted').click();
-    await expect(editor.getByTestId('theme-editor-readable-all')).toBeVisible();
+    await expect(editor.getByTestId('theme-editor-readable')).toHaveCount(0);
     await expect(muted).toHaveValue('');
 
     // A document's text (0212, step 2): its size, the same in either scheme, shown as it is moved.
@@ -303,7 +299,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as one of your themes.');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(2);
     await editor.getByTestId('theme-editor-revert').click();
-    await expect(editor.getByTestId('theme-editor-kept')).toHaveText('Saved as you go, in this browser.');
+    await expect(editor.getByTestId('theme-editor-kept')).toHaveCount(0);
     await page.getByTestId('theme-window-done').click();
     await expect(choice.locator('option:checked')).toHaveText('Sepia');
     await expect(choice.locator('option', { hasText: 'Sepia (copy)' })).toHaveCount(1);

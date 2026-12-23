@@ -127,13 +127,11 @@ function start() {
       </template>
       <template v-else-if="way === 'recovery'">
         <p class="welcome-question">{{ S.settings.recoverQuestion }}</p>
-        <p class="menu-facts">{{ S.settings.recoverHow }}</p>
         <div class="field">
           <div class="field-head">
             <label :for="`${id}-address`">{{ S.settings.recoverAddressLabel }}</label>
           </div>
-          <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="500" data-testid="welcome-recover-address" @input="found = null">
-          <p class="menu-facts">{{ S.settings.recoverAddressAbout }}</p>
+          <input :id="`${id}-address`" v-model="address" name="address" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="500" :placeholder="S.settings.recoverAddressAbout" data-testid="welcome-recover-address" @input="found = null">
         </div>
         <p v-if="found" class="menu-facts" role="status" data-testid="welcome-recover-found">{{ S.settings.recoverFound(found.servers, found.members ?? [], found.workspaces.length) }}</p>
         <!-- Found, with no settings among it (0862): a member's device keeps none, only a server of yours does (0828, 0830). -->
@@ -142,7 +140,6 @@ function start() {
       </template>
       <template v-else-if="person.account">
         <p class="welcome-question">{{ S.settings.useServer }}</p>
-        <p class="menu-facts">{{ S.settings.useServerHow }}</p>
         <div data-testid="welcome-account">
           <ServerAccount :key="at ?? ''" :account="person.account" mode="sign-in" :at="at ?? null" @done="arrivedHere" />
         </div>
@@ -155,7 +152,7 @@ function start() {
     </div>
     <form v-else class="settings-form" @submit.prevent="start">
       <p class="welcome-question" data-testid="welcome-signed-in">{{ S.settings.signedInAs(signedIn.name) }}</p>
-      <p class="menu-facts" role="status">{{ bringing ? S.settings.bringing : S.settings.broughtAbout }}</p>
+      <p v-if="bringing" class="menu-facts" role="status">{{ S.settings.bringing }}</p>
       <div v-if="askDevice" class="field">
         <div class="field-head">
           <label :for="`${id}-device`">{{ S.device.label }}</label>
@@ -165,7 +162,6 @@ function start() {
       <!-- Your workspaces on your other devices (0376): each copied here only if ticked (0387). -->
       <fieldset v-if="yours.length" class="pref-group welcome-yours" data-testid="welcome-yours">
         <legend>{{ S.settings.yoursLegend }}</legend>
-        <p class="menu-facts">{{ S.settings.yoursAbout }}</p>
         <label v-for="w in yours" :key="w.id" class="check">
           <input v-model="ticked" type="checkbox" :value="w.id" :data-testid="`welcome-yours:${w.id}`">
           <span>{{ w.name }} <span class="muted">{{ S.settings.yoursOn(w.on, w.backups) }}</span></span>

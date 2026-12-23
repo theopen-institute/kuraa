@@ -6,7 +6,7 @@ changes: [0073, 0778]
 # 0914 · A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md) and [0954](0954-end-to-end-encrypted-said-not-sealed.md).
+> Changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md) and [1014](1014-a-line-earns-its-place.md).
 <!-- /made -->
 
 > Changes [0073](0073-encrypted-spaces.md)'s *Universal, not an option*, and

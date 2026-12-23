@@ -49,7 +49,6 @@ export const S = messages('editor', {
     about: 'Curly quotes, – for --, — for --- and … for .... Undo gives back what you typed.',
     /** The formatting bar over the text faded while you type (0525). */
     barFades: 'Fade the formatting bar while you type',
-    barFadesAbout: 'It comes back when you move the pointer.',
   },
   /** The text's right-click menu (0791). */
   menu: {

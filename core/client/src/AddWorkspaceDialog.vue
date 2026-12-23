@@ -221,12 +221,6 @@ async function submit() {
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'repository' }" :aria-pressed="mode === 'repository'" data-testid="add-workspace-repository" :disabled="busy || !!made" @click="mode = 'repository'; error = null">{{ S.addWorkspace.repository }}</button>
       </div>
-      <p class="naming-hint">
-        <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
-        <template v-else-if="mode === 'join'">{{ rejoin ? S.addWorkspace.rejoinAbout : S.addWorkspace.joinAbout }}</template>
-        <template v-else-if="mode === 'repository'">{{ S.addWorkspace.repositoryAbout }}</template>
-        <template v-else>{{ S.addWorkspace.folderAbout }}</template>
-      </p>
       <label v-if="mode === 'join'" class="field">
         <span>{{ S.addWorkspace.link }}</span>
         <textarea
@@ -278,7 +272,6 @@ async function submit() {
           <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.key}`">
           {{ S.addWorkspace.addServer(s.name) }}<span v-if="serverKeyStart(s, servers)" class="naming-hint" :title="S.yourServers.keyStartTitle(serverKeyStart(s, servers)!)"> {{ serverKeyStart(s, servers) }}</span>
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
       </fieldset>
       <!-- A repository made for its backup (0466): ticked where a token for its site is kept. -->
       <fieldset v-if="mode === 'new' && offers.length && !made" class="add-workspace-servers" data-testid="add-workspace-backups">
@@ -287,7 +280,6 @@ async function submit() {
             <input v-model="backups" type="checkbox" :value="o.key" :disabled="busy" :data-testid="`add-workspace-backup:${o.site}`">
             {{ o.label }}
           </label>
-          <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
         </template>
       </fieldset>
       <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealing">
@@ -296,7 +288,7 @@ async function submit() {
           <input v-model="sealed" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-box">
           {{ S.addWorkspace.sealed }}
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
+        <p v-if="sealed" class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

@@ -80,7 +80,6 @@ async function writes(id: string, on: boolean) {
         </label>
         <p class="devices-settings-note" data-testid="devices-writes-about">{{ S.writesAbout(d.label) }}</p>
       </template>
-      <p class="devices-settings-note">{{ S.removeElsewhere(d.label) }}</p>
     </template>
     <p v-if="error?.id === d.id" class="devices-settings-problem" role="alert">{{ error.text }}</p>
   </section>

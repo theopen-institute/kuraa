@@ -249,7 +249,6 @@ onBeforeUnmount(() => {
             <dd>{{ k.hint }}</dd>
           </template>
         </dl>
-        <p class="import-note">{{ S.makes }}</p>
       </section>
       <template v-else>
         <p class="import-chosen" data-testid="import-chosen">

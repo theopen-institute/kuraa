@@ -223,7 +223,7 @@ function refocus(id: string) {
       <header class="help-head">
         <div class="help-heading">
           <h2 id="help-title">{{ S.help.title }}</h2>
-          <p class="muted">{{ changing ? h.changeAbout : S.help.about }}</p>
+          <p v-if="changing" class="muted">{{ h.changeAbout }}</p>
         </div>
         <input
           v-model="query"

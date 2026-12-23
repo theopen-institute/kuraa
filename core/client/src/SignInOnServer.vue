@@ -104,7 +104,6 @@ async function copy(): Promise<void> {
       </div>
     </template>
     <template v-else>
-      <p class="menu-facts">{{ S.person.serverIntro }}</p>
       <!-- Your servers by name (0912), where you have any with a role; another by its address beneath them. -->
       <fieldset v-if="servers.length" class="server-which" data-testid="server-which">
         <legend class="menu-facts">{{ S.person.serverWhich }}</legend>

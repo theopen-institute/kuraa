@@ -207,10 +207,6 @@ function escape() {
     </div>
     <div v-else class="modal naming invite" data-testid="invite">
       <h2 id="invite-title">{{ S.invite.title(workspace) }}</h2>
-      <!-- Said while the link is chosen; once made, the link and its words are all there is (0876). -->
-      <p v-if="!made" class="naming-hint">
-        {{ reading ? S.invite.aboutReading : S.invite.about }}<template v-if="!syncing">{{ S.invite.turnsOn }}</template>
-      </p>
 
       <template v-if="!made">
         <div class="segmented" role="group" :aria-label="S.invite.forWhom">
@@ -225,7 +221,6 @@ function escape() {
             <button type="button" :class="{ active: may === 'read' }" :aria-pressed="may === 'read'" data-testid="invite-only-read" @click="may = 'read'">{{ S.invite.onlyRead }}</button>
           </div>
         </div>
-        <p v-else-if="admin && changers === 'set'" class="naming-hint" data-testid="invite-changers-set">{{ S.invite.changersSet }}</p>
         <label class="field">
           <span>{{ S.invite.expires }}</span>
           <select v-model="expiry" data-testid="invite-expiry">
@@ -237,10 +232,6 @@ function escape() {
           <input v-model="asAdmin" type="checkbox" data-testid="invite-admin">
           <span>{{ S.invite.asAdmin }}<HelpTip :text="S.invite.adminAbout" :about="S.invite.asAdmin" /></span>
         </label>
-        <p class="naming-hint">
-          <template v-if="forWhom === 'one'">{{ S.invite.oneAbout }}</template>
-          <template v-else>{{ S.invite.anyoneAbout }}</template>
-        </p>
       </template>
 
       <!-- Two ways in (0515): the link, to send; its words, read out for now. A heading and a line each (0876). -->

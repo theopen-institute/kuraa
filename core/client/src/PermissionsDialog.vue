@@ -119,10 +119,6 @@ const onlyYouRead = computed(() => (youOwn.value || (people.value?.sealed && !pe
 
 /** Kept from the servers, in a workspace not sealed (0938), as chosen here: every private file by the setting; else what is sealed already, as it is. */
 const encrypted = computed(() => !people.value?.sealed && readLimited.value && (!!people.value?.privateSealed?.on || (!!info.value?.sealed && key(read.value) === readWas)));
-/** What choosing readers does (0876). */
-const readAbout = computed(() => (folder.value
-  ? (people.value?.sealed ? S.permissions.folderReadAboutSealed : encrypted.value ? S.permissions.folderReadAboutEncrypted : S.permissions.folderReadAbout)
-  : (people.value?.sealed ? S.readers.aboutSealed : encrypted.value ? S.readers.aboutEncrypted : S.readers.about)));
 /** Read by everyone until now, and about to be encrypted: what was plain stays so (0938). */
 const narrowed = computed(() => encrypted.value && readWas === 'all:' && read.value.mode !== 'all' && !(folder.value && info.value?.fromAbove.read));
 
@@ -214,14 +210,11 @@ async function save() {
             <label v-for="c in choices" :key="c.value" class="check">
               <input v-model="read.chosen" type="checkbox" :value="c.value" :disabled="!folder && c.value === me" :data-testid="`read-${c.group ? 'group' : 'person'}:${c.label.replace(S.permissions.you, '')}`"> {{ c.label }}
             </label>
-            <p class="naming-hint" data-testid="groups-about">{{ S.readers.groupsAbout }}</p>
           </div>
-          <!-- What choosing readers does, said once fewer than everyone are chosen (0876). -->
-          <p v-if="read.mode !== 'all' && canRead" class="naming-hint" data-testid="read-about">{{ readAbout }}</p>
           <p v-if="narrowed && canRead" class="naming-hint" data-testid="read-narrowed">{{ folder ? S.readers.folderNarrowed : S.readers.narrowed }}</p>
           <p v-if="info.readersLocked" class="naming-hint" data-testid="readers-locked">{{ S.readers.locked }}</p>
           <p v-else-if="!folder && !canRead" class="naming-hint">{{ S.permissions.readOnlyRead }}</p>
-          <p class="naming-hint" data-testid="reads-everything">{{ readsEverything }}</p>
+          <p v-if="read.mode !== 'all'" class="naming-hint" data-testid="reads-everything">{{ readsEverything }}</p>
         </fieldset>
         <div v-if="proposed.length" class="permissions-part" data-testid="permissions-proposed">
           <p class="naming-hint">{{ S.readers.proposed(proposed.map(nameOf).join(', ')) }}</p>

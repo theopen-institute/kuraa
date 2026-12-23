@@ -149,8 +149,7 @@ export const S = {
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
   settingsYou: 'Your devices',
   writes: 'Change it from Kuraa',
-  writesAbout: (label: string) => `Draw, add files and folders, and move things to the trash on your ${label}. Off, Kuraa only adds to its own folder.`,
-  removeElsewhere: (label: string) => `Remove Kuraa in your ${label} account too.`,
+  writesAbout: (label: string) => `Kuraa can then draw, add files and move things to the trash on your ${label}.`,
   pairFirst: 'Not paired yet.',
   pairIt: (label: string) => `Pair your ${label}`,
   noDevices: 'This host has no devices.',

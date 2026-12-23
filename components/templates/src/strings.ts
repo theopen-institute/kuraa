@@ -13,7 +13,6 @@ export const S = {
   /** A folder's menu, and the top level's: the template its new documents begin with (step 2). */
   chooseDefault: 'Template for new documents…',
   defaultHeading: (where: string | null) => (where ? `New documents in ${q(where)} begin with` : 'New documents at the top level begin with'),
-  defaultNote: 'New file… still makes a blank one.',
   blank: 'A blank document',
   save: 'Save',
   defaultSet: (template: string, where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} begin with ${q(template)}.`,

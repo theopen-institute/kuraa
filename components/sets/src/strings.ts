@@ -117,7 +117,6 @@ export const S = {
   /** In the same menu (1002): one added by Return opened at once, else Return again opens it (0902). */
   openAdded: 'Open what you add',
   // Columns.
-  columnsHelp: 'Each column is a field in the documents’ headers.',
   columnName: 'Column name',
   settingName: 'Name',
   columnType: 'Kind',

@@ -50,7 +50,6 @@ export const S = {
   // The page of shapes (0586 §9, step 4).
   pageTitle: 'Shapes',
   pageLabel: 'The shapes of this workspace',
-  pageAbout: 'What each kind of document here must have.',
   showPage: 'Show the shapes…',
   fromComponents: 'From components',
   writtenHere: 'Written in this workspace',

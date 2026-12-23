@@ -51,12 +51,11 @@ const copying = (r: Reply | null) => !!r?.sources.some((s) => s.account?.librari
 /** The panel: drawn from what the person part says, and again as keys, choices or copies change. */
 function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
   element.classList.add('references-panel');
-  const about = el('p', 'references-note muted', S.about);
   const failed = el('p', 'error-line');
   failed.setAttribute('role', 'alert');
   failed.hidden = true;
   const list = el('div');
-  element.append(about, failed, list);
+  element.append(failed, list);
 
   let reply: Reply | null = null;
   let busy: string | null = null;
@@ -145,7 +144,6 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
         p.append(update);
         root.append(p);
       }
-      root.append(el('p', 'references-note muted', S.librariesAbout));
       // Writing to its libraries from Kuraa's own views: only where the person says (0191, 0251). Apart from the switches
       // above: those say what is searched, these what is written back.
       const writable = ls.filter((l) => l.on && l.write);

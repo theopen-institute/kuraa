@@ -38,7 +38,12 @@ export interface PolicyContext {
    * keyUntilRecovered): what their `n`th handover, by their own act (0979), is signed with. None: no handover by an
    * identity's act counts (a test's context).
    */
-  identityKey?(person: string, key: string, n: number): boolean;
+  identityKey?(person: string, key: string, n: number, e?: PolicyEntry): boolean;
+  /**
+   * Whose a signing key named in operation `e` is (a link's granter, a key dropped), as the log stood at `e` (1013:
+   * log.ts). None given: personOf's answer, as all the records say.
+   */
+  whose?(signingKey: string, e: PolicyEntry): string | null;
   /**
    * Whether a signing key's word had ended before operation `e` in the order, by its person (revoked, or left behind by
    * a recovery): no link it granted lets anyone in from there on (1012), as none by a key dropped does.
@@ -435,7 +440,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // could make a new link anyway are taken at their word.
       if (![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
         s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
-      const granter = env.ctx.personOf(op.granter);
+      const granter = env.ctx.whose ? env.ctx.whose(op.granter, e) : env.ctx.personOf(op.granter);
       const used = op.once && s.usedLinks.has(op.link);
       // A server (0099): by the owner's link for one server, let in by a device in the workspace, signed by a key no
       // one's (made by the key itself: by), not one already.
@@ -475,7 +480,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // By the owner's identity's own act (0979): signed by its key, for this workspace and genesis, the next
       // handover, made with this operation's signing key; by a link for one person, only to whom it let in.
       if (byIdentity(op)) {
-        if (op.n !== s.handed + 1 || !env.ctx.identityKey?.(by, op.personKey, op.n) || !env.ctx.pin) return 'other';
+        if (op.n !== s.handed + 1 || !env.ctx.identityKey?.(by, op.personKey, op.n, e) || !env.ctx.pin) return 'other';
         if (op.link && s.usedLinks.get(op.link)?.by !== op.who) return 'other';
         return verifyHex(op.personKey, handoverMessage(env.ctx.workspace, env.ctx.pin, op, op.n, e.signer), op.given) ? null : 'other';
       }
@@ -491,7 +496,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (!now.role(by)) return 'notIn';
       // A server's key, now or once (0099): the owner's to drop, taken out or not.
       if (s.servers.has(op.key) || s.wasServer.has(op.key)) return now.isOwner(by) ? null : 'ownersOnly';
-      const whose = env.ctx.personOf(op.key);
+      const whose = env.ctx.whose ? env.ctx.whose(op.key, e) : env.ctx.personOf(op.key);
       if (whose === by) return null;
       if (guarded(whose)) return 'wasAdmin';
       const ofAdmin = !!whose && (ws.get(whose) === 'admin' || whose === s.owner);

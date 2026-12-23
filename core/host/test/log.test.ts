@@ -1,0 +1,212 @@
+// The workspace's one log (1013): each entry judged by who was who and what the policy was just before it, and by
+// nothing after it. The past bugs of reading it otherwise, each as a log; and, for any log, that more after it changes
+// nothing before, and that every device holding the same records reads the same log.
+import { describe, expect, it } from 'vitest';
+import crypto from 'hypercore-crypto';
+import { revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
+import { WORKSPACE } from '../src/peers/policy.js';
+import { handoverMessage, makeOp, firstState, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { logKey, logOrder, policyByLog } from '../src/peers/log.js';
+
+type Key = ReturnType<typeof crypto.keyPair>;
+interface Person { id: string; key: Key; recovery: Key; events: KeyEvent[] }
+
+const WS = 'ab'.repeat(16);
+const hex = (k: Key) => k.publicKey.toString('hex');
+const relay = crypto.keyPair();
+const local = (k: Key) => ({ publicKey: hex(k), sign: async (t: Uint8Array) => crypto.sign(Buffer.from(t), k.secretKey) });
+
+function person(): Person {
+  const key = crypto.keyPair();
+  const recovery = crypto.keyPair();
+  const icp = incept(key, recovery);
+  return { id: identityId(icp), key, recovery, events: [icp] };
+}
+const event = (p: Person, e: KeyEvent) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e }, relay);
+const began = (p: Person) => event(p, p.events[0]!);
+/** The person's identity recovered (their recovery key its key from now), keeping `keep` as their devices' keys. */
+function recovered(p: Person, keep: Key[]): MemberRecord {
+  const next = crypto.keyPair();
+  const e = rotate(p.events, p.recovery, next, keep.map(hex));
+  p.events.push(e);
+  p.key = p.recovery;
+  p.recovery = next;
+  return event(p, e);
+}
+/** The person's identity moved to a new key, keeping `keep`. */
+async function moved(p: Person, keep: Key[]): Promise<MemberRecord> {
+  const to = crypto.keyPair();
+  const e = await move(p.events, local(p.key), local(to), keep.map(hex));
+  p.events.push(e);
+  p.key = to;
+  return event(p, e);
+}
+/** A person's statement for a device's signing key (0702), their `n`th. */
+function device(key: Key, p: Person, n?: number): MemberRecord {
+  const box = 'cd'.repeat(32);
+  const m = vouchMessage(hex(key), p.id, 'X', false, box);
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: sign(m, p.key, 'identity'), keyProof: sign(m, key, 'device'), box, ...(n !== undefined ? { n } : {}) }, relay);
+}
+const revoke = (key: Key, p: Person, heads?: string[]) =>
+  signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity'), ...(heads ? { policyHeads: heads } : {}) }, relay);
+const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, relay);
+const member = (who: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: who.id, role: 'member' });
+const admin = (who: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: who.id, role: 'admin' });
+const handover = (genesis: string, by: Person, to: Person, with_: Key): PolicyOp => ({
+  t: 'owner', who: to.id, n: 1, personKey: hex(by.key),
+  given: sign(handoverMessage(WS, genesis, { who: to.id }, 1, hex(with_)), by.key, 'identity'),
+});
+const isIn = (log: MemberRecord[], pin: string, who: Person) => policyByLog(log, WS, pin).groups.get(WORKSPACE)!.has(who.id);
+
+/** Ada's workspace: her laptop and phone, and Bo's and Cy's identities known. */
+function workspace() {
+  const [ada, bo, cy] = [person(), person(), person()];
+  const [laptop, phone, bos] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+  const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
+  let tip = genesis.id;
+  const op = (o: PolicyOp, key: Key) => {
+    const e = makeOp(WS, o, [tip], key);
+    tip = e.id;
+    return record(e);
+  };
+  const start = [began(ada), device(laptop, ada), device(phone, ada), began(bo), device(bos, bo), began(cy), record(genesis)];
+  return { ada, bo, cy, laptop, phone, bos, pin: genesis.id, start, op };
+}
+
+describe('what is done later changes nothing before it (1013)', () => {
+  it('whom a device let in stays in after its person recovers their identity without it, and nothing it signs after counts', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.phone);
+    const recovery = recovered(w.ada, [w.laptop]);
+    const toCy = w.op(member(w.cy), w.phone);
+    const log = [...w.start, toBo, recovery, toCy];
+    expect(isIn(log, w.pin, w.bo)).toBe(true);
+    expect(isIn(log, w.pin, w.cy)).toBe(false);
+    // The same recovery before both: neither.
+    expect(isIn([...w.start, recovery, toBo, toCy], w.pin, w.bo)).toBe(false);
+  });
+
+  it('whom a device let in stays in after the device’s key is revoked, whatever the revocation says its maker had seen', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.phone);
+    const log = [...w.start, toBo, revoke(w.phone, w.ada, [w.pin]), w.op(member(w.cy), w.phone)];
+    expect(isIn(log, w.pin, w.bo)).toBe(true);
+    expect(isIn(log, w.pin, w.cy)).toBe(false);
+  });
+
+  it('a device stated only by a later key of its identity signs what counts from that statement on (0.34.0’s loss of a member)', () => {
+    // Dee's identity began with one key and was recovered; the key it has since stated her old device, which let Bo in
+    // and was revoked after.
+    const w = workspace();
+    const dee = person();
+    const [old, now] = [crypto.keyPair(), crypto.keyPair()];
+    const first = began(dee);
+    const rot = recovered(dee, []);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(dee.id) }, [], now);
+    const toBo = makeOp(WS, member(w.bo), [genesis.id], old);
+    const log = [first, rot, device(old, dee), device(now, dee), began(w.bo), record(genesis), record(toBo), revoke(old, dee)];
+    expect(isIn(log, genesis.id, w.bo)).toBe(true);
+    const toCy = makeOp(WS, member(w.cy), [toBo.id], old);
+    expect(isIn([...log, began(w.cy), record(toCy)], genesis.id, w.cy)).toBe(false);
+  });
+
+  it('a handover stands after its giver moves their identity, and after they recover it; one made with a key left behind before it does not', async () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.laptop);
+    const given = w.op(handover(w.pin, w.ada, w.bo, w.laptop), w.laptop);
+    const log = [...w.start, toBo, given];
+    expect(policyByLog(log, WS, w.pin).owner).toBe(w.bo.id);
+    log.push(await moved(w.ada, [w.laptop, w.phone]));
+    expect(policyByLog(log, WS, w.pin).owner).toBe(w.bo.id);
+    log.push(recovered(w.ada, []));
+    expect(policyByLog(log, WS, w.pin).owner).toBe(w.bo.id);
+    // The identity recovered first: its key of before hands nothing over.
+    const v = workspace();
+    const stale = handover(v.pin, v.ada, v.bo, v.laptop);
+    const to = v.op(member(v.bo), v.laptop);
+    expect(policyByLog([...v.start, to, recovered(v.ada, [v.laptop]), v.op(stale, v.laptop)], WS, v.pin).owner).toBe(v.ada.id);
+  });
+
+  it('an operation is its maker’s only once their statement for its key is before it', () => {
+    const w = workspace();
+    const [toBo, makeAdmin] = [w.op(member(w.bo), w.laptop), w.op(admin(w.bo), w.laptop)];
+    const byBo = w.op(member(w.cy), w.bos);
+    const without = w.start.filter((r) => !(r.kind === 'vouch' && r.subject === hex(w.bos)));
+    expect(isIn([...w.start, toBo, makeAdmin, byBo], w.pin, w.cy)).toBe(true);
+    expect(isIn([...without, toBo, makeAdmin, byBo, device(w.bos, w.bo)], w.pin, w.cy)).toBe(false);
+  });
+
+  it('for any log, what a longer log counts of its operations is what it counted', () => {
+    for (let run = 0; run < 30; run++) {
+      const w = workspace();
+      const keys = [w.laptop, w.phone, w.bos];
+      const people = [w.bo, w.cy, person(), person()];
+      const log = [...w.start, w.op(admin(w.bo), w.laptop)];
+      const pick = <T>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)]!;
+      for (let i = 0; i < 14; i++) {
+        const roll = Math.random();
+        if (roll < 0.6) log.push(w.op(Math.random() < 0.7 ? member(pick(people)) : { t: 'revoke', group: WORKSPACE, who: pick(people).id }, pick(keys)));
+        else if (roll < 0.75) log.push(revoke(pick([w.phone, w.bos]), roll < 0.7 ? w.ada : w.bo));
+        else if (roll < 0.9) log.push(recovered(pick([w.ada, w.bo]), Math.random() < 0.5 ? [w.laptop, w.bos] : []));
+        else log.push(device(pick(keys), pick([w.ada, w.bo])));
+      }
+      for (let n = w.start.length; n < log.length; n++) {
+        const short = policyByLog(log.slice(0, n), WS, w.pin);
+        const whole = policyByLog(log, WS, w.pin);
+        const ops = log.slice(0, n).filter((r) => r.kind === 'policy').map((r) => r.subject);
+        expect(ops.filter((id) => whole.counted.has(id))).toEqual(ops.filter((id) => short.counted.has(id)));
+      }
+    }
+  });
+});
+
+describe('the log in one order (1013)', () => {
+  const shuffled = <T>(xs: T[]) => xs.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
+
+  it('is read alike from the same records however they came, placed or not', () => {
+    const w = workspace();
+    const records = [...w.start, w.op(member(w.bo), w.laptop), revoke(w.phone, w.ada, [w.pin]), w.op(member(w.cy), w.laptop), recovered(w.ada, [w.laptop])];
+    const whole = logOrder(records, WS, []);
+    const placed = whole.tail.slice(0, 5);
+    for (let i = 0; i < 20; i++) {
+      const mixed = shuffled(records);
+      expect(logOrder(mixed, WS, []).tail).toEqual(whole.tail);
+      expect(logOrder(mixed, WS, placed).order.map(logKey)).toEqual(logOrder(records, WS, placed).order.map(logKey));
+    }
+    expect(whole.settles).toBe(whole.tail.length);
+  });
+
+  it('keeps what is placed where it was placed, whatever comes after', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.phone);
+    const first = logOrder([...w.start, toBo], WS, []);
+    // The phone's key left behind by a recovery that comes after Bo was placed: after him in the log, and he stays.
+    const records = [...w.start, toBo, recovered(w.ada, [w.laptop])];
+    const log = logOrder(records, WS, first.tail);
+    expect(log.order.map(logKey).slice(0, first.tail.length)).toEqual(first.order.map(logKey));
+    expect(isIn(log.order, w.pin, w.bo)).toBe(true);
+    // Not placed, the recovery is read first (who someone is is theirs to say), and what the phone signed beside it is refused.
+    expect(isIn(logOrder(records, WS, []).order, w.pin, w.bo)).toBe(false);
+  });
+
+  it('a signing key is the first identity’s that claims it in the log, whoever claims it after', () => {
+    const w = workspace();
+    const eve = person();
+    const theirs = signRecord({ ...device(w.laptop, eve), sig: undefined } as never, relay);
+    const toBo = w.op(member(w.bo), w.laptop);
+    const placed = logOrder([...w.start, toBo], WS, []).tail;
+    const log = logOrder([...w.start, toBo, began(eve), theirs, w.op(member(w.cy), w.laptop)], WS, placed);
+    expect(isIn(log.order, w.pin, w.bo)).toBe(true);
+    expect(isIn(log.order, w.pin, w.cy)).toBe(true);
+  });
+
+  it('places nothing from the first entry that names a record not held', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.laptop);
+    const toCy = w.op(member(w.cy), w.laptop);
+    const log = logOrder([...w.start, toCy], WS, []);
+    expect(log.waitsFor).toBe(toBo.subject);
+    expect(log.tail.slice(0, log.settles)).not.toContain(`p:${toCy.subject}`);
+  });
+});

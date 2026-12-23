@@ -228,7 +228,7 @@ place…**, a link for one person whose holder takes the old one's place as they
 could read and change, the old identity taken out, and the new one shown as *continues …*. Where the new identity is
 in the workspace already, the same section gives it the place there and then (*Already here with a new identity key?*,
 **Give them the place…**: [0752](../decisions/0752-a-new-identity-made-in-place-of-a-lost-one.md)). That is for an identity that is lost.
-Someone with two identities they still have (one made on each of two devices, say) retires one into the other:
+*Not offered in 0.37: built, and waiting to be tried on real devices and reviewed; its button is not shown.* Someone with two identities they still have (one made on each of two devices, say) retires one into the other:
 **Retire this identity…**, in Settings › You, on the device with that identity's key
 ([1010](../decisions/1010-an-identity-retired-without-a-new-rule.md)). They choose which one stays: one signed in on
 this device too, or one on another device, which chooses *This one: retire another into it* and shows four words to

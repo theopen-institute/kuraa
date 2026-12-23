@@ -5,8 +5,8 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; the owner's review and the
-release left (2026-12-23).** The owner, after the
+**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what two more reviews of 23
+December found built too (below); the owner's review and the release left (2026-12-23).** The owner, after the
 review of [1012](1012-the-policy-reviewed-settled-work-judged-once.md): *"I think what I want should be extremely simple:
 an ongoing log of membership policy changes. It should be possible for everyone to build them from scratch, producing a
 common understanding of the status quo. If we need a single authority to determine sequencing, that's fine. If it's
@@ -99,25 +99,11 @@ with what it undid.
 - **A handover made final by a chain of before 1013 is read as not placed, once**, as each log begins again: where its
   giver has since recovered their identity, it counts for nothing (the rule above), and the workspace is its giver's
   again until handed over anew. None of the owner's workspaces has both (the review of 22 December, 2).
-- **With a state said in full, what was before it is taken at the owner's device's word** by a device that did not
-  work it out: one joining by a link (the link's maker vouching for the checkpoint it names), and any device at a
-  checkpoint it agreed with once. Devices there as it is written still work it out and say where they read
-  otherwise. What was refused before that state (the list above) is known only to a device that read the log from
-  further back: the state holds which entries counted, not why the others did not. So what shows the refusals
-  (Health's list, `Identity.refusals`) reads the log once more from the top, which every device can while it holds
-  the records: derived from the log, as the owner asked, not kept. Each state said in full stays
-  in the records for good (some kilobytes for a small workspace; 4 MB at most).
-- **The state in full stands for all before it** (23 December, `kuraa-log-state-3`): beside the judging's state it
-  holds which operations a later one may name (`known`), and what each entry before it said of who is who
-  (`who.ts`, `WhoFact`: an identity's change whole, a claim on a signing key by which identity and key and whether
-  as a device, a revocation, a key that signed a server's join), with no name, box key or signature. So
-  `policyByLog` from such a state reads nothing of the entries it stands for (a test reads with none of them at
-  hand; the replay takes each of the owner's workspaces up from its own state at eight places and finds the state
-  read from the top). This is the form protocol 34 fixes; a state that could not stand alone would have been
-  another break to mend. *Not built on it yet:* the order of the log (`logOrder`) and the reading of the chain
-  (`readChain`, its judge) still go over all the records, so the forms of before 0915 and the records of before a
-  state are still read; letting them go is a release of its own, after every workspace has a state said in full.
-  A text that is no state, taken at another's word, is read past: the log from the top.
+- **No state said in full** (23 December, evening: built that morning, taken out after two reviews, below). A
+  checkpoint says the hash of the state the log makes up to it (`state`, `kuraa-log-state-3`: the judging's state,
+  and what each entry said of who is who, with no name, box key or signature), which every device works out from the
+  top and compares. Nothing is taken at another device's word, and nothing of the log can be let go: the records of
+  before, and the forms of before 0915, stay read.
 - **A statement counts from its place in the log on**: what a key signed before its claim counts for nothing (the tail
   has the claim first; a checkpoint that placed them the other way round would be the owner's doing).
 
@@ -605,6 +591,68 @@ simplifies things."* So no log starts afresh: the workspaces there are keep thei
 read. The rest of step 5 is then left too: beside the forms of before, each of its new entries is one more form to
 read, not one fewer. It is taken up again only if the forms of before are ever let go.
 
+## What two more reviews found, and what was built of them (23 December, evening)
+
+Two other chats each reviewed the branch as it stood after the section above, on their own, with tests and scripts
+of their own. They agreed on most of it. The owner was shown one list of six and said yes to all. What was built of
+each, and where it is not what the list said:
+
+1. **The part of the log not placed yet settles.** *Built, but not as listed.* The list said: who-is-who entries
+   first, then changes, the rule this record began with. Tried against the real workspaces before building, it read
+   5 of 23 differently, with people out who are in: none of those logs has anything placed yet, so every statement
+   and revocation made since someone joined would come before all they did. So the order stays causal, each entry
+   after what it rests on, and only what was wrong in it is mended: a revocation waits for nothing (one naming a
+   change not held here waited for good: 16 of 28 logs on the owner's Mac could never settle to the end; now 3, each
+   for a change whose parent is not on this Mac); a handover and the revocation of its key no longer wait on each
+   other where the revocation had seen the handover (retiring an identity made exactly that); claims go before
+   operations, so a first checkpoint over many old entries places a key's statement before what the key made. The
+   replay now says what cannot settle (`CANNOT SETTLE`). **What is left of the list's reasons:** recovering an
+   identity and then revoking a device's key lets that device's changes not yet placed count, where the revocation
+   alone refuses them. Known, and undone by a new change where it matters.
+2. **Which branch is read: one rule over all the branches held** (`checkpoints.ts`, `readChain`). *Built.* The
+   branches were sorted by a comparison that was no order (a cut key's branch lost to the one cutting it, then the
+   longer won), so with three branches the chain read depended on how the records came: a test shows it, each of
+   three chains read for two of the six orders. Now each branch is asked beside each other, and a branch that loses
+   to one it does not also beat is out; where all would be, none is; then the longest, then the least ID. **Not as
+   listed in one thing:** the list made a handover and a key's revocation one reason. As one reason, a former owner
+   who revokes the key that handed the workspace over, and writes a longer branch from before, has it back (each
+   branch puts the other's writer out, so the longer is read). So a handover is asked first, of every branch, and a
+   key cut then, of those left: 0979 holds as it did, and a stolen device's handover from before its key's
+   revocation still takes the workspace, as the owner left it. The recovery clause is the same for both.
+3. **No state said in full.** *Built.* `full`, `FULL_EVERY`, the link's `from`, `kuraa.agreed` and what read them
+   are gone (about 250 lines and five tests). The first reviewer showed they did not protect settled history as
+   built (who may write a checkpoint is asked before whether its state is agreed with), a link's `from` was never
+   read by what it was for, and the largest real log is a hundred entries, read in about 3 ms. A checkpoint still
+   says the hash of the state (`state`), and a device that works out another does not follow it and says so: a
+   check, not a place to begin from. Every device reads the log from the top. `judgingAt` stays for one test: that
+   the state holds all the next entry is judged by, which is what two devices saying the same hash agree on.
+4. **The two cutoff faults.** *The first built, the second in part.*
+   - Work resting on a cutoff's commit not here waited with no limit since the review of 22 December; one tip no
+     device connected would ever bring (the remover's, of a space this device does not read) held back everything
+     brought with it. An hour again, as on `main`, then judged by what is here.
+   - Someone taken out reads nothing as the policy stands now, so a device bringing their work in for the first time
+     after refused their own notes (`@<id>` beside a document), though made while they were in. Now theirs, within
+     what their cutoff keeps (`gate.ts`). **Not built:** a file limited to a group they were in is still refused to a
+     device that judges it after. The same is so on `main`, and for anyone taken out of a group, and for a rule
+     made after the work: the gate asks its rules as they stand now, of work whenever made. Mending it for one case
+     would mean keeping, for each person out, the groups they were in. It belongs with *removal at the door*, below.
+5. **Retiring an identity (1010) is not offered in 0.37.** *Built as its button not shown* (`SettingsWindow.vue`,
+   `RETIRE_OFFERED`); the code, its tests and its record stay, and its browser test is skipped. It reaches some
+   fifty files and the signer, so taking it out of the branch would have been the larger risk. Before it is offered:
+   `retiring.json` is removed only on Stop, never by signing out, and is not among the key files (found by reading,
+   not run).
+6. **Two small mends.** *Built.* Checkpoints are written one at a time (the timer's write and `placeAll`'s each
+   read before writing, and could write two after the same one); and a place is passed on (`goOnAs`) only where its
+   handover was placed here, said to the retiring flow as not passed on, to try again.
+
+Checked after each: typecheck, lint of what changed, the host's unit tests, the real workspaces read as the commit
+before reads them, and the tests of what changed; at the end the whole integration suite.
+
+**Left by these reviews, not built:** reading the chain is quadratic in its length (each checkpoint's state worked
+out from the top; unnoticed at a hundred entries); a link for one person used through a server; `SettledRecords.final`
+has no reader; *removal at the door* (the second reviewer's D: someone taken out refused as their work arrives,
+not by a cutoff worked out after), for the owner's review.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -683,8 +731,9 @@ read, not one fewer. It is taken up again only if the forms of before are ever l
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link. *Settled by this record's
   step 4: by themselves.*
-- **Whether a checkpoint says its state in full** (the review's 4). *Settled 23 December: it does, the first and
-  then every 200 entries (the audit's proposals).* It would mend a device that reads otherwise, spare a
+- **Whether a checkpoint says its state in full** (the review's 4). *Settled 23 December, twice: first that it
+  does (the first and then every 200 entries), then, after two more reviews that evening, that it does not: only
+  the hash, as a check.* It would mend a device that reads otherwise, spare a
   new one the history and let the forms of before go, and makes the owner's device's word what the others take where
   they cannot work it out.
 - **A handover made on a stolen device of the owner's, from before its key's revocation.** *Settled by the owner

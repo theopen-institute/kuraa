@@ -118,14 +118,10 @@ may do, which keys and people are out, and whose each signing key is: `logState`
 only where it works out the same state from the same entries; where it does not, it passes the checkpoint over,
 reads what it placed as not placed yet, and Health says at once that this device and the owner's read the
 workspace differently (two versions of Kuraa, or a bug). The owner's device writes on from the last
-checkpoint it agrees with, beside the one it reads otherwise. The workspace's first checkpoint, and then one
-after every 200 entries placed, also says that state **in full** (`full`: all the next entry is judged by: the
-policy as it stands, which operations a later one may name, and what the entries so far said of who is who, with no
-names, box keys or signatures, so it stands for every entry before it). A
-device reads the log from the last such checkpoint it agrees with, not from the top each time, and takes one it
-agreed with before at its word (`kuraa.agreed`, its own note), so a later release that judges an old entry
-otherwise does not part it from its chain. An invite link names the last state said in full its maker read
-(`from`), and the device joining by it begins there, at its inviter's word
+checkpoint it agrees with, beside the one it reads otherwise. The state is a check and no more: every device
+reads the log from its first entry, each time, and no checkpoint carries the state itself, nor does a device keep
+one it agreed with or an invite link name one to begin from (for a day in the building of 0.37 they did; the largest
+real log is a hundred entries, read in a few milliseconds:
 ([1013](../decisions/1013-one-log-read-from-the-top.md)). A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
 ([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
@@ -150,14 +146,19 @@ names the signing key it is said with and carries that key's signature
   next checkpoint after a wait of a second or two at random, unless one placing them came meanwhile; at most 500
   records in one. Two of the owner's devices writing at once is a fork: the least ID wins, the loser's records are
   in the tail and the next checkpoint places them, and a side continued once beats the least ID alone, so a fork
-  from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
-  beside the one that places its revocation: a branch with a checkpoint by a key the other branch has revoked by its end loses to
-  it, whatever its length, and whoever else's key says the same checkpoints beside it
-  ([1013](../decisions/1013-one-log-read-from-the-top.md), the audit of 22 December). And **an owner who recovers
-  their identity has the workspace**: nothing a branch says of a person's keys (a revocation of them), or by their
-  identity (a handover), counts against a branch where that identity has been recovered since. A recovery is made by
-  the recovery key alone, which no device holds, so a lost device with the identity's key of before cannot write a
-  branch that wins over the one that places the recovery, longer or not (the audit of 23 December).
+  from far back is pointless.
+- **Which branch is read, of several.** One rule, of all the branches held at once, so the same whatever order the
+  records came in ([1013](../decisions/1013-one-log-read-from-the-top.md), the reviews of 23 December). Each
+  branch is looked at beside each other, in the part after what the two share. First, a handover: a branch
+  written by someone who gave the workspace away on the other, and not making that handover final itself, is out.
+  Then, of those left, a key cut: a branch with a checkpoint by a key the other has revoked or left behind by its
+  end is out (a device of the owner's that is stolen and revoked cannot build a chain of its own beside the one
+  that places its revocation, whatever its length, and whoever else's key says the same checkpoints beside it).
+  Where two branches each put the other out, neither is. Of those left, the longest, then the least ID. And **an
+  owner who recovers their identity has the workspace**: nothing a branch says of a person's keys (a revocation of
+  them), or by their identity (a handover), counts against a branch where that identity has been recovered since.
+  A recovery is made by the recovery key alone, which no device holds, so a lost device with the identity's key of
+  before cannot write a branch that wins over the one that places the recovery, longer or not.
 - **A handover is final** ([0942](../decisions/0942-a-handover-is-final.md)). A handover that counts as the policy
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it. Every device holding the same records reads the same chain: none keeps a handover it followed, nor
@@ -168,9 +169,10 @@ names the signing key it is said with and carries that key's signature
   identity with its recovery key on another device, leaving the lost device's key behind: the branch that holds the recovery then wins over any the lost device writes. Where a handover
   the lost device made was placed already on the chain everyone reads, the owner, or anyone with a copy, claims
   the workspace again (Claim ownership…, a fork: 0753), tells the others and sends them a new invite link. A
-  handover comes after every revocation, not placed yet, of the key that made it, and so counts for nothing: it is
-  made again, if it was meant ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md); a
-  revocation that names a change not held here has no place yet and holds nothing back). Of
+  handover comes after every revocation, not placed yet, of the key that made it that had not seen it, and so
+  counts for nothing: it is made again, if it was meant
+  ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). A revocation waits for nothing: one
+  naming a change not held here is placed all the same, after those of the changes it names that are here. Of
   two branches ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)), one written by someone who gave the workspace away on the other, and not making that handover
   final, loses to it, however long, so a former owner cannot show whoever they invite a chain of their own from
   before their handover. Where the giver handed it over on both branches, to two people, the rule cannot tell them

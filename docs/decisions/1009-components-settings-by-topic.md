@@ -1,11 +1,11 @@
 ---
-status: in progress
+status: done
 area: interface
 changes: [1007, 0064, 0585, 0662]
 ---
 # 1009 · Components' settings by topic, in the Settings sidebar
 
-**Status: built: step 1 (Editor and Notifications) on 2026-12-22, the rest on 2026-12-23, asked for by the owner, but for Links in step 4, still proposed.** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
+**Status: built: step 1 (Editor and Notifications) on 2026-12-22, the rest on 2026-12-23, asked for by the owner; Links stays on its page (step 4).** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):
 *"keep you/document/workspace/host as fixed to core but … provide thematic sections for components that can appear in
 the settings sidebar. This way, somebody looking for editor settings or notifications might have a clearer sense of
 where to go, and it would break up the mass of components that keeps accumulating. Is this a coherent design?"* Shown what follows: *"Build it, but make sure there's a clear separation between the core
@@ -47,7 +47,7 @@ Each row is one place today: a component's page, with the keys and settings of t
 | Document details | statuses, fields, keywords' colours | the workspace | its page |
 | Kuraa Khaani | each project's library | the workspace | its page |
 | Shapes | a button to the page of shapes | the workspace | its page |
-| Links | saving a filter for Pandoc and Quarto | the workspace | its page |
+| Links | saving a file for Pandoc and Quarto | the workspace | its page |
 | Read aloud, with Cloud voices | the voices listed; the services' keys | you | its page |
 | Header art | an Unsplash key | you | its page |
 
@@ -138,8 +138,9 @@ Acknowledgments
    - A value refused as Settings closes opens the topic, with **Advanced** open where it may be.
 4. Read aloud, Shapes and Links opened from where they are used. **Built** for two: **Choose voices…** beside the voice
    in Read aloud's player opens its page, and a document's kind, under its title, has **Show the shapes…** last in its
-   menu. **Links** is still proposed: its one setting saves a filter for Pandoc and Quarto run outside Kuraa, so there is
-   no place in Kuraa where it is used.
+   menu. **Links** stays on its page: its one setting saves a file for Pandoc and Quarto run outside
+   Kuraa, so there is no place in Kuraa where it is used. Its button says so: **Save a file for Pandoc and Quarto**, not
+   *Save the Pandoc filter*, which read as a setting for which links are allowed.
 
 ## Instead
 
@@ -155,6 +156,6 @@ Acknowledgments
 - Whether to go on after step 1. *Settled: the owner, 2026-12-23, steps 2 to 4.*
 - Whether *Connections* is the right word: it holds your library's sources, your devices, your sites and your backups,
   and not the servers a workspace syncs with.
-- Whether Links' filter should be reached from anywhere but its page. Recommended: no, and step 4 closed without it, as
-  the filter is used outside Kuraa and no place in the app uses it.
+- Whether Links' filter should be reached from anywhere but its page. *Settled: the owner, 2026-12-23, no; step 4 is
+  closed without it, as the filter is used outside Kuraa.*
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.

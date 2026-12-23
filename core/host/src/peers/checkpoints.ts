@@ -6,10 +6,10 @@
 // at the end of the checkpoint before it (the first: as it stands over its own places, which begin with the owner's
 // identity, their device's claim and the genesis), whose key is theirs as the log stands with the checkpoint's own
 // places (so no revocation nor change of their identity placed by then has cut it) and no operation placed before it
-// has dropped; one placing what is placed already, or nothing, counts for nothing. At a fork, first the branch with no
-// checkpoint by a key the other branch has cut (a stolen device of the owner's, revoked, cannot build a chain of its
-// own beside the one that places its revocation), then the longer chain, then the least ID; a branch written by who
-// gave the workspace away on the other loses to it. Nothing a branch says of a person's keys, or by their identity,
+// has dropped; one placing what is placed already, or nothing, counts for nothing. At a fork (readChain, its end): a
+// branch written by who gave the workspace away on another is out; then one with a checkpoint by a key another has cut
+// (a stolen device of the owner's, revoked, cannot build a chain of its own beside the one that places its
+// revocation); then the longer chain, then the least ID. Nothing a branch says of a person's keys, or by their identity,
 // counts against a branch where that identity has been recovered since (a rotation, which only its recovery key
 // makes): so an owner who recovers their identity has the workspace, whatever a lost device of theirs, with the
 // identity's key of before, writes beside it. A checkpoint placing a record this
@@ -17,7 +17,7 @@
 // device reads, and every device holding the same records reads the same order.
 import { hashing } from '../base/crypto.js';
 import type { Policy } from './policy.js';
-import { MOST_PLACED, policyEntry, type MemberRecord } from './records.js';
+import { MOST_PLACED, claimOf, policyEntry, type MemberRecord } from './records.js';
 import { logKey } from './log.js';
 
 export interface Checkpoint {
@@ -132,9 +132,9 @@ export interface Chain {
 const changesWriter = (r: MemberRecord) => r.kind === 'policy' && (policyEntry(r).op.t === 'genesis' || r.op?.t === 'owner' || r.op?.t === 'drop');
 
 /**
- * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): the longest valid chain from
- * the start, of two as long the one whose first differing checkpoint has the least ID, a branch built by a key the
- * other has cut losing to it (below). A checkpoint counts only where one of its makers was the owner's
+ * The chain as the checkpoints held say it, over the records held (`held`, by recordKey): of the valid chains from the
+ * start, those a handover or a key cut on another puts out left aside (below), the longest, of two as long the one
+ * whose first differing checkpoint has the least ID. A checkpoint counts only where one of its makers was the owner's
  * device as the policy stood at the end of the one before it (the first: over its own places), its signing key theirs
  * as the log stands with its own places (judge.is) and not dropped in that policy, and it places something, nothing
  * placed already. The policy is judged again only after a checkpoint placing what could change the
@@ -215,8 +215,16 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const records = keys.map((k) => held.get(k));
     const missing = c.placed.find((k) => !held.has(k));
     if (missing !== undefined) {
-      ends.push({ step, waitingFor: missing });
-      top.went = true;
+      // Waited for only where it could count once the record comes: said by a key that is the owner's as the chain
+      // stands before it, or one it places a claim on itself (a new device of the owner's), and the first always.
+      // Else it is passed over: a key of the owner's since revoked, or of an owner of before, naming a record no one
+      // holds after the chain's last, stopped the owner's devices writing for good (the review of 23 December, last).
+      const before = step.c ? judged(step) : null;
+      const could = !before || c.signers.some((k) => (!!before.owner && judge.is(keysOf(step), k, before.owner) && !before.out.keys.has(k)) || c.placed.some((x) => claimOf(x)?.key === k));
+      if (could) {
+        ends.push({ step, waitingFor: missing });
+        top.went = true;
+      }
       continue;
     }
     const placed = records as MemberRecord[];
@@ -231,7 +239,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       if (!disagrees.includes(c.id)) disagrees.push(c.id);
       continue;
     }
-    // The same policy after it as before, unless it places what could change who may write, or whose a key is.
+    // The same policy after it as before, unless it places what could change who may write (changesWriter).
     if (step.c && !next.records.some(changesWriter)) next.after = step.after;
     // The handovers it places that count at its end: final from here on (0942).
     const handovers = placed.filter((r) => r.kind === 'policy' && r.op?.t === 'owner');
@@ -321,12 +329,15 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       const [x, y] = [p.slice(shared), q.slice(shared)];
       return losesTo(x, y) && !losesTo(y, x);
     }));
-    return left.length ? left : among;
+    // Where each would be: none is. An end that only waits where another branch goes on loses to nothing, and is no
+    // branch left over: with only such ends left, every branch was put out.
+    const goesOn = (e: End) => among.some((w) => w !== e && paths.get(w)!.length > paths.get(e)!.length && sharedOf(paths.get(e)!, paths.get(w)!) === paths.get(e)!.length);
+    return left.some((e) => !goesOn(e)) ? left : among;
   };
   const left = leftBy(leftBy([...ends], givenAway), cut);
   left.sort((a, b) => {
     const [x, y] = [paths.get(a)!, paths.get(b)!];
-    return y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id));
+    return y.length - x.length || compareIds(x.map((st) => st.c!.id), y.map((st) => st.c!.id)) || compareIds([a.waitingFor ?? ''], [b.waitingFor ?? '']);
   });
   const best = left[0] ?? { step: root, waitingFor: null };
   return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, keys: keysOf(best.step), final: finalOf(best.step), waitingFor: best.waitingFor, disagrees: disagrees.filter((id) => (checkpoints.find((c) => c.id === id)?.previous ?? null) === (best.step.c?.id ?? null)) };

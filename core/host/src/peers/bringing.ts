@@ -69,6 +69,8 @@ export function rootedOps(ops: { id: string; parents: string[] }[]): Set<string>
 
 /** How long work signed by someone not in the workspace waits for their join to come here (0121). */
 const PERSON_WAIT_MS = 10 * 60_000;
+/** The most that counts as waited between two asks (waitStill): longer, and the device was not asking (asleep, closed). */
+const ASKING_GAP_MS = 5 * 60_000;
 /** How long a server has to take in a member's latest, as they said it, before it is fetched from them directly (0121). */
 const SERVER_CATCHUP_MS = 30_000;
 /**
@@ -169,63 +171,50 @@ export class Bringing {
     return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w), waitForCommit: (c) => this.waitForCommit(c) });
   }
 
-  /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
-  private readonly waitedFor = new Map<string, number>();
-
-  /** Whether to wait still for someone's join before judging work they signed (0121): ten minutes at most. */
-  private waitForPerson(person: string): boolean {
-    const since = this.waitedFor.get(person);
-    if (since === undefined) {
-      this.waitedFor.set(person, Date.now());
-      if (this.waitedFor.size > 1000) this.waitedFor.delete(this.waitedFor.keys().next().value!);
-      return true;
-    }
-    return Date.now() - since < PERSON_WAIT_MS;
-  }
-
-  /** Since when work in a space has waited for its readers' cutoff, by `<person or key>/<space>` (0959). */
-  private readonly cutoffWaitedFor = new Map<string, number>();
-
   /**
-   * Whether to wait still for a reader's cutoff of a space a removal left open before judging what the removed person
-   * did there (0959): an hour at most, as for policy operations (POLICY_WAIT_MS); then judged by what is here, refused.
-   * A device that holds the space says the cutoff itself as it takes the removal in, so only one bringing it waits.
+   * How long each thing work rests on has been waited for, by what it is: counted only while this device was asking
+   * (at most ASKING_GAP_MS between two asks counts), so a phone asleep for an hour has waited for nothing, and does not
+   * judge at once by what is here as it wakes. `said`: given up on, and said in the log, once.
    */
-  private waitForCutoff(wait: string): boolean {
-    const since = this.cutoffWaitedFor.get(wait);
-    if (since === undefined) {
-      this.cutoffWaitedFor.set(wait, Date.now());
-      if (this.cutoffWaitedFor.size > 1000) this.cutoffWaitedFor.delete(this.cutoffWaitedFor.keys().next().value!);
-      return true;
-    }
-    if (Date.now() - since < POLICY_WAIT_MS) return true;
-    // Said once (-Infinity: given up on).
-    if (since !== -Infinity) this.host.log(`peers: work in a space has waited an hour for its readers to say what of someone removed still counts there: judged by what is here`);
-    this.cutoffWaitedFor.set(wait, -Infinity);
+  private readonly waited = new Map<string, { ms: number; last: number; said: boolean }>();
+
+  /** Whether to wait still for `what`, `limit` at most; `say`: the log's line as it is given up on. */
+  private waitStill(what: string, limit: number, say?: string): boolean {
+    const now = Date.now();
+    const w = this.waited.get(what) ?? { ms: 0, last: now, said: false };
+    w.ms += Math.max(0, Math.min(now - w.last, ASKING_GAP_MS));
+    w.last = now;
+    if (!this.waited.has(what) && this.waited.size >= 1000) this.waited.delete(this.waited.keys().next().value!);
+    this.waited.set(what, w);
+    if (w.ms < limit) return true;
+    if (say && !w.said) this.host.log(say);
+    w.said = true;
     return false;
   }
 
-  /** Since when work has waited for a commit a cut names that is not here (1000, A1), by the commit. */
-  private readonly commitWaitedFor = new Map<string, number>();
+  /** Whether to wait still for someone's join before judging work they signed (0121): ten minutes at most. */
+  private waitForPerson(person: string): boolean {
+    return this.waitStill(`person:${person}`, PERSON_WAIT_MS);
+  }
+
+  /**
+   * Whether to wait still for a reader's cutoff of a space a removal left open before judging what the removed person
+   * did there (0959; `<person or key>/<space>`): an hour at most, as for policy operations (POLICY_WAIT_MS); then
+   * judged by what is here, refused. A device that holds the space says the cutoff itself as it takes the removal in,
+   * so only one bringing it waits.
+   */
+  private waitForCutoff(wait: string): boolean {
+    return this.waitStill(`cutoff:${wait}`, POLICY_WAIT_MS, 'peers: work in a space has waited an hour for its readers to say what of someone removed still counts there: judged by what is here');
+  }
 
   /**
    * Whether to wait still for a commit a removal's (or a key's) cutoff names that is not here, before judging what the
    * person removed did (1000, A1): whoever cut them had it, and it comes as their work does, by them or anyone holding
-   * it; tried again as syncs are (retryLater). An hour at most, as for policy operations (POLICY_WAIT_MS): a commit no
-   * device connected here will bring (the remover's tip of a space this device does not read, a branch let go of) is
-   * then judged without, by what is here.
+   * it; tried again as syncs are (retryLater). An hour at most: a commit no device connected here will bring (the
+   * remover's tip of a space this device does not read, a branch let go of) is then judged without, by what is here.
    */
   private waitForCommit(commit: string): boolean {
-    const since = this.commitWaitedFor.get(commit);
-    if (since === undefined) {
-      this.commitWaitedFor.set(commit, Date.now());
-      if (this.commitWaitedFor.size > 1000) this.commitWaitedFor.delete(this.commitWaitedFor.keys().next().value!);
-      return true;
-    }
-    if (Date.now() - since < POLICY_WAIT_MS) return true;
-    if (since !== -Infinity) this.host.log(`peers: work has waited an hour for a commit a removal named as what still counts (${commit.slice(0, 8)}): judged by what is here`);
-    this.commitWaitedFor.set(commit, -Infinity);
-    return false;
+    return this.waitStill(`commit:${commit}`, POLICY_WAIT_MS, `peers: work has waited an hour for a commit a removal named as what still counts (${commit.slice(0, 8)}): judged by what is here`);
   }
 
   /**

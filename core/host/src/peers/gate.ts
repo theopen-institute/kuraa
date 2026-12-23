@@ -58,7 +58,7 @@
 import { renamesFollowed } from '../merging.js';
 import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
-import { documentsBeside, type Policy } from './policy.js';
+import { companionShaped, documentsBeside, type Policy } from './policy.js';
 import { cutOf, judgeUnder, type Cut } from './cuts.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
 import { isHexKey } from './shapes.js';
@@ -74,6 +74,18 @@ import { FORMAT_FILE } from '../base/formatFile.js';
 export function mayChange(policy: Policy, by: string | null, path: string, space: string | null = null, beside?: boolean): boolean {
   if (path === FORMAT_FILE && policy.founded && !policy.isAdmin(by)) return false;
   return policy.mayWrite(by, path, space, beside);
+}
+
+/**
+ * Whether a change in a commit that counts (attribute: not cut) is its maker's to make: as mayChange says, and, for
+ * someone out of the workspace since, their own file (0082), theirs as it was. Asked as the policy stands now they
+ * read nothing, and a device bringing their notes in for the first time after they were taken out refused them (the
+ * reviews of 23 December). The one question for a commit (judgeOne) and for what a merge says it kept out
+ * (wouldRefuse), or a merge could undo what the gate takes.
+ */
+function mayChangeCounted(policy: Policy, by: string | null, path: string, space: string | null, beside?: boolean): boolean {
+  if (by && ownerOf(path) === by && policy.out.people.has(by) && (beside ?? companionShaped(path))) return true;
+  return mayChange(policy, by, path, space, beside);
 }
 
 /**
@@ -299,7 +311,15 @@ async function attribute(git: Repository, c: string, ctx: GateContext, message?:
   // cutoff, it waits (0959); and is cut where it waits no longer.
   const gone = as ? ctx.cutKeys?.get(as) : undefined;
   const out = cutOf(ctx.cutKeys, ctx.policy.out.people, as, by);
-  const under = out ? await judgeUnder(git, c, out, ctx.space ?? null) : null;
+  let under = out ? await judgeUnder(git, c, out, ctx.space ?? null) : null;
+  // Its key out and its person too: under both. A key's cut alone, said after its person was taken out and naming
+  // more, would else count what their removal does not (the review of 23 December, last).
+  const theirs = gone?.person ? ctx.policy.out.people.get(gone.person) : undefined;
+  if (under && theirs && theirs !== out) {
+    const too = await judgeUnder(git, c, theirs, ctx.space ?? null);
+    const is = under.is === 'cut' || too.is === 'cut' ? 'cut' : under.is === 'waits' || too.is === 'waits' ? 'waits' : 'counts';
+    under = { is, absent: [...new Set([...under.absent, ...too.absent])], open: under.open || too.open };
+  }
   if (under?.is === 'waits') {
     heads = under.absent.filter((h) => ctx.waitForCommit?.(h));
     if (!heads.length && under.open && ctx.waitForCutoff?.(`${gone ? as : by}/${ctx.space}`)) waits = `${gone ? as : by}/${ctx.space}`;
@@ -496,12 +516,8 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     for (const path of changed) {
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
-      // Someone out of the workspace, in what their cut keeps (attribute: not `cut`): their own file is theirs as it
-      // was. Asked as the policy stands now they read nothing, and a device bringing their notes in for the first time
-      // after they were taken out refused them (the reviews of 23 December).
-      const ownThen = beside === true && !!by && ownerOf(path) === by && ctx.policy.out.people.has(by);
       // By someone who may: taken, and whatever was refused before it with it.
-      if (!cut && !unsafe.has(path) && (ownThen || mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
+      if (!cut && !unsafe.has(path) && (mayChangeCounted(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
       else set(path, { commit: c, by });
     }
     return sure;
@@ -693,7 +709,7 @@ async function mergeChanges(git: Repository, merge: string, parents: string[], m
       attributed?.(a);
       const { by: who, cut } = a;
       if (cut || !who) continue;
-      if (mayChange(ctx.policy, who, path, ctx.space ?? null)) return false;
+      if (mayChangeCounted(ctx.policy, who, path, ctx.space ?? null)) return false;
     }
     return true;
   };

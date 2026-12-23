@@ -67,7 +67,7 @@ export function personOfKey(w: Pick<Who, 'personOf' | 'cut'>, key: string): stri
 /**
  * What one entry of the log says of who is who, and no more (1013): what the state a checkpoint says covers of it
  * (log.ts, logState). An identity's change, whole; a claim on a signing key, by which identity and which of its keys,
- * and whether as a device (0702: it named a box key); a revocation of one, by which; a key that signed a server's join
+ * as a device (0702: a vouch of before is no entry); a revocation of one, by which; a key that signed a server's join
  * (`server`: its key the subject). No name, box key or signature: nothing of who is in turns on the first two (a later
  * statement of the same claim changes them).
  */
@@ -76,14 +76,13 @@ export interface WhoFact {
   subject: string;
   person?: string;
   personKey?: string;
-  device?: true;
   event?: KeyEvent;
 }
 
 /** What a record says of who is who (WhoFact); null, nothing. */
 export function whoFact(r: MemberRecord): WhoFact | null {
   if (r.kind === 'key-event') return { kind: r.kind, subject: r.subject, event: r.event! };
-  if (r.kind === 'vouch') return { kind: r.kind, subject: r.subject, person: r.person!, personKey: r.personKey!, ...(r.box !== undefined ? { device: true as const } : {}) };
+  if (r.kind === 'vouch') return r.box === undefined ? null : { kind: r.kind, subject: r.subject, person: r.person!, personKey: r.personKey! };
   if (r.kind === 'revoke-key') return { kind: r.kind, subject: r.subject, ...(r.person ? { person: r.person } : {}), personKey: r.personKey! };
   if (r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server' && r.signer) return { kind: 'server', subject: r.signer };
   return null;

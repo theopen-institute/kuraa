@@ -6,9 +6,9 @@ import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import { LOG_KINDS, logKey, logOrder, logState, policyByLog } from './log.js';
+import { isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
 
-/** The records the policy is read from: the log's (log.ts, LOG_KINDS), and the key each device signs with. */
+/** The records the policy is read from: the log's (log.ts, isEntry), and the key each device signs with. */
 export const ORDERED_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs']);
 
 /**
@@ -63,13 +63,13 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
-  const held = new Map(mine.filter((r) => LOG_KINDS.has(r.kind)).map((r) => [logKey(r), r]));
+  const held = new Map(mine.filter(isEntry).map((r) => [logKey(r), r]));
   const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, keys: [], final: [], waitingFor: null, disagrees: [] };
   const log = logOrder(mine, workspace, read.keys);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
   for (const r of log.order) {
-    if (!LOG_KINDS.has(r.kind)) continue;
+    if (!isEntry(r)) continue;
     const key = logKey(r);
     if (!one.has(key)) {
       one.set(key, r);

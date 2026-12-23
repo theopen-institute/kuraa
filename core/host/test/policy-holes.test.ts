@@ -26,7 +26,7 @@ const handedBy = (genesis: string, by: Person, who: Person, d: Device, n = 1, li
 });
 
 type Key = ReturnType<typeof crypto.keyPair>;
-interface Person { id: string; key: Key; events: KeyEvent[] }
+interface Person { id: string; key: Key; events: KeyEvent[]; recovery?: Key }
 /** A device: its own key and the key it signs operations with. */
 interface Device { device: Key; signing: Key }
 
@@ -37,8 +37,9 @@ const at = () => ++clock;
 
 function person(): Person {
   const key = crypto.keyPair();
-  const icp = incept(key, crypto.keyPair());
-  return { id: identityId(icp), key, events: [icp] };
+  const recovery = crypto.keyPair();
+  const icp = incept(key, recovery);
+  return { id: identityId(icp), key, events: [icp], recovery };
 }
 const device = (): Device => ({ device: crypto.keyPair(), signing: crypto.keyPair() });
 const events = (p: Person, d: Device) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e, at: at() }, d.device));
@@ -1087,5 +1088,92 @@ describe('a branch by the identity’s key of before, after its owner recovered 
     const ids = new Set(honest.chain.slice(1).map((c) => c.id));
     const alone = w.read(w.records.filter((r) => !(r.kind === 'checkpoint' && ids.has(r.subject))));
     expect(policyRead(alone, WS, w.genesis.id).owner).toBe(w.mal.id);
+  });
+});
+
+// The last review of 23 December (1013): four faults in how the tail is ordered and the chain read, each shown by a
+// test of the reviewers' own, mended.
+describe('what the last review of 23 December found (1013)', () => {
+  it('an admin cannot drop the owner’s new key, stated after she recovered her identity: the drop falls after its claim', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    while (w.settle(w.laptop));
+    // Ada recovers on a new computer, keeping no key, and states its key.
+    const fresh = device();
+    const rot = rotate(w.ada.events, w.ada.recovery!, crypto.keyPair(), []);
+    const now: Person = { id: w.ada.id, key: w.ada.recovery!, events: [...w.ada.events, rot] };
+    w.records.push(signRecord({ kind: 'key-event', workspace: WS, subject: w.ada.id, event: rot, at: at() }, fresh.device), statement(fresh, now), signs(fresh));
+    const drop = w.op({ t: 'drop', key: hex(fresh.signing) }, bos);
+    const keys = w.read().tail.map(logKey);
+    expect(keys.indexOf(`p:${drop.id}`)).toBeGreaterThan(keys.findIndex((k) => k.startsWith('c:')));
+    expect(w.policy().out.keys.has(hex(fresh.signing))).toBe(false);
+    expect(w.policy().clashes.map((c) => c.lost)).toContain(drop.id);
+  });
+
+  it('entries resting on each other in a ring hold nothing back: all settle, and what is made after them', () => {
+    const w = workspace();
+    w.op(member(person()), w.laptop);
+    while (w.settle(w.laptop));
+    // Bo, in no workspace of Ada's, with two keys: a handover by each, and a revocation of each naming the other's.
+    const bo = person();
+    const [d1, d2] = [device(), device()];
+    w.records.push(...who(bo, d1), statement(d2, bo), signs(d2));
+    const o1 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d1), [w.tip()], d1.signing);
+    const o2 = makeOp(WS, handedBy(w.genesis.id, bo, bo, d2), [w.tip()], d2.signing);
+    const revoke = (key: Key, by: Device, heads: string[]) =>
+      signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: bo.id, personKey: hex(bo.key), proof: sign(revokeKeyMessage(hex(key)), bo.key, 'identity'), policyHeads: heads, at: at() }, by.device);
+    w.records.push(record(o1, d1), record(o2, d2), revoke(d2.signing, d1, [o1.id]), revoke(d1.signing, d2, [o2.id]));
+    const after = w.op(member(person()), w.laptop);
+    const read = w.read();
+    expect(read.settles).toBe(read.tail.length);
+    expect(read.tailWaitsFor).toBeNull();
+    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).tail.map(logKey)).toEqual(read.tail.map(logKey));
+    while (w.settle(w.laptop));
+    expect(w.read().tail).toEqual([]);
+    expect(w.policy().owner).toBe(w.ada.id);
+    expect(w.policy().counted.has(after.id)).toBe(true);
+  });
+
+  it('a vouch of before 0702, naming no box key, is no entry: a statement of the same claim after changes nothing placed', () => {
+    const w = workspace();
+    const old = device();
+    const m = vouchMessage(hex(old.signing), w.ada.id, 'X', false);
+    w.records.push(signRecord({ kind: 'vouch', workspace: WS, subject: hex(old.signing), person: w.ada.id, personKey: hex(w.ada.key), name: 'X', proof: sign(m, w.ada.key, 'identity'), keyProof: sign(m, old.signing, 'device'), at: at() }, old.device), signs(old));
+    const bo = person();
+    w.records.push(...who(bo, device()));
+    const let_ = w.op(member(bo), old);
+    while (w.settle(w.laptop));
+    const chain = w.read().chain.map((c) => c.id);
+    expect(w.read().keys.some((k) => k.startsWith(`c:${w.ada.id}${hex(old.signing)}`))).toBe(false);
+    expect(w.policy().role(bo.id)).toBeNull();
+    // The device comes back and states its key, under the same identity key: the same claim's key.
+    w.records.push(statement(old, w.ada));
+    expect(w.read().chain.map((c) => c.id)).toEqual(chain);
+    expect(w.read().disagrees).toEqual([]);
+    expect(w.read().tail.map(logKey)).toEqual([`c:${w.ada.id}${hex(old.signing)}${hex(w.ada.key)}`]);
+    expect(w.policy().role(bo.id)).toBeNull();
+    expect(w.policy().counted.has(let_.id)).toBe(false);
+  });
+
+  it('a checkpoint by a key of the owner’s since revoked, naming a record no one holds, does not stop the owner’s devices writing', () => {
+    const w = workspace();
+    const phone = device();
+    w.records.push(statement(phone, w.ada), signs(phone));
+    w.op(member(person()), w.laptop);
+    while (w.settle(w.laptop));
+    w.records.push(revocation(w, w.laptop.signing, phone, [w.tip()]));
+    while (w.settle(phone));
+    const tip = w.read().chain.at(-1)!.id;
+    w.records.push(checkpoint({ previous: tip, placed: [`p:${'ee'.repeat(32)}`], state: 'aa'.repeat(32) }, w.laptop));
+    w.op(member(person()), phone);
+    expect(w.read().waitingFor).toBeNull();
+    expect(w.settle(phone)).not.toBeNull();
+    expect(w.read().tail).toEqual([]);
+    // One by the owner's key as it stands is waited for, as before.
+    w.records.push(checkpoint({ previous: w.read().chain.at(-1)!.id, placed: [`p:${'ef'.repeat(32)}`], state: 'aa'.repeat(32) }, phone));
+    expect(w.read().waitingFor).toBe(`p:${'ef'.repeat(32)}`);
   });
 });

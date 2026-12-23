@@ -18,6 +18,13 @@ import type { Policy } from './policy.js';
 /** The kinds the log holds, each with a place in it. */
 export const LOG_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
 
+/**
+ * Whether a record is an entry of the log. Of the statements, only one that makes a key a device (0702: it names a box
+ * key): a vouch of before makes no key anyone's, and as an entry it shared its claim with a later statement of the same
+ * three, which then changed what was placed already, and every state said after it (the review of 23 December, last).
+ */
+export const isEntry = (r: MemberRecord): boolean => LOG_KINDS.has(r.kind) && (r.kind !== 'vouch' || r.box !== undefined);
+
 /** What a log entry is placed by: a statement by its claim (the identity, the signing key and the identity's key that states it: a later statement of the same is the same claim), another by its record's key. */
 export const logKey = (r: MemberRecord): string => (r.kind === 'vouch' ? claimKey(r) : recordKey(r));
 
@@ -58,11 +65,11 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const held = new Map<string, MemberRecord>();
   const claims = new Map<string, MemberRecord[]>();
   for (const r of mine) {
-    if (!LOG_KINDS.has(r.kind)) continue;
+    if (!isEntry(r)) continue;
     if (r.kind === 'vouch') claims.set(claimKey(r), [...(claims.get(claimKey(r)) ?? []), r]);
     else if (!held.has(recordKey(r))) held.set(recordKey(r), r);
   }
-  const order: MemberRecord[] = mine.filter((r) => !LOG_KINDS.has(r.kind));
+  const order: MemberRecord[] = mine.filter((r) => !isEntry(r));
   // Whose each signing key is: the first identity's that claims it in the log, for good (0939): what is placed, in its
   // order, then the claims not placed, by key. A claim on a key that is another's already has no place; the same
   // identity's under another of its keys has one of its own.
@@ -171,12 +178,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     const r = n.r;
     const on: (string | undefined)[] = [];
     if (r.kind === 'key-event') on.push(r.event!.t === 'icp' ? undefined : byHash.get(r.event!.prior));
-    else if (r.kind === 'vouch') {
-      // After the change that brought in the identity's key that signed it: the earliest, of its statements' that make
-      // the key a device (0702: one naming a box key; a vouch of before makes none, whenever it was signed).
-      const by = claims.get(n.key)!.filter((x) => x.box !== undefined).map((x) => (x.personKey ? brought.get(`${x.person}\0${x.personKey}`) : undefined));
-      if (by.length && by.every((x) => x)) on.push(recordKey(by.reduce((x, y) => (seqOf(y!) < seqOf(x!) ? y : x))!));
-    } else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
+    // A claim: after the change that brought in the identity's key that states it.
+    else if (r.kind === 'vouch') on.push(bringing(r.person, r.personKey));
+    else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
     else {
       on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer));
       if (r.op?.t === 'owner' && r.op.personKey) {
@@ -191,6 +195,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
         on.push(...[...nodes.values()].filter((x) => x.r.kind === 'revoke-key' && x.r.subject === r.signer && x.r.person === giver && !seenBy(x.r).has(r.subject)).map((x) => x.key));
       }
       if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter));
+      // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
+      // found it no one's and counted (the review of 23 December, last).
+      if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key));
     }
     for (const k of new Set(on)) {
       if (!k || k === n.key || !nodes.has(k)) continue;
@@ -201,15 +208,20 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
   const out = new Set<string>();
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
-  for (let n = ready.pop(); n; n = ready.pop()) {
-    out.add(n.key);
-    tail.push(n.key);
-    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
+  for (;;) {
+    for (let n = ready.pop(); n; n = ready.pop()) {
+      out.add(n.key);
+      tail.push(n.key);
+      for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
+    }
+    // Entries resting on each other in a ring (made so on purpose: two handovers and two revocations, each naming
+    // the other's) hold nothing back: the first of those left goes, a revocation before what its key made, and the
+    // rest follow. Left as stuck, nothing made after them could ever be placed.
+    const rest = [...nodes.values()].filter((n) => !out.has(n.key)).sort((x, y) => x.rank - y.rank || least(x.key, y.key))[0];
+    if (!rest) break;
+    ready.push(rest);
   }
-  const stuck = [...nodes.keys()].filter((k) => !out.has(k));
-  for (const k of stuck) if (!waits.has(k)) waits.set(k, [...waits.values()][0] ?? k);
-  const stuckOps = linear.map((id) => `p:${id}`).filter((k) => nodes.has(k) && !out.has(k));
-  tail.push(...stuckOps, ...left.map((id) => `p:${id}`), ...stuck.filter((k) => !k.startsWith('p:')).sort());
+  tail.push(...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
   if (!lacks) for (const key of tail) put(key);
   return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };

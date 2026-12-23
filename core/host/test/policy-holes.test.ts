@@ -902,3 +902,23 @@ describe('a link unlinked (0931)', () => {
     expect(p.clashes.map((c) => c.refused)).toEqual(['unlinked']);
   });
 });
+
+describe('a revocation that is not its key’s person’s word keeps nothing back (1013, the audit of 22 December)', () => {
+  it('an admin’s made-up revocation of the owner’s key, naming an operation no one holds, does not keep the owner’s changes from settling', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, w.laptop);
+    while (w.settle(w.laptop));
+    // Bo's device: a revocation naming Ada and her laptop's key, signed by Bo's own identity's key.
+    const forged = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.laptop.signing), person: w.ada.id, personKey: hex(bo.key), proof: sign(revokeKeyMessage(hex(w.laptop.signing)), bo.key, 'identity'), policyHeads: ['ee'.repeat(32)], at: at() }, bos.device);
+    w.records.push(forged);
+    // Ada takes Bo out: placed, and for good.
+    const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
+    while (w.settle(w.laptop));
+    expect(w.read().keys).toContain(`p:${out.id}`);
+    expect(w.policy().role(bo.id)).toBeNull();
+  });
+});
+

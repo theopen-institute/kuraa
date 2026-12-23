@@ -139,7 +139,7 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
       it('places her changes after what her revocation of the thief’s device had seen, the laptop needing none', async () => {
         const h = founded([[member(bo.id), thiefs], [member(carol.id), thiefs]]);
         const t = await moved([]);
-        const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(thiefs.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(thiefs.signing)), recovery, 'identity'), policyHeads: [h.ops[1]!.id] }, fresh.device);
+        const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(thiefs.signing), person: her.id, personKey: hex(recovery), proof: sign(revokeKeyMessage(hex(thiefs.signing)), recovery, 'identity'), policyHeads: [h.ops[1]!.id] }, laptop.device);
         const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), t.mov, signs(thiefs), vouch(thiefs, t.asThief, 'Ada'), t.back, revoked, ...h.records];
         const order = movingOrder(held, WS);
         const at = (r: MemberRecord) => order.findIndex((x) => recordKey(x) === recordKey(r));

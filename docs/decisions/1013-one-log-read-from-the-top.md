@@ -316,6 +316,9 @@ and struck as it is done.
    (`revocationCounts`) and was passed on by a device of the key's own person (`ownWrapped`), as `who.ts` asks for a
    cutoff already; and the identity's signature covers the person and what it says it had seen, so no one wraps
    another's word.
+   *Done (23 December), the first half:* operations are kept back only for a revocation that counts and was passed on
+   by a device of the key's own person (`log.ts`, `itsPersonsWord`); the case shown is a test (`policy-holes.test.ts`).
+   Not done: what the identity's signature covers, which changes the form of every revocation.
 2. **A lost device of the owner's writes a longer chain from before, and it is read** *(shown)*. Of two branches the
    one with a checkpoint by a key since cut loses (`readChain`, `compare`, `revoked`), asked of the part of each after
    where they part, by all the records held (`judge.cut`). Where the owner had one device, the honest chain's own

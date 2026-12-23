@@ -13,7 +13,7 @@ import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type Reco
 import TinyQueue from 'tinyqueue';
 import { evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
-import { identitiesOf, parentsFirst, personOfKey, whoOf, type Who } from './who.js';
+import { identitiesOf, ownWrapped, parentsFirst, personOfKey, revocationsCounting, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
 import type { Cut } from './cuts.js';
 
@@ -155,6 +155,19 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   // comes after them.
   const cutting = new Map<string, { key: string; seen: Set<string> | null; waits: boolean }[]>();
   const waiting: string[] = [];
+  // Only a revocation that counts by its identity's log, passed on by a device of the key's own person (who.ts,
+  // ownWrapped), keeps anything back: its proof covers the key alone, so anyone's device could wrap one naming another
+  // person, or the person's own with other operations seen, and so keep all a key signs from ever being placed (the
+  // audit of 22 December, 1). Worked out only where a revocation says what it had seen.
+  let words: Set<MemberRecord> | undefined;
+  const itsPersonsWord = (r: MemberRecord) => {
+    if (!words) {
+      const ids = identitiesOf(mine);
+      const w = whoOf(mine, ids);
+      words = new Set(revocationsCounting(mine, ids).filter((x) => ownWrapped(x, w)));
+    }
+    return words.has(r);
+  };
   for (const [key, r] of held) {
     if (r.kind !== 'revoke-key' || done.has(key)) continue;
     const missing = r.policyHeads?.find((h) => !whole.has(h));
@@ -163,7 +176,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       waiting.push(key);
       waits.set(key, missing);
     }
-    if (r.policyHeads && claimant.get(r.subject) === r.person) cutting.set(r.subject, [...(cutting.get(r.subject) ?? []), { key, seen: null, waits: missing !== undefined }]);
+    if (r.policyHeads && claimant.get(r.subject) === r.person && itsPersonsWord(r)) cutting.set(r.subject, [...(cutting.get(r.subject) ?? []), { key, seen: null, waits: missing !== undefined }]);
   }
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();

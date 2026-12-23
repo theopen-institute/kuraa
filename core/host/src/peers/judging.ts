@@ -6,7 +6,7 @@
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
-import { opCounts, together, withCutoff, type Cut } from './cuts.js';
+import { together, withCutoff, type Cut } from './cuts.js';
 import { boundGrantMessage, byIdentity, handoverMessage, linkProofMessage, spaceIdFor, type GenesisState, type PolicyEntry, type PolicyOp, type SpaceEntry } from './policyOps.js';
 import { verifyHex } from './keyKinds.js';
 
@@ -60,90 +60,113 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   // What it is judged from: the genesis it is pinned to, and the state it carries (0915).
   const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
   if (!genesis || genesis.op.t !== 'genesis') return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace, awaits: ctx.pin });
-  // Each one's past: what a revoked key's revoker had seen is asked of it.
-  const place = new Map<string, number>([[genesis.id, 0]]);
-  const anc = new Map<string, Past>([[genesis.id, new Past(place, new Uint32Array(1))]]);
-  const ops: PolicyEntry[] = [];
-  const seen = new Set<string>();
-  const passedOver = new Map<string, PassedOver>();
-  for (const e of order) {
-    if (e.op.t === 'genesis' || seen.has(e.id)) continue;
-    if (!e.parents.length || !e.parents.every((p) => anc.has(p))) {
-      passedOver.set(e.id, 'parents');
-      continue;
-    }
-    seen.add(e.id);
-    const at = ops.length + 1;
-    const bits = new Uint32Array((at >>> 5) + 1);
-    for (const p of e.parents) {
-      const i = place.get(p)!;
-      bits[i >>> 5]! |= 1 << (i & 31);
-      const theirs = anc.get(p)!;
-      for (let w = 0; w < theirs.bits.length; w++) bits[w]! |= theirs.bits[w]!;
-    }
-    place.set(e.id, at);
-    anc.set(e.id, new Past(place, bits));
-    ops.push(e);
+  const j = judgingFrom(genesis.id, genesis.op.state, ctx);
+  const many = new Set(order.map((e) => e.id)).size - 1;
+  if (many > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(many);
+  for (const e of order) judgeNext(j, e);
+  return policyNow(j);
+}
+
+/**
+ * The judging as it goes (1013: the reader as one step): the policy's state (`s`: all the next entry is judged by, and
+ * all a policy is made from), and what is said of the entries judged so far (`said`), which nothing is judged by.
+ * judgingFrom begins it, from a genesis's state; judgeNext takes the next entry of the order; policyNow is the policy
+ * as it then stands.
+ */
+export interface Judging {
+  genesis: string;
+  ctx: PolicyContext;
+  s: State;
+  env: Env;
+  said: {
+    /** Every operation the order has come to, the genesis too: one whose parents are not all among them is passed over. */
+    seen: Set<string>;
+    judged: PolicyEntry[];
+    counted: Set<string>;
+    passedOver: Map<string, PassedOver>;
+    clashes: Clash[];
+  };
+}
+
+/** The judging begun: at the genesis `id`, whose state is `state`. */
+export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext): Judging {
+  const s = firstStateOf(id, state);
+  return { genesis: id, ctx, s, env: { ctx, grants: new Map() }, said: { seen: new Set([id]), judged: [], counted: new Set(), passedOver: new Map(), clashes: [] } };
+}
+
+/**
+ * The next entry of the order, judged by the state as it stands and applied to it if it counts. One whose parents the
+ * order has not all come to is passed over (the checkpoints' order has each after its parents), as is one by a key that
+ * is no one's, by a key whose word had ended before it, or past its maker's share.
+ */
+export function judgeNext(j: Judging, e: PolicyEntry): void {
+  const { s, ctx, said } = j;
+  const op = e.op;
+  if (op.t === 'genesis' || said.seen.has(e.id)) return;
+  if (!e.parents.length || !e.parents.every((p) => said.seen.has(p) && said.passedOver.get(p) !== 'parents')) {
+    said.passedOver.set(e.id, 'parents');
+    said.seen.add(e.id);
+    return;
   }
-  if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
-  const s = firstStateOf(genesis.id, genesis.op.state);
-  // From the genesis's state (0915): its admins and owner those ever made admins.
-  const env: Env = { ctx, grants: new Map() };
-  const judged: PolicyEntry[] = [];
-  const counted = new Set<string>();
-  const clashes: Clash[] = [];
+  said.seen.add(e.id);
+  const person = ctx.personOf(e.signer, e);
+  const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
+  if (!who) {
+    said.passedOver.set(e.id, 'maker');
+    return;
+  }
+  // A key whose word had ended before this entry (revoked, or left behind by its identity: `ops` [], log.ts) signs
+  // nothing that counts; one cut by a word that named no operations (`ops` null) signs as before.
+  if (ctx.cutKey?.(e.signer, e)?.ops) {
+    said.passedOver.set(e.id, 'cut');
+    return;
+  }
   // Each one's share (0702, H6): past it, what they sign is passed over, and the others' together past
   // OPERATIONS_MOST, so no one can make the policy too large to change; the owner's and admins' always judged, so
   // whoever floods it can still be removed.
   // A key that is no person's and no server's here (anyone makes as many as they like) has an allowance apart (0941),
   // STRANGER_MOST each and OPERATIONS_MOST together: theirs never use up what the members have together.
-  const shares = new Map<string, number>();
-  let others = 0;
-  let strangers = 0;
-  for (const e of ops) {
-    const op = e.op;
-    const person = ctx.personOf(e.signer, e);
-    const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
-    if (!who) {
-      passedOver.set(e.id, 'maker');
-      continue;
+  if (!person && !s.servers.has(who)) {
+    const n = (s.shares.get(who) ?? 0) + 1;
+    if (n > STRANGER_MOST || s.strangers >= OPERATIONS_MOST) {
+      said.passedOver.set(e.id, 'share');
+      return;
     }
-    if (!opCounts(ctx.cutKey?.(e.signer, e), e.id, (h) => anc.get(h))) {
-      passedOver.set(e.id, 'cut');
-      continue;
+    s.shares.set(who, n);
+    s.strangers++;
+  } else if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
+    const n = (s.shares.get(who) ?? 0) + 1;
+    if (n > SHARE_MOST || s.others >= OPERATIONS_MOST) {
+      said.passedOver.set(e.id, 'share');
+      return;
     }
-    if (!person && !s.servers.has(who)) {
-      const n = (shares.get(who) ?? 0) + 1;
-      if (n > STRANGER_MOST || strangers >= OPERATIONS_MOST) {
-        passedOver.set(e.id, 'share');
-        continue;
-      }
-      shares.set(who, n);
-      strangers++;
-    } else if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
-      const n = (shares.get(who) ?? 0) + 1;
-      if (n > SHARE_MOST || others >= OPERATIONS_MOST) {
-        passedOver.set(e.id, 'share');
-        continue;
-      }
-      shares.set(who, n);
-      others++;
-    }
-    judged.push(e);
-    const refused = refusal(e, who, s, env);
-    if (refused) {
-      clashes.push({ lost: e.id, won: null, why: 'refused', refused });
-      continue;
-    }
-    counted.add(e.id);
-    if (effect(e, who, s)) s.applied.push(e.id);
+    s.shares.set(who, n);
+    s.others++;
   }
-  clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
+  said.judged.push(e);
   // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
   // key cut, a share spent) was a head too, so anyone's junk was named by every operation made after it, as many
   // parents as there were tips of it.
-  const parents = new Set(judged.flatMap((e) => e.parents));
-  const heads = [genesis, ...judged].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
+  for (const p of e.parents) s.heads.delete(p);
+  s.heads.add(e.id);
+  const refused = refusal(e, who, s, j.env);
+  if (refused) {
+    said.clashes.push({ lost: e.id, won: null, why: 'refused', refused });
+    return;
+  }
+  said.counted.add(e.id);
+  if (!effect(e, who, s)) return;
+  s.applied.push(e.id);
+  // What a removal said still counts of whom it took out, and which key a drop cut: kept as they come, for those
+  // out of the workspace as it stands (policyNow).
+  if (op.t === 'drop') s.drops.push({ key: op.key, id: e.id });
+  if (op.t === 'revoke' && op.group === WORKSPACE) s.removals.push({ who: op.who, id: e.id, ...(op.cutoff ? { cutoff: op.cutoff } : {}), ...(op.inSpaces ? { inSpaces: op.inSpaces } : {}) });
+}
+
+/** The policy as the judging stands: made from its state alone, with what is said of the entries judged so far. */
+export function policyNow(j: Judging): Policy {
+  const { s, ctx, said } = j;
+  const clashes = [...said.clashes].sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   // Those out of the workspace now (0712, 4.2: cuts.ts): what each removal of theirs said still counts, together; taken
   // out by someone else, or gone by themselves, as the last of them has it.
   const people = new Map<string, Cut>();
@@ -168,22 +191,17 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
     const had = people.get(who);
     people.set(who, readersSaid(removal, { ...had, person: who, ...withCutoff(had, said.cutoff, said.inSpaces), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' }));
   };
-  for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, { cutoff: commits }, null);
-  const appliedSet = new Set(s.applied);
+  for (const [who, commits] of s.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, { cutoff: commits }, null);
   const keys = new Map(s.dropped);
-  for (const e of judged) {
-    const op = e.op;
-    if (op.t === 'drop' && appliedSet.has(e.id) && keys.has(op.key)) keys.set(op.key, readersSaid(e.id, keys.get(op.key)!));
-    if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
-    out(op.who, op, e.id);
-  }
+  for (const d of s.drops) if (keys.has(d.key)) keys.set(d.key, readersSaid(d.id, keys.get(d.key)!));
+  for (const r of s.removals) if (!s.groups.get(WORKSPACE)!.has(r.who) && !s.servers.has(r.who)) out(r.who, r, r.id);
   return new Policy({
-    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
-    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]), passedOver,
+    groups: s.groups, geneses: [j.genesis], applied: s.applied, heads: [...s.heads].sort(), usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys, people }, cutoffsOwed: owed,
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, unsealed: s.unsealed, ownerReads: s.ownerReads, sealedRefs: s.sealedRefs, privateSealed: s.privateSealed, judged: said.judged.map((e) => e.id), counted: new Set([j.genesis, ...said.counted]), passedOver: said.passedOver,
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
-    refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, { ...env, grants: new Map() }),
+    refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, { ...j.env, grants: new Map() }),
   });
 }
 
@@ -271,6 +289,18 @@ interface State {
   opens: Map<string, string[]>;
   /** Readers' cutoffs of those spaces (0959): by removal, each space's heads, every reader's together. */
   spaceCuts: Map<string, Map<string, string[]>>;
+  /** The operations judged that none judged after names as a parent, the genesis at first: what a new one names (0941). */
+  heads: Set<string>;
+  /** How many operations each maker not the owner nor an admin has had judged (0702, H6), and of those all together: people's, and keys' that are no one's (0941). */
+  shares: Map<string, number>;
+  others: number;
+  strangers: number;
+  /** The people the genesis says are out, with what of theirs still counts (0915). */
+  cutoffs: [string, string[]][];
+  /** The removals from the workspace that applied, in the order: whom, by which operation, and what it said still counts of theirs. */
+  removals: { who: string; id: string; cutoff?: string[]; inSpaces?: string[] }[];
+  /** The drops of keys that applied, in the order. */
+  drops: { key: string; id: string }[];
 }
 
 /** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
@@ -290,19 +320,8 @@ function firstStateOf(id: string, st: GenesisState): State {
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map(), spaceCuts: new Map(), handed: 0,
+    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [],
   };
-}
-
-/**
- * Which operations are in one's past: a bit for each, by its place in the order (0136). A set of
- * their names for each grew as the square of their number: gigabytes, for some thousands.
- */
-class Past {
-  constructor(private readonly place: Map<string, number>, readonly bits: Uint32Array) {}
-  has(id: string): boolean {
-    const i = this.place.get(id);
-    return i !== undefined && ((this.bits[i >>> 5] ?? 0) & (1 << (i & 31))) !== 0;
-  }
 }
 
 /**

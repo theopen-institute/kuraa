@@ -452,7 +452,7 @@ describe('host', () => {
         const spec = ['+refs/heads/*:refs/remotes/site/*'];
         const refused = await syncGitOf(repo, async () => null, false, () => 'Example backup').fetch('site', spec);
         expect(refused.ok).toBe(false);
-        expect(refused.said).toContain('needs a token, and this computer has none. Add one in Settings › Components › Example backup.');
+        expect(refused.said).toContain('needs a token, and this computer has none. Add one in Settings › Connections › Example backup.');
         const wrong = await syncGitOf(repo, async () => ({ username: 'kuraa', password: 'nope' })).fetch('site', spec);
         expect(wrong.ok).toBe(false);
         expect(wrong.said).toContain('refused Kuraa’s token');

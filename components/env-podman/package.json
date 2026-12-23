@@ -11,6 +11,7 @@
     "description": "Runs code in a locked-down Podman container, with no network unless allowed.",
     "scope": "device",
     "category": "code",
+    "settingsTopic": "running-code",
     "onByDefault": false,
     "host": "./src/index.ts",
     "runtimes": ["node"],

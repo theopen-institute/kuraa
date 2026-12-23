@@ -1,7 +1,8 @@
 // Shapes (docs/decisions/0586-shapes.md), the page half: under an open document's title, the fields its shapes put
 // there, each edited as its type says, and what the document lacks of them, each with a way to put it right
 // (./ShapeLine.vue); in the text, what its shapes keep guarded, cues, and its answers drawn as inputs (./editor.ts).
-// The page of shapes, the components' and the workspace's own (./ShapesPage.vue), shown from Settings. Its host half
+// The page of shapes, the components' and the workspace's own (./ShapesPage.vue), shown from Settings and from a
+// document's kind (1009). Its host half
 // lists the shapes and the documents a link may name (./index.ts).
 import { createApp, defineAsyncComponent, type Component } from 'vue';
 import { definePage, contribute, SHELL_SETTINGS, SHELL_TABS_2 } from '@kuraa-writer/page-kit';
@@ -28,6 +29,7 @@ export const shapesPage = definePage('shapes', (ctx) => {
   forget();
   void load(ctx);
   ctx.onMessage(() => void load(ctx));
+  const showShapes = () => ctx.window.showPage(SHAPES_PAGE, null);
   return {
     contributes: [
       contribute(EDITOR_UNDER_TITLE, {
@@ -35,7 +37,7 @@ export const shapesPage = definePage('shapes', (ctx) => {
         // A document whose type says what its nodes mean and has a header: whether a shape applies is known once drawn,
         // and one with none takes no room.
         shows: (path) => !!ctx.files.typeOf(path)?.semantics && !!ctx.files.typeOf(path)?.header,
-        mount: (element, document) => drawn(ShapeLine, { ctx, document }, element),
+        mount: (element, document) => drawn(ShapeLine, { ctx, document, showShapes }, element),
       }),
       // In the text: kept as the shape's guard says, cues where something is missing, answers drawn as inputs (0586 §7).
       contribute(EDITOR_PLUGINS, { open: (document) => shapesEditor(ctx, document) }),
@@ -51,7 +53,7 @@ export const shapesPage = definePage('shapes', (ctx) => {
           button.className = 'shapes-show';
           button.dataset.testid = 'shapes-show';
           button.textContent = S.showPage;
-          button.addEventListener('click', () => ctx.window.showPage(SHAPES_PAGE, null));
+          button.addEventListener('click', showShapes);
           element.append(button);
           return () => button.remove();
         },

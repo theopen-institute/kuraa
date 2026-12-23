@@ -79,8 +79,9 @@ export const POINTS = Object.freeze({
   // group in a folder's menu, a folder of a kind offered only its way back.
   'shell.menus': '2.2', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   // shell.settings 1.1 (0669): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
-  // for the place chosen (`SettingsPanelFrame.you`).
-  'shell.settings': '1.1', // contribution point
+  // for the place chosen (`SettingsPanelFrame.you`). 1.2 (1009): whether another feature's key is in the panel's card
+  // (`SettingsPanelFrame.keyHere`).
+  'shell.settings': '1.2', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
   // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2. 2.2: the files on

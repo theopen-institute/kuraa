@@ -1275,7 +1275,7 @@ declare const POINTS: Readonly<{
     readonly 'shown.view': "1.3";
     readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
-    readonly 'shell.settings': "1.1";
+    readonly 'shell.settings': "1.2";
     readonly 'shell.tabs': "2.2";
     readonly 'shell.document-surface': "1.1";
     readonly 'shell.views': "1.3";
@@ -2811,6 +2811,12 @@ interface SettingsPanelFrame {
      * @since shell.settings 1.1
      */
     readonly you?: PageYou;
+    /**
+     * Whether that feature's key is in the same card as this panel (1009), as a provider's is in the card of what it
+     * serves: the panel then need not lead to it, nor say it is missing. Absent from a Kuraa before 1.2.
+     * @since shell.settings 1.2
+     */
+    readonly keyHere?: (feature: string) => boolean;
 }
 /** A part of Settings a feature draws (0417 §1): one for each place. @since shell.settings 1.0 */
 interface SettingsPanel {

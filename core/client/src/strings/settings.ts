@@ -128,6 +128,10 @@ export const settingsStrings = {
     editorAbout: 'Typing and formatting',
     notifications: 'Notifications',
     notificationsAbout: 'What tells you, and when',
+    connections: 'Connections',
+    connectionsAbout: 'Library, devices, sites',
+    'running-code': 'Running code',
+    runningCodeAbout: 'Where it runs, and its limits',
     /** Beneath Document in the list, with none open. */
     noDocumentOpen: 'No document open',
     /** Beneath Components in the list, and at the head of it (0585, step 3): how many are on for you, and how many need attention. */
@@ -544,6 +548,8 @@ export const settingsStrings = {
       formattingAbout: 'Off, you edit the file’s text as written.',
       /** At Editor's foot: the theme is the core's, in You. */
       themeIn: 'Fonts, sizes and colours come from your theme, in',
+      /** At Connections' foot: the servers are the core's, in You. */
+      serversIn: 'Your servers are in',
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -652,7 +658,6 @@ export const settingsStrings = {
     ready: (version: string) => `Version ${version} is downloaded, in use when Kuraa next starts.`,
     notFetched: (version: string) => `Version ${version} couldn’t be downloaded. Kuraa tries again tomorrow.`,
     failedHere: (version: string) => `Version ${version} didn’t work on this device, so the one before is in use.`,
-    toolsOff: 'Downloading tools is off on this host.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
     toolParts: (n: number, label: string) => (n ? ` ${n.toLocaleString()} ${label} added since.` : ''),

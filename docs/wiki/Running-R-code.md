@@ -105,7 +105,7 @@ written ([decision 0137](../decisions/0137-before-a-public-release.md)). Install
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
 minutes. On a Mac (and on Windows), a run started within a few seconds of the last one, after a file was saved
 meanwhile, waits until about 5 seconds after that one ended: Podman's machine may not find the newly saved file
-before then. Package installs run in containers too. A workspace may name another base image only if the host allows it (**Other base images** on R's page in Settings › Components, under This computer; on a server, `kuraa server components engine-r images=<image>`; or `--option engine-r.images=<image>`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+before then. Package installs run in containers too. A workspace may name another base image only if the host allows it (**Other base images**, under *R* in Settings › Running code; on a server, `kuraa server components engine-r images=<image>`; or `--option engine-r.images=<image>`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
 The images the app builds from are pinned by digest, their tags kept to be read
 (`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
 and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of
@@ -119,8 +119,8 @@ that runs code on the computer itself ships. One can be written, but a host uses
 that is not sandboxed only when started with `--allow-unsandboxed`.
 
 What runs and which formats are on are the host's Settings (or its flags): with running code on, every engine on for
-the device runs. A component that runs code may have options of its own (R's base images, Podman's program), set on
-its page in Settings › Components or with `--option <component>.<option>=<value>`, which wins ([decision
+the device runs. A component that runs code may have options of its own (R's base images, Podman's program), set in
+Settings › Running code or with `--option <component>.<option>=<value>`, which wins ([decision
 1000](../decisions/1000-what-the-review-of-21-december-found.md) M1). Loading a component, turning off the sandbox and
 naming the Podman program are flags only (`--component`, `--allow-unsandboxed`, `--option env-podman.podman=<path>`, or
 `--podman <path>` until 0.39), as they choose code that runs with your rights. The desktop app takes `--engine`
@@ -165,7 +165,7 @@ until turned on, as it starts a machine and containers on the computer
 Components lists them in its Device tab, each on or off for this device (an environment not available is listed under
 *Needs attention*), its page saying what it gives and how it stands (a tool with its Download or Remove). A hub that
 keeps no settings of its own (a server's) has no switch: every one it was given is on there. Whether code
-runs at all, and where, stays the host's: the switches on Running code's page, and `--engine` and `--env`. Where
+runs at all, and where, stays the host's: the switches in Settings › Running code, and `--engine` and `--env`. Where
 they do not fit together (Podman switched off with R on, say, or two places to run with none chosen), code does not
 run and the log says why, but the workspaces open as ever
 ([decision 0797](../decisions/0797-what-runs-code-never-keeps-a-workspace-shut.md)).

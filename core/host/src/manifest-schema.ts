@@ -205,7 +205,7 @@ export const manifestSchema = z
         .string({ error: SETTINGS_TOPIC })
         .regex(/^[a-z][a-z-]{0,39}$/, { error: SETTINGS_TOPIC })
         .optional()
-        .describe('The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: "editor" (how writing and its formatting behave), "notifications" (what tells you something happened). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.'),
+        .describe('The topic of Settings its settings are under (1009), in place of its own page in Settings › Components: "editor" (how writing and its formatting behave), "notifications" (what tells you something happened), "connections" (your accounts and devices elsewhere: their addresses and keys, and what Kuraa may change there), "running-code" (where documents’ code runs and what renders them; only where code can run, else on its page). For settings people look for by what they are about. Absent, or a topic this Kuraa does not have, they are on its page.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),

@@ -98,6 +98,10 @@ test('an observation with no date shows none, and takes one from another field, 
   await page.getByTestId('shape-date-from-created-time').click();
   await expect(date.locator('input[type="date"]')).toHaveValue('2025-12-13');
   await expect.poll(() => text(gate), { timeout: 10_000 }).toContain('khaani-date: 2025-12-13');
+  // From its kind, under its title, to the page of shapes (1009).
+  await page.getByTestId('shape-kind').click();
+  await page.getByTestId('shape-show-page').click();
+  await expect(page.getByTestId('shapes-page')).toBeVisible();
 
   // The rest, from the Observations page, in one.
   await page.getByTestId(`folder:${folder}`).click();

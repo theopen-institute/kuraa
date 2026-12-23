@@ -86,7 +86,7 @@ export const workspacesStrings = {
     /** Made, but a repository ticked was not (0466): said before the workspace opens. */
     backupsFailed: 'The workspace is made, but not its backup:',
     backupFailed: (label: string, why: string) => `${label}: ${why}`,
-    backupsRetry: 'Add one later in Settings › Components › Personal backup.',
+    backupsRetry: 'Add one later in Settings › Connections › Personal backup.',
     /** Made sealed (0914): its owner's choice as it is made, off at first, experimental; unsealed otherwise. */
     sealed: 'End-to-end encrypted (experimental)',
     sealedAbout: 'Servers can’t read it. Can’t be undone.',

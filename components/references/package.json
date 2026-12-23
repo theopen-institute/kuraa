@@ -13,6 +13,7 @@
     "description": "Where the Library’s references come from, and which are searched when you type @.",
     "scope": "person",
     "category": "research",
+    "settingsTopic": "connections",
     "onByDefault": true,
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -30,7 +31,7 @@
       "kuraa.host.person": "1.0",
       "kuraa.page": "6.0",
       "kuraa.page.window": "1.0",
-      "shell.settings": "1.0"
+      "shell.settings": "1.2"
     },
     "provides": {
       "references.sources": "1.0",

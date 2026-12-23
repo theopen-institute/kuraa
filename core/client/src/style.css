@@ -1333,6 +1333,13 @@ button.device-tag:disabled { cursor: progress; }
 .topic-formats .pref-check { align-items: center; }
 .topic-off { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
 .topic-off > h4 { margin: 0; }
+/* What serves a card's component (Zotero, the Library), beneath its own. */
+.settings-topic .topic-part > .topic-off { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+.settings-topic .component-page-panel h3 { margin: var(--sp-8) 0 var(--sp-6); font-size: var(--fs-13); font-weight: 600; }
+.settings-topic .topic-part h4 { font-size: var(--fs-12_5); font-weight: 600; }
+.settings-topic .settings-part > h4 + .components-group, .settings-topic .settings-part > h4 + .topic-part > * { border-top: 0; padding-top: 0; }
+/* No line over a key where the panel above it draws nothing. */
+.settings-topic .component-page-panel:not(:has(:not(div, [hidden]))) + .topic-part > * { border-top: 0; padding-top: 0; }
 .topic-off-said { margin-left: var(--sp-8); font-weight: 400; color: var(--muted); }
 .topic-elsewhere { margin: var(--sp-12) var(--sp-18) 0; }
 .component-page .settings-part > h4, .settings-topic .settings-part > h4 { margin: 0 0 var(--sp-6); }

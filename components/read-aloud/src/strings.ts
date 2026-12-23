@@ -37,6 +37,8 @@ export const S = {
   /** The player's list, where the setting leaves voices out (0721): all of them for now, and back. */
   moreVoices: (n: number) => `More voices… (${n})`,
   fewerVoices: 'Fewer voices',
+  /** To the setting of which voices are listed (1009). */
+  chooseVoices: 'Choose voices…',
   /** Read aloud's panel of your settings (0721): which voices the player lists. */
   list: {
     label: 'Voices in the list',

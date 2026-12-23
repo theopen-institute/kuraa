@@ -20,7 +20,7 @@ export const S = {
   takeDateAbout: 'Use the date in another field',
   noneToLink: (names: readonly string[]) => `No ${names.length ? list(names) : 'document'} to link to yet`,
   // Its kind (0594): named, a press offering the others and what it lacks.
-  kindChange: (name: string) => `${name}: click to change its kind`,
+  kindPress: (name: string) => `${name}: what kind of document this is`,
   kindLacking: (name: string, n: number) => `${name}: ${n === 1 ? 'something is' : `${n} things are`} missing or out of place`,
   lacksWithRepair: (says: string, repair: string) => `${says} — ${repair}`,
   addSection: (heading: string) => `Add ${heading}`,

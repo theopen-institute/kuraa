@@ -12,6 +12,7 @@
     "description": "Cite from a CSL JSON file exported by any reference manager. Read only.",
     "scope": "person",
     "category": "research",
+    "settingsTopic": "connections",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

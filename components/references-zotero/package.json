@@ -11,6 +11,7 @@
     "description": "Cite from your Zotero and group libraries, with your own API key.",
     "scope": "person",
     "category": "research",
+    "settingsTopic": "connections",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

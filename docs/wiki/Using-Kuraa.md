@@ -37,8 +37,7 @@ others' lines ([0998](../decisions/0998-a-report-holds-its-persons-lines-alone.m
 **Advanced**, the starting points for finding other computers on a private network, and how soon edits are written
 and versions saved. Its settings for running code (whether it runs, and whether Podman is ready for it, whether
 documents may install packages and download tools, and under **Advanced** the limits on each document's code, what a
-workspace can ask for and where packages and tools are kept) are on **Running code**'s page in Components, applied the
-same way. A value that is wrong is refused, saying what. Saving reopens every workspace
+workspace can ask for and where packages and tools are kept) are in **Settings › Running code**, applied the same way. A value that is wrong is refused, saying what. Saving reopens every workspace
 with them, committing pending edits first, at the same address and access code, and the page reloads.
 A flag given at start wins over its setting, and the window says so. The desktop app keeps them in
 `preferences.json` with its data, `pnpm host` in `settings.json`, `pnpm dev` in
@@ -152,7 +151,7 @@ sort them, and `@gls-mean-free-path` refers to one by its words
 Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
-marked. With your Zotero API key added on Zotero's page in Settings › Components, `@`
+marked. With your Zotero API key added in Settings › Connections, under *Library*, `@`
 offers your libraries too (*From Zotero*; switch off any you do not cite from on the **Library**'s page, under *Library sources*,
 [decisions 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) and [0667](../decisions/0667-library-sources-listed-with-the-library.md)): taking an item copies its entry into the
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
@@ -169,8 +168,8 @@ a note, a new note made from the document open) and offers to update cited
 entries that have changed in Zotero. A document linked to a note (`kuraa-zotero-note:` in its header, [0207](../decisions/0207-metadata-across-formats-and-kuraas-own-fields.md)) is kept in
 step with it both ways by the computer that linked it: changes in Zotero merged in, committed changes sent
 back only from the version last in step, never what a note cannot hold
-([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired on its page in
-Settings › Components (*reMarkable*: a one-time code from my.remarkable.com; the pairing stays on your
+([decision 0177](../decisions/0177-reference-libraries.md)). With your reMarkable paired in
+Settings › Connections, under *Your devices* (a one-time code from my.remarkable.com; the pairing stays on your
 computer), a document's or a folder's Export offers **Send to reMarkable**: the document or book rendered as a PDF and added to
 `Kuraa/<workspace>/` on the tablet, named by its title and when, saying in the PDF where it came from;
 Kuraa adds only to that folder, and nothing of the tablet comes into the workspace. What you highlight
@@ -195,13 +194,13 @@ only the computer you linked it on keeps it in step, and the same for a notebook
 else's, leave it to that one ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md), [0967](../decisions/0967-a-link-kept-by-the-computer-it-was-made-on.md)). PDFs and EPUBs dragged from your
 computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
 ([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
+folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Settings › Connections, under *Your devices*. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's owner can turn this
 off, setting the reMarkable **Always off** for the people using it ([0950](../decisions/0950-who-uses-a-server-from-a-browser.md)); [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 
 A site of yours can be kept in a workspace whole. With your Ghost site's address (the one Ghost Admin opens at) and the
-Admin API key of a custom integration given on *Ghost*'s page in Settings › Components (both stay on your computers),
-**Sites**' panel, on its page there, links the site to the whole workspace or to a folder of it. The place then holds
+Admin API key of a custom integration given in Settings › Connections, under *Sites* (both stay on your computers), the
+same card links the site to the whole workspace or to a folder of it. The place then holds
 the site: its posts in *Posts*, each in the folder of the year it was published and its drafts in *Posts/Drafts*, its
 pages in *Pages*, each a document whose header carries the post's status, tags (as keywords), excerpt (as synopsis),
 authors and date, with its images kept beside it (Unsplash photos chosen in Ghost among them) and Ghost's own record of it (its HTML, its Lexical, every field)
@@ -303,7 +302,7 @@ Each feature is switched at one level, by where it is relevant and to whom
   **Settings › Notifications**. A feature the device cannot run (the
   menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
 
-### Settings by topic: Editor and Notifications
+### Settings by topic: Editor, Notifications, Connections and Running code
 
 Settings' list has three groups: **You, Document, Workspace, Host**, the core's own; what components bring; and
 **Acknowledgments**, at the foot. In the second, some components' settings are listed by what they are about, whichever
@@ -312,10 +311,15 @@ component brings them, before **Components**, where all of them are turned on an
 
 - **Editor**: smart punctuation, the formatting bar, formatting as you type for each kind of document, and Composition
   mode;
-- **Notifications**: which system notifications this device shows.
+- **Notifications**: which system notifications this device shows;
+- **Connections**: your library's sources (Zotero, a CSL JSON file), your devices, your sites and your personal backup,
+  each with its key or address, and what Kuraa may change there. The servers a workspace syncs with are in *You*;
+- **Running code**: whether code in documents runs on this computer, where, for whom and within what limits, the
+  packages of the open workspace, and the settings of Pandoc, R and Podman. Listed only where code can run: a phone has none.
 
 A component that is off has a line there, with **Turn on**. Its page in Components says which topic its settings are in.
-Every other component's settings are on its page.
+Every other component's settings are on its page. Read aloud's voices are opened from its player too (**Choose
+voices…**), and the page of shapes from a document's kind, under its title.
 
 ### The list in Settings › Components
 
@@ -359,9 +363,7 @@ is part of and its parts, what keeps it from working, its settings for the works
 what it gives to running code, its downloads, and last, below all that is its own, where it is on (the workspace, you,
 this device: each level with its switch, or who decides it where you may not change it)
 ([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). Every setting that is a component's is on
-its page, unless a topic has it (above), and so are the settings a component
-gives this computer: whether code in documents runs, where, for whom and within what limits on **Running code**'s,
-whom it renders for on **Pandoc**'s, for the host's owner. Settings' You, Workspace and Host are the core's alone
+its page, its keys too, unless a topic has them (above): its page then has one line that goes there. Settings' You, Workspace and Host are the core's alone
 ([1007](../decisions/1007-a-components-settings-on-its-page.md)).
 
 ### A feature or format of yours, set otherwise in some places
@@ -727,7 +729,7 @@ ways. A project may be tied to one library, a Zotero group shared by everyone in
 Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-a-khaani-projects-zotero-group.md)),
 whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
-switched off in Settings › Components › Library); **Every library of yours** unties it.
+switched off in Settings › Connections, under *Library*); **Every library of yours** unties it.
 Under them, the project in figures, a word over each number (its words, those written today and this week, days
 written in a row, and with Coding on its codes), then its three lines of work side by side, each its latest few with
 what is written from them under each: **Field**, a running list of observations under the days they were observed

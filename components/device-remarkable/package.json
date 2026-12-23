@@ -11,6 +11,7 @@
     "description": "Send documents to your reMarkable, and see its marks and notebooks.",
     "scope": "person",
     "category": "devices",
+    "settingsTopic": "connections",
     "onByDefault": true,
     "host": "./src/index.ts",
     "runtimes": [

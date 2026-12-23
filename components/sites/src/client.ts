@@ -15,8 +15,8 @@ export const sitesClient = definePage('sites', (ctx) => ({
     contribute(SHELL_SETTINGS, {
       place: 'you',
       label: S.settings,
-      mount(element) {
-        const app = createApp(SitesSettings, { ctx });
+      mount(element, frame) {
+        const app = createApp(SitesSettings, { ctx, keyHere: frame.keyHere });
         app.mount(element);
         return () => app.unmount();
       },

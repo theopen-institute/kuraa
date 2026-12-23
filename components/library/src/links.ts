@@ -165,7 +165,7 @@ function elsewhereWhy(me: string | null, linker: Linker | null): string[] {
 
 /** Why a note may not be edited in place where the key could: the person has not said it may (0191). */
 const editsOff = (label: string, library: string) =>
-  `Editing ${library}’s notes is off. Turn it on in Settings › Components › Library. Changes go to ${label} as you type.`;
+  `Editing ${library}’s notes is off. Turn it on in Settings › Connections. Changes go to ${label} as you type.`;
 
 const IMAGE_EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'image/avif': 'avif' };
 

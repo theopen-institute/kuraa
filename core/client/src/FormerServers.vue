@@ -12,7 +12,6 @@ const emit = defineEmits<{ block: [f: Former] }>();
   <details class="menu-details removals-details" data-testid="former-servers">
     <summary>{{ S.servers.former }} ({{ formers.length }})</summary>
     <div class="removals-body">
-      <p class="menu-facts">{{ S.servers.formerAbout }}</p>
       <ul class="menu-devices">
         <li v-for="f in formers" :key="f.key" :data-testid="`former-server:${f.name}`">
           <span class="device-who">{{ f.name }}</span>

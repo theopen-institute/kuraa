@@ -91,7 +91,6 @@ onMounted(async () => {
 const kuraa = kuraaThemes();
 /** The choice as the select shows it: '' for the app's own, else `kuraa:<id>`, `host:<id>` or `own:<id>`. */
 const value = computed(() => (chosen.value ? `${chosen.value.from}:${chosen.value.id}` : ''));
-const description = computed(() => (chosen.value ? (chosen.value.theme.description ?? null) : S.theme.ownAbout));
 
 function choose(v: string): void {
   problem.value = null;
@@ -135,7 +134,6 @@ async function add(): Promise<void> {
         </optgroup>
       </select>
     </label>
-    <p v-if="description" class="menu-facts" data-testid="theme-description">{{ description }}</p>
     <p v-if="draftWhy" class="menu-facts" data-testid="theme-draft">{{ S.theme.draftNotInUse(draftWhy) }}</p>
     <p v-if="problem" class="theme-problem" role="alert" data-testid="theme-problem">{{ problem }}</p>
     <div class="menu-actions">

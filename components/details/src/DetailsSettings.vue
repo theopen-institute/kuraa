@@ -81,12 +81,10 @@ function colour(k: string, c: string) {
     <label class="details-setting">
       <span>{{ S.statusesSetting }}</span>
       <input v-model="statuses" type="text" data-testid="details-statuses" :placeholder="statusesShown" :disabled="!mayChange" @change="saveStatuses" />
-      <span class="details-setting-about">{{ S.statusesAbout }}</span>
     </label>
 
     <div class="details-setting" data-testid="details-fields-setting">
       <span>{{ S.fieldsSetting }}</span>
-      <span class="details-setting-about">{{ S.fieldsAbout }}</span>
       <div v-for="p in fields" :key="p.key" class="details-field-row" :data-testid="`details-field-row-${p.key}`">
         <input :value="p.name" type="text" :aria-label="S.fieldName" :disabled="!mayChange" @change="change(p, { name: ($event.target as HTMLInputElement).value.trim() || p.key })" />
         <select :value="p.type" :aria-label="S.fieldKind" :disabled="!mayChange" :data-testid="`details-field-kind-${p.key}`" @change="setKind(p, ($event.target as HTMLSelectElement).value as PropertyType)">
@@ -125,7 +123,6 @@ function colour(k: string, c: string) {
 
     <div class="details-setting" data-testid="details-keywords-setting">
       <span>{{ S.keywordsSetting }}</span>
-      <span class="details-setting-about">{{ S.keywordsSettingAbout }}</span>
       <p v-if="!keywords.length" class="details-setting-about">{{ S.noKeywords }}</p>
       <div v-for="k in keywords" :key="k" class="details-keyword-row">
         <span class="details-keyword-dot" :style="{ backgroundColor: keywordColourOf(k, chosen) }" />

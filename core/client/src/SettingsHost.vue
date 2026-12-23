@@ -96,7 +96,7 @@ const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
               <option value="never">{{ S.preferences.saveNever }}</option>
             </select>
           </div>
-          <span class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
+          <span v-if="budget.budget().battery === 'save' || budget.budget().data === 'save'" class="pref-hint" data-testid="pref-saving-now">{{ S.preferences.savingNow(budget.budget().battery === 'save', budget.budget().data === 'save') }}</span>
           <span v-if="savingError" class="pref-hint warn">{{ savingError }}</span>
         </fieldset>
         <!-- Whether this device looks for updates on its own (0964): kept at once, as what it saves is. -->
@@ -106,7 +106,7 @@ const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
             <input type="checkbox" :checked="linksFree" data-testid="pref-links-allowed" @change="allowLinks(($event.target as HTMLInputElement).checked)" />
             {{ S.links.allowed }}
           </label>
-          <span class="pref-hint">{{ S.links.allowedHint }}</span>
+          <span v-if="linksFree" class="pref-hint">{{ S.links.allowedHint }}</span>
         </fieldset>
         <template v-if="editable && view">
           <fieldset class="settings-part pref-group">

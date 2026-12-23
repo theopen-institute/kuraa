@@ -106,7 +106,7 @@ function escape() {
   <ModalDialog labelledby="add-server-title" @escape="escape" @backdrop="emit('close')">
     <div class="modal naming add-server" data-testid="add-server-dialog">
       <h2 id="add-server-title">{{ S.servers.addTitle }}</h2>
-      <p class="naming-hint">{{ sealed ? S.servers.aboutSealed : privateSealed ? S.servers.aboutPrivateSealed : S.servers.about }}</p>
+      <p v-if="!sealed" class="naming-hint">{{ privateSealed ? S.servers.aboutPrivateSealed : S.servers.about }}</p>
 
       <!-- Your servers (0442): handed the workspace with nothing typed on them. -->
       <section v-if="offersYours()" class="add-server-part" data-testid="add-server-yours">

@@ -24,7 +24,6 @@ export const S = {
   addFields: 'Add fields…',
   fieldDefault: 'The workspace’s default',
   fieldsSetting: 'Fields',
-  fieldsAbout: 'Fields every document has.',
   fieldName: 'Name',
   fieldKind: 'Kind',
   fieldOptions: 'Choices',
@@ -35,8 +34,6 @@ export const S = {
   fieldTaken: (key: string) => `A field called ${key} is already here.`,
   kinds: { checkbox: 'Checkbox', text: 'Text', number: 'Number', date: 'Date', select: 'Choice', tags: 'Tags' } as Record<string, string>,
   keywordsSetting: 'Keyword colours',
-  keywordsSettingAbout: 'Automatic gives a keyword the same colour every time.',
   noKeywords: 'No document has keywords yet.',
   statusesSetting: 'Statuses',
-  statusesAbout: 'Separated by commas. Empty for the ones shown.',
 };

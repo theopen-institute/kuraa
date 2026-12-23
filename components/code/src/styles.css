@@ -60,11 +60,9 @@
 .code-packages-list td.code-pkg-version { width: 30%; }
 .code-packages-list td.code-pkg-action { width: 84px; text-align: right; }
 .code-packages-list summary { cursor: pointer; font-size: var(--fs-13); color: var(--muted); }
-.code-packages-env-note { margin: 6px 0 !important; font-size: var(--fs-12) !important; }
 .code-pkg-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-12_5); }
 .code-pkg-name { font-family: var(--mono); font-variation-settings: var(--mono-axes); }
 .code-pkg-version { font-family: var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); }
-.code-packages-note { font-size: var(--fs-12); margin: 0; overflow-wrap: anywhere; }
 
 /* ── The session's line in the document's menu (client.ts), drawn by the shell's menu: coloured by its state ──────── */
 .code-state { color: var(--muted); }

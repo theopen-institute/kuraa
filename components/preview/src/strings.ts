@@ -84,7 +84,6 @@ export const S = {
   notSaid: 'Pandoc’s own',
   numberings: { '1': '1, 2, 3', 'i': 'i, ii, iii', '1 / 1': '1 / 9', 'I': 'I, II, III' } as Record<string, string>,
   papers: { 'a4': 'A4', 'a5': 'A5', 'a6': 'A6', 'us-letter': 'US Letter', 'us-legal': 'US Legal', 'us-executive': 'US Executive', 'iso-b5': 'B5', 'jis-b5': 'JIS B5' } as Record<string, string>,
-  fontsHere: 'Always in PDFs: Libertinus Serif, New Computer Modern, DejaVu Sans Mono.',
   saveAsFile: 'Save as file…',
   saveAsFileTitle: (name: string) => `Save ${name} as a file to share`,
   addFromFile: 'Add from file…',

@@ -125,7 +125,6 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
 
     <!-- A new address: proved by a passcode, then your passkey on the server's page. -->
     <template v-else-if="mode === 'email'">
-      <p class="menu-facts">{{ T.changeEmailExplain(keptName) }}</p>
       <form v-if="!proof" @submit.prevent="passcodeId ? confirm() : sendPasscode()">
         <label class="server-account-field">
           <span>{{ T.newEmail }}</span>
@@ -145,7 +144,6 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
 
     <!-- Which server first: it says whether it keeps accounts. Moving your identity key in asks only for the server (0876). -->
     <form v-else-if="!server" @submit.prevent="findServer">
-      <p v-if="mode !== 'move-in'" class="menu-facts">{{ T.about }}</p>
       <label class="server-account-field">
         <span>{{ T.server }}</span>
         <input v-model="address" v-focus :placeholder="T.serverPlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="url" data-testid="account-server">
@@ -162,7 +160,6 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
       <template v-else>
         <p v-if="server.accounts.domains?.length" class="menu-facts">{{ T.domains(server.accounts.domains) }}</p>
         <p v-if="server.accounts.byInvitation" class="menu-facts">{{ T.byInvitation }}</p>
-        <p class="menu-facts" data-testid="account-trust">{{ T.byServerAbout }}</p>
       </template>
       <AccountApprove :ask="account.ask" :for="mode" :server="server.server" :name="server.name" @granted="granted" />
     </template>

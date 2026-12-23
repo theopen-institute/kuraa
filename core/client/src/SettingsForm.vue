@@ -162,7 +162,6 @@ onBeforeUnmount(() => {
         <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
         <!-- Your name changed (0292): saved only when you say so, as everyone in your workspaces will see it. -->
         <div v-if="nameEdited" class="name-confirm" data-testid="name-confirm">
-          <p class="menu-facts">{{ S.settings.nameChangeAbout }}</p>
           <div class="name-confirm-buttons">
             <button type="button" class="primary" data-testid="confirm-name" @click="confirmName">{{ S.settings.changeName }}</button>
             <button type="button" data-testid="cancel-name" @click="s.name = initial.name">{{ S.common.cancel }}</button>

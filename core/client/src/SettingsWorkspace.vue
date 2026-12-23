@@ -20,7 +20,6 @@ import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, HubApi, PeersInfo, WorkspaceInfo } from './api.js';
 import { askConfirm, askTell } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
-import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 import DevicesSection from './DevicesSection.vue';
 import RulesSection from './RulesSection.vue';
@@ -155,11 +154,11 @@ async function claimed() {
         <!-- Claim ownership (0753): a fork, you its owner, which others join or not; its dialog says what it does. Not
              for the owner (0876), who has nothing to claim; a workspace waiting to begin again offers it in People. -->
         <div v-if="mayClaim" class="pref-row">
-          <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button><HelpTip :text="S.menu.claimAbout" :about="S.claim.open" /></span>
+          <span><button type="button" data-testid="menu-claim" @click="claiming = true">{{ S.claim.open }}</button></span>
         </div>
         <!-- Sealed refs (0868): the owner's word, for good; here among the commands, not under Permissions (0876). -->
         <div v-if="sealed && youOwn && !sealed.sealedRefs" class="pref-row">
-          <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button><HelpTip :text="S.rules.sealedRefsAbout" :about="S.rules.sealedRefsSwitch" /></span>
+          <span><button type="button" :disabled="switchingRefs" data-testid="sealed-refs-switch" @click="switchSealedRefs">{{ S.rules.sealedRefsSwitch }}</button></span>
         </div>
         <ErrorBanner v-if="refsError" :error="refsError" inline />
       </section>
@@ -168,15 +167,15 @@ async function claimed() {
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
-            <button type="button" class="danger" :disabled="leaving" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
+            <button type="button" class="danger" :disabled="leaving" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button>
           </span>
         </div>
         <div v-if="canRemove" class="pref-row leave-row">
-          <span><button type="button" class="danger" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
+          <span><button type="button" class="danger" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button></span>
         </div>
         <!-- Deleted everywhere (0545): only where no one else is in it, and the host lets it be taken off the list. -->
         <div v-if="canRemove && hub && alone" class="pref-row leave-row">
-          <span><button type="button" class="danger" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button><HelpTip :text="S.menu.deleteWorkspaceAbout" :about="S.menu.deleteWorkspace" /></span>
+          <span><button type="button" class="danger" data-testid="menu-delete-workspace" @click="emit('delete')">{{ S.menu.deleteWorkspace }}</button></span>
         </div>
         <ErrorBanner v-if="leaveError" :error="leaveError" inline />
       </section>

@@ -630,7 +630,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       <section class="settings-part">
         <fieldset class="pref-group">
           <legend>{{ S.yourServers.settingsHeading }}</legend>
-          <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
+          <p v-if="!owner" class="muted">{{ T.aboutAdmin }}</p>
           <p v-if="restartSaid && !restarting && !settings?.pending.length" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</p>
           <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
           <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
@@ -799,7 +799,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             </li>
           </ul>
           <form v-if="owner && adding" class="your-server-settings-form" data-testid="your-server-invite-form" @submit.prevent="invite">
-            <p class="muted components-note">{{ T.addAbout }}</p>
             <label class="field">
               <span>{{ T.addEmail }}</span>
               <input v-model="newEmail" type="email" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-invite-email">
@@ -836,7 +835,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <section v-if="forPeople" class="settings-part">
       <fieldset class="pref-group">
         <legend>{{ accounts?.on ? T.newAccounts : T.forPeople }}</legend>
-        <p v-if="!owner" class="muted components-note">{{ T.aboutAdmin }}</p>
         <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
           <!-- Their workspaces kept here too (0697): a setting of the server's, saved as it is ticked, in effect once it restarts. -->
           <label v-if="accounts?.on && settings" class="check" :title="T.keepWorkspacesAbout">
@@ -863,7 +861,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
               </tbody>
             </table>
           </details>
-          <p v-if="accounts?.on" class="muted components-note">{{ T.componentsAlsoBrowser }}</p>
           <!-- Limits on what it keeps of people with accounts (0697). -->
           <template v-if="accounts?.on">
           <label class="field">
@@ -874,7 +871,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <span>{{ T.limitRoom }}</span>
             <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="!owner" data-testid="your-server-limit-room" @change="saveForPeople">
           </label>
-          <p class="muted components-note">{{ T.limitsAbout }}</p>
           </template>
           <!-- Their reports sent here (0936): where theirs go unless they say otherwise; while it takes reports. -->
           <label v-if="forPeople.reports !== undefined && settings?.reports" class="check">
@@ -882,7 +878,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             {{ T.forPeopleReports }}
           </label>
           <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
-          <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
         </form>
         <template v-if="saidIn === 'forPeople'">
           <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
@@ -895,8 +890,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <!-- The workspaces it gives its accounts' people (0698). -->
     <section v-if="accounts?.on && given" class="settings-part">
       <fieldset class="pref-group">
-        <legend>{{ T.given }}</legend>
-        <p class="muted components-note">{{ T.givenAbout }}</p>
+        <legend>{{ T.given }}<HelpTip :text="T.givenAbout" :about="T.given" /></legend>
         <ul v-if="given.length" class="your-server-workspaces" data-testid="your-server-given">
           <li v-for="g in given" :key="g.workspace" :data-testid="`your-server-given:${g.name}`">
             <span>{{ g.name }} <span class="muted">{{ whomOf(g) }}</span></span>

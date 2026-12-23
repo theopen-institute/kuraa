@@ -167,6 +167,5 @@ async function close() {
     </label>
     <label class="preview-style-check"><input v-model="form.toc" type="checkbox" data-testid="style-toc" /> {{ S.toc }}</label>
     <label class="preview-style-check"><input v-model="form.numbered" type="checkbox" data-testid="style-numbered" /> {{ S.numbered }}</label>
-    <p class="muted preview-style-wide">{{ S.fontsHere }}</p>
   </form>
 </template>

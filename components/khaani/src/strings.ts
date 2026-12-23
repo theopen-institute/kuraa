@@ -56,7 +56,6 @@ export const S = {
   // Its settings for the workspace (Settings › Components › Kuraa Khaani).
   settings: 'Projects',
   librariesSetting: 'Each project’s library',
-  librariesAbout: 'Where New reading response looks. Others can’t reach your own library.',
   librariesNoLibrary: 'Turn on the Library component to choose one.',
   noProjects: 'No Khaani project yet. Make one from the ＋ menu.',
   noNote: (why: string) => `No note was added to its library entry: ${why}`,
@@ -76,7 +75,6 @@ export const S = {
   map: (categories: number, locations: number, args: number, done: number, plans: number) =>
     `${plural(categories, 'category', 'categories')}, ${plural(locations, 'location', 'locations')} · ${plural(args, 'argument', 'arguments')} · ${n(done)}/${n(plans)} next steps done`,
   unkinded: 'Not of a kind yet',
-  unkindedAbout: 'Give each a kind, and it joins its line of work.',
   chooseKind: 'Kind…',
   open: (title: string) => `Open ${title}`,
   codes: 'Codes',
@@ -142,7 +140,6 @@ export const S = {
   codesPage: 'The codes of a Khaani project',
   manageCodes: 'Manage codes',
   manageCodesAbout: 'Rename, arrange, merge and split codes',
-  codesAbout: 'Drag a code onto another to put it under it, or between two to put it beside them.',
   filterCodes: 'Find a code…',
   show: 'Show',
   codeFilters: { all: 'Every code', 'no-map': 'No concept map', once: 'Used once', unused: 'Not used', mismatched: 'Map to put right' } as Record<'all' | 'no-map' | 'once' | 'unused' | 'mismatched', string>,
@@ -217,6 +214,7 @@ export const S = {
   groupName: 'Name of the code to group them under…',
   groupOk: 'Group',
   clearSelection: 'Clear',
+  keys: 'Keyboard',
   keysHelp: '↑↓ move · Space chooses · ⌘] under the code above · ⌘[ out a level · Enter renames · ⌘Z undoes',
   // The merge's question (0843): what changes, said plainly, with the way that changes nothing beside it.
   mergeTitle: (from: string[], into: string) => (from.length === 1 ? `Merge “${from[0]}” into “${into}”?` : `Merge ${plural(from.length, 'code', 'codes')} into “${into}”?`),

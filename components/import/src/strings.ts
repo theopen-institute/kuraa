@@ -13,7 +13,6 @@ export const S = {
   /** Last in the list (0571): what is none of those kinds. */
   anyOther: { name: 'Any other file', hint: 'A PDF, a picture, a recording: added as it is' },
   /** One line for every kind: what an import makes, and what is added as it is (0571). */
-  makes: 'Each becomes a new folder of documents.',
   drop: 'Drop files or a folder here',
   or: 'or',
   chooseFile: 'Choose files…',

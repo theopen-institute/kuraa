@@ -28,7 +28,6 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   const path = await createNotes();
   await page.goto('/');
   await expect(page.getByRole('dialog', { name: 'Welcome to Kuraa' })).toBeVisible();
-  await expect(page.getByText('How others see you')).toBeVisible();
   await expect(page.getByLabel('Your name')).toBeFocused();
   // No link brought the host's address and access code, so they are asked for too.
   await expect(page.getByLabel('Host address')).toHaveValue(E2E.url);

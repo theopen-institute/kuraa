@@ -13,7 +13,6 @@ export const S = messages('theme-editor', {
   // The editor's sections (0555, 0560), in this order: what a theme is set in, how large and how spaced, its colours, and
   // whether a document's Markdown marks are shown.
   sections: { fonts: 'Fonts', sizes: 'Sizes and spacing', colours: 'Colours', markdown: 'Markdown' } as Record<'fonts' | 'sizes' | 'colours' | 'markdown', string>,
-  schemeAbout: 'Colours you don’t change stay Kuraa’s.',
   groups: {
     page: 'The page',
     text: 'Text',
@@ -69,7 +68,6 @@ export const S = messages('theme-editor', {
     'bg-red': 'Red background',
   } as Record<ThemeColour, string>,
   fontsUsed: 'Fonts used',
-  fontsAbout: 'Font names separated by commas. The first one this computer has is used.',
   fonts: { font: 'The app’s', serif: 'A document’s text', title: 'Its title and headings', mono: 'Code' } as Record<ThemeFont, string>,
   sample: { title: 'Chapter One: The Harbour at Night', font: 'Settings, menus and the file list', serif: 'The quick brown fox jumps over the lazy dog.', mono: 'const words = text.split(/\\s+/);' } as Record<ThemeFont, string>,
   faceOf: message('Kuraa’s fonts for {what}', 'what'),
@@ -79,7 +77,6 @@ export const S = messages('theme-editor', {
   systemFont: 'The system’s',
   faceKinds: { mono: 'Monospaced', serif: 'Serif', sans: 'Sans serif' } as Record<FaceKind, string>,
   broughtLegend: 'Fonts it brings',
-  broughtAbout: 'For a document’s text, title or code. They travel with the theme.',
   addFonts: 'Add fonts…',
   addFontsAbout: 'WOFF2, TTF or OTF files',
   addFontFolder: 'Add a folder…',
@@ -106,13 +103,8 @@ export const S = messages('theme-editor', {
   tooMany: message('a theme brings at most {n, number} font files', 'n'),
   fontsMissing: 'The theme’s fonts could not be loaded. Changing it now saves it without them.',
   marks: 'Show Markdown’s marks',
-  marksAbout: 'Shows the marks around **bold**, *italic*, `code`, links and # headings, dimmed.',
   // A theme's sizes in two groups: a document's, and the app's around it (the sidebar, menus, bars).
   sizeGroups: { document: 'Document', interface: 'Interface' } as Record<SizeGroup, string>,
-  sizeGroupsAbout: {
-    document: 'A document’s text.',
-    interface: 'The sidebar, menus, bars and dialogs.',
-  } as Record<SizeGroup, string>,
   sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-paragraph': 'Paragraph spacing', 'doc-above': 'Space above', 'doc-below': 'Space below', 'doc-headings': 'Headings', 'ui-text': 'Text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
     'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
@@ -147,18 +139,14 @@ export const S = messages('theme-editor', {
   changes: message('{n, plural, =0 {The same as {base}.} one {One change from {base}.} other {# changes from {base}.}}', 'n', 'base'),
   resetAll: 'Reset all',
   resetAllAbout: message('Everything back to {base}', 'base'),
-  /** Opened on a theme not one's own (0566): what is being made. */
-  notYours: message('This is your own theme, based on {base}.', 'base'),
   /** Its base no longer to be had (removed, or not on this computer). */
   baseGone: message('{base} (not here)', 'base'),
   baseGoneAbout: message('{base} is not here. Kuraa’s own is used instead.', 'base'),
   notColour: 'A colour is written #rgb or #rrggbb',
   readable: 'Readable',
-  readableAll: message('All {n, number} pairs are readable.', 'n'),
   readableNot: message('{n, plural, one {One pair is hard to read:} other {# pairs are hard to read:}}', 'n'),
   pair: message('{fore} on {back}', 'fore', 'back'),
   ratio: message('{ratio, number, ::.0}:1, at least {least, number}:1', 'ratio', 'least'),
-  asYouGo: 'Saved as you go, in this browser.',
   saving: 'Saving…',
   saved: 'Saved as one of your themes.',
   undo: 'Undo',

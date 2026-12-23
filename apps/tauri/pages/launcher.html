@@ -13,7 +13,6 @@
     body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
     main { width: min(760px, 92vw); }
     h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: 0.03em; }
-    .lead { color: var(--muted); margin: 0 0 24px; }
     .cards { display: grid; grid-template-columns: 1fr; gap: 16px; max-width: 380px; }
     section { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; }
     h2 { font-size: 15px; margin: 0; }
@@ -25,11 +24,9 @@
 <body>
   <main>
     <h1>Kuraa</h1>
-    <p class="lead">Edit folders of Pandoc markdown and R Markdown files, alone or live with others.</p>
     <div class="cards">
       <section>
         <h2>Your workspaces</h2>
-        <p>Folders on this computer, with every version kept: new ones, folders you open, and workspaces others shared with you. The app saves plain files, so other programs can use the folders at the same time.</p>
         <button id="home" type="button">Your workspaces</button>
         <button id="open" type="button" class="secondary">Open folder…</button>
       </section>

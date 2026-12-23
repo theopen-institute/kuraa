@@ -1,12 +1,10 @@
 // References' words, in its panel (Settings › Components › Library, under Library sources: 0667).
 export const S = {
   label: 'Library sources',
-  about: 'For citing with @ and browsing in the Library.',
   noSources: 'No reference library here. They open on a computer of yours.',
   noKey: (label: string) => `Add your ${label} key:`,
   addKey: (label: string) => `${label}’s key ›`,
   libraries: 'Searched when you type @',
-  librariesAbout: 'What you cite is copied into the workspace’s bibliography.',
   writes: (source: string) => `Written back to ${source}`,
   edits: (_source: string) => 'Edit its notes from the Library',
   marks: (_source: string) => 'Save marks made on its PDFs on your devices',

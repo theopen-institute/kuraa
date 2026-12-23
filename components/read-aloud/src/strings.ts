@@ -40,12 +40,9 @@ export const S = {
   /** Read aloud's panel of your settings (0721): which voices the player lists. */
   list: {
     label: 'Voices in the list',
-    about: 'The voices the player lists. More voices… there shows the rest.',
     yourLanguages: 'Only voices in your languages',
     yourLanguagesAbout: (names: string) => `${names}, and the document’s language.`,
-    yourLanguagesNone: 'Your browser’s languages, and the document’s.',
     better: 'Only the better voices',
-    betterAbout: 'Hides plain voices where a language has enhanced or premium ones.',
     count: (listed: number, all: number) => `${listed} of ${all} listed`,
     all: 'All',
     none: 'None',
@@ -53,7 +50,6 @@ export const S = {
     rulesAbout: 'Forget your own ticks.',
     loading: 'Looking for voices…',
     empty: 'No voices yet.',
-    later: 'Voices to download, or needing a key, are listed once ready.',
     /** A source's choice for this device (0881): 'Kokoro’s model'. */
     choiceOf: (source: string, choice: string) => `${source}’s ${choice.toLowerCase()}`,
   },

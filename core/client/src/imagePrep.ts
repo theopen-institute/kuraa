@@ -42,8 +42,6 @@ export interface ImageCandidate {
   /** An address in this page to show it at; null if it cannot be shown. */
   preview: string | null;
   removed: ImageDetail[];
-  /** Its file could not be read as it is: it is saved again from its picture. */
-  resaved: boolean;
   /** Kept at its own size only (GIF, SVG). */
   asIs: boolean;
   /** Its own size first, then smaller ones. */
@@ -57,7 +55,7 @@ export interface ImageCandidate {
 }
 
 export function candidate(original: File, name: string, alt: string): ImageCandidate {
-  return { original, name, alt, type: null, width: 0, height: 0, preview: null, removed: [], resaved: false, asIs: false, choices: [], chosen: -1, error: null, reading: true };
+  return { original, name, alt, type: null, width: 0, height: 0, preview: null, removed: [], asIs: false, choices: [], chosen: -1, error: null, reading: true };
 }
 
 /** The size choice chosen, if it is ready. */
@@ -127,7 +125,6 @@ async function read(c: ImageCandidate, isClosed: () => boolean, types: readonly 
     if (clean) own(c, clean.bytes, type);
     else if (picture && !c.asIs) {
       // A file that could not be read as it is, but shows: saved again from its picture.
-      c.resaved = true;
       const made = await draw(picture, picture.width, picture.height, type, cleaner);
       if (!made) {
         c.error = 'unreadable';

@@ -57,7 +57,6 @@ test('a language chosen in Settings › You: the host’s, one’s own from a fi
     await expect(language.locator('legend')).toHaveText(/^Langue/);
     await expect(page.getByTestId('settings-theme').locator('legend')).toHaveText(/^Thème/);
     await expect(language.getByTestId('language-choice')).toHaveValue('fr');
-    await expect(language.getByTestId('language-description')).toHaveText('Quelques mots de Kuraa, pour les tests.');
     await expect(language.getByTestId('language-coverage')).toContainText('messages translated');
     // Its translation that drops a value the English has is not used, and is said, for whoever mends the pack.
     await expect(language.getByTestId('language-refused')).toContainText('One translation is not used');

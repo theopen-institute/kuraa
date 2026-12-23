@@ -117,17 +117,11 @@ onMounted(() => field.value?.focus());
       </section>
       <details v-if="theirs.length > 0">
         <summary>{{ S.packages.fromEnvironment(theirs.length) }}</summary>
-        <p class="muted code-packages-env-note">{{ S.packages.environmentAbout }}</p>
         <ul class="code-pkg-chips">
           <li v-for="p in theirs" :key="p.name"><span class="code-pkg-name">{{ p.name }}</span> <span class="code-pkg-version">{{ p.version }}</span></li>
         </ul>
       </details>
     </div>
-    <p class="muted code-packages-note">{{ S.packages.kept }}</p>
-    <details class="code-packages-note">
-      <summary>{{ S.common.details }}</summary>
-      <span class="muted">{{ S.packages.keptDetails }}</span>
-    </details>
     <div class="modal-actions"><button type="button" :disabled="busy" @click="close">{{ S.common.close }}</button></div>
   </div>
 </template>

@@ -209,7 +209,8 @@ What lands on the base, which a server reads in a workspace not sealed, though t
 
 - **On for new workspaces**, once it has been used by a second person's devices, with a server, for a while.
 - **An invite link saying it**: pasted, a link for such a workspace still says its owner and its servers can read
-  everything in it, which says more than they can, as the link has no word for it.
+  everything in it, which says more than they can, as the link has no word for it. *Dropped: the dialog no longer says
+  how a link's workspace is read (0073, step 5).*
 - **A private file's place in an arranged folder everyone reads**, kept where only its readers read it (1b: it shows
   at the folder's top).
 - **Commit messages on the workspace's own branch naming a path in a space**: a rename's references rewritten in base

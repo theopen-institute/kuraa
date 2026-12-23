@@ -63,23 +63,20 @@ function mountCount(el: HTMLElement, doc: SurfaceDocument): () => void {
 
 /** Its settings, in Settings › Editor (1009): three switches, kept in this browser. */
 function mountSettings(el: HTMLElement): () => void {
-  const rows: [keyof CompositionPrefs, string, string][] = [
-    ['typewriter', S.typewriter, S.typewriterAbout],
-    ['count', S.showCount, S.showCountAbout],
-    ['fade', S.fade, S.fadeAbout],
+  const rows: [keyof CompositionPrefs, string][] = [
+    ['typewriter', S.typewriter],
+    ['count', S.showCount],
+    ['fade', S.fade],
   ];
   el.classList.add('composition-settings');
-  const boxes = rows.map(([key, label, about]) => {
+  const boxes = rows.map(([key, label]) => {
     const row = document.createElement('label');
     row.className = 'pref-check';
     const box = document.createElement('input');
     box.type = 'checkbox';
     box.dataset.testid = `composition-${key}`;
     box.addEventListener('change', () => setPref(key, box.checked));
-    const hint = document.createElement('span');
-    hint.className = 'pref-hint';
-    hint.textContent = about;
-    row.append(box, ` ${label}`, hint);
+    row.append(box, ` ${label}`);
     el.append(row);
     return [key, box] as const;
   });

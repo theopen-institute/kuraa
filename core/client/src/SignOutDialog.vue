@@ -103,7 +103,6 @@ function cancel() {
       <template v-if="lastAsk">
         <h2 id="sign-out-title">{{ S.onDevice.deleteAnywayAsk }}</h2>
         <p role="alert" data-testid="sign-out-last-copy">{{ S.onDevice.lastCopy }}</p>
-        <p>{{ S.onDevice.deleteAnywayAbout }}</p>
         <p v-if="error" class="menu-facts person-error" role="status">{{ error }}</p>
         <div class="modal-actions">
           <button type="button" :disabled="busy" @click="lastAsk = false">{{ S.common.cancel }}</button>
@@ -112,7 +111,6 @@ function cancel() {
       </template>
       <template v-else>
         <h2 id="sign-out-title">{{ S.onDevice.signOutAsk }}</h2>
-        <p>{{ S.onDevice.signOutAbout }}</p>
         <template v-if="!onlyHere">
           <label class="check">
             <input v-model="remove" type="checkbox" :disabled="busy" data-testid="sign-out-remove">
@@ -124,6 +122,7 @@ function cancel() {
               <input v-model="deleteKeys" type="checkbox" :disabled="busy" data-testid="sign-out-delete-keys">
               <span>{{ S.onDevice.deleteKeys }}</span>
             </label>
+            <p v-if="!deleteKeys" class="menu-facts">{{ S.onDevice.signOutAbout }}</p>
             <div v-if="deleteKeys" class="sign-out-warning" role="alert" data-testid="sign-out-keys-warning">
               <p v-for="w in warnings" :key="w" class="menu-facts">{{ w }}</p>
               <template v-if="keys?.recovery === 'here'">

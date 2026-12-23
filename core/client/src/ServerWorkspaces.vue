@@ -85,7 +85,6 @@ onMounted(load);
 <template>
   <section class="server-workspaces" :data-testid="`server-workspaces:${server.key}`">
     <p v-if="held.length" class="server-workspaces-held" data-testid="server-workspaces-held"><span class="server-workspaces-held-mark" aria-hidden="true">✓</span> {{ T.workspacesHeld(held.map((w) => w.name)) }}</p>
-    <p v-if="!list || rows.length" class="muted">{{ T.workspacesAbout(server.name) }}</p>
     <p v-if="!list && !error" class="muted">{{ T.workspacesLoading }}</p>
     <p v-else-if="list && !list.length" class="muted">{{ T.workspacesNone }}</p>
     <ul v-if="rows.length">
@@ -108,7 +107,6 @@ onMounted(load);
     </div>
     <p v-if="said" class="muted" role="status" data-testid="server-workspaces-said">{{ said }}</p>
     <p v-for="f in failed" :key="f" class="menu-facts warn" data-testid="server-workspaces-failed">{{ f }}</p>
-    <p v-if="held.length" class="muted">{{ T.workspacesTakeOut }}</p>
     <ErrorBanner v-if="error" :error="error" inline />
   </section>
 </template>

@@ -644,7 +644,6 @@ function saveToFile() {
           <span data-testid="theme-editor-changes">{{ S.changes(changed.size, baseLabel) }}</span>
           <button type="button" class="theme-editor-reset" :disabled="!changed.size" :title="S.resetAllAbout(baseLabel)" data-testid="theme-editor-reset-all" @click="resetAll">{{ S.resetAll }}</button>
         </p>
-        <p v-if="!ctx.start.own && !saved" class="menu-facts" data-testid="theme-editor-not-yours">{{ S.notYours(startBase?.label ?? S.kuraasOwn) }}</p>
         <p v-if="goneBase && baseKey === goneBase.key" class="menu-facts" data-testid="theme-editor-base-gone">{{ S.baseGoneAbout(goneBase.label) }}</p>
       </div>
     </div>
@@ -653,7 +652,6 @@ function saveToFile() {
       <h3 id="te-section-fonts" class="theme-editor-heading">{{ S.sections.fonts }}</h3>
       <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-fonts">
         <legend>{{ S.fontsUsed }}</legend>
-        <p class="menu-facts">{{ S.fontsAbout }}</p>
         <div v-for="f in THEME_FONTS" :key="f" class="theme-editor-font">
           <label :for="`te-font-${f}`" class="theme-editor-colour-name">{{ S.fonts[f] }}</label>
           <div class="theme-editor-font-pick">
@@ -743,7 +741,6 @@ function saveToFile() {
                 <button type="button" class="theme-editor-reset" :title="S.removeFontAbout(x.family)" :data-testid="`theme-editor-remove-family-${i}`" @click="removeFamily(x.family)">{{ S.removeFont }}</button>
               </li>
             </ul>
-            <p v-else class="menu-facts">{{ S.broughtAbout }}</p>
             <div class="theme-editor-brought-add">
               <button type="button" class="theme-editor-reset" :title="S.addFontsAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-fonts" @click="askFonts">{{ S.addFonts }}</button>
               <button v-if="pickFolder" type="button" class="theme-editor-reset" :title="S.addFontFolderAbout" :disabled="!fontsReady || adding" data-testid="theme-editor-add-font-folder" @click="askFontFolder">{{ S.addFontFolder }}</button>
@@ -763,7 +760,6 @@ function saveToFile() {
       <!-- A document's sizes and the interface's apart, so that the app's (the sidebar's text) are not taken for a document's. -->
       <fieldset v-for="group in SIZE_GROUPS" :key="group.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-sizes-${group.id}`">
         <legend>{{ S.sizeGroups[group.id] }}</legend>
-        <p class="menu-facts">{{ S.sizeGroupsAbout[group.id] }}</p>
         <div v-for="z in group.sizes" :key="z" class="theme-editor-size" :data-testid="`theme-editor-size-${z}`">
           <label :for="`te-size-${z}`" class="theme-editor-colour-name">{{ S.sizes[z] }}</label>
           <input
@@ -806,7 +802,6 @@ function saveToFile() {
           @click="scheme = s"
         >{{ S[s] }}</button>
       </div>
-      <p class="menu-facts">{{ S.schemeAbout }}</p>
 
       <fieldset v-for="g in GROUPS" :key="g.id" class="pref-group theme-editor-group" :data-testid="`theme-editor-group-${g.id}`">
         <legend>{{ S.groups[g.id] }}</legend>
@@ -845,18 +840,15 @@ function saveToFile() {
         </div>
       </fieldset>
 
-      <fieldset class="pref-group theme-editor-group" data-testid="theme-editor-readable">
+      <fieldset v-if="unreadable.length" class="pref-group theme-editor-group" data-testid="theme-editor-readable">
         <legend>{{ S.readable }}</legend>
-        <p v-if="!unreadable.length" class="menu-facts" data-testid="theme-editor-readable-all">{{ S.readableAll(checks.length) }}</p>
-        <template v-else>
-          <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
-          <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
-            <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
-              <span class="theme-editor-pair" :style="{ color: colours[x.fore], backgroundColor: colours[x.back] }">Aa</span>
-              {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
-            </li>
-          </ul>
-        </template>
+        <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
+        <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
+          <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
+            <span class="theme-editor-pair" :style="{ color: colours[x.fore], backgroundColor: colours[x.back] }">Aa</span>
+            {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
+          </li>
+        </ul>
       </fieldset>
     </section>
 
@@ -868,13 +860,12 @@ function saveToFile() {
         <input type="checkbox" :checked="draft.marks" data-testid="theme-editor-marks-shown" @change="showMarks(($event.target as HTMLInputElement).checked)" />
         <span>{{ S.marks }}</span>
       </label>
-      <p class="menu-facts">{{ S.marksAbout }}</p>
     </section>
 
     <!-- A save refused, and why; else colours that cannot be read, kept as a draft (0559), as from a draft it starts from. -->
     <p v-if="unsavedWhy" class="theme-editor-warn" role="status" data-testid="theme-editor-problem">{{ S.notSaved(unsavedWhy, saved || !!ctx.start.own) }}</p>
     <p v-else-if="heldWhy" class="theme-editor-warn" role="status" data-testid="theme-editor-held">{{ S.held(heldWhy) }}</p>
-    <p v-else class="menu-facts theme-editor-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : saved ? S.saved : S.asYouGo }}</p>
+    <p v-else-if="pending || saved" class="menu-facts theme-editor-kept" role="status" data-testid="theme-editor-kept">{{ pending ? S.saving : S.saved }}</p>
     <div class="menu-actions">
       <button type="button" :disabled="!canUndo" :title="S.undoAbout" data-testid="theme-editor-undo" @click="undo">{{ S.undo }}</button>
       <button type="button" :disabled="!canRedo" :title="S.redoAbout" data-testid="theme-editor-redo" @click="redo">{{ S.redo }}</button>

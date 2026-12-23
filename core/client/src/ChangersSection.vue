@@ -69,7 +69,6 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
             </label>
           </li>
         </ul>
-        <p class="menu-facts">{{ S.rules.chosenAbout }} {{ S.rules.adminAlways }}</p>
       </template>
     </template>
     <ErrorBanner v-if="error" :error="error" inline />

@@ -18,7 +18,7 @@ import WebKit
 
 enum PlatformServices {
   /** What the app gives, each at the version it offers, `major.minor` (each service a point of its own, 0403). */
-  private static let always: [String: String] = [
+  static let report: [String: String] = [
     // The system's spell checker (UITextChecker), for the menus the page draws itself (a table's).
     "spelling": "1.0",
     // The share sheet (UIActivityViewController): words, an address, files.
@@ -47,12 +47,16 @@ enum PlatformServices {
     // KuraaPlugin's shareFile, not here.
   ]
 
-  /** What the app gives, on this iOS: its menus (1017) where iOS opens one for being asked. */
-  static let report: [String: String] = Menus.offered ? always.merging(["popupMenus": "1.4"]) { $1 } : always
-
-  /** The report, with waking by push in a build given a wake relay. */
-  static var reportWithWake: [String: String] {
+  /** The report as the page has it: with the menus (1017) where iOS opens one for being asked. */
+  static var reportHere: [String: String] {
     var all = report
+    if Menus.offered { all["popupMenus"] = "1.4" }
+    return all
+  }
+
+  /** That, with waking by push in a build given a wake relay. */
+  static var reportWithWake: [String: String] {
+    var all = reportHere
     if Wake.relay != nil { all["wake"] = "1.0" }
     return all
   }

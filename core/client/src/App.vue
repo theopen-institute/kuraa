@@ -1430,6 +1430,7 @@ const paneApp = makePaneApp(shellState, {
   docMenu,
   openSync,
   narrow: oneAtATime,
+  formatBar,
   othersHere: () => bandOthers.value,
   fh,
   docs,

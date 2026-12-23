@@ -9,8 +9,8 @@ import { ONE_PANE_QUERY, ONE_PANE_WIDTH, PHONE_QUERY, PHONE_WIDTH, useNarrow } f
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (pattern: string) => globSync(pattern, { cwd: ROOT }).map((f) => ({ f, text: readFileSync(ROOT + f, 'utf8') }));
 const NAMED = [PHONE_WIDTH, ONE_PANE_WIDTH];
-/** Room for what is drawn, no behaviour with it: the shortcuts sheet's two tables one under the other; How it is kept's rows. */
-const LAYOUT_ALONE = ['core/client/src/WorkspaceKept.vue: 560', 'core/client/src/style.css: 760'];
+/** Room for what is drawn, no behaviour with it: the shortcuts sheet's two tables one under the other; How it is kept's rows; the margins of a document being made, the editor's in a narrow pane (1016). */
+const LAYOUT_ALONE = ['core/client/src/WorkspaceKept.vue: 560', 'core/client/src/style.css: 480', 'core/client/src/style.css: 760'];
 
 describe('the widths the app behaves otherwise at (1000 S8)', () => {
   afterEach(() => vi.unstubAllGlobals());

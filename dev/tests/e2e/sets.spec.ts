@@ -557,9 +557,18 @@ test('Open what you add opens one added by Return at once (1002)', async ({ page
   await field.fill('Mend the fence');
   await field.press('Enter');
   await expect(page.getByTestId('pane-making').locator('h1')).toHaveText('Mend the fence');
+  // Where the document's own will be, and as large: nothing moves as it comes.
+  const placed = (at: Locator) => at.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const { x, y, width, height } = r.getBoundingClientRect();
+    return { at: [x, y, width, height].map(Math.round), size: getComputedStyle(el).fontSize };
+  });
+  const making = await placed(page.getByTestId('pane-making').locator('h1'));
   make();
   await expect(page.getByTestId('pane-making')).toHaveCount(0);
   await expect(page.locator('h1.editor-title')).toHaveText('Mend the fence');
+  await expect.poll(() => placed(page.locator('h1.editor-title'))).toEqual(making);
   await expect.poll(() => page.evaluate(() => {
     const at = document.activeElement;
     return at instanceof HTMLElement && at.isContentEditable && !at.matches('.editor-title');

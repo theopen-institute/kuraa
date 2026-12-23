@@ -74,6 +74,8 @@ export interface PaneGroupApp {
   readonly shell: Shell;
   readonly shownDrawn: ReadonlyMap<string, number>;
   readonly docMenu: { anchor: HTMLElement } | null;
+  /** The formatting bar over the text (0396): shown. */
+  readonly formatBar: boolean;
   readonly features: FeatureHost['features']['value'];
   readonly overPanels: FeatureHost['overPanels']['value'];
   readonly footPanels: FeatureHost['footPanels']['value'];
@@ -280,8 +282,8 @@ onBeforeUnmount(() => gripDown?.());
         <FeatureMount :key="v.tab.id + '|' + v.tab.page + '|' + JSON.stringify(v.tab.arg)" class="folder-view" testid="feature-page" :mount="v.pageMount" />
       </div>
       <!-- A document still being made (1016): its title, where the document will be. -->
-      <div v-else-if="v.tab?.kind === 'making'" class="pane-making" role="status" :aria-label="S.panes.making(v.tab.title)" data-testid="pane-making">
-        <div class="editor-pane"><div class="editor-scroll"><div class="editor-mount"><div class="editor-prose ProseMirror"><h1 class="editor-title">{{ v.tab.title }}</h1></div></div></div></div>
+      <div v-else-if="v.tab?.kind === 'making'" class="pane-making" :class="{ 'bar-to-come': app.formatBar }" role="status" :aria-label="S.panes.making(v.tab.title)" data-testid="pane-making">
+        <div class="pane-making-page"><h1 class="pane-making-title">{{ v.tab.title }}</h1></div>
       </div>
       <!-- Nothing open as the workspace opens, its files not come yet (0911: for a while on a slow line): said, not left blank. -->
       <div v-else-if="!v.tab && app.ready && !app.workspace && !app.editingSettings" class="pane-opening" role="status" data-testid="pane-opening">{{ S.panes.opening }}</div>

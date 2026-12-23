@@ -600,6 +600,11 @@ recommendations. Logs can start afresh if that will be cleaner."* Built, each wi
 The rest of step 5 (the join as one entry, one `settings` entry, `drop` gone, `xwing` in the statement) is far
 smaller to build after 3 than beside the forms of before, so it waits on the answer.
 
+**The owner's answer (23 December):** *"We don't need to clear out the past record log. I only offered that if it
+simplifies things."* So no log starts afresh: the workspaces there are keep their logs, and the forms of before stay
+read. The rest of step 5 is then left too: beside the forms of before, each of its new entries is one more form to
+read, not one fewer. It is taken up again only if the forms of before are ever let go.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -646,7 +651,7 @@ smaller to build after 3 than beside the forms of before, so it waits on the ans
      `refusal` over the log as it stands: what the app asks before a change to who is in or who may change what
      (`adminOp`), and before offering to make a refused change again (`mayRedo`). A link's own check
      (`refuseGrant`) goes with the join's entry, below.
-   - *Waiting on the first item under Not decided:* the join as one entry, `unlink` alone, one `settings` entry,
+   - *Left (the logs do not start afresh, 23 December):* the join as one entry, `unlink` alone, one `settings` entry,
      `drop` gone, the forms of before 0915 (`start`), `xwing` in the statement.
 6. **What is refused shown** to the owner and the admins, with its place and its cause, as above. *Built (23
    December), in Health, which is theirs already:* under each line of a change that had no effect, where it fell
@@ -663,8 +668,8 @@ smaller to build after 3 than beside the forms of before, so it waits on the ans
 
 ## Not decided
 
-- **Whether each workspace's log starts afresh.** *The owner (23 December): it may, if that is cleaner. Looked at
-  again above (three ways, none cleaner in 0.37 but the one that carries nothing over): asked again.* The owner's workspaces on this Mac (23 read) hold 31 joins and 45
+- **Whether each workspace's log starts afresh.** *Settled by the owner (23 December): no. It was offered only if it made things simpler, and it does
+  not without the workspaces there are being claimed again; the forms of before stay read, and the rest of step 5 is left.* The owner's workspaces on this Mac (23 read) hold 31 joins and 45
   admits in 9 of them, 28 `sealed` and `sealed-refs` in 15, a `start` in 20, one `drop`, no `rule`. So for the
   join, the settings and `start`, a simpler entry written from now on leaves the reader no simpler: it must still
   read what is there, or those workspaces lose who is in and how they are sealed. The reader is simpler only where

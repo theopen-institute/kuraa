@@ -62,8 +62,8 @@ the clear.
    - **Duplicate…** under Workspace settings, which copies the folder beside the workspace's and opens the copy as
      above, with the same box, so that a workspace need not be duplicated in Finder first.
    - **Said.** Permissions: *Unsealed: its owner and its servers read everything in it.* A link to it says, as it does
-     now for a workspace not yet sealed, *Its owner, and its servers, read everything in it* (0073, step 5). The server
-     page says it reads it, as before 0757.
+     now for a workspace not yet sealed, *Its owner, and its servers, read everything in it* (0073, step 5; *no longer
+     said since 2026-12-23*). The server page says it reads it, as before 0757.
    - **Sealing it later: Seal…**, the button 0778's step 3 removed, back for a workspace founded unsealed alone, the
      owner's word (`Peers.seal`, kept for the tests). Sealed, it stays so, as any sealed workspace, unless step 2.
 2. **Unseal…, the owner's word on a sealed workspace.** A policy operation `unsealed`, the owner's alone, in a sealed

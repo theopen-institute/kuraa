@@ -44,7 +44,6 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', '/hub/api/people/switch', 'owner'],
   ['GET', '/hub/api/people/nothing', 'owner'],
   ['POST', '/hub/api/people/nothing', 'owner'],
-  ['POST', '/hub/api/invite-about', 'owner'],
   ['GET', '/hub/api/device', 'token'],
   ['PUT', '/hub/api/device', 'owner'],
   ['GET', '/hub/api/saving', 'token'],
@@ -199,7 +198,7 @@ describe('the hub’s routes', () => {
 
   it('answer a body that is no object with 400, where a route reads one (1000 R2), never a 500', async () => {
     const h = await started({ root: temp('kuraa-routes-null-') });
-    for (const [method, path] of [['POST', '/hub/api/workspaces/open'], ['PUT', '/hub/api/settings'], ['POST', '/hub/api/invite-about'], ['POST', '/hub/api/components'], ['POST', '/hub/api/components/check']] as const) {
+    for (const [method, path] of [['POST', '/hub/api/workspaces/open'], ['PUT', '/hub/api/settings'], ['POST', '/hub/api/components'], ['POST', '/hub/api/components/check']] as const) {
       const r = await fetch(h.url + path, { method, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: 'null' });
       expect({ status: r.status, error: ((await r.json()) as { error?: string }).error }, `${method} ${path}`).toEqual({ status: 400, error: 'The request’s body is a JSON object' });
     }

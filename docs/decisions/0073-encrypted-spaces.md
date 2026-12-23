@@ -663,7 +663,8 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        yours alone.
      - Said before anyone joins: an invite link says how its workspace is read (`s:r`, readers only; `s:o`, the owner
        too), unsigned as its maker's name is, as once in the policy says it; **Add a workspace** says it as a link is
-       pasted (`POST /hub/api/invite-about`).
+       pasted (`POST /hub/api/invite-about`). *Since 2026-12-23 it no longer does, nor is there the route: the owner
+       found it not needed there. The link still carries it.*
      - Where servers are said, in a sealed workspace: that a server keeps the files only some people read without
        being able to read them (at first *it knows who is in the workspace, never what is in it*, which holds only from
        step 8: corrected with step 6).

@@ -197,8 +197,6 @@ export const HUB_WORKSPACES = {
   fromRepository: coreRoute({ method: 'POST', path: '/hub/api/workspaces/repository', body: wire<{ url: string; progress?: string }>(), reply: wire<{ workspace: HubWorkspace; yours?: true }>() }),
   /** The folders in a folder of the host's computer (from home, if none is given). */
   folders: coreRoute({ method: 'GET', path: '/hub/api/folders', query: wire<{ path?: string; hidden?: '1' }>(), reply: wire<FolderListing>() }),
-  /** What an invite link says before joining by it (0073, step 5): who made it, and how its workspace is read; null where it is no link. */
-  inviteAbout: coreRoute({ method: 'POST', path: '/hub/api/invite-about', body: wire<{ invitation: string }>(), reply: wire<{ by: string; reading: 'open' | 'readers' | 'owner' } | null>() }),
   /** The repositories that could be made for a new workspace's backups (0466). */
   backupOffers: coreRoute({ method: 'GET', path: '/hub/api/backup-offers', reply: wire<{ offers: BackupOffer[] }>() }),
   /** A file or folder of one workspace moved into a folder ('' the top) of another (0393); several chosen together (`paths`), each checked before any goes. */

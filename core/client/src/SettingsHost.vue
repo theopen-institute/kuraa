@@ -35,8 +35,10 @@ import type { SaveChoice, SaveChoices } from '@kuraa-writer/page-kit';
 const budget = useBudget();
 /** A Mac or an iPhone, whose system names the modes that save (0895). */
 const apple = isMac();
-// Links from other apps (0391, step 2): whether those that change something are asked about, on this device.
+// Links from other apps (0391, step 2): whether those that change something are asked about, on this device. Here only
+// where one's question was answered Don't ask again, to take that back (1015): before it, nothing here says what it is for.
 const platform = usePlatform();
+const linksWereFree = linksAllowed();
 const linksFree = shallowRef(linksAllowed());
 function allowLinks(allowed: boolean) {
   setLinksAllowed(allowed);
@@ -101,7 +103,7 @@ const folder = useFolderChoice(props.form, () => props.shell, 'workspaces');
         </fieldset>
         <!-- Whether this device looks for updates on its own (0964): kept at once, as what it saves is. -->
         <SettingsUpdateLooks v-if="canChangeSettings" :hub="hub" :app="!!shell.onUpdateReady" />
-        <fieldset v-if="platform().has('links')" class="settings-part pref-group" data-testid="pref-links">
+        <fieldset v-if="linksWereFree && platform().has('links')" class="settings-part pref-group" data-testid="pref-links">
           <label class="pref-check">
             <input type="checkbox" :checked="linksFree" data-testid="pref-links-allowed" @change="allowLinks(($event.target as HTMLInputElement).checked)" />
             {{ S.links.allowed }}

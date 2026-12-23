@@ -523,7 +523,7 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
 });
 
-test('New document in the toolbar goes to the field, and Open what you add opens one added by Return at once (1002)', async ({ page }) => {
+test('Open what you add opens one added by Return at once (1002)', async ({ page }) => {
   const folder = `open-added-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
   expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);
@@ -531,10 +531,7 @@ test('New document in the toolbar goes to the field, and Open what you add opens
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md');
 
-  // The toolbar's New document: the cursor in the field at the top of the list.
   const field = page.getByTestId('set-new');
-  await page.getByTestId('set-new-button').click();
-  await expect(field).toBeFocused();
 
   // Open what you add, in Open in's menu: unticked at first, kept in the set's file once ticked.
   await page.getByTestId('set-open-as').click();

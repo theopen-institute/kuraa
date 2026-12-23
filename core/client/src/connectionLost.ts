@@ -4,10 +4,17 @@
 // (0635) for the open document's path.
 // Browser specs: polish.spec.ts, components-folder.spec.ts
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { onCameBack } from './cameBack.js';
 import { useShellState } from './shellState.js';
 import type { RoomStatus, WorkspaceLink } from './types.js';
 
 const OFFLINE_GRACE_MS = 3500;
+/**
+ * Where the host is this app's own, on this device (1015): no network lies between them, and it is lost only while the
+ * app starts it again, which it does by itself (a phone, back after the system took the host's socket). Longer than that
+ * takes, so what is said is that something is wrong, not that it is starting.
+ */
+const OWN_HOST_GRACE_MS = 12_000;
 
 export interface ConnectionLostOptions {
   /** The active pane's room's standing (panes.ts). */
@@ -16,6 +23,8 @@ export interface ConnectionLostOptions {
   typed: () => boolean;
   /** The workspace's link to its host, as last asked (workspaceSync.ts). */
   link: () => WorkspaceLink | null;
+  /** The host is this app's own, started by it on this device. */
+  own: () => boolean;
 }
 
 export function useConnectionLost(o: ConnectionLostOptions) {
@@ -30,18 +39,33 @@ export function useConnectionLost(o: ConnectionLostOptions) {
     const link = o.link();
     return link ? !link.reachable : false;
   });
-  watch(hostLost, (lost) => {
-    // Trying again (connecting) neither clears the banner nor starts its time again: it is counted from the loss.
-    if (lost === null) return;
-    if (lost) {
-      if (!offline.value && offlineTimer === undefined) offlineTimer = setTimeout(() => ((offline.value = true), (offlineTimer = undefined)), OFFLINE_GRACE_MS);
-      return;
-    }
+  /** The time a loss is given, from now. */
+  const begin = () => {
+    clearTimeout(offlineTimer);
+    offlineTimer = setTimeout(() => ((offline.value = true), (offlineTimer = undefined)), o.own() ? OWN_HOST_GRACE_MS : OFFLINE_GRACE_MS);
+  };
+  const end = () => {
     clearTimeout(offlineTimer);
     offlineTimer = undefined;
     offline.value = false;
+  };
+  watch(hostLost, (lost) => {
+    // Trying again (connecting) neither clears the banner nor starts its time again: it is counted from the loss.
+    if (lost === null) return;
+    if (!lost) end();
+    else if (!offline.value && offlineTimer === undefined) begin();
   });
-  onBeforeUnmount(() => clearTimeout(offlineTimer));
+  // The page back in front (0943): its connections are made again now, so a loss from before is counted from here. A
+  // timer the system froze with the page had run out the moment it was back, and said the loss at once (1015).
+  const stopBack = onCameBack(() => {
+    if (!offline.value && offlineTimer === undefined) return;
+    end();
+    begin();
+  });
+  onBeforeUnmount(() => {
+    clearTimeout(offlineTimer);
+    stopBack();
+  });
   /** The host refused the page's access code. */
   const rejected = computed(() => o.status()?.connection === 'unauthorized');
   return { offline, rejected };

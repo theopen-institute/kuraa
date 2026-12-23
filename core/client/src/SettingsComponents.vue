@@ -63,6 +63,7 @@ import { S } from './strings.js';
 import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { YouPlace } from './youLayers.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { explain } from './errors.js';
 import RenderSettings from './RenderSettings.vue';
 import RunSettings from './RunSettings.vue';
 import SlotChoices from './SlotChoices.vue';
@@ -218,6 +219,7 @@ const offeredOf = (id: string): PageLine[] => {
 const envName = (label: string) => title(label.replace(/\s*\(not sandboxed\)\s*$/i, ''));
 const tools = shallowRef<ToolsInfo | null>(null);
 const toolError = shallowRef<unknown>(null);
+const sameProblem = computed(() => !!componentsError.value && !!toolError.value && explain(componentsError.value).text === explain(toolError.value).text);
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Gone: an answer that comes after sets nothing going again. */
 let gone = false;
@@ -882,7 +884,8 @@ watch(shownPage, (p) => {
       <!-- A tab for each level (0614): You, Workspace, Device; under each, every group a card of its own, its rows in it. -->
       <section class="components-parts" data-testid="components">
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
-        <ErrorBanner v-if="toolError" :error="toolError" inline />
+        <!-- Not said twice, where both could not be asked for one reason: the host not reached (1015). -->
+        <ErrorBanner v-if="toolError && !sameProblem" :error="toolError" inline />
         <!-- How many are on for you; and how many need attention, pressed to show only those (0592, step 3). -->
         <!-- Whose each tab's switches are, behind a (?) (0657). -->
         <p v-if="available" class="pref-note components-count">

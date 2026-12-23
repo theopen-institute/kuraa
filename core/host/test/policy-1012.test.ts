@@ -326,6 +326,24 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(logStateOf(read.order, WS, w.genesis.id, { state: 'not a state', covered })).toEqual(top);
   });
 
+  // Asked of the policy as it stands, not of an entry of the log (Health, of each refused change: may it be made again?):
+  // who is who as at the log's end. It threw for a change naming a key (a computer removed), found by the review of 23 December.
+  it('says whether a change naming a key would be refused now, from the top and from a state said in full', () => {
+    const w = workspace();
+    const bo = person();
+    const bos = device();
+    w.records.push(...who(bo, bos));
+    w.op(member(bo), w.laptop);
+    const drop: PolicyOp = { t: 'drop', key: hex(bos.signing) };
+    expect(w.policy().refuses(drop, w.ada.id, hex(w.laptop.signing))).toBeNull();
+    expect(w.policy().refuses(drop, bo.id, hex(bos.signing))).toBeNull();
+    expect(w.policy().refuses({ t: 'drop', key: hex(w.laptop.signing) }, bo.id, hex(bos.signing))).toBe('notAdmin');
+    w.settle(w.laptop);
+    expect(w.read().base).not.toBeNull();
+    expect(w.policy().refuses(drop, w.ada.id, hex(w.laptop.signing))).toBeNull();
+    expect(w.policy().refuses(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.ada.id, hex(w.laptop.signing))).toBeNull();
+  });
+
   // What Health shows (Identity.refusals): a policy taken up from a state knows only what was refused since.
   it('what was refused before a state said in full is still said by the log read from the top', () => {
     const w = workspace();

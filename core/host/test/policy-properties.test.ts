@@ -290,7 +290,7 @@ function summary(p: Policy) {
     out: sorted([...p.out.people]),
     clashes: p.clashes,
     counted: [...p.counted].sort(),
-    usedLinks: [...p.usedLinks].sort(),
+    usedLinks: [...p.usedBy.keys()].sort(),
     dropped: sorted([...p.out.keys]),
     servers: [...p.servers].sort(),
   };

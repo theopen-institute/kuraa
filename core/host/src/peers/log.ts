@@ -6,8 +6,7 @@
 // before it (policyByLog), and by nothing after: what an identity does later, a key revoked later, a statement made
 // later, change nothing of what came before them in the log.
 //
-// What this takes the place of (who.ts, policyInOrder; policyOrder.ts, arrange): who is who worked out once from all
-// the records, with where each key's word ended estimated from them.
+// Before it, who is who was worked out once from all the records, with where each key's word ended estimated from them.
 import { hashing } from '../base/crypto.js';
 import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
 import TinyQueue from 'tinyqueue';
@@ -96,6 +95,8 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
     done.add(key);
   }
+  // Only what is placed asked for (a checkpoint's state worked out): no tail made.
+  if (!withTail) return { order, tail: [], settles: 0, waitsFor: null, lacks };
   // The tail: what is held and not placed, each after what it rests on.
   const settled = new Set(placed);
   const tail: string[] = [];
@@ -248,7 +249,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const stuckOps = linear.map((id) => `p:${id}`).filter((k) => nodes.has(k) && !out.has(k));
   tail.push(...stuckOps, ...left.map((id) => `p:${id}`), ...[...stuck.filter((k) => !k.startsWith('p:')), ...waiting].sort());
   const first = tail.findIndex((k) => waits.has(k));
-  if (!lacks && withTail) for (const key of tail) put(key);
+  if (!lacks) for (const key of tail) put(key);
   return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
 }
 
@@ -319,30 +320,20 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
     } else if (WHO_KINDS.has(r.kind)) now = null;
     before.push(r);
   }
-  const then = (e: { id: string }) => at.get(e.id)!();
-  const cut = (key: string, e: { id: string }) => {
-    const { w } = then(e);
-    return w.personOf.has(key) ? undefined : w.cut.get(key);
-  };
+  // Who was who just before an operation; for one that is not of the log (asked of the policy as it stands:
+  // Policy.refuses), at its end.
+  const end = thenAt(before.length);
+  const then = (e: { id: string }) => (at.get(e.id) ?? end)();
   const ctx: PolicyContext = {
     workspace,
     pin,
-    personOf: (key, e) => {
-      if (!e) return null;
-      // The person it names (0918), where the key is theirs by the entries before it. Not the number of the statement
-      // it names: a statement is an entry before it, or the key is not theirs yet; and a later statement of the same
-      // claim, which replaces the one held, must change nothing placed (the review of 22 December).
-      const p = personOfKey(then(e).w, key);
-      return e.person === undefined || p === e.person ? p : null;
+    personOf: (key, e) => personOfKey(then(e).w, key),
+    ended: (key, e) => {
+      const { w } = then(e);
+      return !w.personOf.has(key) && w.cut.has(key);
     },
-    whose: (key, e) => personOfKey(then(e).w, key),
-    cutKey: (key, e) => {
-      const c = e && cut(key, e);
-      return c ? { ...c, ops: [] } : undefined;
-    },
-    ended: (key, e) => !!cut(key, e),
-    identityKey: (person, key, _n, e) => {
-      const state = e && then(e).ids.get(person);
+    identityKey: (person, key, e) => {
+      const state = then(e).ids.get(person);
       return !!state && keyNow(state, key);
     },
   };
@@ -355,15 +346,15 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
  * (`order`: what it and those before it place, logOrder's), and every device works out again before following it. In
  * it: all the entries after are judged by (judging.ts, stateSaid: who owns the workspace, who is in each group and as
  * what, what each may read and change, the spaces, the servers, who and which keys are out and what of theirs still
- * counts, the links used and ended, what is published, how it is sealed, each maker's share), and whose each signing
- * key is, or was. Not in it: names and box keys (a later statement of the same claim changes them, and nothing of who
+ * counts, the links used and ended, what is published, how it is sealed, each maker's share, which operations a later
+ * one may name), and what each entry said of who is who (who.ts, WhoFact). Not in it: names and box keys (a later statement of the same claim changes them, and nothing of who
  * is in), what a device alone knows (what it waits for), and which entries were refused and why. The same whether read
  * from the genesis or taken up from a state said in full on the way (`from`). A change to what this says is a change
  * of protocol: a device reading otherwise follows no checkpoint.
  */
 export const logState = (order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): string => logStateOf(order, workspace, pin, from).state;
 
-/** logState, with what it is the hash of on the judging's side: the state in full (`said`), which a checkpoint may carry. */
+/** logState, with what it is the hash of: the state in full (`said`), which a checkpoint may carry. */
 export function logStateOf(order: readonly MemberRecord[], workspace: string, pin: string | null, from?: SaidState): { state: string; said: string } {
   const p = policyByLog(order, workspace, pin, from);
   const base = from ? readFull(from.state) : null;
@@ -375,8 +366,6 @@ export function logStateOf(order: readonly MemberRecord[], workspace: string, pi
   const who = [...facts.values()];
   // One text: the judging's own (said one way already; null where the log holds no policy yet), then the facts.
   const said = `{"judging":${p.said() || 'null'},"who":${JSON.stringify(who)}}`;
-  const stood = factRecords(who, workspace);
-  const w = whoOf(stood.records, identitiesOf(stood.records), true, stood.servers);
-  const pairs = <V>(m: Map<string, V>, of: (v: V) => unknown) => [...m].sort(([a], [b]) => least(a, b)).map(([k, v]) => [k, of(v)]);
-  return { said, state: hashing('sha256').update(JSON.stringify(['kuraa-log-state-3', workspace, pin, said, pairs(w.personOf, (x) => x.key), pairs(w.cut, (c) => c.person)])).digest('hex') };
+  // The hash is of that text, with the workspace and the genesis it is read from: nothing beside it.
+  return { said, state: hashing('sha256').update(JSON.stringify(['kuraa-log-state-3', workspace, pin, said])).digest('hex') };
 }

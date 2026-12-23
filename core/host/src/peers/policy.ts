@@ -234,9 +234,7 @@ export interface PolicyParts {
   heads: string[];
   /** How many handovers have counted (0979): the next one's identity signs the number after. */
   handovers?: number;
-  /** Links for one person that let someone in. */
-  usedLinks?: Set<string>;
-  /** Of those, whom each let in: a person, or a server (0099). */
+  /** Whom each link for one person that let someone in let in: a person, or a server (0099). */
   usedBy?: Map<string, string>;
   /** Files' and folders' permissions (0069): path (or its hash) → who may change it, and who reads what is made in it. */
   perms?: Map<string, Perm>;
@@ -301,7 +299,6 @@ export class Policy {
   readonly awaits: string | null;
   readonly applied: string[];
   readonly heads: string[];
-  readonly usedLinks: Set<string>;
   /** Whom each link for one person let in. */
   readonly usedBy: Map<string, string>;
   readonly perms: Map<string, Perm>;
@@ -366,7 +363,6 @@ export class Policy {
     this.awaits = p.awaits ?? null;
     this.applied = p.applied;
     this.heads = p.heads;
-    this.usedLinks = p.usedLinks ?? new Set();
     this.usedBy = p.usedBy ?? new Map();
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];

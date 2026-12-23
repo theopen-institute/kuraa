@@ -1,6 +1,6 @@
 // The log's order settled by checkpoints (0903, 1013): records of kind `checkpoint`, each naming the one before it
 // (none: the first) and what it places after it, in order (log.ts: the policy's operations, key revocations and the
-// changes of identities by their record's key, PLACED_KINDS; each identity's claim on a signing key by the claim,
+// changes of identities by their record's key; each identity's claim on a signing key by the claim,
 // claimKey, the first placed on a key standing, 0939). The chain of checkpoints is the settled part of the log; after
 // it, what is held and not placed (log.ts, logOrder). Who may write one: a device of the owner's, as the policy stands
 // at the end of the checkpoint before it (the first: as it stands over its own places, which begin with the owner's
@@ -13,11 +13,8 @@
 // device reads, and every device holding the same records reads the same order.
 import { hashing } from '../base/crypto.js';
 import type { Policy } from './policy.js';
-import { MOST_PLACED, policyEntry, type MemberRecord, type RecordKind } from './records.js';
+import { MOST_PLACED, policyEntry, type MemberRecord } from './records.js';
 import { logKey } from './log.js';
-
-/** The kinds a checkpoint places by their record's key (recordKey): operations, key revocations and the changes of identities (1013); a statement by its claim. */
-export const PLACED_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'revoke-key', 'key-event']);
 
 export interface Checkpoint {
   /** Its ID: the hash of what it says (checkpointId); the record's `subject`, what the next names as `previous`. */
@@ -118,7 +115,7 @@ export interface Chain {
   /**
    * The handovers it makes final (0942), in its order: each an `owner` operation that counted as the policy stood at
    * the end of the checkpoint that placed it, over what the chain had placed till then and nothing after. Such a one
-   * counts for good (judging.ts), and a device that followed it reads no chain without it (`handover`, readChain).
+   * stays read (givenAway, below), and a device that followed it reads no chain without it (`handover`, readChain).
    */
   final: string[];
   /**
@@ -176,7 +173,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   // `writers`: of its signing keys, those it counts by (the owner's, cut and dropped by nothing before it).
   // `final`: the handovers it places that count at its end; `givers`: who gave each (the owner just before it).
   // `base`: the last state said in full on the path up to it, its own where it says one: what those after are judged from.
-  interface Step { c: Checkpoint | null; records: MemberRecord[]; writers: string[]; final: string[]; givers: string[]; before: Step | null; depth: number; after: Policy | null; base: Base | null }
+  interface Step { c: Checkpoint | null; records: MemberRecord[]; writers: string[]; final: string[]; givers: string[]; before: Step | null; after: Policy | null; base: Base | null }
   const along = <T>(s: Step | null, of: (s: Step) => T[]): T[] => {
     const parts: T[][] = [];
     for (let at = s; at; at = at.before) parts.push(of(at));
@@ -206,7 +203,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const disagrees: string[] = [];
   // Depth first, with a stack of its own (a chain may be long), each step's places on the path while it is walked.
   interface Frame { step: Step; children: Checkpoint[]; i: number; went: boolean }
-  const root: Step = { c: null, records: [], writers: [], final: [], givers: [], before: null, depth: 0, after: null, base: null };
+  const root: Step = { c: null, records: [], writers: [], final: [], givers: [], before: null, after: null, base: null };
   const frames: Frame[] = [{ step: root, children: byPrevious.get(null) ?? [], i: 0, went: false }];
   while (frames.length) {
     const top = frames[frames.length - 1]!;
@@ -231,7 +228,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       continue;
     }
     const placed = records as MemberRecord[];
-    const next: Step = { c, records: placed, writers: [], final: [], givers: [], before: step, depth: step.depth + 1, after: null, base: step.base };
+    const next: Step = { c, records: placed, writers: [], final: [], givers: [], before: step, after: null, base: step.base };
     // Judged by the policy at the end of the one before it; the first by the policy over its own places.
     next.writers = writersOf(next, step.c ? judged(step) : judged(next));
     if (!next.writers.length) continue;
@@ -382,13 +379,10 @@ export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: reado
   const settles = Math.min(read.settles ?? read.tail.length, MOST_PLACED);
   if (read.waitingFor || !settles) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
-  const placed = read.tail.slice(0, settles).map(placeKey);
+  const placed = read.tail.slice(0, settles).map(logKey);
   const full = read.fullAfter?.(placed);
   return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(full !== undefined ? { full } : {}) };
 }
 
 /** A state that says nothing, where none is asked for (a test's judge). */
 export const NO_STATE = '0'.repeat(64);
-
-/** What a checkpoint places an entry of the tail by (log.ts, logKey). */
-export const placeKey = logKey;

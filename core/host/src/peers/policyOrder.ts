@@ -5,7 +5,7 @@ import { claimants, identitiesOf, personOfKey, whoOf, type Who } from './who.js'
 import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
-import { PLACED_KINDS, checkpointsOf, readChain, type Base, type Checkpoint, type ChainJudge } from './checkpoints.js';
+import { checkpointsOf, readChain, type Base, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import type { SaidState } from './log.js';
 import { LOG_KINDS, logKey, logOrder, logState, logStateOf, policyByLog } from './log.js';
 
@@ -81,7 +81,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
-  const held = new Map(mine.filter((r) => PLACED_KINDS.has(r.kind) || r.kind === 'vouch').map((r) => [logKey(r), r]));
+  const held = new Map(mine.filter((r) => LOG_KINDS.has(r.kind)).map((r) => [logKey(r), r]));
   const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed), handover) : { chain: [], owner: null, keys: [], base: null, final: [], waitingFor: null, disagrees: [] };
   const from = saidBy(read.keys, read.base);
   const log = logOrder(mine, workspace, read.keys);

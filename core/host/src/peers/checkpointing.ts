@@ -1,8 +1,8 @@
 // The policy's checkpoints written (0903): on each of the owner's devices, when the records change and something waits
 // to be placed, after a wait of a second or two at random (two devices of the owner's seldom write at once), the next
 // checkpoint as the order reads it (checkpoints.ts, nextCheckpoint), unless one placing it came meanwhile. Nothing on a
-// server, nothing on any other device; nothing while this device joins or copies, nor on top of a checkpoint of the
-// owner's whose state this device works out otherwise (1013: it would fork the chain over a record not here yet). Each
+// server, nothing on any other device; nothing while this device joins or copies. Where a checkpoint of the owner's says a state
+// this device works out otherwise, it writes on from the last it agrees with, beside that one (1013). Each
 // says the state the log makes up to its last place (log.ts, logState). What Settings and Health say of settling (how
 // far the chain has come, since when something has waited, what is read otherwise) is read here too, on every device.
 import type { Identity } from './identity.js';
@@ -16,7 +16,7 @@ export const WRITE_WAIT_MS: readonly [number, number] = [1000, 2500];
 
 /** How far the policy's order has settled here (0903): what Settings › This workspace and Health say of it. */
 export interface Settling {
-  /** Of what the order places (operations, key revocations, secrets' marks, and whose each signing key is: 0939), how much the chain places, of how much held. */
+  /** Of what the order places (operations, key revocations, changes of identities, and whose each signing key is: 0939), how much the chain places, of how much held. */
   settled: number;
   of: number;
   /** Since when (ms) something has waited to be placed; null: nothing waits. */
@@ -128,7 +128,7 @@ export class Checkpointing {
 
   /**
    * Whether this is a device of the workspace's owner as the policy stands at the end of the chain (what the chain
-   * places, who is who first), which is who may write the next checkpoint (checkpoints.ts): so the old owner's device
+   * places), which is who may write the next checkpoint (checkpoints.ts): so the old owner's device
    * places a handover, its last, and the new owner's write from the next. With no checkpoint yet, as the policy stands
    * over everything held (the first's own places).
    */

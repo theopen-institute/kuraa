@@ -945,13 +945,18 @@ export class Identity {
       const kept = records.filter((r) => !(r.kind === 'checkpoint' && (!r.state || !r.signer)));
       if (kept.length === records.length) return 0;
       await this.store.writeRecords(kept);
-      await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
-      await this.settings.write((g) => g.unsetSetting('kuraa.agreed'));
-      this.followed = null;
-      this.agreed.clear();
-      this.agreedKept = this.agreedSeed = null;
+      await this.forgetChain();
       return records.length - kept.length;
     });
+  }
+
+  /** What this device kept of the chain it read let go of: the handover it followed, and the checkpoint it agreed with. */
+  private async forgetChain(): Promise<void> {
+    await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
+    await this.settings.write((g) => g.unsetSetting('kuraa.agreed'));
+    this.followed = null;
+    this.agreed.clear();
+    this.agreedKept = this.agreedSeed = null;
   }
 
   /**
@@ -965,11 +970,7 @@ export class Identity {
       await this.store.writeRecords((await this.records()).filter((r) => !LET_GO.includes(r.kind)));
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
-      await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
-      await this.settings.write((g) => g.unsetSetting('kuraa.agreed'));
-      this.followed = null;
-      this.agreed.clear();
-      this.agreedKept = this.agreedSeed = null;
+      await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
     });
   }
@@ -1047,7 +1048,6 @@ export class Identity {
    */
   private policyMemo: { key: string; asked: string; policy: Promise<Policy> } | null = null;
 
-  /** The records in the one order, as recordOrder reads them: worked out once for the same records. */
   /** The checkpoints whose state this device has worked out and found as they say (policyOrder.ts, judgeFor): not worked out again at each reading. */
   private readonly agreed = new Set<string>();
   /** The last checkpoint agreed with as the settings keep it (config.ts, agreed); undefined: not read yet (pin). */

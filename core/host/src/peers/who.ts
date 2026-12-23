@@ -437,17 +437,15 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string, 
  * A statement from before 0713 has no number: an operation can name none of it, but it states its key as a device all
  * the same, so a recovery leaving that key behind ends its word there (log.ts, policyByLog), not from the start.
  */
-export function statementsOn(list: readonly MemberRecord[], ids: Map<string, IdentityState>): { numbers: Map<string, number>; of: Map<string, MemberRecord[]> } {
+export function statementsOn(list: readonly MemberRecord[], ids: Map<string, IdentityState>): { numbers: Map<string, number> } {
   const numbers = new Map<string, number>();
-  const of = new Map<string, MemberRecord[]>();
   for (const r of list) {
     if (r.kind !== 'vouch' || r.box === undefined) continue;
     const state = ids.get(r.person!);
     if (!state || !state.events.some((e) => e.key === r.personKey)) continue;
-    add(of, r.person!, r);
     if (r.n === undefined) continue;
     const k = `${r.person}\0${r.subject}`;
     numbers.set(k, Math.max(numbers.get(k) ?? 0, r.n));
   }
-  return { numbers, of };
+  return { numbers };
 }

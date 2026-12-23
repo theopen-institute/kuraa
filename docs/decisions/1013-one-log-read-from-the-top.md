@@ -421,6 +421,49 @@ weight:
   shows no owner changed by it: in the two that hold such a handover, the genesis each is pinned to names its owner
   already, and the handover is history from before it. Nothing to hand over again.
 
+## What the review of 23 December found
+
+Asked for by the owner once the state said in full was built: one more reading of the code for what is more
+complicated than it need be, by two readers apart from whoever built it (one on the log's order and the chain, one on
+the judging and who is who), each finding checked against the code before anything was changed.
+
+**A fault, mended.** Asking the policy whether a change naming a key would be refused now (a computer removed: what
+Health asks of each refused change, to offer it again) threw, as who was who was kept only for the log's own entries.
+It is now asked as at the log's end, with a test.
+
+**Removed, nothing read otherwise:**
+
+- The judging's context asked one question three ways (`cutKey`, `ended`, `whose` beside `personOf`); it asks whose a
+  key was at an entry, whether its word had ended, and whether a key is an identity's, once each.
+- `keyUntilRecovered`, `statementsOn`'s list of statements, `Policy.usedLinks`, the join kept with each link used, a
+  checkpoint step's depth, `placeKey`, `PLACED_KINDS`: read by nothing, or by tests alone.
+- `admitted`, which was the keys of `admitters`: one field of the state fewer.
+- The two loops that judge an order (from a genesis, from a state) are one, with one limit on how many operations a
+  policy holds, counted across a state.
+- The log's tail is no longer made where only what is placed is asked for (each checkpoint's state).
+- The state's hash is of the state in full, the workspace and its genesis, and nothing beside (it held who is who a
+  second time, worked out from what the state already says).
+- Comments that told of code since gone.
+
+**Left, each the owner's** (they change what is read, or the form protocol 34 fixes):
+
+1. **The handover followed, and `givenAway`**, do nearly one job: a giver's longer chain from before a handover loses
+   by either. The first (`kuraa.handover`, the link's `handover`, `lacksHandover`, some 100 lines) alone decides a
+   workspace handed to two people on two branches, each device keeping the one it followed; the second (45 lines)
+   alone decides a device new to the workspace holding both branches. One could go.
+2. **Operations kept back for a revocation in the tail** (`logOrder`, some 45 lines, and where the audit's first hole
+   was): by the owner's rule on conflicts it could go, a revoked key's unplaced changes then counting until undone.
+3. **`takenUp`** (14 lines): decides only a former owner placing the same handover again at the end of a longer chain.
+4. **The `UNSEEING` rank**, for revocations of before that name no operations seen: no device makes one now.
+5. **`applied` and `counted`** differ only for the workspace sealed twice; were that refused as done already, one of
+   the two would go from the state, with some eight guards.
+6. **"The first claim on a key stands"** is written three times (`logOrder`, `standing`, the chain's judge).
+7. **`parentsFirst`** moves an operation a checkpoint placed before its parent; the judging would pass it over.
+8. **The statement's number in an operation** (0918) is written and read by nothing in the judging.
+9. **Refusal reasons that say one thing** (`alreadyOut` and `alreadyDone`; `other` for a dozen causes).
+10. Exports only tests use (`policyOf`, `movingOrder`, `stateSaid`, `NO_STATE`, the judge given to `recordOrder`): to
+    move beside the tests.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each

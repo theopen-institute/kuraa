@@ -13,7 +13,6 @@ import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
 import { NO_STATE, checkpointId, checkpointsOf, readChain, nextCheckpoint, type Checkpoint } from '../src/peers/checkpoints.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointMessage, policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
-import type { Cut } from '../src/peers/cuts.js';
 import { handoverOp, joinOp } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
@@ -33,7 +32,7 @@ function history() {
   // Each person's identity's own key: what a handover is signed with (0979).
   const identities = new Map<string, Key>();
   const identityKey = (who: string, k: string) => { const i = identities.get(who); return !!i && hex(i) === k; };
-  const ctx = (cutKey?: (k: string) => Cut | undefined) => ({ workspace: WS, pin, personOf, cutKey, identityKey });
+  const ctx = () => ({ workspace: WS, pin, personOf, identityKey });
   let clock = 1000;
   const at = () => ++clock;
   const add = (op: PolicyOp, d: Device, parents?: string[]) => {

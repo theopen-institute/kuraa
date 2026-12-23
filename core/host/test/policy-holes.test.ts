@@ -9,7 +9,8 @@ import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { ORDERED_KINDS, judgeFor, policyRead, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
-import { checkpointId, nextCheckpoint, placeKey } from '../src/peers/checkpoints.js';
+import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
+import { logKey } from '../src/peers/log.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';
 import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { evaluate, joinOp, newSpace } from './policyOf.js';
@@ -124,7 +125,7 @@ describe('a handover is final (0942)', () => {
     let previous: string | null = null;
     for (const e of [w.genesis, grant, out, ...more]) {
       // The first places who she is too (1013): her identity and her laptop's claim, as the chain she forks from did.
-      const placed = [...(previous ? [] : w.records.filter((r) => (r.kind === 'key-event' && r.subject === w.ada.id) || (r.kind === 'vouch' && r.person === w.ada.id)).map(placeKey)), `p:${e.id}`];
+      const placed = [...(previous ? [] : w.records.filter((r) => (r.kind === 'key-event' && r.subject === w.ada.id) || (r.kind === 'vouch' && r.person === w.ada.id)).map(logKey)), `p:${e.id}`];
       const c = checkpoint({ previous, placed }, w.laptop);
       w.records.push(c);
       previous = c.subject;
@@ -476,7 +477,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     const given = w.op(handedBy(w.genesis.id, w.ada, eve, w.laptop), w.laptop, [made.id]);
     const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, eves, [given.id]));
     // Her own device places who she is (1013: its key hers as the log stands with the checkpoint's own places), then goes on.
-    const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(placeKey) }, eves);
+    const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(logKey) }, eves);
     w.records.push(hers);
     chainOf(w, hers.subject, more, eves);
     expect(newcomer(w, handover.id)().owner).toBe(bo.id);

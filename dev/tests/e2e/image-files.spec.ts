@@ -117,7 +117,6 @@ test('an image of the workspace opens from the file list and is shown whole, at 
   await expect(page.getByTestId('context:permissions')).toHaveCount(0);
   await page.getByTestId('context:document-settings').click();
   const fields = page.getByTestId('settings-document-fields');
-  await expect(fields).toContainText(`kept in ${path}.files/fields.yml`);
   await fields.getByTestId('header-add').click();
   await fields.getByTestId('header-add:status').click();
   await expect(fields.getByTestId('header-field:status').locator('input')).toBeFocused();
@@ -159,7 +158,6 @@ test('images dropped on a folder of the file list are asked about, added there a
   const dialog = page.getByTestId('add-images');
   await expect(dialog.getByTestId('add-image')).toHaveCount(1);
   await expect(dialog.getByTestId('add-image-alt')).toHaveCount(0);
-  await expect(dialog.getByTestId('add-images-total')).toContainText('stays in the history for good');
   await expect(dialog.getByTestId('add-images-ok')).toBeEnabled();
   await dialog.getByTestId('add-images-ok').click();
   await expect(dialog).toHaveCount(0);

@@ -121,7 +121,7 @@
       "platform.open": "1.0",
       "platform.menuBar": "1.1",
       "platform.pick": "1.0",
-      "platform.popupMenus": "1.3",
+      "platform.popupMenus": "1.4",
       "platform.haptics": "1.0",
       "platform.device": "1.0",
       "platform.notify": "1.3",

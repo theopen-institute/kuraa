@@ -5,6 +5,10 @@ changes: [0342]
 ---
 # 0347 · Held and then moved, a drag
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1017](1017-the-iphones-own-menus.md).
+<!-- /made -->
+
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0345](0345-sheets-pinches-and-what-hover-showed.md): for
 every touch screen, as the owner asked (2026-12-04: *"keep going with improvements"*).
 

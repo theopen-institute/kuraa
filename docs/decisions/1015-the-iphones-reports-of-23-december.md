@@ -59,6 +59,7 @@ it was the log could not tell, as the app's own lines are not in it.
   Running code), after which Components is what is installed, on or off, and a component's page says where its settings are.
 - **iOS's own menus.** Recommended: the system's menu for a long press on a file and for ⋯, through the platform's
   `popupMenus` (0369), which the desktop app has and the phone does not; disclosure triangles stay.
+  *Done in [1017](1017-the-iphones-own-menus.md).*
 
 ## Later
 

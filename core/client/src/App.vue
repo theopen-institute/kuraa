@@ -476,7 +476,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   hostRegistry: () => hostRegistry.value,
 }));
 // The page's menus drawn another way, where a feature in use draws them (0369, step 4: the System pop-up menus).
-provide(MENU_DRAWER, (menu) => fh.drawMenu(menu));
+provide(MENU_DRAWER, (menu, settled) => fh.drawMenu(menu, settled));
 // Moments a person may feel (0369, step 4: haptics), the core's own: a menu a long press opened (a right-click is felt
 // already); a warning or an error just after the person did something (the page's transient activation), so that one
 // said on its own (the connection lost) is not felt.

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-325 not decided and 482 left for later, in 385 records.
+324 not decided and 484 left for later, in 386 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 60
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 61
 - [How Kuraa is made](#how-kuraa-is-made): 34
 
 ## Writing in the editor
@@ -2808,11 +2808,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1015-the-iphones-reports-of-23-december.md#not-decided)):
 
 - Settings by topic, whole: Recommended: 1009's steps 2 and 3 (Connections, Running code), after which Components is what is installed, on or off, and a component's page says where its settings are.
-- iOS's own menus: Recommended: the system's menu for a long press on a file and for ⋯, through the platform's `popupMenus` (0369), which the desktop app has and the phone does not; disclosure triangles stay.
 
 *Later* ([Later](1015-the-iphones-reports-of-23-december.md#later)):
 
 - Tried on the iPhone: away for some minutes, with and without a network, then its log's started again by the app lines.
+
+### [1017](1017-the-iphones-own-menus.md) The iPhone's own menus: a long press's, and ⋯
+
+*Later* ([Later](1017-the-iphones-own-menus.md#later)):
+
+- Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
+- The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
 
 ## How Kuraa is made
 

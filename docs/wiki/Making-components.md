@@ -749,7 +749,9 @@ your copy of the workspace wrong or incomplete?*
 
 A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
 workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default
-in each.
+in each. A device's component that draws the page's menus (`shell.popup-menus`) and says no `onByDefault` is on at first
+where the system draws each menu whole (`platform.popupMenus` 1.4: an iPhone), and off elsewhere
+([1017](../decisions/1017-the-iphones-own-menus.md)).
 
 ## A server's part
 

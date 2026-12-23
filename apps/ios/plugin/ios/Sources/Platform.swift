@@ -18,7 +18,7 @@ import WebKit
 
 enum PlatformServices {
   /** What the app gives, each at the version it offers, `major.minor` (each service a point of its own, 0403). */
-  static let report: [String: String] = [
+  private static let always: [String: String] = [
     // The system's spell checker (UITextChecker), for the menus the page draws itself (a table's).
     "spelling": "1.0",
     // The share sheet (UIActivityViewController): words, an address, files.
@@ -46,6 +46,9 @@ enum PlatformServices {
     // Saving is the page's own download, offered in the share sheet (Save to Files…): the crate's on_download and
     // KuraaPlugin's shareFile, not here.
   ]
+
+  /** What the app gives, on this iOS: its menus (1017) where iOS opens one for being asked. */
+  static let report: [String: String] = Menus.offered ? always.merging(["popupMenus": "1.4"]) { $1 } : always
 
   /** The report, with waking by push in a build given a wake relay. */
   static var reportWithWake: [String: String] {
@@ -213,6 +216,8 @@ enum PlatformServices {
       reply(NSNull(), nil)
     case ("open", "file"):
       Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { reply($0, $1) }
+    case ("popupMenus", "show"):
+      Menus.show(args.first as? [String: Any] ?? [:], over: view, reply: reply)
     case ("device", "facts"):
       reply(DeviceWatch.shared.facts, nil)
     case ("haptics", "impact"):

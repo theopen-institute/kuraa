@@ -23,6 +23,10 @@
 // scroll under the finger (its `touchmove`s taken), and the finger's pointer moves go to no one else: the drag library
 // takes a pointer's move as a sign that its drag is over.
 //
+// A menu the system draws (1017: an iPhone's) takes the finger as it opens, and no drag could follow. So where what is
+// pressed can be dragged, `pressSettled` says when the press is a menu's for good (let go, or held STILL_MS more), or
+// that it became a drag, and no menu is to open.
+//
 // A press taken by a menu is said on the page (`LONG_PRESS_MENU`, on `root`): a moment a person may feel (0369, step 4:
 // haptics), as a phone's own long press is felt.
 import { touchDrag, type TouchDrag } from './touchDrag.js';
@@ -32,6 +36,13 @@ export const LONG_PRESS_MENU = 'kuraa-long-press-menu';
 
 const HOLD_MS = 450;
 const SLOP = 10;
+/** A press that is a menu's, held still this much longer, is no drag: the system's menu opens under the finger. */
+const STILL_MS = 350;
+
+/** The press that is a menu's now, on something that can be dragged, until it is told which it is. */
+let settling: { which: Promise<boolean>; settle: (menu: boolean) => void } | null = null;
+/** Whether the press a menu is being opened for is the menu's (false: it became a drag); null where nothing is to be waited for. */
+export const pressSettled = (): Promise<boolean> | null => settling?.which ?? null;
 
 /** Where a long press is the system's: text being edited. */
 function edited(target: EventTarget | null): boolean {
@@ -86,11 +97,26 @@ export function longPress(root: Document = document): () => void {
     });
     if (h.target.dispatchEvent(menu)) return;
     swallowing = h.id;
+    if (h.target.closest('[draggable="true"]')) settleLater();
     root.dispatchEvent(new Event(LONG_PRESS_MENU));
     pressed = { x: h.x, y: h.y, target: h.target };
     dragging = null;
     // A click the platform makes of the press comes just after it is let go; none comes on its own later.
     swallowedUntil = Number.POSITIVE_INFINITY;
+  }
+
+  function settleLater() {
+    let told: (menu: boolean) => void = () => {};
+    const which = new Promise<boolean>((r) => (told = r));
+    const still = view.setTimeout(() => settling?.settle(true), STILL_MS);
+    settling = {
+      which,
+      settle: (menu) => {
+        view.clearTimeout(still);
+        settling = null;
+        told(menu);
+      },
+    };
   }
 
   const down = (e: PointerEvent) => {
@@ -112,6 +138,7 @@ export function longPress(root: Document = document): () => void {
         } finally {
           beginning = false;
         }
+        settling?.settle(!dragging);
       } else if (dragging) dragging.move(e.clientX, e.clientY);
       e.stopImmediatePropagation();
       return swallow(e);
@@ -120,6 +147,7 @@ export function longPress(root: Document = document): () => void {
   };
   const up = (e: PointerEvent) => {
     if (swallowing === e.pointerId) {
+      settling?.settle(true);
       if (dragging) {
         if (e.type === 'pointerup') dragging.end(e.clientX, e.clientY);
         else dragging.cancel();
@@ -157,6 +185,7 @@ export function longPress(root: Document = document): () => void {
   };
   /** A drag under way given up (a new press: the last one's end never came). */
   function stopDragging() {
+    settling?.settle(false);
     if (dragging) dragging.cancel();
     dragging = null;
     pressed = null;

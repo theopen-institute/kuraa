@@ -4,6 +4,10 @@ area: interface
 ---
 # 0309 · A long press for a right-click
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1017](1017-the-iphones-own-menus.md).
+<!-- /made -->
+
 The first part of the rest of [0221](0221-a-host-on-phones.md)'s step 6, after
 [0294](0294-the-page-at-a-phones-width.md): on a touch screen, a long press does what a right-click does. Every action
 Kuraa keeps in a menu opened by a right-click (a file's and a folder's in the tree, a tab's, a set's row, the ＋

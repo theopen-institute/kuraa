@@ -290,6 +290,14 @@ export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefau
   return choices.device[switchedAs(status)] ?? status.onByDefault === true;
 }
 
+/**
+ * A device's features on at first for what this one offers (1017), by id, under its own switches: those that draw the
+ * page's menus with the system's, where the system draws each of them whole (`popupMenus` 1.4: an iPhone's, which has
+ * menus of its own for a long press and ⋯). Only one whose manifest says nothing of `onByDefault`; elsewhere it is off.
+ */
+export const onAtFirst = (status: readonly FeatureStatus[], platform: Platform): Record<string, boolean> =>
+  platform.serves('popupMenus', '1.4') ? Object.fromEntries(status.filter((s) => s.scope === 'device' && s.onByDefault === undefined && SLOT_NAMED.popupMenus in (s.points?.requires ?? {})).map((s) => [switchedAs(s), true])) : {};
+
 /** A person's feature as your default has it (0657), before any exception: feature-kit's `defaultForYou`. */
 export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => defaultForYou(status, choices);
 

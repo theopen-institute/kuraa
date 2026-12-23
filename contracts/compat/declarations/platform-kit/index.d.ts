@@ -9,7 +9,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.open': "1.0";
     readonly 'platform.menuBar': "1.1";
     readonly 'platform.pick': "1.0";
-    readonly 'platform.popupMenus': "1.3";
+    readonly 'platform.popupMenus': "1.4";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
     readonly 'platform.notify': "1.3";
@@ -313,6 +313,15 @@ interface PopupMenuItem {
      * @since platform.popupMenus 1.3
      */
     edit?: 'cut' | 'copy' | 'paste';
+    /**
+     * A line to read, never chosen (1017): a heading over the items after it, or a note, greyed. The page hands such a
+     * menu only to a device that offers 1.4. @since platform.popupMenus 1.4
+     */
+    line?: 'heading' | 'note';
+    /** It takes something away: drawn as the system draws such an item (red). @since platform.popupMenus 1.4 */
+    danger?: boolean;
+    /** A smaller line under its words (how far a copy has come). @since platform.popupMenus 1.4 */
+    detail?: string;
 }
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
 interface PopupMenu {
@@ -324,7 +333,7 @@ interface PopupMenu {
 }
 /**
  * The system's own menus, for the page's (0369, step 4): a right-click's, a file's, drawn by the system as its other
- * apps' are. Where the device has none (a browser, a phone for now), the page draws its own.
+ * apps' are. Where the device has none (a browser), the page draws its own.
  */
 interface PopupMenuService {
     /** Shown at its point; the id of the item chosen, null where it was closed with none. */

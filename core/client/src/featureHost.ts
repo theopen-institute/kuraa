@@ -448,11 +448,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
   ]);
   /**
    * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the slot's provider (0417 §7, this
-   * device's choice); null where none draws it (the page draws it).
+   * device's choice); null where none draws it (the page draws it). `settled` (1017): once a press says it is a menu's.
    */
-  function drawMenu(menu: PopupMenu): Promise<string | null> | null {
+  function drawMenu(menu: PopupMenu, settled?: Promise<boolean> | null): Promise<string | null> | null {
     const p = provider('popupMenus');
     if (!p) return null;
+    // One with a heading or a note only where the device's menus have them (1017: an iPhone's); else the page's own.
+    if (menu.items.some((i) => i?.line) && !contexts.platform().serves('popupMenus', '1.4')) return null;
+    if (settled) {
+      return settled.then((is) => {
+        const drawn = is ? drawMenu(menu) : Promise.resolve(null);
+        if (!drawn) throw new Error('Not a menu the system draws.');
+        return drawn;
+      });
+    }
     try {
       return p.given.draw(menu) ?? null;
     } catch (e) {

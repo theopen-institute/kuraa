@@ -74,6 +74,12 @@ async fn haptic(app: AppHandle, kind: String, weight: Option<String>, notice: Op
     }
 }
 
+/// The page's menu drawn by iOS at its point (1017): the id of the item chosen, or none.
+#[tauri::command]
+async fn popup_menu(app: AppHandle, menu: Value) -> Result<Value, String> {
+    ask(&app, "popupMenus", "show", json!([menu])).await
+}
+
 /// The device's power and network (0389).
 #[tauri::command]
 async fn device_facts(app: AppHandle) -> Result<Value, String> {
@@ -174,6 +180,7 @@ pub fn run() {
             spelling,
             learn_word,
             haptic,
+            popup_menu,
             device_facts,
             notify_show,
             notify_allow,

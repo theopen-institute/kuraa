@@ -8,7 +8,8 @@ import type { FeatureStatus, Person } from '@kuraa-writer/page-kit';
 import type { SlotChoices } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
 import type { HubApi } from './hubApi.js';
-import type { FeatureChoices, PersonExceptions } from './features.js';
+import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
+import { onAtFirst, type FeatureChoices, type PersonExceptions } from './features.js';
 import { loadPersonHere, savePersonHere, type DeviceFeatures } from './featureScopes.js';
 import { S } from './strings.js';
 import type { YourSettings } from './yourSettings.js';
@@ -22,6 +23,8 @@ export interface FeatureStatusOptions {
   hub?: () => HubApi | null;
   /** This device's features as switched here (0417 §10, featureScopes.ts). */
   device?: DeviceFeatures;
+  /** What this device offers (0369): what of its features is on at first may follow it (1017). */
+  platform?(): Platform;
   /** The open workspace, as a person's exceptions name it (0657): its id where it syncs, else its id on the hub's list. */
   workspaceKey?: () => string | null;
   /** Your settings (1000 S8): the features for you switched on or off (0417 §10), and for which workspaces otherwise (0657). None: none switched. */
@@ -50,7 +53,7 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   const choices = computed((): FeatureChoices => {
     const key = o.workspaceKey?.() ?? null;
     const set = o.serverSets?.();
-    return { person: personChosen.value, device: o.device?.choices() ?? {}, workspace: (key && personIn.value[key]) || {}, here: personHere.value, ...(set ? { server: set.components, serverName: set.name } : {}) };
+    return { person: personChosen.value, device: { ...onAtFirst(statusNow.value, o.platform?.() ?? NO_PLATFORM), ...o.device?.choices() }, workspace: (key && personIn.value[key]) || {}, here: personHere.value, ...(set ? { server: set.components, serverName: set.name } : {}) };
   });
   /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
   const scopedStatus = shallowRef<FeatureStatus[]>([]);

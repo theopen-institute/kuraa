@@ -8,6 +8,7 @@ import type { DeviceFacts } from './services/device.js';
 import type { PlatformFile } from './services/files.js';
 import { PresenceDeclined } from './services/key-store.js';
 import type { MenuBarMenu } from './services/menu-bar.js';
+import type { PopupMenuItem } from './services/popup-menus.js';
 import type { SystemNotification } from './services/notify.js';
 import type { OnnxTensor } from './services/onnx.js';
 import type { SearchItem } from './services/search-index.js';
@@ -166,13 +167,17 @@ const FROM_CALLS: {
   pick: (call) => ({
     folder: (purpose) => call('folder', String(purpose)).then((p) => (typeof p === 'string' && p ? p : null)),
   }),
-  popupMenus: (call) => ({
-    show: async (menu) => {
-      const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(i.muted ? { muted: true } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}), ...(i.edit === 'cut' || i.edit === 'copy' || i.edit === 'paste' ? { edit: i.edit } : {}) } : null));
-      const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
-      return typeof chosen === 'string' ? chosen : null;
-    },
-  }),
+  popupMenus: (call, _listen, version) => {
+    // Headings, notes, what takes away and a smaller line (1017) only where the app draws them (1.4).
+    const lines = !!version && serves(version, '1.4');
+    return {
+      show: async (menu) => {
+        const items = menu.items.map((i) => (i ? { id: String(i.id), label: String(i.label), ...(i.disabled ? { disabled: true } : {}), ...(i.checked !== undefined ? { checked: !!i.checked } : {}), ...(i.muted ? { muted: true } : {}), ...(typeof i.keys === 'string' && i.keys ? { keys: i.keys } : {}), ...(i.edit === 'cut' || i.edit === 'copy' || i.edit === 'paste' ? { edit: i.edit } : {}), ...(lines ? menuLines(i) : {}) } : null));
+        const chosen = await call('show', { at: { x: Number(menu.at.x), y: Number(menu.at.y) }, items });
+        return typeof chosen === 'string' ? chosen : null;
+      },
+    };
+  },
   // Said and forgotten: a tap the app could not give is none.
   haptics: (call) => {
     const say = (method: string, ...args: Json[]) => void call(method, ...args).catch(() => undefined);
@@ -349,6 +354,13 @@ export function deviceFacts(said: unknown): DeviceFacts {
 }
 
 /** Menus as the app is given them: only what the contract names, each word a string. */
+/** What a system's menus have since 1.4 (1017): a line to read, what takes something away, a smaller line. */
+const menuLines = (i: PopupMenuItem): { [key: string]: Json } => ({
+  ...(i.line === 'heading' || i.line === 'note' ? { line: i.line } : {}),
+  ...(i.danger ? { danger: true } : {}),
+  ...(typeof i.detail === 'string' && i.detail ? { detail: i.detail } : {}),
+});
+
 const menuBarJson = (menus: MenuBarMenu[]): Json =>
   menus.map((m) => ({
     id: String(m.id),

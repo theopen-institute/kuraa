@@ -298,7 +298,8 @@ Each feature is switched at one level, by where it is relevant and to whom
   in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
   this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
-  and notifications: on or off for it alone, in the *Device* tab. Which notifications this device shows is in
+  and notifications: on or off for it alone, in the *Device* tab. An iPhone draws the menus itself at first; a computer's app does once
+  *System pop-up menus* is on. Which notifications this device shows is in
   **Settings › Notifications**. A feature the device cannot run (the
   menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
 

@@ -1243,4 +1243,25 @@ test('a document in a peek on a phone (1006): its bar\'s × under a finger, no w
   await expect(peek.getByTestId('document-crumbs')).toHaveCount(0);
   await page.getByTestId('peek-close').tap();
   await expect(peek).toBeHidden();
+
+  // One peek on a phone (1016), a sheet below the button that opens navigation, with nothing to turn it; the set, whose
+  // choice is a centre peek, says Peek.
+  await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Peek');
+  await page.getByTestId(`set-item-title:${folder}/a.md`).locator('..').tap();
+  await expect(peek).toHaveClass(/\bsheet\b/);
+  await expect(page.getByTestId('peek-how')).toHaveCount(0);
+  const nav = (await page.getByTestId('show-navigation').boundingBox())!;
+  const sheet = async () => (await peek.boundingBox())!;
+  await expect.poll(async () => (await sheet()).y).toBeGreaterThanOrEqual(nav.y + nav.height);
+  // Drawn down by its head a little, it goes back; well down, it closes.
+  const draw = async (by: number) => {
+    const at = (await page.locator('.peek-bar').boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + 10];
+    await swipe(page, [x, y], [x, y + by], 16);
+  };
+  const top = (await sheet()).y;
+  await draw(60);
+  await expect.poll(async () => Math.round((await sheet()).y - top)).toBe(0);
+  await draw(420);
+  await expect(peek).toBeHidden();
 });

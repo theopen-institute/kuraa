@@ -140,8 +140,10 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (path.value && drafts.value.has(path.value)) return;
     void makeBlank();
   }
-  const nothingOpen = () => ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && state.fileOps().live.value && !editingSettings.value;
-  watch([ready, path, ctx.mainView, ctx.mainPage, state.fileOps().live], () => {
+  /** A document still being made, shown by its title (1016): the pane is not empty, though it has no file yet. */
+  const making = computed(() => state.panes.tabOf(state.layout.value.active)?.kind === 'making');
+  const nothingOpen = () => ready.value && !path.value && !making.value && !ctx.mainView.value && !ctx.mainPage.value && state.fileOps().live.value && !editingSettings.value;
+  watch([ready, path, making, ctx.mainView, ctx.mainPage, state.fileOps().live], () => {
     if (nothingOpen()) void makeBlank(nothingOpen);
   });
 

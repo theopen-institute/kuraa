@@ -154,6 +154,7 @@ pub fn told(app: &AppHandle, message: &Value) {
         }
         state().titles.remove(&l);
         crate::menu::clear_kuraa(app, &l);
+        crate::own_windows::close_of(app, &l, None);
     }
     for b in open {
         if let Some(hub) = &b.hub {
@@ -188,13 +189,20 @@ pub fn refresh_menus(app: &AppHandle) {
 /// A Kuraa window came in front: the Accounts menu ticks its person, and the host is told whose it is (their hub kept while
 /// memory is short, and started again where it was closed).
 pub fn fronted(app: &AppHandle, label: &str) {
-    if label != "main" && !is_window(label) {
+    let own = crate::own_windows::is_window(label);
+    if label != "main" && !is_window(label) && !own {
         return;
     }
+    // One of its own (1016) is its opener's person's; the menu bar's items are its page's.
+    let of = crate::own_windows::of(label);
     let (changed, down, people) = {
         let mut s = state();
         let was = s.front.replace(label.to_string());
-        let down = s.windows.get(label).is_some_and(|w| w.url.is_empty());
+        let down = s.windows.get(&of).is_some_and(|w| w.url.is_empty());
+        if s.signed_in.window.is_none() && was.as_deref() != Some(label) && (own || was.as_deref().is_some_and(crate::own_windows::is_window)) {
+            drop(s);
+            return refresh_menus(app);
+        }
         (was.as_deref() != Some(label), down, s.signed_in.window.is_some())
     };
     if !people {
@@ -202,7 +210,7 @@ pub fn fronted(app: &AppHandle, label: &str) {
     }
     if changed || down {
         let app = app.clone();
-        let label = label.to_string();
+        let label = of;
         tauri::async_runtime::spawn(async move {
             if let Err(e) = bring_back(&app, &label).await {
                 shell::log(&app, format!("[tauri] the window in front: {e}"));
@@ -212,6 +220,19 @@ pub fn fronted(app: &AppHandle, label: &str) {
     if changed {
         refresh_menus(app);
     }
+}
+
+/// A window of its own (1016) closed: the one it was of taken as in front, until another is.
+pub fn unfronted(app: &AppHandle, label: &str, of: String) {
+    {
+        let mut s = state();
+        s.titles.remove(label);
+        if s.front.as_deref() != Some(label) {
+            return;
+        }
+        s.front = Some(of);
+    }
+    refresh_menus(app);
 }
 
 /// Whose a Kuraa window is: the window's person's for the main one, else whoever it is beside them.
@@ -327,6 +348,7 @@ pub fn for_tag(tag_said: &str) -> Option<String> {
 /// Whose a Kuraa window is, by the tag the system is told whose a thing is by: None for the main one where the device
 /// keeps one person alone; refused for a window of no one signed in.
 pub fn tag_at(label: &str) -> Result<Option<String>, String> {
+    let label = crate::own_windows::of(label);
     let s = state();
     if label == "main" {
         return Ok(s.signed_in.window.as_ref().map(|p| p.tag.clone()));
@@ -356,6 +378,9 @@ pub fn show(app: &AppHandle, folder: &str) {
 
 /// Tell a window's page something (bridge.ts's handlers): the main one's as the shell does, a person's once loaded.
 pub fn emit_to(app: &AppHandle, label: &str, event: &str, value: Value) {
+    if crate::own_windows::is_window(label) {
+        return crate::own_windows::emit_to(app, label, event, &value);
+    }
     if !is_window(label) {
         return app.state::<Shared>().emit(app, event, value);
     }
@@ -374,6 +399,7 @@ pub fn emit_to(app: &AppHandle, label: &str, event: &str, value: Value) {
 /// Tell every window's page something: the device's facts, an update.
 pub fn emit_all(app: &AppHandle, event: &str, value: Value) {
     app.state::<Shared>().emit(app, event, value.clone());
+    crate::own_windows::emit_all(app, event, &value);
     let labels: Vec<String> = state().windows.keys().cloned().collect();
     for l in labels {
         emit_to(app, &l, event, value.clone());
@@ -439,8 +465,9 @@ pub fn title(label: &str, page: &str) -> String {
     if s.signed_in.beside.is_empty() {
         return page.to_string();
     }
-    let whose = if is_window(label) {
-        s.signed_in.beside.iter().find(|b| b.person.label == label).map(|b| b.person.name.clone())
+    let of = crate::own_windows::of(label);
+    let whose = if is_window(&of) {
+        s.signed_in.beside.iter().find(|b| b.person.label == of).map(|b| b.person.name.clone())
     } else {
         s.signed_in.window.as_ref().map(|p| p.name.clone())
     };
@@ -469,7 +496,7 @@ pub fn submenu(app: &AppHandle) -> tauri::Result<Option<Submenu<Wry>>> {
     if !keeps_people {
         return Ok(None);
     }
-    let front = front();
+    let front = crate::own_windows::of(&front());
     let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
     for (p, l) in everyone() {
         items.push(Box::new(CheckMenuItem::with_id(app, format!("{SHOW}{}", p.tag), &p.name, true, l == front, None::<&str>)?));
@@ -528,7 +555,7 @@ pub fn chose(app: &AppHandle, id: &str) -> bool {
         return true;
     }
     if id == SIGN_OUT {
-        let front = front();
+        let front = crate::own_windows::of(&front());
         show_label(app, &front);
         // Its page says so meanwhile (saving and syncing every workspace may take a while): covered with Signing out…
         // until it is loaded again for whoever is next, or its window closes; uncovered where it failed.

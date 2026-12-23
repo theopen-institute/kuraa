@@ -46,12 +46,15 @@ it was the log could not tell, as the app's own lines are not in it.
 - **One peek on a phone.** The two look alike there, and a set's *Open in* has offered one since
   [0679](0679-a-phones-frictions.md). Recommended: one everywhere on a phone, a sheet drawn down to close, with no
   button to turn it.
+  *Done in [1016](1016-the-ways-of-opening-one-list.md).*
 - **Where a document opens, as a list.** Recommended: the ways of opening (page, tab, beside, side peek, centre peek)
   become one list in the core, each with its name, where it fits and how it opens, which the menus, sets and links read;
   *in a new window* is the first added. The core's, not a point for components, until a second one is wanted.
+  *Done in [1016](1016-the-ways-of-opening-one-list.md).*
 - **A document opened from a set as Return is pressed.** Made, it opens; on the phone that took 1.5 s just after a start
   (0.4 s listing the workspace, 0.4 s committing, 0.5 s placing it in its folder's order). Recommended, with the item
   above: the peek or page opens at once with the title typed, and its text can be written in once the document is made.
+  *Done in [1016](1016-the-ways-of-opening-one-list.md).*
 - **Settings by topic, whole.** Recommended: [1009](1009-components-settings-by-topic.md)'s steps 2 and 3 (Connections,
   Running code), after which Components is what is installed, on or off, and a component's page says where its settings are.
 - **iOS's own menus.** Recommended: the system's menu for a long press on a file and for ⋯, through the platform's

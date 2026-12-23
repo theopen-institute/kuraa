@@ -351,6 +351,10 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .peek { position: absolute; z-index: 22; display: flex; flex-direction: column; box-sizing: border-box; background: var(--surface); outline: none; border: 1px solid var(--border); box-shadow: 0 12px 40px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08); }
 .peek.side { top: 0; right: 0; bottom: 0; width: min(max(50%, 560px), 100%); border-width: 0 0 0 1px; animation: peek-side-in 160ms ease-out; }
 .peek.center { top: 32px; bottom: 32px; left: 50%; width: min(900px, calc(100% - 48px)); transform: translateX(-50%); border-radius: var(--r-10); overflow: hidden; animation: peek-center-in 160ms ease-out; }
+/* On a phone, one sheet however it was asked for (1016), as its other sheets are: its head, with a handle, draws it down. */
+.peek.sheet { top: 60px; right: 0; bottom: 0; left: 0; border-width: 1px 0 0; border-radius: var(--r-10) var(--r-10) 0 0; overflow: hidden; animation: peek-sheet-in 220ms cubic-bezier(0.2, 0, 0, 1); }
+.peek.sheet > .peek-bar { position: relative; padding-top: var(--sp-12); touch-action: none; }
+.peek-grab { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; transform: translateX(-50%); border-radius: var(--r-2); background: var(--border); }
 .peek-scrim { position: absolute; inset: 0; z-index: 21; background: rgb(0 0 0 / 0.28); }
 /* Its buttons at the right, the × last, as a window's or a sheet's is (1015). */
 .peek-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-8); border-bottom: 1px solid var(--border); }
@@ -359,8 +363,11 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .peek-bar button:active, .peek-bar button:focus-visible { color: var(--text); background: var(--selected); border-color: var(--border); }
 .peek-pane { position: relative; flex: 1; min-height: 0; }
 @keyframes peek-side-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes peek-sheet-in { from { transform: translateY(100%); } }
 @keyframes peek-center-in { from { transform: translateX(-50%) scale(0.98); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .peek.side, .peek.center { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .peek.side, .peek.center, .peek.sheet { animation: none; } }
+/* A document still being made (1016): its title where it will be. */
+.pane-making { height: 100%; overflow: hidden; }
 /* Where a drop would land (0489): the room what is dragged would take there, over the main area, one at a time. */
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }
 .drop-zone::before { content: ''; position: absolute; inset: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); }
@@ -561,11 +568,6 @@ dialog.modal-backdrop:focus { outline: none; }
   .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
   .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
   .nav-scrim, .peek-scrim { top: calc(-1 * var(--reach-up)); }
-  .peek.side { top: calc(-1 * var(--reach-up)); padding-top: var(--reach-up); }
-  /* Its bar in line with the button that opens navigation (0994), which stays at the left of it; a card in the middle
-     starts below that button, not across it (1015). */
-  .peek.side > .peek-bar { padding-top: var(--sp-8); }
-  .peek.center { top: 60px; bottom: 16px; }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
   /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). Not a

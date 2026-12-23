@@ -10,7 +10,7 @@
 // keys and new files to call: those of the workspace open, none while none is.
 import { computed, effectScope, onScopeDispose, ref, shallowRef, watch, type ComputedRef, type EffectScope, type Ref, type ShallowRef } from 'vue';
 import { inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
-import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
+import type { FeatureMenuItem, OpenIn, WayToOpen, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
@@ -67,8 +67,8 @@ export interface FileOpsOptions {
   newItems?: () => FeatureMenuItem[];
   /** Folders' orders, as people arranged them (0093), by folder ('' the top). */
   orders: () => Record<string, string[]> | undefined;
-  /** One pane seen at a time (0343): a file is not offered beside, where it could not be seen. */
-  narrow: () => boolean | undefined;
+  /** The ways a file can be opened in the window as it is now (1016). */
+  ways: () => WayToOpen[];
   /**
    * The host is on this computer and opens its files (`opensFiles`, 0301): a file, a folder or the workspace may be shown
    * in the Finder (File Explorer) (0768). Not on a server's, nor a phone's.
@@ -91,8 +91,6 @@ export interface FileOpsOptions {
   chosen: () => string[] | null | undefined;
   /** Open this file and its Document settings. */
   documentSettings: (path: string) => void;
-  /** Open this file to the side of the one open, in another pane (0178). */
-  side: (path: string) => void;
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: (path: string) => void;
   /** A new document opened with no file yet (0097): made when there is first something in it. */
@@ -227,11 +225,8 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
     /** A note to show as it is (0397: a delete, with Undo; what ⌘Z undid, with Redo). */
     say: told((notice: Notice) => (state.notice.value = notice)),
     documentSettings: told(o.documentSettings),
-    side: told(o.side),
-    /** Open this file in a tab of its own (0343: ⌘-click's, for a touch screen). */
-    tab: told((path: string) => state.select(path, { in: 'tab' })),
-    /** Opened in a peek over the page (0490): at its right, or in its middle. */
-    peek: told((path: string, how: 'side-peek' | 'center-peek') => state.select(path, { in: how })),
+    /** Open this file one of the ways there are (1016). */
+    open: told((path: string, how: OpenIn) => state.select(path, { in: how })),
     created: told(o.created),
     /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
     removing: told((path: string) => state.removedAtOnce(path)),
@@ -1050,16 +1045,9 @@ export function fileOperations(o: FileOpsOptions, d: FileDialogs, state: ShellSt
       // In groups (0192): where to open it; what features do with it as a thing in the tree (New document inside, Merge
       // with next, …); renaming and deleting it; its settings.
       const groups: ContextItem[][] = [
-        // In a tab of its own (⌘-click), or beside, in the other pane (0178, 0192; ⌥-click), where a pane beside is seen
-        // (0343); or in a peek over the page (0490): opening it here is a click.
-        file?.type
-          ? [
-            { label: S.panes.newTab, run: () => tell.tab(path), testid: 'context:open-in-tab' },
-            ...(o.narrow() ? [] : [{ label: S.panes.openToSide, run: () => tell.side(path), testid: 'context:open-to-side' }]),
-            { label: S.peek.inSide, run: () => tell.peek(path, 'side-peek'), testid: 'context:open-side-peek' },
-            { label: S.peek.inCenter, run: () => tell.peek(path, 'center-peek'), testid: 'context:open-center-peek' },
-          ]
-          : [],
+        // The ways that fit the window now (1016): a tab of its own (⌘-click), a pane beside (⌥-click), a window, a
+        // peek over the page (0490); opening it here is a click.
+        file?.type ? o.ways().filter((w) => w.in !== 'here').map((w) => ({ label: w.menu, run: () => tell.open(path, w.in), testid: `context:open-${w.in === 'tab' ? 'in-tab' : w.in === 'beside' ? 'to-side' : w.in}` })) : [],
         // Where it is on this computer (0768): a file there already, not a new document with nothing in it yet (0097).
         o.reveals() && file ? [{ label: showInLabel(), run: () => reveal(path), testid: 'context:reveal' }] : [],
         (o.featureItems?.(path) ?? []).map((item) => ({ ...item })),

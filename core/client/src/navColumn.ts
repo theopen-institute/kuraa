@@ -7,6 +7,8 @@ import { ONE_PANE_WIDTH, PHONE_QUERY, useNarrow } from './widths.js';
 
 export interface NavColumnContext {
   /** Whether a surface draws navigation: with none, the column is not there to be styled. */
+  /** A window of its own (1016): navigation put away at first, whether it is not kept. */
+  own?: boolean;
   drawn: () => boolean;
   /** Where the focus goes when the column is put away with it inside: the open document's page. */
   focusPage: () => void;
@@ -23,7 +25,8 @@ const NAV_HIDDEN_KEY = 'kuraa:navigation-hidden';
 export function useNavColumn(ctx: NavColumnContext) {
   // Navigation hidden (0168): put away (still mounted, so its place and search are as they were), for a quieter page;
   // ⌘\ (Ctrl+\) shows it again, as does the quiet button at its lower left (0190). Kept for you in this browser.
-  const storedHidden = ref(browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
+  // In a window of its own (1016), put away at first, and the choice that window's alone.
+  const storedHidden = ref(!!ctx.own || browserStorage().local.get(NAV_HIDDEN_KEY) === '1');
   // A window as narrow as a phone (0294): navigation a drawer over the page, closed until asked for and closed again
   // once something is opened from it; whether it is open is not kept, and leaves the choice above as it was.
   const drawerOpen = ref(false);
@@ -37,7 +40,8 @@ export function useNavColumn(ctx: NavColumnContext) {
     if (compact.value) drawerOpen.value = !hidden;
     else {
       storedHidden.value = hidden;
-      if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
+      if (ctx.own) { /* this window's, not kept */ }
+      else if (hidden) browserStorage().local.set(NAV_HIDDEN_KEY, '1');
       else browserStorage().local.remove(NAV_HIDDEN_KEY);
     }
     if (inside) {

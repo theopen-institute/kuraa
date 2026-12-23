@@ -38,9 +38,9 @@ interface Sort {
 }
 /**
  * Where a set's documents open when clicked: as a page, or in a peek over the page at its right or middle (0490); or in
- * a new tab or a new pane beside (0541), as ⌘- and ⌥-click open one.
+ * a new tab or a new pane beside (0541), as ⌘- and ⌥-click open one; or in a new window (1016).
  */
-declare const OPEN_AS: readonly ["page", "side-peek", "center-peek", "tab", "beside"];
+declare const OPEN_AS: readonly ["page", "side-peek", "center-peek", "tab", "beside", "window"];
 type OpenAs = (typeof OPEN_AS)[number];
 /** The list (0142): each document a row, its title and properties, its text below where `body` says. */
 interface ListView {

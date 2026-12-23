@@ -1,5 +1,5 @@
 // Document sets' words (0142).
-import type { Op, OpenAs, PropertyType } from './set.js';
+import type { Op, PropertyType } from './set.js';
 import type { InnateKey } from './innate.js';
 import type { FilterKind } from './values.js';
 
@@ -107,9 +107,6 @@ export const S = {
   // Where a document clicked opens (0490).
   openAs: (choice: string) => `Open in · ${choice}`,
   openAsHelp: 'Where a clicked document opens',
-  openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek', tab: 'New tab', beside: 'New pane' } satisfies Record<OpenAs, string>,
-  /** A peek, where at its right and in its middle look alike (a phone's width, 0679). */
-  openAsPeek: 'Peek',
   /** In the same menu (1002): one added by Return opened at once, else Return again opens it (0902). */
   openAdded: 'Open what you add',
   // Columns.

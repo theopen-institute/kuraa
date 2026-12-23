@@ -139,3 +139,35 @@ test("a link's one Peek, shown as the last peek was (0596)", async ({ page }) =>
   await bubble.getByTestId('link-bubble-peek').click();
   await expect(peek).toHaveAttribute('data-how', 'center');
 });
+
+test('a document in a window of its own (1016): alone in it, a reload the same, the first window as it was', async ({ page, context }) => {
+  const folder = `own-window-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/harbour.md`, 'Harbour', 'Boats at dawn.')).status).toBe(201);
+  expect((await doc(`${folder}/light.md`, 'Lighthouse', 'The keeper climbs.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId(`file:${folder}/harbour.md`).click();
+  await expect(page.locator('h1.editor-title')).toHaveText('Harbour');
+  const kept = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => /^kuraa:(layout|navigation-hidden|workspace)/.test(k)).sort().map(([k, v]) => `${k}=${v}`).join('\n'));
+  const was = await kept();
+
+  const opened = context.waitForEvent('page');
+  await page.getByTestId(`file:${folder}/light.md`).click({ button: 'right' });
+  await page.getByTestId('context:open-window').click();
+  const own = await opened;
+  await expect(own.locator('h1.editor-title')).toHaveText('Lighthouse');
+  // What it is for is out of its address, and navigation is put away there alone.
+  expect(new URL(own.url()).hash).toBe('');
+  await expect(own.getByTestId(`file:${folder}/harbour.md`)).toBeHidden();
+  await expect(page.getByTestId(`file:${folder}/harbour.md`)).toBeVisible();
+  await own.reload();
+  await expect(own.locator('h1.editor-title')).toHaveText('Lighthouse');
+
+  // Written in there, it is the same document; the first window's panes are as they were.
+  await own.getByText('The keeper climbs.').click();
+  await own.keyboard.press('End');
+  await own.keyboard.type(' Slowly.');
+  await expect.poll(() => readIn(`${folder}/light.md`)).toContain('The keeper climbs. Slowly.');
+  await expect(page.locator('h1.editor-title')).toHaveText('Harbour');
+  expect(await kept()).toBe(was);
+  await own.close();
+});

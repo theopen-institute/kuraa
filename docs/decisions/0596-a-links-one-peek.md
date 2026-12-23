@@ -5,6 +5,10 @@ changes: [0490]
 ---
 # 0596 · A link's one Peek, shown as the last peek was
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1016](1016-the-ways-of-opening-one-list.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-10); built.** It revises what [0490](0490-peeks-over-the-page.md) gave a link's
 bubble; the rest of 0490 stands.
 

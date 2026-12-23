@@ -6,7 +6,7 @@ changes: [0388, 0402, 0479, 0718, 0854, 0902]
 # 1002 · A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1003](1003-an-identity-retired-into-another.md) and [1015](1015-the-iphones-reports-of-23-december.md).
+> Changed by [1003](1003-an-identity-retired-into-another.md), [1015](1015-the-iphones-reports-of-23-december.md) and [1016](1016-the-ways-of-opening-one-list.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-21)**, from App Testing's reports, triaged: the simple bugs fixed, the rest

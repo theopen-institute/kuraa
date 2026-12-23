@@ -22,8 +22,10 @@ describe('the widths the app behaves otherwise at (1000 S8)', () => {
   });
 
   it('are what a component asks of the window too', () => {
-    const asked = read('components/*/src/**/*.{ts,vue}').flatMap(({ f, text }) => [...text.matchAll(/matchMedia\('\(max-width: (\d+)px\)'\)/g)].map((m) => ({ f, px: Number(m[1]) })));
-    expect(asked.length).toBeGreaterThan(0);
+    // (None asks since 1016: a component reads the ways a document opens from the core.)
+    const files = read('components/*/src/**/*.{ts,vue}');
+    expect(files.length).toBeGreaterThan(50);
+    const asked = files.flatMap(({ f, text }) => [...text.matchAll(/matchMedia\('\(max-width: (\d+)px\)'\)/g)].map((m) => ({ f, px: Number(m[1]) })));
     expect(asked.filter((x) => !NAMED.includes(x.px))).toEqual([]);
   });
 

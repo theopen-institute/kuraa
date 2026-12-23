@@ -9,7 +9,7 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type WayToOpen, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
 import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
@@ -113,6 +113,8 @@ export interface FeatureHostOptions {
   /** A feature's page in the main area (0179), and the one shown. */
   showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
+  waysToOpen?(): WayToOpen[];
+  openWhenMade?(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** Settings, opened at a place (0183). */
   openSettings?(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
@@ -231,6 +233,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
+    waysToOpen: () => o.waysToOpen?.() ?? [],
+    openWhenMade: (title, made, how) => o.openWhenMade?.(title, made, how),
     openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),

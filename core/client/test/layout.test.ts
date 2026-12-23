@@ -8,7 +8,7 @@ const shownPath = (l: Layout, g = l.active) => {
   const t = shownTab(l.groups[g]);
   return t?.kind === 'file' ? t.path : null;
 };
-const nameOf = (t: TabTarget) => (t.kind === 'file' ? t.path : t.kind === 'page' ? `page:${t.page}` : `${t.view}:${t.folder}`);
+const nameOf = (t: TabTarget) => (t.kind === 'file' ? t.path : t.kind === 'page' ? `page:${t.page}` : t.kind === 'making' ? `making:${t.title}` : `${t.view}:${t.folder}`);
 const paths = (l: Layout, g = l.active) => l.groups[g]!.tabs.map(nameOf);
 const shown = (l: Layout, g = l.active) => shownTab(l.groups[g])!;
 

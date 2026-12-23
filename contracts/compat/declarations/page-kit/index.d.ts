@@ -1266,8 +1266,8 @@ interface SyncStateService {
 /** page-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.page': "6.1";
-    readonly 'kuraa.page.files': "1.6";
-    readonly 'kuraa.page.window': "1.2";
+    readonly 'kuraa.page.files': "1.7";
+    readonly 'kuraa.page.window': "1.3";
     readonly 'kuraa.drag': "1.0";
     readonly 'shell.surfaces': "2.8";
     readonly 'editor.footer': "1.0";
@@ -1403,8 +1403,23 @@ interface WorkspaceMenuItem {
  * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
  * ×, Esc or a click outside it; or in a peek shown as the person last had one (`peek`, 0596: turned in its bar, kept in
  * the browser; at first at the side). A core from before 0490 opens those in place; one from before 0596, `peek`.
+ * Or in a window of its own (`window`, 1016), where the shell can open one; else a tab. Which of these differ in the
+ * window as it is now: `ctx.window.waysToOpen()`.
  */
-type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek';
+type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek' | 'window';
+/**
+ * A way a document can be opened in the window as it is now (1016), as the core lists them: a component offers these, so
+ * that one the core adds later is offered too.
+ * @since kuraa.page.window 1.3
+ */
+interface WayToOpen {
+    in: OpenIn;
+    /** What it is called as a place (*New tab*), and as something to do (*Open in a new tab*). */
+    name: string;
+    menu: string;
+    /** The ways that open as this one does here (on a phone, a peek at the side or in the middle), not listed themselves. */
+    also: readonly OpenIn[];
+}
 /** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
 declare function openIn(e: {
     metaKey: boolean;
@@ -2117,6 +2132,15 @@ interface PageFiles {
     }, o?: {
         in?: OpenIn;
     }): void;
+    /**
+     * A document still being made, opened at once (1016): its title shown where it will be, and the document in its place
+     * once `made` gives its path, the cursor in its text. Where `made` fails it closes again, or goes back to what was
+     * there; saying why is the component's. Closed meanwhile, it stays closed.
+     * @since kuraa.page.files 1.7
+     */
+    openWhenMade(title: string, made: Promise<string>, o?: {
+        in?: OpenIn;
+    }): void;
     /** A file opened at a match (0089): a line, where on it, and the words, found again as it has been typed since. */
     openMatch(path: string, target: MatchTarget): void;
     /**
@@ -2400,6 +2424,12 @@ interface PageWindow extends FeatureWindow {
         page: string;
         arg: Json;
     } | null;
+    /**
+     * The ways a document can be opened in the window as it is now (1016), `here` first: asked as a menu of them opens,
+     * as the window's width changes them.
+     * @since kuraa.page.window 1.3
+     */
+    waysToOpen(): WayToOpen[];
     /** Settings opened at a place (0183): where something it says is to be set. */
     openSettings(place: SettingsPlace): void;
     /**
@@ -4172,4 +4202,4 @@ declare function matchInText(text: string, target: MatchTarget): {
 } | null;
 
 export { CODE_FRESH_STATE, CODE_RUN_KEYS, FILE_DRAG, KURAA_BACKUPS, KURAA_BLOCKS, KURAA_CODE, KURAA_CODE_2, KURAA_DOCUMENTS, KURAA_FILE_MARKS, KURAA_FORMATS, KURAA_PUBLICATIONS, KURAA_RENDERS, KURAA_ROOMS, KURAA_RUNNING, KURAA_SYNC_STATE, KURAA_TOOLS, POINTS, RUNS_WORD, SERVED, SHELL_CITING, SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_PROVIDERS, SHELL_SEARCH, SHELL_SETTINGS, SHELL_SURFACES, SHELL_SURFACES_2, SHELL_TABS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, checkedPagePart, definePage, droppedFiles, droppedItems, droppedTree, foldCase, hashText, isPage, matchInText, occurrences, openIn, replaceInDocument, splicedText, surfaceIdOf };
-export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };
+export type { BackupKindView, BackupService, BackupView, Backups, BlockClaim, BlockDrawn, BlockEditor, BlockNeed, BlocksService, ChunkOutput, ChunkRef, CitingProvider, CodeChunkDrawer, CodeChunkFound, CodeChunkKey, CodeChunkRun, CodeChunkState, CodeChunkView, CodeOutput, CodeRun, CodeService, CodeService2, CodeSession, CodeSessionStatus, CodeStep, ComponentKind, ConnectionInfo, CoreHost, CoreService, CoreServicePoint, DialogOptions, DocumentFiles, DocumentHeader, DocumentMenuContext, DocumentRunner, DocumentRuns, DocumentService, DocumentSurface, DocumentTab, DocumentTabFrame, DocumentVersion, DocumentVersionCommit, DocumentVersionFrame, DragEdge, DragHitbox, DragItem, DragProgress, DragTarget, Dragged, DropPlace, DroppedFile, DroppedItem, EditorCommand, Elsewhere, FeatureCommandItem, FeatureMenuEntry, FeatureMenuItem, FeatureMenuNote, FeatureServiceName, FeatureState, FeatureWindow, FileDrag, FileDropTarget, FileMark, FileMarks, FileState, FolderTab, FolderTabFrame, FolderTextProvider, FormatsService, FormatsService1, HelpItem, LinkOpener, MadeFrom, MatchTarget, Moment, NameInFiles, NavigationFile, NavigationRegion, NavigationView, OpenDocument, OpenDocumentFields, OpenIn, PackageInfo, PackageResult, Page, PageContext, PageContext5, PageDrag, PageFiles, PageFunction, PageOptions, PagePart, PageSettings, PageTab, PageTabFrame, PageWindow, PageYou, PaletteCommand, PopoverOptions, PopupMenusProvider, ProviderSlot, PublicationService, Publications, PublishedPage, RenderFormat, RenderFormatInfo, RenderInfo, RenderService, RenderState, Reveal, Room, RoomPeer, RoomStanding, RoomsService, RoomsService1, RunBasis, RunInfo, RunRecord, RunRequest, RunSessionInfo, RunSessionState, RunState, RunStep, RunningService, RunsWord, SearchField, SentComment, SettingsPanel, SettingsPanelFrame, SettingsPanelPlace, SettingsPlace, ShellCommand, ShellMenus, ShellMenus1, ShellProviders, ShellSearch, Surface, Surface1, SurfaceDocument, SurfaceFrame, SurfaceLayer, SurfaceMount, SurfaceNarrow, SurfaceOpens, SurfacePlace, SurfaceRegion, SyncLevel, SyncReason, SyncStanding, SyncState, SyncStateService, Tab, Tab2, TabNavigation, ThemeEditorBase, ThemeEditorContext, ThemeEditorPanel, ToolService, ToolState, TreeInstruction, TreeItemMode, ViewNavigation, WayToOpen, WindowAnchor, WindowChoice, WindowClosing, WindowMenuItem, WindowMount, WindowTransient, WorkspaceMenuItem };

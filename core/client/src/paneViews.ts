@@ -94,6 +94,7 @@ export function usePaneViews(o: PaneViewsOptions) {
         const draft = state.drafts().has(t.path);
         return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), docIcon: fileAt(t.path)?.icon };
       }
+      if (t.kind === 'making') return { id: t.id, title: t.title, where: t.title };
       if (t.kind === 'page') {
         // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
         const label = fh.pages.value.find((p) => p.key === t.page)?.page.label ?? t.page;

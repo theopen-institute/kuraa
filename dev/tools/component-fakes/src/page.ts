@@ -339,6 +339,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       recent: () => [...(o.recent ?? [])],
       notYours: (path) => (o.notYours ?? []).includes(path),
       open: (path, at, w) => void rec.opened.push({ path, ...(at ? { at } : {}), ...(w?.in ? { in: w.in } : {}) }),
+      openWhenMade: (_title, made, w) => void made.then((path) => rec.opened.push({ path, ...(w?.in ? { in: w.in } : {}) }), () => undefined),
       openMatch: (path, target) => void rec.opened.push({ path, match: target as unknown as Json }),
       move: gated('workspace.move', 'moves a file', (from: string, to: string) => {
         files = files.map((f) => (under(f.path, from) ? { ...f, path: to + f.path.slice(from.length) } : f));
@@ -406,6 +407,7 @@ export function fakePageContext(o: FakePageOptions = {}): FakePageContext {
       showFolder: (folder, view) => (rec.shown.push({ folder, ...(view ? { view } : {}) }), true),
       showPage: (page, arg) => (rec.shown.push((shownPage = { page, arg })), true),
       shownPage: () => shownPage,
+      waysToOpen: () => (['here', 'tab', 'beside', 'side-peek', 'center-peek'] as const).map((w) => ({ in: w, name: w, menu: w, also: [] })),
       openSettings: (place) => void rec.shown.push({ settings: place }),
       setPageAlone: (on) => void (alone !== on && told.alone.tell((alone = on))),
       pageAlone: () => alone,

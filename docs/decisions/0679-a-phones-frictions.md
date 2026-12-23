@@ -4,6 +4,10 @@ area: apps
 ---
 # 0679 · A phone's frictions
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1016](1016-the-ways-of-opening-one-list.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-12), from a tester's reports on an iPhone; built.** Five changes to things
 that worked as built but rubbed on a phone. As [0678](0678-a-testers-small-frictions.md), each answers the friction,
 not always by changing what was there: by more said, or the interface changed. None is for phones alone

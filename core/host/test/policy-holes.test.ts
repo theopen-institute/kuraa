@@ -194,9 +194,11 @@ describe('a handover is final (0942)', () => {
     expect(w.policy().owner).toBe(w.ada.id);
   });
 
-  // 0945: a handover placed by one checkpoint is final, so the owner's other device never places a stolen device's
-  // without the revocation of its key, where it holds one: placed with it, the handover counts for nothing.
-  it('a handover is not placed while its key’s revocation, naming a change not held yet, cannot be placed with it', () => {
+  // 0945, 1013: a handover comes after every revocation of the key that made it, not placed, whatever either had seen
+  // (the test above), as no later entry undoes one. A revocation that names a change not held here has no place yet,
+  // so it holds nothing back (till 0.37 the handover waited with it, by a rule that kept all a key did behind its
+  // revocation: gone, 1013): the handover is placed, and final. What is left then is the workspace claimed again.
+  it('a handover is placed while its key’s revocation, naming a change not held yet, cannot be', () => {
     const w = workspace();
     const phone = device();
     const mal = person();
@@ -204,19 +206,11 @@ describe('a handover is final (0942)', () => {
     w.settle(w.laptop);
     w.op(member(mal), w.laptop);
     const handover = w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
-    // Ada's phone had seen a change this device has not got yet: its revocation waits, last in the tail.
     const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing);
     w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
     w.settle(phone);
-    expect(w.read().placed.some((r) => r.subject === handover.id)).toBe(false);
-    expect(w.read().final).toEqual([]);
-    expect(nextCheckpoint(w.read())).toBeNull();
-    // The change comes: the revocation is placed where its maker stood, before the handover, which never counts.
-    w.records.push(record(unseen, w.laptop));
-    w.settle(phone);
-    expect(w.read().placed.some((r) => r.subject === handover.id)).toBe(true);
-    expect(w.read().final).toEqual([]);
-    expect(w.policy().owner).toBe(w.ada.id);
+    expect(w.read().final).toEqual([handover.id]);
+    expect(w.policy().owner).toBe(mal.id);
   });
 
   it('someone else’s revocation of the key holds no handover back', () => {

@@ -12,7 +12,7 @@ import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type Reco
 import TinyQueue from 'tinyqueue';
 import { canonical, evaluateFrom, evaluateInOrder, judgingAt, linearOrder, type PolicyContext } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
-import { factRecords, identitiesOf, ownWrapped, parentsFirst, personOfKey, revocationsCounting, whoFact, whoOf, type Who, type WhoFact } from './who.js';
+import { factRecords, identitiesOf, parentsFirst, personOfKey, whoFact, whoOf, type Who, type WhoFact } from './who.js';
 import type { Policy } from './policy.js';
 
 /** The kinds the log holds, each with a place in it. */
@@ -34,7 +34,7 @@ export interface Log {
 }
 
 /** Which of the tail's entries goes first, of those free to go (logOrder). */
-const REVOCATION = 0, OPERATION = 1, CLAIM = 2, EVENT = 3, UNSEEING = 4;
+const REVOCATION = 0, OPERATION = 1, CLAIM = 2, EVENT = 3;
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -44,12 +44,11 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * operation after those its maker had seen and after the claim on its key; a claim, a revocation or a handover after
  * the change of the identity that brought in the key that signed it; a change of an identity after the one before it; a
  * revocation after the operations its maker had seen; and a handover after every recovery of its giver's identity not
- * placed (it is for good, and whoever took the identity's key could have made it). Of those free to go: a revocation first (it takes effect where
+ * placed, and every revocation of the key that made it (it is for good, and whoever took the key could have made it). Of those free to go: a revocation first (it takes effect where
  * its maker stood), then the operations by ID, then the claims, then the identities' changes (as late as what rests on
- * them lets them be, so that what a device did before its person recovered their identity without it stands), then a
- * revocation that says nothing of what it had seen. What a key signed that its own person's revocation of it had not
- * seen comes after that revocation, and so counts for nothing (the careful one of the two: made again, if it was
- * meant); where the revocation names an operation not held here, what the key signed waits with it. Of several
+ * them lets them be, so that what a device did before its person recovered their identity without it stands). A
+ * revocation holds nothing back: what its key signed beside it counts or not by where the two fall, and what should not have counted
+ * is undone by a new entry (1013, the rule for conflicts). Of several
  * identities' claims on one signing key, the first in the log stands for good (0939: what is placed, then by key),
  * and the others' statements for it are not in the order.
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
@@ -151,32 +150,16 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   };
   for (const id of left) waits.set(`p:${id}`, lacking(id));
   for (const id of linear) if (!done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, OPERATION);
-  // The revocations; a key's own person's, of it, that say what they had seen: what the key signed that they had not
-  // comes after them.
-  const cutting = new Map<string, { key: string; seen: Set<string> | null; waits: boolean }[]>();
+  // The revocations: each after the operations its maker had seen; one naming an operation not held waits for it.
   const waiting: string[] = [];
-  // Only a revocation that counts by its identity's log, passed on by a device of the key's own person (who.ts,
-  // ownWrapped), keeps anything back: its proof covers the key alone, so anyone's device could wrap one naming another
-  // person, or the person's own with other operations seen, and so keep all a key signs from ever being placed (the
-  // audit of 22 December, 1). Worked out only where a revocation says what it had seen.
-  let words: Set<MemberRecord> | undefined;
-  const itsPersonsWord = (r: MemberRecord) => {
-    if (!words) {
-      const ids = identitiesOf(mine);
-      const w = whoOf(mine, ids);
-      words = new Set(revocationsCounting(mine, ids).filter((x) => ownWrapped(x, w)));
-    }
-    return words.has(r);
-  };
   for (const [key, r] of held) {
     if (r.kind !== 'revoke-key' || done.has(key)) continue;
     const missing = r.policyHeads?.find((h) => !whole.has(h));
-    if (missing === undefined) node(key, r, r.policyHeads ? REVOCATION : UNSEEING);
+    if (missing === undefined) node(key, r, REVOCATION);
     else {
       waiting.push(key);
       waits.set(key, missing);
     }
-    if (r.policyHeads && claimant.get(r.subject) === r.person && itsPersonsWord(r)) cutting.set(r.subject, [...(cutting.get(r.subject) ?? []), { key, seen: null, waits: missing !== undefined }]);
   }
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
@@ -198,6 +181,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
         // careful one: whoever took the identity's key could have made it).
         const giver = claimant.get(r.signer ?? '');
         on.push(bringing(giver, r.op.personKey), ...[...nodes.values()].filter((x) => x.r.kind === 'key-event' && x.r.subject === giver && x.r.event!.t === 'rot').map((x) => x.key));
+        // And after every revocation of the key it was made with that its giver's is said to have made, not placed:
+        // no later entry undoes a handover, so beside its key's revocation it counts for nothing, and is made again.
+        on.push(...[...nodes.values()].filter((x) => x.r.kind === 'revoke-key' && x.r.subject === r.signer && x.r.person === giver).map((x) => x.key));
       }
       if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter));
     }
@@ -207,43 +193,14 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       next.set(k, [...(next.get(k) ?? []), n]);
     }
   }
-  const seenBy = (c: { key: string; seen: Set<string> | null }) => {
-    if (c.seen) return c.seen;
-    const seen = new Set<string>();
-    for (const todo = [...(held.get(c.key)!.policyHeads ?? [])]; todo.length;) {
-      const id = todo.pop()!;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      todo.push(...(ops.get(id)?.parents ?? []));
-    }
-    return (c.seen = seen);
-  };
-  const out = new Set<string>();
-  /** The revocations an operation is kept back for: of its key, not in the order yet, that had not seen it. */
-  const keptFor = (n: Node) => (n.r.kind === 'policy' ? (cutting.get(n.r.signer ?? '') ?? []).filter((c) => !out.has(c.key) && !seenBy(c).has(n.r.subject)) : []);
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
-  let kept: Node[] = [];
-  const free = (n: Node) => (keptFor(n).length ? kept.push(n) : ready.push(n));
-  for (const n of nodes.values()) if (!n.needs) free(n);
-  for (;;) {
-    let n = ready.pop();
-    if (!n) {
-      // Two keys' revocations each naming what the other's key did: the least of those kept back goes on.
-      const loose = kept.filter((k) => !keptFor(k).some((c) => c.waits)).sort((x, y) => least(x.key, y.key));
-      if (!(n = loose[0])) break;
-      kept = kept.filter((k) => k !== n);
-    }
+  const out = new Set<string>();
+  for (const n of nodes.values()) if (!n.needs) ready.push(n);
+  for (let n = ready.pop(); n; n = ready.pop()) {
     out.add(n.key);
     tail.push(n.key);
-    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) free(c);
-    if (n.r.kind === 'revoke-key') {
-      const again = kept;
-      kept = [];
-      for (const k of again) free(k);
-    }
+    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
   }
-  // What waits: a revocation that names an operation not held, and all its key did that it is not known to have seen.
-  for (const n of kept) waits.set(n.key, waits.get(keptFor(n).find((c) => c.waits)!.key)!);
   const stuck = [...nodes.keys()].filter((k) => !out.has(k));
   for (const k of stuck) if (!waits.has(k)) waits.set(k, [...waits.values()][0] ?? k);
   const stuckOps = linear.map((id) => `p:${id}`).filter((k) => nodes.has(k) && !out.has(k));

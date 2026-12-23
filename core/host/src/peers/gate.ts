@@ -168,15 +168,16 @@ export interface GateContext {
   waitForPerson?(person: string): boolean;
   /**
    * Whether to wait still for a reader's cutoff of a space a removal left open (0959), rather than refuse what the
-   * removed person did there (`<person or key>/<space>`). Bringing work in always waits (bringing.ts), as for a commit
+   * removed person did there (`<person or key>/<space>`). Bringing work in waits an hour (bringing.ts), as for a commit
    * below. None: never waited for, refused.
    */
   waitForCutoff?(wait: string): boolean;
   /**
    * Whether to wait for a commit a cut names that is not here (1000, A1: its remover had it; it comes as their work
-   * does), rather than judge what the person did by what is here. Bringing work in always waits (bringing.ts: a refusal
-   * resting on a commit not here would be written into a merge, for everyone). None: never waited for, judged by what
-   * is here (cut, unless a commit held here keeps it), for who writes no refusal by it (a join's first copy, join.ts).
+   * does), rather than judge what the person did by what is here. Bringing work in waits an hour (bringing.ts: a
+   * refusal resting on a commit not here is written into a merge, for everyone; but a commit no device connected here
+   * will bring would hold everything back for good). None: never waited for, judged by what is here (cut, unless a
+   * commit held here keeps it), for who writes no refusal by it (a join's first copy, join.ts).
    */
   waitForCommit?(commit: string): boolean;
   /** As membersOnly found it: the person a key is, in the workspace or not (0121). */
@@ -495,8 +496,12 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
     for (const path of changed) {
       // Someone's own file counts as theirs only beside a document that is there (in the commit, or before it: one deleted).
       const beside = ownerOf(path) ? await besideDocument(git, c, parents[0] ?? null, path) : undefined;
+      // Someone out of the workspace, in what their cut keeps (attribute: not `cut`): their own file is theirs as it
+      // was. Asked as the policy stands now they read nothing, and a device bringing their notes in for the first time
+      // after they were taken out refused them (the reviews of 23 December).
+      const ownThen = beside === true && !!by && ownerOf(path) === by && ctx.policy.out.people.has(by);
       // By someone who may: taken, and whatever was refused before it with it.
-      if (!cut && !unsafe.has(path) && (mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
+      if (!cut && !unsafe.has(path) && (ownThen || mayChange(ctx.policy, by, path, ctx.space ?? null, beside) || moved.has(path))) set(path, null);
       else set(path, { commit: c, by });
     }
     return sure;

@@ -18,7 +18,7 @@ import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
 import type { PeerData } from './data.js';
 import { isHexKey } from './shapes.js';
-import { PolicyWaiting, type PolicyWait } from './policyWaiting.js';
+import { POLICY_WAIT_MS, PolicyWaiting, type PolicyWait } from './policyWaiting.js';
 import { decodeLink } from './invite.js';
 import { awaitingHistory } from '../base/historyAwaited.js';
 import { PerDevice } from './perDevice.js';
@@ -161,14 +161,12 @@ export class Bringing {
     // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
     const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
     // Each commit counted as its signer's only where it was made in this workspace (0975: madeHere), by the operations held whole.
-    // A commit a removal's cutoff names that is not here (1000, A1) is waited for with no limit (1013, the review's 12):
-    // judged without it, what the person removed did before would be refused, and the merge then made takes it out for
-    // everyone. It comes as its remover's work does; until then the work that rests on it is not brought in, nor lost.
-    // So too a reader's cutoff of a space a removal left open (0959): waited for with no limit (it gave up after an hour,
-    // counted anew at each start). Every device that holds the space says the cutoff as it takes the removal in, so
-    // only work reaching a device before any reader has said it waits, and a reader's own work brings the cutoff.
+    // A commit a removal's cutoff names that is not here (1000, A1), and a reader's cutoff of a space a removal left
+    // open (0959), are waited for an hour and no more (waitForCommit, waitForCutoff): with no limit (as it was for a day,
+    // the review of 22 December's 12), one tip no device connected here will ever bring (the remover's, of a space
+    // this device does not read) held back everything brought with it, for good (the reviews of 23 December).
     const ws = this.node.ws;
-    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: () => true, waitForCommit: () => true });
+    return gate(this.host.git, x, y, { ...ctx, space, from, fromKey, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), held: ctx.known, workspace: ws.id, forkedFrom: ws.forkedFrom?.split('@')[0] ?? null, remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p), waitForCutoff: (w) => this.waitForCutoff(w), waitForCommit: (c) => this.waitForCommit(c) });
   }
 
   /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
@@ -183,6 +181,51 @@ export class Bringing {
       return true;
     }
     return Date.now() - since < PERSON_WAIT_MS;
+  }
+
+  /** Since when work in a space has waited for its readers' cutoff, by `<person or key>/<space>` (0959). */
+  private readonly cutoffWaitedFor = new Map<string, number>();
+
+  /**
+   * Whether to wait still for a reader's cutoff of a space a removal left open before judging what the removed person
+   * did there (0959): an hour at most, as for policy operations (POLICY_WAIT_MS); then judged by what is here, refused.
+   * A device that holds the space says the cutoff itself as it takes the removal in, so only one bringing it waits.
+   */
+  private waitForCutoff(wait: string): boolean {
+    const since = this.cutoffWaitedFor.get(wait);
+    if (since === undefined) {
+      this.cutoffWaitedFor.set(wait, Date.now());
+      if (this.cutoffWaitedFor.size > 1000) this.cutoffWaitedFor.delete(this.cutoffWaitedFor.keys().next().value!);
+      return true;
+    }
+    if (Date.now() - since < POLICY_WAIT_MS) return true;
+    // Said once (-Infinity: given up on).
+    if (since !== -Infinity) this.host.log(`peers: work in a space has waited an hour for its readers to say what of someone removed still counts there: judged by what is here`);
+    this.cutoffWaitedFor.set(wait, -Infinity);
+    return false;
+  }
+
+  /** Since when work has waited for a commit a cut names that is not here (1000, A1), by the commit. */
+  private readonly commitWaitedFor = new Map<string, number>();
+
+  /**
+   * Whether to wait still for a commit a removal's (or a key's) cutoff names that is not here, before judging what the
+   * person removed did (1000, A1): whoever cut them had it, and it comes as their work does, by them or anyone holding
+   * it; tried again as syncs are (retryLater). An hour at most, as for policy operations (POLICY_WAIT_MS): a commit no
+   * device connected here will bring (the remover's tip of a space this device does not read, a branch let go of) is
+   * then judged without, by what is here.
+   */
+  private waitForCommit(commit: string): boolean {
+    const since = this.commitWaitedFor.get(commit);
+    if (since === undefined) {
+      this.commitWaitedFor.set(commit, Date.now());
+      if (this.commitWaitedFor.size > 1000) this.commitWaitedFor.delete(this.commitWaitedFor.keys().next().value!);
+      return true;
+    }
+    if (Date.now() - since < POLICY_WAIT_MS) return true;
+    if (since !== -Infinity) this.host.log(`peers: work has waited an hour for a commit a removal named as what still counts (${commit.slice(0, 8)}): judged by what is here`);
+    this.commitWaitedFor.set(commit, -Infinity);
+    return false;
   }
 
   /**

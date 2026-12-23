@@ -226,6 +226,26 @@ describe('the gate, step 4', () => {
     expect([...(await gate(r.git, r.base, before, { ...ctx, fromKey: undefined })).keeps.keys()]).toEqual(['notes.md']);
   });
 
+  // The reviews of 23 December: asked as the policy stands now, someone taken out reads nothing, so their own notes,
+  // made while they were in, were refused by a device bringing them in for the first time after.
+  it('takes the own notes of someone taken out since, made within what their cutoff keeps; not those made after', async () => {
+    const r = repo();
+    const own = `notes.md.annotations/@${bo.id}.jsonld`;
+    mkdirSync(join(r.dir, 'notes.md.annotations'));
+    const before = await commit(r, own, '{"said":"Bo’s, while he was in"}\n', bo.key);
+    const after = await commit(r, own, '{"said":"Bo’s, after he was taken out"}\n', bo.key);
+    const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [before] });
+    expect(p.policy.role(bo.id)).toBeNull();
+    expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
+    expect((await gate(r.git, r.base, after, p)).refused).toEqual([{ commit: after, path: own, by: 'Bo' }]);
+    // Someone else's notes are no more his for it: Ada's, changed by him within his cutoff, refused as ever.
+    const r2 = repo();
+    const adas = `notes.md.annotations/@${ada.id}.jsonld`;
+    mkdirSync(join(r2.dir, 'notes.md.annotations'));
+    const others = await commit(r2, adas, '{"said":"Bo’s, in Ada’s"}\n', bo.key);
+    expect((await gate(r2.git, r2.base, others, policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [others] }))).refused).toEqual([{ commit: others, path: adas, by: 'Bo' }]);
+  });
+
   it('waits for a cutoff’s commits not held here, and judges again once they come: never cut, nor counted, before (1000, A1)', async () => {
     // Bo makes `before`, which reaches X's device and Ada's; Ada's, merging it and going on, is at `h` as she takes Bo
     // out, her cutoff. This device holds the removal (records come first, with every hello) and brings X's work, which
@@ -277,25 +297,32 @@ describe('the gate, step 4', () => {
     expect(await gate(r.git, r.base, before, p)).toMatchObject({ refused: [], waitFor: [] });
   });
 
-  it('goes on waiting for a cutoff’s commit not here as work is brought in, however long: no refusal rests on it (1013, the review’s 12)', async () => {
+  // For a day it waited with no limit (1013, the review's 12): one tip no device connected here would ever bring (the
+  // remover's, of a space this device does not read) then held back everything brought with it, for good (the reviews
+  // of 23 December). An hour, as before, and as for policy a commit names.
+  it('waits an hour for a cutoff’s commit not here as work is brought in, then judges by what is here, said once', async () => {
     // Bo's change from before he was taken out, and a removal whose cutoff names a commit this device does not hold.
     const r = repo();
     const before = await commit(r, 'free.md', 'Bo’s, before he was taken out.\n', bo.key);
     const absent = 'ee'.repeat(20);
     const p = policy({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: [absent] });
+    const said: string[] = [];
     // As a device brings work in (Bringing.gate), with only what that reads: the policy held, and this repository.
     const sync = Object.assign(Object.create(Bringing.prototype) as object, {
-      host: { git: r.git, log: () => undefined }, node: { ws: { id: WS, forkedFrom: null } }, bringing: null, gateCache: null, verdicts: new Map(), unheld: new Map(),
-      policyWaiting: { givenUp: new Set() }, waitedFor: new Map(), gateContext: async () => p,
+      host: { git: r.git, log: (line: string) => said.push(line) }, node: { ws: { id: WS, forkedFrom: null } }, bringing: null, gateCache: null, verdicts: new Map(), unheld: new Map(),
+      policyWaiting: { givenUp: new Set() }, waitedFor: new Map(), cutoffWaitedFor: new Map(), commitWaitedFor: new Map(), gateContext: async () => p,
     }) as unknown as Bringing;
     const now = vi.spyOn(Date, 'now');
     try {
+      const began = Date.now();
+      now.mockReturnValue(began);
       expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
-      // More than the hour it waited before being cut (and the cut written into a merge, for everyone): waiting still.
-      const later = Date.now() + 2 * POLICY_WAIT_MS;
-      now.mockReturnValue(later);
+      now.mockReturnValue(began + POLICY_WAIT_MS - 1);
       expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
-      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [], waitFor: [`commit:${absent}`] });
+      now.mockReturnValue(began + POLICY_WAIT_MS);
+      expect(await sync.gate(r.base, before)).toMatchObject({ refused: [{ commit: before, path: 'free.md', by: 'Bo' }], waitFor: [] });
+      expect((await sync.gate(r.base, before)).waitFor).toEqual([]);
+      expect(said.filter((l) => l.includes('waited an hour'))).toHaveLength(1);
     } finally {
       now.mockRestore();
     }

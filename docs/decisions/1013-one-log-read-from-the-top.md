@@ -691,6 +691,72 @@ placed being said by whoever passes it on; a removed person's late changes to fi
 Checked: typecheck, lint, the host's unit tests, the gate's tests, and the real workspaces read as before but for
 the count of entries waiting.
 
+## Proposed: one writer at a time (23 December, night; not decided, not built)
+
+The owner asked why there are several chains at all, and whether two chains are not simply a fork: *"this is a system
+designed for people who trust each other broadly… it's unusual that somebody will be actively trying to subvert
+ownership. If that trust breaks (due to changes in opinion or outright theft), forking is often the valid answer."*
+
+**Why there are several today.** Any device of the owner's may write the next checkpoint, so two can follow the same
+one: two honest devices of the owner's writing apart; the old and the new owner's after a handover; a new device and
+a lost one after a recovery; or someone in bad faith writing from before. The rule that chooses (`readChain`'s end:
+who gave the workspace away, whose key is cut, who has recovered since, then the longest) is there to tell the last
+three apart from the records alone, and the first makes it run in ordinary use.
+
+**What the owner's workspaces say** (28 on this Mac, counted from their records; checkpoints of the form before, which
+protocol 34 reads none of): 10 hold checkpoints; in 8 of those more than one device wrote them, up to five; the only
+two forks are each between two devices, in workspaces with no handover. Two workspaces hold a handover, neither a
+checkpoint. So every fork there has ever been is of the first, honest kind, and that kind is the one a single writer
+does away with.
+
+**Proposed.**
+
+1. **One device writes the checkpoints**: the writer, a signing key. Whoever made the workspace is its first.
+2. **The writer changes by an appointment**: the next checkpoint, by another key, carrying *"writer n+1 is this
+   key"* signed by the identity key of the owner as the chain stands with that checkpoint's own places. A recovery
+   (the new identity key placed in that same checkpoint), a handover (the new owner's device) and the owner moving
+   it to another device are all this one thing. A handover placed ends its writer's term: only an appointment goes
+   on after it.
+3. **Of several branches: the most appointments, then the longest, then the least ID.** Nothing else is asked: not
+   who gave the workspace away, not which key is cut, not who recovered.
+4. **Two branches with as many appointments are a dispute**: every device reads the same one by rule 3, Health says
+   the workspace has two histories, and the people settle it, by claiming the workspace again if need be.
+
+**What goes.** In `readChain`: `givenAway`, `cut`, `recoveredSince`, the two passes and their fallback, `final`
+and `givers`, the waiting checkpoint's "could it count", several signers of one checkpoint; of `ChainJudge`: `is`,
+`cutAt`, `recoveries`, `mayWrite` (and `possibleOwners` behind it). The policy is judged for the chain only at an
+appointment, not at each handover and drop. About 120 of `checkpoints.ts`'s 375 lines, and most of
+`policy-holes.test.ts`'s cases of handovers, which test the rule that goes. What a device asks before writing
+(`checkpointing.ts`) becomes "am I the writer".
+
+**What stays.** The checkpoint's state as a check (a disagreement is still said). The order of what is not placed
+(`logOrder`), with its rule that a handover comes after a revocation of the key that made it: that is about the
+part not placed, and a single writer does not touch it. (Said otherwise in the chat at first; checked, it stays.)
+
+**What it costs.**
+
+- **A handover is not final by rule** (reverses [0942](0942-a-handover-is-final.md) and 0974). A former owner who
+  still holds an identity key the chain once took as the owner's can appoint a writer on a branch from before, and
+  with as many appointments or more theirs is read. It takes a changed app (ours offers nothing from before), and it
+  is the dispute of rule 4: claim again, tell the others.
+- **A recovery no longer beats a thief who writes.** Today the branch with the recovery wins over anything a lost
+  device writes. Here a lost device that is only used, in our app, can do nothing once the recovery is placed; one
+  whose holder builds a branch from before it, with appointments of their own, can win. The same answer.
+- **Nothing is placed while the writer is away**, until the owner moves the writer (Settings, on a device of
+  theirs). Changes count meanwhile as they do now, from the part not placed; they are only not fixed in their place.
+- **Two devices appointing at once** (the new owner's laptop and phone, each on seeing the handover): rule 3 picks
+  one, the other sees it is not the writer and stops; what it placed is placed again. Kept rare by appointing only
+  where the person acts (the device that accepts, recovers, or is told "keep the log here").
+- **The protocol**: a checkpoint's form changes, within protocol 34, not released; no chain of before is read
+  already, so nothing is carried.
+
+**Open in it.** Whether an appointment made with the recovery key should outrank one made without (it would keep
+today's protection of a recovery, for one more rule); whether the owner may appoint a server's key (always on; the
+appointment names a key, not a person, so nothing stands against it); where the writer is shown and moved.
+
+**Size.** `checkpoints.ts` and `checkpointing.ts`, the record's form, a line and a button in Settings, the tests of
+the chain restated: some two days with the checks, before the owner's review.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -754,6 +820,8 @@ the count of entries waiting.
 
 ## Not decided
 
+- **One writer at a time** (above, *Proposed*): whether the chain is written by one appointed device, two
+  chains with as many appointments being a dispute the people settle; and with it whether a handover stays final by rule.
 - **A key's unplaced past, claimed by two identities.** Where nothing of a key is placed yet, an identity with a
   lesser ID that also claims it stands first; only the key's holder can make such a claim. One way: the identity the
   key's own operations name stands. (The last review, 23 December.) *Settled by the owner (23 December, "do what you recommend"): left as it is.*

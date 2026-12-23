@@ -190,7 +190,7 @@ describe('a handover is final (0942)', () => {
     w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
     w.settle(w.laptop);
     w.op(member(mal), w.laptop);
-    w.op({ t: 'owner', who: mal.id }, w.laptop);
+    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
     w.records.push(revocation(w, w.laptop.signing, phone, [w.genesis.id]));
     w.settle(phone);
     expect(w.read().chain.length).toBe(2);
@@ -218,7 +218,7 @@ describe('a handover is final (0942)', () => {
     w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
     w.settle(w.laptop);
     w.op(member(mal), w.laptop);
-    const handover = w.op({ t: 'owner', who: mal.id }, w.laptop);
+    const handover = w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
     // Ada's phone had seen a change this device has not got yet: its revocation waits, last in the tail.
     const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing);
     w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
@@ -369,7 +369,12 @@ describe('a handover is final, whoever reads (0974)', () => {
   // A stolen device of the owner's, revoked: its holder forks from before the revocation and hands the workspace to
   // an identity of their own. The handover's key, and the checkpoint's, are cut by their own person: it is no reason
   // for the owner's branch to lose, and the order reads it as before (a revoked key's branch loses).
-  it('a stolen device’s handover, on a branch from before its key’s revocation, takes nothing', () => {
+  // Since 0.37 a handover is its giver's identity's act alone, and a device of the owner's holds the identity's key: so
+  // a stolen one can make it. The act is the identity's whatever is said of the device key since (0979: or its giver
+  // could take a handover back by revoking the key and forking from before it), so the branch that makes it final
+  // wins, though the other had revoked the key first. The two cannot be told apart from the records. Known, and the
+  // owner's to weigh (1013, the audit's 7): by a device's key alone, as before 0.37, such a handover took nothing.
+  it('a stolen device’s handover by its owner’s identity’s act, on a branch from before its key’s revocation, takes the workspace', () => {
     const w = workspace();
     const phone = device();
     w.records.push(statement(phone, w.ada), signs(phone));
@@ -381,14 +386,27 @@ describe('a handover is final, whoever reads (0974)', () => {
     const honest = w.settle(w.laptop)!;
     w.op(member(person()), w.laptop);
     w.settle(w.laptop);
-    const taken = makeOp(WS, { t: 'owner', who: mal.id }, [base.id], phone.signing);
+    const taken = makeOp(WS, handedBy(w.genesis.id, w.ada, mal, phone), [base.id], phone.signing);
     w.records.push(record(taken, phone));
     w.records.push(checkpoint({ previous: w.read().chain[0]!.id, placed: [`p:${taken.id}`] }, phone));
     const read = newcomer(w);
-    expect(read().owner).toBe(w.ada.id);
+    expect(read().owner).toBe(mal.id);
     const r = recordOrder(w.records, WS, w.genesis.id);
-    expect(r.chain.map((c) => c.id)).toContain(honest.subject);
-    expect(r.chain).toHaveLength(3);
+    expect(r.chain.map((c) => c.id)).not.toContain(honest.subject);
+    expect(r.final).toEqual([taken.id]);
+    // By the device's key alone it takes nothing, the honest chain read whole.
+    const w2 = workspace();
+    const phone2 = device();
+    const mal2 = person();
+    w2.records.push(statement(phone2, w2.ada), signs(phone2), ...who(mal2, device()));
+    const base2 = w2.op(member(mal2), w2.laptop);
+    w2.settle(w2.laptop);
+    w2.records.push(revocation(w2, phone2.signing, w2.laptop, [w2.tip()]));
+    w2.settle(w2.laptop);
+    const taken2 = makeOp(WS, { t: 'owner', who: mal2.id }, [base2.id], phone2.signing);
+    w2.records.push(record(taken2, phone2), checkpoint({ previous: w2.read().chain[0]!.id, placed: [`p:${taken2.id}`] }, phone2));
+    expect(newcomer(w2)().owner).toBe(w2.ada.id);
+    expect(recordOrder(w2.records, WS, w2.genesis.id).chain).toHaveLength(2);
   });
 
   // Its mirror (0974 left it open; closed by 0979): a giver who revokes the key that made their handover, and forks from
@@ -526,7 +544,7 @@ describe('a handover by the identity’s own act (0979)', () => {
   });
 
   // A stolen device of the owner's, not yet revoked, its holder with an app made to sign a handover by its key alone, as
-  // before 0979 (read until 0.37): on a branch of its own beside one making a handover by the identity's act final, it
+  // before 0979 (for nothing since 0.37): on a branch of its own beside one making a handover by the identity's act final, it
   // is no reason for that branch to lose.
   it('a handover by a device’s key alone is no reason for a branch making one by the identity’s act final to lose', () => {
     const { w, phone, bo, bos, grant, first } = withBo();

@@ -42,7 +42,8 @@ a cutoff for it; several at once count as the union of their heads.*
    Once one comes, those among its heads, or in their past, count; the rest are refused. A wait ends after an hour
    (as a wait for policy operations does), and the work is judged by what is here: refused, as before. A space being
    brought for the first time is then not brought, and is tried again when records come. A device that holds the space
-   waits only until it says the cutoff itself. *Built.*
+   waits only until it says the cutoff itself. *Built.* *Since [1013](1013-one-log-read-from-the-top.md): the wait has no end; the hour was kept in
+   memory and counted anew at each start, and what it refused a merge then took out for everyone.*
 4. **By tips, never by dates or by what a commit says.** A removed person can date a commit before their removal, and
    name an old policy in it; what their devices had cannot be made up after, as it is what a reader holds. *Built.*
 5. **Protocol 33, and nothing older is synced with** (`PROTOCOL`, `MIN_PROTOCOL`): an older device reads a removal

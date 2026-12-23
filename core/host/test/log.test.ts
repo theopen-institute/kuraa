@@ -231,7 +231,7 @@ describe('the log in one order (1013)', () => {
     const toBo = w.op(member(w.bo), w.phone);
     // The phone, stolen, lets Cy in and hands the workspace to him; Ada's revocation had seen Bo let in, no more.
     const toCy = w.op(member(w.cy), w.phone);
-    const given = w.op({ t: 'owner', who: w.cy.id }, w.phone);
+    const given = w.op(handover(w.pin, w.ada, w.cy, w.phone), w.phone);
     const cut = revoke(w.phone, w.ada, [toBo.subject]);
     for (let i = 0; i < 10; i++) {
       const log = logOrder(shuffled([...w.start, toBo, toCy, given, cut]), WS, []);

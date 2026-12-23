@@ -103,7 +103,7 @@ person used, the operations allowed (`judged`), that counted (`counted`) and tha
 (`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
 passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
-other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits,
+other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits, for as long as none has,
 [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
 commits held on a device has in its past waits there while some of them have not come, for as long as they have not
 (1013's review of 22 December: after an hour it was refused, and a merge took it out for everyone); what is in the

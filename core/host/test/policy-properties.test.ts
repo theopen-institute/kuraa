@@ -23,7 +23,7 @@ import { clashWords } from '../src/peers/clashes.js';
 import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
 import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, judgeNext, judgingAt, judgingFrom, linearOrder, policyNow, stateSaid, type PolicyContext } from '../src/peers/judging.js';
-import { evaluate, joinOp } from './policyOf.js';
+import { evaluate, handoverOp, joinOp } from './policyOf.js';
 
 /** A grant as signed before links were let in by (`kuraa-grant/2`, 0071): no longer read (0163). */
 const grantBefore = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
@@ -32,7 +32,11 @@ const grantBefore = (workspace: string, genesis: string | null, link: string, gr
 const WS = 'cd'.repeat(16);
 const ISSUER = 'ee'.repeat(32);
 /** People with identities: Ada (the owner), Bo, Cy, Dee, Fay; then Eve, who has one but is never let in by anyone in. */
-const people = Array.from({ length: 6 }, () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') }));
+/** Each with a signing key and an identity, whose key its ID is here (no log of key events: the judging asks only whether a key is the identity's). */
+const people = Array.from({ length: 6 }, () => {
+  const identity = crypto.keyPair();
+  return { key: crypto.keyPair(), identity, id: identity.publicKey.toString('hex') };
+});
 const HONEST = 5;
 const EVE = 5;
 /** Keys no identity vouched for: strangers. */
@@ -72,7 +76,7 @@ type OpSpec =
   | { t: 'nest' }
   | { t: 'revoke'; group: number; who: number }
   | { t: 'leave'; group: number }
-  | { t: 'owner'; who: number }
+  | { t: 'owner'; who: number; n: number }
   | { t: 'perm'; path: number; write: number[]; read: number[] }
   | { t: 'space'; id: number; audience: number[] }
   | { t: 'join'; group: number; role: JoinRole; granter: number; link: number; once: boolean; admitted: boolean }
@@ -97,7 +101,7 @@ const opSpec: fc.Arbitrary<OpSpec> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ t: fc.constant('nest' as const) }) },
   { weight: 4, arbitrary: fc.record({ t: fc.constant('revoke' as const), group, who: honest }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('leave' as const), group }) },
-  { weight: 1, arbitrary: fc.record({ t: fc.constant('owner' as const), who: honest }) },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('owner' as const), who: honest, n: fc.integer({ min: 1, max: 3 }) }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('perm' as const), path: fc.integer({ min: 0, max: PATHS.length - 1 }), write: fc.uniqueArray(honest, { maxLength: 2 }), read: fc.uniqueArray(honest, { maxLength: 2 }) }) },
   { weight: 1, arbitrary: fc.record({ t: fc.constant('space' as const), id: fc.integer({ min: 0, max: SPACES.length - 1 }), audience: fc.uniqueArray(honest, { minLength: 1, maxLength: 3 }) }) },
   { weight: 2, arbitrary: fc.record({ t: fc.constant('join' as const), group, role: joinRole, granter: anyone, link: fc.integer({ min: 0, max: LINKS.length - 1 }), once: fc.boolean(), admitted: fc.boolean() }) },
@@ -147,7 +151,7 @@ function begin(): { entries: PolicyEntry[]; ctx: PolicyContext } {
   const ws: [string, Role][] = [[ada.id, 'admin'], [bo.id, 'admin'], [cy.id, 'admin'], [dee.id, 'member']];
   const groups: [string, [string, Role][]][] = [[WORKSPACE, ws.sort(byFirst)], ['team', [[bo.id, 'admin']]]];
   const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups: groups.sort(byFirst) } }, [], ada.key);
-  return { entries: [genesis], ctx: { workspace: WS, pin: genesis.id, personOf } };
+  return { entries: [genesis], ctx: { workspace: WS, pin: genesis.id, personOf, identityKey: (person, key) => person === key } };
 }
 
 const headsOf = (held: Map<string, PolicyEntry>) => {
@@ -165,7 +169,8 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, signer: string, serv
     case 'nest': return { t: 'grant', group: 'team', who: 'group:readers', role: 'member' };
     case 'revoke': return { t: 'revoke', group: GROUPS[spec.group]!, who: ids[spec.who]! };
     case 'leave': return { t: 'revoke', group: GROUPS[spec.group]!, who: ids[by]! };
-    case 'owner': return { t: 'owner', who: ids[spec.who]! };
+    // By its giver's identity's own act (0979), the `n`th handover as its maker supposes: one by a device's key alone counts for nothing.
+    case 'owner': return handoverOp(WS, ctx.pin!, people[by]!.identity, signer, ids[spec.who]!, spec.n);
     case 'perm': {
       const write = spec.write.map((i) => ids[i]!).sort();
       const read = spec.read.map((i) => ids[i]!).sort();

@@ -286,7 +286,7 @@ describe('the gate, step 4', () => {
     // As a device brings work in (Bringing.gate), with only what that reads: the policy held, and this repository.
     const sync = Object.assign(Object.create(Bringing.prototype) as object, {
       host: { git: r.git, log: () => undefined }, node: { ws: { id: WS, forkedFrom: null } }, bringing: null, gateCache: null, verdicts: new Map(), unheld: new Map(),
-      policyWaiting: { givenUp: new Set() }, waitedFor: new Map(), cutoffWaitedFor: new Map(), gateContext: async () => p,
+      policyWaiting: { givenUp: new Set() }, waitedFor: new Map(), gateContext: async () => p,
     }) as unknown as Bringing;
     const now = vi.spyOn(Date, 'now');
     try {

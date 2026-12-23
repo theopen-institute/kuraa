@@ -8,6 +8,7 @@ import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/ke
 import { edSigner } from '../src/peers/keyKinds.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { handoverOp } from './policyOf.js';
 import { movingOrder, policyOf, recordOrder, stateSaid } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { recordKey } from '../src/peers/records.js';
@@ -184,7 +185,7 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const boDevice = device();
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
     const toBo = makeOp(WS, member(bo.id), [genesis.id], laptop.signing);
-    const handover = makeOp(WS, { t: 'owner', who: bo.id }, [toBo.id], phone.signing);
+    const handover = makeOp(WS, handoverOp(WS, genesis.id, ada.key, hex(phone.signing), bo.id), [toBo.id], phone.signing);
     const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: ada.id, personKey: hex(ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), ada.key, 'identity'), policyHeads: [toBo.id] }, boDevice.device);
     const ops = [record(genesis, laptop.device), record(toBo, laptop.device), revoked, record(handover, phone.device)];
     const who = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo')];

@@ -168,8 +168,8 @@ export interface GateContext {
   waitForPerson?(person: string): boolean;
   /**
    * Whether to wait still for a reader's cutoff of a space a removal left open (0959), rather than refuse what the
-   * removed person did there; asked once for each (`<person or key>/<space>`), it says no once waited on long enough.
-   * None: never waited for, refused.
+   * removed person did there (`<person or key>/<space>`). Bringing work in always waits (bringing.ts), as for a commit
+   * below. None: never waited for, refused.
    */
   waitForCutoff?(wait: string): boolean;
   /**

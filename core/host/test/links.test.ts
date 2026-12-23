@@ -36,24 +36,10 @@ function full(): InviteLink {
 const ok = { workspace: ws.id, members: [issuer.publicKey.toString('hex')], revoked: [] };
 
 describe('invite links', () => {
-  it('name the latest handover their maker followed, signed with the rest (0942)', () => {
-    const base = full();
-    const handover = 'de'.repeat(32);
-    const signature = crypto.sign(linkMessage(ws.id, base.id, base.expires, true, base.issuer.key, base.topic, base.tip, base.grant!.linkKey, base.secretHash, base.workspace.forkedFrom, handover), issuer.secretKey).toString('hex');
-    const link = { ...base, signature, handover };
-    const read = decodeLink(encodeLink(link));
-    expect(read).toEqual(link);
-    expect(linkSigned(read)).toBe(true);
-    expect(linkSigned({ ...read, handover: 'df'.repeat(32) })).toBe(false);
-    const { handover: _, ...without } = read;
-    void _;
-    expect(linkSigned(without)).toBe(false);
-  });
-
   it('name the state said in full their maker last agreed with, signed with the rest (1013)', () => {
     const base = full();
     const from = 'ad'.repeat(32);
-    const signature = crypto.sign(linkMessage(ws.id, base.id, base.expires, true, base.issuer.key, base.topic, base.tip, base.grant!.linkKey, base.secretHash, base.workspace.forkedFrom, undefined, from), issuer.secretKey).toString('hex');
+    const signature = crypto.sign(linkMessage(ws.id, base.id, base.expires, true, base.issuer.key, base.topic, base.tip, base.grant!.linkKey, base.secretHash, base.workspace.forkedFrom, from), issuer.secretKey).toString('hex');
     const link = { ...base, signature, from };
     const read = decodeLink(encodeLink(link));
     expect(read).toEqual(link);

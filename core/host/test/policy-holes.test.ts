@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { checkpointMessage, claimKey, judge as verdictOn, readRecord, recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
-import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
+import { identityId, incept, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { ORDERED_KINDS, judgeFor, policyRead, recordOrder } from '../src/peers/policyOrder.js';
@@ -68,13 +68,8 @@ function workspace() {
     records.push(record(e, d));
     return e;
   };
-  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0942).
-  let followed: string | null = null;
-  const read = () => {
-    const r = recordOrder(records, WS, genesis.id, undefined, followed);
-    followed = r.final.at(-1) ?? followed;
-    return r;
-  };
+  // As every device reads them.
+  const read = () => recordOrder(records, WS, genesis.id);
   const policy = () => policyRead(read(), WS, genesis.id);
   /** The next checkpoint as the order reads it, written by `d`. */
   const settle = (d: Device) => {
@@ -134,8 +129,7 @@ describe('a handover is final (0942)', () => {
     expect(w.policy().owner).toBe(bo.id);
     // A device that joined by a link naming the handover reads the same; and since 0974 one that never followed it too:
     // the giver's chain loses to the one making her handover final, however long.
-    const handover = w.read().final.at(-1)!;
-    expect(policyRead(recordOrder(w.records, WS, w.genesis.id, undefined, handover), WS, w.genesis.id).owner).toBe(bo.id);
+    expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
     expect(policyRead(recordOrder(w.records, WS, w.genesis.id), WS, w.genesis.id).owner).toBe(bo.id);
   });
 
@@ -200,17 +194,6 @@ describe('a handover is final (0942)', () => {
     expect(w.policy().owner).toBe(w.ada.id);
   });
 
-  it('with no chain held that makes the handover followed final, none is read, and it waits for the handover', () => {
-    const { w } = handedOver();
-    const other = 'ee'.repeat(32);
-    const read = recordOrder(w.records, WS, w.genesis.id, undefined, other);
-    expect(read.chain).toEqual([]);
-    expect(read.waitingFor).toBe(`p:${other}`);
-    expect(read.lacksHandover).toBe(true);
-    expect(nextCheckpoint(read)).toBeNull();
-    expect(w.read().lacksHandover).toBe(false);
-  });
-
   // 0945: a handover placed by one checkpoint is final, so the owner's other device never places a stolen device's
   // without the revocation of its key, where it holds one: placed with it, the handover counts for nothing.
   it('a handover is not placed while its key’s revocation, naming a change not held yet, cannot be placed with it', () => {
@@ -256,15 +239,8 @@ describe('a handover is final (0942)', () => {
 // person who gave the workspace away on the other, and not making that handover final, now loses to it, whatever their
 // lengths, on every device.
 describe('a handover is final, whoever reads (0974)', () => {
-  /** A device reading `w`'s records as they come, keeping the latest handover its chain made final; `followed`: from its link. */
-  const newcomer = (w: ReturnType<typeof workspace>, followed: string | null = null) => {
-    let kept = followed;
-    return (records: MemberRecord[] = w.records) => {
-      const r = recordOrder(records, WS, w.genesis.id, undefined, kept);
-      kept = r.final.at(-1) ?? kept;
-      return policyRead(r, WS, w.genesis.id);
-    };
-  };
+  /** A device reading `w`'s records as they come: every one reads them alike, keeping nothing of what it read before. */
+  const newcomer = (w: ReturnType<typeof workspace>) => (records: MemberRecord[] = w.records) => policyRead(recordOrder(records, WS, w.genesis.id), WS, w.genesis.id);
   /** A chain of `d`'s from `previous`, a checkpoint for each operation; the last checkpoint's ID. */
   const chainOf = (w: ReturnType<typeof workspace>, previous: string, ops: PolicyEntry[], d: Device) => {
     for (const e of ops) {
@@ -290,7 +266,7 @@ describe('a handover is final, whoever reads (0974)', () => {
   }
 
   it('a former owner’s longer chain from before their handover, shown by a link naming none, does not make them owner', () => {
-    const { w, bo, grant, first, handover, placing } = handed();
+    const { w, bo, grant, first, placing } = handed();
     // Ada, an admin still, with her laptop's key: Bo taken out, and more, each in a checkpoint of her own from before it.
     const out = w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop, [grant.id]);
     const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, w.laptop, [out.id]));
@@ -307,7 +283,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     expect(dee(w.records.filter((r) => !(r.kind === 'checkpoint' && late.has(r.subject)))).owner).toBe(w.ada.id);
     expect(dee().owner).toBe(bo.id);
     // And a device that followed the handover, as before.
-    expect(newcomer(w, handover.id)().owner).toBe(bo.id);
+    expect(newcomer(w)().owner).toBe(bo.id);
   });
 
   it('nor does one with keys she stated since, or an admin she made on it, who writes nothing', () => {
@@ -423,7 +399,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
     const grant = w.op(member(bo), w.laptop);
     const first = w.settle(w.laptop)!;
-    const handover = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+    w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
     w.settle(w.laptop);
     w.op(member(person()), bos);
     w.settle(bos);
@@ -433,7 +409,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     chainOf(w, first.subject, [out], phone);
     expect(newcomer(w)().owner).toBe(bo.id);
     expect(newcomer(w)().role(bo.id)).toBe('admin');
-    expect(newcomer(w, handover.id)().owner).toBe(bo.id);
+    expect(newcomer(w)().owner).toBe(bo.id);
   });
 
   // A handover by a device's key alone, as made before 0979: for nothing (since 0.37; the audit of 22 December, 2), so
@@ -467,8 +443,9 @@ describe('a handover is final, whoever reads (0974)', () => {
 
   // What the rule cannot tell (0974, Not decided): the giver handing the workspace to someone else on a branch of their
   // own makes the two branches alike, each written by her and making a handover of hers final that the other does not.
-  // A device that followed hers stays; one that follows none reads as before (the longer).
-  it('the giver handing it to an accomplice on her own branch: a device that followed the handover stays', () => {
+  // The rule says nothing then, and every device reads the longer (till 0.37 a device kept the handover it had
+  // followed and read no chain without it, so devices could part for good: no device keeps one now).
+  it('the giver handing it to an accomplice on her own branch: the rule says nothing, and the longer is read', () => {
     const { w, bo, grant, first, handover } = handed();
     const eve = person();
     const eves = device();
@@ -481,8 +458,8 @@ describe('a handover is final, whoever reads (0974)', () => {
     const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(logKey) }, eves);
     w.records.push(hers);
     chainOf(w, hers.subject, more, eves);
-    expect(newcomer(w, handover.id)().owner).toBe(bo.id);
     expect(newcomer(w)().owner).toBe(eve.id);
+    void [bo, handover];
   });
 });
 
@@ -601,7 +578,7 @@ describe('junk checkpoints (0974)', () => {
   const evaluations = (records: MemberRecord[], pin: string) => {
     const real = judgeFor(records.filter((r) => r.workspace === WS && ORDERED_KINDS.has(r.kind)), WS, pin);
     let n = 0;
-    recordOrder(records, WS, pin, { ...real, policy: (...a) => (n++, real.policy(...a)) });
+    recordOrder(records, WS, pin, undefined, { ...real, policy: (...a) => (n++, real.policy(...a)) });
     return n;
   };
   const junk = (w: ReturnType<typeof workspace>, d: Device, n: number) =>
@@ -985,3 +962,78 @@ describe('a lost device of the owner’s writes no chain that is read beside the
   });
 });
 
+
+// The audit of 23 December (1013): the owner's lost laptop, which held her identity's key, writes a branch from before
+// she recovered her identity: a revocation of her phone's key by the identity's key of before, someone let in, the
+// workspace handed to them. Each branch counted the other's writer as cut, and the handover made hers lose, whatever
+// the lengths. Now nothing a branch says of a person's keys, or by their identity, counts against a branch where that
+// identity has been recovered since: a recovery is made by the recovery key alone, which the laptop never held.
+describe('a branch by the identity’s key of before, after its owner recovered (1013)', () => {
+  /** Ada with a recovery key kept, a laptop and a phone; the laptop wrote the first checkpoint, then was lost. */
+  function recovered() {
+    const key = crypto.keyPair();
+    const recovery = crypto.keyPair();
+    const icp = incept(key, recovery);
+    const ada: Person = { id: identityId(icp), key, events: [icp] };
+    const laptop = device();
+    const phone = device();
+    const records: MemberRecord[] = [...who(ada, laptop), statement(phone, ada), signs(phone)];
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop.signing);
+    records.push(record(genesis, laptop));
+    world = { records, pin: genesis.id };
+    const read = (list: MemberRecord[] = records) => recordOrder(list, WS, genesis.id);
+    const settle = (d: Device) => {
+      const said = nextCheckpoint(read());
+      if (!said) return null;
+      const c = checkpoint(said, d);
+      records.push(c);
+      return c;
+    };
+    const mal = person();
+    records.push(...who(mal, device()));
+    const first = settle(laptop)!;
+    // Ada recovers on her phone, keeping its key alone; the phone states its key again and places it all.
+    const rot = rotate(ada.events, recovery, crypto.keyPair(), [hex(phone.signing)]);
+    const now: Person = { id: ada.id, key: recovery, events: [...ada.events, rot] };
+    records.push(signRecord({ kind: 'key-event', workspace: WS, subject: ada.id, event: rot, at: at() }, phone.device), statement(phone, now));
+    while (settle(phone));
+    let tip = genesis.id;
+    for (let i = 0; i < 3; i++) {
+      const e = makeOp(WS, { t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, [tip], phone.signing);
+      tip = e.id;
+      records.push(record(e, phone));
+      while (settle(phone));
+    }
+    return { ada, before: ada, laptop, phone, records, genesis, read, settle, mal, first };
+  }
+
+  it.each(['longer', 'shorter'])('loses to the branch that holds the recovery, %s than it or not, however the records came', (length) => {
+    const w = recovered();
+    const honest = w.read();
+    expect(honest.owner).toBe(w.ada.id);
+    expect(honest.tail).toEqual([]);
+    // Whoever holds the laptop: from the first checkpoint, with its signing key and the identity's key of before.
+    const cut = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(w.phone.signing), person: w.ada.id, personKey: hex(w.before.key), proof: sign(revokeKeyMessage(hex(w.phone.signing)), w.before.key, 'identity'), policyHeads: [w.genesis.id], at: at() }, w.laptop.device);
+    const letIn = makeOp(WS, member(w.mal), [w.genesis.id], w.laptop.signing);
+    const given = makeOp(WS, handedBy(w.genesis.id, w.before, w.mal, w.laptop), [letIn.id], w.laptop.signing);
+    const junk = length === 'longer' ? Array.from({ length: honest.chain.length + 1 }, (_, i) => makeOp(WS, { t: 'unlink', link: `9${i}`.padStart(16, '0'), group: WORKSPACE }, [w.genesis.id], w.laptop.signing)) : [];
+    w.records.push(cut, ...[letIn, given, ...junk].map((e) => record(e, w.laptop)));
+    let previous = w.first.subject;
+    for (const placed of [[recordKey(cut)], ...junk.map((e) => [`p:${e.id}`]), [`p:${letIn.id}`], [`p:${given.id}`]]) {
+      const c = checkpoint({ previous, placed }, w.laptop);
+      w.records.push(c);
+      previous = c.subject;
+    }
+    for (const list of [w.records, [...w.records].reverse()]) {
+      const after = w.read(list);
+      expect(after.chain.map((c) => c.id)).toEqual(honest.chain.map((c) => c.id));
+      const p = policyRead(after, WS, w.genesis.id);
+      expect(p.owner).toBe(w.ada.id);
+      expect(p.role(w.mal.id)).toBeNull();
+    }
+    // Alone, with the recovery's branch not held, it is all a device has to read: the workspace is whose it says.
+    const ids = new Set(honest.chain.slice(1).map((c) => c.id));
+    const alone = w.read(w.records.filter((r) => !(r.kind === 'checkpoint' && ids.has(r.subject))));
+    expect(policyRead(alone, WS, w.genesis.id).owner).toBe(w.mal.id);
+  });
+});

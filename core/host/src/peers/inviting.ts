@@ -69,8 +69,6 @@ export interface InvitingContext {
   deviceKey(): Promise<SecretPair>;
   deviceName(): Promise<string>;
   pin(): Promise<string | null>;
-  /** The latest handover this device followed (0942), which a link names; null: none. */
-  handover(): Promise<string | null>;
   /** The last checkpoint saying the state in full this device agreed with (1013), which a link names; null: none. */
   fromState(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
@@ -174,17 +172,15 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    // The latest handover this device followed (0942), where the workspace has a policy: the device joining keeps it.
-    const followed = (granted ? await this.ctx.handover() : null) ?? undefined;
     // And the last state said in full it agreed with (1013): the device joining takes the judging up from there.
     const from = (granted ? await this.ctx.fromState() : null) ?? undefined;
-    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, followed, from));
+    const signature = signHex('device', key, linkMessage(ws.id, id, expires, once, issuer, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom, from));
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}), ...(grant?.owner ? { owner: grant.owner } : {}), ...(handover ? { handover } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     // How it is read, said before anyone joins (0073, step 5).
     const reading = policy.founded && policy.sealed ? (policy.ownerReads ? 'owner' as const : 'readers' as const) : undefined;
-    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(followed ? { handover: followed } : {}), ...(from ? { from } : {}) });
+    return encodeLink({ workspace: { id: ws.id, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}), ...(reading ? { reading } : {}), ...(from ? { from } : {}) });
   }
 
   /**

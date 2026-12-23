@@ -36,7 +36,7 @@ export interface SettledRecords {
   placed: MemberRecord[];
   /** Every claim on a signing key in the log (records.ts, claimKey), in its order: of several identities' on one key, the first stands (who.ts, standing). */
   claims: string[];
-  /** The handovers the chain places that counted, in its order: the last of them what this device keeps as followed (Identity), and reads no chain without. */
+  /** The handovers the chain places that counted, in its order. */
   final: string[];
   /** What is held and not placed, in the order the next checkpoint would place it: one record for each entry (a claim's: a statement that makes it). */
   tail: MemberRecord[];
@@ -46,8 +46,6 @@ export interface SettledRecords {
   tailWaitsFor: string | null;
   /** A checkpoint after the chain's last places a record not held here (its key): the chain ends there until it comes. */
   waitingFor: string | null;
-  /** No chain held places the handover this device followed, so none is read. Joining again by a link mends it (Health says so). */
-  lacksHandover: boolean;
   /** Who owns the workspace at the chain's end (readChain): whose device may write the next checkpoint; none with no chain. */
   owner: string | null;
   /** Checkpoints by the owner's device whose state this device works out otherwise (1013; readChain): not followed. */
@@ -70,16 +68,16 @@ export const saidBy = (keys: readonly string[], base: Base | null | undefined): 
 
 /**
  * The workspace's log as the records held make it (1013; log.ts): what the chain of the owner's checkpoints places, in
- * its order, then what is not placed yet. No checkpoint counts without a `pin`. `judge`: what reads the chain, for a
- * test (else the records', judgeFor). `handover`: the latest handover this device followed: only a chain that places it is read.
+ * its order, then what is not placed yet. No checkpoint counts without a `pin`.
+ * `judge`: what reads the chain, for a test that counts what it asks (else the records', judgeFor).
  * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings.
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, judge?: ChainJudge, handover: string | null = null, agreed?: Set<string>): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
   const held = new Map(mine.filter((r) => LOG_KINDS.has(r.kind)).map((r) => [logKey(r), r]));
-  const read = pin && (checkpoints.length || handover) ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed), handover) : { chain: [], owner: null, keys: [], base: null, final: [], waitingFor: null, disagrees: [] };
+  const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, keys: [], base: null, final: [], waitingFor: null, disagrees: [] };
   const from = saidBy(read.keys, read.base);
   const log = logOrder(mine, workspace, read.keys);
   const one = new Map<string, MemberRecord>();
@@ -96,7 +94,6 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     order: log.order, chain: read.chain, owner: read.owner, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
     tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
-    lacksHandover: !!handover && !read.chain.length && read.waitingFor === `p:${handover}`,
     disagrees: read.disagrees,
     base: from ?? null,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed], from),
@@ -163,6 +160,7 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
       const w = whoAt(keys);
       return !w.personOf.has(key) && w.cut.has(key);
     },
+    recoveries: (keys, person) => identitiesOf(placedOnly(keys)).get(person)?.events.filter((e) => e.t === 'rot').length ?? 0,
   };
 }
 

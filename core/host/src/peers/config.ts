@@ -246,19 +246,6 @@ export class WorkspaceConfig {
   }
 
   /**
-   * The latest handover of the workspace this device followed (0942), an `owner` operation's ID: kept as the genesis
-   * is, named by the link it joined by or made final by the chain it read; null: none yet.
-   */
-  async handover(): Promise<string | null> {
-    return this.get('kuraa.handover');
-  }
-
-  async setHandover(handover: string): Promise<void> {
-    if (!isHexKey(handover)) throw new Error('Not a handover');
-    await this.write((g) => g.setSetting('kuraa.handover', handover));
-  }
-
-  /**
    * The last checkpoint of the chain this device read and agreed with (1013): it and those before it are not worked
    * out again at the next start (identity.ts, orderOf). A device's own note, shared with no one; null: none yet.
    */

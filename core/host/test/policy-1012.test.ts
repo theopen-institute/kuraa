@@ -1,6 +1,6 @@
 // What the review of the policy for 0.36.3 found, mended (1012), read as every device reads its records: a handover stands
-// after its giver moves their identity, and, on a device that followed it, after they recover it; a former owner's
-// longer chain with the same handover in it loses to the one the new owner went on from; a link granted by a key its
+// after its giver moves their identity, and after they recover it; a former owner's
+// longer chain with the same handover in it leaves the workspace the new owner's, who undoes what it let in; a link granted by a key its
 // person revoked lets no one in, whoever admits by it; and a genesis pinned and not held is not the same as no policy.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
@@ -69,13 +69,8 @@ function workspace() {
     records.push(record(e, d));
     return e;
   };
-  // As one device reads them: the latest handover its chain made final kept, and asked of every chain after (0942).
-  let followed: string | null = null;
-  const read = () => {
-    const r = recordOrder(records, WS, genesis.id, undefined, followed);
-    followed = r.final.at(-1) ?? followed;
-    return r;
-  };
+  // As every device reads them.
+  const read = () => recordOrder(records, WS, genesis.id);
   const policy = () => policyRead(read(), WS, genesis.id);
   /** The next checkpoint as the order reads it, written by `d`. */
   const settle = (d: Device) => {
@@ -108,9 +103,9 @@ const revocation = (w: ReturnType<typeof workspace>, key: Key, by: Device, heads
 
 
 const local = (k: Key) => ({ publicKey: hex(k), sign: async (t: Uint8Array) => crypto.sign(Buffer.from(t), k.secretKey) });
-/** `w`'s records as a device reads them that followed `followed` (null: none, one new to the workspace). */
-const as = (w: ReturnType<typeof workspace>, followed: string | null) => {
-  const read = recordOrder(w.records, WS, w.genesis.id, undefined, followed);
+/** `w`'s records as every device reads them. */
+const as = (w: ReturnType<typeof workspace>) => {
+  const read = recordOrder(w.records, WS, w.genesis.id);
   return { read, policy: policyRead(read, WS, w.genesis.id) };
 };
 
@@ -139,40 +134,39 @@ describe('a handover, and what its giver’s identity does after (1012)', () => 
   it('stands after they move it to another device, settled or not, on every device', async () => {
     const h = handed();
     await h.move();
-    for (const followed of [h.handover.id, null]) {
-      const { read, policy } = as(h.w, followed);
+    {
+      const { read, policy } = as(h.w);
       expect(policy.owner).toBe(h.bo.id);
       expect(read.final).toEqual([h.handover.id]);
       expect(read.chain.length).toBe(3);
     }
     const tail = handed(false);
     await tail.move();
-    expect(as(tail.w, null).policy.owner).toBe(tail.bo.id);
+    expect(as(tail.w).policy.owner).toBe(tail.bo.id);
   });
 
-  it.each(['keeping the laptop', 'leaving the laptop behind'])('stands after they recover it, %s, where it was followed, and the new owner settles on', (how) => {
+  it.each(['keeping the laptop', 'leaving the laptop behind'])('stands after they recover it, %s, and the new owner settles on', (how) => {
     const h = handed();
     h.recover(how === 'keeping the laptop' ? [hex(h.w.laptop.signing)] : []);
-    const { read, policy } = as(h.w, h.handover.id);
+    const { read, policy } = as(h.w);
     expect(policy.owner).toBe(h.bo.id);
-    expect(read.lacksHandover).toBe(false);
     expect(read.chain.length).toBe(3);
     const cy = person();
     h.w.op(member(cy), h.bos);
     h.w.settle(h.bos);
-    expect(as(h.w, h.handover.id).read.chain.length).toBe(4);
-    expect(as(h.w, h.handover.id).policy.role(cy.id)).toBe('member');
+    expect(as(h.w).read.chain.length).toBe(4);
+    expect(as(h.w).policy.role(cy.id)).toBe('member');
   });
 
   it('one not settled yet is undone by a recovery, as whoever took the identity could have made it', () => {
     const h = handed(false);
     h.recover([hex(h.w.laptop.signing)]);
-    expect(as(h.w, null).policy.owner).toBe(h.w.ada.id);
+    expect(as(h.w).policy.owner).toBe(h.w.ada.id);
   });
 });
 
-describe('a former owner’s longer chain with the same handover in it (1012)', () => {
-  it('loses to the one the new owner went on from, however the records came', () => {
+describe('a former owner’s longer chain with the same handover in it (1012, 1013)', () => {
+  it('is read, the workspace the new owner’s on it too, and what it let in undone by the new owner’s own entry', () => {
     const h = handed();
     const cy = person();
     h.w.records.push(...who(cy, device()));
@@ -186,14 +180,21 @@ describe('a former owner’s longer chain with the same handover in it (1012)', 
       h.w.records.push(c);
       previous = c.subject;
     }
-    for (const followed of [h.handover.id, null]) {
-      for (const list of [h.w.records, [...h.w.records].reverse()]) {
-        const p = policyRead(recordOrder(list, WS, h.w.genesis.id, undefined, followed), WS, h.w.genesis.id);
-        expect(p.owner).toBe(h.bo.id);
-        expect(p.role(cy.id)).toBeNull();
-        expect(p.role(h.w.ada.id)).toBeNull();
-      }
+    // Read, as the longer (till 0.37 a rule of its own made it lose; by the rule for conflicts, 1013, what it did is
+    // undone by a new entry, not by the reading): the workspace is Bo's on it too, Ada is out by Bo's removal, not
+    // placed there yet, and whom she let in is in until Bo takes them out, on the chain his device goes on from.
+    for (const list of [h.w.records, [...h.w.records].reverse()]) {
+      const p = policyRead(recordOrder(list, WS, h.w.genesis.id), WS, h.w.genesis.id);
+      expect(p.owner).toBe(h.bo.id);
+      expect(p.role(cy.id)).toBe('admin');
+      expect(p.role(h.w.ada.id)).toBeNull();
     }
+    h.w.op({ t: 'revoke', group: WORKSPACE, who: cy.id }, h.bos, [h.w.tip(), more.at(-1)!.id]);
+    while (h.w.settle(h.bos));
+    expect(h.w.read().tail).toEqual([]);
+    expect(h.w.policy().owner).toBe(h.bo.id);
+    expect(h.w.policy().role(cy.id)).toBeNull();
+    expect(h.w.policy().role(h.w.ada.id)).toBeNull();
   });
 });
 
@@ -423,7 +424,7 @@ describe('a checkpoint says the state its places make (1013)', () => {
     expect(w.read().disagrees).toEqual([other.subject]);
     expect(w.policy().role(bo.id)).toBe('member');
     // A device that agreed with it before (kept from an earlier start, or named by what it joined by) asks no more.
-    const trusting = recordOrder(w.records, WS, w.genesis.id, undefined, null, new Set([other.subject]));
+    const trusting = recordOrder(w.records, WS, w.genesis.id, new Set([other.subject]));
     expect(trusting.chain.map((c) => c.id)).toEqual([other.subject]);
     expect(policyRead(trusting, WS, w.genesis.id).role(bo.id)).toBe('admin');
   });

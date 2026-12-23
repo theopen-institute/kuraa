@@ -284,19 +284,14 @@ describe('each carry in the list', () => {
     const { lines, log } = logged();
     const checkpointing = new Checkpointing({ identity: id, self: () => self, signing: async () => adaKey, mayWrite: () => true, told: async () => undefined, log });
     const ctx = { id: 'w', dir, log, server: false, host: { git: { gitDir: async () => join(dir, '.git') }, peers: { node: { identity: id, checkpointing, membersChanged: async () => undefined } } } as unknown as Host };
-    // As a version before 1013 left it: two checkpoints placing the operations alone and saying no state, and the
-    // handover it followed by them kept.
+    // As a version before 1013 left it: two checkpoints placing the operations alone and saying no state.
     const ops = (await id.records()).filter((r) => r.kind === 'policy').map(recordKey);
     await id.decide('checkpoint', 'a1'.repeat(32), { placed: ops.slice(0, 1) });
     await id.decide('checkpoint', 'a2'.repeat(32), { placed: ops.slice(1), previous: 'a1'.repeat(32) });
-    await id.setHandover('ee'.repeat(32));
-    // Read by no one: no chain, and with the handover kept, none looked for but one that places it.
+    // Read by no one: no chain.
     expect((await id.settled()).chain).toEqual([]);
-    expect((await id.settled()).lacksHandover).toBe(true);
-    expect(await checkpointing.writeNow()).toBeNull();
     expect(await carryWorkspace(ctx, CARRIES)).toMatchObject([{ id: 'log-begun-again', carried: true }]);
     expect((await id.records()).filter((r) => r.kind === 'checkpoint')).toEqual([]);
-    expect(await id.handover()).toBeNull();
     expect(lines.some((l) => l.includes('begins again'))).toBe(true);
     // The owner's device places the whole log, who is who with it, in a checkpoint that says its state.
     expect(await checkpointing.writeNow()).not.toBeNull();

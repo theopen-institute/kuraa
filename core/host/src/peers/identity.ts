@@ -141,7 +141,6 @@ export class Identity {
       deviceKey: () => this.deviceKey(),
       deviceName: () => this.deviceName(),
       pin: () => this.pin(),
-      handover: () => this.handover(),
       fromState: () => this.fromState(),
       policy: (list) => this.policy(list),
       records: () => this.records(),
@@ -332,7 +331,7 @@ export class Identity {
     const records = list ?? (await this.records());
     const ws = await this.workspace();
     // Worked out once for the same records (the policy is worked out from them): asked for at every hello.
-    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.followed ?? ''}\0${this.listKey(records)}`;
+    const key = `${ws?.id ?? ''}\0${(await this.pin()) ?? ''}\0${this.listKey(records)}`;
     if (this.devicesMemo?.key === key) return this.devicesMemo.value;
     const policy = await this.policy(records);
     const value = this.devicesBy(records, policy, ws?.id ?? '', this.orderOf(records, ws?.id ?? '', await this.pin()).claims);
@@ -473,8 +472,7 @@ export class Identity {
   async devicesOf(workspace: string): Promise<Set<string>> {
     const records = (await this.records()).filter((r) => r.workspace === workspace);
     const pin = await this.pin();
-    // Another workspace's records: no handover of this one's is asked of them.
-    const read = this.orderOf(records, workspace, pin, null);
+    const read = this.orderOf(records, workspace, pin);
     return new Set(this.devicesBy(records, policyRead(read, workspace, pin), workspace, read.claims).in.keys());
   }
 
@@ -832,30 +830,10 @@ export class Identity {
 
   /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
   async pin(): Promise<string | null> {
-    // With it, the latest handover this device followed (0942), which the order is read by (orderOf): every reader of
-    // the order asks the pin first, so both are of the same moment.
-    const [pin, handover, agreed] = await Promise.all([this.settings.pin(), this.settings.handover(), this.agreedKept === undefined ? this.settings.agreed() : null]);
-    this.followed = pin ? handover : null;
+    // With it, the last checkpoint agreed with, once: every reader of the order asks the pin first.
+    const [pin, agreed] = await Promise.all([this.settings.pin(), this.agreedKept === undefined ? this.settings.agreed() : null]);
     if (this.agreedKept === undefined) this.agreedKept = this.agreedSeed = pin ? agreed : null;
     return pin;
-  }
-
-  /**
-   * The latest handover of the workspace this device followed (0942): named by the link it joined by, or made final
-   * by the chain it read. Only a chain that makes it final is read here (readChain), as only a policy from the genesis
-   * pinned counts. As last read from the settings (pin).
-   */
-  private followed: string | null = null;
-
-  /** The latest handover followed, as kept; null: none yet. */
-  async handover(): Promise<string | null> {
-    return (await this.pin()) ? this.followed : null;
-  }
-
-  /** Keep the handover a link, or the device this workspace was copied from, names as the latest (join.ts). */
-  async setHandover(handover: string): Promise<void> {
-    await this.settings.setHandover(handover);
-    this.followed = handover;
   }
 
   /** The last checkpoint of the chain read that says the state in full (1013): what a link names for the device joining by it; null, none. */
@@ -870,17 +848,13 @@ export class Identity {
     this.orderMemo = null;
   }
 
-  /** The chain read makes a later handover final than the one kept: followed from here on (0942). */
-  private async follow(read: SettledRecords): Promise<void> {
+  /** The last checkpoint of the chain read, agreed with, kept (kuraa.agreed): the log is read from there after a start. */
+  private async keepAgreed(read: SettledRecords): Promise<void> {
     const tip = read.chain.at(-1)?.id ?? null;
     if (tip && this.agreedKept !== undefined && tip !== this.agreedKept && this.agreed.has(tip)) {
       this.agreedKept = tip;
       await this.settings.setAgreed(tip);
     }
-    const last = read.final.at(-1);
-    if (!last || last === this.followed) return;
-    this.log?.(`peers: the workspace was handed over (${last.slice(0, 8)}): only a chain of checkpoints with that handover is read from here on`);
-    await this.setHandover(last);
   }
 
   /** Keep the genesis this device trusts: made or founded here, or named by the link it joined by (pin). */
@@ -934,9 +908,9 @@ export class Identity {
   }
 
   /**
-   * The log begun again here (1013; carries/log-begun-again.ts): the checkpoints from before let go of, and the
-   * handover this device followed by them forgotten, as no chain of before is read and the owner's device places the
-   * whole log again (a handover it places is followed from there). How many checkpoints went.
+   * The log begun again here (1013; carries/log-begun-again.ts): the checkpoints from before let go of, with what
+   * this device kept of their chain, as no chain of before is read and the owner's device places the whole log again.
+   * How many checkpoints went.
    */
   async beginLogAgain(): Promise<number> {
     return this.serial(async () => {
@@ -950,11 +924,10 @@ export class Identity {
     });
   }
 
-  /** What this device kept of the chain it read let go of: the handover it followed, and the checkpoint it agreed with. */
+  /** What this device kept of the chain it read let go of: the checkpoint it agreed with (and, from before 0.37, a handover it followed). */
   private async forgetChain(): Promise<void> {
     await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
     await this.settings.write((g) => g.unsetSetting('kuraa.agreed'));
-    this.followed = null;
     this.agreed.clear();
     this.agreedKept = this.agreedSeed = null;
   }
@@ -996,17 +969,17 @@ export class Identity {
     // revocations). Acknowledgements, names, links and the rest, which come often, change nothing of it.
     // In the one order the records themselves say (0903, recordOrder): the chain of checkpoints, then what is not placed yet.
     // The same records as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
-    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.followed ?? ''}\0${this.listKey(records)}`;
+    const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}`;
     if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${this.followed ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) {
       this.policyMemo = { ...this.policyMemo, asked };
       return this.policyMemo.policy;
     }
     const policy = Promise.resolve().then(async () => {
       const read = this.orderOf(records, ws?.id ?? '', pin);
-      // This device's own records (not a list another device sent): a later handover made final is followed.
-      if (!list) await this.follow(read).catch(() => undefined);
+      // This device's own records (not a list another device sent): the last checkpoint agreed with is kept.
+      if (!list) await this.keepAgreed(read).catch(() => undefined);
       return policyRead(read, ws?.id ?? '', pin);
     });
     this.policyMemo = { key, asked, policy };
@@ -1055,8 +1028,8 @@ export class Identity {
   /** That checkpoint, until the records are first read: it and those before it were agreed with before this start. */
   private agreedSeed: string | null = null;
 
-  private orderOf(records: MemberRecord[], workspace: string, pin: string | null, handover: string | null = pin ? this.followed : null): SettledRecords {
-    const key = `${workspace}\0${pin ?? ''}\0${handover ?? ''}\0${this.listKey(records)}`;
+  private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
+    const key = `${workspace}\0${pin ?? ''}\0${this.listKey(records)}`;
     if (this.orderMemo?.key === key) return this.orderMemo.value;
     if (this.agreedSeed) {
       // What this device agreed with before it last stopped: the checkpoint kept and each before it. A checkpoint's
@@ -1065,7 +1038,7 @@ export class Identity {
       for (let at: string | undefined = this.agreedSeed; at && previous.has(at) && !this.agreed.has(at); at = previous.get(at)) this.agreed.add(at);
       this.agreedSeed = null;
     }
-    const value = recordOrder(records, workspace, pin, undefined, handover, this.agreed);
+    const value = recordOrder(records, workspace, pin, this.agreed);
     this.orderMemo = { key, value };
     return value;
   }
@@ -1082,7 +1055,7 @@ export class Identity {
     const ws = await this.workspace();
     const records = await this.records();
     const read = this.orderOf(records, ws?.id ?? '', await this.pin());
-    await this.follow(read).catch(() => undefined);
+    await this.keepAgreed(read).catch(() => undefined);
     return read;
   }
 

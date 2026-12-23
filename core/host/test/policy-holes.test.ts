@@ -977,6 +977,44 @@ describe('a lost device of the owner’s writes no chain that is read beside the
 });
 
 
+// The review of 23 December (1013): the branches were sorted by a comparison that was no order (a cut key's branch
+// lost to the one cutting it, then the longer won), so with three the chain read depended on how the records came. Now
+// which is read is a function of the set of branches.
+describe('three branches at once: the same chain however the records came (1013)', () => {
+  it('a phone revoking the laptop’s key, the laptop and a tablet each writing on apart', () => {
+    const w = workspace();
+    const [phone, tablet] = [device(), device()];
+    w.records.push(statement(phone, w.ada), signs(phone), statement(tablet, w.ada), signs(tablet));
+    const base = w.op(member(person()), w.laptop);
+    const fork = w.settle(w.laptop)!;
+    const shared = [...w.records];
+    const from = w.records.length;
+    const branch = (d: Device, n: number, first: MemberRecord[] = []) => {
+      const start = w.records.length;
+      let previous = fork.subject;
+      w.records.push(...first);
+      const ops = Array.from({ length: n - first.length }, (_, i) => w.op({ t: 'unlink', link: `${start}${i}`.padStart(16, '0'), group: WORKSPACE }, d, [base.id]));
+      for (const key of [...first.map(logKey), ...ops.map((e) => `p:${e.id}`)]) {
+        const c = checkpoint({ previous, placed: [key] }, d);
+        w.records.push(c);
+        previous = c.subject;
+      }
+      return { records: w.records.slice(start), end: previous };
+    };
+    const phones = branch(phone, 1, [revocation(w, w.laptop.signing, phone, [base.id])]);
+    const laptops = branch(w.laptop, 3);
+    const tablets = branch(tablet, 2);
+    expect(w.records.length).toBeGreaterThan(from);
+    const all = [phones, laptops, tablets];
+    const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+    const ends = orders.map((o) => recordOrder([...shared, ...o.flatMap((i) => all[i]!.records)], WS, w.genesis.id).chain.at(-1)!.id);
+    // The laptop's, the longest, is out (its key cut on the phone's); of the two left, the tablet's is the longer.
+    expect(new Set(ends)).toEqual(new Set([tablets.end]));
+    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).chain.at(-1)!.id).toBe(tablets.end);
+  });
+});
+
+
 // The audit of 23 December (1013): the owner's lost laptop, which held her identity's key, writes a branch from before
 // she recovered her identity: a revocation of her phone's key by the identity's key of before, someone let in, the
 // workspace handed to them. Each branch counted the other's writer as cut, and the handover made hers lose, whatever

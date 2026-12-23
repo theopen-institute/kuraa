@@ -144,7 +144,6 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
     policy: (keys, base) => policyByLog(placedOnly(keys), workspace, pin, saidBy(keys, base)),
     is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
-    holds,
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
     agrees: (c, keys, base) => {

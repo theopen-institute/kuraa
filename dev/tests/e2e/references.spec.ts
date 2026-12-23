@@ -209,14 +209,14 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Connections, the Library's card (1009): References' panel says the source has no key yet, and leads to it.
+  // Settings › Connections, the Library's card (1009): the source's key asked for there, References' panel over it saying
+  // nothing of a source that has none.
   await openTopic(page, 'connections');
   const panel = page.getByTestId('feature-you-references');
-  await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
-  await panel.getByTestId('references-add-key:refs').click();
-  // The key, the provider's own, in the same card (the broker never holds it): ready to be typed.
+  // The key, the provider's own, in the same card (the broker never holds it).
   const key = page.getByTestId('topic-card-library').getByTestId(`credential:${KEY_NAME}`);
-  await expect(key.getByTestId('credential-secret')).toBeFocused();
+  await expect(key.getByTestId('credential-secret')).toBeVisible();
+  await expect(panel.getByTestId('references:refs')).toHaveCount(0);
   await key.getByTestId('credential-secret').fill('wrong-key-0000');
   await key.getByTestId('credential-keep').click();
   await expect(key).toContainText('Refs did not accept this key.');
@@ -713,12 +713,11 @@ test('the Library without a key, or with every library off, links to where that 
   const library = page.getByTestId('library-view');
   await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Connections.');
 
-  // The link: Settings at Connections, References' panel in the Library's card, which leads on to Refs' key.
+  // The link: Settings at Connections, the Library's card, where Refs' key is asked for.
   await library.getByTestId('library-open-settings').click();
   const panel = page.getByTestId('feature-you-references');
   await expect(page.getByTestId('settings-tab-connections')).toHaveAttribute('aria-current', 'page');
-  await panel.getByTestId('references-add-key:refs').click();
-  const key = page.getByTestId(`credential:${KEY_NAME}`);
+  const key = page.getByTestId('topic-card-library').getByTestId(`credential:${KEY_NAME}`);
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
   await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');

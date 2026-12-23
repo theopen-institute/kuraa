@@ -49,7 +49,7 @@ function state(l: Library): string {
 const copying = (r: Reply | null) => !!r?.sources.some((s) => s.account?.libraries.some((l) => l.on && l.copy && !l.copy.updated && !l.copy.problem));
 
 /** The panel: drawn from what the person part says, and again as keys, choices or copies change. */
-function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
+function mountPanel(ctx: PageContext, element: HTMLElement, keyHere?: (feature: string) => boolean): () => void {
   element.classList.add('references-panel');
   const failed = el('p', 'error-line');
   failed.setAttribute('role', 'alert');
@@ -107,7 +107,7 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
     root.dataset.testid = `references:${s.id}`;
     root.append(el('h3', undefined, s.label));
     if (!s.account) {
-      // Its credential is its provider's: added in that feature's row, where the core keeps it.
+      // Its credential is its provider's: added in that feature's settings, where the core keeps it.
       const p = el('p', 'references-note muted', `${S.noKey(s.label)} `);
       const go = el('button', 'references-link', S.addKey(s.label));
       go.type = 'button';
@@ -169,7 +169,9 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
 
   function draw() {
     if (!reply) return;
-    list.replaceChildren(...(reply.sources.length ? reply.sources.map(sourcePart) : [el('p', 'references-note muted', S.noSources)]));
+    // One with no key is left out where the key's field is in the same card (1009): the field says it.
+    const shown = reply.sources.filter((s) => s.account || !keyHere?.(s.feature));
+    list.replaceChildren(...(reply.sources.length ? shown.map(sourcePart) : [el('p', 'references-note muted', S.noSources)]));
   }
 
   const stops = [
@@ -186,7 +188,7 @@ function mountPanel(ctx: PageContext, element: HTMLElement): () => void {
 }
 
 export const referencesPage = definePage('references', (ctx) => ({
-  contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, mount: (element) => mountPanel(ctx, element) })],
+  contributes: [contribute(SHELL_SETTINGS, { place: 'you', label: S.label, mount: (element, frame) => mountPanel(ctx, element, frame.keyHere) })],
   styles: STYLES,
 }));
 

@@ -30,8 +30,8 @@ export const devicesClient = definePage('devices', (ctx) => ({
     contribute(SHELL_SETTINGS, {
       place: 'you',
       label: S.settingsYou,
-      mount(element) {
-        const app = createApp(DevicesSettings, { ctx });
+      mount(element, frame) {
+        const app = createApp(DevicesSettings, { ctx, keyHere: frame.keyHere });
         app.mount(element);
         return () => app.unmount();
       },

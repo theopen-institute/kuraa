@@ -289,9 +289,11 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
   await panel.getByTestId('preview-close').click();
 
-  // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
-  await openComponents(page);
-  await page.getByTestId('open-component-test-tablet').click();
+  // In Connections, a device whose provider names no topic says it is not paired, and leads to the provider's page, where
+  // its pairing is entered (1009; one whose field is in the same card does neither: preferences.spec).
+  await openTopic(page, 'connections');
+  await page.getByTestId('devices:tablet').getByTestId('devices-pair').click();
+  // Its pairing on its provider's page (0585), what pairing reaches said first.
   const sub = page.getByTestId(`credential:${PAIRING}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
   await sub.getByTestId('credential-secret').fill('zzzzzzzz');

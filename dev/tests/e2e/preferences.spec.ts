@@ -81,6 +81,13 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(page.getByTestId('component-page:code').getByTestId('pref-run')).toHaveCount(0);
     await page.getByTestId('open-topic-running-code').click();
 
+    // Connections: the reMarkable's pairing asked for in Your devices' card, the panel over it silent on one not paired.
+    await page.getByTestId('settings-tab-connections').click();
+    await expect(page.getByTestId('topic-card-devices').getByTestId('credential-secret')).toBeVisible();
+    await expect(page.getByTestId('devices:remarkable')).toHaveCount(0);
+    await expect(page.getByTestId('devices-pair')).toHaveCount(0);
+    await page.getByTestId('settings-tab-running-code').click();
+
     // No Save button: changes take effect on closing, as said by Done once something is changed.
     await expect(page.getByTestId('pref-save')).toHaveCount(0);
     await expect(page.getByTestId('pref-pending')).toHaveCount(0);

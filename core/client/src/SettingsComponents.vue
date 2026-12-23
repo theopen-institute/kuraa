@@ -553,6 +553,9 @@ function exceptionRows(ex: PersonExceptionsView, id: string, dflt: boolean): Pag
     ...ex.workspaces.map((w): PageException => ({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[id]), set: (v) => ex.setIn(w.key, id, of(v)), testid: `exception-in-${id}` })),
   ];
 }
+/** Told to a feature's panel: whether another's key is in the same card of a topic (1009), as a provider's is. */
+const keyBeside = (id: string) => (other: string): boolean =>
+  [...topicsCards.value.values()].some((t) => [...t.first, ...t.rest].some((c) => c.panels.some((p) => p.feature === id) && c.components.includes(other)));
 /**
  * Each panel drawn for a place (0669), the same function each time it is asked for, so that a change made in it (which
  * draws the page again) does not draw the panel again.
@@ -562,7 +565,7 @@ function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPla
   const by = placeMounts.get(panel) ?? new Map<string, (el: HTMLElement) => () => void>();
   placeMounts.set(panel, by);
   let m = by.get(`${id}:${key}`);
-  if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place) })));
+  if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place), keyHere: keyBeside(id) })));
   return m;
 }
 /**
@@ -572,9 +575,9 @@ function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPla
  * backup's removal asked, 0544).
  */
 const panelMounts = new WeakMap<SettingsPanel, (el: HTMLElement) => () => void>();
-function panelMount(panel: SettingsPanel) {
+function panelMount(panel: SettingsPanel, id: string) {
   let m = panelMounts.get(panel);
-  if (!m) panelMounts.set(panel, (m = (el) => panel.mount(el, { beside: null })));
+  if (!m) panelMounts.set(panel, (m = (el) => panel.mount(el, { beside: null, keyHere: keyBeside(id) })));
   return m;
 }
 /** Where a `you` panel that says `varies` may be drawn for (0669): your default, this device, each workspace of this hub's. */
@@ -676,7 +679,7 @@ function panelsOf(x: FeatureRow): PagePanel[] {
   const settings = settingsOf(x.part);
   const panels: PagePanel[] = [];
   const add = (key: 'workspace' | 'you' | 'device', panel: SettingsPanel, note: string, testid: string, places?: PagePlace[]) =>
-    panels.push({ key, feature: x.id, label: panel.label, note, mount: panelMount(panel), testid: `${testid}-${x.id}`, ...(places ? { places } : {}) });
+    panels.push({ key, feature: x.id, label: panel.label, note, mount: panelMount(panel, x.id), testid: `${testid}-${x.id}`, ...(places ? { places } : {}) });
   if (settings.workspace) add('workspace', settings.workspace, S.components.featureSettingsFor(props.workspaceName ?? ''), 'feature-settings');
   if (settings.you) add('you', settings.you, featureSettingsYou.value, 'feature-you', placesOf(x.id, settings.you));
   if (settings.device && x.status && chosenOn(x.status, choices.value)) add('device', settings.device, S.components.featureSettingsDevice, 'feature-device');

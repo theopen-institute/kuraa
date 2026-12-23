@@ -123,9 +123,11 @@ Acknowledgments
    - Its cards are Devices, Library, Personal backup and Sites. What serves one of them and has only a key (Zotero,
      reMarkable, Ghost) is a part of its card, its key there; off, it is one line in that card. Library sources, listed
      with the Library (0667), are in the Library's card.
+   - Your devices, the Library and Sites say nothing of a device, source or site not given yet whose field is in the same
+     card, and have no button to it: the field says it. A panel is told so (`keyHere`, `shell.settings` 1.2).
    - Whatever asked for a provider's page (the Library without a key, say) opens the card with the key's field ready to
      type in.
-   - A provider from elsewhere that names no topic keeps its key on its own page.
+   - A provider from elsewhere that names no topic keeps its key on its own page, and the panel its button there.
 3. **Running code**, whose settings the core draws, and which is the most to move. **Built**, with these particulars:
    - Running code is two cards, as it is for two: *On this computer* (whether, where, for whom, limits), and the
      workspace's packages, *For everyone in* it. Pandoc, R and Podman are a card each, for this computer.
@@ -153,5 +155,6 @@ Acknowledgments
 - Whether to go on after step 1. *Settled: the owner, 2026-12-23, steps 2 to 4.*
 - Whether *Connections* is the right word: it holds your library's sources, your devices, your sites and your backups,
   and not the servers a workspace syncs with.
-- Where Links' filter would be looked for, if anywhere but its page.
+- Whether Links' filter should be reached from anywhere but its page. Recommended: no, and step 4 closed without it, as
+  the filter is used outside Kuraa and no place in the app uses it.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.

@@ -258,6 +258,18 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.handover', handover));
   }
 
+  /**
+   * The last checkpoint of the chain this device read and agreed with (1013): it and those before it are not worked
+   * out again at the next start (identity.ts, orderOf). A device's own note, shared with no one; null: none yet.
+   */
+  async agreed(): Promise<string | null> {
+    return this.get('kuraa.agreed');
+  }
+
+  async setAgreed(checkpoint: string | null): Promise<void> {
+    await this.write((g) => (checkpoint && isHexKey(checkpoint) ? g.setSetting('kuraa.agreed', checkpoint) : g.unsetSetting('kuraa.agreed')));
+  }
+
   /** Changes that had no effect whose lines Health no longer shows here (0937): dismissed on this device, by their IDs. */
   async dismissedClashes(): Promise<string[]> {
     return this.getAll('kuraa.dismissedclashes');

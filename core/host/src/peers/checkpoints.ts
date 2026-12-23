@@ -111,8 +111,9 @@ export interface Chain {
    */
   waitingFor: string | null;
   /**
-   * Checkpoints by the owner's device whose state this device works out otherwise (1013): not followed, nor anything
-   * after them. A record this device lacks (a statement for a claim placed), or the two reading the log differently.
+   * Checkpoints by the owner's device whose state this device works out otherwise (1013), next after the chain's
+   * last: not followed, nor anything after them: the two read the log differently. One the chain has gone on beside
+   * (the owner's device writes from the last it agrees with, checkpointing.ts) is past, and not said.
    */
   disagrees: string[];
 }
@@ -315,7 +316,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const writes = (steps: Step[], person: string) => !!person && steps.some((st) => st.writers.some((k) => judge.holds(k, person)));
     // Whether the handover `i` that step `st` makes final counts against a branch whose own part is `x`.
     const counted = (st: Step, i: number, x: Step[]) => st.byIdentity[i]
-      // TRANSITION(0979, until 0.37): a handover by a device's key alone, made before 0979, read as 0974 read it.
+      // TRANSITION(0979, until 0.39): a handover by a device's key alone, made before 0979, read as 0974 read it.
       || (!revoked(st) && !(st.handedBy[i] && judge.cut(st.handedBy[i]!)) && !x.some((o) => o.byIdentity.some(Boolean)));
     // Whether the branch whose own part is `x` loses to the one whose own part is `y`.
     const losesTo = (x: Step[], y: Step[]) => {
@@ -339,7 +340,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     return left.length ? left : ends;
   };
   const best = givenAway(carriedOn)[0] ?? { step: root, waitingFor: handover === null ? null : `p:${handover}` };
-  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, keys: keysOf(best.step), final: finalOf(best.step), waitingFor: best.waitingFor, disagrees };
+  return { chain: stepsOf(best.step).map((st) => st.c!), owner: best.step.c ? judged(best.step).owner : null, keys: keysOf(best.step), final: finalOf(best.step), waitingFor: best.waitingFor, disagrees: disagrees.filter((id) => (checkpoints.find((c) => c.id === id)?.previous ?? null) === (best.step.c?.id ?? null)) };
 }
 
 function compareIds(a: string[], b: string[]): number {

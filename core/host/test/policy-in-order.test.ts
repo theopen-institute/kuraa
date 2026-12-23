@@ -81,7 +81,7 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 
-  it('an operation naming its maker’s statement (0918) counts by it, and not by a statement not on record, nor one of another person’s', () => {
+  it('an operation naming its maker’s statement (0918) counts by a statement of its person’s before it, and not with none on record, nor by another person’s', () => {
     const statement = (p: Person, key: Key, n: number) => signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name: 'X', proof: 'ab'.repeat(64), keyProof: 'cd'.repeat(64), box: 'cd'.repeat(32), n }, relay);
     const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
     const admin = makeOp(WS, { t: 'grant', group: WORKSPACE, who: bo.id, role: 'admin' }, [genesis.id], laptop);
@@ -92,8 +92,9 @@ describe('the policy in one order (0504, 0918)', () => {
     expect(has([statement(bo, boKey, 7)])).toBe(true);
     // A later statement of the key by its person, which replaced the one named in the store (0713): still by it.
     expect(has([statement(bo, boKey, 9)])).toBe(true);
-    // The statement it names not on record (one before it alone, or none): not yet.
-    expect(has([statement(bo, boKey, 6)])).toBe(false);
+    // One before the one it names: by it too, as the key is its maker's by an entry before the operation, and a later
+    // statement of the same claim must change nothing placed (1013, the review of 22 December). None: not yet.
+    expect(has([statement(bo, boKey, 6)])).toBe(true);
     expect(has([])).toBe(false);
     // A statement of that number by another identity for the key: no one's.
     expect(has([statement(ada, boKey, 7)])).toBe(false);

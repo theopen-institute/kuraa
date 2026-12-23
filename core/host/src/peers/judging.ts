@@ -28,12 +28,6 @@ export interface PolicyContext {
    */
   cutKey?: (signingKey: string, e?: PolicyEntry) => Cut | undefined;
   /**
-   * The handovers that are final (0942): each counted as the policy stood at the end of the checkpoint that placed it
-   * (checkpoints.ts, readChain), so it counts here whatever came to be said since of the key that signed it or of what
-   * it was judged by. One not in the order's own chain is not among them.
-   */
-  final?: ReadonlySet<string>;
-  /**
    * Whether `key` is the identity's key of `person`, or was until they moved it, as the records say its log (kel.ts,
    * keyUntilRecovered): what their `n`th handover, by their own act (0979), is signed with. None: no handover by an
    * identity's act counts (a test's context).
@@ -108,15 +102,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   let strangers = 0;
   for (const e of ops) {
     const op = e.op;
-    // A handover made final (0942): it counts as it did when its checkpoint placed it, asked nothing again. A
-    // revocation of the key that signed it, saying its maker had not seen it (0708), came after: the giver's way back,
-    // which the records cannot tell from an owner's undoing what a stolen device of theirs did.
-    if (op.t === 'owner' && ctx.final?.has(e.id)) {
-      judged.push(e);
-      counted.add(e.id);
-      if (effect(e, s.owner, s)) s.applied.push(e.id);
-      continue;
-    }
     const person = ctx.personOf(e.signer, e);
     const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) {
@@ -472,7 +457,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
         if (op.link && s.usedLinks.get(op.link)?.by !== op.who) return 'other';
         return verifyHex(op.personKey, handoverMessage(env.ctx.workspace, env.ctx.pin, op, op.n, e.signer), op.given) ? null : 'other';
       }
-      // TRANSITION(0979, until 0.37): a handover by a device's key alone, as made before 0979, judged as it was. No
+      // TRANSITION(0979, until 0.39): a handover by a device's key alone, as made before 0979, judged as it was (two of
+      // the owner's workspaces hold one, 2026-12-22: it goes when each log starts afresh, 1013's *Not decided*). No
       // device makes one since; the records cannot tell one made before from one a modified app makes with the owner's
       // device's key, so both are read until then.
       return null;

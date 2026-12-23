@@ -76,7 +76,9 @@ export class Checkpointing {
   async writeNow(): Promise<CheckpointSaid | null> {
     if (this.closed) return null;
     const { read } = this.note(await this.ctx.identity.settled());
-    if (!read.tail.length || read.waitingFor || read.disagrees.length || !this.ctx.mayWrite()) return null;
+    // A checkpoint this device reads otherwise is no reason to write nothing: it writes from the last it agrees
+    // with, beside it, and the devices that read as it does follow that (the review of 22 December, 3).
+    if (!read.tail.length || read.waitingFor || !this.ctx.mayWrite()) return null;
     if (!(await this.ownersDevice(read))) return null;
     const next = nextCheckpoint(read);
     if (!next) return null;

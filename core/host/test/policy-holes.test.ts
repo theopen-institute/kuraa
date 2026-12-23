@@ -658,7 +658,7 @@ describe('a key’s first claim stands (0939)', () => {
     w.op(member(cy), bos);
     w.op({ t: 'revoke', group: WORKSPACE, who: bo.id }, w.laptop);
     // The owner's device places whose each key is, with the rest.
-    expect(w.settle(w.laptop)!.placed).toContain(claimKey({ person: bo.id, subject: hex(bos.signing) }));
+    expect(w.settle(w.laptop)!.placed).toContain(claimKey(w.records.find((r) => r.kind === 'vouch' && r.person === bo.id)!));
     expect(w.read().tail).toEqual([]);
     expect(w.policy().role(cy.id)).toBe('member');
     const second = person();
@@ -736,7 +736,7 @@ describe('a key’s first claim stands (0939)', () => {
     const without = w.records.filter((r) => !(r.kind === 'vouch' && r.person === bo.id));
     const read = recordOrder(without, WS, w.genesis.id);
     expect(read.chain).toEqual([]);
-    expect(read.waitingFor).toBe(`c:${bo.id}${hex(bos.signing)}`);
+    expect(read.waitingFor).toBe(claimKey(w.records.find((r) => r.kind === 'vouch' && r.person === bo.id)!));
     expect(read.disagrees).toEqual([]);
     expect(w.read().chain).toHaveLength(1);
   });

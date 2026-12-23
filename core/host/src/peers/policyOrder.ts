@@ -4,7 +4,7 @@
 import { claimants, identitiesOf, personOfKey, whoOf, type Who } from './who.js';
 import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
-import { claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { LOG_KINDS, logKey, logOrder, logState, policyByLog } from './log.js';
 
@@ -75,7 +75,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const claims: string[] = [];
   for (const r of log.order) {
     if (!LOG_KINDS.has(r.kind)) continue;
-    const key = r.kind === 'vouch' ? `c:${r.person}${r.subject}` : recordKey(r);
+    const key = logKey(r);
     if (!one.has(key)) {
       one.set(key, r);
       if (r.kind === 'vouch') claims.push(key);

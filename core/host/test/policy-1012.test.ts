@@ -264,6 +264,8 @@ describe('a checkpoint says the state its places make (1013)', () => {
     const agreed = w.settle(w.laptop)!;
     expect(w.read().chain.map((c) => c.id)).toEqual([first.subject, agreed.subject]);
     expect(w.read().tail).toEqual([]);
+    // And the one not followed is past: the chain went on beside it, so nothing says the two disagree any more.
+    expect(w.read().disagrees).toEqual([]);
   });
 
   it('one that says none, as before 1013, is read by no one', () => {

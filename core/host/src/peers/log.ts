@@ -13,14 +13,14 @@ import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type Reco
 import TinyQueue from 'tinyqueue';
 import { evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
-import { identitiesOf, parentsFirst, personOfKey, statementsOn, whoOf, type Who } from './who.js';
+import { identitiesOf, parentsFirst, personOfKey, whoOf, type Who } from './who.js';
 import type { Policy } from './policy.js';
 import type { Cut } from './cuts.js';
 
 /** The kinds the log holds, each with a place in it. */
 export const LOG_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
 
-/** What a log entry is placed by: a statement by its claim (the identity and the key: a later statement of the same is the same claim), another by its record's key. */
+/** What a log entry is placed by: a statement by its claim (the identity, the signing key and the identity's key that states it: a later statement of the same is the same claim), another by its record's key. */
 export const logKey = (r: MemberRecord): string => (r.kind === 'vouch' ? claimKey(r) : recordKey(r));
 
 export interface Log {
@@ -67,13 +67,13 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   }
   const order: MemberRecord[] = mine.filter((r) => !LOG_KINDS.has(r.kind));
   // Whose each signing key is: the first identity's that claims it in the log, for good (0939): what is placed, in its
-  // order, then the claims not placed, by key. A claim on a key that is another's already has no place.
+  // order, then the claims not placed, by key. A claim on a key that is another's already has no place; the same
+  // identity's under another of its keys has one of its own.
   const claimant = new Map<string, string>();
   const unclaimed = (key: string) => {
     const claim = claimOf(key)!;
-    if (claimant.has(claim.key)) return false;
-    claimant.set(claim.key, claim.person);
-    return true;
+    if (!claimant.has(claim.key)) claimant.set(claim.key, claim.person);
+    return claimant.get(claim.key) === claim.person;
   };
   const standing = new Set(placed.filter((k) => claimOf(k) && unclaimed(k)));
   const put = (key: string): boolean => {
@@ -126,7 +126,11 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     standing.add(key);
     node(key, claims.get(key)![0]!, CLAIM);
   }
-  const claimOn = (signing: string | undefined) => (signing && claimant.has(signing) ? `c:${claimant.get(signing)}${signing}` : undefined);
+  // Every claim not placed on a signing key by the identity whose it is: what the key signs comes after them all.
+  const claimsOn = (signing: string | undefined): string[] => {
+    const prefix = signing && claimant.has(signing) ? `c:${claimant.get(signing)}${signing}` : undefined;
+    return prefix ? [...nodes.keys()].filter((k) => k.startsWith(prefix)) : [];
+  };
   // The operations whose every parent is held, back to the first; the rest wait for one.
   const ops = new Map([...held.values()].filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
   const linear = linearOrder([...ops.values()].map(policyEntry)).map((e) => e.id);
@@ -174,7 +178,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       if (by.length && by.every((x) => x)) on.push(recordKey(by.reduce((x, y) => (seqOf(y!) < seqOf(x!) ? y : x))!));
     } else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
     else {
-      on.push(...(r.parents ?? []).map((p) => `p:${p}`), claimOn(r.signer));
+      on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer));
       if (r.op?.t === 'owner' && r.op.personKey) {
         // A handover is its giver's identity's own act, and for good: after the change that brought in the key that
         // signed it, and after every recovery of that identity not placed, which makes it count for nothing (the
@@ -182,7 +186,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
         const giver = claimant.get(r.signer ?? '');
         on.push(bringing(giver, r.op.personKey), ...[...nodes.values()].filter((x) => x.r.kind === 'key-event' && x.r.subject === giver && x.r.event!.t === 'rot').map((x) => x.key));
       }
-      if (r.op?.t === 'join') on.push(claimOn(r.op.granter));
+      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter));
     }
     for (const k of new Set(on)) {
       if (!k || k === n.key || !nodes.has(k)) continue;
@@ -250,7 +254,7 @@ const WHO_KINDS: ReadonlySet<RecordKind> = new Set<RecordKind>(['key-event', 'vo
 export function policyByLog(order: readonly MemberRecord[], workspace: string, pin: string | null): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
-  interface Then { w: Who; ids: Map<string, IdentityState>; numbers: Map<string, number> }
+  interface Then { w: Who; ids: Map<string, IdentityState> }
   const before: MemberRecord[] = [];
   const at = new Map<string, () => Then>();
   // Who was who after the first `n` entries: worked out only where an operation asks, once for all between two changes.
@@ -260,7 +264,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
       if (made) return made;
       const list = before.slice(0, n);
       const ids = identitiesOf(list);
-      return (made = { w: whoOf(list, ids), ids, numbers: statementsOn(list, ids).numbers });
+      return (made = { w: whoOf(list, ids), ids });
     };
   };
   let now: (() => Then) | null = null;
@@ -287,10 +291,11 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
     pin,
     personOf: (key, e) => {
       if (!e) return null;
-      const t = then(e);
-      const p = personOfKey(t.w, key);
-      if (e.person === undefined) return p;
-      return p === e.person && (t.numbers.get(`${e.person}\0${key}`) ?? 0) >= e.n! ? p : null;
+      // The person it names (0918), where the key is theirs by the entries before it. Not the number of the statement
+      // it names: a statement is an entry before it, or the key is not theirs yet; and a later statement of the same
+      // claim, which replaces the one held, must change nothing placed (the review of 22 December).
+      const p = personOfKey(then(e).w, key);
+      return e.person === undefined || p === e.person ? p : null;
     },
     whose: (key, e) => personOfKey(then(e).w, key),
     cutKey: (key, e) => {

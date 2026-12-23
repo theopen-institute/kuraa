@@ -291,14 +291,17 @@ export function recordKey(r: MemberRecord): string {
 }
 
 /**
- * An identity's claim on a signing key (0939), as a checkpoint places it: the claim, not the statement that makes it,
- * as a later statement of the same key by the same identity replaces the one before in the store (saidLater).
+ * An identity's claim on a signing key (0939), as a checkpoint places it: the identity, the signing key and the
+ * identity's key that states it. Not the statement itself, as a later statement of the same three replaces the one
+ * before in the store (saidLater) and changes only a name or a box key. A statement under another of the identity's
+ * keys is another claim, with a place of its own (1013, the review of 22 December): it can make the signing key the
+ * identity's again after a change that left it behind, so it counts from where it is placed, not from the first.
  */
-export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject'>): string => `c:${r.person}${r.subject}`;
+export const claimKey = (r: Pick<MemberRecord, 'person' | 'subject' | 'personKey'>): string => `c:${r.person}${r.subject}${r.personKey ?? ''}`;
 
 /** The identity and the signing key a claim's key names (claimKey); null: no claim's key. */
 export function claimOf(key: string): { person: string; key: string } | null {
-  return /^c:[0-9a-f]{128}$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66) } : null;
+  return /^c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?$/.test(key) ? { person: key.slice(2, 66), key: key.slice(66, 130) } : null;
 }
 
 /** A record's key, short (node.ts, want): 64 bits of its hash. */
@@ -322,7 +325,7 @@ export const MOST_PLACED = 500;
  * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
  * identity's claim on a signing key by the two (claimKey, 0939).
  */
-const placedKey = z.string().regex(/^(?:[pse]:[0-9a-f]{64,128}|c:[0-9a-f]{128})$/);
+const placedKey = z.string().regex(/^(?:[pse]:[0-9a-f]{64,128}|c:[0-9a-f]{128}(?:(?:0[23])?[0-9a-f]{64})?)$/);
 /**
  * The fields of a record's signed text that are not a key, a number or a word of its own (0361): its name, and the
  * workspace (refused later unless it is this one). Never one holding the text's separator.

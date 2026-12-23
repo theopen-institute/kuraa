@@ -7,7 +7,7 @@ import { revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } f
 import { identityId, incept, move, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, firstState, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
-import { logKey, logOrder, policyByLog } from '../src/peers/log.js';
+import { logKey, logOrder, logState, policyByLog } from '../src/peers/log.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; recovery: Key; events: KeyEvent[] }
@@ -292,15 +292,19 @@ describe('the log in one order (1013)', () => {
     const toBo = makeOp(WS, member(bo), [genesis.id], laptop);
     const records = [start, before, move_, device(laptop, ada), began(bo), record(genesis), record(toBo)];
     const log = logOrder(records, WS, []);
-    expect(log.tail.indexOf(logKey(move_))).toBeLessThan(log.tail.indexOf(logKey(before)));
+    // The statement under the key moved to is a claim of its own (the review of 22 December): after the move, and
+    // all the key signed after it.
+    const stated = records[3]!;
+    expect(log.tail.indexOf(logKey(move_))).toBeLessThan(log.tail.indexOf(logKey(stated)));
+    expect(log.tail.indexOf(logKey(stated))).toBeLessThan(log.tail.indexOf(logKey(record(genesis))));
     expect(isIn(log.order, genesis.id, bo)).toBe(true);
   });
 });
 
-// What the review of 22 December found (1013, its 1), kept as it stands until it is mended: the test fails once a
-// statement made later no longer changes what is placed.
+// What the review of 22 December found (1013, its 1): a statement under another of its identity's keys is a claim of
+// its own, placed where it comes, so one made later changes nothing placed.
 describe('what the review of 22 December found (1013)', () => {
-  it.fails('a statement made after its claim was placed changes nothing placed', () => {
+  it('a statement made after its claim was placed changes nothing placed', () => {
     const w = workspace();
     const di = person();
     const bophone = crypto.keyPair();
@@ -311,7 +315,12 @@ describe('what the review of 22 December found (1013)', () => {
     expect(isIn(logOrder(records, WS, placed).order, w.pin, di)).toBe(false);
     // The phone's key stated again under Bo's new identity key: the same places, and Di must stay out.
     const after = [...records, device(bophone, w.bo)];
-    expect(logOrder(after, WS, placed).tail).toEqual([]);
+    const again = after.at(-1)!;
+    expect(logOrder(after, WS, placed).tail).toEqual([logKey(again)]);
     expect(isIn(logOrder(after, WS, placed).order, w.pin, di)).toBe(false);
+    expect(logState(logOrder(after, WS, placed, false).order, WS, w.pin)).toBe(logState(logOrder(records, WS, placed, false).order, WS, w.pin));
+    // And what the phone signs after its key is stated again counts: Bo is an admin still.
+    const toDi = makeOp(WS, member(di), [records.at(-1)!.subject], bophone);
+    expect(isIn(logOrder([...after, record(toDi)], WS, placed).order, w.pin, di)).toBe(true);
   });
 });

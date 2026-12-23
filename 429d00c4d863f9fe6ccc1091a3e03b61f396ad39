@@ -1,0 +1,27 @@
+Kuraa-Release: v0.36.4
+
+The iPhone app uses the iPhone's own menus and no longer says it lost its connection as you come back to it, a document can open in a window of its own, and the app says less on screen. It syncs with 0.36.3.
+
+## New
+
+- **A document in a window of its own.** **New window** is among the ways to open a document, in the file menu, the graph and a document set's **Open in**. In the desktop app it is a window of the app, closed with ⌘W; in a browser, a browser window.
+- **The iPhone's own menus.** On an iPhone (iOS 17.4 or later), a long press and ⋯ open the system's menus in place of Kuraa's. A row you press and then move is still dragged. To go back to Kuraa's menus: Settings › Components › System pop-up menus.
+- **Connections and Running code in Settings.** Both have their own places in Settings' list, with the settings of the components that belong to them.
+
+## Changed
+
+- **Less text on screen.** Lines that repeated their label, described what is usual, said that all is well, or warned ahead of a question that asks anyway are gone from the app and its components. What is left is shown when it applies.
+- **A new document in a set opens as you press Return**, its title in place while it is made. The set's New document button is gone: its field is the place to type.
+- **One peek on a phone**: a sheet from the foot of the screen, closed by drawing it down, by × or by a tap above it.
+- **A peek's buttons are at its right**, × last.
+- **Settings' workspace chooser is in the bar at the window's foot**, beside Done; on a phone, below Acknowledgments.
+- **Pasting an invite link** no longer says how its workspace is read.
+- **Links from other apps can make and add to documents without asking** is shown in Settings only once it is on.
+
+## Fixed
+
+- **On the iPhone, "connection lost" no longer appears as you come back to the app.** The app could wait ten seconds or more before starting its own part again; it now does so at once.
+- **Typing in a new document that has a title and no text** works. Before, with the cursor at its start, nothing was written.
+- **On a phone, a peek's × is clear of the button that opens navigation.**
+- **In Settings › Components, one problem is said once**, not once for each thing it stopped.
+- **Selected text above a list** is tinted as the rest of the selection, not in the system's blue.

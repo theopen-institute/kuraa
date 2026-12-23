@@ -64,6 +64,47 @@ export function personOfKey(w: Pick<Who, 'personOf' | 'cut'>, key: string): stri
   return w.personOf.get(key)?.key ?? w.cut.get(key)?.person ?? null;
 }
 
+/**
+ * What one entry of the log says of who is who, and no more (1013): what a state said in full carries of the entries
+ * before it, so that who is who after it is worked out with none of them at hand. An identity's change, whole (it
+ * proves itself); a claim on a signing key, by which identity and which of its keys, and whether as a device (0702:
+ * it named a box key); a revocation of one, by which; a key that signed a server's join (`server`: its key the
+ * subject). No name, box key or signature: nothing of who is in turns on the first two (a later statement of the
+ * same claim changes them), and whoever says the state vouches for what the signatures showed.
+ */
+export interface WhoFact {
+  kind: 'key-event' | 'vouch' | 'revoke-key' | 'server';
+  subject: string;
+  person?: string;
+  personKey?: string;
+  device?: true;
+  event?: KeyEvent;
+}
+
+/** What a record says of who is who (WhoFact); null, nothing. */
+export function whoFact(r: MemberRecord): WhoFact | null {
+  if (r.kind === 'key-event') return { kind: r.kind, subject: r.subject, event: r.event! };
+  if (r.kind === 'vouch') return { kind: r.kind, subject: r.subject, person: r.person!, personKey: r.personKey!, ...(r.box !== undefined ? { device: true as const } : {}) };
+  if (r.kind === 'revoke-key') return { kind: r.kind, subject: r.subject, ...(r.person ? { person: r.person } : {}), personKey: r.personKey! };
+  if (r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server' && r.signer) return { kind: 'server', subject: r.signer };
+  return null;
+}
+
+/**
+ * The facts a state said in full carries, as whoOf and identitiesOf read them: each as the record it was taken from,
+ * with only what they read of it (signed by no one: never kept, nor sent); and the keys that signed a server's join
+ * (`servers`, for whoOf).
+ */
+export function factRecords(facts: readonly WhoFact[], workspace: string): { records: MemberRecord[]; servers: string[] } {
+  const records: MemberRecord[] = [];
+  const servers: string[] = [];
+  for (const f of facts) {
+    if (f.kind === 'server') servers.push(f.subject);
+    else records.push({ v: 1, kind: f.kind, workspace, subject: f.subject, by: '', at: 0, sig: '', ...(f.person ? { person: f.person } : {}), ...(f.personKey ? { personKey: f.personKey } : {}), ...(f.device ? { box: '' } : {}), ...(f.event ? { event: f.event } : {}) });
+  }
+  return { records, servers };
+}
+
 /** Each identity's log, as the events on record show it (kel.ts), by ID. */
 export function identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
   const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
@@ -142,7 +183,7 @@ export function standing(list: MemberRecord[], claims: readonly string[]): Membe
  * changes the workspace. `devices` false: by every vouch, a statement or not, as before 0702 (Identity.keysOf, to list
  * the keys their person is yet to confirm, 0712), never for the policy.
  */
-export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = true): Who {
+export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = true, servers: Iterable<string> = []): Who {
   const signsWith = new Map<string, string>();
   const names = new Map<string, string>();
   // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
@@ -166,7 +207,8 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   const xwingSaid = new Map<string, MemberRecord[]>();
   // A key that signed a server's join is a server's, never a person's (0112): a vouch for it, which only whoever holds
   // it could make, would make its join and every admit it made count for nothing, and so take out everyone it let in.
-  const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
+  // `servers`: those among the entries a state said in full stands for (factRecords).
+  const serverKeys = new Set([...servers, ...list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer)]);
   for (const r of list) {
     if (r.kind !== 'vouch' || serverKeys.has(r.subject)) continue;
     if ((!devices || r.box !== undefined) && counts(r, vouchCounts)) add(vouches, r.subject, r);
@@ -348,10 +390,11 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
  * device, as it follows from the order alone, and nothing before it is judged otherwise. One whose parents never come
  * stays last, where judging leaves it out (evaluateInOrder). Every other record keeps its place.
  */
-export function parentsFirst(order: readonly MemberRecord[], workspace: string): MemberRecord[] {
+export function parentsFirst(order: readonly MemberRecord[], workspace: string, known: Iterable<string> = []): MemberRecord[] {
   const ours = (r: MemberRecord) => r.kind === 'policy' && r.workspace === workspace;
   const out: MemberRecord[] = [];
-  const placed = new Set<string>();
+  // `known`: the operations a state said in full stands for (judging.ts), which those after it may name.
+  const placed = new Set<string>(known);
   /** Operations waiting, by the parent they wait on. */
   const waiting = new Map<string, MemberRecord[]>();
   const left = new Set<MemberRecord>();

@@ -119,7 +119,9 @@ only where it works out the same state from the same entries; where it does not,
 reads what it placed as not placed yet, and Health says at once that this device and the owner's read the
 workspace differently (two versions of Kuraa, or a bug). The owner's device writes on from the last
 checkpoint it agrees with, beside the one it reads otherwise. The workspace's first checkpoint, and then one
-after every 200 entries placed, also says that state **in full** (`full`: all the next entry is judged by). A
+after every 200 entries placed, also says that state **in full** (`full`: all the next entry is judged by: the
+policy as it stands, which operations a later one may name, and what the entries so far said of who is who, with no
+names, box keys or signatures, so it stands for every entry before it). A
 device reads the log from the last such checkpoint it agrees with, not from the top each time, and takes one it
 agreed with before at its word (`kuraa.agreed`, its own note), so a later release that judges an old entry
 otherwise does not part it from its chain. An invite link names the last state said in full its maker read

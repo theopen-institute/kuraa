@@ -6,7 +6,7 @@ import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { PLACED_KINDS, checkpointsOf, readChain, type Base, type Checkpoint, type ChainJudge } from './checkpoints.js';
-import type { SaidState } from './judging.js';
+import type { SaidState } from './log.js';
 import { LOG_KINDS, logKey, logOrder, logState, logStateOf, policyByLog } from './log.js';
 
 /** The records the policy is read from: the log's (log.ts, LOG_KINDS), and the key each device signs with. */
@@ -67,9 +67,9 @@ export interface SettledRecords {
 /** After how many entries placed since the last state said in full a checkpoint says it again (1013). */
 export const FULL_EVERY = 200;
 
-/** A chain's base as the judging takes it up (judging.ts, evaluateFrom): the state, and the operations among the first `count` places. */
+/** A chain's base as the log is read from it (log.ts, policyByLog): the state, and the entries it stands for, the first `count` places. */
 export const saidBy = (keys: readonly string[], base: Base | null | undefined): SaidState | undefined =>
-  (base ? { state: base.state, covered: new Set(keys.slice(0, base.count).filter((k) => k.startsWith('p:')).map((k) => k.slice(2))) } : undefined);
+  (base ? { state: base.state, covered: new Set(keys.slice(0, base.count)) } : undefined);
 
 /**
  * The workspace's log as the records held make it (1013; log.ts): what the chain of the owner's checkpoints places, in
@@ -105,7 +105,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed], from),
     // The first checkpoint says the state in full, and one does again once FULL_EVERY entries are placed since the last.
     fullAfter: (placed) => (!read.chain.length || read.keys.length + placed.length - (read.base?.count ?? 0) >= FULL_EVERY
-      ? policyByLog(logOrder(mine, workspace, [...read.keys, ...placed], false).order, workspace, pin, from).said() : undefined),
+      ? logStateOf(logOrder(mine, workspace, [...read.keys, ...placed], false).order, workspace, pin, from).said : undefined),
   };
 }
 

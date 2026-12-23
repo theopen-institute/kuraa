@@ -15,6 +15,9 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } 
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { logKey, logStateOf } from '../../core/host/src/peers/log.js';
+import { recordOrder } from '../../core/host/src/peers/policyOrder.js';
+import { readRecord } from '../../core/host/src/peers/records.js';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
@@ -41,6 +44,25 @@ async function readerAt(src: string): Promise<Reader> {
   // Since 1013 the log is read by log.ts (policyByLog); a version from before reads by who.ts.
   const log = existsSync(join(peers, 'log.ts')) ? await import(join(peers, 'log.ts')) : null;
   return { readRecord: records.readRecord, recordOrder: order.recordOrder, policyInOrder: log?.policyByLog ?? who.policyInOrder, identitiesOf: who.identitiesOf, standing: who.standing, whoOf: who.whoOf, cutKeysOf: who.cutKeysOf };
+}
+
+/** The places of a workspace's log (how many entries in) from which its state said in full, taken up, makes another state than the log read from the top; none: as it should be. */
+function takenUp(raw: unknown[], workspace: string, pin: string | null): number[] {
+  if (!pin) return [];
+  const records = raw.map((v) => readRecord(v)).filter((x) => !!x);
+  const order = recordOrder(records, workspace, pin).order;
+  const whole = logStateOf(order, workspace, pin);
+  const out: number[] = [];
+  const keys = [...new Set(order.map(logKey))];
+  for (let k = 1; k < keys.length; k += Math.max(1, Math.floor(keys.length / 8))) {
+    const covered = new Set(keys.slice(0, k));
+    const before = logStateOf(order.filter((r) => covered.has(logKey(r))), workspace, pin);
+    // Not from before its genesis: no state to take up.
+    if (before.said.startsWith('{"judging":null')) continue;
+    const after = logStateOf(order, workspace, pin, { state: before.said, covered });
+    if (after.said !== whole.said || after.state !== whole.state) out.push(k);
+  }
+  return out;
 }
 
 /** Another version's code, where its packages resolve as this checkout's: under core/host, so its node_modules serve. */
@@ -110,6 +132,13 @@ try {
       console.log(`\n${dir}: could not be read: ${(e as Error).message}`);
       differ++;
       continue;
+    }
+    // Taken up from its own state said in full (1013) at several places of the log: the same state, in full and hashed,
+    // as read from the top, with nothing of the entries before the place read again.
+    const apart = takenUp(raw, workspace, pin);
+    if (apart.length) {
+      differ++;
+      console.log(`\n${dir}: READ DIFFERENTLY from its own state said in full, taken up after ${apart.join(', ')} entries`);
     }
     const roles = (m: Map<string, string>) => [...m].map(([w, role]) => `${name(w)} ${role}`).join(', ') || 'no one';
     console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting; ${now.cuts.size} people and keys out\n  in: ${roles(now.members)}`);

@@ -105,9 +105,18 @@ with what it undid.
   further back: the state holds which entries counted, not why the others did not. So what shows the refusals
   (Health's list, `Identity.refusals`) reads the log once more from the top, which every device can while it holds
   the records: derived from the log, as the owner asked, not kept. Each state said in full stays
-  in the records for good (some kilobytes for a small workspace; 4 MB at most). And who is who (identities, their
-  keys, what is revoked) is still worked out from the records each time, not carried in the state: the forms of
-  before stay read for it.
+  in the records for good (some kilobytes for a small workspace; 4 MB at most).
+- **The state in full stands for all before it** (23 December, `kuraa-log-state-3`): beside the judging's state it
+  holds which operations a later one may name (`known`), and what each entry before it said of who is who
+  (`who.ts`, `WhoFact`: an identity's change whole, a claim on a signing key by which identity and key and whether
+  as a device, a revocation, a key that signed a server's join), with no name, box key or signature. So
+  `policyByLog` from such a state reads nothing of the entries it stands for (a test reads with none of them at
+  hand; the replay takes each of the owner's workspaces up from its own state at eight places and finds the state
+  read from the top). This is the form protocol 34 fixes; a state that could not stand alone would have been
+  another break to mend. *Not built on it yet:* the order of the log (`logOrder`) and the reading of the chain
+  (`readChain`, its judge) still go over all the records, so the forms of before 0915 and the records of before a
+  state are still read; letting them go is a release of its own, after every workspace has a state said in full.
+  A text that is no state, taken at another's word, is read past: the log from the top.
 - **A statement counts from its place in the log on**: what a key signed before its claim counts for nothing (the tail
   has the claim first; a checkpoint that placed them the other way round would be the owner's doing).
 

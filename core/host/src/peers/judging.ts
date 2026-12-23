@@ -67,36 +67,18 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
   return policyNow(j);
 }
 
-/** A state said in full that the judging is taken up from (1013), and the operations it covers: those before it in the order, judged already by whoever said it. */
-export interface SaidState {
-  state: string;
-  covered: ReadonlySet<string>;
-}
-
 /**
- * The policy in one order, taken up from a state said in full (a checkpoint's: checkpoints.ts): the operations it
- * covers are not judged again, only gone by (which of them later ones may name as parents); those after it are
- * judged as evaluateInOrder judges them. So how an entry before the state was judged is whoever said the state's
- * word, and a change to the judging changes nothing before it.
+ * The policy in one order, taken up from a state said in full (stateSaid; a checkpoint's: checkpoints.ts): `order` is
+ * what comes after it, judged as evaluateInOrder judges, and nothing before it is judged again, or needed. So how an
+ * entry before the state was judged is whoever said the state's word, and a change to the judging changes nothing
+ * before it.
  */
-export function evaluateFrom(order: PolicyEntry[], ctx: PolicyContext, from: SaidState): Policy {
+export function evaluateFrom(order: PolicyEntry[], ctx: PolicyContext, state: string): Policy {
   if (!ctx.pin) return evaluateInOrder([], ctx);
-  const j = judgingAt(ctx.pin, from.state, ctx, []);
-  const many = new Set(order.filter((e) => !from.covered.has(e.id)).map((e) => e.id)).size;
-  if (many > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(many);
-  for (const e of order) {
-    if (from.covered.has(e.id)) goBy(j, e);
-    else judgeNext(j, e);
-  }
+  const j = judgingAt(ctx.pin, state, ctx);
+  if (new Set(order.map((e) => e.id)).size > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(order.length);
+  for (const e of order) judgeNext(j, e);
   return policyNow(j);
-}
-
-/** An operation the state covers gone by, not judged: only whether the order had come to its parents, as judgeNext asks first. */
-function goBy(j: Judging, e: PolicyEntry): void {
-  const { seen, passedOver } = j.said;
-  if (e.op.t === 'genesis' || seen.has(e.id)) return;
-  if (!e.parents.length || !e.parents.every((p) => seen.has(p) && passedOver.get(p) !== 'parents')) passedOver.set(e.id, 'parents');
-  seen.add(e.id);
 }
 
 /**
@@ -111,8 +93,6 @@ export interface Judging {
   s: State;
   env: Env;
   said: {
-    /** Every operation the order has come to, the genesis too: one whose parents are not all among them is passed over. */
-    seen: Set<string>;
     judged: PolicyEntry[];
     passedOver: Map<string, PassedOver>;
     clashes: Clash[];
@@ -122,7 +102,7 @@ export interface Judging {
 /** The judging begun: at the genesis `id`, whose state is `state`. */
 export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext): Judging {
   const s = firstStateOf(id, state);
-  return { genesis: id, ctx, s, env: { ctx, grants: new Map() }, said: { seen: new Set([id]), judged: [], passedOver: new Map(), clashes: [] } };
+  return { genesis: id, ctx, s, env: { ctx, grants: new Map() }, said: { judged: [], passedOver: new Map(), clashes: [] } };
 }
 
 /**
@@ -133,13 +113,12 @@ export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext)
 export function judgeNext(j: Judging, e: PolicyEntry): void {
   const { s, ctx, said } = j;
   const op = e.op;
-  if (op.t === 'genesis' || said.seen.has(e.id)) return;
-  if (!e.parents.length || !e.parents.every((p) => said.seen.has(p) && said.passedOver.get(p) !== 'parents')) {
+  if (op.t === 'genesis' || s.known.has(e.id) || said.passedOver.get(e.id) === 'parents') return;
+  if (!e.parents.length || !e.parents.every((p) => s.known.has(p))) {
     said.passedOver.set(e.id, 'parents');
-    said.seen.add(e.id);
     return;
   }
-  said.seen.add(e.id);
+  s.known.add(e.id);
   const person = ctx.personOf(e.signer, e);
   const who = person ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
   if (!who) {
@@ -196,11 +175,11 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
 
 const byKey = (a: [string, unknown], b: [string, unknown]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 /** A value of the state said one way: a map as its entries by key, a set as its members in order, an object's fields by name. */
-const said = (v: unknown): unknown => {
-  if (v instanceof Map) return { $map: [...v].map(([k, x]) => [k, said(x)] as [string, unknown]).sort(byKey) };
+export const canonical = (v: unknown): unknown => {
+  if (v instanceof Map) return { $map: [...v].map(([k, x]) => [k, canonical(x)] as [string, unknown]).sort(byKey) };
   if (v instanceof Set) return { $set: [...v].sort() };
-  if (Array.isArray(v)) return v.map(said);
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(byKey).map(([k, x]) => [k, said(x)]));
+  if (Array.isArray(v)) return v.map(canonical);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined).sort(byKey).map(([k, x]) => [k, canonical(x)]));
   return v;
 };
 const read = (v: unknown): unknown => {
@@ -217,14 +196,14 @@ const read = (v: unknown): unknown => {
  * it works out the same): all the entries after it are judged by. Not in it: what is said of the entries judged so far
  * (which counted, which were refused and why), which nothing is judged by.
  */
-export const stateSaid = (j: Judging): string => JSON.stringify(said(j.s));
+export const stateSaid = (j: Judging): string => JSON.stringify(canonical(j.s));
 
 /**
  * The judging taken up from a state said in full (stateSaid), at the genesis `id`: the entries after it judged as if
- * all before had been. `seen`: the operations the order had come to by then, which those after may name as parents.
+ * all before had been: nothing before it is needed.
  */
-export function judgingAt(id: string, state: string, ctx: PolicyContext, seen: Iterable<string>): Judging {
-  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx, grants: new Map() }, said: { seen: new Set([id, ...seen]), judged: [], passedOver: new Map(), clashes: [] } };
+export function judgingAt(id: string, state: string, ctx: PolicyContext): Judging {
+  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx, grants: new Map() }, said: { judged: [], passedOver: new Map(), clashes: [] } };
 }
 
 /** The policy as the judging stands: made from its state alone, with what is said of the entries judged so far. */
@@ -368,6 +347,11 @@ interface State {
   drops: { key: string; id: string }[];
   /** The operations that counted (refused by nothing where they fell), whether or not they changed anything: what was done under them is asked of this (a server's join, a removal's secret). */
   counted: Set<string>;
+  /**
+   * Every operation the order has come to with all it names before it, the genesis too (1013): what a later one may
+   * name as a parent. One naming any other is passed over.
+   */
+  known: Set<string>;
 }
 
 /** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
@@ -387,7 +371,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map(), spaceCuts: new Map(), handed: 0,
-    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [], counted: new Set(),
+    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [], counted: new Set(), known: new Set([id]),
   };
 }
 

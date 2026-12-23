@@ -463,9 +463,7 @@ describe('the policy in one order (0504, its spike)', () => {
           for (let k = 0; k <= order.length; k += Math.max(1, Math.floor(order.length / 6))) {
             const before = judgingFrom(genesis.id, genesis.op.state, ctx);
             for (const e of order.slice(0, k)) judgeNext(before, e);
-            // Those passed over for their parents are not among what later ones may name.
-            const seen = [...before.said.seen].filter((id) => before.said.passedOver.get(id) !== 'parents');
-            const after = judgingAt(genesis.id, stateSaid(before), ctx, seen);
+            const after = judgingAt(genesis.id, stateSaid(before), ctx);
             for (const e of order.slice(k)) judgeNext(after, e);
             expect(stateSaid(after)).toBe(stateSaid(whole));
             const [p, q] = [policyNow(after), policyNow(whole)];

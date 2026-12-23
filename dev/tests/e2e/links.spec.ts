@@ -234,7 +234,7 @@ test('a plain click in a link puts the cursor there and shows where it goes besi
   await expect(editor).toContainText('Rain all day.');
 });
 
-test('Settings › Components saves the Pandoc filter for rendering outside Kuraa', async ({ page }) => {
+test('Settings › Components saves a file for Pandoc and Quarto, for rendering outside Kuraa', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Linker&email=l%40example.org`);
   await openComponents(page, 'workspace');
   // On Links' page (0585): its settings for the workspace.

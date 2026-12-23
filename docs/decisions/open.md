@@ -2213,7 +2213,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1013-one-log-read-from-the-top.md#not-decided)):
 
-- Each row of the table marked to look at.
+- Each row of the tables proposed otherwise than keep.
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link.
 

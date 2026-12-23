@@ -73,32 +73,49 @@ kept only to save someone that.
 
 The owner: *make sure the record keeps track of everything that is important, that the rules for resolving
 contradictions are as simple and clear as possible, and audit the kinds of records, as 1003 turned out to need no rule
-of the policy at all (1010).* A first reading, each to be confirmed against the code and the app before it is built;
-the owner decides each.
+of the policy at all (1010).* Read against the code (2026-12-22, two readings of where each kind is made and read; no test run for it). Each row is
+the owner's to decide.
 
-| Kind | What it is for | Proposed |
+**In the log** (who is in, as what, depends on them):
+
+| Kind | Found | Proposed |
 | --- | --- | --- |
-| `genesis` | the state the log begins from | keep |
-| `grant`, `revoke` | someone in or out of the workspace or a group, as what | keep |
-| `owner` | the owner's role handed on, by their identity's own key | keep |
-| `join` + `admit` + the link's grant | two operations and a signed grant to let one person in | **one entry**: whoever lets them in (who could have made the link) grants the place; only a server letting in needs the link's grant (1012, 3) |
-| `unlink` (operation) and `revoke-link` (record) | an invite link ended, said twice | **one** |
-| `rule` | who may change a path: the same as `perm`'s `write` | **gone** |
-| `perm`, `space` | who changes and who reads what | keep |
-| `sealed`, `owner-reads`, `sealed-refs`, `private-sealed` | four settings of the owner's | **one** `settings` entry |
-| `drop` | someone else's device key cut by an admin | **to look at**: none in any real workspace; a person revokes their own, an admin takes a person out |
-| `cutoff` | a private space's readers say which of a removed person's work counts | **to look at**: about commits, not about who is in |
-| `publish`, `unpublish` | which pages a server shows to anyone | **to look at**: no one's place depends on it; may be a file's setting |
-| `key-event`, statement (`vouch`), `revoke-key` | who someone is, their devices | keep, in the log |
-| `xwing`, `backup-xwing` | a device's second key, said apart from its statement | **to look at**: a field of the statement |
-| `signs` | the key a device signs with, apart from the device's own key | **to look at**: why a device has two |
-| `secret`, `rekey` | from before 0916 | **gone** (their transition was due at 0.36) |
-| `continues`, `founded`, `joined`, `goes-on` | marks for people (a place taken by a new identity, a workspace founded again) | keep: they change no one's place |
-| `ack` | which operations a device holds | keep: read by no rule |
+| `genesis`, `grant`, `revoke`, `owner`, `perm`, `space` | each decides a place, a role or who reads and changes what | keep |
+| `key-event`, statement (`vouch`), `revoke-key` | who someone is, and their devices | keep. One form of statement (a box key and a number, always); the forms of before (`held`, `seat`, none of either) go. A revocation's `policyHeads` is its place, nothing more |
+| `join` + `admit` + the link's grant | most of what a join is refused for is there only because the one let in, not who lets them in, writes the entry | **one entry by whoever lets them in**, naming the link; one form for a server letting in, with the link's grant and proof. To carry over: the joiner says who they are before they are let in; the link named (a handover by link reads it); the workspace's place with a group's |
+| `unlink` and `revoke-link` | said twice; the record lets any member end any link, which `unlink` would not | **`unlink` alone**; a one-person link "used" is said by the entry that used it |
+| `rule` | made by one command (`kuraa rule`) alone; the same as a `perm`'s `write` | **gone**; the command writes a `perm` |
+| `sealed`, `owner-reads`, `sealed-refs`, `private-sealed` | one rule for all four (the owner, where it changes something); *Seal…* makes two today and may stop between | **one `settings` entry** |
+| `drop` | a person's own device (a `revoke-key` does it), another's device by an admin (*Block…*, weak: the person states a new key), a server's key | **gone**: a person revokes their own key; an admin takes the person out and lets them in again; a server is taken out by `revoke`, and may take itself out |
+| `publish`, `unpublish` | no one's place depends on them, but they widen who reads, by the file's own rule, and a server that cannot read the workspace must see them | keep: a file in the workspace would need a rule of its own for spaces, and "for good" would be a merge's to keep |
+| `cutoff`, and `open` on a removal | which of a removed person's work counts in a space the remover cannot read: commits, not places | keep for now: without them such a space cannot be brought by a new reader (0959) |
 
-Rules of judging to go with them: once an admin, only the owner changes their place (`everAdmins`: from when things
-were judged side by side); the rules written four times (`refusal`, `adminOp`, `mayRedo`, `refuseGrant`: one
-`refuses(op, by)`).
+**Beside the log** (no rule of judging reads them):
+
+| Kind | Found | Proposed |
+| --- | --- | --- |
+| `signs` | which key a device signs with; decides which devices sync, no one's place. Its `writer` is read by nothing | keep; `writer` and the forms of before go |
+| `xwing` | apart from the statement only so devices of before would not refuse it (0755) | **a field of the statement** (both signers change) |
+| `backup-xwing` | the recovery key's, not a device's | keep |
+| `link` | how devices find each other by an invite link | keep |
+| `secret`, `rekey` | made by nothing | **gone**, with every transition due (23 marked, all due by 0.37) |
+| `ack`, `continues`, `goes-on`, `founded` | marks for people and for sync | keep |
+| `joined` | who went on in which claim of ownership | **to decide**: the least needed |
+
+**Rules of judging:**
+
+- *Once an admin, only the owner changes their place* (`everAdmins`): from when a maker's choice of parents decided
+  which of two won. That is gone, and the rule is applied to a `grant` and not to a `join`. **Gone.**
+- *Someone taken out comes back only by a link for them alone:* kept, checked by whoever lets them in.
+- *A share of operations for each person* (against a flood): kept.
+- *A space's readers agree to who else reads it* (`agreed`, sealed workspaces): kept, as sealing's promise. To decide
+  later, by the careful rule: one who does not read a space widens it never, and a reader makes the change (`agreed`,
+  what is proposed and declining it would go).
+- The rules written four times (`refusal`, `adminOp`, `mayRedo`, `refuseGrant`): one `refuses(op, by)`.
+
+**Found beside this, to mend apart** (by reading, not shown by a test): a one-person link used through a server is
+marked used only on that server, so an admin's device may let a second holder of it in, with the workspace's secret and
+records, before their join is refused.
 
 ## Steps
 
@@ -114,6 +131,6 @@ were judged side by side); the rules written four times (`refusal`, `adminOp`, `
 
 ## Not decided
 
-- Each row of the table marked *to look at*.
+- Each row of the tables proposed otherwise than *keep*.
 - Whether the app offers, as a key is revoked, to undo what it did since.
 - How the others take up a log begun again: by themselves, or joining again by a link.

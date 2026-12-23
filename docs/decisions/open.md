@@ -8,9 +8,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-327 not decided and 480 left for later, in 384 records.
+323 not decided and 484 left for later, in 386 records.
 
-- [Writing in the editor](#writing-in-the-editor): 38
+- [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
 - [The window](#the-window): 150
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 62
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 60
 - [How Kuraa is made](#how-kuraa-is-made): 34
 
 ## Writing in the editor
@@ -163,6 +163,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while pointed at.
 - Codes and comments together in one card at a passage that has both.
+
+### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
+
+*Later* ([Later](1016-the-ways-of-opening-one-list.md#later)):
+
+- Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
+- Such windows opened again at the next start.
 
 ## Formats and files
 
@@ -2798,16 +2805,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [1015](1015-the-iphones-reports-of-23-december.md) The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen
 
-*Not decided* ([Not decided](1015-the-iphones-reports-of-23-december.md#not-decided)):
-
-- One peek on a phone: The two look alike there, and a set's Open in has offered one since 0679.
-- Where a document opens, as a list: Recommended: the ways of opening (page, tab, beside, side peek, centre peek) become one list in the core, each with its name, where it fits and how it opens, which the menus, sets…
-- A document opened from a set as Return is pressed: Made, it opens; on the phone that took 1.5 s just after a start (0.4 s listing the workspace, 0.4 s committing, 0.5 s placing it in its folder's order).
-- iOS's own menus: Recommended: the system's menu for a long press on a file and for ⋯, through the platform's `popupMenus` (0369), which the desktop app has and the phone does not; disclosure triangles stay.
-
 *Later* ([Later](1015-the-iphones-reports-of-23-december.md#later)):
 
 - Tried on the iPhone: away for some minutes, with and without a network, then its log's started again by the app lines.
+
+### [1017](1017-the-iphones-own-menus.md) The iPhone's own menus: a long press's, and ⋯
+
+*Later* ([Later](1017-the-iphones-own-menus.md#later)):
+
+- Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
+- The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
 
 ## How Kuraa is made
 

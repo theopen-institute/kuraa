@@ -41,7 +41,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 ## Areas
 
-- [Writing in the editor](#writing-in-the-editor): 69 records, 1 replaced
+- [Writing in the editor](#writing-in-the-editor): 70 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
 - [The window](#the-window): 199 records, 4 replaced
@@ -51,7 +51,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Identity, keys and permissions](#identity-keys-and-permissions): 172 records, 9 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 68 records
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 69 records
 - [How Kuraa is made](#how-kuraa-is-made): 60 records
 - [Open](#open): 49 records proposed, decided or in progress
 
@@ -104,7 +104,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done |
 | [0450](0450-no-hyphenation-on-screen.md) | No hyphenation on screen | done |
 | [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done; changed by [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) |
-| [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md) |
+| [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md), [1006](1006-the-iphones-reports-of-21-december.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [0495](0495-math-typeset-in-the-editor.md) | Math typeset in the editor | done; changed by [0523](0523-katex-scoped-as-the-page-is-built.md) |
 | [0498](0498-callouts-theorems-proofs-and-epigraphs.md) | Callouts, theorems, proofs and epigraphs | done; changed by [0906](0906-callout-kinds-components-add.md) |
 | [0499](0499-references-contents-and-glossary-where-written.md) | References, contents, lists and a glossary where they are written | done |
@@ -116,7 +116,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0537](0537-an-edit-undone-alone.md) | An edit undone alone | done |
 | [0547](0547-a-document-opens-where-it-is-written-on.md) | A document opens where it is written on | replaced by [0641](0641-a-document-opens-at-the-start-of-its-text.md) |
 | [0553](0553-fields-under-the-title-in-the-documents-face.md) | Fields under the title in the document's face | done |
-| [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done |
+| [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done; changed by [1016](1016-the-ways-of-opening-one-list.md) |
 | [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done; changed by [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) |
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
 | [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md), [0891](0891-a-testers-fifth-round-typing.md) |
@@ -133,6 +133,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0905](0905-the-cursor-at-the-end-and-folders-shut-after-a-drag.md) | The cursor at the end on opening; folders a drag opened, shut again | done; changed by [0925](0925-your-components-from-a-git-repository-or-a-zip.md), [1006](1006-the-iphones-reports-of-21-december.md) |
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 | [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done |
+| [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done |
 
 ## Formats and files
 
@@ -334,7 +335,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
 | [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
 | [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done; changed by [0780](0780-a-testers-third-round-small-faults.md) |
-| [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done |
+| [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done; changed by [1017](1017-the-iphones-own-menus.md) |
 | [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
 | [0312](0312-move-to.md) | Move to… | done |
 | [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md) |
@@ -343,7 +344,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0342](0342-a-long-press-is-one-things.md) | A long press is one thing's, and the drawer swiped | done; changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md), [0994](0994-the-drawers-button-at-the-pages-top.md) |
 | [0343](0343-small-screens-and-touch.md) | Small screens and touch: menus, tabs, a page that never scrolls sideways | done; changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md), [0443](0443-one-pane-where-one-is-seen.md), [0791](0791-the-texts-right-click-menu.md), [0987](0987-codes-on-a-phone-as-comments-are.md) |
 | [0345](0345-sheets-pinches-and-what-hover-showed.md) | Sheets drawn down, a pinch of a view's own, and what hovering showed | done; changed by [0879](0879-settings-on-a-phone-a-list-then-a-section.md) |
-| [0347](0347-held-then-moved-a-drag.md) | Held and then moved, a drag | done |
+| [0347](0347-held-then-moved-a-drag.md) | Held and then moved, a drag | done; changed by [1017](1017-the-iphones-own-menus.md) |
 | [0348](0348-two-cards-a-row-on-a-narrow-pane.md) | Two cards a row on a narrow pane | done |
 | [0351](0351-notes-in-passing-on-reka-uis-toast.md) | Notes in passing, on reka-ui's toast | done |
 | [0352](0352-the-tabs-plus-a-new-document.md) | The tabs' ＋ makes a new document | done |
@@ -396,7 +397,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done |
 | [0538](0538-search-shows-properties-by-name.md) | Search shows a property by its name | done |
 | [0540](0540-a-changed-row-stays-put.md) | A changed row stays where it is; quick changes in one commit | done; changed by [0650](0650-changed-rows-settle-once-you-are-done.md) |
-| [0541](0541-a-set-opens-in-a-tab-or-pane.md) | A set opens its documents in a new tab or a new pane | done |
+| [0541](0541-a-set-opens-in-a-tab-or-pane.md) | A set opens its documents in a new tab or a new pane | done; changed by [1016](1016-the-ways-of-opening-one-list.md) |
 | [0542](0542-several-moved-together.md) | Several moved together | done |
 | [0545](0545-a-workspace-deleted.md) | A workspace deleted, and a folder put in the Trash | done; changed by [0900](0900-a-testers-fifth-round-second-quick-batch.md) |
 | [0546](0546-a-set-that-does-not-fit-is-a-list.md) | A set whose columns do not fit is a list of its documents | done |
@@ -463,7 +464,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0989](0989-several-deleted-together.md) | Several deleted together | done |
 | [0993](0993-keys-for-the-tabs-and-the-panes.md) | Keys for the tabs and the panes | done |
 | [0997](0997-codemirror-loaded-with-the-first-code-block.md) | CodeMirror loaded with the first code block, not before the files show | done |
-| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md), [1015](1015-the-iphones-reports-of-23-december.md) |
+| [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done |
 | [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | in progress |
@@ -1084,7 +1085,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0366](0366-programs-under-bare-on-a-computer.md) | Programs started under Bare on a computer | done |
 | [0367](0367-kokoro-under-bare.md) | Kokoro's voices under Bare | done |
 | [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done; changed by [0973](0973-the-rest-of-the-audit-closed.md) |
-| [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md) |
+| [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md), [1017](1017-the-iphones-own-menus.md) |
 | [0370](0370-bare-made-quicker.md) | Bare made quicker where it was slower | done |
 | [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done; changed by [0895](0895-a-testers-fifth-round-later-reports.md), [0985](0985-a-lost-device-looked-for-in-a-moment.md), [0988](0988-the-catalogue-waits-for-the-budget.md) |
 | [0391](0391-the-platform-for-the-host.md) | The platform for the host: notifications, Shortcuts, search, a key store | done; changed by [0651](0651-sync-noticed-again-once-back-online.md), [0666](0666-the-light-says-how-it-syncs.md), [1015](1015-the-iphones-reports-of-23-december.md) |
@@ -1098,7 +1099,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress; changed by [0875](0875-kuraa-notes-shows-its-markdown-and-keeps-its-split.md), [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md), [0878](0878-workspace-parameters.md), [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0624](0624-the-device-apps-glue-said-once.md) | The device apps' glue said once | done |
 | [0644](0644-older-kuraa-says-the-data-is-newer.md) | An older Kuraa says the data is newer, and finds its update | done |
-| [0679](0679-a-phones-frictions.md) | A phone's frictions | done |
+| [0679](0679-a-phones-frictions.md) | A phone's frictions | done; changed by [1016](1016-the-ways-of-opening-one-list.md) |
 | [0734](0734-the-go-menu-always-there.md) | The Go menu always in the menu bar | done; changed by [0909](0909-the-workspaces-in-the-go-menu.md) |
 | [0774](0774-quitting-leaves-the-dht-at-once.md) | Quitting leaves the DHT at once, and says what it waited for | done |
 | [0827](0827-the-host-started-again.md) | The desktop app starts its host again when it stops of itself | done |
@@ -1123,6 +1124,7 @@ The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and upda
 | [0998](0998-a-report-holds-its-persons-lines-alone.md) | A report holds its person's lines alone, on a device several people use | done |
 | [1006](1006-the-iphones-reports-of-21-december.md) | The iPhone's reports of 21 December: a host started again loads its page, a peek's × to press, its top kept | done |
 | [1015](1015-the-iphones-reports-of-23-december.md) | The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen | in progress |
+| [1017](1017-the-iphones-own-menus.md) | The iPhone's own menus: a long press's, and ⋯ | done |
 
 ## How Kuraa is made
 

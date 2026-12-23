@@ -191,6 +191,17 @@ export function cursorOnOpening(view: EditorView, type: DocumentType): void {
 }
 
 /**
+ * The cursor put at the start of a document's text, to write there (a new document's, 0303): below its header. One with
+ * nothing but its header (a set's new document, opened as it is made: 1016) is given the paragraph to write in, as above.
+ */
+export function cursorAtTextStart(view: EditorView, type: DocumentType): void {
+  const block = blockOf(type);
+  if (block && view.editable && emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
+  view.focus();
+  view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
+}
+
+/**
  * The last place text can be typed, in a text block, not before `from`; else the first after it. Never in a code block
  * where the text has another block to end in: there the cursor would hand the focus to its CodeMirror as the document
  * opens, which takes it from the next click (one below the text, adding a paragraph, found nothing typed in it).

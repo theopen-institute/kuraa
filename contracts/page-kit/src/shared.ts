@@ -70,8 +70,24 @@ export interface WorkspaceMenuItem {
  * page, without leaving it (0490): in a peek at its right (`side-peek`) or in its middle (`center-peek`), closed by its
  * ×, Esc or a click outside it; or in a peek shown as the person last had one (`peek`, 0596: turned in its bar, kept in
  * the browser; at first at the side). A core from before 0490 opens those in place; one from before 0596, `peek`.
+ * Or in a window of its own (`window`, 1016), where the shell can open one; else a tab. Which of these differ in the
+ * window as it is now: `ctx.window.waysToOpen()`.
  */
-export type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek';
+export type OpenIn = 'here' | 'tab' | 'beside' | 'side-peek' | 'center-peek' | 'peek' | 'window';
+
+/**
+ * A way a document can be opened in the window as it is now (1016), as the core lists them: a component offers these, so
+ * that one the core adds later is offered too.
+ * @since kuraa.page.window 1.3
+ */
+export interface WayToOpen {
+  in: OpenIn;
+  /** What it is called as a place (*New tab*), and as something to do (*Open in a new tab*). */
+  name: string;
+  menu: string;
+  /** The ways that open as this one does here (on a phone, a peek at the side or in the middle), not listed themselves. */
+  also: readonly OpenIn[];
+}
 
 /** How something is opened by a click (0192): with ⌘ (Ctrl elsewhere), a tab of its own; with ⌥ (Alt), beside; else here. */
 export function openIn(e: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }): 'here' | 'tab' | 'beside' {

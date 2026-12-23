@@ -14,8 +14,9 @@
 // keys, if it has any. Reka UI's dropdown menu (0160), under the ⋯ button: arrow
 // keys, Home and End move between the items, as does typing their first
 // letters; Escape, Tab, a press outside, or choosing one closes it, and focus
-// goes back where it was. Keys for the page wait while it is open.
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+// goes back where it was. Keys for the page wait while it is open. Where the system's own menus can show it whole, its
+// heading and its foot among it (1017: an iPhone's), the system draws it.
+import { computed, inject, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { RoomStatus } from './types.js';
@@ -24,6 +25,8 @@ import { APP_KEYS, keyLabel } from './keys.js';
 import { S } from './strings.js';
 import { focusBack, focusPlace, holdKeys } from './focus.js';
 import type { FeatureMenuItem } from '@kuraa-writer/page-kit';
+import type { PopupMenuItem } from '@kuraa-writer/platform-kit';
+import { MENU_DRAWER, systemItem } from './webPlatform.js';
 import type { MenuLine } from './commands.js';
 
 const props = defineProps<{
@@ -100,6 +103,8 @@ interface Item {
   checked?: boolean;
   title?: string;
   disabled?: boolean;
+  /** It takes something away: red. */
+  danger?: boolean;
   /** A line of words, not to be chosen (a feature's: 0092), with its classes. */
   note?: string;
   className?: string;
@@ -113,7 +118,9 @@ const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)
 
 /**
  * The items, in groups with a line between them (0192): how it is seen (Source); its panels, under Show (History's,
- * 0317); what each feature adds to do with it (Save version); then the document's own (below).
+ * 0317); what each feature adds to do with it (Save version); the document's own; and deleting it, apart from the rest
+ * (0374), as the file tree's menu has it, at once with Undo (0397), not for someone who may not change it. One list for
+ * this menu and the system's (1017).
  */
 const groups = computed<Item[][]>(() => {
   const view: Item[] = [];
@@ -129,20 +136,52 @@ const groups = computed<Item[][]>(() => {
   // stands (the code session's: its state, then what to do with it) a group of its own.
   const actions = features.filter((g) => !g.some((i) => i.note !== undefined)).flat();
   const told = features.filter((g) => g.some((i) => i.note !== undefined));
-  return [view, panels, actions, ...told].filter((g) => g.length);
+  const own: Item[] = [
+    ...(props.openIn ? [{ label: S.openIn.menu, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
+    // Every file's settings (0766): a shown file's fields and permissions too.
+    { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
+    { label: S.menu.help, keys: APP_KEYS.help, testid: 'menu-help', run: () => then(() => emit('help')) },
+  ];
+  const away: Item[] = props.readOnly ? [] : [{ label: S.common.delete, danger: true, testid: 'menu-delete', run: () => then(() => emit('remove')) }];
+  return [view, panels, actions, ...told, own, away].filter((g) => g.length);
 });
 
-const own = computed<Item[]>(() => [
-  ...(props.openIn ? [{ label: S.openIn.menu, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
-  // Every file's settings (0766): a shown file's fields and permissions too.
-  { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
-  { label: S.menu.help, keys: APP_KEYS.help, testid: 'menu-help', run: () => then(() => emit('help')) },
-]);
+/** Whether what was typed here is saved (at the host), in plain words; then the latest version, if there is one this session. */
+const saveState = computed(() => (!props.status ? '' : props.status.unsynced === 0 ? S.menu.allSaved : props.status.connection === 'connected' ? S.menu.saving : S.menu.notSaved(props.status.unsynced)));
+const lastVersion = computed(() => (props.status?.lastCommitAt ? S.menu.lastVersion(time(props.status.lastCommitAt)) : ''));
+
+/** The foot, under one rule: what features add (the word count; one that does something is chosen as an item is), then whether it is saved. */
+const foot = computed(() => (props.featureFooter ?? []).map((l) => ({ ...l, ...(l.run ? { run: () => then(() => l.run!()) } : {}) })));
+
+/** The menu as the system's (1017): the same lists, as it opens; its heading, its notes and its foot lines to read. */
+function drawnBySystem(): Promise<string | null> | null {
+  const drawer = inject(MENU_DRAWER, null);
+  if (!drawer) return null;
+  const runs: ((() => void) | undefined)[] = [];
+  const add = (i: Omit<PopupMenuItem, 'id'>, run?: () => void) => systemItem(String(runs.push(run) - 1), i);
+  const read = (label: string, line: 'heading' | 'note' = 'note') => add({ label, line });
+  const sections = [
+    ...groups.value.map((g) => g.flatMap((i) => [...(i.heading ? [read(i.heading, 'heading')] : []), i.note !== undefined ? read(i.note) : add(i, i.run)])),
+    [...foot.value.map((l) => (l.run ? add({ label: l.text }, l.run) : read(l.text))), ...(saveState.value ? [read([saveState.value, lastVersion.value].filter(Boolean).join(' · '))] : [])],
+  ].filter((g) => g.length);
+  const box = props.anchor.getBoundingClientRect();
+  return drawer({ at: { x: box.left + box.width / 2, y: box.bottom }, items: sections.flatMap((g, n) => (n ? [null, ...g] : g)) })?.then((id) => {
+    if (id === null) close();
+    else runs[Number(id)]?.();
+    return id;
+  }) ?? null;
+}
+const drawn = drawnBySystem();
+const elsewhere = ref(!!drawn);
+drawn?.catch((e: unknown) => {
+  console.error('[kuraa] the menu could not be drawn by the system: drawn here', e);
+  elsewhere.value = false;
+});
 
 </script>
 
 <template>
-  <DropdownMenuRoot :open="true" :modal="false" @update:open="(open) => open || close()">
+  <DropdownMenuRoot v-if="!elsewhere" :open="true" :modal="false" @update:open="(open) => open || close()">
     <DropdownMenuContent
       ref="root"
       class="document-menu"
@@ -180,7 +219,7 @@ const own = computed<Item[]>(() => [
             <span class="menu-label">{{ item.label }}</span>
             <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" class="menu-item" :title="item.title" :disabled="item.disabled" :data-testid="item.testid" @select.prevent="item.run()">
+          <DropdownMenuItem v-else as="button" type="button" class="menu-item" :class="{ danger: item.danger }" :title="item.title" :disabled="item.disabled" :data-testid="item.testid" @select.prevent="item.run()">
             <span class="menu-check" aria-hidden="true" />
             <span class="menu-label">{{ item.label }}</span>
             <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
@@ -188,33 +227,14 @@ const own = computed<Item[]>(() => [
         </template>
       </template>
 
-      <DropdownMenuSeparator v-if="groups.length" class="menu-divider" />
-      <DropdownMenuItem v-for="item in own" :key="item.label" as="button" type="button" class="menu-item" :title="item.title" :data-testid="item.testid" @select.prevent="item.run()">
-        <span class="menu-check" aria-hidden="true" />
-        <span class="menu-label">{{ item.label }}</span>
-        <span v-if="item.keys" class="menu-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
-      </DropdownMenuItem>
-
-      <!-- Deleting it, apart from the rest (0374), as the file tree's menu has it, at once with Undo (0397); not for someone who may not change it. -->
-      <template v-if="!readOnly">
-        <DropdownMenuSeparator class="menu-divider" />
-        <DropdownMenuItem as="button" type="button" class="menu-item danger" data-testid="menu-delete" @select.prevent="then(() => emit('remove'))">
-          <span class="menu-check" aria-hidden="true" />
-          <span class="menu-label">{{ S.common.delete }}</span>
-        </DropdownMenuItem>
-      </template>
-
-      <!-- The foot, under one rule: what features add (the word count), then whether it is saved. -->
-      <div v-if="status || featureFooter?.length" class="menu-footer" role="none">
-        <template v-for="line in featureFooter ?? []" :key="line.text">
-          <!-- A line that does something is chosen as an item is (click, Enter; the arrows reach it). -->
-          <DropdownMenuItem v-if="line.run" as="button" type="button" class="menu-footer-line menu-footer-action" :title="line.title" :data-testid="line.testid" @select.prevent="then(() => line.run!())">{{ line.text }}</DropdownMenuItem>
+      <div v-if="status || foot.length" class="menu-footer" role="none">
+        <template v-for="line in foot" :key="line.text">
+          <DropdownMenuItem v-if="line.run" as="button" type="button" class="menu-footer-line menu-footer-action" :title="line.title" :data-testid="line.testid" @select.prevent="line.run()">{{ line.text }}</DropdownMenuItem>
           <p v-else class="menu-footer-line" role="none" :title="line.title" :data-testid="line.testid">{{ line.text }}</p>
         </template>
         <p v-if="status" class="menu-footer-line" role="none" :title="status.lastCommit ? S.menu.versionDetails(status.lastCommit.slice(0, 7)) : undefined">
-          <!-- Whether what was typed here is saved (at the host), in plain words; then the latest version, if there is one this session. -->
-          <span data-testid="save-state">{{ status.unsynced === 0 ? S.menu.allSaved : status.connection === 'connected' ? S.menu.saving : S.menu.notSaved(status.unsynced) }}</span>
-          <template v-if="status.lastCommitAt"> · <span data-testid="last-commit">{{ S.menu.lastVersion(time(status.lastCommitAt)) }}</span></template>
+          <span data-testid="save-state">{{ saveState }}</span>
+          <template v-if="lastVersion"> · <span data-testid="last-commit">{{ lastVersion }}</span></template>
         </p>
       </div>
     </DropdownMenuContent>

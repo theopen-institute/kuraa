@@ -3,7 +3,7 @@
 // workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
-import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders, checkedPagePart } from '@kuraa-writer/page-kit';
+import { POINTS, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type WayToOpen, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type OpenDocument, type ProviderSlot, type ShellProviders, checkedPagePart } from '@kuraa-writer/page-kit';
 import { PAGE_SERVED, unservedOnPage } from './pointsServed.js';
 import { NO_PLATFORM, platformLacks, platformServiceLabel, platformServiceOf, type Platform, type PlatformServiceName, type SpeechHostAsk, type SpeechReading, type SpeechService } from '@kuraa-writer/platform-kit';
 import { CREDENTIALS_CHANGED, workspaceFiles } from './workspaceFiles.js';
@@ -114,6 +114,9 @@ export interface FeatureApp {
   /** One of a feature's pages in the main area (0179), and the one shown. */
   showPage(feature: string, page: string, arg: Json, o?: { in?: OpenIn }): boolean;
   shownPage(feature: string): { page: string; arg: Json } | null;
+  /** The ways a document can be opened now, and one opened while it is made (1016). */
+  waysToOpen?(): WayToOpen[];
+  openWhenMade?(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** Settings, opened at a place (0183). */
   openSettings(place: SettingsPlace): void;
   /** Files made or changed by a feature's host part (0142): the file list asked for again. */
@@ -286,6 +289,14 @@ export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefau
   if (scope === 'person') return onForYou(status, choices);
   return choices.device[switchedAs(status)] ?? status.onByDefault === true;
 }
+
+/**
+ * A device's features on at first for what this one offers (1017), by id, under its own switches: those that draw the
+ * page's menus with the system's, where the system draws each of them whole (`popupMenus` 1.4: an iPhone's, which has
+ * menus of its own for a long press and ⋯). Only one whose manifest says nothing of `onByDefault`; elsewhere it is off.
+ */
+export const onAtFirst = (status: readonly FeatureStatus[], platform: Platform): Record<string, boolean> =>
+  platform.serves('popupMenus', '1.4') ? Object.fromEntries(status.filter((s) => s.scope === 'device' && s.onByDefault === undefined && SLOT_NAMED.popupMenus in (s.points?.requires ?? {})).map((s) => [switchedAs(s), true])) : {};
 
 /** A person's feature as your default has it (0657), before any exception: feature-kit's `defaultForYou`. */
 export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => defaultForYou(status, choices);
@@ -711,6 +722,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       folderText: (folder, names) => app.folderText(folder, names),
       elsewhere: () => app.elsewhere?.() ?? null,
       open: (path, at, o) => app.openFile(path, at, o),
+      openWhenMade: (title, made, o) => app.openWhenMade?.(title, made, o),
       openMatch: (path, target) => app.openMatch(path, target),
       move: gated('workspace.move', 'moves a file', (from: string, to: string) => app.moveFile(from, to)),
       delete: gated('workspace.delete', 'deletes a file', (path: string) => app.deleteFile(path)),
@@ -734,6 +746,7 @@ export function pageContext(feature: { id: string }, status: () => FeatureStatus
       showFolder: (folder, view, o) => app.showFolder(folder, view, o),
       showPage: (page, arg, o) => app.showPage(id, page, arg, o),
       shownPage: () => app.shownPage(id),
+      waysToOpen: () => app.waysToOpen?.() ?? [],
       openSettings: (place) => app.openSettings(place),
       setPageAlone: (on) => app.setPageAlone(on),
       pageAlone: () => app.pageAlone(),

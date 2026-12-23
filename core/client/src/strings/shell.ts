@@ -119,6 +119,8 @@ export const shellStrings = {
     empty: 'Nothing open. Drag a file here.',
     /** A file's tab before the file list has come (0853), what it is not known yet: said, not left blank. */
     opening: 'Opening…',
+    /** A document still being made (1016), as it is said to a screen reader; its title alone is drawn. */
+    making: (title: string) => `Making ${title}…`,
     chosen: (n: number) => `${n.toLocaleString()} chosen`,
     /** A new document's tab, before it has a title or a file (0097). */
     untitled: 'New document',
@@ -136,6 +138,19 @@ export const shellStrings = {
     inSide: 'Open in a side peek',
     inCenter: 'Open in a centre peek',
   }, 'peek'),
+
+  /** The ways a document can be opened (1016, waysToOpen.ts), as places; as things to do, where nothing above says it. */
+  ways: messages('core', {
+    page: 'Page',
+    tab: 'New tab',
+    beside: 'New pane',
+    window: 'New window',
+    sidePeek: 'Side peek',
+    centerPeek: 'Centre peek',
+    peek: 'Peek',
+    openInWindow: 'Open in a new window',
+    openInPeek: 'Open in a peek',
+  }, 'ways'),
 
   /** Links to Kuraa from other apps (0391, step 2: appLinks.ts). */
   links: messages('core', {

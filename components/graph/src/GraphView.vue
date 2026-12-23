@@ -114,8 +114,7 @@ function menu(node: GraphNode, at: { x: number; y: number }) {
     ? [{ label: S.retrieve, run: () => open(node, 'here') }]
     : [
         { label: S.open, run: () => open(node, 'here') },
-        { label: S.openTab, run: () => open(node, 'tab') },
-        { label: S.openBeside, run: () => open(node, 'beside') },
+        ...page.window.waysToOpen().filter((w) => w.in !== 'here').map((w) => ({ label: w.menu, run: () => open(node, w.in) })),
       ];
   void page.window.menu(at, items);
 }

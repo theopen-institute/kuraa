@@ -15,7 +15,9 @@ import type { Json } from '@kuraa-writer/feature-kit';
 export type TabTarget =
   | { kind: 'file'; path: string }
   | { kind: 'folder'; view: string; folder: string; paths?: string[] }
-  | { kind: 'page'; page: string; arg: Json };
+  | { kind: 'page'; page: string; arg: Json }
+  // A document still being made (1016), by its title: the document takes its place once it is there. Never kept.
+  | { kind: 'making'; making: string; title: string };
 
 /** A page's argument as it says which thing it shows: without the title that only names its tab. */
 const pageKey = (arg: Json): string => {
@@ -101,6 +103,7 @@ export function single(tab?: TabTarget): Layout {
 /** Whether two targets are the same thing shown. */
 export function sameTarget(a: TabTarget, b: TabTarget): boolean {
   if (a.kind === 'file' || b.kind === 'file') return a.kind === 'file' && b.kind === 'file' && a.path === b.path;
+  if (a.kind === 'making' || b.kind === 'making') return a.kind === 'making' && b.kind === 'making' && a.making === b.making;
   if (a.kind === 'page' || b.kind === 'page') return a.kind === 'page' && b.kind === 'page' && a.page === b.page && pageKey(a.arg) === pageKey(b.arg);
   return a.view === b.view && a.folder === b.folder && (a.paths ?? []).join('\n') === (b.paths ?? []).join('\n');
 }
@@ -109,6 +112,7 @@ export function sameTarget(a: TabTarget, b: TabTarget): boolean {
 export function targetOf(t: TabTarget): TabTarget {
   if (t.kind === 'file') return { kind: 'file', path: t.path };
   if (t.kind === 'page') return { kind: 'page', page: t.page, arg: t.arg };
+  if (t.kind === 'making') return { kind: 'making', making: t.making, title: t.title };
   return { kind: 'folder', view: t.view, folder: t.folder, ...(t.paths ? { paths: t.paths } : {}) };
 }
 
@@ -623,7 +627,7 @@ export function renamed(l: Layout, from: string, to: string, skip?: (t: Tab) => 
   const moved = (p: string) => (p === from ? to : p.startsWith(`${from}/`) ? to + p.slice(from.length) : p);
   let changed = false;
   const follow = <T extends TabTarget>(t: T): T => {
-    if (t.kind === 'page') return t;
+    if (t.kind === 'page' || t.kind === 'making') return t;
     if (t.kind === 'file') {
       const p = moved(t.path);
       if (p === t.path) return t;
@@ -728,8 +732,8 @@ export function place(l: Layout): Placed {
   return out;
 }
 
-/** Whether something kept is a target a tab can show. */
-const isTarget = (t: unknown): t is TabTarget => {
+/** Whether something kept, or said, is a target a tab can show. */
+export const isTarget = (t: unknown): t is TabTarget => {
   if (!t || typeof t !== 'object') return false;
   const x = t as Record<string, unknown>;
   return (x.kind === 'file' && typeof x.path === 'string') || (x.kind === 'folder' && typeof x.view === 'string' && typeof x.folder === 'string') || (x.kind === 'page' && typeof x.page === 'string' && 'arg' in x);
@@ -792,4 +796,13 @@ export function unpeek(l: Layout, where: 'here' | 'beside'): Layout {
   if (!t) return closePeek(l);
   const closed = closePeek(l);
   return where === 'beside' ? beside(closed, targetOf(t)) : open(closed, targetOf(t));
+}
+
+/** Where a document still being made is shown (1016): its group and tab; null once it was closed. */
+export function makingAt(l: Layout, making: string): { group: string; tab: string } | null {
+  for (const g of Object.values(l.groups)) {
+    const t = g.tabs.find((x) => x.kind === 'making' && x.making === making);
+    if (t) return { group: g.id, tab: t.id };
+  }
+  return null;
 }

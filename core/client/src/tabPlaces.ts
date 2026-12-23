@@ -29,6 +29,8 @@ const PLACES_KEY = 'kuraa:tab-places';
 export interface TabPlacesContext {
   /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
   keepPlaces: () => void;
+  /** This window was opened for one thing (1016): its panes, and where you were in them, are its own, not the workspace's. */
+  own?: { id: string; workspace?: string; shows: L.TabTarget } | null;
 }
 
 /** Gives the window's shared state the tabs following a rename and the panes kept (followRename, keepLayout). */
@@ -37,10 +39,14 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   const { api, chosen, layout } = state;
   const { tabOf, placeKey, placeKeyOf } = state.panes;
 
+  /** Where the panes and their places are kept: this browser, for the workspace; a window of its own's, in its tab. */
+  const store = () => (ctx.own ? browserStorage().tab : browserStorage().local);
+  const mine = (key: string) => (ctx.own ? `${key}:window:${ctx.own.id}` : key);
+
   let tabPlaces = new Map<string, TabPlace>();
   function readPlaces(key: string): Map<string, TabPlace> {
     try {
-      const kept = JSON.parse(browserStorage().local.get(key) ?? '{}') as Record<string, TabPlace>;
+      const kept = JSON.parse(store().get(mine(key)) ?? '{}') as Record<string, TabPlace>;
       return new Map(Object.entries(kept));
     } catch {
       return new Map();
@@ -68,7 +74,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     // Only for what the tabs there are show, or may go back or forward to.
     const keys = new Set(Object.values(layout.value.groups).flatMap((g) => g.tabs.flatMap((t) => [t, ...(t.back ?? []), ...(t.forward ?? [])].map((x) => placeKey(t.id, x)))));
     for (const k of [...tabPlaces.keys()]) if (!keys.has(k)) tabPlaces.delete(k);
-    browserStorage().local.set(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`, JSON.stringify(Object.fromEntries(tabPlaces)));
+    store().set(mine(`${PLACES_KEY}:${layoutOf.slice(LAYOUT_KEY.length + 1)}`), JSON.stringify(Object.fromEntries(tabPlaces)));
   }
   // Left (reloaded, closed, hidden): what was kept a moment ago is not lost to the wait.
   const placesOnHide = () => savePlaces();
@@ -160,7 +166,9 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   watch(state.scope, (_scope, was) => {
     if (was) leaveLayout();
     const key = layoutKey();
-    let kept = L.parse(browserStorage().local.get(key));
+    let kept = L.parse(store().get(mine(key)));
+    // A window of its own (1016): what it was opened for, alone, in its workspace; nothing in another chosen there.
+    if (!kept && ctx.own) kept = !ctx.own.workspace || ctx.own.workspace === chosen.value ? L.single(ctx.own.shows) : L.single();
     if (!kept) {
       const open = browserStorage().tab.get(`${OPEN_KEY}:${api.value.baseUrl}`);
       kept = open ? L.single({ kind: 'file', path: open }) : L.single();
@@ -182,9 +190,9 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     if (layoutOf !== layoutKey()) return;
     const joined = joinedIn(state.scope.value);
     const shape = joined.length ? L.unjoin(L.closePeek(layout.value), [...joined]) : L.closePeek(layout.value);
-    let kept = L.closeWhere(shape, (t) => t.kind === 'file' && state.drafts().has(t.path));
+    let kept = L.closeWhere(shape, (t) => t.kind === 'making' || (t.kind === 'file' && state.drafts().has(t.path)));
     for (const m of state.renaming()) kept = L.renamed(kept, m.from, m.to);
-    browserStorage().local.set(layoutOf, JSON.stringify(kept));
+    store().set(mine(layoutOf), JSON.stringify(kept));
   }
   /**
    * A divider being dragged (`holdLayout(true)`): the panes kept once it is let go, not written at every move of the

@@ -168,7 +168,7 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     // A device's feature listening to the hub's notices (0628), as System notifications does: its host half only contributes.
     const heard: NoticeEvent[] = [];
     const notifications = defineHost({ id: 'notifications', contributes: [contribute(NOTICES, { heard: (e) => void heard.push(e) })] });
-    const manifests = [manifestOf('notifications', { scope: 'device', onByDefault: true, uses: { 'kuraa.notices': '1.0' }, may: ['notify'] }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { scope: 'workspace', onByDefault: true })];
+    const manifests = [manifestOf('notifications', { scope: 'device', onByDefault: true, uses: { 'kuraa.notices': '1.0' }, may: ['notify'] }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { scope: 'workspace', onByDefault: true }), pageOnly('menus', { scope: 'device' })];
     const h: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [notifications], manifests } });
     closing.push(() => h.close());
     const call = async (path: string, init: RequestInit = {}) => {
@@ -176,7 +176,7 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
       return { status: r.status, body: (await r.json()) as Record<string, unknown> };
     };
     // With no workspace open: the person's and the device's, as they stand.
-    expect(((await call('/hub/api/features')).body.features as { id: string }[]).map((f) => f.id)).toEqual(['notifications', 'theme']);
+    expect(((await call('/hub/api/features')).body.features as { id: string }[]).map((f) => f.id)).toEqual(['notifications', 'theme', 'menus']);
     expect((await call('/hub/api/device-features')).body).toEqual({ features: {} });
     expect(h.hub.device.deviceFeatureOn('notifications')).toBe(true);
     // Said with no workspace open (an update ready, said by the app): told to it.
@@ -195,6 +195,8 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     expect((await call('/hub/api/device-features')).body).toEqual({ features: { notifications: false } });
     // On again, its default: nothing said.
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'notifications', on: true }) })).body).toEqual({ features: {} });
+    // One whose manifest says no default (1017): off is kept, as the page may have it on at first.
+    expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'menus', on: false }) })).body).toEqual({ features: { menus: false } });
     // Only a device's, and one that is here.
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'theme', on: false }) })).status).toBe(409);
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'nothing', on: false }) })).status).toBe(404);

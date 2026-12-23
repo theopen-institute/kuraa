@@ -13,7 +13,7 @@
 // by the shell, shell.rs), taken from it at once and kept for this tab, so
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import { definePlatform, invoke, platformTold } from './platform.js';
-import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa-writer/client';
+import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady, WindowOpens } from '@kuraa-writer/client';
 import { forwardConsole } from './page-console.js';
 import { forPage } from '@kuraa-writer/platform-kit';
 
@@ -60,6 +60,17 @@ function readConfig(): ShellConfig | null {
   } catch {
     return null;
   }
+}
+
+/** The page a window of its own loads (1016): this hub's, the connection in its address as this one's was. */
+function windowPage(config: ShellConfig, opens: WindowOpens): string {
+  const url = new URL('/', location.href);
+  url.searchParams.set('kuraa-shell', '1');
+  const bytes = new TextEncoder().encode(JSON.stringify({ ...config, opens }));
+  let binary = '';
+  for (const b of bytes) binary += String.fromCharCode(b);
+  url.hash = `kuraa-config=${btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+  return url.href;
 }
 
 /** What the shell tells the page, by event: heard by whoever listens, or kept until someone does. */
@@ -156,6 +167,9 @@ if (isAppPage || config) {
             void invoke<unknown>('update_held').then(said, () => undefined);
           },
           updateAnyway: () => void invoke('update_anyway'),
+          // A document in a window of its own (1016): this hub's page again, told what to show with how to connect; the
+          // shell opens only this window's own hub's.
+          ...(config ? { openWindow: (opens: WindowOpens) => (invoke('open_window', { page: windowPage(config, opens) }).catch((e: unknown) => console.error('[kuraa] the window could not be opened', e)), true) } : {}),
           // The Accounts menu's Sign Out begun for this window's person (true), or failed (false).
           onSigningOut: (show: (on: boolean) => void) => listen('signing-out', (on) => show(on === true)),
         }

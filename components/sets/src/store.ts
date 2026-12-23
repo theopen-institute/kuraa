@@ -52,3 +52,6 @@ export function forget(): void {
   sets.value = new Set();
   justMade.clear();
 }
+
+/** Titles typed for documents that could not be made after all, their set no longer shown (1016), by folder: in its field again as it is. */
+export const unmade = new Map<string, string>();

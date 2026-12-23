@@ -297,7 +297,8 @@ Each feature is switched at one level, by where it is relevant and to whom
   in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
   this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
-  and notifications: on or off for it alone, in the *Device* tab. Which notifications this device shows is in
+  and notifications: on or off for it alone, in the *Device* tab. An iPhone draws the menus itself at first; a computer's app does once
+  *System pop-up menus* is on. Which notifications this device shows is in
   **Settings › Notifications**. A feature the device cannot run (the
   menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
 
@@ -585,7 +586,9 @@ empty text; **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
-or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **⌘'** (Ctrl+') splits
+or **Open beside** on a document's menu, opens it in the **pane beside**, or a new one at the right. **Open in a new
+window**, on that menu, opens it alone in a window of its own (not on a phone;
+[1016](../decisions/1016-the-ways-of-opening-one-list.md)). **⌘'** (Ctrl+') splits
 the pane you are in to the right, **⇧⌘'** below it (with one pane, ⌘' brings back the pane you last closed); so do **Split
 right** and **Split down** on a tab's menu, and, by name in Go to file, **Split the window right** and **down**, a pane
 along all of that side. With several panes, pointing at one shows its **×** and a **grip** (⠿) beside it: drag the grip to
@@ -610,7 +613,8 @@ the bubble of a link to a document, which shows it the way your last peek was sh
 ([0596](../decisions/0596-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
 open in it, ‹ going back. The buttons at its top right show it the other way, open it in a pane beside or as a page (in
 place of the one under it, ‹ back to that), and close it (×). Esc, a click on the page or in the sidebar also close it. A peek is not kept when
-the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)).
+the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)). On a phone there is one peek, a sheet from the foot of the
+screen: draw its top down to close it ([1016](../decisions/1016-the-ways-of-opening-one-list.md)).
 
 ## Corkboard and outline
 
@@ -683,9 +687,9 @@ mouse leaves the list (from the keyboard, once you leave it; on a touch screen, 
 [0650](../decisions/0650-changed-rows-settle-once-you-are-done.md)). Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
-([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside.
-In a narrow window it offers only what differs there: no New pane where one pane is seen at a time, and one **Peek**
-at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
+([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)), or in a **New window**; ⌘-click and ⌥-click still open a tab or a pane beside.
+In a narrow window it offers only what differs there: no New pane or New window where one pane is seen at a time, and one
+**Peek** at a phone's width ([0679](../decisions/0679-a-phones-frictions.md)). **＋ New document…**,
 at the top of the list, adds a document by its title (click it and type,
 [0787](../decisions/0787-a-sets-new-document-field-reads-as-an-action.md)); it shows just under it, newest first, until the list is
 sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). Return adds it, and

@@ -9,6 +9,7 @@ import { loadPeekHow, savePeekHow } from './peekHow.js';
 import { usePaneDrops, type Dragged, type Where } from './paneDrops.js';
 import { useShellState } from './shellState.js';
 import { S } from './strings.js';
+import { wayIn, type Room } from './waysToOpen.js';
 import { scopeKind } from './workspaceScope.js';
 
 /** The last pane closed by its × or its menu (0192), for ⌘' to open again as it was: the open workspace's (1000 R6). */
@@ -26,6 +27,12 @@ export interface PaneCommandsContext {
   coreMenu: ShallowRef<{ x: number; y: number; items: MenuItem[] } | null>;
   /** One pane seen at a time (0343): none offered beside. */
   narrow: () => boolean;
+  /** What the window has room for, and whether the shell can open another (1016). */
+  room: () => Room;
+  /** Something opened in a window of its own, by the shell (1016): whether it was. */
+  openWindow: (target: L.TabTarget) => boolean;
+  /** A document just made here (newFiles.ts): this person's to write in at once, the cursor in its text. */
+  created: (path: string) => void;
   /** The main area's size now, in CSS pixels (0489: what room each pane would have); null before it is drawn. */
   area: () => { w: number; h: number } | null;
   /** The focus put in a pane gone to by its key (0993): its document, where it shows one; else out of the pane left. */
@@ -44,9 +51,16 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
    * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
    * Or in a peek over them (0490: `side-peek`, `center-peek`; `peek`, shown as the last one was, 0596). From a peek, a
-   * tab or a pane beside is the page's: the peek closed first.
+   * tab or a pane beside is the page's: the peek closed first. A way that does not fit the window as it is now is the one
+   * standing for it (1016, waysToOpen.ts); in a window of its own (`window`), the shell's.
    */
   function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
+    if (!o.group && o.in) o = { ...o, in: wayIn(ctx.room(), o.in) };
+    if (o.in === 'window') {
+      if (ctx.openWindow(target)) return;
+      // Not opened (a browser that blocks them): a tab, as where there are none.
+      o = { in: 'tab' };
+    }
     if (o.in === 'side-peek' || o.in === 'center-peek' || o.in === 'peek') {
       const how = o.in === 'peek' ? loadPeekHow() : o.in === 'side-peek' ? 'side' : 'center';
       layout.value = L.peek(layout.value, target, how);
@@ -75,6 +89,34 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     const chosenAgain = t?.kind === 'folder' && !!t.paths && !!target.paths;
     if (how === 'here' && ((same && t.view !== target.view) || chosenAgain)) layout.value = L.retarget(layout.value, g, t!.id, target);
     else openTarget(target, { in: how });
+  }
+
+  /**
+   * A document still being made, opened at once (1016): its title where it will be, then the document there, the cursor in
+   * its text (`created`). Failed, its tab goes back or closes; closed meanwhile, or another workspace opened, nothing more.
+   */
+  function openWhenMade(title: string, made: Promise<string>, o: { in?: OpenIn } = {}) {
+    const here = state.scope.value;
+    const ready = async () => {
+      const path = await made;
+      if (here.isOpen() && !state.fileByPath.value.has(path)) await state.refreshTree();
+      return path;
+    };
+    // A window of its own shows a document there is.
+    if (o.in && wayIn(ctx.room(), o.in) === 'window') {
+      void ready().then((path) => here.isOpen() && select(path, o), () => undefined);
+      return;
+    }
+    const making = L.newId('m');
+    openTarget({ kind: 'making', making, title }, o);
+    void ready().then((path) => {
+      const at = here.isOpen() ? L.makingAt(layout.value, making) : null;
+      if (!at) return;
+      ctx.created(path);
+      layout.value = L.retarget(layout.value, at.group, at.tab, { kind: 'file', path });
+    }, () => {
+      if (here.isOpen()) layout.value = L.closeWhere(layout.value, (t) => t.kind === 'making' && t.making === making);
+    });
   }
 
   /** Whether a peek is open and worked in (0490). */
@@ -127,6 +169,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /** Whether what a tab showed before is still there to go back to: its file, its folder view, its page (0192). */
   function stillThere(t: L.TabTarget): boolean {
     if (t.kind === 'file') return state.fileByPath.value.has(t.path);
+    if (t.kind === 'making') return false;
     if (t.kind === 'page') return ctx.pages().some((p) => p.key === t.page);
     return ctx.folderViews().some((v) => v.key === t.view) && (!t.folder || files.value.some((f) => f.path.startsWith(`${t.folder}/`)));
   }
@@ -187,10 +230,6 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
     const next = splitWindowLayout(side);
     if (next) layout.value = next;
     else if (!ctx.narrow()) noRoom();
-  }
-  /** Open beside (a file's menu, ⌥-click): in the pane after the active one, else in a new one at the right (0192). */
-  function openToSide(p: string) {
-    select(p, { in: 'beside' });
   }
   /** A pane closed, with all its tabs (its ×, its menu); its room to the one before it (0178). */
   function closePane(group: string) {
@@ -307,5 +346,5 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
 
   // A file opened, for the composables made before this that open one (the file list, new files).
   state.give({ select });
-  return { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
+  return { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek };
 }

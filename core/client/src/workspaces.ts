@@ -31,6 +31,8 @@ export function useWorkspaces(options: {
   active: () => boolean;
   /** The workspace the shell would open first, if it says. */
   preferred: () => string | undefined;
+  /** Whether the workspace chosen is kept as the one to open next time: not by a window of its own (1016). */
+  remember?: boolean;
   /** A problem reaching the address; null once it answers. */
   onError: (message: string | null) => void;
 }) {
@@ -147,7 +149,7 @@ export function useWorkspaces(options: {
     if (active()) void load();
   }, { immediate: true });
   watch(chosen, (id) => {
-    if (id && !direct.value) browserStorage().local.set(chosenKey(), id);
+    if (id && !direct.value && options.remember !== false) browserStorage().local.set(chosenKey(), id);
   });
 
   /** The address answers, and a workspace is open. */

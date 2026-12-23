@@ -5,7 +5,7 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, nextTick, onBeforeUnmount, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type ConnectionInfo, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type ConnectionInfo, type DocumentVersion, type Json, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
@@ -112,6 +112,8 @@ import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
+import { waysToOpen } from './waysToOpen.js';
+import { sheetSwipe } from './sheetSwipe.js';
 import { useHostLooks } from './hostLooks.js';
 import { onThemeChosen, refreshOwnThemes, setThemeKeeper } from './theme.js';
 
@@ -167,11 +169,14 @@ const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
 
+/** This window opened for one thing (1016), where what it was told is something a tab can show. */
+const ownWindow = ((o) => (o && L.isTarget(o.shows) ? { ...o, shows: L.targetOf(o.shows) } : null))(props.shell.opens);
 // The host's workspaces, and the one open (see workspaces.ts).
 const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, hasTrash, known: hubKnown, chosen, ready, api, scope, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
-  preferred: () => props.shell.workspace,
+  preferred: () => props.shell.opens?.workspace ?? props.shell.workspace,
+  remember: !ownWindow,
   onError: (message) => (error.value = message),
 });
 // How the page's start went, told to the workspace's host once (0981), once all its first screen asked is answered (0986).
@@ -434,6 +439,8 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   settingsOpen: () => settingsOpen.value,
   closeSettings: () => closeSettings(),
   openSettings: (place) => openSettingsAt(place),
+  waysToOpen: () => waysToOpen(room()),
+  openWhenMade: (title, made, o) => openWhenMade(title, made, o),
   nav: () => navApp,
   // A file shown by its format inside a component's element (0417 §3: `shown.view`).
   shownView: () => shownView,
@@ -469,7 +476,7 @@ const fh = useFeatureHost(makeFeatureApp(shellState, {
   hostRegistry: () => hostRegistry.value,
 }));
 // The page's menus drawn another way, where a feature in use draws them (0369, step 4: the System pop-up menus).
-provide(MENU_DRAWER, (menu) => fh.drawMenu(menu));
+provide(MENU_DRAWER, (menu, settled) => fh.drawMenu(menu, settled));
 // Moments a person may feel (0369, step 4: haptics), the core's own: a menu a long press opened (a right-click is felt
 // already); a warning or an error just after the person did something (the page's transient activation), so that one
 // said on its own (the connection lost) is not felt.
@@ -499,6 +506,7 @@ const { pageAlone } = usePageAlone({
 
 // Navigation's column, put away (0168) and as wide as dragged (0186) (navColumn.ts).
 const { navHidden, setNavHidden, compact, navWidth, navMax, navDrawn, navStyle, navWidthDone, navWidthReset } = useNavColumn({
+  own: !!ownWindow,
   drawn: () => !!layoutMount.value,
   focusPage: () => activeDoc.value?.focus(),
 });
@@ -529,6 +537,8 @@ function openDraftIn(p: string) {
  * (0443), its tabs with ＋ at their right; no pane offered beside.
  */
 const oneAtATime = useNarrow(ONE_PANE_QUERY);
+/** What decides the ways a document can be opened (1016, waysToOpen.ts): this window's width, and what the shell can do. */
+const room = () => ({ phone: compact.value, onePane: oneAtATime.value, windows: !!props.shell.openWindow });
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
 // The light beside the workspace's name: how it syncs (0662), and its warning, read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
 // The same as before kept, where the standing changed but not what is said of it (edits on their way, at each
@@ -667,7 +677,7 @@ const fileOps = useFileOps({
   featureItems: (p) => fh.fileMenu(p),
   newItems: () => viewItems(),
   orders: () => orders.value,
-  narrow: () => oneAtATime.value,
+  ways: () => waysToOpen(room()),
   reveals: () => !!workspace.value?.opensFiles,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
   waiting: () => historyAwaited.value,
@@ -676,7 +686,6 @@ const fileOps = useFileOps({
   elsewhere: () => moveElsewhere.value,
   chosen: () => shownFolderView.value?.paths ?? null,
   documentSettings: (p) => openDocumentSettings(p),
-  side: (p) => openToSide(p),
   created: (p) => created(p),
   draft: (p) => openDraftIn(p),
   permissions: (p) => openPermissions(p),
@@ -1086,6 +1095,7 @@ const roomsService: RoomsService = {
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
 const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, carryInto, holdLayout, panesOf } = useTabPlaces({
   keepPlaces: () => docs.keepPlaces(),
+  own: ownWindow,
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
 // chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
@@ -1224,11 +1234,15 @@ useJoinedPanes(() => oneAtATime.value);
 // drops, a split resized (paneCommands.ts).
 /** The main area, where the panes are: its size says what room each would have (0489). */
 const panesArea = useTemplateRef<HTMLElement>('panesArea');
-const { openTarget, select, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, openToSide, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
+const { openTarget, select, openWhenMade, openFolderTab, activateGroup, showTab, stepTab, showTabAt, stepPane, closeTab, stillThere, goTab, splitPane, splitWindow, closePane, closeActivePane, tabMenu, paneMenu, drops, resizeSplit, closePeek, unpeek, turnPeek } = usePaneCommands({
   pages: () => fh.pages.value,
   folderViews: () => fh.folderViews.value,
   coreMenu,
   narrow: () => oneAtATime.value,
+  room: () => room(),
+  // Not a document still being made, nor a new one with no file yet: neither is there for another window to show.
+  openWindow: (target) => target.kind !== 'making' && !(target.kind === 'file' && drafts.value.has(target.path)) && !!props.shell.openWindow?.({ id: L.newId('w'), ...(chosen.value ? { workspace: chosen.value } : {}), shows: L.targetOf(target) as unknown as Json }),
+  created: (p) => created(p),
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
   // A pane gone to by its key (0993): the focus in its document; where it shows none, out of the pane left, so that
   // what is typed next goes into no other.
@@ -1355,6 +1369,11 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
 });
 /** The peek's own (0490), for what is within it. */
 const peekEl = ref<HTMLElement | null>(null);
+/** Its head, by which a phone's is drawn down to close it (1016), as its other sheets are (0345). */
+const peekHead = ref<HTMLElement | null>(null);
+watch(peekHead, (head, _was, stopped) => {
+  if (head && peekEl.value) stopped(sheetSwipe(peekEl.value, head, { enabled: () => compact.value, close: closePeek }));
+}, { flush: 'post' });
 /**
  * Escape closes the peek (0490), wherever the focus is (in it, in the file tree it was opened from, nowhere), but where
  * something took the key first (a menu, a search, the editor's own) or is a place of its own to type or choose in: a
@@ -1411,6 +1430,7 @@ const paneApp = makePaneApp(shellState, {
   docMenu,
   openSync,
   narrow: oneAtATime,
+  formatBar,
   othersHere: () => bandOthers.value,
   fh,
   docs,
@@ -1632,19 +1652,22 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
             A peek over the page (0490): a sheet at its right, or a card in its middle over the page dimmed; what it shows
             a pane's (its document, ⋯, Back), worked in while it is open. Closed by its ×, Esc, a click outside it.
           -->
-          <div v-if="peekView && layout.peek?.how === 'center'" class="peek-scrim" aria-hidden="true" data-testid="peek-scrim" @pointerdown="closePeek" />
+          <div v-if="peekView && (compact || layout.peek?.how === 'center')" class="peek-scrim" aria-hidden="true" data-testid="peek-scrim" @pointerdown="closePeek" />
           <div
             v-if="peekView"
             ref="peekEl"
-            :class="['peek', layout.peek?.how]"
+            :class="['peek', compact ? 'sheet' : layout.peek?.how]"
             tabindex="-1"
             role="dialog"
             :aria-label="S.peek.label"
             data-testid="peek"
             :data-how="layout.peek?.how"
           >
-            <div class="peek-bar">
+            <!-- On a phone (1016), one sheet however it was asked for, drawn down by its head to close it. -->
+            <div ref="peekHead" class="peek-bar">
+              <span v-if="compact" class="peek-grab" aria-hidden="true" />
               <button
+                v-if="!compact"
                 type="button"
                 :title="layout.peek?.how === 'side' ? S.peek.toCenter : S.peek.toSide"
                 :aria-label="layout.peek?.how === 'side' ? S.peek.toCenter : S.peek.toSide"

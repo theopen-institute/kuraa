@@ -59,7 +59,9 @@ function history() {
     return r;
   };
   // The chain judged as the order is, by who is who as the test says it (no identities on record here).
-  const chainJudge = { policy: (placed: MemberRecord[]) => judge(placed), holds: (k: string, p: string) => personOf(k) === p, cut: () => false, contested: () => false, revokes: (r: MemberRecord) => personOf(r.subject) === r.person };
+  const byKeys = (keys: readonly string[]) => keys.map((k) => records.find((r) => recordKey(r) === k)).filter((r): r is MemberRecord => !!r);
+  const revokedIn = (keys: readonly string[], k: string) => byKeys(keys).some((r) => r.kind === 'revoke-key' && r.subject === k && personOf(k) === r.person);
+  const chainJudge = { policy: (keys: readonly string[]) => judge(byKeys(keys)), is: (keys: readonly string[], k: string, p: string) => personOf(k) === p && !revokedIn(keys, k), holds: (k: string, p: string) => personOf(k) === p, cut: () => false };
   const read = (list: MemberRecord[] = records) => recordOrder(list, WS, pin, chainJudge);
   /** The next checkpoint as the order reads it, written by `d`. */
   const next = (d: Device) => {
@@ -89,7 +91,7 @@ function history() {
   const keyOf = (e: PolicyEntry) => `p:${e.id}`;
   const keysOf = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [keyOf(x.admit), keyOf(x.joined)];
   const ids = (c: Checkpoint[]) => c.map((x) => x.id);
-  return { entries, records, add, person, O, genesis, read, judge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
+  return { entries, records, add, person, O, genesis, read, judge, chainJudge, ctx, letIn, checkpoint, next, revokeKey, rekey, keyOf, keysOf, ids };
 }
 const opsOf = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy').map((r) => r.subject);
 const subject = (r: MemberRecord) => r.subject;
@@ -241,7 +243,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     const held = new Map(h.records.filter((r) => r.kind === 'policy' || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
     const signingKeyOf = (device: string) => h.records.find((r) => r.kind === 'signs' && r.by === device)?.subject ?? null;
     const cutKey = (k: string): Cut | undefined => (k === hex(phone.signing) ? { person: h.O.id, commits: null, ops: null, why: 'revoked' } : undefined);
-    const judge = (cut?: typeof cutKey) => ({ policy: h.judge, holds: (k: string, p: string) => h.ctx().personOf(k) === p, cut: (k: string) => !!cut?.(k), contested: () => false, revokes: (r: MemberRecord) => h.ctx().personOf(r.subject) === r.person });
+    const judge = (cut?: typeof cutKey) => ({ ...h.chainJudge, cut: (k: string) => !!cut?.(k) });
     const withCut = readChain(held, checkpointsOf(h.records, WS, signingKeyOf), judge(cutKey));
     expect(withCut.chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
     // Without that word (the revocation not yet taken on a device), the longer chain would be read: the fork rule
@@ -289,28 +291,22 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(nextCheckpoint(read)).toBeNull();
   });
 
-  it('places the key revocations and the secrets’ marks after the operations, as they came to the owner’s device, and keeps them so everywhere', () => {
+  it('places a key revocation after the operations, and keeps it so everywhere, however the records come (1013)', () => {
     const h = history();
     const phone = h.O.device();
     const bo = h.person();
     h.letIn(h.O.key, bo);
-    // The owner revokes her phone, and a secret is made anew after it (0517): the mark after the revocation.
     const cut = h.revokeKey(hex(phone.signing), h.O.key);
-    const mark = h.rekey(h.O.key);
     const read = h.read();
-    expect(read.tail.map(recordKey)).toEqual([...h.entries.map(h.keyOf), recordKey(cut), recordKey(mark)]);
-    // Had the mark come first here, it would be placed before the revocation: the order is this device's, the owner's.
-    const swapped = [...h.records.filter((r) => r !== cut && r !== mark), mark, cut];
-    const tail = h.read(swapped).tail;
-    expect(tail.indexOf(mark)).toBeLessThan(tail.indexOf(cut));
-    expect(tail[tail.length - 1]).toBe(cut);
-    // Placed, the order is everyone's, however the records come.
+    expect(read.tail.map(recordKey)).toEqual([...h.entries.map(h.keyOf), recordKey(cut)]);
+    // The tail is worked out from the records alone: the same whichever came first here.
+    const swapped = [cut, ...h.records.filter((r) => r !== cut)];
+    expect(h.read(swapped).tail.map(recordKey)).toEqual(read.tail.map(recordKey));
+    // Placed, the order is everyone's.
     const c1 = h.next(h.O.key)!;
-    expect(c1.placed!.slice(-2)).toEqual([recordKey(cut), recordKey(mark)]);
+    expect(c1.placed!.slice(-1)).toEqual([recordKey(cut)]);
     fc.assert(fc.property(fc.shuffledSubarray(h.records, { minLength: h.records.length }), (list) => {
-      const got = h.read(list);
-      expect(got.placed.slice(-2).map(recordKey)).toEqual([recordKey(cut), recordKey(mark)]);
-      expect(got.order.indexOf(cut)).toBeLessThan(got.order.indexOf(mark));
+      expect(h.read(list).placed.slice(-1).map(recordKey)).toEqual([recordKey(cut)]);
     }));
   });
 });

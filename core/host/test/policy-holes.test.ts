@@ -9,7 +9,7 @@ import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { ORDERED_KINDS, judgeFor, policyRead, recordOrder } from '../src/peers/policyOrder.js';
-import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
+import { checkpointId, nextCheckpoint, placeKey } from '../src/peers/checkpoints.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';
 import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { evaluate, joinOp, newSpace } from './policyOf.js';
@@ -431,11 +431,15 @@ describe('a handover is final, whoever reads (0974)', () => {
     const { w, bo, grant, first, handover } = handed();
     const eve = person();
     const eves = device();
-    w.records.push(...who(eve, eves));
+    const eveIs = who(eve, eves);
+    w.records.push(...eveIs);
     const made = w.op(member(eve), w.laptop, [grant.id]);
     const given = w.op({ t: 'owner', who: eve.id }, w.laptop, [made.id]);
     const more = [1, 2, 3].map((i) => w.op({ t: 'unlink', link: `${i}`.padStart(16, '0'), group: WORKSPACE }, eves, [given.id]));
-    chainOf(w, chainOf(w, first.subject, [made, given], w.laptop), more, eves);
+    // Her own device places who she is (1013: its key hers as the log stands with the checkpoint's own places), then goes on.
+    const hers = checkpoint({ previous: chainOf(w, first.subject, [made, given], w.laptop), placed: eveIs.filter((r) => r.kind !== 'signs').map(placeKey) }, eves);
+    w.records.push(hers);
+    chainOf(w, hers.subject, more, eves);
     expect(newcomer(w, handover.id)().owner).toBe(bo.id);
     expect(newcomer(w)().owner).toBe(eve.id);
   });
@@ -650,9 +654,9 @@ describe('a key’s first claim stands (0939)', () => {
     const claim = statement(bos, second);
     w.records.push(...events(second, bos), claim);
     expect(w.policy().role(cy.id)).toBe('member');
-    // Its statement is not in the order, and nothing of it waits to be placed.
+    // Its statement is not in the order, and the claim does not wait to be placed: the second identity's beginning alone (1013).
     expect(w.read().order).not.toContain(claim);
-    expect(w.read().tail).toEqual([]);
+    expect(w.read().tail.map((r) => r.kind)).toEqual(['key-event']);
   });
 
   it('a second identity’s claim on the owner’s key ends no checkpoint it wrote, and nothing it signed', () => {
@@ -688,11 +692,11 @@ describe('a key’s first claim stands (0939)', () => {
     const second = person();
     w.records.push(...events(second, bos), statement(bos, second));
     expect(w.read().chain).toHaveLength(1);
-    expect(w.read().tail).toEqual([]);
+    expect(w.read().tail.map((r) => r.kind)).toEqual(['key-event']);
     expect(w.policy().role(cy.id)).toBe('member');
   });
 
-  it('where the chain places neither claim, the key is no one’s, until the owner’s device places them as they came', () => {
+  it('where the chain places neither claim, the first by key is the one, before the owner’s device places it and after (1013)', () => {
     const w = workspace();
     w.settle(w.laptop);
     const bo = person();
@@ -703,9 +707,12 @@ describe('a key’s first claim stands (0939)', () => {
     w.op(member(cy), bos);
     const second = person();
     w.records.push(...events(second, bos), statement(bos, second));
-    expect(w.policy().role(cy.id)).toBeNull();
+    // Every device reads the same, whichever statement came to it first; settling changes nothing of it.
+    const role = bo.id < second.id ? 'member' : null;
+    expect(w.policy().role(cy.id)).toBe(role);
+    expect(policyRead(recordOrder([...w.records].reverse(), WS, w.genesis.id), WS, w.genesis.id).role(cy.id)).toBe(role);
     w.settle(w.laptop);
-    expect(w.policy().role(cy.id)).toBe('member');
+    expect(w.policy().role(cy.id)).toBe(role);
   });
 
   it('a checkpoint placing a claim counts on a device that holds no statement for it yet', () => {

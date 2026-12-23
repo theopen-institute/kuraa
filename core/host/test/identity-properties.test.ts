@@ -40,7 +40,8 @@ import { recordKey, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessa
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE, type Role } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, policyInOrder, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
+import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsKey, revocationsCounting, whoOf } from '../src/peers/who.js';
+import { policyByLog as policyInOrder } from '../src/peers/log.js';
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 
@@ -430,44 +431,22 @@ async function play(steps: Step[]) {
   return { replicas, held, recovered: leaked ? null : recovered, stolen, adaKey };
 }
 
-/** Each operation's past (itself, and every operation it descends from), from all the operations made. */
-function pastOf(records: MemberRecord[]): (head: string) => Set<string> {
-  const parents = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, r.parents ?? []]));
-  return (head) => {
-    const out = new Set<string>();
-    for (const todo = [head]; todo.length;) {
-      const h = todo.pop()!;
-      if (out.has(h)) continue;
-      out.add(h);
-      todo.push(...(parents.get(h) ?? []));
-    }
-    return out;
-  };
-}
-
-/** What 0708 promises of the phone, revoked, on one device's records worked out one way (`v`). */
-function phoneCut(records: MemberRecord[], v: View, all: MemberRecord[]) {
+/**
+ * What is promised of the phone, revoked, on one device's records worked out one way (`v`): nothing it signed after its
+ * revocation in the log counts (1013: what came before stands, and is undone by a new entry), and of its commits only
+ * those the revoker's device had seen.
+ */
+function phoneCut(records: MemberRecord[], v: View) {
   const counting = revocationsCounting(records, v.ids).filter((r) => r.subject === PHONE && r.person === ada.id);
   if (!counting.length || !v.w.cut.has(PHONE)) return;
+  const firstCut = v.order.findIndex((r) => counting.includes(r));
+  v.order.forEach((r, i) => {
+    if (i > firstCut && r.kind === 'policy' && r.signer === PHONE) expect(v.policy.counted.has(r.subject), `the phone's ${r.subject.slice(0, 8)} counts after its revocation`).toBe(false);
+  });
   // Ada's own: by her laptop (her one device but the phone; the thief's, where it is hers, never passes hers on).
   const own = counting.filter((r) => r.by === hex(laptop.device));
-  const past = pastOf(all);
-  const phoneOps = records.filter((r) => r.kind === 'policy' && r.signer === PHONE).map((r) => r.subject);
-  if (own.length) {
-    // Only what Ada's own device had seen.
-    const seen = new Set(own.flatMap((r) => (r.policyHeads ?? []).flatMap((h) => [...past(h)])));
-    for (const id of phoneOps) if (v.policy.counted.has(id)) expect(seen.has(id), `the phone's ${id.slice(0, 8)} counts, unseen by Ada's revocation`).toBe(true);
-    const commits = new Set(own.flatMap((r) => r.heads ?? []));
-    for (const c of v.cuts.get(PHONE)?.commits ?? []) expect(commits.has(c), `the phone's commit ${c.slice(-6)} counts, not Ada's laptop's`).toBe(true);
-  } else {
-    // Only Bo's: the order alone, nothing after the first revocation.
-    const firstCut = v.order.findIndex((r) => counting.includes(r));
-    v.order.forEach((r, i) => {
-      if (i > firstCut && r.kind === 'policy' && r.signer === PHONE) expect(v.policy.counted.has(r.subject), `the phone's ${r.subject.slice(0, 8)} counts after its revocation`).toBe(false);
-    });
-    const commits = new Set(counting.filter((r) => r.by === hex(boDevice.device)).flatMap((r) => r.heads ?? []));
-    for (const c of v.cuts.get(PHONE)?.commits ?? []) expect(commits.has(c), `the phone's commit ${c.slice(-6)} counts, not Bo's`).toBe(true);
-  }
+  const commits = new Set((own.length ? own : counting.filter((r) => r.by === hex(boDevice.device))).flatMap((r) => r.heads ?? []));
+  for (const c of v.cuts.get(PHONE)?.commits ?? []) expect(commits.has(c), `the phone's commit ${c.slice(-6)} counts, not the revoker's`).toBe(true);
 }
 
 const sameRecords = (a: MemberRecord[], b: MemberRecord[]) => JSON.stringify(a.map(recordKey).sort()) === JSON.stringify(b.map(recordKey).sort());
@@ -487,7 +466,6 @@ describe('the identity and the policy, on several devices at once (0792, A2)', (
     await fc.assert(
       fc.asyncProperty(fc.array(step, { minLength: 8, maxLength: 40 }), async (steps) => {
         const { held, recovered, replicas, adaKey } = await play(steps);
-        const all = [...new Map(held.flat().map((r) => [r.sig, r])).values()];
         const views = held.map((h) => viewOf(h));
         // Convergence: the same records in another order make the same (0616)...
         for (const [i, h] of held.entries()) {
@@ -515,8 +493,8 @@ describe('the identity and the policy, on several devices at once (0792, A2)', (
         }
         for (const [i, h] of held.entries()) {
           for (const v of [views[i]!]) {
-            // Safety (0708, 2): the phone's word, revoked, only where Ada's device had seen it.
-            phoneCut(h, v, all);
+            // Safety: the phone's word, revoked, counts for nothing after its revocation in the log.
+            phoneCut(h, v);
             if (!recovered) continue;
             // After a recovery (0708, 1): her laptop, kept, hers; the thief's device, never kept, not.
             expect(v.w.personOf.get(LAPTOP)?.key).toBe(ada.id);

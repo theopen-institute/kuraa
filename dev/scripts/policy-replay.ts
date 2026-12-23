@@ -4,7 +4,7 @@
 // with another version's (a release tag: the one devices run now), saying where the two read the same records
 // differently: who is in, in what role, which operations count (0.34.2), and of everyone and every key out, which commits
 // still count, in the workspace's own history and in the spaces' (1000 A1: what the gate judges their work by). Before a release that changes how the
-// policy is read (who.ts, judging.ts, policyOrder.ts, checkpoints.ts, kel.ts, records.ts), run it against the last
+// policy is read (log.ts, who.ts, judging.ts, policyOrder.ts, checkpoints.ts, kel.ts, records.ts), run it against the last
 // release on the workspaces at hand (this Mac's, and copies of a server's or a phone's records): 0.34.0 shipped a reading
 // that took Mateo out of App Testing, which this would have said. Exits 1 where a workspace is read differently.
 //
@@ -38,7 +38,9 @@ interface Cut { person: string | null; commits: string[] | null; inSpaces?: stri
 async function readerAt(src: string): Promise<Reader> {
   const peers = join(src, 'peers');
   const [records, order, who] = await Promise.all([import(join(peers, 'records.ts')), import(join(peers, 'policyOrder.ts')), import(join(peers, 'who.ts'))]);
-  return { readRecord: records.readRecord, recordOrder: order.recordOrder, policyInOrder: who.policyInOrder, identitiesOf: who.identitiesOf, standing: who.standing, whoOf: who.whoOf, cutKeysOf: who.cutKeysOf };
+  // Since 1013 the log is read by log.ts (policyByLog); a version from before reads by who.ts.
+  const log = existsSync(join(peers, 'log.ts')) ? await import(join(peers, 'log.ts')) : null;
+  return { readRecord: records.readRecord, recordOrder: order.recordOrder, policyInOrder: log?.policyByLog ?? who.policyInOrder, identitiesOf: who.identitiesOf, standing: who.standing, whoOf: who.whoOf, cutKeysOf: who.cutKeysOf };
 }
 
 /** Another version's code, where its packages resolve as this checkout's: under core/host, so its node_modules serve. */

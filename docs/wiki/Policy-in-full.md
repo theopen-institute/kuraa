@@ -8,7 +8,7 @@ checkpoints place ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md
 that is not placed yet; where no checkpoint is on record, all of them ([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
 is the whole of how they do it; `core/host/src/peers/judging.ts` (`evaluateInOrder`) and
-`core/host/src/peers/who.ts` (`policyInOrder`) are the code, and
+`core/host/src/peers/log.ts` (`logOrder`, `policyByLog`) are the code, and
 `core/host/test/policy-properties.test.ts` checks what *What always holds* says, over histories made
 at random, honest and adversarial.
 
@@ -51,24 +51,32 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
 
 1. **Which count at all.** An operation counts only if its signature is good, its signing key is a
    person's (by the statement for it as a device that the operation names, signed into it: the person's identity
-   and the statement's number, that one or a later of the same person's for the key,
-   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713; an operation
-   from before names none, and is its key's person's as all the records say; or it
+   and the statement's number, that one or a later of the same person's for the key, before it in the order,
+   [0918](../decisions/0918-an-operation-names-its-person.md), 0702, 0713, [1013](../decisions/1013-one-log-read-from-the-top.md); an operation
+   from before names none, and is its key's person's as the order before it says; or it
    is a server's join, by the key itself), and it descends from the genesis the workspace is pinned to (every
    invite link carries the pin). A
    key its person revoked (or left behind recovering their identity) cuts off what it signs after the
    revocation in the order, and nothing before it; a revocation from before, which says no
    `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
-   after the last of them, the same on every device; one whose parents never come is left out. A key
-   revoked by a device of its own person counts only where that device had seen what it signed
-   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md)).
-2. **One order.** What the chain of checkpoints places, and after it what has come that is not placed yet.
-   The chain places whose each signing key is too ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of
-   several identities' claims on one key (only whoever holds it can make a second), the first placed stands, and
-   the key is that identity's, or was, whatever is stated for it later; where none is placed yet, it is no one's.
-   What is not placed (and everything, where no checkpoint is on record) is read as the tail (`recordOrder`):
-   who is who first; the operations parents first, then the lowest ID among those ready (`linearOrder`); each
-   revocation right after the last operation its maker had seen (`policyHeads`). The workspace's secret rides in
+   after the last of them, the same on every device; one whose parents never come is left out. Nothing
+   after an operation in the order is asked about it: who was who, and which keys counted, are read from what is
+   before it ([1013](../decisions/1013-one-log-read-from-the-top.md)).
+2. **One order: the log.** The operations, each person's changes of their identity, their claims on their
+   devices' signing keys and their revocations of those keys, in what the chain of checkpoints places, and after
+   it what has come that is not placed yet ([1013](../decisions/1013-one-log-read-from-the-top.md)).
+   Of several identities' claims on one key (only whoever holds it can make a second), the first in the log
+   stands ([0939](../decisions/0939-a-keys-first-claim-stands.md)), and the key is that identity's, or was,
+   whatever is stated for it later; where none is placed yet, the first by the claim's key.
+   What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
+   entry after what it rests on: an operation after its parents and after the claim on its key; a claim or a
+   revocation after the change of the identity that brought in the key that signed it; a revocation after the
+   operations its maker had seen (`policyHeads`). Of those free to go: revocations, then operations by the lowest
+   ID, then claims, then the identities' changes, which so come as late as they can (what a device did before its
+   person recovered their identity without it stands). What a key signed that its own person's revocation of it
+   had not seen comes after that revocation and counts for nothing ([0708](../decisions/0708-four-holes-in-the-identity-closed.md),
+   as an order of the tail: nothing a checkpoint placed is judged again); a handover comes after every recovery
+   of its giver's identity not placed. The workspace's secret rides in
    the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table

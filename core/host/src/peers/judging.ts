@@ -59,7 +59,7 @@ export interface PolicyContext {
  * and the rules' version are as far as the order has come, never what comes after: so nothing later
  * changes how one before it was judged, which is what settling needs. `order` must put each operation after its
  * parents (the checkpoints' does); one whose parents are not all before it is left out. Who is who is `ctx`'s, which
- * is given each operation it is asked about (0918: who.ts, policyInOrder, asks the statement it names, and where the
+ * is given each operation it is asked about (1013: log.ts, policyByLog, asks the statement it names, and where the
  * order had come when it was made).
  */
 export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Policy {

@@ -9,6 +9,7 @@
 // What this takes the place of (who.ts, policyInOrder; policyOrder.ts, arrange): who is who worked out once from all
 // the records, with where each key's word ended estimated from them.
 import { claimKey, claimOf, policyEntry, recordKey, type MemberRecord, type RecordKind } from './records.js';
+import TinyQueue from 'tinyqueue';
 import { evaluateInOrder, linearOrder, type PolicyContext } from './judging.js';
 import { eventHash, keyNow, type IdentityState } from './kel.js';
 import { identitiesOf, parentsFirst, personOfKey, statementsOn, whoOf, type Who } from './who.js';
@@ -32,18 +33,28 @@ export interface Log {
   lacks: string | null;
 }
 
+/** Which of the tail's entries goes first, of those free to go (logOrder). */
+const REVOCATION = 0, OPERATION = 1, CLAIM = 2, EVENT = 3, UNSEEING = 4;
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The log: `records` of this workspace in the one order, `placed` the keys the chain of checkpoints places, in its
- * order. The tail, alike on every device holding the same records: first the identities' changes not placed (each
- * identity's in its log's order, the identities by ID) and the claims not placed (by key), as who someone is is theirs
- * to say and needs no one's leave; then the operations, parents first then by ID (linearOrder), each revocation after
- * the last operation its maker had seen (one that says none, after them all). Of several identities' claims on one
- * signing key, the first in the log stands for good (0939), and the others' statements for it are not in the order.
+ * order. The tail, alike on every device holding the same records, has each entry after those it rests on: an
+ * operation after those its maker had seen and after the claim on its key; a claim, a revocation or a handover after
+ * the change of the identity that brought in the key that signed it; a change of an identity after the one before it; a
+ * revocation after the operations its maker had seen; and a handover after every recovery of its giver's identity not
+ * placed (it is for good, and whoever took the identity's key could have made it). Of those free to go: a revocation first (it takes effect where
+ * its maker stood), then the operations by ID, then the claims, then the identities' changes (as late as what rests on
+ * them lets them be, so that what a device did before its person recovered their identity without it stands), then a
+ * revocation that says nothing of what it had seen. What a key signed that its own person's revocation of it had not
+ * seen comes after that revocation, and so counts for nothing (the careful one of the two: made again, if it was
+ * meant); where the revocation names an operation not held here, what the key signed waits with it. Of several
+ * identities' claims on one signing key, the first in the log stands for good (0939: what is placed, then by key),
+ * and the others' statements for it are not in the order.
+ * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
  */
-export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[]): Log {
+export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true): Log {
   const mine = records.filter((r) => r.workspace === workspace);
   const held = new Map<string, MemberRecord>();
   const claims = new Map<string, MemberRecord[]>();
@@ -53,13 +64,19 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     else if (!held.has(recordKey(r))) held.set(recordKey(r), r);
   }
   const order: MemberRecord[] = mine.filter((r) => !LOG_KINDS.has(r.kind));
-  // Whose each signing key is claimed as, by the first claim on it in the log.
-  const claimed = new Map<string, string>();
+  // Whose each signing key is: the first identity's that claims it in the log, for good (0939): what is placed, in its
+  // order, then the claims not placed, by key. A claim on a key that is another's already has no place.
+  const claimant = new Map<string, string>();
+  const unclaimed = (key: string) => {
+    const claim = claimOf(key)!;
+    if (claimant.has(claim.key)) return false;
+    claimant.set(claim.key, claim.person);
+    return true;
+  };
+  const standing = new Set(placed.filter((k) => claimOf(k) && unclaimed(k)));
   const put = (key: string): boolean => {
-    const claim = claimOf(key);
-    if (claim) {
-      if (!claimed.has(claim.key)) claimed.set(claim.key, claim.person);
-      if (claimed.get(claim.key) === claim.person) order.push(...(claims.get(key) ?? []));
+    if (claimOf(key)) {
+      if (standing.has(key)) order.push(...(claims.get(key) ?? []));
       return true;
     }
     const r = held.get(key);
@@ -76,48 +93,142 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
     done.add(key);
   }
-  // The tail. Identities' changes and claims first.
-  const events = [...held].filter(([k, r]) => r.kind === 'key-event' && !done.has(k)).map(([, r]) => r)
-    .sort((a, b) => least(a.subject, b.subject) || seqOf(a) - seqOf(b) || least(eventHash(a.event!), eventHash(b.event!)));
-  const tail = [...events.map(recordKey), ...[...claims.keys()].filter((k) => !done.has(k)).sort()];
-  // Then the operations, and the revocations among them.
-  const ops = [...held.values()].filter((r) => r.kind === 'policy');
-  const linear = linearOrder(ops.map(policyEntry)).map((e) => e.id);
-  const place = new Map(linear.map((id, i) => [id, i]));
-  const left = ops.filter((r) => !place.has(r.subject)).map((r) => r.subject).sort();
+  // The tail: what is held and not placed, each after what it rests on.
+  const settled = new Set(placed);
+  const tail: string[] = [];
   const waits = new Map<string, string>();
-  for (const id of left) {
-    const r = held.get(`p:${id}`)!;
-    waits.set(`p:${id}`, (r.parents ?? []).find((p) => !held.has(`p:${p}`)) ?? id);
+  /** `rank`: which goes first of those free to go. */
+  interface Node { key: string; r: MemberRecord; rank: number; needs: number }
+  const nodes = new Map<string, Node>();
+  const node = (key: string, r: MemberRecord, rank: number) => nodes.set(key, { key, r, rank, needs: 0 });
+  // The identities' changes: each after the one before it; which brought in each of an identity's keys.
+  const byHash = new Map<string, string>();
+  const brought = new Map<string, MemberRecord>();
+  for (const [key, r] of held) {
+    if (r.kind !== 'key-event' || done.has(key)) continue;
+    node(key, r, EVENT);
+    byHash.set(eventHash(r.event!), key);
+    const k = `${r.subject}\0${r.event!.key}`;
+    const other = brought.get(k);
+    if (!other || seqOf(r) < seqOf(other) || (seqOf(r) === seqOf(other) && key < recordKey(other))) brought.set(k, r);
   }
-  const after = new Map<number, string[]>();
-  const last: string[] = [];
+  const bringing = (person: string | undefined, key: string | undefined) => {
+    const r = person && key ? brought.get(`${person}\0${key}`) : undefined;
+    return r && recordKey(r);
+  };
+  // The claims: of several identities' on one signing key, the first by key.
+  for (const key of [...claims.keys()].sort()) {
+    if (settled.has(key) || !unclaimed(key)) continue;
+    standing.add(key);
+    node(key, claims.get(key)![0]!, CLAIM);
+  }
+  const claimOn = (signing: string | undefined) => (signing && claimant.has(signing) ? `c:${claimant.get(signing)}${signing}` : undefined);
+  // The operations whose every parent is held, back to the first; the rest wait for one.
+  const ops = new Map([...held.values()].filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
+  const linear = linearOrder([...ops.values()].map(policyEntry)).map((e) => e.id);
+  const whole = new Set(linear);
+  const left = [...ops.keys()].filter((id) => !whole.has(id) && !done.has(`p:${id}`)).sort();
+  // Each waits for the first operation before it that is not held.
+  const lacking = (id: string): string => {
+    const seen = new Set<string>();
+    for (const todo = [id]; todo.length;) {
+      const at = todo.pop()!;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      const r = ops.get(at);
+      if (!r) return at;
+      todo.push(...[...(r.parents ?? [])].reverse());
+    }
+    return id;
+  };
+  for (const id of left) waits.set(`p:${id}`, lacking(id));
+  for (const id of linear) if (!done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, OPERATION);
+  // The revocations; a key's own person's, of it, that say what they had seen: what the key signed that they had not
+  // comes after them.
+  const cutting = new Map<string, { key: string; seen: Set<string> | null; waits: boolean }[]>();
   const waiting: string[] = [];
   for (const [key, r] of held) {
     if (r.kind !== 'revoke-key' || done.has(key)) continue;
-    if (r.policyHeads === undefined) {
-      last.push(key);
-      continue;
-    }
-    const missing = r.policyHeads.find((h) => !place.has(h));
-    if (missing !== undefined) {
+    const missing = r.policyHeads?.find((h) => !whole.has(h));
+    if (missing === undefined) node(key, r, r.policyHeads ? REVOCATION : UNSEEING);
+    else {
       waiting.push(key);
       waits.set(key, missing);
-      continue;
     }
-    // After the last it had seen: where that is placed already, before the tail's first operation.
-    const seen = r.policyHeads.filter((h) => !done.has(`p:${h}`)).map((h) => place.get(h)!);
-    const at = seen.length ? Math.max(...seen) : -1;
-    after.set(at, [...(after.get(at) ?? []), key].sort());
+    if (r.policyHeads && claimant.get(r.subject) === r.person) cutting.set(r.subject, [...(cutting.get(r.subject) ?? []), { key, seen: null, waits: missing !== undefined }]);
   }
-  tail.push(...(after.get(-1) ?? []));
-  linear.forEach((id, i) => {
-    if (!done.has(`p:${id}`)) tail.push(`p:${id}`);
-    tail.push(...(after.get(i) ?? []));
-  });
-  tail.push(...last.sort(), ...left.map((id) => `p:${id}`), ...waiting.sort());
+  // What each rests on, of the tail.
+  const next = new Map<string, Node[]>();
+  for (const n of nodes.values()) {
+    const r = n.r;
+    const on: (string | undefined)[] = [];
+    if (r.kind === 'key-event') on.push(r.event!.t === 'icp' ? undefined : byHash.get(r.event!.prior));
+    else if (r.kind === 'vouch') {
+      // After the change that brought in the identity's key that signed it: the earliest, of its statements' that make
+      // the key a device (0702: one naming a box key; a vouch of before makes none, whenever it was signed).
+      const by = claims.get(n.key)!.filter((x) => x.box !== undefined).map((x) => (x.personKey ? brought.get(`${x.person}\0${x.personKey}`) : undefined));
+      if (by.length && by.every((x) => x)) on.push(recordKey(by.reduce((x, y) => (seqOf(y!) < seqOf(x!) ? y : x))!));
+    } else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
+    else {
+      on.push(...(r.parents ?? []).map((p) => `p:${p}`), claimOn(r.signer));
+      if (r.op?.t === 'owner' && r.op.personKey) {
+        // A handover is its giver's identity's own act, and for good: after the change that brought in the key that
+        // signed it, and after every recovery of that identity not placed, which makes it count for nothing (the
+        // careful one: whoever took the identity's key could have made it).
+        const giver = claimant.get(r.signer ?? '');
+        on.push(bringing(giver, r.op.personKey), ...[...nodes.values()].filter((x) => x.r.kind === 'key-event' && x.r.subject === giver && x.r.event!.t === 'rot').map((x) => x.key));
+      }
+      if (r.op?.t === 'join') on.push(claimOn(r.op.granter));
+    }
+    for (const k of new Set(on)) {
+      if (!k || k === n.key || !nodes.has(k)) continue;
+      n.needs++;
+      next.set(k, [...(next.get(k) ?? []), n]);
+    }
+  }
+  const seenBy = (c: { key: string; seen: Set<string> | null }) => {
+    if (c.seen) return c.seen;
+    const seen = new Set<string>();
+    for (const todo = [...(held.get(c.key)!.policyHeads ?? [])]; todo.length;) {
+      const id = todo.pop()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      todo.push(...(ops.get(id)?.parents ?? []));
+    }
+    return (c.seen = seen);
+  };
+  const out = new Set<string>();
+  /** The revocations an operation is kept back for: of its key, not in the order yet, that had not seen it. */
+  const keptFor = (n: Node) => (n.r.kind === 'policy' ? (cutting.get(n.r.signer ?? '') ?? []).filter((c) => !out.has(c.key) && !seenBy(c).has(n.r.subject)) : []);
+  const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
+  let kept: Node[] = [];
+  const free = (n: Node) => (keptFor(n).length ? kept.push(n) : ready.push(n));
+  for (const n of nodes.values()) if (!n.needs) free(n);
+  for (;;) {
+    let n = ready.pop();
+    if (!n) {
+      // Two keys' revocations each naming what the other's key did: the least of those kept back goes on.
+      const loose = kept.filter((k) => !keptFor(k).some((c) => c.waits)).sort((x, y) => least(x.key, y.key));
+      if (!(n = loose[0])) break;
+      kept = kept.filter((k) => k !== n);
+    }
+    out.add(n.key);
+    tail.push(n.key);
+    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) free(c);
+    if (n.r.kind === 'revoke-key') {
+      const again = kept;
+      kept = [];
+      for (const k of again) free(k);
+    }
+  }
+  // What waits: a revocation that names an operation not held, and all its key did that it is not known to have seen.
+  for (const n of kept) waits.set(n.key, waits.get(keptFor(n).find((c) => c.waits)!.key)!);
+  const stuck = [...nodes.keys()].filter((k) => !out.has(k));
+  for (const k of stuck) if (!waits.has(k)) waits.set(k, [...waits.values()][0] ?? k);
+  const stuckOps = linear.map((id) => `p:${id}`).filter((k) => nodes.has(k) && !out.has(k));
+  tail.push(...stuckOps, ...left.map((id) => `p:${id}`), ...[...stuck.filter((k) => !k.startsWith('p:')), ...waiting].sort());
   const first = tail.findIndex((k) => waits.has(k));
-  if (!lacks) for (const key of tail) put(key);
+  if (!lacks && withTail) for (const key of tail) put(key);
   return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };
 }
 

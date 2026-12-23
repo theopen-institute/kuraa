@@ -205,7 +205,7 @@ export interface PolicyEntry {
    * The statement by which the signer is its person's (0918): the person's identity ID, and the number of their statement
    * for the key as a device (0713), both signed in the operation; judged by that statement or a later of theirs for the
    * key, as a later one replaces it in the store. One naming none (from before 0918, or by a key stated
-   * no number) is its key's person's as the whole order says (who.ts, policyInOrder).
+   * no number) is its key's person's as the log says before it (log.ts, policyByLog).
    */
   person?: string;
   n?: number;

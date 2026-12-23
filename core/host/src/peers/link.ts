@@ -150,7 +150,10 @@ export const CONTROL = 'kuraa/control/1';
  * (a removal saying which spaces its cutoff leaves to their readers, `open`, and a reader's `cutoff` of one: an older
  * device reads such a removal as signed wrongly, and the cutoff as no known operation, so it would read another policy
  * from the same records: MIN_PROTOCOL); 34: 1000, A1 (a removal saying the spaces' commits apart from the workspace's own,
- * `inSpaces`: an older device reads one as signed wrongly, and would keep whoever was taken out in: MIN_PROTOCOL).
+ * `inSpaces`: an older device reads one as signed wrongly, and would keep whoever was taken out in: MIN_PROTOCOL), and
+ * 1013 (the workspace's one log, read from the top: checkpoints place the identities' changes too, and an older device
+ * would read another policy from the same records: MIN_PROTOCOL); all that rides on 34 is gathered in 1013, *Protocol
+ * 34: what it breaks*.
  */
 export const PROTOCOL = 34;
 /**

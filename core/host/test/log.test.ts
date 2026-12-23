@@ -186,8 +186,9 @@ describe('the log in one order (1013)', () => {
     const log = logOrder(records, WS, first.tail);
     expect(log.order.map(logKey).slice(0, first.tail.length)).toEqual(first.order.map(logKey));
     expect(isIn(log.order, w.pin, w.bo)).toBe(true);
-    // Not placed, the recovery is read first (who someone is is theirs to say), and what the phone signed beside it is refused.
-    expect(isIn(logOrder(records, WS, []).order, w.pin, w.bo)).toBe(false);
+    // Not placed either: a change of an identity comes as late as what rests on it lets it, so what the phone signed
+    // before its person recovered without it stands (a revocation saying what it had seen is what cuts).
+    expect(isIn(logOrder(records, WS, []).order, w.pin, w.bo)).toBe(true);
   });
 
   it('a signing key is the first identity’s that claims it in the log, whoever claims it after', () => {
@@ -208,5 +209,90 @@ describe('the log in one order (1013)', () => {
     const log = logOrder([...w.start, toCy], WS, []);
     expect(log.waitsFor).toBe(toBo.subject);
     expect(log.tail.slice(0, log.settles)).not.toContain(`p:${toCy.subject}`);
+  });
+
+  it('has each entry not placed after what it rests on: its identity, the claim on its key, what its maker had seen', () => {
+    const w = workspace();
+    const records = [...w.start, w.op(admin(w.bo), w.laptop), w.op(member(w.cy), w.bos)];
+    for (let i = 0; i < 10; i++) {
+      const { tail } = logOrder(shuffled(records), WS, []);
+      const at = (r: MemberRecord) => tail.indexOf(logKey(r));
+      expect(at(records[0]!)).toBeLessThan(at(records[1]!));
+      expect(at(records[1]!)).toBeLessThan(at(records[6]!));
+      expect(at(records[3]!)).toBeLessThan(at(records[4]!));
+      expect(at(records[4]!)).toBeLessThan(at(records[8]!));
+      expect(at(records[7]!)).toBeLessThan(at(records[8]!));
+      expect(isIn(logOrder(shuffled(records), WS, []).order, w.pin, w.cy)).toBe(true);
+    }
+  });
+
+  it('puts a revocation where its maker stood: what its key did that it had not seen after it, counting for nothing', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.phone);
+    // The phone, stolen, lets Cy in and hands the workspace to him; Ada's revocation had seen Bo let in, no more.
+    const toCy = w.op(member(w.cy), w.phone);
+    const given = w.op({ t: 'owner', who: w.cy.id }, w.phone);
+    const cut = revoke(w.phone, w.ada, [toBo.subject]);
+    for (let i = 0; i < 10; i++) {
+      const log = logOrder(shuffled([...w.start, toBo, toCy, given, cut]), WS, []);
+      expect(log.tail.indexOf(logKey(toBo))).toBeLessThan(log.tail.indexOf(logKey(cut)));
+      expect(log.tail.indexOf(logKey(cut))).toBeLessThan(log.tail.indexOf(logKey(toCy)));
+      const p = policyByLog(log.order, WS, w.pin);
+      expect(p.groups.get(WORKSPACE)!.has(w.bo.id)).toBe(true);
+      expect(p.groups.get(WORKSPACE)!.has(w.cy.id)).toBe(false);
+      expect(p.owner).toBe(w.ada.id);
+    }
+    // The revocation naming an operation not held here: what the phone signed waits with it, and is not settled.
+    const lacking = logOrder([...w.start, toCy, given, cut], WS, []);
+    expect(lacking.waitsFor).toBe(toBo.subject);
+    expect(lacking.tail.slice(lacking.settles)).toEqual(expect.arrayContaining([logKey(cut)]));
+    expect(lacking.tail.slice(0, lacking.settles).some((k) => k === logKey(given) || k === logKey(toCy))).toBe(false);
+  });
+
+  it('goes on where two keys’ revocations each name what the other’s key did', () => {
+    const w = workspace();
+    // Made apart, each on the genesis: the phone's revocation had seen the laptop's alone, and the laptop's the phone's.
+    const x = makeOp(WS, member(w.bo), [w.pin], w.phone);
+    const y = makeOp(WS, member(w.cy), [w.pin], w.laptop);
+    const records = [...w.start, record(x), record(y), revoke(w.phone, w.ada, [y.id]), revoke(w.laptop, w.ada, [x.id])];
+    const whole = logOrder(records, WS, []);
+    expect(new Set(whole.tail).size).toBe(whole.tail.length);
+    expect(whole.settles).toBe(whole.tail.length);
+    for (let i = 0; i < 10; i++) expect(logOrder(shuffled(records), WS, []).tail).toEqual(whole.tail);
+  });
+
+  it('has a handover after a recovery of its giver’s identity, neither placed: it counts for nothing, and after a move it stands', async () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.laptop);
+    const given = w.op(handover(w.pin, w.ada, w.bo, w.laptop), w.laptop);
+    const before = [...w.start, toBo, given];
+    expect(policyByLog(logOrder(before, WS, []).order, WS, w.pin).owner).toBe(w.bo.id);
+    const other = workspace();
+    const otherBo = other.op(member(other.bo), other.laptop);
+    const otherGiven = other.op(handover(other.pin, other.ada, other.bo, other.laptop), other.laptop);
+    const afterMove = [...other.start, otherBo, otherGiven, await moved(other.ada, [other.laptop, other.phone])];
+    expect(policyByLog(logOrder(afterMove, WS, []).order, WS, other.pin).owner).toBe(other.bo.id);
+    const afterRecovery = [...before, recovered(w.ada, [w.laptop, w.phone])];
+    expect(policyByLog(logOrder(afterRecovery, WS, []).order, WS, w.pin).owner).toBe(w.ada.id);
+    // Placed first, it stands.
+    const placed = logOrder(before, WS, []).tail;
+    expect(policyByLog(logOrder(afterRecovery, WS, placed).order, WS, w.pin).owner).toBe(w.bo.id);
+  });
+
+  // A real workspace read so (2026-12-22): its owner's key vouched for before 0702, and stated as a device only by
+  // the key their identity moved to. Its claim placed by the vouch, all the key signed came before what made it a device.
+  it('has a claim after the change that brought in the key of the statement that makes it a device, not of a vouch of before', async () => {
+    const [ada, bo] = [person(), person()];
+    const laptop = crypto.keyPair();
+    const m = vouchMessage(hex(laptop), ada.id, 'X', false);
+    const before = signRecord({ kind: 'vouch', workspace: WS, subject: hex(laptop), person: ada.id, personKey: hex(ada.key), name: 'X', proof: sign(m, ada.key, 'identity'), keyProof: sign(m, laptop, 'device') }, relay);
+    const start = began(ada);
+    const move_ = await moved(ada, [laptop]);
+    const genesis = makeOp(WS, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
+    const toBo = makeOp(WS, member(bo), [genesis.id], laptop);
+    const records = [start, before, move_, device(laptop, ada), began(bo), record(genesis), record(toBo)];
+    const log = logOrder(records, WS, []);
+    expect(log.tail.indexOf(logKey(move_))).toBeLessThan(log.tail.indexOf(logKey(before)));
+    expect(isIn(log.order, genesis.id, bo)).toBe(true);
   });
 });

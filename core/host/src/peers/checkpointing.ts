@@ -204,7 +204,7 @@ export class Checkpointing {
   private note(read: SettledRecords): { read: SettledRecords; settling: Settling } {
     if (read.tail.length) this.tailSince ??= Date.now();
     else this.tailSince = null;
-    return { read, settling: { settled: read.placed.length + read.claims.length, of: read.placed.length + read.claims.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.lacksHandover ? { lacksHandover: true } : {}) } };
+    return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.lacksHandover ? { lacksHandover: true } : {}) } };
   }
 
   close(): void {

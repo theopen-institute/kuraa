@@ -1,20 +1,15 @@
 // Regressions the identity's property tests found (identity-properties.test.ts; 0792, A2): each the shrunk counterexample,
 // as a plain test.
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { repositoryAt } from '../src/repositoryAt.js';
-import { Identity } from '../src/peers/identity.js';
 import { judge, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord, type Standing } from '../src/peers/records.js';
 import { identityId, incept, move, resolve, resolveAll, rotate, vouchCounts, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { overShares, type PeopleMost } from '../src/peers/peopleQuota.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
-import { cutKeysOf, identitiesOf, policyInOrder, whoOf } from '../src/peers/who.js';
+import { cutKeysOf, identitiesOf, whoOf } from '../src/peers/who.js';
+import { policyByLog as policyInOrder } from '../src/peers/log.js';
 import { movingOrder } from '../src/peers/policyOrder.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -42,7 +37,7 @@ const revokedBy = (key: Key, p: Person, by: Key, policyHeads: string[], heads: s
   signRecord({ kind: 'revoke-key', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key, 'identity'), policyHeads, heads }, by);
 const member = (who: Person): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: who.id, role: 'member' });
 
-describe('a revocation passed on by the device of the key it revokes (0708)', () => {
+describe('a revocation passed on by the device of the key it revokes (0708, 1013)', () => {
   const ada = person(), bo = person(), cy = person();
   const laptop = crypto.keyPair(), phone = crypto.keyPair(), laptopDevice = crypto.keyPair(), phoneDevice = crypto.keyPair();
   const boKey = crypto.keyPair(), boDevice = crypto.keyPair();
@@ -56,14 +51,16 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
   /** In the base's order as given (the thief's operations appended before the revocations), or with none (movingOrder). */
   const has = (records: MemberRecord[], p: Person, base = true) => policyInOrder(base ? records : movingOrder(records, WS), WS, genesis.id).groups.get(WORKSPACE)!.has(p.id);
 
-  it('cuts what the revoker had not seen, though the thief passes the same revocation on with all it did', () => {
-    expect(has([...who, ...ops, honest], cy)).toBe(false);
-    // The thief, holding the phone, wraps Ada's revocation of it (her identity signed the key alone) with its own heads.
+  it('cuts what comes after the revocation in the log, placed after the last its maker had seen, though the thief passes it on with all it did (1013)', () => {
+    expect(has([...who, ...ops, honest], cy, false)).toBe(false);
+    // The thief, holding the phone, wraps Ada's revocation of it (her identity signed the key alone) with its own heads:
+    // the first of the two in the log cuts.
     const rewrapped = revokedBy(phone, ada, phoneDevice, [toCy.id]);
-    expect(has([...who, ...ops, honest, rewrapped], cy)).toBe(false);
-    expect(has([...who, ...ops, rewrapped, honest], cy)).toBe(false);
-    expect(has([...who, ...ops, honest, rewrapped], bo)).toBe(true);
     expect(has([...who, ...ops, honest, rewrapped], cy, false)).toBe(false);
+    expect(has([...who, ...ops, rewrapped, honest], cy, false)).toBe(false);
+    expect(has([...who, ...ops, honest, rewrapped], bo, false)).toBe(true);
+    // Where the log has the thief's operation before the revocation, it stands, and is undone by a new entry (1013).
+    expect(has([...who, ...ops, honest], cy)).toBe(true);
   });
 
   it('cuts the key by its own person’s word alone, not by another member’s revocation of it with commits of theirs', () => {
@@ -76,31 +73,6 @@ describe('a revocation passed on by the device of the key it revokes (0708)', ()
     const cut = cutKeysOf(all, ids, w, policyInOrder(all, WS, genesis.id)).get(hex(phone));
     expect(cut?.person).toBe(ada.id);
     expect(cut?.commits).toEqual([mine]);
-  });
-
-  it('is worked out again when the key its device signs with comes after it (Identity.policy’s memo)', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'kuraa-regressions-'));
-    try {
-      execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
-      const id = new Identity(repositoryAt(dir), join(dir, '.git', 'kuraa'));
-      const ws = (await id.found()).id;
-      const genesis = makeOp(ws, { t: 'genesis', state: firstState(ada.id) }, [], laptop);
-      await id.setPin(genesis.id);
-      // The stolen phone lets Dee in beside Bo: ordered before Ada's revocation, which had not seen it (by ID, linearOrder).
-      const toBo = makeOp(ws, member(bo), [genesis.id], phone);
-      let toDee: PolicyEntry, dee: Person;
-      do {
-        dee = person();
-        toDee = makeOp(ws, member(dee), [genesis.id], phone);
-      } while (toDee.id > toBo.id);
-      const list = [...[ada, bo, dee].flatMap((p) => events(p, ws)), stated(laptop, ada, 'Ada', ws), stated(phone, ada, 'Ada', ws), signs(phoneDevice, phone, ws), ...[genesis, toBo, toDee].map((e) => record(e, ws)), revokedBy(phone, ada, laptopDevice, [toBo.id], [], ws)];
-      // Passed on by a device not yet known to be Ada's: cut by the order alone, Dee before it.
-      expect((await id.policy(list)).groups.get(WORKSPACE)!.has(dee.id)).toBe(true);
-      // Then its key comes, Ada's: her word, by what it had seen.
-      expect((await id.policy([...list, signs(laptopDevice, laptop, ws)])).groups.get(WORKSPACE)!.has(dee.id)).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

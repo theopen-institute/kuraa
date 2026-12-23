@@ -172,7 +172,7 @@ describe('records a device makes about itself', () => {
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(server), naming)).toBe(false);
   });
 
-  it('a key whose holder vouched for it in two names is no one’s', async () => {
+  it('a key whose holder vouched for it in two names is the one’s whose claim is first by key, on every device (1013)', async () => {
     const { id } = repo();
     const ws = await id.found();
     await id.addRemote(hex(bo), 'bo');
@@ -182,7 +182,7 @@ describe('records a device makes about itself', () => {
     await id.takeRecords([...eventRecords(ws.id, one), ...eventRecords(ws.id, two), vouchFor(ws.id, key, one, 'One')]);
     expect((await id.personOf(hex(key)))?.name).toBe('One');
     await id.takeRecords([vouchFor(ws.id, key, two, 'Two')]);
-    expect(await id.personOf(hex(key))).toBeNull();
+    expect((await id.personOf(hex(key)))?.name).toBe(one.id < two.id ? 'One' : 'Two');
   });
 
   it('a key that signed a server’s join is no person’s, whatever vouches for it (0112)', async () => {

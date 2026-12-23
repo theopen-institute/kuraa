@@ -1,6 +1,6 @@
 // The policy as a device works it out from operations it holds with no base's order (0616): in one order, parents
 // first, then by ID (linearOrder, as movingOrder places them), each judged by all before it (evaluateInOrder). The
-// tests' stand-in for who.ts's policyInOrder over movingOrder, with who is who given (`ctx`) rather than read from
+// tests' stand-in for log.ts's policyByLog over movingOrder, with who is who given (`ctx`) rather than read from
 // records. And joins by invite links of their own keys (0121), the only ones that let anyone in.
 import crypto from 'hypercore-crypto';
 import type { Policy } from '../src/peers/policy.js';

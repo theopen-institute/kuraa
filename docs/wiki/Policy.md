@@ -9,7 +9,7 @@ has placed a part of it in a checkpoint, that part is settled and never changes 
 late, on a device long offline, can take back nothing that was settled before it. This page explains how. How
 the app shows the policy (People, Permissions, invite links) is in [Working together](Working-together.md);
 the operations in full are in [Policy in full](Policy-in-full.md), with the code in
-`core/host/src/peers/judging.ts` (`evaluateInOrder`) and `core/host/src/peers/who.ts` (`policyInOrder`).
+`core/host/src/peers/judging.ts` (`evaluateInOrder`) and `core/host/src/peers/log.ts` (`logOrder`, `policyByLog`).
 
 ## What the policy says
 
@@ -101,8 +101,10 @@ reaches every device through any other ([records.ts](../../core/host/src/peers/r
 **The owner's checkpoints put them in one order.** A `checkpoint` is a record a device of the workspace's
 owner makes ([checkpoints.ts](../../core/host/src/peers/checkpoints.ts),
 [checkpointing.ts](../../core/host/src/peers/checkpointing.ts)): it names the checkpoint before it (none: the
-first) and the records it places after it, in order. Placed are the policy's operations and the revocations of
-keys (`revoke-key`), whose place says what they cut. Which secret counts is which removal counts: the last
+first) and what it places after it, in order: the workspace's log ([1013](../decisions/1013-one-log-read-from-the-top.md)). Placed are the policy's
+operations, each person's changes of their identity (`key-event`), and the revocations of
+keys (`revoke-key`), whose place says what they cut: what a key signed after its revocation in the log counts for
+nothing, and what it signed before stands. Which secret counts is which removal counts: the last
 removal in the order that counts carries it ([0916](../decisions/0916-the-removal-carries-the-secret.md)), so a
 secret made before someone was taken out never counts over one made after, and no clock decides. A removal is one
 from the workspace (not from a group, which anyone may leave), a dropped key, or a key's revocation that counts, of
@@ -110,8 +112,8 @@ a key its person's devices signed with, passed on by another device of theirs or
 ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Placed too is
 each identity's claim on a signing key ([0939](../decisions/0939-a-keys-first-claim-stands.md)): of several
 identities' claims on one key, which only whoever holds the key can make, the first placed stands, so stating a
-key under a second identity takes back nothing the key did. Invite links, acknowledgements and the rest of who is
-who are not placed: who is who is read first, however it came. A checkpoint's ID is the hash of what it says; it
+key under a second identity takes back nothing the key did. Invite links, acknowledgements and which key each
+device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
 ([0940](../decisions/0940-a-checkpoint-is-its-signing-keys.md)), and is signed and gossiped as any record.
 
@@ -121,8 +123,9 @@ names the signing key it is said with and carries that key's signature
   tail, what is held and not placed yet, parents first then by ID. Holding fewer records never reads another
   order, only a shorter one.
 - **Only the owner's devices write.** A checkpoint counts where the signing key it names was the owner's as the
-  policy stood at the end of the checkpoint before it (the first: over its own places), cut by no revocation of
-  the owner's own placed before it, nor dropped. Whatever its device says later of the key it signs with changes
+  policy stood at the end of the checkpoint before it (the first: over its own places), theirs still as the log
+  stands with the checkpoint's own places (so an owner who recovers their identity settles that themselves), and not
+  dropped. Whatever its device says later of the key it signs with changes
   nothing of it (0940); one from before, naming no key, is read by its device's latest word until the owner's
   device has said it again, signed, which it does once as it opens the workspace. A handover is placed by the old owner's last checkpoint; from the next, the
   new owner's devices write. A checkpoint by anyone else, one placing a record placed already, or one placing
@@ -167,8 +170,9 @@ names the signing key it is said with and carries that key's signature
   the record comes (asked of every device connected, 0899's R2); the tail is still judged meanwhile, and nothing is
   written on top of a chain that waits. Nor is a record placed that names one not held: a change whose parent has not come, a
   revocation naming as seen a change that has not: a checkpoint places the tail up to it, and it waits, the
-  revocation last in the tail meanwhile, cutting nothing by its place, so that the change its maker had seen is not
-  settled after it and cut ([0929](../decisions/0929-the-policy-read-checked.md)).
+  revocation last in the tail meanwhile, and with it whatever its key signed that it is not known to have seen, so
+  that neither the change its maker had seen is settled after it and cut, nor a stolen device's change settled
+  before it and kept ([0929](../decisions/0929-the-policy-read-checked.md), 1013).
 - **One judge.** Whose turn it is to write is read by the same judging as the policy itself: the chain over what it
   places, the device writing asking the chain (0929).
 - **A workspace from before** ([0504](../decisions/0504-the-policy-settled.md)'s base): the owner's device places
@@ -192,18 +196,18 @@ are), or where the history is a first one, judged whole.
 ## How a device works it out
 
 The order a device judges by is the chain's (what the checkpoints place), and after it whatever has come here
-that is not placed yet (parents first, then by ID), so that a change takes effect as it arrives and takes its
-place once it is placed. Going through it, every device does the same:
+that is not placed yet (each entry after what it rests on, [in full](Policy-in-full.md)), so that a change takes
+effect as it arrives and takes its place once it is placed. Going through it, every device does the same:
 
 1. **Which count at all.** The signature is good, the key is a person's as the records before it in the
    order say (or a server's own, for its own join), and the operation descends from the genesis the device is
    pinned to. An operation that reaches the order before one of its parents waits until right after the last
    of them, the same on every device; one whose parents never come is left out. A key revoked cuts off only
    what comes after that in the order; a dropped key's operations after its drop count for nothing. A key
-   revoked by its own person (lost or stolen) is cut wherever its revocation
-   falls: whatever the key made that the revoking device (another of the person's, never the revoked key's own) had
-   not seen counts for nothing, before the revocation in the order too, settled or not
-   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [0801](../decisions/0801-the-identity-played-on-several-devices.md)).
+   revoked by its own person (lost or stolen): where neither is placed yet, whatever the key made that the revoking
+   device had not seen is put after the revocation, and counts for nothing; what a checkpoint placed before the
+   revocation stands, and is undone by a new change
+   ([0708](../decisions/0708-four-holes-in-the-identity-closed.md), [1013](../decisions/1013-one-log-read-from-the-top.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](Policy-in-full.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever

@@ -10,7 +10,8 @@ import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { movingOrder, policyOf, recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { claimKey, recordKey } from '../src/peers/records.js';
+import { recordKey } from '../src/peers/records.js';
+import { logKey } from '../src/peers/log.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -94,12 +95,13 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
       return { ops, records: ops.map((e) => record(e, laptop.device)) };
     };
 
-    it('keeps what they did: the recovery, said of nothing, goes last', () => {
+    it('keeps what they did: the recovery, said of nothing, comes after it', () => {
       const h = founded([[member(bo.id), laptop]]);
       // As a copy takes them: her new device's records, the recovery among them, before the workspace's operations.
       const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), atRecovery(fresh), signs(fresh), vouch(fresh, after, 'Ada'), ...h.records];
       const order = movingOrder(held, WS);
-      expect(order[order.length - 1]).toBe(held[3]);
+      // As late as what rests on it lets it: before her new device's claim alone.
+      expect(order.slice(-2)).toEqual([held[3], held[5]]);
       expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
     });
 
@@ -125,12 +127,12 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
         return { mov: by(mov, thiefs), back: by(back, fresh), asThief: { ...her, key: stolen, events: [icp, mov] }, asNow: { ...her, key: recovery, events: [icp, mov, back] } };
       };
 
-      it('leaves nothing behind where the thief stated no device: no change of hers goes last', async () => {
+      it('leaves nothing behind where the thief stated no device: her laptop’s work stands', async () => {
         const h = founded([[member(bo.id), laptop]]);
         const t = await moved([]);
         const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), t.mov, t.back, ...h.records];
         const order = movingOrder(held, WS);
-        expect(order.indexOf(t.back)).toBeLessThan(order.indexOf(h.records[0]!));
+        expect(order.indexOf(t.mov)).toBeLessThan(order.indexOf(t.back));
         expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
       });
 
@@ -141,9 +143,12 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
         const held = [...events(her, laptop.device), signs(laptop), vouch(laptop, her, 'Ada'), t.mov, signs(thiefs), vouch(thiefs, t.asThief, 'Ada'), t.back, revoked, ...h.records];
         const order = movingOrder(held, WS);
         const at = (r: MemberRecord) => order.findIndex((x) => recordKey(x) === recordKey(r));
-        expect(at(t.mov)).toBe(at(h.records[1]!) + 1);
-        expect(at(t.back)).toBe(at(h.records[1]!) + 2);
-        expect(at(t.back)).toBeLessThan(at(h.records[2]!));
+        // The thief's device's work rests on the move that made its claim; the recovery and her revocation come
+        // after what the revocation had seen, and before what it had not.
+        expect(at(t.mov)).toBeLessThan(at(h.records[1]!));
+        expect(at(h.records[1]!)).toBeLessThan(at(t.back));
+        expect(at(t.back)).toBeLessThan(at(revoked));
+        expect(at(revoked)).toBeLessThan(at(h.records[2]!));
         const p = policyOf(order, WS);
         expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
         expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
@@ -157,16 +162,18 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const h = history([member(bo.id), phone]);
     const r = revoke(phone, ada, [h.ops[1]!.id]);
     const before = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r], WS, h.ops[0]!.id);
-    // Whose each key is comes first in the tail (0939): Ada's claims on her laptop's key and her phone's.
-    const records = (read: { tail: MemberRecord[] }) => read.tail.filter((x) => x.kind !== 'vouch');
-    expect(before.tail.slice(0, 2).map((x) => x.kind)).toEqual(['vouch', 'vouch']);
-    expect(records(before).map(recordKey)).toEqual([recordKey(h.records[0]!), recordKey(r)]);
-    expect(before.settles).toBe(3);
+    // Each entry after what it rests on: Ada's identity, her laptop's claim, the genesis it signed; her phone's claim
+    // where its key falls; the revocation, waiting, last.
+    const kinds = before.tail.map((x) => x.kind);
+    expect([...kinds].sort()).toEqual(['key-event', 'policy', 'revoke-key', 'vouch', 'vouch']);
+    expect([kinds[0], kinds[4]]).toEqual(['key-event', 'revoke-key']);
+    expect(before.tail.findIndex((x) => x.kind === 'vouch' && x.subject === hex(laptop.signing))).toBeLessThan(kinds.indexOf('policy'));
+    expect(before.settles).toBe(4);
     expect(before.tailWaitsFor).toBe(h.ops[1]!.id);
-    expect(nextCheckpoint(before)!.placed).toEqual([...before.tail.slice(0, 2).map(claimKey), recordKey(h.records[0]!)]);
+    expect(nextCheckpoint(before)!.placed).toEqual(before.tail.slice(0, 4).map(logKey));
     const after = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r, h.records[1]!], WS, h.ops[0]!.id);
-    expect(records(after).map(recordKey)).toEqual([...h.records, r].map(recordKey));
-    expect(after.settles).toBe(5);
+    expect(after.tail.slice(-2).map(recordKey)).toEqual([h.records[1]!, r].map(recordKey));
+    expect(after.settles).toBe(6);
     expect(policyOf(after.order, WS).groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
   });
 
@@ -180,20 +187,21 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const handover = makeOp(WS, { t: 'owner', who: bo.id }, [toBo.id], phone.signing);
     const revoked = signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(phone.signing), person: ada.id, personKey: hex(ada.key), proof: sign(revokeKeyMessage(hex(phone.signing)), ada.key, 'identity'), policyHeads: [toBo.id] }, boDevice.device);
     const ops = [record(genesis, laptop.device), record(toBo, laptop.device), revoked, record(handover, phone.device)];
-    const placed = ops.map(recordKey);
+    const who = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo')];
+    const placed = [...new Set([...who.filter((x) => x.kind !== 'signs'), ...ops].map(logKey))];
     const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: checkpointId(null, placed), placed }, laptop.device);
-    const read = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo'), ...ops, c1], WS, genesis.id);
+    const read = recordOrder([...who, ...ops, c1], WS, genesis.id);
     expect(read.chain.map((c) => c.id)).toEqual([c1.subject]);
     expect(read.owner).toBe(ada.id);
     expect(policyOf(read.order, WS).owner).toBe(ada.id);
   });
 
-  it('puts each record in once, who is who first, operations parents first', () => {
+  it('puts each record in once, each after what it rests on, operations parents first', () => {
     const h = history([member(bo.id), laptop], [member(carol.id), laptop]);
     const held: MemberRecord[] = [...h.records].reverse().concat(of(laptop, ada, 'Ada'));
     const order = movingOrder(held, WS);
     expect(order.length).toBe(held.length);
-    expect(order.slice(0, 3).map((r) => r.kind)).toEqual(['key-event', 'signs', 'vouch']);
+    expect(order.slice(0, 3).map((r) => r.kind)).toEqual(['signs', 'key-event', 'vouch']);
     expect(order.slice(3).map((r) => r.subject)).toEqual(h.ops.map((e) => e.id));
   });
 });

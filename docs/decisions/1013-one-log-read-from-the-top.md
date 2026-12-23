@@ -43,9 +43,19 @@ a rule of its own (0939, 0942, 0945, 0974, 0979, 1011, 1012).
 Kept few, and each for a reason that can be said in a line:
 
 - **Placed stays placed.** A checkpoint's order is the order.
-- **Not placed yet:** who someone is first (their identity's changes, their claims on keys: theirs to say, needing no
-  one's leave), then the operations, each after those its maker had seen, then by ID; a revocation after the last
-  operation its maker had seen.
+- **Not placed yet: each entry after what it rests on.** An operation after those its maker had seen and after the
+  claim on its key; a claim or a revocation after the change of the identity that brought in the key that signed it; a
+  revocation after the operations its maker had seen. Of those free to go: revocations first, then operations by ID,
+  then claims, then the identities' changes.
+- **A revocation takes effect where its maker stood.** What the key signed that its own person's revocation had not
+  seen comes after the revocation, and counts for nothing; where the revocation names an operation not held yet, what
+  the key signed waits with it. This is only an order for what is not placed: nothing placed is judged again.
+- **A change of an identity comes as late as it can**, so what a device did before its person recovered their identity
+  without it stands; it is the revocation, saying what it had seen, that cuts. (First written here as "who someone is
+  first", which refused all a lost device had done since the last checkpoint: an admin letting people in while the
+  owner is away, then losing their phone.)
+- **A handover comes after every recovery of its giver's identity not placed**, and so counts for nothing beside one:
+  it is for good, and whoever took the identity's key could have made it. Placed first, it stands (1012).
 - **A signing key is the first identity's that claims it** (0939).
 - **Of two checkpoints after one, the longer chain, then the least ID** (0903). What a handover adds to this (0974) is
   looked at again in step 3.
@@ -61,13 +71,28 @@ to automatically undo actions done with stolen keys. They can be undone as new r
 where a rule would have to choose, the entry is refused, said plainly to whoever made it, and made again; no rule is
 kept only to save someone that.
 
+## What is refused is shown, and where
+
+The owner (2026-12-22): *"If there's a conflict or if some action is undone, it's very important that the UI display
+this to owners and admins"*; *"the log should also show where the conflict happened, so it can be interpreted and
+understood"*, *"or it should be derivable in a fixed way from the log"*. Derived, not kept: as each entry is judged
+once, at its place, every device reading the log has the same list of what was refused, each with its place in the log,
+who made it and what it would have done, why it was refused, and the entry before it that made it so (the removal, the
+revocation, the link's ending: the last entry that touched the person, key or link the refusal turns on). The owner and
+the admins are shown that list, not its maker alone; what undoes something earlier is an entry like any other, shown
+with what it undid.
+
 ## What it gives up
 
-- **A revocation reaches back no more** (0708): what a stolen device did before its key was revoked stands until
-  someone undoes it, by a new entry. The app can offer that as the key is revoked (what the key did since a date); the
-  log does not do it by itself.
-- **What a device did beside a recovery of its person's identity that left it behind**, neither placed yet, is refused
-  (the recovery is read first), and made again.
+- **A revocation reaches back no more into what is placed** (0708): what a stolen device did that a checkpoint placed
+  before its key's revocation stands until someone undoes it, by a new entry. The app can offer that as the key is
+  revoked (what the key did since a date); the log does not do it by itself. What is not placed yet is put in order
+  with the revocation first (above), so there it still counts for nothing.
+- **Of two identities' claims on one signing key, neither placed, the first by key is the one** (before: the key was
+  no one's until the owner's device placed them as they came to it). Only who holds the key can make such a claim, and
+  it undoes at most what that key did since the last checkpoint.
+- **A statement counts from its place in the log on**: what a key signed before its claim counts for nothing (the tail
+  has the claim first; a checkpoint that placed them the other way round would be the owner's doing).
 
 ## What the log holds, looked at again
 
@@ -117,17 +142,46 @@ the owner's to decide.
 marked used only on that server, so an admin's device may let a second holder of it in, with the workspace's secret and
 records, before their join is refused.
 
+## Protocol 34: what it breaks
+
+One raise of the protocol for all of it (`PROTOCOL` and `MIN_PROTOCOL`, [link.ts](../../core/host/src/peers/link.ts)):
+a device of before would read another policy from the same records, so it is told a newer Kuraa is out and does not
+sync. The next release is 0.37, and no release goes out between. What rides on it, each said in full where it was decided:
+
+- **This record.** The log read once from the top, each entry by what is before it; checkpoints that place the
+  identities' changes too, and (step 2) say the state after them; the order of what is not placed; each workspace's
+  log begun again (step 4); the kinds made fewer (step 5).
+- **[1000](1000-what-the-review-of-21-december-found.md)**, the items marked *built for protocol 34*: a removal that
+  says the spaces' commits apart from the workspace's own (A1), and the others so marked there.
+- **[1011](1011-three-weaknesses-in-the-policys-reading.md)** and
+  **[1012](1012-the-policy-reviewed-settled-work-judged-once.md)**: the mends to how the policy is read, as far as
+  this record leaves them standing (a handover standing after its giver's identity moves; a link granted by a revoked
+  key).
+- **[1010](1010-an-identity-retired-without-a-new-rule.md)** needs no protocol of its own, and is released with it.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
    operation judged by who was who before it). `log.test.ts`: the past bugs as logs; for any log, more after it changes
-   nothing before; every device reads the same log. *Built, apart: nothing in the app reads by it yet.*
+   nothing before; every device reads the same log. *Built.*
 2. **The checkpoints place the whole log**, and say the state after them; a device that reads another state does not
    follow.
-3. **The app reads by it; the reader of before deleted**, with its tests brought over or dropped, each said.
+3. **The app reads by it; the reader of before deleted**, with its tests brought over or dropped, each said. *Built*
+   (`policyOrder.ts` on `log.ts`; `policyInOrder`, `arrange`, `leavingBehind`, `countedEarlier` gone). Tests rewritten
+   to the rules above: a revocation's reach (0708: by its place, and the tail's order), a statement counting from its
+   place (0918), a recovery beside what its devices did (0806), two claims on one key not placed (0939), a handover
+   not placed beside its key's revocation (0945, kept: it waits with the revocation). Dropped: the plain second
+   reading of the estimating pass (`policy-plain.test.ts`), the test of Identity.policy's memo for a revocation whose
+   passer's key comes later (nothing depends on who passed it on now), and the secrets' marks placed (made by nothing).
+   The real workspaces on the owner's Mac (27), read with no checkpoint as they will be when their logs begin again:
+   the same people in, in the same roles, the same operations counting as 0.36.3 reads (`dev/scripts/policy-replay.ts
+   --against v0.36.3`). The four tests of the carries from before 0.34 (`checkpoint-from-base`, the pin from the
+   start) fail until step 4 deletes those carries. Kept as they were, for the owner's review: how one chain is chosen
+   of two after a handover (0942, 0974, 0979).
 4. **Each workspace's log begun again** from how it stands (the owner's device, as it opens it on 0.37).
 5. **The kinds made fewer**, as the table above is decided, one at a time.
-6. **The owner's review**, then the release.
+6. **What is refused shown** to the owner and the admins, with its place and its cause, as above.
+7. **The owner's review**, then the release.
 
 ## Not decided
 

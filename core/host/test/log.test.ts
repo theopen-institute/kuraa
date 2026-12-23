@@ -296,3 +296,22 @@ describe('the log in one order (1013)', () => {
     expect(isIn(log.order, genesis.id, bo)).toBe(true);
   });
 });
+
+// What the review of 22 December found (1013, its 1), kept as it stands until it is mended: the test fails once a
+// statement made later no longer changes what is placed.
+describe('what the review of 22 December found (1013)', () => {
+  it.fails('a statement made after its claim was placed changes nothing placed', () => {
+    const w = workspace();
+    const di = person();
+    const bophone = crypto.keyPair();
+    const records = [...w.start, device(bophone, w.bo), began(di), w.op(admin(w.bo), w.laptop)];
+    // Bo recovers his identity without his phone, whose key then lets Di in: refused, and all of it placed.
+    records.push(recovered(w.bo, [w.bos]), w.op(member(di), bophone));
+    const placed = [...new Set(records.map(logKey))];
+    expect(isIn(logOrder(records, WS, placed).order, w.pin, di)).toBe(false);
+    // The phone's key stated again under Bo's new identity key: the same places, and Di must stay out.
+    const after = [...records, device(bophone, w.bo)];
+    expect(logOrder(after, WS, placed).tail).toEqual([]);
+    expect(isIn(logOrder(after, WS, placed).order, w.pin, di)).toBe(false);
+  });
+});

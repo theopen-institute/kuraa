@@ -5,15 +5,17 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, newSpace } from './policyOf.js';
+import { evaluate, handoverOp, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 
-const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') });
+/** People: each a signing key, the identity it is, and that identity's own key (what a handover is signed with: 0979). */
+const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() });
 const [ada, bo, cy] = [person(), person(), person()];
 const people = [ada, bo, cy];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
+const identityKey = (who: string, k: string) => people.find((p) => p.id === who)?.identity.publicKey.toString('hex') === k;
 /** A server: a signing key, no identity. */
 const server = () => {
   const key = crypto.keyPair();
@@ -24,7 +26,7 @@ const ISSUER = 'ee'.repeat(32);
 
 function history() {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf, identityKey });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
@@ -43,7 +45,9 @@ function history() {
   };
   /** The policy with `order` last, in that order (as a base might put them), and the rest before it, parents first. */
   const inOrder = (order: PolicyEntry[]) => evaluateInOrder([...linearOrder(entries.filter((e) => !order.includes(e))), ...order], ctx());
-  return { entries, ctx, now, add, join, genesis, inOrder };
+  /** A handover by its giver's identity's own act (0979), made with their signing key. */
+  const handover = (by: (typeof people)[number], to: { id: string }) => handoverOp(WS, genesis.id, by.identity, hexOf(by), to.id);
+  return { entries, ctx, now, add, join, genesis, inOrder, handover };
 }
 
 describe('servers in the policy (0099)', () => {
@@ -279,7 +283,7 @@ describe('servers in the policy (0099)', () => {
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, ada);
     const s = server();
     h.join(s, ada);
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     expect(h.now().isServer(s.id)).toBe(true);
     h.add({ t: 'drop', key: s.id }, ada);
     expect(h.now().isServer(s.id)).toBe(true);
@@ -343,7 +347,7 @@ describe('the owner, in control of the workspace (0110)', () => {
     // An admin who is not the owner: only what names them.
     expect(p.mayRead(bo.id, cys)).toBe(false);
     // The owner's role handed to Bo: Bo reads it, Ada no longer.
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     p = h.now();
     expect(p.mayRead(bo.id, cys)).toBe(true);
     expect(p.mayRead(ada.id, cys)).toBe(false);

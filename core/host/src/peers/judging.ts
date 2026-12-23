@@ -457,11 +457,9 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
         if (op.link && s.usedLinks.get(op.link)?.by !== op.who) return 'other';
         return verifyHex(op.personKey, handoverMessage(env.ctx.workspace, env.ctx.pin, op, op.n, e.signer), op.given) ? null : 'other';
       }
-      // TRANSITION(0979, until 0.39): a handover by a device's key alone, as made before 0979, judged as it was (two of
-      // the owner's workspaces hold one, 2026-12-22: it goes when each log starts afresh, 1013's *Not decided*). No
-      // device makes one since; the records cannot tell one made before from one a modified app makes with the owner's
-      // device's key, so both are read until then.
-      return null;
+      // By a device's key alone, as before 0979: for nothing (since 0.37; the audit of 22 December, 2: a lost device's
+      // key handed the workspace on). The workspaces that hold one are handed over again by their giver's identity.
+      return 'other';
     case 'drop': {
       // A server blocking its own key (0112: given a new one, kuraa server new-key), in every workspace at once.
       if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;

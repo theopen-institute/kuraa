@@ -44,7 +44,9 @@ a rule of its own (0939, 0942, 0945, 0974, 0979, 1011, 1012).
 
 Kept few, and each for a reason that can be said in a line:
 
-- **Placed stays placed.** A checkpoint's order is the order.
+- **Placed stays placed, on the chain read.** A checkpoint's order is the order. Where the owner's devices wrote two
+  chains apart, the longer is read and what the other placed is placed again after it; a chain written by a key the
+  other has cut is never read beside it (the audit of 22 December, 2 and 3).
 - **Not placed yet: each entry after what it rests on.** An operation after those its maker had seen and after the
   claim on its key; a claim or a revocation after the change of the identity that brought in the key that signed it; a
   revocation after the operations its maker had seen. Of those free to go: revocations first, then operations by ID,
@@ -329,12 +331,25 @@ and struck as it is done.
    the handover is final. The handover is one by a device's key alone, read still (`TRANSITION(0979, until 0.39)`);
    without it the lost key cannot hand over, but still writes over what the owner's device places for as long as it
    likes, each time from before its revocation.
+   *Done (23 December; the owner: yes to both):* a handover by a device's key alone counts for nothing (`judging.ts`),
+   and 0979's transition is gone; and of two branches, the one with a checkpoint written by keys the *other* branch
+   has cut by its end loses, however long (`checkpoints.ts`, `compare`; `ChainJudge.cutAt`), where before it was asked
+   of all the records held and so of both. The lost key's branch never places its own revocation, so it loses to the
+   one that does on every device that holds both. Left: until the owner's new device has placed the revocation, the
+   lost key's longer branch is read, and what it placed by then stands until undone by a new entry (*What it gives
+   up*); it cannot hand the workspace on.
 3. **What is placed is not placed for good** *(read)*. A device keeps only the handover it followed (`Identity`,
    `followed`); what it agreed with (`kuraa.agreed`) spares it work and holds it to nothing. So a longer branch from
    before takes the place of what it read: in 2; where two devices of the owner's write at once (the wait of a second
    or two at random makes it seldom, not never), and the loser's places go back to the tail, to be placed again in
    what order the tail then has; and where the owner's device writes beside a checkpoint it reads otherwise (the
    review's 3). *Decided* 2 and the first rule ("placed stays placed") say more than this.
+   *Answered (23 December), and kept so:* the audit's proposal, a device never leaving a checkpoint it followed, was
+   first recommended and then not built: two of the owner's devices that each wrote while apart would stay apart for
+   good, with no entry that brings them together, where today the shorter's places go back to the tail and are
+   placed again. What made leaving a chain dangerous is 2, mended there. The first rule now says what holds: placed
+   stays placed on the chain a device reads, and a device leaves that chain only for a longer one of the owner's
+   whose writers its own has not cut.
 4. **The state as a hash makes a mend to the judging a break** *(read)*. A later release that judges any entry of
    before otherwise (a bug mended) works out another state for the checkpoints that placed it. A device that kept
    `kuraa.agreed` does not ask again and goes on; a new device, or one whose settings are gone, asks of each from the
@@ -358,17 +373,21 @@ weight:
 **Proposed**, each the owner's:
 
 - 1 mended now: a few lines, and a test.
-- **A device does not leave a checkpoint it has followed.** It keeps the last (as `kuraa.agreed` does, now holding
+- *(Not built: see 3 above.)* **A device does not leave a checkpoint it has followed.** It keeps the last (as `kuraa.agreed` does, now holding
   it); a new device takes the chain's end from the link it joins by, as it takes the handover; two checkpoints of
   the owner's after one are said as a conflict (Health, and to the owner and admins), not chosen between. It mends
   2 and 3 and lets most of 7 go. Its cost: devices that followed two branches stay apart until someone acts.
 - **The reader as one step**, from a state and an entry to a state, who is who with the policy: 5 by how it is
   built, and a checkpoint asked of for what it places alone.
-- **The state said in full, now and then**, as the genesis says one (0915), a new device beginning from the last:
+- *(The owner, 23 December: yes. Not built yet: the judging starts only from a genesis today, with each
+  operation's past and the cuts worked out over the whole order, so the reader as one step, above, comes first.)*
+  **The state said in full, now and then**, as the genesis says one (0915), a new device beginning from the last:
   4, the cost of reading, the forms of before, and 0979's transition. Its cost: a new device takes the owner's
   device's word for it; those there already still work it out and say where they read otherwise.
 - **No handover by a device's key alone from 0.37**: the two workspaces that hold one handed over again by their
-  owner's identity's act.
+  owner's identity's act. *Done (23 December).* The two are the owner's (handed to Peter by Mateo, and by
+  "this-gavagai"): in each the giver owns it again as 0.37 reads it, until they hand it over again, and what the
+  taker did since as its owner (admins made or unmade) counts for nothing until made again.
 
 ## Steps
 

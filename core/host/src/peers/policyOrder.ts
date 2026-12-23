@@ -131,17 +131,18 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
   // Who is who at the end of the last places asked about: a chain is walked one checkpoint at a time.
   let last: { keys: string; who: Who } | undefined;
   let owners: string[] | undefined;
+  const whoAt = (keys: readonly string[]): Who => {
+    const k = keys.join('\0');
+    if (last?.keys !== k) {
+      const order = placedOnly(keys);
+      last = { keys: k, who: whoOf(order, identitiesOf(order)) };
+    }
+    return last.who;
+  };
   return {
     mayWrite: (key) => (owners ??= [...possibleOwners(mine, workspace, pin, holds)]).some((p) => holds(key, p)),
     policy: (keys) => policyByLog(placedOnly(keys), workspace, pin),
-    is: (keys, key, person) => {
-      const k = keys.join('\0');
-      if (last?.keys !== k) {
-        const order = placedOnly(keys);
-        last = { keys: k, who: whoOf(order, identitiesOf(order)) };
-      }
-      return last.who.personOf.get(key)?.key === person;
-    },
+    is: (keys, key, person) => whoAt(keys).personOf.get(key)?.key === person,
     holds,
     // Worked out once for each checkpoint (`agreed`, kept by whoever reads again and again: Identity): its ID says
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
@@ -152,7 +153,10 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
       return same;
     },
     matters: (claim) => (claimed ??= claimants(mine)).has(claimOf(claim)?.key ?? ''),
-    cut: (key) => [...((claimed ??= claimants(mine)).get(key) ?? [])].some((p) => !view(key, p).personOf.has(key) && view(key, p).cut.has(key)),
+    cutAt: (keys, key) => {
+      const w = whoAt(keys);
+      return !w.personOf.has(key) && w.cut.has(key);
+    },
   };
 }
 

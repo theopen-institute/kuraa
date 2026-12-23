@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder } from '../src/peers/judging.js';
-import { joinOp as boundJoin } from './policyOf.js';
+import { handoverOp, joinOp as boundJoin } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -15,10 +15,12 @@ const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 const sig = (m: Buffer, k: Key) => crypto.sign(m, k.secretKey).toString('hex');
 
 function history() {
-  const people: { key: Key; id: string }[] = [];
+  const people: { key: Key; id: string; identity: Key }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  // Each person's identity's own key: what a handover is signed with (0979).
+  const identityKey = (who: string, k: string) => { const p = people.find((x) => x.id === who); return !!p && hex(p.identity) === k; };
+  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf, identityKey });
   const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key, parents?: string[]) => {
     const e = makeOp(WS, op, parents ?? (op.t === 'genesis' ? [] : now().heads), key);
@@ -26,13 +28,15 @@ function history() {
     return e;
   };
   const person = () => {
-    const p = { key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') };
+    const p = { key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() };
     people.push(p);
     return p;
   };
   const O = person();
   const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
-  return { entries, now, add, person, O, genesis };
+  /** A handover by its giver's identity's own act (0979), made with their signing key. */
+  const handover = (by: { key: Key; identity: Key }, to: { id: string }) => handoverOp(WS, genesis.id, by.identity, hex(by.key), to.id);
+  return { entries, now, add, person, O, genesis, handover };
 }
 
 describe('the rules of 0121: who may override whom', () => {
@@ -54,7 +58,7 @@ describe('the rules of 0121: who may override whom', () => {
     const C = h.person();
     const gA = h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
     h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, h.O.key);
-    h.add({ t: 'owner', who: B.id }, h.O.key);
+    h.add(h.handover(h.O, B), h.O.key);
     h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, A.key, [gA.id]);
     expect(h.now().owner).toBe(B.id);
     // C made an admin by the new owner; A takes C out, and drops C's key, as if before.

@@ -4,19 +4,21 @@ import crypto from 'hypercore-crypto';
 import { hashedPath, pathsAbove, permissionPaths, type Role } from '../src/peers/policy.js';
 import { makeOp, readOp, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate, joinOp, newSpace } from './policyOf.js';
+import { evaluate, handoverOp, joinOp, newSpace } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 
-/** People: each a signing key, and the identity it is (as vouches would say). */
+/** People: each a signing key, the identity it is (as vouches would say), and that identity's own key (0979). */
 const person = () => {
   const key = crypto.keyPair();
-  return { key, id: crypto.keyPair().publicKey.toString('hex') };
+  return { key, id: crypto.keyPair().publicKey.toString('hex'), identity: crypto.keyPair() };
 };
 const [ada, bo, cy, dee] = [person(), person(), person(), person()];
 const people = [ada, bo, cy, dee];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
+const identityKey = (who: string, k: string) => people.find((p) => p.id === who)?.identity.publicKey.toString('hex') === k;
+type Person = (typeof people)[number];
 
 /**
  * A history being made: each operation after all before it. Its genesis (the first added) is what it is pinned to and
@@ -25,7 +27,7 @@ const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex
 function history(pin = true) {
   const entries: PolicyEntry[] = [];
   let pinned: string | null = null;
-  const ctx = () => ({ workspace: WS, pin: pin ? pinned : null, personOf });
+  const ctx = () => ({ workspace: WS, pin: pin ? pinned : null, personOf, identityKey });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
@@ -33,7 +35,9 @@ function history(pin = true) {
     if (op.t === 'genesis' && !pinned) pinned = e.id;
     return e;
   };
-  return { entries, ctx, now, add };
+  /** A handover by its giver's identity's own act (0979): the `n`th of the workspace's, made with `by`'s signing key. */
+  const handover = (by: Person, to: Person, n = 1): PolicyOp => handoverOp(WS, pinned ?? '', by.identity, by.key.publicKey.toString('hex'), to.id, n);
+  return { entries, ctx, now, add, handover };
 }
 
 const grant = (who: { id: string }, role: Role, group = 'workspace'): PolicyOp => ({ t: 'grant', group, who: who.id, role });
@@ -58,7 +62,7 @@ describe('a workspace’s policy', () => {
     h.add(grant(bo, 'admin'), ada);
     h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada);
     expect(h.now().role(ada.id)).toBe('admin');
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     expect(h.now().owner).toBe(bo.id);
     h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada);
     expect(h.now().role(ada.id)).toBeNull();
@@ -352,8 +356,8 @@ describe('a workspace’s policy', () => {
       const { h, base } = start();
       h.add(grant(dee, 'member'), ada, base);
       const after = h.now().heads;
-      const a = h.add({ t: 'owner', who: bo.id }, ada, after);
-      const b = h.add({ t: 'owner', who: dee.id }, ada, after);
+      const a = h.add(h.handover(ada, bo), ada, after);
+      const b = h.add(h.handover(ada, dee), ada, after);
       const [first, second] = noBase(a, b);
       const p = h.now();
       expect(p.owner).toBe(first!.op.t === 'owner' ? first!.op.who : null);
@@ -396,7 +400,7 @@ describe('a workspace’s policy', () => {
 
     it('giving someone the owner’s role as they leave: one owner, an admin, whichever comes first', () => {
       const { h, base } = start();
-      const give = h.add({ t: 'owner', who: bo.id }, ada, base);
+      const give = h.add(h.handover(ada, bo), ada, base);
       const leave = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
       // Given first: Bo is the owner, who does not leave (he hands the role on first).
       const p = inOrder(h, [give, leave]);
@@ -431,7 +435,7 @@ describe('a workspace’s policy', () => {
 
     it('the owner leaving after a handover its taker left at the same time as: one owner, an admin, in any order', () => {
       const { h, base } = start();
-      const handover = h.add({ t: 'owner', who: bo.id }, ada, base);
+      const handover = h.add(h.handover(ada, bo), ada, base);
       const boLeaves = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
       const adaLeaves = h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, [handover.id]);
       // Bo gone first: the handover is refused (he is out), so Ada is still the owner, who does not leave.
@@ -537,7 +541,7 @@ describe('a workspace’s policy', () => {
     h.add({ t: 'revoke', group: 'workspace', who: dee.id }, bo);
     expect(h.now().role(dee.id)).toBeNull();
     // Nor give the owner's role, which is not his.
-    h.add({ t: 'owner', who: bo.id }, bo);
+    h.add(h.handover(bo, bo), bo);
     expect(h.now().owner).toBe(ada.id);
     // Ada makes Cy an admin, and Bo a member.
     h.add(grant(cy, 'admin'), ada);
@@ -545,7 +549,7 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(cy.id)).toBe('admin');
     expect(h.now().role(bo.id)).toBe('member');
     // She gives the role to Bo (a member): he is the owner and an admin; she stays an admin.
-    h.add({ t: 'owner', who: bo.id }, ada);
+    h.add(h.handover(ada, bo), ada);
     const p = h.now();
     expect(p.owner).toBe(bo.id);
     expect(p.role(bo.id)).toBe('admin');

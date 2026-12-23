@@ -14,7 +14,7 @@ import { NO_STATE, checkpointId, checkpointsOf, readChain, nextCheckpoint, type 
 import { recordOrder } from '../src/peers/policyOrder.js';
 import { checkpointMessage, policyEntry, recordKey, sign, signRecord, signsMessage, type MemberRecord } from '../src/peers/records.js';
 import type { Cut } from '../src/peers/cuts.js';
-import { joinOp } from './policyOf.js';
+import { handoverOp, joinOp } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -30,7 +30,10 @@ function history() {
   const records: MemberRecord[] = [];
   let pin: string | null = null;
   const personOf = (k: string) => persons.get(k) ?? null;
-  const ctx = (cutKey?: (k: string) => Cut | undefined) => ({ workspace: WS, pin, personOf, cutKey });
+  // Each person's identity's own key: what a handover is signed with (0979).
+  const identities = new Map<string, Key>();
+  const identityKey = (who: string, k: string) => { const i = identities.get(who); return !!i && hex(i) === k; };
+  const ctx = (cutKey?: (k: string) => Cut | undefined) => ({ workspace: WS, pin, personOf, cutKey, identityKey });
   let clock = 1000;
   const at = () => ++clock;
   const add = (op: PolicyOp, d: Device, parents?: string[]) => {
@@ -41,13 +44,15 @@ function history() {
   };
   const person = () => {
     const id = crypto.keyPair().publicKey.toString('hex');
+    const identity = crypto.keyPair();
+    identities.set(id, identity);
     const device = (): Device => {
       const d = { device: crypto.keyPair(), signing: crypto.keyPair() };
       persons.set(hex(d.signing), id);
       records.push(signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing, 'device'), at: at() }, d.device));
       return d;
     };
-    return { id, key: device(), device };
+    return { id, identity, key: device(), device };
   };
   const O = person();
   const genesis = add({ t: 'genesis', state: firstState(O.id) }, O.key);
@@ -63,7 +68,7 @@ function history() {
   // The chain judged as the order is, by who is who as the test says it (no identities on record here).
   const byKeys = (keys: readonly string[]) => keys.map((k) => records.find((r) => recordKey(r) === k)).filter((r): r is MemberRecord => !!r);
   const revokedIn = (keys: readonly string[], k: string) => byKeys(keys).some((r) => r.kind === 'revoke-key' && r.subject === k && personOf(k) === r.person);
-  const chainJudge = { policy: (keys: readonly string[]) => judge(byKeys(keys)), is: (keys: readonly string[], k: string, p: string) => personOf(k) === p && !revokedIn(keys, k), holds: (k: string, p: string) => personOf(k) === p, cut: () => false };
+  const chainJudge = { policy: (keys: readonly string[]) => judge(byKeys(keys)), is: (keys: readonly string[], k: string, p: string) => personOf(k) === p && !revokedIn(keys, k), holds: (k: string, p: string) => personOf(k) === p, cutAt: revokedIn };
   const read = (list: MemberRecord[] = records) => recordOrder(list, WS, pin, chainJudge);
   /** The next checkpoint as the order reads it, written by `d`. */
   const next = (d: Device) => {
@@ -87,7 +92,9 @@ function history() {
   const keyOf = (e: PolicyEntry) => `p:${e.id}`;
   const keysOf = (x: { admit: PolicyEntry; joined: PolicyEntry }) => [keyOf(x.admit), keyOf(x.joined)];
   const ids = (c: Checkpoint[]) => c.map((x) => x.id);
-  return { entries, records, add, person, O, genesis, read, judge, chainJudge, ctx, letIn, checkpoint, next, revokeKey, keyOf, keysOf, ids };
+  /** A handover by its giver's identity's own act (0979), for the operation the device `d` of theirs makes. */
+  const handover = (by: { identity: Key }, d: Device, to: { id: string }) => handoverOp(WS, genesis.id, by.identity, hex(d.signing), to.id);
+  return { entries, records, add, person, O, genesis, read, judge, chainJudge, ctx, letIn, checkpoint, next, revokeKey, keyOf, keysOf, ids, handover };
 }
 const opsOf = (list: MemberRecord[]) => list.filter((r) => r.kind === 'policy').map((r) => r.subject);
 const subject = (r: MemberRecord) => r.subject;
@@ -192,7 +199,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     const oldPhone = h.O.device();
     h.letIn(h.O.key, bo);
     const c1 = h.next(h.O.key)!;
-    const handover = h.add({ t: 'owner', who: bo.id }, h.O.key);
+    const handover = h.add(h.handover(h.O, h.O.key, bo), h.O.key);
     // The old owner's device places the handover: its last.
     const c2 = h.next(h.O.key)!;
     expect(c2.placed).toEqual([h.keyOf(handover)]);
@@ -229,21 +236,18 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(h.read().tail.map(recordKey)).toEqual(h.keysOf(cyIn));
     const c3 = h.next(h.O.key)!;
     expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
-    // From before its revocation, the phone builds a longer chain of its own, placing what it likes: with the records
-    // saying its key is cut (ctx.cutKey, as who.ts says it on every device), the laptop's shorter chain is read.
+    // From before its revocation, the phone builds a longer chain of its own, placing what it likes.
     const dee = h.person();
     const deeIn = h.letIn(phone, dee, [h.genesis.id]);
     const p1 = h.checkpoint(c1.subject, [h.keyOf(deeIn.admit)], phone);
     const p2 = h.checkpoint(p1.subject, [h.keyOf(deeIn.joined)], phone);
     const p3 = h.checkpoint(p2.subject, h.keysOf(cyIn), phone);
     const held = new Map(h.records.filter((r) => r.kind === 'policy' || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
-    const cutKey = (k: string): Cut | undefined => (k === hex(phone.signing) ? { person: h.O.id, commits: null, ops: null, why: 'revoked' } : undefined);
-    const judge = (cut?: typeof cutKey) => ({ ...h.chainJudge, cut: (k: string) => !!cut?.(k) });
-    const withCut = readChain(held, checkpointsOf(h.records, WS), judge(cutKey));
-    expect(withCut.chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
-    // Without that word (the revocation not yet taken on a device), the longer chain would be read: the fork rule
-    // alone does not know the phone; the placed revocation is what cuts it everywhere once held.
-    const without = readChain(held, checkpointsOf(h.records, WS), judge());
+    // The laptop's branch places the phone's revocation, so the phone's, written by a key it has cut, loses to it
+    // however long (the audit of 22 December, 2: asked of the branches, not of what the records say now).
+    expect(readChain(held, checkpointsOf(h.records, WS), h.chainJudge).chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
+    // A judge that knows of no revocation: the longer chain, as the fork rule alone does not know the phone.
+    const without = readChain(held, checkpointsOf(h.records, WS), { ...h.chainJudge, cutAt: () => false });
     expect(without.chain.map((c) => c.id)).toEqual([c1.subject, p1.subject, p2.subject, p3.subject]);
   });
 

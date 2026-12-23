@@ -143,8 +143,9 @@ names the signing key it is said with and carries that key's signature
   records in one. Two of the owner's devices writing at once is a fork: the least ID wins, the loser's records are
   in the tail and the next checkpoint places them, and a side continued once beats the least ID alone, so a fork
   from far back is pointless. A device of the owner's that is stolen and revoked cannot build a chain of its own
-  beside the one that places its revocation: a branch with a checkpoint by a key since revoked loses to one
-  without, whatever its length, and whoever else's key says the same checkpoints beside it.
+  beside the one that places its revocation: a branch with a checkpoint by a key the other branch has revoked by its end loses to
+  it, whatever its length, and whoever else's key says the same checkpoints beside it
+  ([1013](../decisions/1013-one-log-read-from-the-top.md), the audit of 22 December).
 - **A handover is final** ([0942](../decisions/0942-a-handover-is-final.md)). A handover that counts as the policy
   stands at the end of the checkpoint placing it counts for good: nothing said since of the key that signed it
   undoes it, a revocation saying its maker had not seen it neither. Each device keeps the latest handover it
@@ -164,9 +165,9 @@ names the signing key it is said with and carries that key's signature
   ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
   revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key; so a
   stolen device hands nothing on, and no revocation of a device's key undoes a handover: a giver who revokes the key
-  that made it and forks from before it loses too. A handover by a device's key alone, as made before, is read until
-  0.37 as 0974 read it: not counting for this where its key, or the checkpoint placing it, is a revoked key's, nor
-  against a branch making one by an identity's act final.
+  that made it and forks from before it loses too. A handover by a device's key alone, as made before, counts
+  for nothing since 0.37: a workspace that holds one is its giver's again until they hand it over anew
+  ([1013](../decisions/1013-one-log-read-from-the-top.md)).
 - **Settling is not deciding.** A checkpoint makes no change and judges none: every device still judges each
   operation by the rules (0066: no role makes a device an authority). It only fixes an order, so that every
   device comes to the same one.

@@ -5,7 +5,7 @@ import type { PeopleInfo } from './api.js';
 import { S } from './strings.js';
 
 export function permissionNamer(people: PeopleInfo | null): (who: string) => string {
-  const changers = people?.changers === 'chosen' && people.changersGroup ? `group:${people.changersGroup}` : null;
+  const changers = people?.changersGroup ? `group:${people.changersGroup}` : null;
   return (w) => {
     if (w === 'admins') return S.permissions.admins;
     // The owner as such (0073, step 5): whoever has the role, in a sealed workspace.

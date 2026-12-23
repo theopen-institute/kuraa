@@ -95,7 +95,7 @@ const config = (dir: string, key: string) => {
 };
 
 /** `chain`, `tail`: how many checkpoints the chain read holds, and how many records wait to be placed (0931: a chain read shorter is an order unsettled). */
-interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number>; chain: number; tail: number; cuts: Map<string, string>; said: number }
+interface Reading { members: Map<string, string>; owner: string | null; counted: Set<string>; passedOver: Map<string, number>; chain: number; tail: number; stuck: number; waitsFor: string | null; cuts: Map<string, string>; said: number }
 
 /** A cut as the gate reads it, in one text: the commits counting in the workspace's own history, in every space's, and in each space's as its readers said. */
 const cutText = (c: Cut) => JSON.stringify([c.commits, c.inSpaces ?? c.commits, [...(c.spaces ?? [])].sort(([a], [b]) => (a < b ? -1 : 1)), c.waiting ?? []]);
@@ -110,12 +110,13 @@ function readWith(r: Reader, raw: unknown[], workspace: string, pin: string | nu
   const cuts = new Map([...(p.out?.people ?? new Map<string, Cut>()), ...r.cutKeysOf(records, ids, who, p)].map(([k, c]) => [k, cutText(c)]));
   const passedOver = new Map<string, number>();
   for (const why of p.passedOver?.values() ?? []) passedOver.set(why, (passedOver.get(why) ?? 0) + 1);
-  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0, cuts, said: p.said?.().length ?? 0 };
+  return { members: new Map(p.groups.get('workspace') ?? []), owner: p.owner ?? null, counted: p.counted ?? new Set(), passedOver, chain: read.chain?.length ?? 0, tail: read.tail?.length ?? 0, stuck: (read.tail?.length ?? 0) - (read.settles ?? read.tail?.length ?? 0), waitsFor: read.tailWaitsFor ?? null, cuts, said: p.said?.().length ?? 0 };
 }
 
 const here = await readerAt(join(repo, 'core/host/src'));
 const other = against ? sourceOf(against) : null;
 let differ = 0;
+let unsettling = 0;
 try {
   const there = other ? await readerAt(other.src) : null;
   for (const dir of workspaces(args)) {
@@ -142,6 +143,11 @@ try {
     }
     const roles = (m: Map<string, string>) => [...m].map(([w, role]) => `${name(w)} ${role}`).join(', ') || 'no one';
     console.log(`\n${dir}\n  ${raw.length} records, pin ${pin?.slice(0, 8) ?? 'none'}; owner ${now.owner ? name(now.owner) : 'none'}; ${now.chain} checkpoints, ${now.tail} waiting; ${now.cuts.size} people and keys out\n  in: ${roles(now.members)}`);
+    // What the owner's device could never place, as the records are held here: the log would not settle to its end.
+    if (now.stuck) {
+      unsettling++;
+      console.log(`  CANNOT SETTLE: ${now.stuck} of the ${now.tail} waiting, for ${now.waitsFor?.slice(0, 8) ?? 'nothing named'}, not held here`);
+    }
     // The handovers on record (0979): an identity's own act, or a device's key's alone, as made before.
     const handovers = (raw as { kind?: string; op?: { t?: string; personKey?: string } }[]).filter((v) => v.kind === 'policy' && v.op?.t === 'owner');
     if (now.said) console.log(`  its state said in full (1013): ${Math.ceil(now.said / 1024)} KB`);
@@ -179,5 +185,6 @@ try {
 } finally {
   other?.drop();
 }
+console.log(`\n${unsettling ? `${unsettling} could not settle to the end with the records held here` : 'all could settle to the end'}`);
 if (against) console.log(`\n${differ ? `${differ} read differently from ${against}` : `all read as ${against} reads them`}`);
 process.exitCode = differ ? 1 : 0;

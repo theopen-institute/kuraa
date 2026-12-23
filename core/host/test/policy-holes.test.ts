@@ -194,23 +194,43 @@ describe('a handover is final (0942)', () => {
     expect(w.policy().owner).toBe(w.ada.id);
   });
 
-  // 0945, 1013: a handover comes after every revocation of the key that made it, not placed, whatever either had seen
-  // (the test above), as no later entry undoes one. A revocation that names a change not held here has no place yet,
-  // so it holds nothing back (till 0.37 the handover waited with it, by a rule that kept all a key did behind its
-  // revocation: gone, 1013): the handover is placed, and final. What is left then is the workspace claimed again.
-  it('a handover is placed while its key’s revocation, naming a change not held yet, cannot be', () => {
+  // 0945, 1013: a handover comes after every revocation of the key that made it, not placed, that had not seen it
+  // (the test above), as no later entry undoes one. A revocation that names a change not held here waits for nothing:
+  // it goes by what is here, and the handover after it counts for nothing.
+  it('a handover counts for nothing beside its key’s revocation, though that names a change not held yet', () => {
     const w = workspace();
     const phone = device();
     const mal = person();
     w.records.push(statement(phone, w.ada), signs(phone), ...who(mal, device()));
     w.settle(w.laptop);
     w.op(member(mal), w.laptop);
-    const handover = w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
+    w.op(handedBy(w.genesis.id, w.ada, mal, w.laptop), w.laptop);
     const unseen = makeOp(WS, member(person()), [w.genesis.id], w.laptop.signing);
     w.records.push(revocation(w, w.laptop.signing, phone, [unseen.id]));
-    w.settle(phone);
+    while (w.settle(phone));
+    expect(w.read().tail).toEqual([]);
+    expect(w.read().final).toEqual([]);
+    expect(w.policy().owner).toBe(w.ada.id);
+  });
+
+  // The review of 23 December: a revocation that had seen the handover rests on it, so the handover does not wait for
+  // it (each waited for the other, and the log never settled: what retiring an identity, 1010, makes).
+  it('a handover its key’s revocation had seen stands, and both settle', () => {
+    const w = workspace();
+    const phone = device();
+    const bo = person();
+    const bos = device();
+    w.records.push(statement(phone, w.ada), signs(phone), ...who(bo, bos));
+    w.settle(w.laptop);
+    w.op(member(bo), w.laptop);
+    const handover = w.op(handedBy(w.genesis.id, w.ada, bo, w.laptop), w.laptop);
+    w.records.push(revocation(w, w.laptop.signing, phone, [handover.id]));
+    const read = w.read();
+    expect(read.settles).toBe(read.tail.length);
+    while (w.settle(phone) ?? w.settle(bos));
+    expect(w.read().tail).toEqual([]);
     expect(w.read().final).toEqual([handover.id]);
-    expect(w.policy().owner).toBe(mal.id);
+    expect(w.policy().owner).toBe(bo.id);
   });
 
   it('someone else’s revocation of the key holds no handover back', () => {

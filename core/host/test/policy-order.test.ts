@@ -162,21 +162,22 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     });
   });
 
-  it('settles nothing from a revocation naming an operation not held yet, and places it after that operation once it comes (0.34.2)', () => {
-    // Ada's phone let Bo in; her laptop saw it and revoked the phone. This device has the revocation, not Bo's grant:
-    // placed first and settled there, it would cut the grant its maker had seen, for good, once the grant came.
+  it('a revocation naming an operation not held yet waits for nothing, and comes after that operation where it is here first', () => {
+    // Ada's phone let Bo in; her laptop saw it and revoked the phone. This device has the revocation, not Bo's grant.
+    // Till 0.37 the revocation waited for the grant (0.34.2), and for good where the grant never came, the log never
+    // settling (16 of the 28 logs on the owner's Mac, the review of 23 December). It waits no more: settled before the
+    // grant comes, it cuts the grant, which is made again (1013, the careful one); the grant here first, it stands.
     const h = history([member(bo.id), phone]);
     const r = revoke(phone, ada, [h.ops[1]!.id]);
     const before = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r], WS, h.ops[0]!.id);
     // Each entry after what it rests on: Ada's identity, her laptop's claim, the genesis it signed; her phone's claim
-    // where its key falls; the revocation, waiting, last.
+    // where its key falls; the revocation with them, waiting for nothing.
     const kinds = before.tail.map((x) => x.kind);
     expect([...kinds].sort()).toEqual(['key-event', 'policy', 'revoke-key', 'vouch', 'vouch']);
-    expect([kinds[0], kinds[4]]).toEqual(['key-event', 'revoke-key']);
     expect(before.tail.findIndex((x) => x.kind === 'vouch' && x.subject === hex(laptop.signing))).toBeLessThan(kinds.indexOf('policy'));
-    expect(before.settles).toBe(4);
-    expect(before.tailWaitsFor).toBe(h.ops[1]!.id);
-    expect(nextCheckpoint(before)!.placed).toEqual(before.tail.slice(0, 4).map(logKey));
+    expect(before.settles).toBe(5);
+    expect(before.tailWaitsFor).toBeNull();
+    expect(nextCheckpoint(before)!.placed).toEqual(before.tail.map(logKey));
     const after = recordOrder([...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), h.records[0]!, r, h.records[1]!], WS, h.ops[0]!.id);
     expect(after.tail.slice(-2).map(recordKey)).toEqual([h.records[1]!, r].map(recordKey));
     expect(after.settles).toBe(6);

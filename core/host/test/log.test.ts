@@ -242,11 +242,14 @@ describe('the log in one order (1013)', () => {
       expect(p.groups.get(WORKSPACE)!.has(w.cy.id)).toBe(false);
       expect(p.owner).toBe(w.ada.id);
     }
-    // The revocation naming an operation not held here: what the phone signed waits with it, and is not settled.
+    // The revocation naming an operation not held here waits for nothing (it would wait for good where that
+    // operation was let go of): it settles by what is here. What the phone signed after that operation waits for it,
+    // as any operation whose parents are not held.
     const lacking = logOrder([...w.start, toCy, given, cut], WS, []);
+    expect(lacking.tail.slice(0, lacking.settles)).toContain(logKey(cut));
     expect(lacking.waitsFor).toBe(toBo.subject);
-    expect(lacking.tail.slice(lacking.settles)).toEqual(expect.arrayContaining([logKey(cut)]));
-    expect(lacking.tail.slice(0, lacking.settles).some((k) => k === logKey(given) || k === logKey(toCy))).toBe(false);
+    expect(lacking.tail.slice(lacking.settles).sort()).toEqual([logKey(toCy), logKey(given)].sort());
+    expect(policyByLog(lacking.order, WS, w.pin).owner).toBe(w.ada.id);
   });
 
   it('goes on where two keys’ revocations each name what the other’s key did', () => {

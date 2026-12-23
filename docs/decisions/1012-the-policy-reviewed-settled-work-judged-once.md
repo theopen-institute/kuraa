@@ -5,6 +5,10 @@ changes: [0942, 0974, 0979, 0711, 0937]
 ---
 # 1012 · The policy reviewed: mends, and settled work judged once
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1013](1013-one-log-read-from-the-top.md).
+<!-- /made -->
+
 **Status: the mends built on a branch (2026-12-22); the simplification proposed, not decided.** From a review of the
 policy's code as 0.36.3 has it, asked for by the owner: less to it, and sturdier.
 

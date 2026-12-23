@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-324 not decided and 482 left for later, in 384 records.
+327 not decided and 482 left for later, in 385 records.
 
 - [Writing in the editor](#writing-in-the-editor): 38
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 102
+- [Identity, keys and permissions](#identity-keys-and-permissions): 105
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 57
@@ -2208,6 +2208,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Whether 2 is built before 0.37, whose protocol is raised anyway, or 0.37 goes out without it.
 - Whether a server may settle while the owner is away (0903, Later): it would choose the order, and nothing else.
+
+### [1013](1013-one-log-read-from-the-top.md) One log, read from the top
+
+*Not decided* ([Not decided](1013-one-log-read-from-the-top.md#not-decided)):
+
+- Each row of the table marked to look at.
+- Whether the app offers, as a key is revoked, to undo what it did since.
+- How the others take up a log begun again: by themselves, or joining again by a link.
 
 ## Hosts, hubs and servers
 

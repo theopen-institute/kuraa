@@ -1,5 +1,5 @@
 ---
-status: building
+status: in progress
 area: people
 changes: [0903, 0918, 0942, 1012]
 ---

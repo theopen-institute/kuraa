@@ -61,7 +61,8 @@ so a later version may say another kind, or none, with no change of protocol.
 - **The writer ends its own term** by a checkpoint that places nothing: the owner moves the writing off a device
   seldom open (People: *Confirm changes on another device…*), and it is said as a workspace is taken off the
   writer's computer. Any device of the owner's is appointed next: another by itself, at its next change; the one
-  that ended only where asked (*Confirm changes on this device*).
+  that ended only where asked (*Confirm changes on this device*). The owner (24 December): the button stays,
+  beside Invite under People, on the writer's device where its owner has another.
 
 **Several branches.** Read: the one with the most writers appointed, then the longest, then the least ID. The same
 on every device holding the same records. Two with as many writers and the same owner are nothing to say (two of
@@ -111,7 +112,8 @@ conventions are still the most important."* So:
   can sign the owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
 - **A handover not placed yet is undone by a recovery or a move of its giver's identity**, with what the new
-  owner did since: it is made again. One made from the writer's device is placed as it is made; one made on
+  owner did since: it is made again (the owner, 24 December: left so, as a stolen identity then cannot hand the
+  workspace away beside its owner's recovery). One made from the writer's device is placed as it is made; one made on
   another device of the owner's waits for the writer.
 - **Two of the owner's devices that each begin the chain while apart** (after the update, say): one branch is
   read, and what the other had placed is placed again after it. Where the branch read holds a removal, those the

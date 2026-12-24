@@ -68,7 +68,7 @@ to a store of its own).
 
 ## Not decided
 
-- *Settled 24 December:* a device that waits says so and offers to go on with settings of its own (above).
+- *Settled by the owner, 24 December:* a device that waits says so and offers to go on with settings of its own (above).
 
 ## Later
 

@@ -134,7 +134,7 @@ names the signing key it is said with and carries that key's signature
   counts where it is said with the writer's signing key. A checkpoint can also say *the chain's next writer is the
   key I am said with*: it counts, and makes that key the writer, where the key is a device's of the owner's as
   the policy stood at the end of the checkpoint before it (the first: over its own places) and theirs as the log
-  stands with the checkpoint's own places, and its number is one more than the chain has had. So the first
+  stands with the checkpoint's own places, and its number is one more than the chain has had (the writer's own key, going on after it ended its term, keeps its number: it is no new writer). So the first
   checkpoint appoints the device that writes it; an owner who recovers their identity appoints the device they
   recovered on, in the checkpoint that places the recovery; and a handover placed ends its writer's term where
   the writer's key is no longer the owner's, the new owner's device appointing itself in the next (a new owner's
@@ -169,7 +169,9 @@ names the signing key it is said with and carries that key's signature
   undone by hand (the owner, 23 December).
 - **What the rule does not prevent.** Whoever holds a signing key that was a device's of the owner's at some point
   in the chain (a former owner; a stolen device, since revoked) can, with a changed app, write a branch from that
-  point that appoints it, and with as many writers or more it is read. Till 0.37 rules of their own stood against
+  point that appoints it, and with as many writers or more it is read. One key alone cannot make its branch
+  more than the one that cut it (ending its own term and going on adds nothing to its number); two keys that were
+  both the owner's then can, each appointed after the other. Till 0.37 rules of their own stood against
   this (a handover final against its giver, a branch by a cut key out, a recovery over all): they were where the
   chain's reading was hardest and its faults were found. **What to do if a device of the owner's is lost:** recover
   the identity with its recovery key on another device, which becomes the writer and places the recovery; in our

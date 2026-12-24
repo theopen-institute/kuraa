@@ -74,7 +74,7 @@ function history() {
   const next = (d: Device) => {
     const at = read();
     const said = nextCheckpoint(at);
-    return said ? checkpoint(said.previous, said.placed, d, true, at.writer === hex(d.signing) && !at.open ? null : { n: at.appointed + 1, key: hex(d.signing) }) : null;
+    return said ? checkpoint(said.previous, said.placed, d, true, at.writer === hex(d.signing) && !at.open ? null : { n: at.appointed + (at.writer === hex(d.signing) ? 0 : 1), key: hex(d.signing) }) : null;
   };
   const judge = (order: MemberRecord[]) => evaluateInOrder(order.filter((r) => r.kind === 'policy').map(policyEntry), ctx());
   /** A revocation of a device's signing key by its person's identity (the proof not looked at here), passed on by `d`. */
@@ -337,6 +337,67 @@ describe('the policy settled by checkpoints (0903)', () => {
       h.checkpoint(c1.subject, [recordKey(cut)], oldPhone, true, { n: 2, key: hex(oldPhone.signing) });
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
       expect(h.read().dispute).toBe(true);
+    });
+
+    // The audit of 24 December: the branch with the most writers is read, and one key made itself as many as it liked.
+    it('the writer’s own key going on after its ended term keeps its number', () => {
+      const h = history();
+      const me = hex(h.O.key.signing);
+      const c1 = h.next(h.O.key)!;
+      const end = h.checkpoint(c1.subject, [], h.O.key, true, null);
+      // As the next in number: no checkpoint.
+      h.checkpoint(end.subject, [], h.O.key, true, { n: 2, key: me });
+      expect(h.read()).toMatchObject({ open: true, ended: true, appointed: 1 });
+      const again = h.checkpoint(end.subject, [], h.O.key, true, { n: 1, key: me });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, end.subject, again.subject]);
+      expect(h.read()).toMatchObject({ open: false, ended: false, writer: me, appointed: 1 });
+    });
+
+    it('a stolen writer, signed out, does not take the chain back by ending its term and appointing itself again', () => {
+      const h = history();
+      const phone = h.O.device();
+      const laptop = hex(h.O.key.signing);
+      h.letIn(h.O.key, h.person());
+      const c1 = h.next(h.O.key)!;
+      const cut = h.revokeKey(laptop, phone);
+      const c2 = h.checkpoint(c1.subject, [recordKey(cut)], phone, true, { n: 2, key: hex(phone.signing) });
+      // The laptop, from before it was signed out: its term ended and taken again, twice, with the numbers that once counted.
+      const e1 = h.checkpoint(c1.subject, [], h.O.key, true, null);
+      const a1 = h.checkpoint(e1.subject, [], h.O.key, true, { n: 2, key: laptop });
+      const e2 = h.checkpoint(a1.subject, [], h.O.key, true, null);
+      h.checkpoint(e2.subject, [], h.O.key, true, { n: 3, key: laptop });
+      // And with the number it keeps: a branch of one writer, however long.
+      let at = e1;
+      for (let i = 0; i < 4; i++) {
+        const a = h.checkpoint(at.subject, [], h.O.key, true, { n: 1, key: laptop });
+        at = h.checkpoint(a.subject, [], h.O.key, true, null);
+      }
+      for (const list of [h.records, [...h.records].reverse()]) {
+        expect(h.ids(h.read(list).chain)).toEqual([c1.subject, c2.subject]);
+        expect(h.read(list)).toMatchObject({ writer: hex(phone.signing), appointed: 2, dispute: false, tail: [] });
+      }
+    });
+
+    it('nor does an owner of before, from before the handover', () => {
+      const h = history();
+      const bo = h.person();
+      const old = hex(h.O.key.signing);
+      h.letIn(h.O.key, bo);
+      const c1 = h.next(h.O.key)!;
+      h.add(h.handover(h.O, h.O.key, bo), h.O.key);
+      const c2 = h.next(h.O.key)!;
+      const c3 = h.checkpoint(c2.subject, [], bo.key, true, { n: 2, key: hex(bo.key.signing) });
+      const e1 = h.checkpoint(c1.subject, [], h.O.key, true, null);
+      const a1 = h.checkpoint(e1.subject, [], h.O.key, true, { n: 2, key: old });
+      const e2 = h.checkpoint(a1.subject, [], h.O.key, true, null);
+      h.checkpoint(e2.subject, [], h.O.key, true, { n: 3, key: old });
+      const again = h.checkpoint(e1.subject, [], h.O.key, true, { n: 1, key: old });
+      h.checkpoint(again.subject, [], h.O.key, true, null);
+      for (const list of [h.records, [...h.records].reverse()]) {
+        expect(h.ids(h.read(list).chain)).toEqual([c1.subject, c2.subject, c3.subject]);
+        expect(h.read(list)).toMatchObject({ writer: hex(bo.key.signing), appointed: 2, dispute: false });
+        expect(h.judge(h.read(list).order).owner).toBe(bo.id);
+      }
     });
   });
 

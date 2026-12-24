@@ -16,11 +16,14 @@
 // (revoked, left behind by a recovery, dropped): nothing its key writes after counts. And the writer ends its term
 // itself by a checkpoint that places nothing and appoints no one (`ended`: the owner moves the writing to another
 // device of theirs, or takes the workspace off this one): any device of the owner's is appointed next, this one
-// too. One placing what is placed already counts for nothing.
+// too; but its own key going on is no new writer, and its number stays as it was. One placing what is placed already
+// counts for nothing.
 //
 // At a fork (readChain, its end): the branch with the most writers appointed, then the longest, then the least ID.
 // Nothing else is asked: a recovery, a handover, a term the writer ended are each followed by the next
-// appointment, which goes on over a branch the writer of before writes beside it. Two branches with as many, that end
+// appointment, which goes on over a branch the writer of before writes beside it (and that writer's key alone
+// cannot outnumber it: ending its term and taking it again adds nothing to its number; two keys that were both the
+// owner's can, each appointed after the other, which is fraud and a fork's to answer). Two branches with as many, that end
 // with two owners, are a dispute (`dispute`): every device reads the same one, and the people settle it, by the next
 // appointment (or the workspace claimed again, if need be). Two with as many and one owner are none: two devices of
 // theirs each became the writer while apart (each opening after an update, or left after a lost writer), one is read,
@@ -114,7 +117,7 @@ export interface Chain {
   owner: string | null;
   /** The writer at the chain's end, a signing key; none with no chain. */
   writer: string | null;
-  /** How many writers the chain has had: the next appointed is one more. */
+  /** How many writers the chain has had, one after another: the next appointed is one more, but the writer's own key going on after its term ended, which keeps the number. */
   appointed: number;
   /** The writer's term has ended, by a handover placed, its own key placed as cut, or its own word: only a checkpoint that appoints goes on. */
   open: boolean;
@@ -212,8 +215,10 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
     const step = top.step;
     // A record placed already on this path: no checkpoint.
     if (c.placed.some((k) => onPath.has(k))) continue;
-    // By the writer's key; or it appoints the next, another key than a writer's whose term stands.
-    if (c.appoints === undefined ? step.open || !step.writer || !c.signers.includes(step.writer) : c.appoints !== step.n + 1 || (c.signers[0] === step.writer && !step.open)) continue;
+    // By the writer's key; or it appoints the next, another key than a writer's whose term stands. The writer's own
+    // key going on after its term ended is no new writer and keeps its number (the audit of 24 December: a key alone
+    // ended its term and appointed itself again, as often as it took to outnumber the branch that had cut it).
+    if (c.appoints === undefined ? step.open || !step.writer || !c.signers.includes(step.writer) : c.appoints !== (c.signers[0] === step.writer ? step.n : step.n + 1) || (c.signers[0] === step.writer && !step.open)) continue;
     // A claim placed waits for a statement that makes it, whichever (1013; 0939 let it count with none held): every
     // device reads the same entries, or the states they work out would differ by what each happens to hold.
     const keys = c.placed.filter((k) => !k.startsWith('c:'));
@@ -311,12 +316,12 @@ export interface CheckpointSaid {
  * `stateAfter`: the state the log makes with these placed too (recordOrder gives it); none: a test's reading, whose
  * judge asks for none.
  */
-export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; settles?: number; waitingFor: string | null; appointed?: number; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
+export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: readonly MemberRecord[]; settles?: number; waitingFor: string | null; appointed?: number; writer?: string | null; stateAfter?: (placed: readonly string[]) => string }, appoints?: string): CheckpointSaid | null {
   const settles = read.settles ?? read.tail.length;
   if (!appoints && (read.waitingFor || !settles)) return null;
   const last = read.chain.length ? read.chain[read.chain.length - 1]! : null;
   const placed = read.tail.slice(0, settles).map(logKey);
-  return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(appoints ? { appoints: { n: (read.appointed ?? 0) + 1, key: appoints } } : {}) };
+  return { previous: last?.id ?? null, placed, state: read.stateAfter?.(placed) ?? NO_STATE, ...(appoints ? { appoints: { n: (read.appointed ?? 0) + (read.appointed && read.writer === appoints ? 0 : 1), key: appoints } } : {}) };
 }
 
 /** A state that says nothing, where none is asked for (a test's judge). */

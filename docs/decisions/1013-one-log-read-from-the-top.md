@@ -65,7 +65,8 @@ so a later version may say another kind, or none, with no change of protocol.
   beside Invite under People, on the writer's device where its owner has another.
 
 **Several branches.** Read: the one with the most writers appointed, then the longest, then the least ID. The same
-on every device holding the same records. Two with as many writers and the same owner are nothing to say (two of
+on every device holding the same records. The writers are counted one after another: a writer's own key going on
+after its term ended is no new writer, and keeps its number (the seventh audit, below). Two with as many writers and the same owner are nothing to say (two of
 the owner's devices each began the chain, or each went on after a lost writer, while apart: one is read, what the
 other placed is placed again). Two with as many that end with two owners are a *dispute*: Health says so, and the
 people settle it. Not where the branch read ends with a handover placed and the other does not: that is the
@@ -110,9 +111,12 @@ conventions are still the most important."* So:
   (before: a revocation reached back, 0708).
 - **Someone taken out, with a changed app, can add beside their removal** until the writer places it.
 - **A former owner, with a changed app, can write a branch from before the handover**; with as many writers it is
-  the dispute above. A stolen device of the owner's can no longer take the chain over by appointing itself (since 24
-  December an appointment needs the writer's term ended); where it holds the identity's key as well, its holder
-  can sign the owner's other devices out and go on as the owner would.
+  the dispute above, and with more it is read. One key alone cannot make it more: a stolen device signed out, or a
+  former owner's one device, stays at the number it had, and the branch that cut it is read (since 24 December an
+  appointment needs the writer's term ended, and a key that ends its own term and goes on keeps its number). Two
+  keys that were both the owner's at that point can, each appointed after the other: that is fraud, and the answer
+  is the workspace claimed again. Where a stolen device holds the identity's key as well, its holder can sign the
+  owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
 - **A writer made so while behind keeps what the lost writer settled only where it has not settled more itself**
   (the fifth audit, above): sign a lost device out from one that has synced.
@@ -324,6 +328,15 @@ In full in this file's history. In short:
   by the owner (under *What the rules do not do*). Tried for them: a workspace whose handover no one can confirm,
   claimed again by its owner, is theirs with a log of its own that their device confirms
   (`policy-audit-1224.test.ts`).
+- **24 December, a seventh audit**: at a fork the branch with the most writers is read, and one key alone could
+  raise its own count, by ending its term (a checkpoint placing nothing) and appointing itself again, as often as it
+  took. So a stolen writer, signed out by the owner on another device, read as the writer again with the signing
+  out unplaced; and a former owner, from before the handover, read as the owner; neither a dispute, nothing said to
+  anyone. What this record said of a stolen device above was not true. Mended in `readChain`: the writer's own key
+  going on after its term ended is appointed with the number it had, not the next (`nextCheckpoint` writes it so),
+  so a branch one key writes alone never outnumbers another. Built, with a test for each history
+  (`checkpoints.test.ts`). Left, by the owner's principle: two keys that were both the owner's passing the term
+  between them.
 
 ## Not decided
 

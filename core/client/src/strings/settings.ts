@@ -84,6 +84,11 @@ export const settingsStrings = {
     yoursCopy: 'Copy here…',
     /** How far this device has heard from your others (0461), under the list: why one may be missing. */
     yoursArriving: 'Your workspaces show here once your settings arrive from your other device.',
+    /** 1018: awaited, and no device holding them reached. */
+    yoursStalled: 'Your settings have not arrived from your other devices yet.',
+    yoursStartHere: 'Go on without them…',
+    yoursStartHereAsk: 'This device starts with settings of its own. Yours come once you add this device again from one that has them.',
+    yoursStartHereButton: 'Go on without them',
     yoursConnected: (names: string[]) => `Connected to ${list(names)}. New workspaces can take a few minutes to show.`,
     yoursNotConnected: (names: string[], ago: string | null) =>
       `Not connected to ${list(names)}${ago ? ` (last connected ${ago})` : ''}.`,

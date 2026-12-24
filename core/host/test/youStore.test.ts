@@ -319,6 +319,48 @@ describe('your settings’ workspace (0205)', () => {
     expect(desktopAgain.arriving).toBe(false);
   });
 
+  // The review of 24 December: with the device that vouched gone, your others, holding the same store, were never
+  // asked, and this one kept no settings and refused every change for good.
+  it('takes your store from another device that holds it, where the one that vouched is gone (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    const tablet = computer(ada, 'tablet');
+    await tablet.start();
+    await tablet.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
+    await until(async () => (await tablet.read())?.color === '#30a46c', 30_000, 'the tablet to take the store');
+    await until(async () => ((await laptop.source())?.workspace.records as { by: string }[]).some((r) => r.by === tablet.peers()?.node.myKey), 30_000, 'the laptop to hold the tablet’s records');
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktop = computer(ada, 'desktop', undefined, { copyMs: 20_000 });
+    await desktop.start();
+    await desktop.join(src);
+    expect(desktop.arriving).toBe(false);
+    expect((await desktop.read())?.color).toBe('#30a46c');
+  });
+
+  it('goes on with the store that was here, where you ask it to wait no longer for one that does not come (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktop = computer(ada, 'desktop', undefined, { copyMs: 2_000 });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    expect(desktop.stalled).toBe(false);
+    await desktop.join(src);
+    expect(desktop.host).toBeNull();
+    expect(desktop.stalled).toBe(true);
+    await expect(desktop.change({ name: 'Ada' })).rejects.toThrow();
+    await desktop.startHere();
+    expect(desktop.arriving).toBe(false);
+    expect((await desktop.read())?.editorsOff).toEqual(['text']);
+    await desktop.change({ name: 'Ada' });
+    expect((await desktop.read())?.name).toBe('Ada');
+  });
+
   // Found by the review of 1018 (24 December): a note left by a try that failed, and a store opened here since, which
   // the next try removed as if it were a copy cut short.
   it('puts a store opened here aside, never removes it, where a note of a store still to be taken was left (1018)', async () => {

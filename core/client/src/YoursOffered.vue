@@ -18,7 +18,7 @@ const props = defineProps<{
   asking?: boolean;
   askError?: unknown;
 }>();
-const emit = defineEmits<{ copy: [w: YourWorkspace]; ask: [] }>();
+const emit = defineEmits<{ copy: [w: YourWorkspace]; ask: []; startHere: [] }>();
 
 const line = computed(() => (props.quiet ? null : yoursSyncLine(props.now)));
 const askLine = computed(() => yoursAskLine(props.now));
@@ -39,7 +39,12 @@ const askLine = computed(() => yoursAskLine(props.now));
       </button>
     </div>
     <ErrorBanner v-if="askError" :error="askError" inline :data-testid="`${testid}-ask-error`" />
-    <p v-if="line" class="muted yours-sync" role="status" :data-testid="`${testid}-sync`">{{ line }}</p>
+    <!-- Awaited from another device of yours, and none reached (1018): said, with the way on. -->
+    <div v-if="now.stalled" class="yours-ask">
+      <p class="muted" :data-testid="`${testid}-stalled`">{{ S.settings.yoursStalled }}</p>
+      <button type="button" :data-testid="`${testid}-start-here`" @click="emit('startHere')">{{ S.settings.yoursStartHere }}</button>
+    </div>
+    <p v-else-if="line" class="muted yours-sync" role="status" :data-testid="`${testid}-sync`">{{ line }}</p>
   </div>
 </template>
 

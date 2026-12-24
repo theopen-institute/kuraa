@@ -65,6 +65,8 @@ const READ_POLL_MS = 2_000;
 const OWNER_KEY = 'kuraa.youperson';
 /** The longest pause between two tries at taking your store from another device of yours (1018). */
 const TAKE_AGAIN_MOST_MS = 15 * 60_000;
+/** How many other devices of yours, of those the store's records were passed on by, are asked for it beside the one that vouched. */
+const ALSO_MOST = 8;
 
 export interface YouKeeperOptions {
   /** The store's folder (~/.kuraa/you). */
@@ -824,6 +826,32 @@ export class YouKeeper {
     return !!this.joining || this.awaited;
   }
 
+  /** Awaited still after a try that did not reach any device holding it: the page offers to go on without it (startHere). */
+  get stalled(): boolean {
+    return this.awaited && this.failed > 0;
+  }
+
+  /**
+   * Go on without the store awaited from another device of yours, as you ask (the review of 24 December: where the
+   * device it was to come from was gone for good, this one kept no settings and refused every change, however long
+   * it waited, after a recovery too): the note of it dropped, the store that was here put back, or one founded.
+   * Yours is taken again where a device that holds it vouches for this one anew (join).
+   */
+  async startHere(): Promise<void> {
+    await this.joining?.catch(() => undefined);
+    const t = await this.taking();
+    if (!t || this.running || this.closed || this.o.readOnly) return;
+    if (!(await this.lock())) throw new HttpError(409, READ_ONLY);
+    await rm(this.o.dir, { recursive: true, force: true });
+    if (t.aside && isThereFollowing(t.aside)) await rename(t.aside, this.o.dir);
+    await rm(this.takingFile, { force: true });
+    this.awaited = false;
+    this.failed = 0;
+    this.notBefore = 0;
+    this.o.log('your settings: no longer awaited from another device of yours, as you asked: this device goes on with its own');
+    await this.open();
+  }
+
   /** Its syncing with your other devices, while it is open: renamed with the device (0332). */
   peers(): Peers | null {
     return this.running?.host.peers ?? null;
@@ -870,10 +898,14 @@ export class YouKeeper {
     if (!had && aside) await rename(this.o.dir, aside);
     const given = this.o.peers();
     const { bootstrap, relays, lan } = given;
+    // Any device that holds the store gives it, not the one that vouched alone (the review of 24 December: with that
+    // one gone, your others, holding the same store, were never asked): those its records were passed on by.
+    const others = [...new Set((src.workspace.records as { by?: unknown }[]).map((r) => r?.by).filter((k): k is string => typeof k === 'string' && isHexKey(k) && k !== src.from.key))];
+    const also = others.slice(-ALSO_MOST).map((key) => ({ key, name: 'another device of yours' }));
     let copied;
     try {
       copied = await copyFromDevice({
-        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
+        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, also, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
         ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
         ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });

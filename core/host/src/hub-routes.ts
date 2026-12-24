@@ -525,6 +525,13 @@ const yoursRoutes: HubRoute[] = [
     const now = await parts.yourWorkspaces.yoursNow();
     return now ?? refused(res, 404, NOT_KEPT);
   }),
+  // Your settings awaited no longer, as you ask on this device (1018).
+  served(HUB_YOURS.startHere, 'yours', async ({ own, res }) => {
+    const you = own.you();
+    if (!you) return refused(res, 404, NOT_KEPT);
+    await you.startHere();
+    return { ok: true as const };
+  }),
   // A server device asking your computers for them (0467), as you confirm with your passkey.
   served(HUB_YOURS.ask, 'yours', async ({ parts, res }) => {
     const now = await parts.yourWorkspaces.serverDeviceAskYours();

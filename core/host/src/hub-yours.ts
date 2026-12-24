@@ -167,7 +167,7 @@ export class HubYours {
   async yoursNow(): Promise<YoursNow | null> {
     const arriving = !!this.p.you()?.arriving;
     const workspaces = this.p.profile.isServerDevice ? await this.serverDeviceOffers() : await this.offered();
-    if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [] } : null;
+    if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [], ...(this.p.you()?.stalled ? { stalled: true } : {}) } : null;
     const status = await this.p.you()?.peers()?.status().catch(() => null);
     const computers = (status?.devices ?? [])
       .filter((d) => !d.thisComputer && !d.server)

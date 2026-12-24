@@ -79,6 +79,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['DELETE', '/hub/api/components/a-component', 'owner'],
   ['GET', '/hub/api/you', 'yours'],
   ['PATCH', '/hub/api/you', 'yours'],
+  ['POST', '/hub/api/yours/start-here', 'yours'],
   ['GET', '/hub/api/you/themes', 'yours'],
   ['GET', '/hub/api/you/themes/dusk/font', 'yours'],
   ['PUT', '/hub/api/you/themes/dusk', 'yours'],

@@ -51,7 +51,7 @@ export interface Log {
 // should not.
 const EVENT = 0, CLAIM = 1, OPERATION = 2, REMOVAL = 3, CUT = 4, HANDOVER = 5;
 /** An operation that takes away: someone out, a computer dropped, a link closed. After what was made beside it (as a key's cut is). */
-const rankOf = (r: MemberRecord) => (r.op?.t === 'owner' ? HANDOVER : r.op?.t === 'revoke' || r.op?.t === 'drop' || r.op?.t === 'unlink' ? REMOVAL : OPERATION);
+const rankOf = (r: MemberRecord, followed?: ReadonlySet<string>) => (r.op?.t === 'owner' ? (followed?.has(r.subject) ? OPERATION : HANDOVER) : r.op?.t === 'revoke' || r.op?.t === 'drop' || r.op?.t === 'unlink' ? REMOVAL : OPERATION);
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -67,8 +67,9 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * identities' claims on one signing key, the first in the log stands for good (0939: what is placed, then by key),
  * and the others' statements for it are not in the order.
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).
+ * `followed`: a handover this device followed in the chain of before the log began again (below, at the ranks).
  */
-export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true): Log {
+export function logOrder(records: readonly MemberRecord[], workspace: string, placed: readonly string[], withTail = true, followed?: string | null): Log {
   const mine = records.filter((r) => r.workspace === workspace);
   const held = new Map<string, MemberRecord>();
   const claims = new Map<string, MemberRecord[]>();
@@ -177,7 +178,19 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     return id;
   };
   for (const id of left) if (!waits.has(`p:${id}`)) waits.set(`p:${id}`, lacking(id));
-  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, rankOf(ops.get(id)!));
+  // TRANSITION(1013, until 0.39): a handover made final by the chain of before the log began again, and those before it, go as operations do.
+  // An earlier version had settled them (0942), and this device kept the last it followed. Read from the top with no
+  // chain, a handover goes after everything that cuts a key, so one long settled fell after a later move or recovery
+  // of its giver's identity and counted no more, with all the new owner had done (the review of 24 December). The
+  // device that followed it places it as it was settled, before those cuts, in the first checkpoint of the new form.
+  const final = new Set<string>();
+  for (const todo = followed ? [followed] : []; todo.length;) {
+    const r = ops.get(todo.pop()!);
+    if (!r || final.has(r.subject)) continue;
+    final.add(r.subject);
+    todo.push(...(r.parents ?? []));
+  }
+  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, rankOf(ops.get(id)!, final));
   // The revocations: each after the operations its maker had seen that are held (one naming an operation not held
   // waits for nothing: it would wait for good where that operation was let go of).
   for (const [key, r] of held) if (r.kind === 'revoke-key' && !done.has(key)) node(key, r, CUT);
@@ -196,6 +209,8 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
       // found it no one's and counted.
       if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key, r.n));
+      // A handover, its giver's identity's own act (0979): after the change that brought in the key that gave it.
+      if (r.op?.t === 'owner') on.push(bringing(r.person, r.op.personKey));
     }
     for (const k of new Set(on)) {
       if (!k || k === n.key || !nodes.has(k)) continue;

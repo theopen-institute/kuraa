@@ -829,8 +829,13 @@ export class Identity {
 
   /** The genesis this workspace is pinned to (0915): the one this device made, or the one named by the link it joined by. Null: none kept. */
   async pin(): Promise<string | null> {
+    // TRANSITION(1013, until 0.39): the handover this device followed in the chain of before the log began again, read once (orderOf).
+    this.followed ??= (await this.settings.get('kuraa.handover')) ?? '';
     return this.settings.pin();
   }
+
+  /** The handover this device followed in the chain of before the log began again (log.ts, logOrder); '': none; not read yet: undefined. */
+  private followed: string | undefined;
 
   /** Keep the genesis this device trusts: made or founded here, or named by the link it joined by (pin). */
   async setPin(genesis: string): Promise<void> {
@@ -877,13 +882,9 @@ export class Identity {
     await this.setPin(genesis);
   }
 
-  /**
-   * The checkpoints held from before the log began again (1013): those saying no state, or naming no signing key.
-   * While the carry that asks this stands, every version says a state in each checkpoint it writes; one that is to
-   * say none comes after the carry has gone.
-   */
+  /** How many checkpoints are held from before the log began again (1013; checkpointsBefore, below). */
   async checkpointsBefore(): Promise<number> {
-    return (await this.records()).filter((r) => r.kind === 'checkpoint' && (!r.state || !r.signer)).length;
+    return checkpointsBefore(await this.records()).size;
   }
 
   /**
@@ -895,11 +896,13 @@ export class Identity {
     return this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
       const records = await this.records();
-      const kept = records.filter((r) => !(r.kind === 'checkpoint' && (!r.state || !r.signer)));
-      if (kept.length === records.length) return 0;
-      await this.store.writeRecords(kept);
-      await this.forgetChain();
-      return records.length - kept.length;
+      const before = checkpointsBefore(records);
+      if (!before.size) return 0;
+      await this.store.writeRecords(records.filter((r) => !(r.kind === 'checkpoint' && before.has(`${r.subject}\0${r.by}`))));
+      // The handover this device followed in their chain is kept (pin; log.ts, logOrder): the first checkpoint of the
+      // new form places it as it was settled.
+      this.agreed.clear();
+      return before.size;
     });
   }
 
@@ -907,6 +910,7 @@ export class Identity {
   private async forgetChain(): Promise<void> {
     // TRANSITION(1013, until 0.39): the handover a device of before 0.37 kept as followed, unset.
     await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
+    this.followed = '';
     this.agreed.clear();
   }
 
@@ -998,9 +1002,9 @@ export class Identity {
   private readonly agreed = new Set<string>();
 
   private orderOf(records: MemberRecord[], workspace: string, pin: string | null): SettledRecords {
-    const key = `${workspace}\0${pin ?? ''}\0${this.listKey(records)}`;
+    const key = `${workspace}\0${pin ?? ''}\0${this.followed ?? ''}\0${this.listKey(records)}`;
     if (this.orderMemo?.key === key) return this.orderMemo.value;
-    const value = recordOrder(records, workspace, pin, this.agreed);
+    const value = recordOrder(records, workspace, pin, this.agreed, undefined, this.followed);
     this.orderMemo = { key, value };
     return value;
   }
@@ -1016,7 +1020,13 @@ export class Identity {
   async settled(): Promise<SettledRecords> {
     const ws = await this.workspace();
     const records = await this.records();
-    return this.orderOf(records, ws?.id ?? '', await this.pin());
+    const read = this.orderOf(records, ws?.id ?? '', await this.pin());
+    // TRANSITION(1013, until 0.39): the handover followed in the chain of before, placed by the new one: kept no longer.
+    if (this.followed && read.keys.includes(`p:${this.followed}`)) {
+      this.followed = '';
+      await this.settings.write((g) => g.unsetSetting('kuraa.handover'));
+    }
+    return read;
   }
 
   /** The policy operations on record in this workspace, by ID. */
@@ -1518,3 +1528,19 @@ function saying(r: Record<string, unknown>): string {
 /** Whether a record made now would say just what `r` says (0745). */
 const sameSaying = (r: MemberRecord, now: Record<string, unknown>): boolean => saying(r as unknown as Record<string, unknown>) === saying(now);
 
+/**
+ * The checkpoints among `records` from before the log began again (1013), each record by its ID and who passed it on: those naming no signing key, and those
+ * that say no state, appoint no writer and follow none that does either (a chain of the new form begins with one
+ * that appoints, so one of its that says no state, as a later version may, is not taken for one of before).
+ */
+function checkpointsBefore(records: readonly MemberRecord[]): Set<string> {
+  const byId = new Map(records.filter((r) => r.kind === 'checkpoint').map((r) => [r.subject, r]));
+  const now = (r: MemberRecord | undefined): boolean => {
+    for (const seen = new Set<string>(); r && !seen.has(r.subject); r = r.previous ? byId.get(r.previous) : undefined) {
+      if (r.state || r.n !== undefined) return true;
+      seen.add(r.subject);
+    }
+    return false;
+  };
+  return new Set(records.filter((r) => r.kind === 'checkpoint' && (!r.signer || !now(r))).map((r) => `${r.subject}\0${r.by}`));
+}

@@ -4,8 +4,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, found, grant, handOver, hex, letIn, meet, revokeBy, role, someone } from './policySim.js';
-import { makeOp } from '../src/peers/policyOps.js';
+import { another, clean, found, grant, handOver, hex, letIn, meet, recover, revokeBy, role, someone } from './policySim.js';
+import { makeOp, type PolicyEntry } from '../src/peers/policyOps.js';
 import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { signRecord, type MemberRecord } from '../src/peers/records.js';
 
@@ -61,6 +61,35 @@ describe('histories made and settled by 0.36.4, read from the top as the update 
   }
 });
 
+describe('a handover long settled, its giver’s identity recovered since, read from the top as the update reads it', () => {
+  // A handover goes after everything that cuts a key, so with no checkpoint left it fell after the recovery: the
+  // workspace was its giver's again, and what the new owner had done counted for nothing. A device that followed it
+  // in the chain of before kept which (0942), and reads it as it was settled.
+  it('counts still, with what the new owner did, on a device that had followed it', async () => {
+    const ada = someone('Ada'), bo = someone('Bo'), cy = someone('Cy');
+    const adas = await found(ada);
+    const bos = (await letIn(adas, bo))!;
+    await meet(adas, bos);
+    await handOver(adas, bo);
+    await adas.cp.writeNow();
+    await meet(adas, bos);
+    await grant(bos, cy, 'admin');
+    await bos.cp.writeNow();
+    await meet(adas, bos);
+    await recover(adas, [adas.key]);
+    await meet(adas, bos);
+    expect((await bos.id.policy()).owner).toBe(bo.id);
+    const ws = (await bos.id.workspace())!.id, pin = (await bos.id.pin())!;
+    const records = (await bos.id.records()).filter((r) => r.kind !== 'checkpoint');
+    const handover = records.find((r) => r.op?.t === 'owner')!.subject;
+    const p = policyRead(recordOrder(records, ws, pin, undefined, undefined, handover), ws, pin);
+    expect(p.owner).toBe(bo.id);
+    expect(p.role(cy.id)).toBe('admin');
+    // One that had not (it joined since): the giver's, until the first checkpoint reaches it.
+    expect(policyRead(recordOrder(records, ws, pin), ws, pin).owner).toBe(ada.id);
+  });
+});
+
 describe('more waiting than a checkpoint once placed (500)', () => {
   // The checkpoint that appoints must place what lets it (the cut of the lost writer's key, which comes late in the
   // order): past 500 entries it could not, and nothing settled again.
@@ -77,7 +106,7 @@ describe('more waiting than a checkpoint once placed (500)', () => {
     let parents = (await bos.id.policy()).heads;
     const made: MemberRecord[] = [];
     for (let i = 0; i < 520; i++) {
-      const e = makeOp(ws.id, { t: 'perm', path: `f${i}/`, write: ['admins'] } as never, parents, bos.key as never, by);
+      const e: PolicyEntry = makeOp(ws.id, { t: 'perm', path: `f${i}/`, write: ['admins'] } as never, parents, bos.key as never, by);
       parents = [e.id];
       made.push(signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, person: by!.person, n: by!.n } as never, deviceKey as never));
     }

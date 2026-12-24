@@ -68,8 +68,9 @@ export interface SettledRecords {
  * its order, then what is not placed yet. No checkpoint counts without a `pin`.
  * `judge`: what reads the chain, for a test that counts what it asks (else the records', judgeFor).
  * `agreed`: the checkpoints whose state the reader has worked out and found as said, kept between readings while it runs.
+ * `followed`: a handover this device followed in the chain of before the log began again (log.ts, logOrder).
  */
-export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge): SettledRecords {
+export function recordOrder(records: readonly MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>, judge?: ChainJudge, followed?: string | null): SettledRecords {
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
@@ -77,7 +78,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, writer: null, appointed: 0, open: false, ended: false, dispute: false, keys: [], final: [], waitingFor: null, disagrees: [] };
   const lastId = read.chain.length ? read.chain[read.chain.length - 1]!.id : null;
   const lastAt = lastId ? records.filter((r) => r.kind === 'checkpoint' && r.subject === lastId).map((r) => r.at) : [];
-  const log = logOrder(mine, workspace, read.keys);
+  const log = logOrder(mine, workspace, read.keys, true, followed);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
   for (const r of log.order) {

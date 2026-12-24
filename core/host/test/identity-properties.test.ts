@@ -258,7 +258,6 @@ async function play(steps: Step[]) {
       syncRemotesOrLater: async () => undefined,
       unapplied: () => false,
       markUnapplied: () => undefined,
-      forgetPolicy: () => undefined,
       inWorkspace: async () => {
         const v = await view();
         return (id) => !!v.policy.groups.get(WORKSPACE)?.has(id) || v.policy.out.people.has(id) || v.policy.servers.has(id);

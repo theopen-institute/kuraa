@@ -1242,13 +1242,12 @@ describe('the records’ count (0831 R3)', () => {
     const key = crypto.keyPair();
     return signRecord({ kind: 'signs', workspace: WS, subject: hex(key), proof: sign(signsMessage(hex(device)), key, 'device') }, device);
   });
-  type Step = { k: 'keep'; i: number } | { k: 'drop'; i: number } | { k: 'batch'; is: number[] } | { k: 'restore'; is: number[] } | { k: 'elsewhere'; is: number[] } | { k: 'gone' };
+  type Step = { k: 'keep'; i: number } | { k: 'drop'; i: number } | { k: 'batch'; is: number[] } | { k: 'elsewhere'; is: number[] } | { k: 'gone' };
   const at = fc.nat({ max: pool.length - 1 });
   const step: fc.Arbitrary<Step> = fc.oneof(
     fc.record({ k: fc.constant('keep' as const), i: at }),
     fc.record({ k: fc.constant('drop' as const), i: at }),
     fc.record({ k: fc.constant('batch' as const), is: fc.array(at, { maxLength: 4 }) }),
-    fc.record({ k: fc.constant('restore' as const), is: fc.array(at, { maxLength: 4 }) }),
     fc.record({ k: fc.constant('elsewhere' as const), is: fc.array(at, { maxLength: 6 }) }),
     fc.constant({ k: 'gone' as const }),
   );
@@ -1286,14 +1285,6 @@ describe('the records’ count (0831 R3)', () => {
               await store.batch(async () => {
                 for (const i of s.is) if (await store.keepRecord(pool[i]!)) held = [...held, pool[i]!];
               });
-            } else if (s.k === 'restore') {
-              // Some taken, then set back (intake.ts, setBack): as before.
-              const taken = await store.batch(async () => {
-                for (const i of s.is) await store.keepRecord(pool[i]!);
-                await store.restore(before);
-                return store.records();
-              });
-              expect(sigs(taken)).toBe(had);
             } else if (s.k === 'elsewhere') {
               // Another process (the CLI) writes the file: a time of its own, so its stamp differs whatever its size.
               held = [...new Map(s.is.map((i) => [i, pool[i]!])).values()];

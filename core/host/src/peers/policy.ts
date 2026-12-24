@@ -133,7 +133,7 @@ export function permissionPaths(path: string): string[] {
  * wrong: what a reading of the rules makes of the records, so a change in it after an update is what Health asks about
  * (0.34.0 passed over App Testing's first admits as `cut`, silently).
  */
-export type PassedOver = 'parents' | 'maker' | 'cut' | 'share';
+export type PassedOver = 'parents' | 'maker' | 'cut';
 
 /** What a Policy is made of. */
 export interface PolicyParts {

@@ -203,9 +203,6 @@ export class Identity {
         this.unapplied = true;
       },
       pin: () => this.pin(),
-      forgetPolicy: () => {
-        this.policyMemo = null;
-      },
       inWorkspace: async () => {
         const policy = await this.policy();
         const people = policy.groups.get(WORKSPACE);
@@ -1164,7 +1161,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; once: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; owners: Set<string>; linkMakers: Set<string>; trusted: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -1191,7 +1188,9 @@ export class Identity {
     // Who could own the workspace at all (0974): only a device of theirs writes a checkpoint that is taken.
     const ws = await this.workspace();
     const owners = possibleOwners(records, ws?.id ?? '', (await this.pin()) ?? pinIn(records, ws?.id ?? ''), (key, person) => personOfKey(w, key) === person);
-    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers };
+    // The keys the owner and the admins sign with: what a device full of operations still takes (records.ts, HELD_MOST).
+    const trusted = new Set([...w.personOf].filter(([, p]) => policy.isAdmin(p.key)).map(([key]) => key));
+    return { managers: policy.founded ? managers : null, persons, once, adminDevices: new Set(managers), assigners, owners, linkMakers, trusted };
   }
 
   /**

@@ -13,7 +13,6 @@ import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { logKey } from '../src/peers/log.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';
-import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
 import { appointsAfter, evaluate, joinOp, newSpace } from './policyOf.js';
 
 /**
@@ -650,17 +649,17 @@ describe('junk checkpoints (0974)', () => {
 });
 
 describe('junk and the limits (0941)', () => {
-  it('keys that are no one’s do not use up the share the members have together, and their operations are no heads', () => {
+  it('operations of keys that are no one’s are no heads, however many (1020: no share of them is counted)', () => {
     const ada = { key: crypto.keyPair(), id: 'a1'.repeat(32) };
     const bo = { key: crypto.keyPair(), id: 'b0'.repeat(32) };
     const personOf = (k: string) => [ada, bo].find((p) => hex(p.key) === k)?.id ?? null;
     const genesis = makeOp(WS, { t: 'genesis', state: { ...firstState(ada.id), groups: [[WORKSPACE, [[ada.id, 'admin'], [bo.id, 'member']]]] } }, [], ada.key);
     const junk: PolicyEntry[] = [];
     const tips: string[] = [];
-    for (let k = 0; k < OPERATIONS_MOST / SHARE_MOST; k++) {
+    for (let k = 0; k < 10; k++) {
       const key = crypto.keyPair();
       let tip = genesis.id;
-      for (let i = 0; i < SHARE_MOST; i++) {
+      for (let i = 0; i < 200; i++) {
         const e = makeOp(WS, { t: 'admit', link: i.toString(16).padStart(16, '0'), key: 'c0'.repeat(32) }, [tip], key);
         tip = e.id;
         junk.push(e);
@@ -668,11 +667,10 @@ describe('junk and the limits (0941)', () => {
       tips.push(tip);
     }
     const space = makeOp(WS, newSpace(WS, bo.id, [bo.id]), tips, bo.key);
-    // Before Bo's: no tip of theirs past each key's allowance is a head a new operation would name.
+    // Before Bo's: none of theirs is a head a new operation would name.
     const before = evaluate([genesis, ...junk], { workspace: WS, pin: genesis.id, personOf });
-    expect(before.heads.filter((h) => tips.includes(h))).toEqual([]);
-    expect(before.heads.length).toBeLessThanOrEqual(1 + tips.length);
-    expect(before.judged.length).toBe(tips.length * STRANGER_MOST);
+    expect(before.heads).toEqual([genesis.id]);
+    expect(before.judged.length).toBe(junk.length);
     const p = evaluate([genesis, ...junk, space], { workspace: WS, pin: genesis.id, personOf });
     expect(p.counted.has(space.id)).toBe(true);
     expect(p.heads).toContain(space.id);

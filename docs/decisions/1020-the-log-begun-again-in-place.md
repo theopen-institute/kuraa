@@ -102,8 +102,12 @@ at apart (*Later*).
    last beginnings, for a rewind. *Not built.*
 4. **Rewound**: the owner's device begins again from the state at a checkpoint of the chain, or a beginning kept.
    The route, and the dialog that says what is undone. *Not built.*
-5. **No share counted**: `shares`, `others`, `strangers` and PolicyTooLarge out of the judging and the intake;
-   `HELD_MOST` at the door. *Not built.*
+5. **No share counted**: `shares`, `others`, `strangers` and PolicyTooLarge out of the judging and the intake (with
+   the records set back and those refused remembered); `HELD_MOST` at the door (records.ts, `fullFor`: a full
+   device takes an operation only from a key the owner or an admin signs with, or where a checkpoint held places
+   it), said as before by the People line and Health. With no share of them counted, an operation refused of a key
+   that is no one's here is no head: anyone makes such keys, and each tip of theirs was a parent of the next
+   operation made. *Built* (`policy-too-large.test.ts`).
 6. **Said**: Health says a beginning (tidied or rewound, by whom), a state that differs, and a device's own changes
    not kept. The wiki's Policy pages. *Not built.*
 

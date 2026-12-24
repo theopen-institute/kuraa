@@ -26,7 +26,7 @@
 // only a device of someone who could own the workspace writes one that is taken (records.ts, judge), and far fewer than
 // this, as each places at least one record of the order; past it, those of the chain this device reads kept first.
 //
-// The people in the workspace are as many as its policy lets in (OPERATIONS_KEPT_MOST bounds that); a maker that is not
+// The people in the workspace are as many as its policy lets in (a device holds HELD_MOST operations at most, records.ts); a maker that is not
 // one of them (an identity made by anyone, a signing key no one in vouched for) is one of as many as anyone can make. Those
 // together, past OUTSIDERS_MOST, are kept only as far as they rank first: a flood of made-up makers can hold up someone
 // joining (whose vouch comes before the policy has them in), never anyone in the workspace.
@@ -40,7 +40,7 @@ export const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 
 
 /**
  * Checkpoints said with one signing key (0974): far more than a chain places, as each places at least one of the order's
- * records (at most OPERATIONS_KEPT_MOST operations, with key revocations and claims), and a device says each once.
+ * records (at most HELD_MOST operations of others, with key revocations and claims), and a device says each once.
  */
 export const CHECKPOINTS_MOST = 100_000;
 

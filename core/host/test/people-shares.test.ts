@@ -71,7 +71,6 @@ function device(inside: Set<string>, persons: Map<string, string>): { intake: Re
     syncRemotesOrLater: async () => undefined,
     unapplied: () => false,
     markUnapplied: () => undefined,
-    forgetPolicy: () => undefined,
     inWorkspace: async () => (who) => inside.has(who),
   };
   return { intake: new RecordIntake(ctx, MOST), store };

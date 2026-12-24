@@ -482,7 +482,23 @@ export interface Standing {
    * checkpoints held, by ID. Nothing of before is taken again from a device still behind (judge).
    */
   begun?: { pin: string; ops: Set<string>; checkpoints: Set<string> };
+  /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
+  held?: number;
+  trusted?: ReadonlySet<string>;
 }
+
+/**
+ * The most operations a device holds under one genesis before it takes only the owner's and the admins', and what a
+ * checkpoint places (1020): so whoever floods it can still be taken out, and the log begun again without theirs. A
+ * guard of this device, not a rule on anyone: no share of the log is counted (the shares of 0702 H6 and 0941 and the
+ * stop of 0136 were for the life of the workspace, and met by use), and the writer tidies the log long before
+ * (TIDIED_AT, judging.ts).
+ */
+export const HELD_MOST = 20_000;
+
+/** Whether a device holding `held` operations is full, and so passes this one over for now. */
+export const fullFor = (r: MemberRecord, s: Pick<Standing, 'held' | 'trusted' | 'placed'>): boolean =>
+  r.kind === 'policy' && (s.held ?? 0) >= HELD_MOST && !s.trusted?.has(r.signer ?? '') && !s.placed?.has(`p:${r.subject}`);
 
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
@@ -533,6 +549,8 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // Where the log has begun again (1020), nothing of before: a genesis only where it is the pinned one or goes on from
   // it; an operation only once its parents are held (one of before names some that never come); a checkpoint only
   // after one held, the first placing the pinned genesis. They wait, as what they wait for may yet come.
+  // A device full (HELD_MOST) takes only the owner's and the admins' operations, and those a checkpoint places.
+  if (fullFor(r, s)) return 'wait';
   if (s.begun && r.kind === 'policy') {
     const e = policyEntry(r);
     if (e.op.t === 'genesis' ? r.subject !== s.begun.pin && e.op.state.after !== s.begun.pin : !e.parents.length || !e.parents.every((p) => s.begun!.ops.has(p))) return 'wait';

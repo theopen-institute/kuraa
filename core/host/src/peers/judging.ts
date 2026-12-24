@@ -56,8 +56,6 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext): Polic
  * genesis apart): those a state it was taken up from stands for, and those of `order`.
  */
 function judged(j: Judging, order: PolicyEntry[]): Policy {
-  const many = j.s.known.size - 1 + new Set(order.filter((e) => e.op.t !== 'genesis' && !j.s.known.has(e.id)).map((e) => e.id)).size;
-  if (many > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(many);
   for (const e of order) judgeNext(j, e);
   return policyNow(j);
 }
@@ -89,7 +87,7 @@ export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext)
 /**
  * The next entry of the order, judged by the state as it stands and applied to it if it counts. One whose parents the
  * order has not all come to is passed over (the checkpoints' order has each after its parents), as is one by a key that
- * is no one's, by a key whose word had ended before it, or past its maker's share.
+ * is no one's, or by a key whose word had ended before it.
  */
 export function judgeNext(j: Judging, e: PolicyEntry): void {
   const { s, ctx, said } = j;
@@ -113,35 +111,16 @@ export function judgeNext(j: Judging, e: PolicyEntry): void {
     said.passedOver.set(e.id, 'cut');
     return;
   }
-  // Each one's share (0702, H6): past it, what they sign is passed over, and the others' together past
-  // OPERATIONS_MOST, so no one can make the policy too large to change; the owner's and admins' always judged, so
-  // whoever floods it can still be removed.
-  // A key that is no person's and no server's here (anyone makes as many as they like) has an allowance apart (0941),
-  // STRANGER_MOST each and OPERATIONS_MOST together: theirs never use up what the members have together.
-  if (!person && !s.servers.has(who)) {
-    const n = (s.shares.get(who) ?? 0) + 1;
-    if (n > STRANGER_MOST || s.strangers >= OPERATIONS_MOST) {
-      said.passedOver.set(e.id, 'share');
-      return;
-    }
-    s.shares.set(who, n);
-    s.strangers++;
-  } else if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
-    const n = (s.shares.get(who) ?? 0) + 1;
-    if (n > SHARE_MOST || s.others >= OPERATIONS_MOST) {
-      said.passedOver.set(e.id, 'share');
-      return;
-    }
-    s.shares.set(who, n);
-    s.others++;
-  }
   said.judged.push(e);
-  // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
-  // key cut, a share spent) was a head too, so anyone's junk was named by every operation made after it, as many
-  // parents as there were tips of it.
-  for (const p of e.parents) s.heads.delete(p);
-  s.heads.add(e.id);
   const refused = refusal(e, who, s, j.env);
+  // The heads, what a new operation names: of the operations judged alone (0941). One passed over (a key no one's, a
+  // key cut) was a head too, so anyone's junk was named by every operation made after it, as many parents as there
+  // were tips of it. Nor is one refused of a key that is no one's here (anyone makes such keys, and as many admits
+  // and joins as they like, 1020: no share of them is counted).
+  if (!refused || person || s.servers.has(who)) {
+    for (const p of e.parents) s.heads.delete(p);
+    s.heads.add(e.id);
+  }
   if (refused) {
     said.clashes.push({ lost: e.id, refused });
     return;
@@ -317,10 +296,6 @@ interface State {
   spaceCuts: Map<string, Map<string, string[]>>;
   /** The operations judged that none judged after names as a parent, the genesis at first: what a new one names (0941). */
   heads: Set<string>;
-  /** How many operations each maker not the owner nor an admin has had judged (0702, H6), and of those all together: people's, and keys' that are no one's (0941). */
-  shares: Map<string, number>;
-  others: number;
-  strangers: number;
   /** The people the genesis says are out, with what of theirs still counts (0915). */
   cutoffs: [string, string[]][];
   /** The removals from the workspace that applied, in the order: whom, by which operation, and what it said still counts of theirs. */
@@ -358,7 +333,7 @@ function firstStateOf(id: string, st: GenesisState): State {
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map((st.opens ?? []).map(([of, spaces]) => [of, [...spaces]])), spaceCuts: new Map((st.spaceCuts ?? []).map(([of, said]) => [of, new Map(said.map(([space, heads]) => [space, [...heads]]))])), handed: st.handed ?? 0,
-    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]),
+    heads: new Set([id]), cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]),
     removals: (st.removals ?? []).map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: [...r.cutoff] } : {}), ...(r.inSpaces ? { inSpaces: [...r.inSpaces] } : {}) })), drops: (st.drops ?? []).map((d) => ({ ...d })), known: new Set([id]),
   };
 }
@@ -402,27 +377,8 @@ export function stateOf(s: State, after: string): GenesisState {
   };
 }
 
-/**
- * The most operations of those not its owner or admins a workspace's policy is judged from (0136; 0702, H6): far more
- * than people make. Past it, theirs are passed over; the owner's and admins' still judged.
- */
-export const OPERATIONS_MOST = 10_000;
-/** The most operations judged of any one person, or server (0702, H6), but the owner's and admins'. */
-export const SHARE_MOST = 1_000;
-/**
- * The most operations judged of one key that is no person's and no server's where they fall (0941): such a key says
- * its join as a server, and its own drop; an admit by one counts for nothing.
- */
-export const STRANGER_MOST = 16;
-/** The most operations a workspace's history is worked out from at all (0136): what judging them takes is bounded. */
-export const OPERATIONS_KEPT_MOST = 20_000;
-/** A workspace's permission history is more than is worked out (0136): OPERATIONS_KEPT_MOST. */
-export class PolicyTooLarge extends Error {
-  constructor(readonly operations: number) {
-    super(`This workspace's history of permissions is too large to work out (${operations} operations): someone in it made far more than people do. Changes to who is in it and what they may do are no longer taken on this device.`);
-    this.name = 'PolicyTooLarge';
-  }
-}
+/** How many operations the log holds when the writer begins it again by itself (1020, tidied). */
+export const TIDIED_AT = 5_000;
 
 /** What judging operations needs, as far as the order has come. */
 interface Env {

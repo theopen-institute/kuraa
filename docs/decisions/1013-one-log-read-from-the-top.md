@@ -342,6 +342,23 @@ In full in this file's history. In short:
   questions of is given none to copy (`judging.ts`, `view`): 24 ms for the same, and nothing read otherwise (the
   28 real workspaces read as before). Left: the order itself (`logOrder`) still grows somewhat faster than its
   length, 0.8 s at 12,000, far past what a workspace holds.
+  Its third finding, the clock: a device took no record dated more than ten minutes ahead of its own clock,
+  whatever the kind. So a device whose clock ran a day fast had all it made left out by every other for that day:
+  its removals, and where it was the writer its checkpoints, on which the others' chain then ended. Nothing reads
+  those dates. Mended at the door (`records.ts`, `dateDecides`): a record is held back by its date only where the
+  date can decide something. And the four kinds of which the later by date still counted are numbered, as
+  statements have been since 0713, the number in what their maker signs: `ack` (as a binding), `founded` and
+  `joined` (past every word of a claim held), `continues` (past every word held for that identity); read by
+  `saidLater` in `founding.ts`, `continuity.ts` and `members.ts`. Before, the date was the passer-on's, so any
+  device passing an old word on again made it the latest. Records of these kinds made till 0.37 carry no number:
+  between two of them the date decides still, and they alone are held back by it (TRANSITION, until 0.39).
+  Tried by `clock-ahead.test.ts`. **Not changed, and why:** the links closed as a lost device is signed out
+  (`closeLinks`), which sets a link's date against the revocation's. Nothing the records hold orders a link and a
+  revocation; closing every link open when the revocation is taken would have each device that comes back weeks
+  later close the links made since; and saying in a link what its maker had seen is a new signed field for a rare
+  case whose worst is a link to make again, or one to close by hand. A link's record is still held back by its
+  date for it. Nor the numbers themselves, which are the clock's or one past the highest known: a device once far
+  ahead leaves a high number that another of the same person passes only once it has heard of it.
 
 ## Not decided
 

@@ -9,7 +9,8 @@
 // admin gives the other its place in the same way, and it leaves by itself once the other has everything.
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
-import { continuesMessage, sign, type MemberRecord } from './records.js';
+import { continuesMessage, sign, statementNumber, type MemberRecord } from './records.js';
+import { saidLater } from './recordIndex.js';
 import type { SigningKey } from '../signer.js';
 import type { Places } from './founding.js';
 
@@ -28,7 +29,7 @@ export interface ContinuityWork {
   /** The person a signing key is, or was (personOfKey). */
   personOfKey(key: string): Promise<string | null>;
   /** A continues record (0686). */
-  decide(subject: string, extra: Pick<MemberRecord, 'person' | 'signer' | 'proof'>): Promise<void>;
+  decide(subject: string, extra: Pick<MemberRecord, 'person' | 'signer' | 'proof' | 'n'>): Promise<void>;
   records(): Promise<MemberRecord[]>;
   /** The key an identity has now, as the records say; null where it is not known here, or in dispute. */
   identityKey(id: string): Promise<string | null>;
@@ -157,8 +158,11 @@ export function hasPlace(policy: Policy, was: string, next: string): boolean {
 export async function sayContinues(w: ContinuityWork, subject: string, next: string): Promise<void> {
   const key = await w.signingKey();
   const signer = key.publicKey.toString('hex');
-  if ((await w.records()).some((r) => r.kind === 'continues' && r.subject === subject && r.person === next && r.signer === signer)) return;
-  await w.decide(subject, { person: next, signer, proof: sign(continuesMessage(await w.workspace(), subject, next), key, 'device') });
+  const said = (await w.records()).filter((r) => r.kind === 'continues' && r.person === next);
+  if (said.some((r) => r.subject === subject && r.signer === signer)) return;
+  // Numbered past every word held for this identity (1013): of several the higher says whose place it takes.
+  const n = statementNumber(Math.max(0, ...said.map((r) => r.n ?? 0)));
+  await w.decide(subject, { person: next, signer, n, proof: sign(continuesMessage(await w.workspace(), subject, next, n), key, 'device') });
 }
 
 /**
@@ -193,7 +197,7 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
   };
   const { policy } = await w.policy();
   const entries = await w.entries();
-  const out = new Map<string, { lost: string; at: number }>();
+  const out = new Map<string, { lost: string; r: MemberRecord }>();
   for (const r of records) {
     if (!r.person || !r.signer || !policy.role(r.person)) continue;
     const by = await w.personOfKey(r.signer);
@@ -204,7 +208,7 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
     else if (!e && (by === r.subject || (everAdmin(policy, entries, by) && (await saidSo(r.subject, r.person))))) lost = r.subject;
     if (!lost || policy.role(lost)) continue;
     const had = out.get(r.person);
-    if (!had || had.at < r.at) out.set(r.person, { lost, at: r.at });
+    if (!had || saidLater(r, had.r)) out.set(r.person, { lost, r });
   }
   return new Map([...out].map(([next, v]) => [next, v.lost]));
 }

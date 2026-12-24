@@ -89,7 +89,7 @@ export class RecordIntake {
       back,
       left,
       ...(await this.ctx.managers()),
-      // Records dated ahead of this device's clock wait (FUTURE_MS).
+      // Records whose date can decide something wait while dated ahead of this clock (FUTURE_MS, dateDecides).
       now: this.ctx.clock(),
       // What the checkpoints held place: a key's revocation among them is taken whoever passes it on (judge).
       placed: new Set((await this.ctx.records()).flatMap((r) => (r.kind === 'checkpoint' ? r.placed ?? [] : []))),

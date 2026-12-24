@@ -24,7 +24,7 @@ import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
 import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
-import { policyEntry, readRecord, signRecord, type MemberRecord, type RecordKind } from './records.js';
+import { policyEntry, readRecord, signRecord, statementNumber, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
 import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
@@ -1212,8 +1212,10 @@ export class Identity {
     const policy = await this.policy(records);
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!policy.founded || !policy.heads.length || !(await this.devices(records)).in.has(self)) return false;
-    if ((latestBy('ack', self, records)?.policyHeads ?? []).join() === policy.heads.join()) return false;
-    await this.decide('ack', hashing('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads });
+    const latest = latestBy('ack', self, records);
+    if ((latest?.policyHeads ?? []).join() === policy.heads.join()) return false;
+    // Numbered as a binding is (1013): the higher is this device's latest, whatever its clock said.
+    await this.decide('ack', hashing('sha256').update(`kuraa-ack\0${policy.heads.join(',')}`).digest('hex'), { policyHeads: policy.heads, n: statementNumber(latest?.n) });
     return true;
   }
 

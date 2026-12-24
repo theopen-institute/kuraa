@@ -17,7 +17,8 @@ import type { HandoverGiver } from './policyMaking.js';
 import type { Successor } from './successor.js';
 import type { IssuedLink } from './invite.js';
 import { notCountedWords } from './clashes.js';
-import { foundedMessage, joinedMessage, sign, statementNumber } from './records.js';
+import { foundedMessage, joinedMessage, sign, statementNumber, type MemberRecord } from './records.js';
+import { saidLater } from './recordIndex.js';
 import type { KeyPair } from '../base/keys.js';
 import { xwingMake } from '../signerCore.js';
 import { withHistoryKey } from './invite.js';
@@ -903,7 +904,8 @@ export class Members {
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
     const signer = key.publicKey.toString('hex');
     const owner = f.owner!;
-    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims), key, 'device') });
+    const n = await this.claimNumber();
+    await this.node.identity.decide('founded', genesis, { person: owner, signer, places: f.roles, n, ...(f.reclaims ? {} : { contests: true as const }), proof: sign(foundedMessage(workspace, genesis, owner, f.roles, !f.reclaims, n), key, 'device') });
     // Said to the devices connected now: the device leaves right after.
     await this.node.membersChanged();
   }
@@ -920,7 +922,8 @@ export class Members {
     if (!person || !ws) throw new NotAllowed('This computer has no identity');
     const genesis = (await this.claimGenesis(link.granter)) ?? link.genesis;
     const key = await this.node.signingKeyNow();
-    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), proof: sign(joinedMessage(ws.id, genesis, person.id), key, 'device') });
+    const n = await this.claimNumber();
+    await this.node.identity.decide('joined', genesis, { person: person.id, signer: key.publicKey.toString('hex'), n, proof: sign(joinedMessage(ws.id, genesis, person.id, n), key, 'device') });
     await this.node.membersChanged();
   }
 
@@ -929,13 +932,17 @@ export class Members {
     const id = this.node.identity;
     const by = await id.personOfKey(granter);
     if (!by) return null;
-    let genesis: string | null = null;
-    let at = 0;
+    let last: MemberRecord | null = null;
     for (const r of await id.records()) {
       const theirs = r.kind === 'joined' ? r.person === by : r.kind === 'founded' && (await id.personOfKey(r.signer!)) === by;
-      if (theirs && r.at > at) [genesis, at] = [r.subject, r.at];
+      if (theirs && (!last || saidLater(r, last))) last = r;
     }
-    return genesis;
+    return last?.subject ?? null;
+  }
+
+  /** The number of the next word of a claim said here (`founded`, `joined`): past every one held (1013), so the latest said counts, whatever the clocks. */
+  private async claimNumber(): Promise<number> {
+    return statementNumber(Math.max(0, ...(await this.node.identity.records()).flatMap((r) => (r.kind === 'founded' || r.kind === 'joined' ? [r.n ?? 0] : []))));
   }
 
   /** The claim of ownership a link is for (0753), as this copy's notices say it, for the hub to ask by; null, none known. */

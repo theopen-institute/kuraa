@@ -10,6 +10,7 @@ import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { Cut } from './cuts.js';
 import { firstState, opHash, type GenesisState, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { MemberRecord } from './records.js';
+import { saidLater } from './recordIndex.js';
 
 /** A claim of ownership as made here: whose ownership it claims, whether it reclaims it, and the places offered. */
 export interface Founding {
@@ -146,11 +147,11 @@ export function foundedRecords(records: MemberRecord[], entries: Map<string, Pol
     if (r.kind !== 'founded') continue;
     if (r.subject === genesis) {
       // Signed by the key that signed the genesis: its claimant's word, no one else's.
-      if (entries.get(genesis)?.signer === r.signer && (!here || r.at > here.at)) here = r;
+      if (entries.get(genesis)?.signer === r.signer && (!here || saidLater(r, here))) here = r;
       continue;
     }
     const was = made.get(r.subject);
-    if (personOfKey(r.signer!) && policy.owner === r.person && (!was || r.at > was.at)) made.set(r.subject, r);
+    if (personOfKey(r.signer!) && policy.owner === r.person && (!was || saidLater(r, was))) made.set(r.subject, r);
   }
   const claims = [...made.values()].map((r) => ({
     claimant: personOfKey(r.signer!)!, owner: r.person!, reclaims: !r.contests, genesis: r.subject, at: r.at,

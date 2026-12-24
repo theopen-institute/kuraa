@@ -251,6 +251,16 @@ Nothing here reads a device's clock: devices that read theirs differently would 
 policies. An invite link's expiry is checked by the device that lets its holder in, by its clock,
 when it does (`admit`), and a link revoked is unlinked.
 
+Nor does a device hold a record back for its date, where the date decides nothing: an operation, a key's
+revocation, a change of an identity, a checkpoint and anything numbered are taken whenever their maker's clock
+says they were made, so a device whose clock runs ahead is heard like any other
+([1013](../decisions/1013-one-log-read-from-the-top.md)). Where the latest of several words counts (which key a
+device signs with, a person's statement for a device, what a device has seen of the policy, a claim of ownership
+and who went on in it, whose place a new identity takes), the higher number its maker signed counts, not the later
+date. Only two dates are still set against a clock: a record of those kinds made before they were numbered (till
+0.37), which waits while it is dated more than ten minutes ahead, and an invite link's, as when a lost device is
+signed out the links made before then are closed.
+
 ## No genesis pinned
 
 A workspace with no genesis pinned has no policy: it counts no operation, and none can be made in

@@ -210,6 +210,12 @@ export const vouchMessage = (key: string, person: string, name: string, held = f
  * the signer knows of), so a later statement is never numbered below an earlier one by a clock set back.
  */
 export const statementNumber = (after = 0) => Math.max(Date.now(), Math.floor(after) + 1);
+/**
+ * The number in what a signing key signs for a `continues`, `founded` or `joined` (1013, the seventh audit: of several
+ * the higher counts, as with a statement, where the date its passer-on gave had decided); none in one made before.
+ */
+// TRANSITION(1013, until 0.39): the forms with no number read, the later by date between two of them (recordIndex.ts, saidLater).
+const numbered = (n: number | undefined): (string | number)[] => (n !== undefined ? ['n', n] : []);
 /** A device's statement (0713): what a person's identity signs, numbered, to say a key is one of its person's devices, with its box key, key name and server device. */
 export const statementMessage = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
   Buffer.from(statementText(key, person, name, box, keyName, server, n));
@@ -229,16 +235,16 @@ export const keyNameMessage = (key: string, person: string, name: string, server
  * What a signing key signs to say that a removal from the workspace (`removal`, a policy operation's hash) took out
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
  */
-export const continuesMessage = (workspace: string, removal: string, person: string) => Buffer.from(signedText('kuraa-continues', workspace, removal, person));
+export const continuesMessage = (workspace: string, removal: string, person: string, n?: number) => Buffer.from(signedText('kuraa-continues', workspace, removal, person, ...numbered(n)));
 /** What an identity signs to say it goes on here as another of the same person's (1010); as itself: not after all. */
 export const goesOnMessage = (workspace: string, person: string, to: string, n: number) => Buffer.from(goesOnText(workspace, person, to, n));
 /**
  * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
  * with the places to give back (0689).
  */
-export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : [])));
+export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][], contests = false, n?: number) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places), ...(contests ? ['contests'] : []), ...numbered(n)));
 /** What a signing key signs to say its person goes on in the claim under `genesis`, leaving the workspace for it (0753). */
-export const joinedMessage = (workspace: string, genesis: string, person: string) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person));
+export const joinedMessage = (workspace: string, genesis: string, person: string, n?: number) => Buffer.from(signedText('kuraa-joined', workspace, genesis, person, ...numbered(n)));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
 export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -308,12 +314,25 @@ export function claimOf(key: string): { person: string; key: string } | null {
 export const shortKey = (r: MemberRecord) => hashing('sha256').update(recordKey(r)).digest('hex').slice(0, 16);
 
 /**
- * How far ahead of this device's clock a record may say it was made (0071):
- * further, and it waits until it is no longer ahead. The latest of some records
- * counts (the secret where the base has no order yet, 0517; which key a device signs with, a person's name), so one
- * dated years ahead would count for good.
+ * How far ahead of this device's clock a record whose date can decide something may say it was made (0071): further,
+ * and it waits until it is no longer ahead, as one dated years ahead would count for good. Those are few (DATED,
+ * below). Every other record is taken whatever its date (1013, the seventh audit: a device whose clock ran a day fast
+ * had its removals, its key events and, where it was the writer, its checkpoints left out by every other for that
+ * day, though nothing reads their date: their order is the chain's, and what each rests on).
  */
 export const FUTURE_MS = 10 * 60_000;
+/**
+ * The kinds of which the latest counts, by date where neither of two is numbered (recordIndex.ts, saidLater): made so
+ * before 0713 (signs, vouch) and before 0.37 (ack, continues, founded, joined).
+ */
+// TRANSITION(1013, until 0.39): unnumbered records of these kinds held back by their date; a link's stays (below).
+const DATED = new Set<RecordKind>(['signs', 'vouch', 'ack', 'continues', 'founded', 'joined']);
+/**
+ * Whether a record's date can decide something between devices: an unnumbered one of a kind the latest of which
+ * counts; and a link's, which is set against the date of a lost device's revocation (members.ts, closeLinks) and
+ * against this device's clock for what a spent link's topic is kept (inviting.ts).
+ */
+export const dateDecides = (r: Pick<MemberRecord, 'kind' | 'n'>) => r.kind === 'link' || (r.n === undefined && DATED.has(r.kind));
 
 const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 /** An X-Wing key (0755): its public half, 1216 bytes, hex. */
@@ -363,16 +382,16 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
-  anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
+  anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // An identity that goes on here as another (1010), by its own key. An older device reads it as no known kind.
   anyRecord.extend({ kind: z.literal('goes-on'), person: hexKey, personKey: identityKey, proof: signature, n: z.int().positive() }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
-  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional() }),
+  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000), contests: z.literal(true).optional(), n: z.int().positive().optional() }),
   // Someone gone on in a claim of ownership (0753): its genesis, the person, their signing key.
-  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature }),
+  anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // Its maker's statement (0918): the person and the statement's number, both or neither (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => (r.person === undefined) === (r.n === undefined)),
-  anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
+  anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional() }),
 ]);
 
 /** A record from another device, checked for shape and signature; null if it is not one. */
@@ -402,10 +421,10 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'xwing' && (!proven(xwingStatementMessage(rec.subject, rec.person!, rec.xwing!, rec.n!, rec.keyProof!), rec.personKey!) || !proven(xwingKeyMessage(rec.subject, rec.xwing!), rec.subject, rec.keyProof))) return null;
   // Its backup key's word alone (whether the identity's log names that backup key is for whoever reads it with the log).
   if (kind === 'backup-xwing' && !backupXwingHolds({ person: rec.subject, backup: rec.box!, xwing: rec.xwing!, proof: rec.proof! })) return null;
-  if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!, rec.n), rec.signer!)) return null;
   if (kind === 'goes-on' && !proven(goesOnMessage(rec.workspace, rec.subject, rec.person!, rec.n!), rec.personKey!)) return null;
-  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true), rec.signer!)) return null;
-  if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!, rec.contests === true, rec.n), rec.signer!)) return null;
+  if (kind === 'joined' && !proven(joinedMessage(rec.workspace, rec.subject, rec.person!, rec.n), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, signedEntry(rec))) return null;
   if (kind === 'checkpoint' && rec.signer !== undefined && !proven(checkpointMessage(rec.workspace, rec.subject), rec.signer)) return null;
@@ -492,7 +511,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (r.kind === 'revoke-key' && s.placed?.has(recordKey(r))) return 'take';
   if (r.kind === 'revoke-key' && s.placed && s.removed.has(r.by) && !s.back?.has(r.by)) return 'wait';
   if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined' || r.kind === 'continues') && s.left?.has(r.by))) return 'refuse';
-  if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
+  if (dateDecides(r) && r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop
   // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no

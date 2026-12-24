@@ -5,7 +5,7 @@ changes: [0136, 0702, 0753, 0915, 0941, 1013]
 ---
 # 1020 · The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
 
-**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. All six steps built (the host's side tried between devices in tests; the dialog and Health's lines typechecked, not tried in a browser; nothing on real devices).**
+**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. All six steps built (the host's side tried between devices in tests, the dialog opened in a browser test; nothing on real devices).**
 The owner: *"I really don't like these arbitrary caps. Isn't there a better way to do this, to distinguish between
 valid and spammy policy statements?"*; of claiming the workspace again as the answer to a log spoiled: *"is there any
 possibility of rewinding the log rather than refounding the workspace? I'm concerned about buggy code, as we've seen
@@ -133,7 +133,7 @@ at apart (*Later*).
    last beginning); the list names the genesis it was made under, and a choice from an older list does nothing. The
    dialog (*Go back to an earlier point…*, in People's actions, shown to the owner) lists them and says, behind its
    (?), that files and their history are not changed and open invitation links stop working. *Built* (host:
-   `begun-again.test.ts`; the dialog not tried in a browser).
+   `begun-again.test.ts`; the dialog: `devices.spec.ts`).
 5. **No share counted**: `shares`, `others`, `strangers` and PolicyTooLarge out of the judging and the intake (with
    the records set back and those refused remembered); `HELD_MOST` at the door (records.ts, `fullFor`: a full
    device takes an operation only from a key the owner or an admin signs with, or where a checkpoint held places

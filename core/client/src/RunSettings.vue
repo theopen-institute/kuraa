@@ -1,9 +1,8 @@
 <script setup lang="ts">
-// Running code's settings for this computer, on its page in Settings › Components (0585, step 3; all of them since
-// 1007): whether documents' code runs, and where; what it may install; whom this computer runs code for; its limits, what
-// a workspace may ask for, and where packages and tools are kept, under Advanced. The host owner's (0047), kept in the
-// host's settings and applied as Settings closes (hostSettings.ts). To anyone else, what the host lets code do (0201),
-// said, not changed.
+// Running code's settings for this computer, in Settings › Running code (1009): whether documents' code runs, and
+// where; what it may install; whom this computer runs code for; its limits, what a workspace may ask for, and where
+// packages and tools are kept, under Advanced. The host owner's (0047), kept in the host's settings and applied as
+// Settings closes (hostSettings.ts). To anyone else, what the host lets code do (0201), said, not changed.
 import { computed } from 'vue';
 import type { HostAllows, HubApi } from './api.js';
 import type { Shell } from './shell.js';
@@ -26,6 +25,8 @@ const shownEnvironment = computed(() => {
   const envs = view.value?.environments ?? [];
   return envs.find((e) => e.id === f.environment) ?? envs[0] ?? null;
 });
+/** Drawn again for a value refused as Settings closed: Advanced open, as the value may be in it. */
+const advancedOpen = !!props.form.error.value;
 const folder = useFolderChoice(props.form, () => props.shell, 'data');
 </script>
 
@@ -59,7 +60,7 @@ const folder = useFolderChoice(props.form, () => props.shell, 'data');
       </select>
       <span v-if="flagged('runFor')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.runFor!) }}</span>
     </div>
-    <details data-testid="pref-run-advanced">
+    <details :open="advancedOpen" data-testid="pref-run-advanced">
       <summary>{{ S.preferences.advanced }}</summary>
       <div>
         <div>
@@ -74,11 +75,11 @@ const folder = useFolderChoice(props.form, () => props.shell, 'data');
         <div>
           <div class="pref-note">{{ S.preferences.mayAsk }}<HelpTip :text="S.preferences.mayAskHelp" :about="S.preferences.mayAsk" /></div>
           <label class="pref-check"><input v-model="f.allowWrite" type="checkbox" :disabled="flagged('allowWrite')" data-testid="pref-allow-write"> {{ S.preferences.allowWrite }}
-            <span class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
+            <span v-if="f.allowWrite" class="pref-hint warn">{{ S.preferences.allowWriteHint }}</span>
             <span v-if="flagged('allowWrite')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowWrite!) }}</span>
           </label>
           <label class="pref-check"><input v-model="f.allowNetwork" type="checkbox" :disabled="flagged('allowNetwork')" data-testid="pref-allow-network"> {{ S.preferences.allowNetwork }}
-            <span class="pref-hint warn">{{ S.preferences.allowNetworkHint }}</span>
+            <span v-if="f.allowNetwork" class="pref-hint warn">{{ S.preferences.allowNetworkHint }}</span>
             <span v-if="flagged('allowNetwork')" class="pref-hint flag">{{ S.preferences.fromFlag(FLAGS.allowNetwork!) }}</span>
           </label>
         </div>

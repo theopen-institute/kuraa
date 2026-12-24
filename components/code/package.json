@@ -12,6 +12,7 @@
     "onByDefault": true,
     "scope": "person",
     "category": "code",
+    "settingsTopic": "running-code",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
     "runtimes": ["node", "bare"],

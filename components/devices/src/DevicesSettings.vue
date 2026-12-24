@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Your devices (decision 0181; the Devices' settings since 0298, the core's before): for each device its providers
-// give (0427 §4), whether it is paired, with a link to its provider's page in Settings › Components, where its
-// pairing is entered; and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
+// give (0427 §4), where it is not paired and its pairing is not in the same card (1009), a link to where it is entered;
+// and for each paired one, whether it may be changed from Kuraa (0252). Yours: kept in your
 // settings (`writes`, so on every computer of yours) and on this computer.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { FeatureSettings, Json, PageContext } from '@kuraa-writer/page-kit';
@@ -9,7 +9,7 @@ import { S } from './strings.js';
 import { settingsChanged } from './device-service.js';
 import { PAIRED, PAIRED_WRITES } from './routes.js';
 
-const props = defineProps<{ ctx: PageContext }>();
+const props = defineProps<{ ctx: PageContext; keyHere?: (feature: string) => boolean }>();
 
 interface Paired { id: string; label: string; feature: string; account: { name: string } | null; writes: boolean | null }
 
@@ -34,9 +34,10 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stop?.());
 
-const shown = computed(() => devices.value ?? []);
+/** One not paired is left out where its pairing's field is in the same card: the field says it. */
+const shown = computed(() => (devices.value ?? []).filter((d) => d.account || !props.keyHere?.(d.feature)));
 
-/** Its provider's page in Settings › Components, where its pairing is entered. */
+/** Its provider's settings, where its pairing is entered. */
 function pair(d: Paired) {
   props.ctx.window.openSettings({ section: 'components', kind: 'features', id: d.feature });
 }
@@ -80,7 +81,6 @@ async function writes(id: string, on: boolean) {
         </label>
         <p class="devices-settings-note" data-testid="devices-writes-about">{{ S.writesAbout(d.label) }}</p>
       </template>
-      <p class="devices-settings-note">{{ S.removeElsewhere(d.label) }}</p>
     </template>
     <p v-if="error?.id === d.id" class="devices-settings-problem" role="alert">{{ error.text }}</p>
   </section>

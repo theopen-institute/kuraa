@@ -1,0 +1,65 @@
+---
+status: done
+area: sync
+changes: [0205]
+---
+# 1018 · A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
+
+**Status: two faults the audit of 23 December found, mended. Neither tried on devices.**
+
+## 1. A reader takes the chain of a key cut since
+
+[0868](0868-sealed-packs-on-refs-of-their-own.md), *A key cut since*, says a carrier takes no new commit signed by a cut
+key, and a reader may, judging each plain commit inside it by the cut. The pack logs did so (0830: `signerReads`). The
+chains did not: taking one asked whose the device is now, and a device whose key a recovery left behind is no one's. So
+a recovery on a blank computer, in a workspace on sealed refs (every sealed one since 0914), copied the workspace from
+its server and refused the lost device's chain each time: an empty copy, with every byte and key there.
+
+**Decided, as 0868 has it.** Where a device's person does not read the space now, its chain is still taken if all of
+these hold (`readOnce`, nodeHistory.ts):
+
+- the device taking it is a person's, not a server's, and its person reads the space;
+- the chain's device signs with a key that was once a person's (revoked, or left behind in a recovery: `onceOfKey`);
+- that person reads the space now.
+
+A server and any other carrier take nothing more than before. A server's key was never a person's, so a server's chain
+is never taken this way; nor is one of somebody who no longer reads the space. The signature is checked as before, and
+the write gate judges each commit inside by the cut. *Built.* `recoveryKeyDoor.test.ts` now recovers on sealed refs too;
+it timed out before.
+
+## 2. Your settings' store, still to be taken, founds none meanwhile
+
+A device vouched for is handed where your settings are (0454), and copies them in the background. Where the other
+device was not reached in the copy's two minutes, or the app stopped first, the new device founded a store of its own:
+0205 had "not reached, the store here is put back", and with none here that meant a new one. Where they came from was
+held only in memory, so nothing tried again, and the two stores, with different IDs, never met. A server paired from
+that device then carried the wrong one as yours.
+
+**Decided: the rule a server device has (0384, "it never founds one of its own") holds for every device while a store
+is on its way.**
+
+- Before the copy begins, where it comes from is written beside the store (`you.taking.json`, readable by its owner
+  only): whose it is, the workspace and the device to copy from, and where the store that was here is put aside. Not
+  the key your settings are sealed with, nor the other device's address on its own loopback.
+- While that file is there, opening the store takes it again and founds nothing: as the app starts, as your identity
+  changes, and each minute while none is open. Settings › You goes on saying that your workspaces show once your settings arrive.
+- A copy that fails leaves nothing of itself; what was here stays aside. Once the copy is whole the file says so, so
+  an app stopped then opens it without copying again. The file goes once the store is open and what was put aside is
+  filled in. A stop anywhere between is finished at the next start.
+- Where this device has another identity by then, the file is dropped and what was put aside is put back.
+
+This changes 0205: not reached, the store that was here is not put back and opened, but kept aside until yours is in.
+*Built* (youStore.ts); youStore.test.ts fails a copy, starts again and takes it.
+
+## Not decided
+
+- Whether a device that waits long should say more than that, and offer to start with settings of its own.
+  A device whose only source is gone for good waits until it is vouched for again or recovers. Recommended: leave it,
+  until someone meets it.
+
+## Later
+
+- Each try copies from the one device that vouched (or the server a recovery found). It could ask any device of
+  yours, as a workspace's copy does (`also`), once the store's records name them.
+- A try looks for two minutes of every three while none is open. On a phone that may want a longer pause after the
+  first few.

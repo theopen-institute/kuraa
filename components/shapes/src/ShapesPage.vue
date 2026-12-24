@@ -85,7 +85,6 @@ async function make(base: string | null) {
   <div class="shapes-page" data-testid="shapes-page">
     <header class="shapes-page-head">
       <h2>{{ S.pageTitle }}</h2>
-      <p class="shapes-about">{{ S.pageAbout }}</p>
     </header>
     <section v-for="group in [{ rows: components, heading: S.fromComponents, empty: S.noneFromComponents }, { rows: written, heading: S.writtenHere, empty: S.noneWrittenHere }]" :key="group.heading" class="shapes-group">
       <div class="shapes-group-head">

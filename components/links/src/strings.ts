@@ -33,7 +33,7 @@ export const S = {
   /** Settings: rendering outside Kuraa. */
   outside: 'Outside Kuraa',
   outsideAbout: 'Makes links between documents work in Pandoc or Quarto: pandoc --lua-filter=kuraa-links.lua',
-  saveFilter: 'Save the Pandoc filter',
+  saveFilter: 'Save a file for Pandoc and Quarto',
   /** Linked from: the documents that link to the open one. */
   linkedFrom: 'Linked from',
   noneLinks: 'No document links here.',

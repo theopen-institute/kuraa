@@ -38,8 +38,8 @@
 // workspace, so said by Done once changed). Refused (a value not valid), it
 // stays open at that section, saying why, with Discard changes.
 //
-// Another workspace is opened from here (0552), by its key or the chooser at the
-// foot of the list, the window staying open on it, at the same section, so
+// Another workspace is opened from here (0552), by its key or the chooser in the
+// bar at the foot (on a phone, at the foot of the list), the window staying open on it, at the same section, so
 // several workspaces' settings are changed one after another: the document's
 // header written first, as closing would, the rest following the workspace now
 // open (Workspace read again for it).
@@ -52,7 +52,7 @@ import type { HostApi, HubApi, WorkspaceInfo } from './api.js';
 import type { Settings } from './settings.js';
 import { SETTINGS_GROUPS, topicOf, type ComponentsPlace, type SettingsSection } from './settingsSections.js';
 import type { SettingsTopic } from '@kuraa-writer/feature-kit';
-import { narrowNow, PHONE_QUERY } from './widths.js';
+import { PHONE_QUERY, useNarrow } from './widths.js';
 import type { YouPlace } from './settingsWindow.js';
 import { useHostSettings } from './hostSettings.js';
 import type { Shell } from './shell.js';
@@ -66,6 +66,7 @@ import ComponentsElsewhere from './ComponentsElsewhere.vue';
 import SettingsAcknowledgments from './SettingsAcknowledgments.vue';
 import SettingsHost from './SettingsHost.vue';
 import SettingsWorkspace from './SettingsWorkspace.vue';
+import SettingsWorkspaceSwitch from './SettingsWorkspaceSwitch.vue';
 import SettingsYou from './SettingsYou.vue';
 import RetireDialog from './RetireDialog.vue';
 import SignOutDialog from './SignOutDialog.vue';
@@ -182,7 +183,8 @@ const section = ref<SettingsSection>(sectionOf(props.section));
  * On a phone (0879), the list of sections is a screen of its own: shown first where no section was asked for, and
  * again by ‹ Settings at a section's head. Above a phone's width the list is beside the section, whatever this says.
  */
-const listShown = ref(props.section === null && narrowNow(PHONE_QUERY));
+const phone = useNarrow(PHONE_QUERY);
+const listShown = ref(props.section === null && phone.value);
 /** Where in Components it is opened at: as asked, or where a setting refused as the window closes is. */
 const componentsAt = shallowRef<ComponentsPlace | null>(props.at ?? null);
 // A place asked for while open (0502: a link from another app): there, as it would have opened.
@@ -237,6 +239,8 @@ const nav = computed(() => SETTINGS_GROUPS.map((g) => ({ id: g.id, sections: g.s
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : id === 'editor' ? S.sections.editorAbout
     : id === 'notifications' ? S.sections.notificationsAbout
+    : id === 'connections' ? S.sections.connectionsAbout
+    : id === 'running-code' ? S.sections.runningCodeAbout
     : available.value ? S.sections.componentsOn(available.value.on, available.value.of, available.value.attention) : '',
   /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
   pending: id === 'components' && !available.value,
@@ -267,8 +271,10 @@ const heading = computed((): { title: string } => {
     case 'you': return { title: S.sections.you };
     case 'document': return { title: props.docName ?? S.sections.document };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace };
-    case 'editor': return { title: S.sections.editor };
-    case 'notifications': return { title: S.sections.notifications };
+    case 'editor':
+    case 'notifications':
+    case 'connections':
+    case 'running-code': return { title: S.sections[section.value] };
     case 'components': return { title: S.sections.components };
     case 'acknowledgments': return { title: S.sections.acknowledgments };
     default: return { title: S.sections.host };
@@ -328,7 +334,7 @@ function thenClose(then: () => void) {
   void close(then);
 }
 
-/** The hub's workspaces as arranged (0463), with their keys (0532): one chosen at the list's foot opened here (0552). */
+/** The hub's workspaces as arranged (0463), with their keys (0532): one chosen at the window's foot opened here (0552). */
 const workspaceKeys = inject(WORKSPACE_KEYS, null);
 const workspaceChoices = computed(() => {
   const list = workspaceKeys?.workspaces.value ?? [];
@@ -358,12 +364,8 @@ async function beforeSwitch(): Promise<boolean> {
   return true;
 }
 
-async function chooseWorkspace(e: Event) {
-  const select = e.target as HTMLSelectElement;
-  const id = select.value;
-  // Shown as open until it is: the window follows the workspace as it opens.
-  select.value = props.hubWorkspace ?? '';
-  if (id !== props.hubWorkspace && (await beforeSwitch())) emit('switchWorkspace', id);
+async function chooseWorkspace(id: string) {
+  if (await beforeSwitch()) emit('switchWorkspace', id);
 }
 defineExpose({ beforeSwitch });
 
@@ -390,13 +392,6 @@ function onEscape() {
           </div>
           <!-- Three groups, kept apart (1009): the core's, what components bring, and at the foot what Kuraa is built on. -->
           <template v-for="g in nav" :key="g.id">
-            <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
-            <label v-if="g.id === 'about' && workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">
-              <span class="settings-switch-label">{{ S.sections.switchWorkspace }}</span>
-              <select :value="hubWorkspace" data-testid="settings-switch-workspace" @change="chooseWorkspace">
-                <option v-for="w in workspaceChoices" :key="w.id" :value="w.id">{{ w.label }}</option>
-              </select>
-            </label>
             <div class="settings-nav-group" :data-testid="`settings-group-${g.id}`">
               <button
                 v-for="n in g.sections"
@@ -414,6 +409,8 @@ function onEscape() {
               </button>
             </div>
           </template>
+          <!-- Another workspace, the window staying open on it (0552): on a phone here, as the bar at the foot is not shown there. -->
+          <SettingsWorkspaceSwitch v-if="phone && hubWorkspace && workspaceChoices.length" :choices="workspaceChoices" :current="hubWorkspace" :first-key="firstKey" @choose="chooseWorkspace" />
         </nav>
         <div ref="content" class="settings-content">
           <header class="settings-head">
@@ -423,7 +420,7 @@ function onEscape() {
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
               <!-- Duplicate… (0914) beside it (0953), on a computer of your own: its folder copied beside it, the copy a
                    workspace of your own. -->
-              <span v-if="section === 'workspace' && workspace && canDuplicateWorkspace" class="settings-head-command"><button type="button" data-testid="menu-duplicate-workspace" @click="thenClose(() => emit('duplicateWorkspace'))">{{ S.menu.duplicateWorkspace }}</button><HelpTip :text="S.menu.duplicateAbout" :about="S.menu.duplicateWorkspace" /></span>
+              <span v-if="section === 'workspace' && workspace && canDuplicateWorkspace" class="settings-head-command"><button type="button" data-testid="menu-duplicate-workspace" @click="thenClose(() => emit('duplicateWorkspace'))">{{ S.menu.duplicateWorkspace }}</button></span>
               <!-- Signing out of this device, so someone else can use it (0402), beside You's name as Rename… is beside the
                    workspace's (0772): where the device keeps people. Who else is signed in is the People menu's (0690). -->
               <button v-if="section === 'you' && people" type="button" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
@@ -478,7 +475,7 @@ function onEscape() {
             @permissions="(p) => thenClose(() => emit('permissions', p))"
             @open="(p) => thenClose(() => emit('openFile', p))"
           />
-          <!-- The core's settings for this computer (1007): a component's are on its page. -->
+          <!-- The core's settings for this computer (1007): a component's are in its topic (1009) or on its page. -->
           <SettingsHost
             v-show="section === 'host'"
             :hub="hub"
@@ -536,6 +533,8 @@ function onEscape() {
       <button type="button" class="settings-x" :title="S.common.close" :aria-label="S.common.close" :disabled="busy" data-testid="settings-x" @click="close()">×</button>
 
       <div :class="['modal-actions', 'settings-done', { waiting }]">
+        <!-- Another workspace, the window staying open on it (0552): for every section, so here and not among them. -->
+        <SettingsWorkspaceSwitch v-if="!phone && hubWorkspace && workspaceChoices.length" :choices="workspaceChoices" :current="hubWorkspace" :first-key="firstKey" @choose="chooseWorkspace" />
         <!-- Changed: said once, here by Done, where it happens. -->
         <p v-if="hostForm.error.value" class="components-error" role="alert" data-testid="pref-error">{{ hostForm.error.value }}</p>
         <p v-else-if="hostChanged" class="pref-note pending" data-testid="pref-pending">{{ S.preferences.applyOnClose }}<HelpTip :text="S.preferences.applyOnCloseHelp" /></p>

@@ -236,10 +236,9 @@ const mine = (c: ComponentInfo) => c.from === 'folder' && !!c.id && !c.removed;
     <p v-if="notice" class="menu-facts" role="status" data-testid="component-added">{{ notice }}</p>
     <!-- Three ways in (0925 §1): a git repository first, a zip file, a folder. -->
     <form v-if="canAdd && git" class="elsewhere-git" data-testid="component-git" @submit.prevent="addGit">
-      <label>{{ S.elsewhere.gitUrl }} <input v-model="git.url" type="url" required :placeholder="S.elsewhere.gitUrlPlaceholder" data-testid="component-git-url" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
+      <label><span>{{ S.elsewhere.gitUrl }}<HelpTip :text="S.elsewhere.gitAbout" :about="S.elsewhere.gitUrl" /></span> <input v-model="git.url" type="url" required :placeholder="S.elsewhere.gitUrlPlaceholder" data-testid="component-git-url" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitBranch }} <input v-model="git.branch" type="text" :placeholder="S.elsewhere.gitBranchPlaceholder" data-testid="component-git-branch" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
       <label>{{ S.elsewhere.gitFolder }} <input v-model="git.folder" type="text" :placeholder="S.elsewhere.gitFolderPlaceholder" data-testid="component-git-folder" spellcheck="false" autocapitalize="off" autocorrect="off" /></label>
-      <p class="menu-facts">{{ S.elsewhere.gitBuilt }}<HelpTip :text="S.elsewhere.gitAbout" /></p>
       <div class="menu-actions">
         <button type="submit" class="primary" :disabled="busy || !git.url.trim()" data-testid="component-git-add">{{ busy ? S.elsewhere.adding : S.elsewhere.gitAdd }}</button>
         <button type="button" :disabled="busy" @click="git = null">{{ S.elsewhere.cancel }}</button>

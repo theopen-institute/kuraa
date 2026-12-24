@@ -800,7 +800,7 @@ type FeatureCategory = (typeof FEATURE_CATEGORIES)[number];
  * manifest's `settingsTopic` names one, and its settings are there and not on its page. The core's list: a component
  * cannot add one, and one this Kuraa does not know leaves its settings on its page.
  */
-declare const SETTINGS_TOPICS: readonly ["editor", "notifications"];
+declare const SETTINGS_TOPICS: readonly ["editor", "notifications", "connections", "running-code"];
 type SettingsTopic = (typeof SETTINGS_TOPICS)[number];
 /** A feature as the host says it stands, for the open workspace (GET /api/features). */
 interface FeatureStatus {

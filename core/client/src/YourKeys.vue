@@ -911,8 +911,6 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             </p>
             <!-- In a server account (0611): its passkeys. -->
             <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
-            <!-- No key store (0576): this device's own keys in files. -->
-            <p v-if="me.keysInFiles" class="menu-facts" data-testid="keys-in-files">{{ S.account.keysInFiles }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
@@ -974,7 +972,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
         <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ S.account.signInHere }}</summary>
           <div class="pref-group subpanel-group">
-            <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" :about="S.serverAccount.openAbout" testid="open-account-sign-in" @open="sub = 'account'" />
+            <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" testid="open-account-sign-in" @open="sub = 'account'" />
             <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
             <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
           </div>

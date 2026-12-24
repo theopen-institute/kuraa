@@ -81,7 +81,7 @@ export async function makeBackup(o: {
   const m = o.makers.find((x) => x.key === o.key);
   if (!m) throw new Error(`${o.key} can’t make a repository here. Is its component on?`);
   const login = await o.signIn(m.site);
-  if (!login) throw new Error(`No token for ${m.site}. Add one in Settings › Components › ${m.siteLabel}.`);
+  if (!login) throw new Error(`No token for ${m.site}. Add one in Settings › Connections › ${m.siteLabel}.`);
   const fetch = checkedFetch({ id: m.feature, may: () => true, hosts: () => m.maker.hosts });
   const { url, id } = await m.maker.make({ name: o.name, site: m.site, token: login.password, user: login.username }, { fetch, log: o.log });
   if (typeof url !== 'string' || !/^https:\/\//.test(url)) throw new Error(`${m.label}: no https address came back for the repository.`);
@@ -113,7 +113,7 @@ export async function deleteMade(o: {
   const maker = o.kind.make;
   if (!deletableOn(o.kind, o.made) || !maker?.delete) throw new Error(`${o.kind.label} can’t delete repositories on ${o.made.site}. Is its component up to date?`);
   const login = await o.signIn(o.made.site);
-  if (!login) throw new Error(`No token for ${o.made.site}. Add one in Settings › Components › ${o.kind.label}.`);
+  if (!login) throw new Error(`No token for ${o.made.site}. Add one in Settings › Connections › ${o.kind.label}.`);
   const fetch = checkedFetch({ id: o.feature, may: () => true, hosts: () => maker.hosts });
   await maker.delete({ id: o.made.id, url: o.url, site: o.made.site, token: login.password, user: login.username }, { fetch, log: o.log });
 }

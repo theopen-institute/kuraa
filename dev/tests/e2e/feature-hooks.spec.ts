@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E, KEYS } from './env.js';
-import { componentsTab, openComponents } from './settings.js';
+import { componentsTab, openComponents, openTopic } from './settings.js';
 import { openYourSettings, showView } from './sidebar.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -275,9 +275,8 @@ test('Running code: the session in the document’s menu, and Packages over Sett
   await expect(page.getByTestId('menu-packages')).toHaveText('Packages…');
   await page.keyboard.press('Escape');
 
-  await openComponents(page);
-  // On Running code's page (0585): its settings for the workspace.
-  await page.getByTestId('open-component-code').click();
+  // In Settings › Running code (1009): its settings for the workspace, a card of their own.
+  await openTopic(page, 'running-code');
   await page.getByTestId('settings-packages').click();
   const dialog = page.getByTestId('packages');
   // Its title (a section below it is headed too once the workspace has packages).

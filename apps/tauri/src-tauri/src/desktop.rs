@@ -349,15 +349,17 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         window = window.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true);
     }
     let frame = if cfg!(target_os = "macos") { "\"overlay\"" } else { "null" };
-    let own = label.to_string();
+    let label_of = label.to_string();
+    // One of its own (1016), for one document: a window's size, not the screen's.
+    let one = crate::own_windows::is_window(label);
     // Opened filling the screen (zoomed, not a full-screen space): at 1280 wide, with the folder column open, a
     // set's table only just failed to fit and came up as its narrow list (0546). 1280×820 is the size it is
     // restored to, by Window › Zoom.
     let window = window
         .title("Kuraa")
-        .inner_size(1280.0, 820.0)
-        .maximized(true)
-        .min_inner_size(640.0, 480.0)
+        .inner_size(if one { 960.0 } else { 1280.0 }, 820.0)
+        .maximized(!one)
+        .min_inner_size(if one { 420.0 } else { 640.0 }, 480.0)
         .visible(visible)
         .devtools(true)
         // The page's console sent to the app's stderr too, where it was started with KURAA_PAGE_CONSOLE (bridge.rs).
@@ -373,6 +375,7 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .disable_drag_drop_handler()
         .on_navigation(move |url| {
             // A person's window, their hub's pages alone (0479); the main one, its hub's or a joined host's.
+            let own = crate::own_windows::of(&label_of);
             let may = if people::is_window(&own) { people::may_show(&own, url) } else { navigating.may_show(url) };
             if may {
                 return true;
@@ -398,13 +401,23 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
                     people::loading(&label);
                     crate::menu::clear_kuraa(w.app_handle(), &label);
                 }
-                PageLoadEvent::Finished if people::is_window(&label) => people::loaded(w.app_handle(), &label),
+                PageLoadEvent::Finished if people::is_window(&label) => {
+                    people::loaded(w.app_handle(), &label);
+                    crate::own_windows::close_of(w.app_handle(), &label, Some(&payload.url().origin()));
+                }
+                // One of its own (1016) asks for what it is told as it starts.
+                PageLoadEvent::Started if crate::own_windows::is_window(&label) => crate::menu::clear_kuraa(w.app_handle(), &label),
+                PageLoadEvent::Finished if crate::own_windows::is_window(&label) => {}
                 PageLoadEvent::Started => {
                     loading.page_loading();
                     // Kuraa's items in the menu bar were the page's that is leaving (0369, step 4).
                     crate::menu::clear_kuraa(w.app_handle(), &label);
                 }
-                PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
+                PageLoadEvent::Finished => {
+                    loading.page_loaded(w.app_handle(), payload.url());
+                    // Those of its own (1016) left at a hub it is no longer at could reach nothing.
+                    crate::own_windows::close_of(w.app_handle(), &label, Some(&payload.url().origin()));
+                }
             }
         })
         .on_download(move |_, event| download(&downloads, event))
@@ -649,6 +662,7 @@ pub fn run() {
             bridge::home,
             bridge::choose_folder,
             bridge::open_in_browser,
+            bridge::open_window,
             bridge::update_ready,
             bridge::update_held,
             bridge::update_anyway,
@@ -779,6 +793,8 @@ pub fn run() {
                 people::closed(app, &label);
             }
         }
+        // One of its own (1016) closed: gone.
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if crate::own_windows::is_window(&label) => crate::own_windows::gone(app, &label),
         // A Kuraa window in front: the Accounts menu ticks its person (0479).
         RunEvent::WindowEvent { label, event: tauri::WindowEvent::Focused(true), .. } => {
             people::fronted(app, &label);

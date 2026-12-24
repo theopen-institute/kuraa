@@ -22,7 +22,7 @@ import { TestCloud } from '../../../components/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../../components/format-pdf/src/text.js';
 import { standardFeatures, standardManifests } from '../../../core/own-components/src/node.js';
 import { KEYS } from './env.js';
-import { openComponents } from './settings.js';
+import { openComponents, openTopic } from './settings.js';
 import { showView } from './sidebar.js';
 
 const CODE = 'abcdefgh';
@@ -289,10 +289,11 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
   await panel.getByTestId('preview-close').click();
 
-  // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
-  await openComponents(page);
-  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
-  await page.getByTestId('open-component-test-tablet').click();
+  // In Connections, a device whose provider names no topic says it is not paired, and leads to the provider's page, where
+  // its pairing is entered (1009; one whose field is in the same card does neither: preferences.spec).
+  await openTopic(page, 'connections');
+  await page.getByTestId('devices:tablet').getByTestId('devices-pair').click();
+  // Its pairing on its provider's page (0585), what pairing reaches said first.
   const sub = page.getByTestId(`credential:${PAIRING}`);
   await expect(sub.getByTestId('credential-reach')).toContainText('read and change everything on your tablet');
   await sub.getByTestId('credential-secret').fill('zzzzzzzz');
@@ -308,7 +309,6 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 
@@ -622,12 +622,11 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(nb.getByTestId('ink-off')).toContainText('turn on Change it from Kuraa');
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
-  // Switched on in Settings › Components, in Devices' own panel: the notebook open is read again, with the pen.
-  await openComponents(page);
-  await page.getByTestId('open-component-devices').click();
+  // Switched on in Settings › Connections, in Devices' own panel: the notebook open is read again, with the pen.
+  await openTopic(page, 'connections');
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
-  await expect(sub.getByTestId('devices-writes-about')).toContainText('Off, Kuraa only adds to its own folder');
+  await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
   await sub.getByTestId('devices-writes').check();
   await expect(sub.getByTestId('devices-writes')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -702,8 +701,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(first.locator('.format-pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
 
   // Switched off: no pen again.
-  await openComponents(page);
-  await page.getByTestId('open-component-devices').click();
+  await openTopic(page, 'connections');
   await page.getByTestId('feature-you-devices').getByTestId('devices-writes').uncheck();
   await page.keyboard.press('Escape');
   await expect(doc.getByTestId('ink-bar')).toHaveCount(0);
@@ -833,11 +831,10 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(tablet.getByTestId('devices-new-folder')).toHaveCount(0);
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
-    // Switched on in Settings › Components, in Devices' panel, said there; the view takes it at once.
-    await openComponents(page);
-    await page.getByTestId('open-component-devices').click();
+    // Switched on in Settings › Connections, in Devices' panel, said there; the view takes it at once.
+    await openTopic(page, 'connections');
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('add files and folders, and move things to the trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('move things to the trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');

@@ -35,10 +35,7 @@ export function mountBarFadeSetting(you: PageYou, element: HTMLElement): () => v
   box.dataset.testid = 'format-bar-fades';
   box.checked = formatBarFades(you);
   box.addEventListener('change', () => keepFormatBarFades(you, box.checked));
-  const hint = document.createElement('span');
-  hint.className = 'pref-hint';
-  hint.textContent = S.typing.barFadesAbout;
-  row.append(box, ` ${S.typing.barFades}`, hint);
+  row.append(box, ` ${S.typing.barFades}`);
   element.append(row);
   const stop = you.onChanged(() => (box.checked = formatBarFades(you)));
   return () => {

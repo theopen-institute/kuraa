@@ -63,17 +63,6 @@ onMounted(async () => {
 const made = shallowRef<{ workspace: HubWorkspace; failed: ServerGiven[]; unbacked: BackupMade[] } | null>(null);
 
 /** An invite link pasted, or words, meant as a pairing code's three (the hub reads them, and says what is wrong if they are not one). */
-/** How the workspace a pasted link is for is read (0073, step 5), said before joining; null until a link is read. */
-const reading = ref<'open' | 'readers' | 'owner' | null>(null);
-watch(invitation, async (text) => {
-  const link = text.trim();
-  if (!link.startsWith('kuraa-invite:')) {
-    reading.value = null;
-    return;
-  }
-  const about = await props.hub.inviteAbout(link).catch(() => null);
-  if (invitation.value.trim() === link) reading.value = about?.reading ?? null;
-});
 const isLink = computed(() => invitation.value.trim().startsWith('kuraa-invite:') || /^[a-z]+([\s,.-]+[a-z]+)+$/i.test(invitation.value.trim()));
 
 // While joining: how it is going, asked of the hub every second (through the page's query cache, 0363, 0497: once at
@@ -232,12 +221,6 @@ async function submit() {
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'folder' }" :aria-pressed="mode === 'folder'" data-testid="add-workspace-folder" :disabled="busy || !!made" @click="mode = 'folder'; error = null">{{ S.addWorkspace.folder }}</button>
         <button v-if="canOpenFolder" type="button" :class="{ active: mode === 'repository' }" :aria-pressed="mode === 'repository'" data-testid="add-workspace-repository" :disabled="busy || !!made" @click="mode = 'repository'; error = null">{{ S.addWorkspace.repository }}</button>
       </div>
-      <p class="naming-hint">
-        <template v-if="mode === 'new'">{{ S.addWorkspace.newAbout }}</template>
-        <template v-else-if="mode === 'join'">{{ rejoin ? S.addWorkspace.rejoinAbout : S.addWorkspace.joinAbout }}</template>
-        <template v-else-if="mode === 'repository'">{{ S.addWorkspace.repositoryAbout }}</template>
-        <template v-else>{{ S.addWorkspace.folderAbout }}</template>
-      </p>
       <label v-if="mode === 'join'" class="field">
         <span>{{ S.addWorkspace.link }}</span>
         <textarea
@@ -254,7 +237,6 @@ async function submit() {
           @input="error = null"
         />
       </label>
-      <p v-if="mode === 'join' && reading" class="naming-hint" data-testid="add-workspace-reading">{{ S.addWorkspace.reading[reading] }}</p>
       <label v-if="mode === 'repository'" class="field">
         <span>{{ S.addWorkspace.repositoryAddress }}</span>
         <input
@@ -290,7 +272,6 @@ async function submit() {
           <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.key}`">
           {{ S.addWorkspace.addServer(s.name) }}<span v-if="serverKeyStart(s, servers)" class="naming-hint" :title="S.yourServers.keyStartTitle(serverKeyStart(s, servers)!)"> {{ serverKeyStart(s, servers) }}</span>
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
       </fieldset>
       <!-- A repository made for its backup (0466): ticked where a token for its site is kept. -->
       <fieldset v-if="mode === 'new' && offers.length && !made" class="add-workspace-servers" data-testid="add-workspace-backups">
@@ -299,7 +280,6 @@ async function submit() {
             <input v-model="backups" type="checkbox" :value="o.key" :disabled="busy" :data-testid="`add-workspace-backup:${o.site}`">
             {{ o.label }}
           </label>
-          <p class="naming-hint">{{ S.addWorkspace.backupAbout(o.site) }}</p>
         </template>
       </fieldset>
       <fieldset v-if="mode === 'new' && !made" class="add-workspace-servers" data-testid="add-workspace-sealing">
@@ -308,7 +288,7 @@ async function submit() {
           <input v-model="sealed" type="checkbox" :disabled="busy" data-testid="add-workspace-sealed-box">
           {{ S.addWorkspace.sealed }}
         </label>
-        <p class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
+        <p v-if="sealed" class="naming-hint">{{ S.addWorkspace.sealedAbout }}</p>
       </fieldset>
       <div v-if="made && made.failed.length" class="naming-hint" role="status" data-testid="add-workspace-servers-failed">
         <p>{{ S.addWorkspace.serversFailed }}</p>

@@ -211,9 +211,9 @@ test('header art’s Unsplash key is entered in Settings, where the picker sends
     await panel.getByTestId('credential-secret').fill('nope');
     await panel.getByTestId('credential-keep').click();
     await expect(panel).toContainText('That is not an Unsplash access key');
-    // Back: the You tab, Header art's row saying none is added.
+    // Back: the You tab, at Header art's row.
     await page.getByTestId('subpanel-back').click();
-    await expect(page.getByTestId('feature-key-features.cover/unsplash')).toContainText('Not added yet.');
+    await expect(page.getByTestId('open-component-cover')).toBeVisible();
   } finally {
     await host.close();
   }

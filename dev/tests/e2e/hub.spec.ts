@@ -253,9 +253,7 @@ test('people are invited from the app: a link for anyone, joined elsewhere, then
     await expect(page.getByTestId('devices')).toContainText('Only on this computer');
     await page.getByTestId('invite-button').click();
     const dialog = page.getByTestId('invite');
-    await expect(dialog).toContainText('This turns on syncing');
     // As a member, unless the link says admin (0066).
-    await expect(dialog).toContainText('can read and change everything here');
     await expect(dialog).toContainText('Invite as an Administrator');
     await dialog.getByTestId('invite-admin').check();
     // Its (?) says what an admin may do, and leaves the box as it was.
@@ -453,7 +451,7 @@ test('another workspace opened in Settings, by its key or the chooser, Settings 
     await expect(page.getByTestId('settings-switch-workspace')).toHaveValue('fieldwork');
     await expect(page.getByTestId('workspace-name')).toHaveText('Fieldwork');
 
-    // The chooser at the list's foot, from another section: it stays there.
+    // The chooser at the window's foot, from another section: it stays there.
     await page.getByTestId('settings-tab-components').click();
     await page.getByTestId('settings-switch-workspace').selectOption('thesis');
     await expect(page.getByTestId('workspace-name')).toHaveText('Thesis');

@@ -8,6 +8,7 @@
 // better (its own folder dialog, its menus); those are optional here, and the
 // client falls back to its own where the shell has none.
 
+import type { Json } from '@kuraa-writer/feature-kit';
 import type { Platform, PlatformCall, PlatformListen, PlatformReport } from '@kuraa-writer/platform-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from '@kuraa-writer/core-routes';
 
@@ -29,7 +30,14 @@ export interface UpdateReady {
   earlier: ReleaseNotes[];
 }
 
-/** What the client needs to know about its shell. A plain web page has none of the optional parts. */
+/** What a window of its own is for (1016): the workspace, and what to show in it, as the window that opened it said (a tab's target). */
+export interface WindowOpens {
+  /** This window's own, which what it keeps for itself is kept by. */
+  id: string;
+  workspace?: string;
+  shows: Json;
+}
+
 /** An update the desktop app holds, not downloaded, as it would no longer sync with these servers (0293). */
 export interface HeldUpdate {
   version: string;
@@ -42,6 +50,7 @@ export interface HeldUpdate {
   earlier: ReleaseNotes[];
 }
 
+/** What the client needs to know about its shell. A plain web page has none of the optional parts. */
 export interface Shell {
   /**
    * The shell started this host and supplies its address and token, so Settings
@@ -86,6 +95,13 @@ export interface Shell {
    * title bar is above the page, or there is none (a browser's tab).
    */
   frame?: 'overlay';
+  /**
+   * Opened for one thing (1016: *Open in a new window*): shown at first with it alone, its panes and navigation this
+   * window's own, the main window's left as they were.
+   */
+  opens?: WindowOpens;
+  /** Another window opened for something (1016): whether it could be. Absent: this shell has one window. */
+  openWindow?(o: WindowOpens): boolean;
   /**
    * What this device offers (0369): the app's services as it reports them (the system's spell checker and voices, the
    * desktop app's on a Mac), and the browser's own. None: it offers nothing.
@@ -244,6 +260,8 @@ export interface ShellConfig {
   managesHost: boolean;
   /** On a hub, the workspace to open first. */
   workspace?: string;
+  /** The window was opened for one thing (1016): `Shell.opens`. */
+  opens?: WindowOpens;
 }
 
 /**
@@ -276,6 +294,8 @@ export interface ShellBridge {
   onSigningOut?(show: (on: boolean) => void): void;
   /** The window's frame (0514): 'overlay', its title bar over the page's top (a Mac's). */
   frame?: 'overlay';
+  /** A window of its own for something (1016): the app's own pages alone. */
+  openWindow?(o: WindowOpens): boolean;
 }
 
 /**

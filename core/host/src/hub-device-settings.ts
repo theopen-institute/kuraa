@@ -294,9 +294,10 @@ export class DeviceSettings {
     const runs = (this.p.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
     const changed = await this.p.serial(() => {
       // Said only where it differs from the feature's default, as a workspace's file says it (0087); read in its turn,
-      // so a switch saved meanwhile is kept.
+      // so a switch saved meanwhile is kept. One whose manifest says no default is kept either way: the page may have it
+      // on at first for what the device offers (1017).
       const next = { ...store.saved.deviceFeatures };
-      if (on === (f.onByDefault === true)) delete next[id];
+      if (on === f.onByDefault) delete next[id];
       else next[id] = on;
       return store.save({ ...store.saved, deviceFeatures: next });
     });

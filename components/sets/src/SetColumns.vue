@@ -269,7 +269,6 @@ function setOptions(at: number, text: string) {
       <button type="button" class="sets-columns-back" data-testid="set-columns-back" @click="back()">
         <svg class="sets-icon" viewBox="0 0 24 24" aria-hidden="true"><component :is="tag" v-for="([tag, attrs], j) in ICONS.back" :key="j" v-bind="attrs" /></svg>{{ S.columns }}
       </button>
-      <p class="sets-help">{{ S.columnsHelp }}</p>
       <form class="sets-column-new" @submit.prevent="addNamed">
         <input v-model="newName" :placeholder="S.columnName" :aria-label="S.columnName" data-testid="set-column-new-name" @input="problem = ''" />
         <select v-model="newType" :aria-label="S.columnType" data-testid="set-column-new-type">

@@ -36,6 +36,8 @@ mod menu;
 #[cfg(desktop)]
 mod notifications;
 #[cfg(desktop)]
+mod own_windows;
+#[cfg(desktop)]
 mod people;
 #[cfg(desktop)]
 mod presence;

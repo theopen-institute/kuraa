@@ -1,5 +1,5 @@
 // Document sets' words (0142).
-import type { Op, OpenAs, PropertyType } from './set.js';
+import type { Op, PropertyType } from './set.js';
 import type { InnateKey } from './innate.js';
 import type { FilterKind } from './values.js';
 
@@ -50,10 +50,6 @@ export const S = {
   title: 'Title',
   untitled: 'Untitled',
   newItem: 'New document…',
-  /** The toolbar's button to the field (1002): where a new document is typed, at the top of the list. */
-  newItemButton: 'New document',
-  /** Its name for a screen reader: not the window's own ＋ New document, which makes one elsewhere. */
-  newItemButtonLabel: 'New document in this set',
   /** A document made from a picture pasted with nothing typed (0679). */
   pictureTitle: 'Picture',
   newItemLabel: 'New document’s title',
@@ -111,13 +107,9 @@ export const S = {
   // Where a document clicked opens (0490).
   openAs: (choice: string) => `Open in · ${choice}`,
   openAsHelp: 'Where a clicked document opens',
-  openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek', tab: 'New tab', beside: 'New pane' } satisfies Record<OpenAs, string>,
-  /** A peek, where at its right and in its middle look alike (a phone's width, 0679). */
-  openAsPeek: 'Peek',
   /** In the same menu (1002): one added by Return opened at once, else Return again opens it (0902). */
   openAdded: 'Open what you add',
   // Columns.
-  columnsHelp: 'Each column is a field in the documents’ headers.',
   columnName: 'Column name',
   settingName: 'Name',
   columnType: 'Kind',

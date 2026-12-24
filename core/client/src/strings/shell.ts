@@ -31,7 +31,7 @@ export const shellStrings = {
   offline: messages('core', {
     title: 'Connection lost.',
     kept: 'Your changes are kept.',
-    unsent: (n: number) => (n ? `${count(n, 'change', 'changes')} to send.` : 'Nothing to send.'),
+    unsent: (n: number) => `${count(n, 'change', 'changes')} to send.`,
     retry: 'Try again now',
     rejectedManaged: 'Kuraa lost its connection to your workspaces.',
     reconnect: 'Reconnect',
@@ -119,6 +119,8 @@ export const shellStrings = {
     empty: 'Nothing open. Drag a file here.',
     /** A file's tab before the file list has come (0853), what it is not known yet: said, not left blank. */
     opening: 'Opening…',
+    /** A document still being made (1016), as it is said to a screen reader; its title alone is drawn. */
+    making: (title: string) => `Making ${title}…`,
     chosen: (n: number) => `${n.toLocaleString()} chosen`,
     /** A new document's tab, before it has a title or a file (0097). */
     untitled: 'New document',
@@ -136,6 +138,19 @@ export const shellStrings = {
     inSide: 'Open in a side peek',
     inCenter: 'Open in a centre peek',
   }, 'peek'),
+
+  /** The ways a document can be opened (1016, waysToOpen.ts), as places; as things to do, where nothing above says it. */
+  ways: messages('core', {
+    page: 'Page',
+    tab: 'New tab',
+    beside: 'New pane',
+    window: 'New window',
+    sidePeek: 'Side peek',
+    centerPeek: 'Centre peek',
+    peek: 'Peek',
+    openInWindow: 'Open in a new window',
+    openInPeek: 'Open in a peek',
+  }, 'ways'),
 
   /** Links to Kuraa from other apps (0391, step 2: appLinks.ts). */
   links: messages('core', {
@@ -343,21 +358,15 @@ export const shellStrings = {
     renameWorkspaceTitle: 'Renames it for everyone',
     /** Duplicate… (0914): its folder copied beside it, the copy a workspace of your own. */
     duplicateWorkspace: 'Duplicate…',
-    duplicateAbout: 'Copies its folder and history into a new workspace of your own. The copy syncs with no one until you invite people.',
     duplicateAsk: (name: string) => `Duplicate ${quote(name)}? The copy is a new workspace of your own, with its files and history. It doesn’t sync with this one.`,
     duplicateButton: 'Duplicate',
     removeWorkspace: 'Remove this device from this workspace…',
-    removeWorkspaceAbout: 'This device stops syncing it. Its folder stays unless you tick otherwise. You stay in the workspace.',
     /** For a workspace you are alone in (0545). */
     deleteWorkspace: 'Delete this workspace…',
-    deleteWorkspaceAbout: 'Only for a workspace no one else is in. Its folders go to the Trash on all your devices. Your personal backups stay.',
     /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
     leaveAlone: (name: string) => `No one else is in ${quote(name)}. Use Delete this workspace… instead.`,
     /** Founding the workspace again in the place of an owner who lost their identity (0688). */
-    /** 0753: beside Claim ownership…, what it is. */
-    claimAbout: 'For when the owner lost their identity key. Your copy starts again with you as its owner. Everyone else moves over by an invite link from you.',
     leaveWorkspace: 'Leave this workspace…',
-    leaveAbout: 'You are taken out on all your devices, and everyone is told. You keep your copy.',
     /** Leave this workspace… chosen by its owner, who may not leave (0230): why, and what to do (0484). */
     leaveOwner: (name: string) => `You own ${quote(name)}. Transfer ownership to someone else first, then leave.`,
     leave: 'Leave',
@@ -367,7 +376,6 @@ export const shellStrings = {
 
   help: messages('core', {
     title: 'Markdown and shortcuts',
-    about: 'Markdown is formatted as you type. Backspace undoes it.',
     filter: 'Filter',
     filterLabel: 'Filter the list',
     none: (q: string) => `Nothing here for “${q}”.`,

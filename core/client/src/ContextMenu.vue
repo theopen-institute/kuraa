@@ -10,7 +10,8 @@
 import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuSeparator } from 'reka-ui';
 import { keyLabel } from './keys.js';
-import { MENU_DRAWER } from './webPlatform.js';
+import { pressSettled } from './longPress.js';
+import { MENU_DRAWER, systemItem } from './webPlatform.js';
 
 export interface ContextItem {
   label: string;
@@ -115,15 +116,20 @@ const giveBack = () => {
 /**
  * Drawn another way where a feature in use draws the page's menus (0369, step 4: the System pop-up menus, the
  * system's own): told which was chosen, it is done as here. Not one with icons on its rows, nor one with an icon turning
- * (0562), which only the page draws; the page's own where the other way fails.
+ * (0562), which only the page draws; the page's own where the other way fails. Opened by a long press on something that
+ * can be dragged, once that press is no drag (1017: the system's takes the finger).
  */
 const drawn = props.items.some((i) => i.icons?.length || i.status?.icon === 'syncing')
   ? null
-  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), { id: String(i), label: item.label, ...(item.checked !== undefined ? { checked: item.checked } : {}), ...(item.keys ? { keys: item.keys } : {}), ...(item.disabled ? { disabled: true } : {}), ...(item.muted ? { muted: true } : {}), ...(item.edit ? { edit: item.edit } : {}) }]) }) ?? null);
+  : (inject(MENU_DRAWER, null)?.({ at: { x: props.x, y: props.y }, items: props.items.flatMap((item, i) => [...(item.divided && i ? [null] : []), systemItem(String(i), { ...item, detail: item.progress?.words ?? item.status?.label })]) }, pressSettled()) ?? null);
 const elsewhere = ref(!!drawn);
+let gone = false;
+onBeforeUnmount(() => (gone = true));
 drawn?.then(
   (id) => {
     const item = id === null ? undefined : props.items[Number(id)];
+    // Gone already with nothing chosen (a drag began): the focus is not this menu's to move.
+    if (!item && gone) return;
     giveBack();
     emit('close');
     item?.run();

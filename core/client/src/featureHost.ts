@@ -9,7 +9,7 @@ import type { Format } from '@kuraa-writer/format-kit';
 import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, type Page, type FileMark, type NavigationFile, type Elsewhere, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type WayToOpen, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type FormatsService, type RunInfo } from '@kuraa-writer/page-kit';
 import { guarded, HOST_SLOT_POINTS, isDeviceSlot, pointOwner, isWorkspaceSlot, type Contributed, type ContributionPoint, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import type { KeyOwner } from './commands.js';
@@ -113,6 +113,8 @@ export interface FeatureHostOptions {
   /** A feature's page in the main area (0179), and the one shown. */
   showPage?(feature: string, page: string, arg: Json, o?: { keep?: boolean; in?: OpenIn }): boolean;
   shownPage?(feature: string): { page: string; arg: Json } | null;
+  waysToOpen?(): WayToOpen[];
+  openWhenMade?(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** Settings, opened at a place (0183). */
   openSettings?(place: SettingsPlace): void;
   /** Files made or changed by a feature's host half (0142): the file list asked for again. */
@@ -231,6 +233,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
     showFolder: (folder, view, how) => o.showFolder?.(folder, view, how) ?? false,
     showPage: (feature, page, arg, opts) => o.showPage?.(feature, page, arg, opts) ?? false,
     shownPage: (feature) => o.shownPage?.(feature) ?? null,
+    waysToOpen: () => o.waysToOpen?.() ?? [],
+    openWhenMade: (title, made, how) => o.openWhenMade?.(title, made, how),
     openSettings: (place) => o.openSettings?.(place),
     filesChanged: () => o.filesChanged?.(),
     marksChanged: () => o.marksChanged?.(),
@@ -444,11 +448,20 @@ export function useFeatureHost(o: FeatureHostOptions) {
   ]);
   /**
    * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the slot's provider (0417 §7, this
-   * device's choice); null where none draws it (the page draws it).
+   * device's choice); null where none draws it (the page draws it). `settled` (1017): once a press says it is a menu's.
    */
-  function drawMenu(menu: PopupMenu): Promise<string | null> | null {
+  function drawMenu(menu: PopupMenu, settled?: Promise<boolean> | null): Promise<string | null> | null {
     const p = provider('popupMenus');
     if (!p) return null;
+    // One with a heading or a note only where the device's menus have them (1017: an iPhone's); else the page's own.
+    if (menu.items.some((i) => i?.line) && !contexts.platform().serves('popupMenus', '1.4')) return null;
+    if (settled) {
+      return settled.then((is) => {
+        const drawn = is ? drawMenu(menu) : Promise.resolve(null);
+        if (!drawn) throw new Error('Not a menu the system draws.');
+        return drawn;
+      });
+    }
     try {
       return p.given.draw(menu) ?? null;
     } catch (e) {

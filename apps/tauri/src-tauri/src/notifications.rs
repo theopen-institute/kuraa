@@ -281,7 +281,7 @@ pub async fn show(app: &tauri::AppHandle, n: Value) -> bool {
     }
     // Kuraa in front: the person is looking at it already (the centre would show nothing, and keep nothing).
     // Any of its windows, the main one or a person's (0479).
-    if tauri::Manager::webview_windows(app).iter().any(|(l, w)| (l == "main" || crate::people::is_window(l)) && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
+    if tauri::Manager::webview_windows(app).iter().any(|(l, w)| (l == "main" || crate::people::is_window(l) || crate::own_windows::is_window(l)) && w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false)) {
         return false;
     }
     #[cfg(target_os = "macos")]

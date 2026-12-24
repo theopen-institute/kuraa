@@ -9,7 +9,6 @@ import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
-import HelpTip from './HelpTip.vue';
 import { fromServersLines, healthLines, type HealthFacts, type HealthLine } from './workspaceHealth.js';
 
 const props = defineProps<{ api: HostApi; facts: HealthFacts | null }>();
@@ -61,7 +60,7 @@ function show(line: HealthLine) {
 
 <template>
   <fieldset v-if="shown" class="settings-part pref-group health-warn" role="alert" data-testid="workspace-health">
-    <legend><span class="health-mark" aria-hidden="true">⚠</span>{{ S.health.legend }}<HelpTip :text="S.health.hint" :about="S.health.legend" /></legend>
+    <legend><span class="health-mark" aria-hidden="true">⚠</span>{{ S.health.legend }}</legend>
     <ul v-if="lines.length" class="health-lines" data-testid="health-lines">
       <li v-for="l in lines" :key="l.text" :class="['health-line', l.level]" :data-testid="`health-${l.level}`">
         <span>{{ l.text }}</span>

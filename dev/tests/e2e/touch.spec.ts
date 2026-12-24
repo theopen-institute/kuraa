@@ -135,10 +135,14 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
 
   // The caret at the end of the text, scrolled to, at the screen's foot.
   const last = editor.locator('p', { hasText: 'The last line.' });
-  await last.scrollIntoViewIfNeeded();
+  const height = await page.evaluate(() => innerHeight);
+  // (Its foot 100 px above the screen's: brought into view alone, WebKit puts it at the middle, by the keyboard's edge.)
+  await last.evaluate((el, foot) => {
+    const scroller = el.closest('.editor-scroll')!;
+    scroller.scrollTop += el.getBoundingClientRect().bottom - foot;
+  }, height - 100);
   await last.tap();
   await page.keyboard.press('End');
-  const height = await page.evaluate(() => innerHeight);
   const caret = () => page.evaluate(() => document.getSelection()!.getRangeAt(0).getBoundingClientRect().bottom);
 
   // A keyboard covering its lower 320 pixels, as iOS has the visual viewport say it: the caret, now, where it will be.
@@ -434,6 +438,79 @@ async function turnedAway(at: Locator, type: 'selectstart' | 'dragstart'): Promi
     return e.defaultPrevented;
   }, type);
 }
+
+test('the system\'s own menus (1017): a long press\'s once it is no drag, let go or held on; one that moves drags; ⋯ whole, its heading and its foot lines to read', async ({ page }) => {
+  // A stand-in for the iPhone's app: each menu asked of it kept, answered with the item whose words are `choose`.
+  await page.addInitScript(() => {
+    const w = window as unknown as { menus: { items: ({ id: string; label: string } | null)[] }[]; choose: string | null };
+    w.menus = [];
+    w.choose = null;
+    const call = async (service: string, method: string, args: unknown[]) => {
+      if (service !== 'popupMenus' || method !== 'show') throw new Error(`Nothing here gives ${service}.${method}.`);
+      const menu = args[0] as (typeof w.menus)[number];
+      w.menus.push(menu);
+      return menu.items.find((i) => i && i.label === w.choose)?.id ?? null;
+    };
+    Object.defineProperty(window, 'kuraaPlatform', { value: Object.freeze({ report: { popupMenus: '1.4' }, call, on: () => () => undefined }) });
+  });
+  type Item = { id: string; label: string; line?: string; danger?: boolean; checked?: boolean } | null;
+  const menus = () => page.evaluate(() => (window as unknown as { menus: { items: Item[] }[] }).menus.map((m) => m.items));
+  const choose = (label: string | null) => page.evaluate((l) => void ((window as unknown as { choose: string | null }).choose = l), label);
+  const id = Date.now().toString(36);
+  const path = `system-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: `---\ntitle: System ${id}\n---\n\nBody.\n` }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  const row = page.getByTestId(`file:${path}`);
+  await expect(row).toBeVisible();
+  const box = (await row.boundingBox())!;
+  const touch = { pointerType: 'touch', pointerId: 11, isPrimary: true, clientX: box.x + 40, clientY: box.y + box.height / 2 };
+
+  // Let go once it is a menu's: the system's, at once, and the page draws none.
+  // (Pressed again until the page has the part that hands them over, which comes after its first screen: its own menu till then.)
+  await expect(async () => {
+    await row.dispatchEvent('pointerdown', touch);
+    await page.waitForTimeout(550);
+    const before = (await menus()).length;
+    await row.dispatchEvent('pointerup', touch);
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Escape');
+    expect([before, (await menus()).length]).toEqual([0, 1]);
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByTestId('context-menu')).toHaveCount(0);
+  expect((await menus())[0]!.some((i) => i?.danger)).toBe(true);
+
+  // Held on, still: the system's under the finger, which it then takes (the page's touch cancelled).
+  await row.dispatchEvent('pointerdown', touch);
+  await expect.poll(async () => (await menus()).length).toBe(2);
+  await row.dispatchEvent('pointercancel', touch);
+
+  // Moved once it is a menu's: a drag, and no menu.
+  await page.evaluate(() => addEventListener('dragstart', () => document.body.setAttribute('data-dragged', ''), true));
+  await row.dispatchEvent('pointerdown', touch);
+  await page.waitForTimeout(550);
+  await row.dispatchEvent('pointermove', { ...touch, clientY: touch.clientY + 24 });
+  await expect(page.locator('body')).toHaveAttribute('data-dragged', '');
+  await page.waitForTimeout(500);
+  expect(await menus()).toHaveLength(2);
+  await row.dispatchEvent('pointercancel', touch);
+
+  // ⋯: whole, in its groups; what is chosen done. (The drag put navigation away, for a drop on the page.)
+  await page.getByTestId('show-navigation').tap();
+  await row.tap();
+  await expect(page.locator('h1.editor-title')).toHaveText(`System ${id}`);
+  await page.getByTestId('document-menu-button').tap();
+  await expect.poll(async () => (await menus()).length).toBe(3);
+  await expect(page.getByTestId('document-menu')).toHaveCount(0);
+  const whole = (await menus())[2]!;
+  expect(whole.find((i) => i?.line === 'heading')?.label).toBe('Show');
+  expect(whole.at(-1)).toMatchObject({ line: 'note', label: expect.stringMatching(/^(All changes saved|Saved|Everything|Saving)/) });
+  expect(whole.find((i) => i?.danger)?.label).toBe('Delete');
+  const settings = whole.find((i) => i && /setting/i.test(i.label))!;
+  await choose(settings.label);
+  await page.getByTestId('document-menu-button').tap();
+  await expect(page.getByTestId('settings-window')).toBeVisible();
+});
 
 test('a long press that is a menu\'s is the menu\'s alone (0342): WebKit\'s own (a word selected, a row lifted to drag) turned away, whichever begins first; elsewhere left to it', async ({ page }) => {
   const id = Date.now().toString(36);
@@ -1242,5 +1319,26 @@ test('a document in a peek on a phone (1006): its bar\'s × under a finger, no w
 
   await expect(peek.getByTestId('document-crumbs')).toHaveCount(0);
   await page.getByTestId('peek-close').tap();
+  await expect(peek).toBeHidden();
+
+  // One peek on a phone (1016), a sheet below the button that opens navigation, with nothing to turn it; the set, whose
+  // choice is a centre peek, says Peek.
+  await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Peek');
+  await page.getByTestId(`set-item-title:${folder}/a.md`).locator('..').tap();
+  await expect(peek).toHaveClass(/\bsheet\b/);
+  await expect(page.getByTestId('peek-how')).toHaveCount(0);
+  const nav = (await page.getByTestId('show-navigation').boundingBox())!;
+  const sheet = async () => (await peek.boundingBox())!;
+  await expect.poll(async () => (await sheet()).y).toBeGreaterThanOrEqual(nav.y + nav.height);
+  // Drawn down by its head a little, it goes back; well down, it closes.
+  const draw = async (by: number) => {
+    const at = (await page.locator('.peek-bar').boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + 10];
+    await swipe(page, [x, y], [x, y + by], 16);
+  };
+  const top = (await sheet()).y;
+  await draw(60);
+  await expect.poll(async () => Math.round((await sheet()).y - top)).toBe(0);
+  await draw(420);
   await expect(peek).toBeHidden();
 });

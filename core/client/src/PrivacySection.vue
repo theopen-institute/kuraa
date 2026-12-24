@@ -65,17 +65,16 @@ async function ownerReads(e: Event) {
 
 <template>
   <section v-if="people?.founded" class="menu-section" data-testid="privacy">
-    <h3>{{ S.privacy.title }}<HelpTip :text="S.privacy.about" :about="S.privacy.title" /></h3>
+    <h3>{{ S.privacy.title }}</h3>
     <!-- Unsealed (0914): said, with the owner's Seal… beside what it would change. -->
     <template v-if="!people.sealed">
       <p class="menu-facts" data-testid="reading-line">{{ unsealedLine }}</p>
-      <p v-if="privateFiles.files" class="menu-facts" data-testid="private-files-line">{{ S.privacy.privateFiles(privateFiles.files) }}</p>
       <p class="menu-facts" data-testid="owner-reads-line">{{ S.privacy.ownerReads(youOwn) }}</p>
       <label v-if="youOwn" class="check" data-testid="private-sealed">
         <input type="checkbox" :checked="privateFiles.on" :disabled="busy" @change="sealPrivate"> {{ S.privacy.privateBox }}<HelpTip :text="S.privacy.privateAbout" :about="S.privacy.privateBox" />
       </label>
       <div v-if="youOwn" class="pref-row">
-        <span><button type="button" :disabled="busy" data-testid="workspace-seal" @click="seal">{{ S.privacy.seal }}</button><HelpTip :text="S.privacy.sealAbout" :about="S.privacy.seal" /></span>
+        <span><button type="button" :disabled="busy" data-testid="workspace-seal" @click="seal">{{ S.privacy.seal }}</button></span>
       </div>
     </template>
     <!-- Sealed (0073): said; whether the owner reads everything is the owner's box, and a line for everyone else. -->

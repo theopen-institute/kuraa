@@ -532,7 +532,7 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     if let Some(chosen) = id.strip_prefix(POPUP_PREFIX) {
         return popup_answer(Some(chosen.to_string()));
     }
-    // ⌘W in a window other than the main one (Updates) closes that window, as there is no tab in it (0444): Kuraa's
+    // ⌘W in a window other than the main one (Updates, one of its own for a document: 1016) closes that window, as there is no tab in it (0444): Kuraa's
     // item with the keys (File › Close this tab) is the main page's, and Close Window is the focused window's.
     if let Some(w) = focused.as_ref().filter(|w| w.label() != "main" && !crate::people::is_window(w.label())) {
         if id == "close-window" || kuraa_keys(id).as_deref() == Some(CLOSE_KEYS) {
@@ -544,7 +544,7 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     if let Some(kuraa) = id.strip_prefix(PREFIX) {
         // The page that put it there (0613 L12): the Kuraa window in front's (a person's, 0479, or the main one's), whose
         // items the menu bar shows; else whichever window's page has one by that id.
-        let front = focused.as_ref().map(|w| w.label().to_string()).filter(|l| l == "main" || crate::people::is_window(l)).unwrap_or_else(crate::people::front);
+        let front = focused.as_ref().map(|w| w.label().to_string()).filter(|l| l == "main" || crate::people::is_window(l) || crate::own_windows::is_window(l)).unwrap_or_else(crate::people::front);
         let to = if has(&front, kuraa) {
             front
         } else {
@@ -555,7 +555,7 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
         return;
     }
     // Reload and the developer tools: the window in front's, a person's (0479) or the main one.
-    let page = focused.as_ref().filter(|w| crate::people::is_window(w.label())).cloned().or_else(|| app.get_webview_window("main"));
+    let page = focused.as_ref().filter(|w| crate::people::is_window(w.label()) || crate::own_windows::is_window(w.label())).cloned().or_else(|| app.get_webview_window("main"));
     let shell = app.state::<Shared>().inner().clone();
     let app = app.clone();
     match id {

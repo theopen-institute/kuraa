@@ -2,7 +2,7 @@
 export const S = {
   label: 'Personal backup',
   /** What a backup holds, said where one is added (0757): what you read, as it is, readable by whoever reads the repository. */
-  forThis: 'Backups of the open workspace. Anyone who can read a backup’s repository can read everything you can here.',
+  forThis: 'Anyone who can read a backup’s repository can read everything you can here.',
   noWorkspace: 'Open a workspace first.',
   notHere: 'Add backups in the desktop app on a computer of yours.',
   syncing: 'syncing…',

@@ -1,4 +1,4 @@
-// `platform.popupMenus` (0369, step 4; 1.1 keys, 0394; 1.2 muted, 0496; 1.3 edit, 0791): the system's own menus. A file for each point since 0792 R7; the kit's entry gives them all.
+// `platform.popupMenus` (0369, step 4; 1.1 keys, 0394; 1.2 muted, 0496; 1.3 edit, 0791; 1.4 lines, danger, detail, 1017): the system's own menus. A file for each point since 0792 R7; the kit's entry gives them all.
 
 /** An item of a menu the system draws: what is said when it is chosen, its words, whether it can be now, a tick. */
 export interface PopupMenuItem {
@@ -23,6 +23,15 @@ export interface PopupMenuItem {
    * @since platform.popupMenus 1.3
    */
   edit?: 'cut' | 'copy' | 'paste';
+  /**
+   * A line to read, never chosen (1017): a heading over the items after it, or a note, greyed. The page hands such a
+   * menu only to a device that offers 1.4. @since platform.popupMenus 1.4
+   */
+  line?: 'heading' | 'note';
+  /** It takes something away: drawn as the system draws such an item (red). @since platform.popupMenus 1.4 */
+  danger?: boolean;
+  /** A smaller line under its words (how far a copy has come). @since platform.popupMenus 1.4 */
+  detail?: string;
 }
 
 /** A menu of the page's, at a point of the page (its CSS pixels from the top left), `null` a line between items. */
@@ -33,7 +42,7 @@ export interface PopupMenu {
 
 /**
  * The system's own menus, for the page's (0369, step 4): a right-click's, a file's, drawn by the system as its other
- * apps' are. Where the device has none (a browser, a phone for now), the page draws its own.
+ * apps' are. Where the device has none (a browser), the page draws its own.
  */
 export interface PopupMenuService {
   /** Shown at its point; the id of the item chosen, null where it was closed with none. */

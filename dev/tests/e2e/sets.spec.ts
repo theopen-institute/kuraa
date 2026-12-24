@@ -523,7 +523,7 @@ test('documents added to a sorted set stay at its top, under the field, newest f
   await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
 });
 
-test('New document in the toolbar goes to the field, and Open what you add opens one added by Return at once (1002)', async ({ page }) => {
+test('Open what you add opens one added by Return at once (1002)', async ({ page }) => {
   const folder = `open-added-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
   expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties: [] }) })).status).toBe(200);
@@ -531,10 +531,7 @@ test('New document in the toolbar goes to the field, and Open what you add opens
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md');
 
-  // The toolbar's New document: the cursor in the field at the top of the list.
   const field = page.getByTestId('set-new');
-  await page.getByTestId('set-new-button').click();
-  await expect(field).toBeFocused();
 
   // Open what you add, in Open in's menu: unticked at first, kept in the set's file once ticked.
   await page.getByTestId('set-open-as').click();
@@ -548,6 +545,45 @@ test('New document in the toolbar goes to the field, and Open what you add opens
   await field.press('Enter');
   await expect(page.getByTestId('set-view')).toHaveCount(0);
   await expect(page.locator('h1.editor-title')).toHaveText('Fix the gate');
+
+  // At once (1016): its title in its place while the host is still making it, then the document, the cursor in its text.
+  let make = () => {};
+  const held = new Promise<void>((r) => (make = r));
+  await page.route('**/api/features/sets/item*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId('pane-back').click();
+  await field.fill('Mend the fence');
+  await field.press('Enter');
+  await expect(page.getByTestId('pane-making').locator('h1')).toHaveText('Mend the fence');
+  // Where the document's own will be, and as large: nothing moves as it comes.
+  const placed = (at: Locator) => at.evaluate((el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    const { x, y, width, height } = r.getBoundingClientRect();
+    return { at: [x, y, width, height].map(Math.round), size: getComputedStyle(el).fontSize };
+  });
+  const making = await placed(page.getByTestId('pane-making').locator('h1'));
+  make();
+  await expect(page.getByTestId('pane-making')).toHaveCount(0);
+  await expect(page.locator('h1.editor-title')).toHaveText('Mend the fence');
+  await expect.poll(() => placed(page.locator('h1.editor-title'))).toEqual(making);
+  await expect.poll(() => page.evaluate(() => {
+    const at = document.activeElement;
+    return at instanceof HTMLElement && at.isContentEditable && !at.matches('.editor-title');
+  })).toBe(true);
+  await page.keyboard.type('Two posts.');
+  await expect.poll(() => readIn(`${folder}/mend-the-fence.md`)).toContain('Two posts.');
+  await page.unroute('**/api/features/sets/item*');
+
+  // Not made: back at the set, said, and what was typed in its field again.
+  await page.route('**/api/features/sets/item*', (route) => route.fulfill({ status: 500, json: { error: 'No room' } }));
+  await page.getByTestId('pane-back').click();
+  await field.fill('Paint the door');
+  await field.press('Enter');
+  await expect(page.getByTestId('set-view')).toBeVisible();
+  await expect(field).toHaveValue('Paint the door');
 });
 
 test('a title being typed in a set stays as files arrive and how components stand is said again, as a workspace is copied here (0786)', async ({ page }) => {
@@ -872,7 +908,7 @@ test('at a phone’s width (0679): Open in offers what differs there, a sheet cl
   // A peek the window's width: one Peek, which the set's Centre peek is shown as; no new pane, as a pane is a tab here.
   await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Peek');
   await page.getByTestId('set-open-as').click();
-  await expect(page.locator('[data-testid^="set-open-as:"]')).toHaveText(['Page', '✓Peek', 'New tab']);
+  await expect(page.locator('[data-testid^="set-open-as:"]')).toHaveText(['Page', 'New tab', '✓Peek']);
   await page.keyboard.press('Escape');
   expect(readIn(`${folder}/.kuraa-set.yml`)).toContain('center-peek');
 

@@ -58,9 +58,9 @@ test('an R script is highlighted, edits keep indentation and CRLF, and paste spl
   await page.getByTestId('document-menu-button').click();
   await expect(page.getByTestId('document-menu')).toBeVisible();
   await expect(page.getByTestId('toggle-source')).toHaveCount(0);
-  // A text file has no header: its fields are kept beside it (0766), and Settings says so.
+  // A text file has no header: its fields are kept beside it (0766), offered in Settings.
   await page.getByTestId('menu-document').click();
-  await expect(page.getByTestId('settings-document-fields')).toContainText(`kept in ${path}.files/fields.yml`);
+  await expect(page.getByTestId('settings-document-fields')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
 

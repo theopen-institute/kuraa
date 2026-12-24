@@ -708,9 +708,10 @@ describe('a report on a device several people use (0998)', () => {
     // The device's one log, every hub's lines in it as the desktop app writes them.
     const log = join(base, 'logs', 'kuraa.log');
     mkdirSync(dirname(log), { recursive: true });
-    // A line said as the hubs end, the folder gone by then, is no one's.
-    const said = (m: string) => { if (existsSync(log)) appendFileSync(log, `${new Date().toISOString()} [hub] ${m}\n`); };
-    writeFileSync(log, '');
+    // A line a hub says after the test is over, its folder gone, has nowhere to go: twice on CI such a line failed the
+    // whole run as an error no test had made.
+    let over = false;
+    const said = (m: string) => { if (!over) appendFileSync(log, `${new Date().toISOString()} [hub] ${m}\n`); };
     let port = 0;
     const device = new DeviceHub({
       people,
@@ -754,6 +755,7 @@ describe('a report on a device several people use (0998)', () => {
       expect(hers).not.toContain(`[${garden.id}]`);
     } finally {
       await device.stop();
+      over = true;
     }
   }, 60_000);
 });

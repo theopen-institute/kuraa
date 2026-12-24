@@ -17,12 +17,13 @@ fn main() {
 }
 
 /// Every command; the last is the tests' alone.
-const WITH_TESTS: [&str; 41] = [
+const WITH_TESTS: [&str; 42] = [
     "open_folder",
     "leave",
     "home",
     "choose_folder",
     "open_in_browser",
+    "open_window",
     "update_ready",
     "update_held",
     "update_anyway",

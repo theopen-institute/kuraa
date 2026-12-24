@@ -82,13 +82,21 @@ watch([() => read.value.mode, me], () => {
   if (!folder.value && read.value.mode === 'chosen' && me.value && !read.value.chosen.includes(me.value)) read.value.chosen = [me.value, ...read.value.chosen];
 });
 
-/** The group of the people chosen to change the workspace, as a permission names it (0508); null where there are none. */
-const changersEntry = computed(() => (people.value?.changers === 'chosen' && people.value.changersGroup ? `group:${people.value.changersGroup}` : null));
+/**
+ * Whether a group is offered: one with anyone in it. The app's own, of the people chosen to change the workspace (0508),
+ * only while they are chosen, or where this permission names it already: while everyone may change things, links put
+ * people in it all the same (0729), and it is no group anyone made.
+ */
+function offered(group: { name: string; entries: unknown[] }): boolean {
+  if (group.name !== people.value?.changersGroup) return group.entries.length > 0;
+  const named = [...(info.value?.own?.read ?? []), ...(info.value?.own?.write ?? []), ...(info.value?.readers ?? [])];
+  return people.value.changers === 'chosen' || named.includes(`group:${group.name}`);
+}
 const namer = computed(() => permissionNamer(people.value));
 const nameOf = (w: string) => namer.value(w);
 /** Who can be chosen: groups first (they last as people come and go), then the admins, then people. */
 const choices = computed(() => [
-  ...groups.value.filter((g) => g.entries.length || `group:${g.name}` === changersEntry.value).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
+  ...groups.value.filter(offered).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),
   { value: 'admins', label: S.permissions.admins, group: true },
   // The owner as such, in a sealed workspace (0073, step 5): whoever has the role.
   ...(people.value?.sealed ? [{ value: 'owner', label: S.permissions.theOwner, group: true }] : []),
@@ -119,10 +127,6 @@ const onlyYouRead = computed(() => (youOwn.value || (people.value?.sealed && !pe
 
 /** Kept from the servers, in a workspace not sealed (0938), as chosen here: every private file by the setting; else what is sealed already, as it is. */
 const encrypted = computed(() => !people.value?.sealed && readLimited.value && (!!people.value?.privateSealed?.on || (!!info.value?.sealed && key(read.value) === readWas)));
-/** What choosing readers does (0876). */
-const readAbout = computed(() => (folder.value
-  ? (people.value?.sealed ? S.permissions.folderReadAboutSealed : encrypted.value ? S.permissions.folderReadAboutEncrypted : S.permissions.folderReadAbout)
-  : (people.value?.sealed ? S.readers.aboutSealed : encrypted.value ? S.readers.aboutEncrypted : S.readers.about)));
 /** Read by everyone until now, and about to be encrypted: what was plain stays so (0938). */
 const narrowed = computed(() => encrypted.value && readWas === 'all:' && read.value.mode !== 'all' && !(folder.value && info.value?.fromAbove.read));
 
@@ -214,14 +218,11 @@ async function save() {
             <label v-for="c in choices" :key="c.value" class="check">
               <input v-model="read.chosen" type="checkbox" :value="c.value" :disabled="!folder && c.value === me" :data-testid="`read-${c.group ? 'group' : 'person'}:${c.label.replace(S.permissions.you, '')}`"> {{ c.label }}
             </label>
-            <p class="naming-hint" data-testid="groups-about">{{ S.readers.groupsAbout }}</p>
           </div>
-          <!-- What choosing readers does, said once fewer than everyone are chosen (0876). -->
-          <p v-if="read.mode !== 'all' && canRead" class="naming-hint" data-testid="read-about">{{ readAbout }}</p>
           <p v-if="narrowed && canRead" class="naming-hint" data-testid="read-narrowed">{{ folder ? S.readers.folderNarrowed : S.readers.narrowed }}</p>
           <p v-if="info.readersLocked" class="naming-hint" data-testid="readers-locked">{{ S.readers.locked }}</p>
           <p v-else-if="!folder && !canRead" class="naming-hint">{{ S.permissions.readOnlyRead }}</p>
-          <p class="naming-hint" data-testid="reads-everything">{{ readsEverything }}</p>
+          <p v-if="read.mode !== 'all'" class="naming-hint" data-testid="reads-everything">{{ readsEverything }}</p>
         </fieldset>
         <div v-if="proposed.length" class="permissions-part" data-testid="permissions-proposed">
           <p class="naming-hint">{{ S.readers.proposed(proposed.map(nameOf).join(', ')) }}</p>

@@ -423,7 +423,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
         const account = await svc.account(l.kind);
         const c = account ? await svc.connection(l.kind) : null;
         if (!account || !c) {
-          said(l.path, { state: 'problem', why: [`Enter your ${label} site’s address and key in Settings › Components › ${label}.`] });
+          said(l.path, { state: 'problem', why: [`Enter your ${label} site’s address and key in Settings › Connections.`] });
           continue;
         }
         if (account.address !== l.site) {
@@ -461,7 +461,7 @@ export function siteLinks(ctx: WorkspaceContext, sites: () => SiteConnections | 
     const kind = svc.kinds().find((k) => k.id === kindId);
     if (!kind) throw new Error(`The ${kindId} component is not on.`);
     const account = await svc.account(kindId);
-    if (!account) throw new Error(`Enter your ${kind.label} site’s address and key first, in Settings › Components › ${kind.label}.`);
+    if (!account) throw new Error(`Enter your ${kind.label} site’s address and key first, in Settings › Connections.`);
     const at = path.trim().replace(/^\/+|\/+$/g, '');
     if (at.split('/').some((p) => p === '.' || p === '..' || (at && !p) || p.startsWith('.'))) throw new Error(`${at}/ can’t be linked. Choose another folder.`);
     const files = await ctx.list();

@@ -4,11 +4,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, shallowRef } from 'vue';
 import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, FeatureMessages, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, FeatureMessages, onAtFirst, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
 import { useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 import { testShellState, withShellState } from '../src/shellState.js';
 import { makeYourSettings } from '../src/yourSettings.js';
+import { makePlatform } from '@kuraa-writer/platform-kit';
 
 /** A hub whose device is as given: the same hub for the same device, as the page asks again by it. */
 const hubs = new WeakMap<HubApi['thisDevice'], HubApi>();
@@ -48,6 +49,16 @@ describe('a person’s and a device’s features in use', () => {
     expect(chosenOn(theme, { person: { theme: false }, device: {} })).toBe(false);
     expect(ids()).toEqual(['taps', 'theme', 'words']);
     expect(ids({ person: { theme: false, words: false }, device: { taps: false, menus: true } })).toEqual(['menus', 'words']);
+  });
+
+  it('the system’s menus on at first where the system draws each whole (1017), and off here all the same once switched off', () => {
+    const offers = (popupMenus: string) => makePlatform({ popupMenus }, async () => null);
+    const drawer = status('drawer', { scope: 'device', points: { requires: { 'shell.popup-menus': '1.0', 'platform.popupMenus': '1.0' }, uses: {}, provides: {}, may: [] } });
+    expect(onAtFirst([drawer, menus, taps], offers('1.4'))).toEqual({ drawer: true });
+    // A desktop's, which draws no headings; and one whose manifest says it is off.
+    expect(onAtFirst([drawer], offers('1.3'))).toEqual({});
+    expect(onAtFirst([{ ...drawer, onByDefault: false }], offers('1.4'))).toEqual({});
+    expect(chosenOn(drawer, { person: {}, device: { ...onAtFirst([drawer], offers('1.4')), drawer: false } })).toBe(false);
   });
 
   it('a person’s: as set on this device, else for the open workspace, else your default (0657)', () => {

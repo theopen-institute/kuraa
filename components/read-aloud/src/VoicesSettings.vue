@@ -65,16 +65,14 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
 
 <template>
   <div class="read-aloud-list" data-testid="read-aloud-list">
-    <p class="pref-hint">{{ S.list.about }}</p>
     <label class="pref-check">
       <input type="checkbox" data-testid="read-aloud-list-languages" :checked="listing.yourLanguages" @change="setRule('yourLanguages', ($event.target as HTMLInputElement).checked)" />
       {{ S.list.yourLanguages }}
-      <span class="pref-hint">{{ languageNames ? S.list.yourLanguagesAbout(languageNames) : S.list.yourLanguagesNone }}</span>
+      <span v-if="languageNames" class="pref-hint">{{ S.list.yourLanguagesAbout(languageNames) }}</span>
     </label>
     <label class="pref-check">
       <input type="checkbox" data-testid="read-aloud-list-better" :checked="listing.better" @change="setRule('better', ($event.target as HTMLInputElement).checked)" />
       {{ S.list.better }}
-      <span class="pref-hint">{{ S.list.betterAbout }}</span>
     </label>
     <p v-if="voices === null" class="pref-hint">{{ S.list.loading }}</p>
     <p v-else-if="!voices.length" class="pref-hint">{{ S.list.empty }}</p>
@@ -106,7 +104,6 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1_000_000));
         <button v-else type="button" class="muted" @click="reader.fetchVoices(s.id)">{{ S.fetch(s.label, mb(s.download.bytes)) }}</button>
       </p>
     </div>
-    <p v-if="voices !== null" class="pref-hint">{{ S.list.later }}</p>
     <button v-if="chose" type="button" class="muted" :title="S.list.rulesAbout" data-testid="read-aloud-list-rules" @click="keep({ ...listing, shown: [], hidden: [] })">{{ S.list.rules }}</button>
   </div>
 </template>

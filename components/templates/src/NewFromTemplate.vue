@@ -151,8 +151,7 @@ async function create() {
           </label>
         </div>
       </fieldset>
-      <p v-if="asDefault" class="templates-note">{{ S.defaultNote }}</p>
-      <label v-else class="templates-field">
+      <label v-if="!asDefault" class="templates-field">
         <span>{{ S.titleLabel }}</span>
         <input ref="titleInput" v-model="title" name="title" :placeholder="S.titlePlaceholder" data-testid="template-title" @input="error = null">
       </label>

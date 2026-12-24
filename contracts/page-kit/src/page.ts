@@ -37,7 +37,7 @@ import type { SyncStateService } from './sync.js';
 import type { RoomsService } from './rooms.js';
 import type { BlocksService, FormatsService } from './formats.js';
 import type { ProviderSlot, ShellProviders } from './shell.js';
-import type { CoreHost, CoreService, DroppedItem, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, PaletteCommand, SettingsPlace } from './index.js';
+import type { CoreHost, CoreService, DroppedItem, Elsewhere, FeatureServiceName, MatchTarget, Moment, NavigationFile, OpenIn, WayToOpen, PaletteCommand, SettingsPlace } from './index.js';
 
 /** A feature's settings for the workspace (its manifest's own), committed for everyone in it. */
 export interface PageSettings {
@@ -108,6 +108,13 @@ export interface PageFiles {
   notYours(path: string): boolean;
   /** A file opened, at a range of its text (offsets in its text) if given; where `in` says (0192), else here. */
   open(path: string, at?: { from: number; to: number }, o?: { in?: OpenIn }): void;
+  /**
+   * A document still being made, opened at once (1016): its title shown where it will be, and the document in its place
+   * once `made` gives its path, the cursor in its text. Where `made` fails it closes again, or goes back to what was
+   * there; saying why is the component's. Closed meanwhile, it stays closed.
+   * @since kuraa.page.files 1.7
+   */
+  openWhenMade(title: string, made: Promise<string>, o?: { in?: OpenIn }): void;
   /** A file opened at a match (0089): a line, where on it, and the words, found again as it has been typed since. */
   openMatch(path: string, target: MatchTarget): void;
   /**
@@ -383,6 +390,12 @@ export interface PageWindow extends FeatureWindow {
   showPage(page: string, arg: Json, o?: { in?: OpenIn }): boolean;
   /** The page of its own shown in the main area, and what it shows, if one is (0179). */
   shownPage(): { page: string; arg: Json } | null;
+  /**
+   * The ways a document can be opened in the window as it is now (1016), `here` first: asked as a menu of them opens,
+   * as the window's width changes them.
+   * @since kuraa.page.window 1.3
+   */
+  waysToOpen(): WayToOpen[];
   /** Settings opened at a place (0183): where something it says is to be set. */
   openSettings(place: SettingsPlace): void;
   /**

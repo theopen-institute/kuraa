@@ -81,8 +81,15 @@ final class KuraaHost {
   private static let lingerMs: Int32 = 25_000
   /** How long a host that listens but says nothing is waited for on coming back, before it is started again (0984). */
   private static let backWaitS: TimeInterval = 10
-  /** How long a host told to end is waited for before a new one is started (0984). */
+  /** How long a host told to end is waited for before a new one is started (0984), where it still holds its address. */
   private static let endWaitS: TimeInterval = 10
+  /**
+   * The same where nothing listens at its address any longer (1015): there is no port to wait for, and the page has no
+   * host until the new one serves. A host that ends at all does so in well under a second.
+   */
+  private static let goneWaitS: TimeInterval = 1.5
+  /** Why the host was started again, and what it took (1015): told the new one, for its log, which the app's own is not in. */
+  private var startedAgain: String?
   /** When the app went to the background, while it is there. */
   private var wentAway: Date?
   /** What an app that was never seen to leave is taken to have been away for. */
@@ -176,6 +183,8 @@ final class KuraaHost {
         "KURAA_APP_VERSION=\(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")",
         // When the app began (0981): the host says in its log how long after it each step of its start came.
         "KURAA_APP_STARTED=\(Self.appBegan)",
+        // Why it is started again, where it is (1015).
+        "KURAA_STARTED_AGAIN=\(startedAgain ?? "")",
       ] + (signerFds.isEmpty ? [] : ["KURAA_SIGNER_FDS=\(signerFds[0]),\(signerFds[1])"])
         + CommandLine.arguments.dropFirst().filter { $0.hasPrefix("KURAA_") && $0.contains("=") })
       // (And any NAME=value it was launched with: trying it from a computer, KURAA_BOOTSTRAP or KURAA_HOST_TOKEN, say.)
@@ -489,6 +498,7 @@ final class KuraaHost {
       // devices again and does what came due meanwhile, on a thread that may answer nothing for seconds. Started
       // again only where nothing listens at its address (iOS took the socket), or it has said nothing for backWaitS.
       var told = false
+      var gone = false
       while true {
         // Away again, or back once more, or started anew meanwhile: not this look's to decide.
         guard backs == was, !inBackground, self.served == served else { return }
@@ -506,6 +516,7 @@ final class KuraaHost {
         }
         if answer == .nobody {
           appLog.warning("nothing listens at the host's address: starting it again")
+          gone = true
           break
         }
         if waited >= Self.backWaitS {
@@ -520,7 +531,7 @@ final class KuraaHost {
         }
         try? await Task.sleep(for: .milliseconds(300))
       }
-      await restart()
+      await restart(gone: gone, looked: ProcessInfo.processInfo.systemUptime - began)
     }
   }
 
@@ -534,8 +545,9 @@ final class KuraaHost {
    * The host started again: iOS may take an app's listening socket while it is suspended (Apple's TN2277), and the
    * page would find no one there. It saved everything going to the background, so nothing is lost.
    */
-  private func restart() async {
+  private func restart(gone: Bool, looked: TimeInterval) async {
     guard let worklet else { return }
+    let began = ProcessInfo.processInfo.systemUptime
     last = nil
     served = nil
     ipc?.close()
@@ -551,8 +563,11 @@ final class KuraaHost {
       // be the new host's, which the old one would close as it ends.
       if ended.left { for fd in fds { Darwin.close(fd) } }
     }
-    if !(await waitFor(seconds: Self.endWaitS, { ended.done })) {
-      appLog.warning("the host had not ended after \(Int(Self.endWaitS)) s: a new one started beside it")
+    let wait = gone ? Self.goneWaitS : Self.endWaitS
+    let did = await waitFor(seconds: wait, { ended.done })
+    startedAgain = "\(gone ? "nothing listened at its address" : "it did not answer"), seen \(Int(looked * 1000)) ms after coming back; the one before \(did ? "ended" : "had not ended") in \(Int((ProcessInfo.processInfo.systemUptime - began) * 1000)) ms"
+    if !did {
+      appLog.warning("the host had not ended after \(wait) s: a new one started beside it")
       ended.left = true
       signerFds = []
     }
@@ -578,6 +593,9 @@ final class KuraaHost {
 
   /** Whether anything answers at the host's address within so long, and where not, whether anything listens there. */
   private static func answers(_ url: URL, within seconds: TimeInterval) async -> Answer {
+    // Asked of the socket first (1015): what URLSession calls a refused connection depends on the phone's network, and
+    // with none (airplane mode) it may say only that the phone is offline, which was taken for a host that is slow.
+    if let port = url.port, await refused(UInt16(port)) { return .nobody }
     var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: seconds)
     request.httpMethod = "HEAD"
     do {
@@ -591,6 +609,30 @@ final class KuraaHost {
       return .silent
     }
   }
+}
+
+/** Whether a connection to a port of this device's own is refused, as where nothing listens there: known at once. */
+private func refused(_ port: UInt16) async -> Bool {
+  let fd = socket(AF_INET, SOCK_STREAM, 0)
+  guard fd >= 0 else { return false }
+  defer { close(fd) }
+  // Never waited on for long: a host whose queue of connections is full answers nothing, and is not refusing.
+  guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0 else { return false }
+  var at = sockaddr_in()
+  at.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+  at.sin_family = sa_family_t(AF_INET)
+  at.sin_port = port.bigEndian
+  at.sin_addr.s_addr = inet_addr("127.0.0.1")
+  let size = socklen_t(MemoryLayout<sockaddr_in>.size)
+  let begun = withUnsafePointer(to: &at) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, size) } }
+  if begun == 0 { return false }
+  guard errno == EINPROGRESS else { return errno == ECONNREFUSED }
+  var waiting = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+  guard poll(&waiting, 1, 200) > 0 else { return false }
+  var error: Int32 = 0
+  var length = socklen_t(MemoryLayout<Int32>.size)
+  guard getsockopt(fd, SOL_SOCKET, SO_ERROR, &error, &length) == 0 else { return false }
+  return error == ECONNREFUSED
 }
 
 /** Whether a host's worklet has ended, said from the task that waits for it. */

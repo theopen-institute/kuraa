@@ -9,7 +9,7 @@
 //   pick    files by the page's file picker, which each shows as its system's; a folder's files where the browser
 //           chooses folders. A folder by its path: the desktop app's dialog only
 import { inject, type InjectionKey } from 'vue';
-import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type NotifyService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type SaveService, type Shared, type ShareService } from '@kuraa-writer/platform-kit';
+import { bytesOf, NO_PLATFORM, type DeviceFacts, type DeviceService, type FileBytes, type HapticsService, type NotifyService, type OpenService, type PickedFile, type PickService, type Platform, type PlatformFile, type PlatformServices, type PopupMenu, type PopupMenuItem, type SaveService, type Shared, type ShareService } from '@kuraa-writer/platform-kit';
 
 /** A file's bytes as a Blob, of its type. */
 async function blobOf(f: PlatformFile): Promise<Blob> {
@@ -266,8 +266,27 @@ export function webPlatform(): Partial<PlatformServices> {
   return { save: webSave, open: webOpen, pick: webPick, ...(share ? { share } : {}), ...(haptics ? { haptics } : {}), ...(device ? { device } : {}), ...(notify ? { notify } : {}) };
 }
 
-/** A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the page's). */
-export const MENU_DRAWER: InjectionKey<(menu: PopupMenu) => Promise<string | null> | null> = Symbol('menu drawer');
+/**
+ * A menu of the page's drawn another way (0369, step 4), as App.vue provides it: the id chosen, or null (not drawn: the
+ * page's). `settled` (1017): drawn once it says so, and not at all (closed, nothing chosen) where it says no.
+ */
+export const MENU_DRAWER: InjectionKey<(menu: PopupMenu, settled?: Promise<boolean> | null) => Promise<string | null> | null> = Symbol('menu drawer');
+
+/** An item of a menu of the page's as the system is given it (`popupMenus`): what the contract names of it, where it says so. */
+export function systemItem(id: string, i: Omit<PopupMenuItem, 'id'>): PopupMenuItem {
+  return {
+    id,
+    label: i.label,
+    ...(i.checked !== undefined ? { checked: i.checked } : {}),
+    ...(i.keys ? { keys: i.keys } : {}),
+    ...(i.disabled ? { disabled: true } : {}),
+    ...(i.muted ? { muted: true } : {}),
+    ...(i.edit ? { edit: i.edit } : {}),
+    ...(i.line ? { line: i.line } : {}),
+    ...(i.danger ? { danger: true } : {}),
+    ...(i.detail ? { detail: i.detail } : {}),
+  };
+}
 
 /** The device's catalog, as the app gives it to what it draws (App.vue provides it): `usePlatform()`. */
 export const PLATFORM_KEY: InjectionKey<() => Platform> = Symbol('platform');

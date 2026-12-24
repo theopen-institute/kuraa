@@ -64,7 +64,7 @@ async function remove() {
     <template v-if="shown.serverDevice && !shown.serverDevice.here">
       <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}</h4>
       <p data-testid="credential-on-computers">{{ shown.serverDevice.onComputers ? S.credentials.onComputers : S.credentials.notOnComputers }}</p>
-      <p class="muted components-note" data-testid="credential-not-on-server">{{ S.credentials.notOnServer(shown.componentLabel) }}</p>
+      <p class="muted components-note" data-testid="credential-not-on-server">{{ S.credentials.notOnServer }}</p>
     </template>
     <template v-else-if="canConnect">
       <!-- Where it is kept, behind a (?) beside its name (0657). -->
@@ -85,10 +85,10 @@ async function remove() {
             >
             <span>{{ shown.sharing.travels === 'if-allowed' ? S.sharing.allow(shown.componentLabel) : S.sharing.onAll }}</span>
           </label>
-          <p class="muted components-note" data-testid="credential-share-about">{{ shown.sharing.why ?? (shown.sharing.travels === 'if-allowed' ? S.sharing.allowAbout(shown.componentLabel) : S.sharing.about) }}</p>
+          <p v-if="shown.sharing.why || shown.sharing.travels === 'if-allowed'" class="muted components-note" data-testid="credential-share-about">{{ shown.sharing.why ?? S.sharing.allowAbout(shown.componentLabel) }}</p>
         </template>
         <!-- Kept for you on this server (0539): not shared with your computers from here, which takes a key it never has. -->
-        <p v-else-if="shown.serverDevice" class="muted components-note" data-testid="credential-share-not-here">{{ shown.serverDevice.onComputers ? S.credentials.shareNotHereBoth : S.credentials.shareNotHere }}</p>
+        <p v-else-if="shown.serverDevice" class="muted components-note" data-testid="credential-share-not-here">{{ S.credentials.shareNotHere }}</p>
       </template>
       <template v-else>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>

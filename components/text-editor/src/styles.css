@@ -287,7 +287,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* The caret in the accent; what is chosen tinted with it (0558). */
 .editor-prose { caret-color: var(--accent); }
 /* Not while a block is chosen as one (a picture, a rule): ProseMirror hides the browser's selection then
-   (ProseMirror-hideselection), which this rule, loaded after its own, outweighed. */
+   (ProseMirror-hideselection), which this rule, loaded after its own, outweighed. The page itself too: WebKit fills the room
+   above a list in the page's own selection colour, the system's blue without it. */
+.editor-prose:not(.ProseMirror-hideselection)::selection,
 .editor-prose:not(.ProseMirror-hideselection) ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
 /* A list's items chosen alike, their bullets never (0904): WebKit tinted a bullet with its own box over the gap beside
    it, twice as dark, and not the first item's, whose choosing began at its text. The lists themselves take no tint (their

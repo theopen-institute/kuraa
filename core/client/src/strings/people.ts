@@ -9,18 +9,12 @@ export const peopleStrings = {
   invite: messages('core', {
     title: (workspace: string) => `Invite people to ${workspace}`,
     label: 'Invite people',
-    about: 'Whoever joins can read and change everything here.',
-    /** With Can only read chosen (0508). */
-    aboutReading: 'Whoever joins can read everything here, and comment.',
     /** What whoever joins may do (0508): change everything, or only read. */
     whatTheyDo: 'What they can do',
     canChange: 'Read and change',
     onlyRead: 'Only read',
-    /** Where the workspace's permission says who changes it in a way of its own (0508). */
-    changersSet: 'Who can change things is set under Permissions.',
     asAdmin: 'Invite as an Administrator',
     adminAbout: 'Admins also invite and remove people, and set who can change each file. Only the owner makes admins.',
-    turnsOn: ' This turns on syncing.',
     forWhom: 'Who it is for',
     one: 'One person',
     anyone: 'Anyone with the link',
@@ -29,8 +23,6 @@ export const peopleStrings = {
     day: 'a day',
     week: 'a week',
     never: 'never',
-    oneAbout: 'Lets in the first person to use it.',
-    anyoneAbout: 'Works until it expires or you revoke it.',
     until: (when: string) => `until ${when}`,
     noExpiry: 'with no expiry',
     /** The link made (0515), to send: said in a heading and one line (0876), whom it lets in and until when. */
@@ -70,7 +62,6 @@ export const peopleStrings = {
 
   devices: messages('core', {
     alone: 'Only on this computer.',
-    aloneHelp: 'Invite people to work on it with you.',
     invite: 'Invite people…',
     nobody: 'No one else has joined yet.',
     on: (person: string, device: string) => `${person} on ${device}`,
@@ -160,7 +151,6 @@ export const peopleStrings = {
     noContact: (since: string) => `No other device has connected since ${since}. They may be offline, or this device was removed.`,
     renameAsk: 'Name this device. Everyone in your workspaces sees it.',
     rename: 'Rename this computer…',
-    notAdmin: 'Only admins invite and remove people.',
     thisComputer: 'this computer',
     others: 'Not known to be anyone’s',
     renameShort: 'Rename…',
@@ -179,11 +169,9 @@ export const peopleStrings = {
   // Servers (0099): always-on computers in the workspace as themselves, with no person.
   servers: messages('core', {
     title: 'Servers',
-    about: 'An always-on computer that keeps the workspace in sync. It can read everything in it.',
+    about: 'It can read everything in the workspace.',
     /** Where private files are sealed and the rest is not (0938). */
-    aboutPrivateSealed: 'An always-on computer that keeps the workspace in sync. It can read everything in it but end-to-end encrypted private files.',
-    /** In a sealed workspace (0073, 0757): a carrier, which knows who is in it and nothing of what is in it. */
-    aboutSealed: 'An always-on computer that keeps the workspace in sync. It can’t read what is in it.',
+    aboutPrivateSealed: 'It can read everything in the workspace except end-to-end encrypted private files.',
     add: 'Add a server…',
     /** The Add a server… dialog (0507): your servers first, then a link for any other. */
     addTitle: 'Add a server',
@@ -200,7 +188,6 @@ export const peopleStrings = {
     remove: 'Remove…',
     removeAsk: (name: string) => `Remove the server ${name}? It stops syncing and deletes its copy.`,
     removeFromWorkspace: 'Remove from workspace…',
-    removeAbout: 'It stops syncing and deletes its copy.',
     holdsMine: 'Holds your latest work.',
     /** It lacks your latest work, for a moment only: on its way (0459). */
     takingMine: 'Taking in your latest work…',
@@ -212,10 +199,8 @@ export const peopleStrings = {
     behindTag: 'behind',
     behindTitle: 'It does not have your latest work',
     block: 'Block this server’s access…',
-    blockAbout: 'Only if someone else may have its key. It can never sync here again.',
     blockButton: 'Block access',
     former: 'Removed servers',
-    formerAbout: 'Block one only if someone else may have its key.',
   }, 'servers'),
 
   access: messages('core', {
@@ -256,12 +241,6 @@ export const peopleStrings = {
     unchanged: 'Nothing changed.',
     titleFolder: (name: string) => `Permissions for the folder ${name}`,
     titleEverything: 'Permissions for everything in the workspace',
-    /** Said once fewer than everyone are chosen (0876). */
-    folderReadAbout: 'Only they get this folder’s files. Anyone taken out keeps what they had.',
-    /** In a sealed workspace (0073, step 5): readers only. */
-    folderReadAboutSealed: 'Only they can read this folder’s files, not the servers. Anyone taken out keeps what they had.',
-    /** Sealed, or about to be, in a workspace not sealed (0938): the owner still reads it, said on its own line. */
-    folderReadAboutEncrypted: 'This folder’s files are end-to-end encrypted: the servers can’t read them. Anyone taken out keeps what they had.',
     anyoneChoice: 'Everyone in the workspace',
     cannotRead: (names: string[]) => `${list(names)} could change it but not read it. Let them read it too, or leave them out.`,
     saved: 'Permissions saved.',
@@ -271,15 +250,9 @@ export const peopleStrings = {
   readers: messages('core', {
     title: (words: string) => `Who can read it: ${words}`,
     line: (words: string) => (words === 'Only you' ? 'Only you can read this document.' : `Only ${words.replace(/^You/, 'you')} can read this document.`),
-    /** Said once fewer than everyone are chosen (0876). */
-    about: 'Only they get this file. Anyone taken out keeps what they had.',
-    /** In a sealed workspace (0073, step 5): readers only. */
-    aboutSealed: 'Only they can read this file, not the servers. Anyone taken out keeps what they had.',
-    /** Sealed, or about to be, in a workspace not sealed (0938): the owner still reads it, said on its own line. */
-    aboutEncrypted: 'End-to-end encrypted: the servers can’t read it. Anyone taken out keeps what they had.',
     /** Read by everyone until now (0938): what was plain stays so, in the history everyone and the servers have. */
-    narrowed: 'Its name and earlier versions stay in the workspace’s history, where everyone and the servers can read them.',
-    folderNarrowed: 'The names and earlier versions of files already here stay in the workspace’s history, where everyone and the servers can read them.',
+    narrowed: 'Everyone, and the servers, can still read its name and earlier versions.',
+    folderNarrowed: 'Everyone, and the servers, can still read the names and earlier versions of the files already here.',
     /** Beside a document's readers in its settings (0938). */
     encrypted: 'End-to-end encrypted. The servers can’t read it.',
     everyone: 'Everyone in the workspace',
@@ -296,8 +269,6 @@ export const peopleStrings = {
     proposed: (words: string) => `Waiting for a reader to agree: ${words} would read it too.`,
     proposedYes: 'Let them read it',
     proposedNo: 'No',
-    /** Where groups are among those who may be chosen (0110): a group's readers are its admins' to say. */
-    groupsAbout: 'A group’s admins choose who is in it.',
     /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
     privateNotice: 'Only you will see this file in your list. The owner and the servers can still read it.',
     /** Where private files are sealed in a workspace not sealed (0938): kept from the servers, not from the owner. */
@@ -316,23 +287,19 @@ export const peopleStrings = {
   /** Settings › Workspace's Privacy (0914): whether it is sealed, and whether its owner reads everything. */
   privacy: messages('core', {
     title: 'Privacy',
-    about: 'Who can read the workspace besides the people its files are shared with.',
     /** Unsealed, as a workspace is unless its owner chose sealed: it stays so until they seal it. */
     unsealed: 'Not end-to-end encrypted. The servers can read everything.',
     /** Not sealed, but private files are, or some still from when they were (0938). */
     unsealedButPrivate: 'Only private files are end-to-end encrypted. The servers can read everything else.',
     unsealedButSome: 'Only some private files are end-to-end encrypted. The servers can read everything else.',
-    /** How many sealed files this device holds: those this person can read. */
-    privateFiles: (n: number) => (n === 1 ? 'You can read 1 encrypted file.' : `You can read ${n} encrypted files.`),
     privateBox: 'Encrypt private files end to end (experimental)',
     privateAbout: 'Experimental. The servers can’t read files that only some people can read. You still can. Links to them, and what the shared library keeps of them, are not encrypted.',
     privateAsk: 'Encrypt private files end to end? It is experimental. The servers stop reading files that only some people can read, but may have read them already. If you turn this off later, files already encrypted stay so.',
     privateButton: 'Encrypt',
-    sealed: 'End-to-end encrypted. Servers know who is in the workspace, not what is in it. A file for some people is read by them alone.',
+    sealed: 'End-to-end encrypted. The servers can’t read it.',
     ownerReads: (youOwn: boolean) => (youOwn ? 'As owner, you can read everything.' : 'The owner can read everything.'),
     ownerReadsNot: 'The owner reads only what is shared with them.',
     seal: 'Encrypt end to end (experimental)…',
-    sealAbout: 'Experimental. End-to-end encrypted, each file is read only by the people chosen for it, and servers can’t read what is in the workspace. It can’t be undone.',
     sealAsk: 'Encrypt this workspace end to end? It is experimental. Servers stop reading it, and so do you, but for files shared with you. It can’t be undone.',
     sealButton: 'Encrypt',
   }, 'privacy'),
@@ -375,7 +342,6 @@ export const peopleStrings = {
     ownerReadsOffButton: 'Stop',
     /** Sealed refs, switched to by the owner (0868, Tried first 6): experimental, once, for good. */
     sealedRefsSwitch: 'Switch to the new encrypted sync (experimental)…',
-    sealedRefsAbout: 'Experimental. Sends encrypted work between devices in a new way. Devices on older versions of Kuraa can’t sync until they update.',
     sealedRefsAsk: 'Switch this workspace to the new encrypted sync? It is experimental and can’t be undone. Devices on older versions of Kuraa stop syncing until they update.',
     sealedRefsButton: 'Switch',
     /** Readers asked about whom their files' audiences propose (0073, step 5). */
@@ -399,7 +365,6 @@ export const peopleStrings = {
     chosen: 'Only people you choose',
     canChange: 'Can change',
     adminAlways: 'Admins can always change things.',
-    chosenAbout: 'People who join later can only read, unless their invite says otherwise.',
     changersSetAbout: 'Set by groups or names, which the switch can’t show. Use Change… to edit it.',
     toEveryoneAsk: 'Let everyone in this workspace change everything, including those who only read now?',
     toEveryone: 'Let everyone',
@@ -422,7 +387,6 @@ export const peopleStrings = {
     /** The choices in a person's role menu: the owner's hands the role over, so it asks first. */
     roleChoice: { member: 'Member', admin: 'Admin', owner: 'Owner…' } as Record<'member' | 'admin' | 'owner', string>,
     removeFromWorkspace: 'Remove from workspace…',
-    removeAbout: 'Their computers stop syncing here. You can invite them back.',
     memberTitle: 'Members read and change what permissions allow.',
     role: 'Role',
     server: 'server',
@@ -513,7 +477,6 @@ export const peopleStrings = {
     ownerOnline: (owner: string) => `${owner} owns it. A device of theirs is online now.`,
     ownerNotSeen: (owner: string) => `${owner} owns it. This device has never seen a device of theirs.`,
     youOwn: 'You own it already. A claim starts it anew, and the others choose whether to move over.',
-    alsoIn: (names: string[]) => `Also in it: ${list(names)}.`,
     claimsBefore: 'Claims already made:',
     whoTitle: 'Who you are',
     whoAsk: (owner: string) => `Are you ${owner}, its owner, under a new identity key?`,
@@ -524,8 +487,6 @@ export const peopleStrings = {
     comesTitle: 'What comes along, and what doesn’t',
     filesStay: 'Your files and their history come along as they are.',
     offer: (count: number) => `Offer everyone their places back as they join (${count === 1 ? '1 place' : `${count} places`})`,
-    offerNone: 'No one else had a place in it.',
-    notOffered: 'Whoever joins comes in as a member.',
     sealedWaits: (path: string, readers: string) => `${path} is encrypted: it comes along once ${readers} joins.`,
     sealedNoReader: (path: string) => `${path} is encrypted, and no one who reads it is in the workspace: it can’t come along.`,
     sealedSpace: 'An encrypted space',

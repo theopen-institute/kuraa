@@ -148,7 +148,7 @@ export async function yourSources(a: LibraryAccess) {
 async function notOn(refs: ReferenceLibraries, source: string, library: string): Promise<string> {
   const account = await refs.account(source).catch(() => null);
   const known = account?.libraries.find((l) => l.id === library);
-  return known ? `“${known.name}” is switched off, in Settings › Components › Library.` : 'Your key does not reach that library.';
+  return known ? `“${known.name}” is switched off, in Settings › Connections.` : 'Your key does not reach that library.';
 }
 
 /** The routes for searching, citing, browsing and reading notes. */

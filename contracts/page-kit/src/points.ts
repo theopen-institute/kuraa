@@ -28,13 +28,15 @@ export const POINTS = Object.freeze({
   // kuraa.page.files 1.1: a dropped folder's empty folders (`droppedTree`). 1.2: files added as they are (`add`, 0571).
   // 1.3: a file kept beside a document that is not there says which (`NavigationFile.besideGone`, 0800). 1.4: one file
   // edited alone told with it (`onChange`'s `file`, 0835). 1.5: the files opened lately here (`recent`, 0955).
-  // 1.6: a file a link names not yours to read (`notYours`, 0960).
-  'kuraa.page.files': '1.6', // service point
+  // 1.6: a file a link names not yours to read (`notYours`, 0960). 1.7: a document opened while it is made
+  // (`openWhenMade`, 1016).
+  'kuraa.page.files': '1.7', // service point
   // The window as a page part has it (0434 §5: `ctx.window`, menus, popovers, dialogs, questions, surfaces opened, what
   // the main area shows), apart from `kuraa.page`. Marked and given as `kuraa.page.files` is.
   // kuraa.page.window 1.1: a menu item that is one of the system's own edits (`edit`, 0791). 1.2: a command listed but
-  // not to be done now (`PaletteCommand.disabled`, 0909: the open workspace in Go).
-  'kuraa.page.window': '1.2', // service point
+  // not to be done now (`PaletteCommand.disabled`, 0909: the open workspace in Go). 1.3: the ways a document can be
+  // opened now, one of them a window of its own (`waysToOpen`, `OpenIn`'s `window`, 1016).
+  'kuraa.page.window': '1.3', // service point
   // The page's drags (0426 H4: `ctx.drag`, Pragmatic drag and drop's shapes), apart from `kuraa.page` since 0434 §5, so
   // that a break in a third-party library's shape majors this point alone. Its members are marked `@since kuraa.drag 1.n`,
   // its .0 ones too, so that `check` sees their use; the page gives `ctx.drag` only to a part whose manifest names it.
@@ -77,8 +79,9 @@ export const POINTS = Object.freeze({
   // group in a folder's menu, a folder of a kind offered only its way back.
   'shell.menus': '2.2', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
   // shell.settings 1.1 (0669): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
-  // for the place chosen (`SettingsPanelFrame.you`).
-  'shell.settings': '1.1', // contribution point
+  // for the place chosen (`SettingsPanelFrame.you`). 1.2 (1009): whether another feature's key is in the panel's card
+  // (`SettingsPanelFrame.keyHere`).
+  'shell.settings': '1.2', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0
   // served (SERVED), a component naming it given its document tabs as surfaces (src/translate/shell-tabs-1.ts). 2.1: one
   // file edited alone told with it (`TabNavigation.onChange`'s `file`, 0835), as shell.views 1.2. 2.2: the files on

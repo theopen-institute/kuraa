@@ -61,7 +61,6 @@ function copySaved() {
     <StepList v-if="steps.length" :p="p" :steps="steps" :copy="copySaved" title="" all />
     <section v-if="unkinded.length" class="khaani-unkinded" data-testid="khaani-unkinded">
       <h3>{{ S.unkinded }} <span class="khaani-count">{{ unkinded.length }}</span></h3>
-      <p class="khaani-muted">{{ S.unkindedAbout }}</p>
       <div v-if="copying" class="khaani-copy" data-testid="khaani-copy">
         <label class="khaani-copy-field">
           {{ S.copyField }}

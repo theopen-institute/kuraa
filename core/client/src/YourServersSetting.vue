@@ -367,7 +367,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             <button v-else-if="unreached(shown.key)" type="button" :disabled="busy" :data-testid="`your-server-check:${shown.key}`" @click="checkAgain(shown.key)">{{ S.yourServers.checkAgain }}</button>
           </div>
           <p v-if="!shown.role && !shown.account" class="menu-facts warn" data-testid="your-server-no-role">{{ S.yourServers.noRoleAbout }}</p>
-          <p v-if="!shown.role && shown.account" class="menu-facts" :data-testid="`your-server-account:${shown.key}`">{{ S.yourServers.accountAbout }}</p>
           <p v-if="shown.recovered" class="menu-facts warn" :data-testid="`your-server-recovered:${shown.key}`">{{ shown.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole }}</p>
         </fieldset>
       </section>
@@ -410,7 +409,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <legend>{{ S.yourServers.workspacesHeading }}</legend>
           <label class="check your-server-new">
             <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
-            <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
+            <span>{{ S.yourServers.newWorkspaces }}</span>
           </label>
           <!-- This device's workspaces, ticked to add it to several at once (0718). -->
           <ServerWorkspaces v-if="shown.role" :key="shown.key" :hub="hub" :server="shown" />
@@ -431,7 +430,6 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <legend>{{ S.yourServers.removeHeading }}</legend>
           <p v-if="shown.account && !shown.role" class="menu-facts" :data-testid="`your-server-account-stays:${shown.key}`">{{ S.yourServers.accountRemoveAbout }}</p>
           <template v-else>
-            <p class="muted">{{ S.yourServers.removeAbout }}</p>
             <div class="menu-actions">
               <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${shown.key}`" @click="remove(shown)">{{ S.yourServers.remove }}</button>
             </div>

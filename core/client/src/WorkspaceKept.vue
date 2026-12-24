@@ -7,7 +7,6 @@
 import { computed } from 'vue';
 import { time } from './labels.js';
 import { S } from './strings.js';
-import HelpTip from './HelpTip.vue';
 import { wholeKeptLine, type HealthFacts } from './workspaceHealth.js';
 import { blockedSaid } from './peopleView.js';
 
@@ -99,7 +98,7 @@ const split = (path: string) => {
 
 <template>
   <fieldset class="settings-part pref-group" data-testid="workspace-kept">
-    <legend>{{ S.kept.legend }}<HelpTip :text="S.kept.hint" :about="S.kept.legend" /></legend>
+    <legend>{{ S.kept.legend }}</legend>
     <p v-if="!facts" class="muted">{{ S.kept.counting }}</p>
     <template v-else>
       <p v-if="!counted" class="pref-hint">{{ S.kept.notCounted }}</p>
@@ -108,7 +107,6 @@ const split = (path: string) => {
           <dt>{{ S.kept.files }}</dt>
           <dd>
             <span>{{ files?.line ?? S.kept.noFiles }}</span>
-            <span class="kept-about">{{ S.kept.filesAbout }}</span>
           </dd>
         </div>
         <div data-testid="kept-history">
@@ -116,7 +114,6 @@ const split = (path: string) => {
           <dd>
             <span>{{ history?.line ?? S.kept.noHistory }}</span>
             <span v-if="wholeKept" data-testid="kept-whole">{{ wholeKept }}</span>
-            <span class="kept-about">{{ S.kept.historyAbout }}</span>
           </dd>
         </div>
         <div data-testid="kept-records">
@@ -127,7 +124,6 @@ const split = (path: string) => {
               <span>{{ records.began }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
-            <span class="kept-about">{{ S.kept.recordsAbout }}</span>
           </dd>
         </div>
         <div data-testid="kept-people">
@@ -139,7 +135,6 @@ const split = (path: string) => {
               <span v-if="people.clashes">{{ S.kept.clashes(people.clashes) }}</span>
             </template>
             <span v-else>{{ S.kept.noPeople }}</span>
-            <span class="kept-about">{{ S.kept.peopleAbout }}</span>
           </dd>
         </div>
         <div data-testid="kept-sync">
@@ -152,7 +147,6 @@ const split = (path: string) => {
               <span v-for="c in sync.copies" :key="c">{{ c }}</span>
             </template>
             <span v-else>{{ S.kept.noSync }}</span>
-            <span class="kept-about">{{ S.kept.syncAbout }}</span>
           </dd>
         </div>
       </dl>
@@ -173,7 +167,6 @@ const split = (path: string) => {
           <ul class="kept-list">
             <li v-for="b in history.by" :key="b.name"><span class="kept-name">{{ b.name }}</span><span class="kept-count">{{ S.health.versions(b.versions) }}</span></li>
           </ul>
-          <p class="kept-about">{{ S.kept.syncMerges }}</p>
         </template>
         <template v-if="records?.kinds.length">
           <h4 class="menu-subhead">{{ S.kept.byKind }}</h4>

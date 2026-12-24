@@ -17,14 +17,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
-import { isInnate, openChoiceOf, openChoices, type DocumentSet, type OpenChoice, type OpenRoom, type Filter, type Property } from './set.js';
+import { openChoiceOf, openChoices } from './opens.js';
+import { isInnate, type DocumentSet, type Filter, type Property } from './set.js';
 import { fieldsFor, filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
 import { tableWidth } from './fit.js';
 import { ADD_ITEM, PICTURE_TYPES, SAVE_SET, SET } from './routes.js';
-import { setKnown, takeJustMade } from './store.js';
+import { setKnown, takeJustMade, unmade } from './store.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; tab: FolderTabFrame }>();
@@ -470,30 +471,22 @@ async function sortMenu() {
   sorting.value = false;
 }
 /**
- * The window's room for where a document opens (0679): as the shell has it, one pane at a time below 900px, a phone's
- * width (a peek the window's) below 700px.
+ * Where a document can open in the window as it is now (0679), as the core lists the ways (1016): asked again as the
+ * window's size changes them.
  */
-const openRoom = ref<OpenRoom>('wide');
-const onePaneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 900px)') : null;
-const phoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 700px)') : null;
-const measureRoom = () => (openRoom.value = phoneQuery?.matches ? 'phone' : onePaneQuery?.matches ? 'one-pane' : 'wide');
-measureRoom();
-onePaneQuery?.addEventListener('change', measureRoom);
-phoneQuery?.addEventListener('change', measureRoom);
-onBeforeUnmount(() => {
-  onePaneQuery?.removeEventListener('change', measureRoom);
-  phoneQuery?.removeEventListener('change', measureRoom);
-});
-/** A choice's name: a peek where it stands for both is a Peek. */
-const choiceLabel = (c: OpenChoice) => (c.as === 'side-peek' && c.also.includes('center-peek') ? S.openAsPeek : S.openAsChoice[c.as]);
+const openWays = shallowRef(openChoices(ctx.window.waysToOpen()));
+const measureWays = () => (openWays.value = openChoices(ctx.window.waysToOpen()));
+onMounted(() => window.addEventListener('resize', measureWays));
+onBeforeUnmount(() => window.removeEventListener('resize', measureWays));
 /** Open in: a menu of where a document clicked opens, as Sort's is (a select, iOS drew in a style of its own). */
 async function openMenu() {
   const s = set.value;
   const button = openButton.value;
   if (!s || !button) return;
-  const shownAs = openChoiceOf(openRoom.value, s.list.open).as;
-  const items: WindowMenuItem[] = openChoices(openRoom.value).map((c) => ({
-    label: choiceLabel(c),
+  measureWays();
+  const shownAs = openChoiceOf(openWays.value, s.list.open)?.as;
+  const items: WindowMenuItem[] = openWays.value.map((c) => ({
+    label: c.name,
     checked: c.as === shownAs,
     testid: `set-open-as:${c.as}`,
     // One standing for the set's choice here leaves it as it is (the workspace's, for wider windows too).
@@ -683,7 +676,8 @@ const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 // is pressed, under the field, the field emptied for the next, kept for it (0388). Each is added in turn, as typed: shown meanwhile as being added (`adding`), then as the document it
 // is, as the host made it, until the list says so too (`made`). Left for somewhere else on the page (a click away,
 // Tab), what was typed is added all the same, the focus left where it went.
-const newTitle = ref('');
+const newTitle = ref(unmade.get(folder) ?? '');
+unmade.delete(folder);
 const newField = ref<HTMLInputElement | null>(null);
 /** Those typed and not yet made, in the order they were; one with a picture pasted (0679) made with it. */
 const adding = ref<{ key: number; title: string; picture?: File }[]>([]);
@@ -710,23 +704,21 @@ function addOnLeave(e: FocusEvent) {
  * would (⌘ a tab of its own, ⌥ beside); one pressed while it is still being made, once it is. Nothing shows it: the
  * field keeps the focus, ready for the next title (0388).
  */
-let justAdded: { key: number; path?: string; how?: ReturnType<typeof openIn> } | null = null;
+let justAdded: { key: number; title: string; making: Promise<string>; path?: string } | null = null;
+let gone = false;
+onBeforeUnmount(() => (gone = true));
 const forgetJustAdded = () => (justAdded = null);
 function openJustAdded(e: KeyboardEvent) {
   if (newTitle.value.trim() || e.isComposing || !justAdded) return;
   e.preventDefault();
+  // Still being made: opened at once all the same (1016).
   if (!justAdded.path) {
-    justAdded.how = openIn(e);
+    openMaking(justAdded.title, justAdded.making, openIn(e));
     return;
   }
   const { path } = justAdded;
   justAdded = null;
   openAs(path, openIn(e));
-}
-/** The toolbar's New document (1002): to the field at the top of the list, seen. */
-function toNewField() {
-  newField.value?.focus();
-  newField.value?.scrollIntoView({ block: 'nearest' });
 }
 function addItem(byReturn = false) {
   const title = newTitle.value.trim().replace(/\s+/g, ' ');
@@ -734,13 +726,21 @@ function addItem(byReturn = false) {
   const a = { key: ++addingKey, title };
   adding.value = [...adding.value, a];
   newTitle.value = '';
-  // Opened once made, where the set says so (1002); else Return again opens it (0902).
-  justAdded = byReturn ? { key: a.key, ...(set.value?.list.openAdded ? { how: 'here' as const } : {}) } : null;
   // The field where it is seen still, the row being added under it.
   void nextTick(() => {
     if (document.activeElement === newField.value) newField.value?.scrollIntoView({ block: 'nearest' });
   });
-  adds = adds.then(() => add(a));
+  const making = adds.then(() => add(a));
+  adds = making.catch(() => undefined);
+  // Return opens it at once where the set says so (1002, 1016); else Return again does (0902).
+  justAdded = byReturn ? { key: a.key, title, making } : null;
+  if (byReturn && set.value?.list.openAdded) openMaking(title, making, 'here');
+}
+/** A document being added opened at once, where the set says or as asked, its title there until it is made (1016). */
+function openMaking(title: string, making: Promise<string>, how: ReturnType<typeof openIn>) {
+  justAdded = null;
+  const as = set.value?.list.open ?? 'page';
+  ctx.files.openWhenMade(title, making, { in: how === 'here' && as !== 'page' ? as : how });
 }
 /**
  * A picture pasted where a new document's title is typed (0679: a phone offers one copied as it is typed in): a
@@ -756,7 +756,7 @@ function pastePicture(e: ClipboardEvent) {
   adding.value = [...adding.value, a];
   newTitle.value = '';
   justAdded = null;
-  adds = adds.then(() => add(a));
+  adds = adds.then(() => add(a)).catch(() => undefined);
 }
 /** A file's bytes in base64, as a route takes them. */
 async function base64(file: Blob): Promise<string> {
@@ -768,7 +768,8 @@ async function base64(file: Blob): Promise<string> {
   });
   return url.slice(url.indexOf(',') + 1);
 }
-async function add(a: { key: number; title: string; picture?: File }) {
+/** Made by the host: its path. Rejects where it was not, once that is said here. */
+async function add(a: { key: number; title: string; picture?: File }): Promise<string> {
   // By its key: what the ref holds is its reactive copy, not `a`.
   const done = () => (adding.value = adding.value.filter((x) => x.key !== a.key));
   try {
@@ -788,24 +789,22 @@ async function add(a: { key: number; title: string; picture?: File }) {
     fresh.value = [...fresh.value.filter((p) => p !== path), path];
     done();
     ctx.files.changed();
-    // Return pressed again while it was being made: opened now (0902).
-    if (justAdded?.key === a.key) {
-      if (justAdded.how) {
-        const { how } = justAdded;
-        justAdded = null;
-        openAs(path, how);
-      } else justAdded.path = path;
-    }
+    // Return pressed again once it is made opens it (0902).
+    if (justAdded?.key === a.key) justAdded.path = path;
     // The host's word from the first answer asked after it was made (one gone meanwhile, gone here too).
     void load().then(() => {
       if (!asked.error.value && made.delete(path)) took();
     });
+    return path;
   } catch (e) {
     done();
     if (justAdded?.key === a.key) justAdded = null;
     ctx.notify(ctx.explain(e).text, 'warn');
     // What was typed, back where it was typed, unless something else is being typed there now.
-    if (!newTitle.value) newTitle.value = a.title;
+    // The set no longer shown (the document opened in its place, 1016): there again as the set is.
+    if (gone) unmade.set(folder, a.title);
+    else if (!newTitle.value) newTitle.value = a.title;
+    throw e;
   }
 }
 
@@ -980,9 +979,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
-        <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(choiceLabel(openChoiceOf(openRoom, set.list.open))) }}</button>
-        <!-- Where a new one is made (1002): the field at the top of the list, from where the eye looks for it. -->
-        <button type="button" class="sets-new-button" :aria-label="S.newItemButtonLabel" data-testid="set-new-button" @click="toNewField"><span aria-hidden="true">＋ </span>{{ S.newItemButton }}</button>
+        <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(openChoiceOf(openWays, set.list.open)?.name ?? '') }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
@@ -1022,7 +1019,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem(true)">
-          <!-- An action, not a document (0787): ＋ and its words, drawn as a field only as it is pointed at or typed in. -->
+          <!-- An action, not a document (0787): ＋ and its words, drawn as a field, so it is seen as where to type (1015). -->
           <label class="sets-new-field" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }">
             <span class="sets-new-plus" aria-hidden="true">＋</span>
             <input ref="newField" v-model="newTitle" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @keydown.enter="openJustAdded" @input="forgetJustAdded" @blur="addOnLeave" @paste="pastePicture" />

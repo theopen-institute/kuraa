@@ -54,7 +54,7 @@ describe('Kuraa’s own manifests', () => {
     const m = { id: 'acme.words', label: 'Words', page: './page.js', brings: { features: ['acme.words'] }, requires: { 'kuraa.page': '6.0' } };
     expect(manifestProblem({ ...m, settingsTopic: 'editor' }, null)).toBeNull();
     expect(manifestProblem({ ...m, settingsTopic: 'astronomy' }, null)).toBeNull();
-    expect(manifestProblem({ ...m, settingsTopic: 3 }, null)).toMatch(/its "settingsTopic" is the topic of Settings its settings are under: "editor", "notifications"/);
+    expect(manifestProblem({ ...m, settingsTopic: 3 }, null)).toMatch(/its "settingsTopic" is the topic of Settings its settings are under: "editor", "notifications", "connections", "running-code"/);
   });
 
   it('come with the features the app starts, one bringing each', () => {

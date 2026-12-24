@@ -140,7 +140,7 @@ const noContact = (i: Info) =>
   </section>
   <section v-if="info && !info.enabled && info.canInvite" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
-    <p class="menu-facts">{{ S.devices.alone }}<HelpTip :text="S.devices.aloneHelp" /></p>
+    <p class="menu-facts">{{ S.devices.alone }}</p>
     <div class="menu-actions"><button type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button></div>
   </section>
   <section v-if="info?.enabled" class="menu-section" data-testid="devices">
@@ -214,7 +214,6 @@ const noContact = (i: Info) =>
     <template v-if="!hasServers(info)">
       <p v-for="s in joining(info)" :key="s.key" class="menu-facts" :data-testid="`your-server-joining:${s.key}`">{{ S.yourServers.joining(s.name) }}</p>
     </template>
-    <p v-if="info.people?.founded && !isAdmin(info) && !info.removed && !info.people?.servers?.some((s) => s.you)" class="menu-facts" data-testid="not-admin">{{ S.devices.notAdmin }}</p>
     <!-- A removed device's invitations are refused by the others: none offered. -->
     <div v-if="info.canInvite && !info.removed" class="menu-actions">
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>

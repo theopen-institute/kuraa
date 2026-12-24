@@ -47,9 +47,16 @@ enum PlatformServices {
     // KuraaPlugin's shareFile, not here.
   ]
 
-  /** The report, with waking by push in a build given a wake relay. */
-  static var reportWithWake: [String: String] {
+  /** The report as the page has it: with the menus (1017) where iOS opens one for being asked. */
+  static var reportHere: [String: String] {
     var all = report
+    if Menus.offered { all["popupMenus"] = "1.4" }
+    return all
+  }
+
+  /** That, with waking by push in a build given a wake relay. */
+  static var reportWithWake: [String: String] {
+    var all = reportHere
     if Wake.relay != nil { all["wake"] = "1.0" }
     return all
   }
@@ -213,6 +220,8 @@ enum PlatformServices {
       reply(NSNull(), nil)
     case ("open", "file"):
       Sharing.openIn(args.first as? [String: Any] ?? [:], from: view) { reply($0, $1) }
+    case ("popupMenus", "show"):
+      Menus.show(args.first as? [String: Any] ?? [:], over: view, reply: reply)
     case ("device", "facts"):
       reply(DeviceWatch.shared.facts, nil)
     case ("haptics", "impact"):

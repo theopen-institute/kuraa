@@ -53,7 +53,7 @@ const FOLD_PAST = 8;
 
 <template>
   <fieldset class="settings-part pref-group" data-testid="disk-use">
-    <legend>{{ S.diskUse.legend }}<HelpTip :text="S.diskUse.hint" :about="S.diskUse.legend" /></legend>
+    <legend>{{ S.diskUse.legend }}</legend>
     <p v-if="loading" class="muted" data-testid="disk-use-loading">{{ S.diskUse.working }}</p>
     <span v-else-if="failed" class="pref-hint warn">{{ S.diskUse.failed(failed) }}</span>
     <template v-else-if="use">

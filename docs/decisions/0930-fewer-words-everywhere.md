@@ -5,6 +5,10 @@ changes: [0044, 0152, 0457, 0854, 0876]
 ---
 # 0930 · Fewer words everywhere: a budget for each place, plain words, and the rest behind (?) or said with the error
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1014](1014-a-line-earns-its-place.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-19): *"Kuraa's user-facing text is confusing and too verbose. Where possible, people
 > should need to read much less just to navigate the user interface. … Further details can be elaborated in pop up
 > modals where errors exist and info (?) disclosures. … Do an audit of all user facing text and simplify. … This

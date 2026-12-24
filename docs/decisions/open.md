@@ -8,19 +8,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-332 not decided and 486 left for later, in 385 records.
+332 not decided and 492 left for later, in 389 records.
 
-- [Writing in the editor](#writing-in-the-editor): 38
+- [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 150
+- [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 116
-- [Identity, keys and permissions](#identity-keys-and-permissions): 114
+- [Sync, history and backups](#sync-history-and-backups): 119
+- [Identity, keys and permissions](#identity-keys-and-permissions): 113
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 57
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 60
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -163,6 +163,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - The same on a wide touch screen (an iPad): tags have their names there, but a passage is still shown only while pointed at.
 - Codes and comments together in one card at a passage that has both.
+
+### [1016](1016-the-ways-of-opening-one-list.md) The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed
+
+*Later* ([Later](1016-the-ways-of-opening-one-list.md#later)):
+
+- Tried in the desktop app by hand: two windows writing in one document, ⌘W, signing out with one open.
+- Such windows opened again at the next start.
 
 ## Formats and files
 
@@ -1249,7 +1256,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1009-components-settings-by-topic.md#not-decided)):
 
-- Whether to go on after step 1.
 - Whether Connections is the right word: it holds your library's sources, your devices, your sites and your backups, and not the servers a workspace syncs with.
 - Whether Read aloud is looked for in Settings enough to be a topic of its own.
 
@@ -1803,6 +1809,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
 
+### [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
+
+*Not decided* ([Not decided](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#not-decided)):
+
+- Whether a device that waits long should say more than that, and offer to start with settings of its own.
+
+*Later* ([Later](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#later)):
+
+- Each try copies from the one device that vouched (or the server a recovery found).
+- A try looks for two minutes of every three while none is open.
+
 ## Identity, keys and permissions
 
 ### [0066](0066-permissions-without-a-centre.md) Who may read and change what, without a centre
@@ -2099,7 +2116,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0938-private-files-sealed-in-an-unsealed-workspace.md#later)):
 
 - On for new workspaces, once it has been used by a second person's devices, with a server, for a while.
-- An invite link saying it: pasted, a link for such a workspace still says its owner and its servers can read everything in it, which says more than they can, as the link has no word for it.
 - A private file's place in an arranged folder everyone reads, kept where only its readers read it (1b: it shows at the folder's top).
 
 ### [0939](0939-a-keys-first-claim-stands.md) A key's first claim stands
@@ -2823,6 +2839,19 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0998-a-report-holds-its-persons-lines-alone.md#not-decided)):
 
 - A workspace another person has let go of (or failed to join) is on no one's list, so its lines, still in the log, are not told apart.
+
+### [1015](1015-the-iphones-reports-of-23-december.md) The iPhone's reports of 23 December: no word of a lost connection while the app starts its own host, a peek's buttons at the right, a set's field seen
+
+*Later* ([Later](1015-the-iphones-reports-of-23-december.md#later)):
+
+- Tried on the iPhone: away for some minutes, with and without a network, then its log's started again by the app lines.
+
+### [1017](1017-the-iphones-own-menus.md) The iPhone's own menus: a long press's, and ⋯
+
+*Later* ([Later](1017-the-iphones-own-menus.md#later)):
+
+- Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
+- The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
 
 ## How Kuraa is made
 

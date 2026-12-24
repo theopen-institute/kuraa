@@ -351,15 +351,32 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 .peek { position: absolute; z-index: 22; display: flex; flex-direction: column; box-sizing: border-box; background: var(--surface); outline: none; border: 1px solid var(--border); box-shadow: 0 12px 40px rgb(0 0 0 / 0.18), 0 2px 8px rgb(0 0 0 / 0.08); }
 .peek.side { top: 0; right: 0; bottom: 0; width: min(max(50%, 560px), 100%); border-width: 0 0 0 1px; animation: peek-side-in 160ms ease-out; }
 .peek.center { top: 32px; bottom: 32px; left: 50%; width: min(900px, calc(100% - 48px)); transform: translateX(-50%); border-radius: var(--r-10); overflow: hidden; animation: peek-center-in 160ms ease-out; }
+/* On a phone, one sheet however it was asked for (1016), as its other sheets are: its head, with a handle, draws it down. */
+.peek.sheet { top: 60px; right: 0; bottom: 0; left: 0; border-width: 1px 0 0; border-radius: var(--r-10) var(--r-10) 0 0; overflow: hidden; animation: peek-sheet-in 220ms cubic-bezier(0.2, 0, 0, 1); }
+.peek.sheet > .peek-bar { position: relative; padding-top: var(--sp-12); touch-action: none; }
+.peek-grab { position: absolute; top: 6px; left: 50%; width: 36px; height: 4px; transform: translateX(-50%); border-radius: var(--r-2); background: var(--border); }
 .peek-scrim { position: absolute; inset: 0; z-index: 21; background: rgb(0 0 0 / 0.28); }
-.peek-bar { display: flex; align-items: center; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-8); border-bottom: 1px solid var(--border); }
+/* Its buttons at the right, the × last, as a window's or a sheet's is (1015). */
+.peek-bar { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); flex: none; padding: var(--sp-4) var(--sp-8); border-bottom: 1px solid var(--border); }
 .peek-bar button { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid transparent; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-17); line-height: 1; }
 @media (hover: hover) { .peek-bar button:hover { color: var(--text); background: var(--selected); border-color: var(--border); } }
 .peek-bar button:active, .peek-bar button:focus-visible { color: var(--text); background: var(--selected); border-color: var(--border); }
 .peek-pane { position: relative; flex: 1; min-height: 0; }
 @keyframes peek-side-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes peek-sheet-in { from { transform: translateY(100%); } }
 @keyframes peek-center-in { from { transform: translateX(-50%) scale(0.98); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .peek.side, .peek.center { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .peek.side, .peek.center, .peek.sheet { animation: none; } }
+/* A document still being made (1016): its title where it will be, sized and placed as the editor's (`.editor-mount`,
+   `.editor-title` in its styles; sets.spec.ts holds the two together). */
+.pane-making { height: 100%; overflow: auto; scrollbar-gutter: stable; }
+.pane-making-page { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(calc(clamp(var(--sp-48), 12vh, 140px) * var(--doc-above, 12) / 12), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) 0; font: var(--doc-size)/var(--doc-leading) var(--serif); }
+/* Under the room the way back (38px) and the formatting bar (44px) will take, where the bar is over the text (0396). */
+@media not (pointer: coarse) {
+  .pane-making.bar-to-come { box-sizing: border-box; padding-top: calc(38px + var(--row-h)); }
+  .bar-to-come > .pane-making-page { padding-top: calc(clamp(var(--sp-32), 12vh, 140px) * var(--doc-above, 12) / 12); }
+}
+.pane-making-title { margin: 0; font-family: var(--title); font-variation-settings: var(--title-axes); font-weight: var(--title-weight); font-size: calc(1em + 0.75em * var(--doc-headings)); line-height: 1.25; font-variant-numeric: lining-nums; font-variant-ligatures: no-common-ligatures; overflow-wrap: anywhere; }
+@container (max-width: 480px) { .pane-making-page { padding-left: var(--sp-18); padding-right: var(--sp-18); } }
 /* Where a drop would land (0489): the room what is dragged would take there, over the main area, one at a time. */
 .drop-zone { position: absolute; z-index: 30; pointer-events: none; transition: left 0.12s, top 0.12s, width 0.12s, height 0.12s; }
 .drop-zone::before { content: ''; position: absolute; inset: 4px; background: color-mix(in srgb, var(--accent) 14%, transparent); border: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); border-radius: var(--r-6); }
@@ -424,9 +441,9 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
    below them, not around them, as they are no part of it, and so do the buttons over a document's header art (0414).
    How far they reach is `--page-top-clear`, read by what is drawn at the document's top. On a touch screen they are a
    finger's size (0318). */
-.centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: var(--sp-40); }
+.pane-making, .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: var(--sp-40); }
 @media (pointer: coarse) {
-  .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: 56px; }
+  .pane-making, .centre-stack:not(:has(> .format-bar-place > *)) { --page-top-clear: 56px; }
 }
 /* Once the document is scrolled from its top (0853), they have a band of their own, as tall as they reach, the text
    going under it: without it Back and Forward were lost in the text, and the crumbs' own patch of the page's colour sat
@@ -560,7 +577,6 @@ dialog.modal-backdrop:focus { outline: none; }
   .panes.nav-drawer.nav-hidden > .layout-area > * { transform: translateX(-100%); box-shadow: none; transition: transform 200ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 200ms; }
   .nav-scrim { position: absolute; inset: 0; z-index: 39; background: rgb(0 0 0 / 0.32); animation: nav-show-in 200ms ease-out; }
   .nav-scrim, .peek-scrim { top: calc(-1 * var(--reach-up)); }
-  .peek.side { top: calc(-1 * var(--reach-up)); padding-top: var(--reach-up); }
   /* …which the page's area, clipping what is wider than it, would cut off at its top. */
   .pane-centre { overflow: clip visible; }
   /* The page too: the strip its top's colour, the page's or, where its tabs are shown, theirs (painted only there). Not a
@@ -1157,10 +1173,11 @@ button.device-tag:disabled { cursor: progress; }
 /* The list's three groups (1009), a line between each: the core's, what components bring, and Acknowledgments at the foot. */
 .settings-nav-group { display: grid; gap: var(--sp-2); min-width: 0; }
 .settings-nav-group + .settings-nav-group { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
-.settings-nav > .settings-nav-group:last-child { margin-top: auto; }
-.settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-10); padding-top: var(--sp-10); border-top: 1px solid var(--border); }
-.settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
-.settings-switch select { min-width: 0; font-size: var(--fs-13); }
+.settings-nav > .settings-nav-group:last-of-type { margin-top: auto; }
+.settings-nav > .settings-nav-group:nth-last-of-type(2) { margin-bottom: var(--sp-8); }
+/* Another workspace (0552), at the left of the bar at the foot, in line with the list's words; it gives way to what the bar says. */
+.settings-switch { display: flex; align-items: center; gap: var(--sp-8); min-width: 0; margin-right: auto; font-size: var(--fs-12); color: var(--muted); }
+.settings-switch select { min-width: 0; max-width: 240px; font-size: var(--fs-13); text-overflow: ellipsis; }
 /* The release the host runs: in the heading's row, small and faint. */
 .settings-release { font-size: var(--fs-11); color: var(--muted); opacity: 0.75; user-select: text; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .settings-tab-about { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1212,7 +1229,7 @@ button.device-tag:disabled { cursor: progress; }
 /* The workspace's devices and online copy, as in the rest of the window. */
 .settings-content .components-group { padding: var(--sp-12) 0; border-top: 1px solid var(--border); border-bottom: 0; }
 .settings-content .components-group h3 { font-size: var(--fs-14); color: var(--text); text-transform: none; letter-spacing: 0; }
-.modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24); border-top: 1px solid var(--border); margin: 0; }
+.modal.settings > .settings-done { padding: var(--sp-12) var(--sp-24) var(--sp-12) var(--sp-20); border-top: 1px solid var(--border); margin: 0; }
 /* The theme editor's window (1008): its name, the editor scrolling on the ground Settings' sections have, its parts its own
    cards (0560), and Done. On a phone the whole screen, closed by a × as Settings is, below. */
 .modal.theme-window { position: relative; width: min(680px, 94vw); height: min(700px, 90vh); max-height: none; overflow: hidden; padding: 0; gap: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
@@ -1235,7 +1252,11 @@ button.device-tag:disabled { cursor: progress; }
   .settings.list-shown .settings-tab.active .settings-tab-label { font-weight: inherit; }
   .settings-nav .settings-tab { position: relative; padding: var(--sp-10) var(--sp-32) var(--sp-10) var(--sp-12); border-radius: 0; border-bottom: 1px solid var(--border); }
   .settings-nav-group { gap: 0; }
-  .settings-nav-group + .settings-nav-group, .settings-nav > .settings-switch + .settings-nav-group:last-child { margin-top: var(--sp-24); padding-top: 0; border-top: 0; }
+  .settings-nav-group + .settings-nav-group { margin-top: var(--sp-24); padding-top: 0; border-top: 0; }
+  .settings-nav > .settings-nav-group:nth-last-of-type(2) { margin-bottom: var(--sp-24); }
+  /* The workspace chooser at the list's foot, its label above it. */
+  .settings-nav > .settings-switch { display: grid; gap: var(--sp-4); margin: 0; padding: var(--sp-24) var(--sp-12) 0; }
+  .settings-nav > .settings-switch select { max-width: none; }
   .settings-nav .settings-tab:first-of-type { border-top: 1px solid var(--border); }
   .settings-nav .settings-tab::after { content: '›'; position: absolute; right: var(--sp-14); top: 50%; transform: translateY(-50%); color: var(--muted); font-size: var(--fs-17); }
   .settings-nav .settings-tab-about { font-size: var(--fs-13); }
@@ -1321,6 +1342,13 @@ button.device-tag:disabled { cursor: progress; }
 .topic-formats .pref-check { align-items: center; }
 .topic-off { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-10); }
 .topic-off > h4 { margin: 0; }
+/* What serves a card's component (Zotero, the Library), beneath its own. */
+.settings-topic .topic-part > .topic-off { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
+.settings-topic .component-page-panel h3 { margin: var(--sp-8) 0 var(--sp-6); font-size: var(--fs-13); font-weight: 600; }
+.settings-topic .topic-part h4 { font-size: var(--fs-12_5); font-weight: 600; }
+.settings-topic .settings-part > h4 + .components-group, .settings-topic .settings-part > h4 + .topic-part > * { border-top: 0; padding-top: 0; }
+/* No line over a key where the panel above it draws nothing. */
+.settings-topic .component-page-panel:not(:has(:not(div, [hidden]))) + .topic-part > * { border-top: 0; padding-top: 0; }
 .topic-off-said { margin-left: var(--sp-8); font-weight: 400; color: var(--muted); }
 .topic-elsewhere { margin: var(--sp-12) var(--sp-18) 0; }
 .component-page .settings-part > h4, .settings-topic .settings-part > h4 { margin: 0 0 var(--sp-6); }

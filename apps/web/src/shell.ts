@@ -9,13 +9,14 @@
 //                 does not know it; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work; or #once=… (the desktop app's Open in
 //                 Browser, 0976), a code good once that the page trades for the hub's
-import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
+import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady, type WindowOpens } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ONCE_PARAM } from '@kuraa-writer/kernel/once';
 import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
 import { leaveGuards } from './leave.js';
 import { linkConnection } from './link.js';
 import { tradeOnce } from './once.js';
+import { ownWindow } from './ownWindow.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
 
@@ -67,6 +68,9 @@ export async function resolveShell(): Promise<ResolvedShell> {
         ...(bridge.onSigningOut ? { onSigningOut: (show: (on: boolean) => void) => bridge.onSigningOut!(show) } : {}),
         // The window's title bar over the page's top (0514: a Mac's): the page's row drawn there.
         ...(bridge.frame ? { frame: bridge.frame } : {}),
+        // A document in a window of its own (1016): what this one is for, and another opened, by the app.
+        ...(config?.opens ? { opens: config.opens } : {}),
+        ...(bridge.openWindow ? { openWindow: (o: WindowOpens) => bridge.openWindow!(o) } : {}),
         // What it offers of the platform's services (0369): its spell checker, its voices, as it reports them.
         platform: platformOf(),
       },
@@ -75,10 +79,13 @@ export async function resolveShell(): Promise<ResolvedShell> {
     };
   }
 
+  // A document in a window of its own (1016), a browser's.
+  const own = ownWindow();
+
   const devToken = import.meta.env.VITE_KURAA_DEV_TOKEN;
   if (devToken) {
     return {
-      shell: { managesHost: true, ...leaveGuards(), platform: platformOf() },
+      shell: { managesHost: true, ...own, ...leaveGuards(), platform: platformOf() },
       overrides: { hostUrl: location.origin, token: devToken },
       defaults: { name: import.meta.env.VITE_KURAA_DEV_NAME ?? '', email: import.meta.env.VITE_KURAA_DEV_EMAIL ?? '' },
     };
@@ -96,6 +103,7 @@ export async function resolveShell(): Promise<ResolvedShell> {
     return {
       shell: {
         managesHost: true,
+        ...own,
         ...leaveGuards(),
         platform: platformOf(),
         signedIn: {
@@ -153,5 +161,5 @@ export async function resolveShell(): Promise<ResolvedShell> {
     tab = { overrides: fromLink, defaults };
   }
   // A tab in a browser: it asks before it is closed with edits not yet sent (0136). Never the desktop apps (above).
-  return { shell: { ...webShell, ...(workspace ? { workspace } : {}), ...leaveGuards(), platform: platformOf() }, ...tab };
+  return { shell: { ...webShell, ...own, ...(workspace ? { workspace } : {}), ...leaveGuards(), platform: platformOf() }, ...tab };
 }

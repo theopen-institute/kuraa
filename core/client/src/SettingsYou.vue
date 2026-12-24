@@ -16,7 +16,6 @@ import type { HostApi } from './api.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
-import HelpTip from './HelpTip.vue';
 import SettingsForm from './SettingsForm.vue';
 import DeviceNameField from './DeviceNameField.vue';
 import type { HubApi, YourWorkspace } from './hubApi.js';
@@ -123,7 +122,7 @@ defineExpose({ pending, retired });
     </section>
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
-        <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>
+        <legend>{{ S.preferences.connection }}</legend>
         <SettingsForm ref="connection" :initial="settings" :shell="shell" part="connection" deferred />
       </fieldset>
     </section>

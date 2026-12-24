@@ -31,7 +31,7 @@ import { typedSpaces } from './typedSpaces.js';
 import { replacedWords } from './replacedWords.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
-import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
+import { cursorAtTextStart, cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
 import type { SourceEditor } from './SourceEditor.js';
 import { linesPlugins } from './lines.js';
 import { collectChunks } from './chunks.js';
@@ -1076,9 +1076,7 @@ function applyStart() {
   if (!v || v.isDestroyed || !pendingStart) return;
   pendingStart = false;
   void nextTick(() => {
-    if (v.isDestroyed) return;
-    v.focus();
-    v.dispatch(v.state.tr.setSelection(Selection.atStart(v.state.doc)).scrollIntoView());
+    if (!v.isDestroyed) cursorAtTextStart(v, frame.type);
   });
 }
 watch(view, applyStart, { flush: 'post' });

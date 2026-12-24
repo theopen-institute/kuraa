@@ -15,13 +15,8 @@ export const settingsStrings = {
      * Your identity is made here as the welcome is saved (0637).
      */
     welcomeAbout: 'Your writing stays on this device and syncs with your other devices. No account needed.',
-    /** Above your name, email and colour in the welcome (0640). */
-    welcomeYou: 'How others see you',
-    /** Your recovery key, made with your identity and on this device only (0577). */
-    welcomeRecovery: 'Your recovery key is only on this device. Save it somewhere else, in Settings › You.',
     name: 'Your name',
     /** Your name changed in Settings, before it is saved (0292). */
-    nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
     email: 'Email (optional)',
     colour: 'Cursor colour',
@@ -48,19 +43,13 @@ export const settingsStrings = {
      * (0386), and a way of its own to a server's account (0611, 0620), signed in to or made, as anyone may make one.
      */
     haveKuraa: 'Sign in from another device',
-    haveKuraaAbout: 'You have another device with Kuraa at hand.',
     /**
      * The welcome in two parts (0854): making your identity here, and beneath Start writing, the way to the part for
      * someone who already uses Kuraa, where each way in is said plainly.
      */
     existing: 'I already use Kuraa',
-    existingAbout: 'Sign in with another device, your recovery key or a server account.',
-    existingQuestion: 'Sign in',
-    existingHow: 'Your name, settings and workspaces come with you.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
-    useServerAbout: 'You have an account on a Kuraa server.',
-    useServerHow: 'You sign in, or make an account, on the server’s page.',
     signInAbout: 'On your other device, open Settings › You › Add a device… and type these words.',
     /**
      * "I have my recovery key" (0806, step 3): a device with nothing of yours but that key, your servers found by it,
@@ -70,9 +59,8 @@ export const settingsStrings = {
     lostEveryDevice: 'Lost every device?',
     haveRecoveryKey: 'Use your recovery key…',
     recoverQuestion: 'Recover with your recovery key',
-    recoverHow: 'Kuraa finds your servers with it and copies your workspaces back.',
     recoverAddressLabel: 'Where to look (optional)',
-    recoverAddressAbout: 'A server’s address, or an invite link to one of your workspaces.',
+    recoverAddressAbout: 'A server’s address, or an invite link',
     recoverFound: (servers: string[], members: string[], workspaces: number) => {
       const where = [...servers, ...members.map((m) => `a device of ${m}’s`)];
       return `Found ${list(where)}${workspaces ? `, with ${workspaces === 1 ? 'one workspace' : `${workspaces} workspaces`} of yours` : ''}.`;
@@ -85,12 +73,10 @@ export const settingsStrings = {
     newHere: 'I am new to Kuraa',
     signedInAs: (name: string) => `Signed in as ${name}`,
     bringing: 'Bringing your settings from your other device…',
-    broughtAbout: 'Your name, email and colour come from your other devices.',
     /** Your workspaces on your other devices, offered as the welcome signs you in (0387). */
-    yoursLegend: 'Your workspaces',
+    yoursLegend: 'Copy to this device',
     /** Settings › You › Your workspaces, beneath their order (0484): those on your other devices, not here. */
     yoursElsewhere: 'On your other devices',
-    yoursAbout: 'Tick those to copy to this device.',
     /** Where it would be copied from (0464): "from", so that it is not read as on this device already. */
     yoursOn: (on: string[], backups: string[] = []) => (on.length ? `from ${either(on)}` : `from your backup at ${backups[0] ?? ''}`),
     /** The same list in Settings › You, each with its own Copy here… (0376). */
@@ -130,7 +116,7 @@ export const settingsStrings = {
     noDocument: 'Open a document to change its settings.',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
-    /** At the foot of the list (0552): another workspace opened, Settings staying open on it. */
+    /** In the bar at the window's foot, on a phone at the foot of the list (0552): another workspace opened, Settings staying open on it. */
     switchWorkspace: 'Workspace',
     /** Beside the heading of the list, quietly: the release this device's host runs, or that it runs from the repository. */
     release: (version: string | null) => (version ? `Kuraa ${version}` : 'Kuraa, from the repository'),
@@ -142,6 +128,10 @@ export const settingsStrings = {
     editorAbout: 'Typing and formatting',
     notifications: 'Notifications',
     notificationsAbout: 'What tells you, and when',
+    connections: 'Connections',
+    connectionsAbout: 'Library, devices, sites',
+    'running-code': 'Running code',
+    runningCodeAbout: 'Where it runs, and its limits',
     /** Beneath Document in the list, with none open. */
     noDocumentOpen: 'No document open',
     /** Beneath Components in the list, and at the head of it (0585, step 3): how many are on for you, and how many need attention. */
@@ -170,7 +160,6 @@ export const settingsStrings = {
     title: 'Settings',
     you: 'You',
     connection: 'Host',
-    connectionAbout: 'The host this app works with, and its access code.',
     host: 'This computer’s host',
     network: 'Other computers',
     syncHint: 'Shared workspaces sync directly between computers, and through a server if they have one.',
@@ -269,7 +258,6 @@ export const settingsStrings = {
   /** Settings › Host, Disk use (0742): what each workspace here takes on this computer's disk. */
   diskUse: messages('core', {
     legend: 'Disk use',
-    hint: 'What each workspace takes on this device’s disk.',
     working: 'Adding it up…',
     failed: message('Could not add it up: {why}', 'why'),
     inAll: message('{size} in all, for {count, plural, one {# workspace} other {# workspaces}}.', 'size', 'count'),
@@ -330,7 +318,6 @@ export const settingsStrings = {
   /** Settings › Workspace, Health (0744): what is wrong with the workspace, shown only then (0876); its owner's and admins'. */
   health: messages('core', {
     legend: 'Health',
-    hint: 'What is wrong with this workspace, shown to its owner and admins only while it lasts.',
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices have a copy of this workspace. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy elsewhere.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
@@ -360,7 +347,7 @@ export const settingsStrings = {
     rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.', 'at', 'count'),
     sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired. Kuraa tries again with each change, and tries to mend the history each day.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
-    fromServers: 'Changes made through a server in the last 30 days. A server acts for the people who use Kuraa on it: if one of these was not really theirs, undo it in People and block that server.',
+    fromServers: 'Changes made through a server in the last 30 days. If you don’t recognise one, undo it in People and block that server.',
     fromServer: message('{by}, from {server}: {what}, {at}', 'by', 'server', 'what', 'at'),
     fromWhat: {
       grant: 'gave someone a role',
@@ -390,12 +377,10 @@ export const settingsStrings = {
   /** Settings › Workspace, How it is kept (0744): what the workspace is made of, layer by layer, counted. */
   kept: messages('core', {
     legend: 'How it is kept',
-    hint: 'What the workspace is made of: its files, their versions, the records of who is in it, and how changes travel.',
     counting: 'Counting…',
     notCounted: 'This host does not count these yet.',
     details: 'Details',
     files: 'Files',
-    filesAbout: 'Its folder on the disk.',
     noFiles: 'No files yet.',
     documents: message('{count, plural, one {# document} other {# documents}}', 'count'),
     pictures: message('{count, plural, one {# picture} other {# pictures}}', 'count'),
@@ -405,13 +390,10 @@ export const settingsStrings = {
     inAll: message('{size} in all', 'size'),
     largest: 'The largest files',
     history: 'History',
-    historyAbout: 'Every version of every file.',
     noHistory: 'Nothing saved yet.',
     historyLine: message('{count, plural, one {# version} other {# versions}} since {since}; {week} in the last week', 'count', 'since', 'week'),
     byWhom: 'Versions by each person',
-    syncMerges: 'Versions merging work from several devices count in the total only.',
     records: 'Records',
-    recordsAbout: 'The signed statements behind people and permissions.',
     recordsLine: message('{count, plural, one {# record} other {# records}}; {settled} of {inOrder} in the order settled', 'count', 'settled', 'inOrder'),
     noOrder: 'No order settled yet. The owner’s devices haven’t opened it since this version.',
     orderBegan: message('The order began {when}.', 'when'),
@@ -435,14 +417,12 @@ export const settingsStrings = {
       founded: 'The workspace founded again',
     } as Record<string, string>,
     people: 'People and permissions',
-    peopleAbout: 'Who is in it, and what they can read and change.',
     noPeople: 'Only you. It doesn’t sync with anyone yet.',
     peopleLine: message('{count, plural, one {# person} other {# people}} ({admins, plural, =0 {only the owner an admin} one {# admin besides the owner} other {# admins besides the owner}}), with {devices, plural, one {# device} other {# devices}}', 'count', 'admins', 'devices'),
     servers: message('{count, plural, one {# server} other {# servers}}', 'count'),
     rulesLine: message('{groups, plural, one {# group} other {# groups}}, {rules, plural, one {# rule} other {# rules}} for who changes what, {private, plural, one {# file or folder} other {# files or folders}} read by only some', 'groups', 'rules', 'private'),
     clashes: message('{count, plural, one {# change} other {# changes}} did not count, as another came first', 'count'),
     sync: 'Sync',
-    syncAbout: 'How changes travel between devices.',
     /** Its sealed work on refs of its own (0868), chosen as it was made: said experimental, as 0803's choice is. */
     sealedRefs: 'Uses the new encrypted sync (experimental).',
     noSync: 'Only on this device.',
@@ -572,6 +552,8 @@ export const settingsStrings = {
       formattingAbout: 'Off, you edit the file’s text as written.',
       /** At Editor's foot: the theme is the core's, in You. */
       themeIn: 'Fonts, sizes and colours come from your theme, in',
+      /** At Connections' foot: the servers are the core's, in You. */
+      serversIn: 'Your servers are in',
     },
     /**
      * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
@@ -665,8 +647,6 @@ export const settingsStrings = {
       formats: 'The kinds of document Kuraa opens.',
       blocks: 'Fenced blocks (```mermaid) shown as the diagram or chart they describe.',
     },
-    credentialYours: (name: string) => `Added: ${name}.`,
-    credentialNone: 'Not added yet.',
     notSandboxed: ' · not sandboxed',
     unavailable: (why: string) => `Not available: ${why}`,
     noEnvironment: 'No environment is loaded, so no code runs here.',
@@ -682,7 +662,6 @@ export const settingsStrings = {
     ready: (version: string) => `Version ${version} is downloaded, in use when Kuraa next starts.`,
     notFetched: (version: string) => `Version ${version} couldn’t be downloaded. Kuraa tries again tomorrow.`,
     failedHere: (version: string) => `Version ${version} didn’t work on this device, so the one before is in use.`,
-    toolsOff: 'Downloading tools is off on this host.',
     toolSize: (mb: string) => `About ${mb} to download.`,
     toolReady: (mb: string) => `Downloaded: ${mb} on this computer.`,
     toolParts: (n: number, label: string) => (n ? ` ${n.toLocaleString()} ${label} added since.` : ''),
@@ -724,9 +703,7 @@ export const settingsStrings = {
     gitBranchPlaceholder: 'main, else master',
     gitFolder: 'Folder in it',
     gitFolderPlaceholder: 'its top',
-    /** One line (0930), and the rest behind its (?). */
-    gitBuilt: 'The branch must hold the built component.',
-    gitAbout: 'Kuraa installs its files as they are and builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
+    gitAbout: 'The branch must hold the built component, as Kuraa builds nothing. A private repository is fetched with the token saved for its site, in Personal backup.',
     gitAdd: 'Add',
     cancel: 'Cancel',
     /** Where it came from (0925 §7). */
@@ -799,19 +776,15 @@ export const settingsStrings = {
     /** In a server device (0382, 0385): kept there, where whoever runs the server can read it. */
     aboutOnServer: 'On this server, for you only. Whoever runs the server can read it. Others add their own.',
     notHere: 'Can only be added on the computer running this host.',
-    /** In a browser signed in to a server (0539): one kept on your computers alone. */
-    notOnServerShort: 'Not available while signed in to a server.',
     onComputers: 'Your computers share one.',
     notOnComputers: 'None of your computers shares one.',
-    notOnServer: (feature: string) => `This server can’t read it, so ${feature} works without it here. Add or change it in the Kuraa app on one of your computers.`,
-    shareNotHere: 'For this server only. To share one with your computers, use the Kuraa app on one of them.',
-    shareNotHereBoth: 'For this server only. Your computers share one of their own, which this server can’t read.',
+    notOnServer: 'Add or change it in the Kuraa app on one of your computers.',
+    shareNotHere: 'For this server only.',
   }, 'credentials'),
 
   /** A key or a pairing on all your computers (0206). */
   sharing: messages('core', {
     onAll: 'Use on all my computers',
-    about: 'Your other computers use it too. Only they can read it.',
     allow: (label: string) => `Allow this ${label} pairing on all my computers`,
     allowAbout: (label: string) => `${label} might refuse a pairing used on several computers.`,
   }, 'sharing'),
@@ -885,8 +858,6 @@ export const settingsStrings = {
     kuraaSerifAbout: 'Documents in Literata, a serif for long reading.',
     kuraaDraft: 'Kuraa Draft',
     kuraaDraftAbout: 'Documents in IBM Plex Mono, a typewriter face.',
-    /** Kuraa Default's (0567): its faces. */
-    ownAbout: 'Documents in Recursive, titles in Literata, the app in Inter.',
     yours: message('{label} (yours)', 'label'),
     hostGroup: 'Added to this host',
     yoursGroup: 'Yours, in this browser',

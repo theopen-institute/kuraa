@@ -206,6 +206,15 @@ describe("the system's menus (0369, step 4)", () => {
     // None where the app does not report it: the page draws its own.
     expect(makePlatform({}, async () => null).get('popupMenus')).toBeNull();
   });
+
+  it('hands over headings, notes, what takes away and a smaller line only where the app draws them (1.4, 1017)', async () => {
+    const menu = { at: { x: 1, y: 2 }, items: [{ id: '0', label: 'Show', line: 'heading' as const }, { id: '1', label: 'Copying', detail: '2 of 5 MB' }, { id: '2', label: 'Delete', danger: true }] };
+    const said: unknown[] = [];
+    const at = (version: string) => makePlatform({ popupMenus: version }, async (_s, _m, args) => (said.push((args[0] as { items: unknown }).items), null)).get('popupMenus')!;
+    await at('1.4').show(menu);
+    await at('1.3').show(menu);
+    expect(said).toEqual([menu.items, [{ id: '0', label: 'Show' }, { id: '1', label: 'Copying' }, { id: '2', label: 'Delete' }]]);
+  });
 });
 
 describe("the device's power and network (0389)", () => {

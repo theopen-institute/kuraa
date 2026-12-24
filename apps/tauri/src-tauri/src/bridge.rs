@@ -12,13 +12,23 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, LogicalSize, Manager, Webview};
 
 fn page(app: &AppHandle, webview: &Webview) -> Page {
-    let shell = app.state::<Shared>();
     match webview.url() {
-        // A person's window (0479): their hub's page alone, at its own port.
-        Ok(url) if crate::people::is_window(webview.label()) => crate::people::page_of(webview.label(), &url),
-        Ok(url) => shell.page_of(&url),
+        Ok(url) => page_at(app, &crate::own_windows::of(webview.label()), &url),
         Err(_) => Page::Other,
     }
+}
+
+/// Which page an address is in a window: the main one, a person's, or (1016) one of these's own, by the one it is of.
+pub fn page_at(app: &AppHandle, of: &str, url: &tauri::Url) -> Page {
+    // A person's window (0479): their hub's page alone, at its own port.
+    if crate::people::is_window(of) {
+        return crate::people::page_of(of, url);
+    }
+    // One closed as it asked is no one's.
+    if crate::own_windows::is_window(of) {
+        return Page::Other;
+    }
+    app.state::<Shared>().page_of(url)
 }
 
 /// What the app offers of the platform's services (0369), each at the version it offers, `major.minor` (each service a
@@ -105,7 +115,8 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
 
 /// Only from the main window's pages (or a person's window's, 0479: their hub's), and those of `allowed`.
 fn only(app: &AppHandle, webview: &Webview, allowed: &[Page]) -> Result<(), String> {
-    if (webview.label() == "main" || crate::people::is_window(webview.label())) && allowed.contains(&page(app, webview)) {
+    let label = webview.label();
+    if (label == "main" || crate::people::is_window(label) || crate::own_windows::is_window(label)) && allowed.contains(&page(app, webview)) {
         Ok(())
     } else {
         Err(S::errors::NOT_ALLOWED.into())
@@ -129,8 +140,8 @@ pub async fn open_folder(app: AppHandle, webview: Webview) -> Result<(), String>
 #[tauri::command]
 pub async fn leave(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, ANY)?;
-    // Not from a person's window (0479): it stops every hub.
-    if crate::people::is_window(webview.label()) {
+    // Not from a person's window (0479), nor one of its own (1016): it stops every hub.
+    if webview.label() != "main" {
         return Err(S::errors::NOT_ALLOWED.into());
     }
     let shell = app.state::<Shared>().inner().clone();
@@ -141,6 +152,10 @@ pub async fn leave(app: AppHandle, webview: Webview) -> Result<(), String> {
 #[tauri::command]
 pub async fn home(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, ANY)?;
+    // One of its own (1016), its hub's access code no longer good: closed, as the window it is of connects again.
+    if crate::own_windows::is_window(webview.label()) {
+        return webview.window().destroy().map_err(|e| e.to_string());
+    }
     // A person's window (0479): their hub's page again.
     if crate::people::is_window(webview.label()) {
         return crate::people::again(&app, webview.label());
@@ -170,11 +185,19 @@ pub const NO_OTHER_BROWSER: &str = "no-other-browser";
 #[tauri::command]
 pub async fn open_in_browser(app: AppHandle, webview: Webview) -> Result<(), String> {
     only(&app, &webview, &[Page::Hub])?;
-    if crate::people::is_window(webview.label()) {
+    if webview.label() != "main" {
         return Err(S::errors::NOT_ALLOWED.into());
     }
     let with = crate::browsers::not_the_system_engine().map_err(|()| NO_OTHER_BROWSER.to_string())?;
     crate::tray::open_in_browser(&app, with).await
+}
+
+/// A document in a window of its own (1016), from the page of a window at this app's hub: the same hub's page, told in
+/// its address what to show. Async, as a window made on the main thread while a command holds it would wait for itself.
+#[tauri::command]
+pub async fn open_window(app: AppHandle, webview: Webview, page: String) -> Result<(), String> {
+    only(&app, &webview, &[Page::Hub])?;
+    crate::own_windows::open(&app, webview.label(), &page)
 }
 
 /// An update downloaded, if one is, as { version, notes, text, earlier } (where its release notes are, the notes, or

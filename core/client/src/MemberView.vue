@@ -23,7 +23,7 @@ import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ClaimOwnershipDialog from './ClaimOwnershipDialog.vue';
 import { serversYouRun } from './serversYouRun.js';
 import {
-  deviceName, deviceState, deviceSync, label, offersOf, onServer, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceName, deviceState, deviceSync, label, offersOf, onServer, isAdmin, kindWord, roleAbout, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -226,16 +226,16 @@ async function rename(current: string) {
           :value="m.p.role"
           :disabled="busy"
           :aria-label="S.people.roleOf(nameOf(m.p))"
+          :title="roleAbout(m)"
           data-testid="member-role"
           @change="chooseRole"
         >
           <option v-for="r in rolesFor(i, m.p)" :key="r" :value="r">{{ S.people.roleChoice[r] }}</option>
         </select>
-        <span v-else class="device-tag" data-testid="member-role">{{ kindWord(m) }}</span>
+        <span v-else class="device-tag" :title="roleAbout(m)" data-testid="member-role">{{ kindWord(m) }}</span>
         <span :class="['device-dot', 'member-dot', memberState(i, m).dot]" aria-hidden="true" />
         <span class="member-state" data-testid="member-state">{{ memberState(i, m).text }}</span>
       </div>
-      <p class="menu-facts">{{ m.kind === 'server' ? (i.people?.sealed ? S.servers.aboutSealed : i.people?.privateSealed?.on ? S.servers.aboutPrivateSealed : S.servers.about) : m.p.role === 'owner' ? S.people.ownerTitle : m.p.role === 'admin' ? S.people.adminTitle : S.people.memberTitle }}</p>
       <!-- Whether it holds your latest work (0112): taking it in for a moment (0459), behind after that. -->
       <p v-if="m.kind === 'server' && holding" :class="['menu-facts', { warn: holding.state === 'behind' }]" data-testid="server-holding">{{ holding.state === 'holds' ? S.servers.holdsMine : holding.state === 'taking' ? S.servers.takingMine : S.servers.behind(time(new Date(holding.since).toISOString()), runsIt) }}</p>
       <!-- And how it says it stands (0121): room on its disk, when it last took in work. -->
@@ -316,11 +316,9 @@ async function rename(current: string) {
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">
           <button type="button" class="danger" :disabled="busy" data-testid="member-remove" @click="remove">{{ m.kind === 'server' ? S.servers.removeFromWorkspace : S.people.removeFromWorkspace }}</button>
-          <span class="menu-facts">{{ m.kind === 'server' ? S.servers.removeAbout : S.people.removeAbout }}</span>
         </template>
         <template v-if="mayBlockServer">
           <button type="button" class="danger member-block" :disabled="busy" data-testid="server-block" @click="blockServer">{{ S.servers.block }}</button>
-          <span class="menu-facts">{{ S.servers.blockAbout }}</span>
         </template>
       </div>
       <ErrorBanner v-if="error" :error="error" inline />

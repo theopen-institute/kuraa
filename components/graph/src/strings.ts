@@ -64,8 +64,6 @@ export const S = {
   fit: 'Show everything',
   canvas: (nodes: number, links: number) => `A graph of ${of(nodes, 'node', 'nodes')} and ${of(links, 'link', 'links')}. Drag to move, scroll to zoom, click a node to open it.`,
   open: 'Open',
-  openTab: 'Open in a new tab',
-  openBeside: 'Open beside',
   retrieve: 'Show everything coded with it',
   codedIn: (x: number) => of(x, 'coding', 'codings'),
   views: 'Views of this folder',

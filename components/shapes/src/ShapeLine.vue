@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Under an open document's title (0586 §6): what kind of document it is, its shape's name (0594), a press on it
 // offering the other kinds its header field may name and what the document lacks of its shape, each with a way to put
-// it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
+// it right where one is plain (a section added, fixed words put back, a link chosen), and the page of shapes (1009); then its shapes' fields that say
 // `under: true`, after it on the same line past a divider, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
 // number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
 // the checker (./shape.ts); nothing is changed but by a press. Nothing drawn where no shape applies. A field's name, pressed,
@@ -20,7 +20,7 @@ import { repairEdit } from './repairs.js';
 import { known, type ShapedDocument } from './store.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ ctx: PageContext; document: TitleDocument }>();
+const props = defineProps<{ ctx: PageContext; document: TitleDocument; showShapes: () => void }>();
 const ctx = props.ctx;
 const doc = props.document;
 const path = doc.path();
@@ -231,12 +231,9 @@ function repair(shape: Shape, f: ShapeFinding, at: HTMLElement) {
   if (tr) view.dispatch(tr);
 }
 
-/** Whether a press on a shape's name offers anything: another kind, or what the document lacks. */
-const offers = (shape: Shape) => (!readOnly.value && otherKinds(shape).length > 0) || lacking(shape);
+type Chosen = { kind: string } | { finding: ShapeFinding } | { page: true };
 
-type Chosen = { kind: string } | { finding: ShapeFinding };
-
-/** Its kind pressed: the kinds it may be instead, its own ticked, then what it lacks, each put right where it can be. */
+/** Its kind pressed: the kinds it may be instead, its own ticked, then what it lacks, each put right where it can be; last, the page of shapes. */
 async function chooseKind(shape: Shape, at: HTMLElement) {
   const others = readOnly.value ? [] : otherKinds(shape);
   const kinds = others.length ? [{ is: appliedBy(shape)!.is, shape }, ...others] : [];
@@ -247,10 +244,12 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
       const r = repairLabel(shape, f);
       return { label: r ? S.lacksWithRepair(f.says, r) : f.says, value: { finding: f } as Chosen, disabled: !r, divided: i === 0 && kinds.length > 0, testid: `shape-repair-${i}` };
     }),
+    { label: S.showPage, value: { page: true } as Chosen, divided: kinds.length + findings.length > 0, testid: 'shape-show-page' },
   ];
   const chosen = await ctx.window.choose(items, { at });
   if (!chosen) return;
-  if ('kind' in chosen) {
+  if ('page' in chosen) props.showShapes();
+  else if ('kind' in chosen) {
     if (chosen.kind !== appliedBy(shape)?.is) setKind(shape, chosen.kind);
   } else repair(shape, chosen.finding, at);
 }
@@ -262,15 +261,13 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
       <template v-for="(c, i) in checked" :key="c.shape.id">
         <span v-if="i" class="shapes-kind-sep" aria-hidden="true">·</span>
         <button
-          v-if="offers(c.shape)"
           type="button"
           :class="['shapes-kind', { 'shapes-kind-lacking': lacking(c.shape) }]"
-          :title="lacking(c.shape) ? S.kindLacking(c.shape.name, findingsOf(c.shape).length) : S.kindChange(c.shape.name)"
+          :title="lacking(c.shape) ? S.kindLacking(c.shape.name, findingsOf(c.shape).length) : S.kindPress(c.shape.name)"
           aria-haspopup="menu"
           data-testid="shape-kind"
           @click="chooseKind(c.shape, $event.currentTarget as HTMLElement)"
         >{{ c.shape.name }}</button>
-        <span v-else class="shapes-kind" data-testid="shape-kind">{{ c.shape.name }}</span>
       </template>
     </span>
     <span v-if="shown.length" class="shapes-divider" aria-hidden="true"></span>

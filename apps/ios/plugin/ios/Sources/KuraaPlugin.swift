@@ -304,9 +304,9 @@ class KuraaPlugin: Plugin {
 
   // --- Commands: the crate's (mobile.rs), its own and the page's passed on ---
 
-  /** What the app gives its page (PlatformServices.report), for the crate to put before the page's scripts. Answered at once: the crate waits. */
+  /** What the app gives its page (PlatformServices.reportHere), for the crate to put before the page's scripts. Answered at once: the crate waits. */
   @objc public func report(_ invoke: Invoke) {
-    invoke.resolve(["report": PlatformServices.report])
+    invoke.resolve(["report": PlatformServices.reportHere])
   }
 
   /**

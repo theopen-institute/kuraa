@@ -1,7 +1,9 @@
 // A document set's file (0142): read forgivingly, written with only what
 // changed changed, comments and unknown keys kept.
 import { describe, expect, it } from 'vitest';
-import { emptySet, keyFor, nameFor, openChoiceOf, openChoices, readSet, setFolder, writeSet, type DocumentSet, type OpenRoom } from '../src/set.js';
+import { emptySet, keyFor, nameFor, readSet, setFolder, writeSet, type DocumentSet } from '../src/set.js';
+import { openChoiceOf, openChoices } from '../src/opens.js';
+import type { WayToOpen } from '@kuraa-writer/page-kit';
 
 describe('a set’s file', () => {
   it('is found by its name, in a folder or at the top', () => {
@@ -224,16 +226,21 @@ describe('a set’s file', () => {
   });
 });
 
-describe('where a document opens, offered by the room the window has (0679)', () => {
-  const offered = (room: OpenRoom) => openChoices(room).map((c) => c.as);
-  it('offers every place beside panes, no new pane where one pane is seen, one peek at a phone’s width', () => {
-    expect(offered('wide')).toEqual(['page', 'side-peek', 'center-peek', 'tab', 'beside']);
-    expect(offered('one-pane')).toEqual(['page', 'side-peek', 'center-peek', 'tab']);
-    expect(offered('phone')).toEqual(['page', 'side-peek', 'tab']);
+describe('where a document opens, of the ways the window has (0679, 1016)', () => {
+  const way = (w: WayToOpen['in'], also: WayToOpen['also'] = []): WayToOpen => ({ in: w, name: w, menu: w, also });
+  const wide = [way('here'), way('tab'), way('beside'), way('window'), way('side-peek'), way('center-peek')];
+  const phone = [way('here'), way('tab', ['beside', 'window']), way('peek', ['side-peek', 'center-peek'])];
+  it('has a word in the set’s file for each, a phone’s one peek kept as a side peek', () => {
+    expect(openChoices(wide).map((c) => c.as)).toEqual(['page', 'tab', 'beside', 'window', 'side-peek', 'center-peek']);
+    expect(openChoices(phone).map((c) => c.as)).toEqual(['page', 'tab', 'side-peek']);
+    expect(openChoices(phone).at(-1)?.name).toBe('peek');
+  });
+  it('leaves out a way it has no word for', () => {
+    expect(openChoices([...wide, way('hologram' as WayToOpen['in'])])).toHaveLength(6);
   });
   it('shows a set’s choice not offered as the one it opens like', () => {
-    expect(openChoiceOf('phone', 'center-peek').as).toBe('side-peek');
-    expect(openChoiceOf('one-pane', 'beside').as).toBe('tab');
-    expect(openChoiceOf('wide', 'beside').as).toBe('beside');
+    expect(openChoiceOf(openChoices(phone), 'center-peek')?.as).toBe('side-peek');
+    expect(openChoiceOf(openChoices(phone), 'window')?.as).toBe('tab');
+    expect(openChoiceOf(openChoices(wide), 'beside')?.as).toBe('beside');
   });
 });

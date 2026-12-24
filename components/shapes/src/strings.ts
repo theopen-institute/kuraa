@@ -20,7 +20,7 @@ export const S = {
   takeDateAbout: 'Use the date in another field',
   noneToLink: (names: readonly string[]) => `No ${names.length ? list(names) : 'document'} to link to yet`,
   // Its kind (0594): named, a press offering the others and what it lacks.
-  kindChange: (name: string) => `${name}: click to change its kind`,
+  kindPress: (name: string) => `${name}: what kind of document this is`,
   kindLacking: (name: string, n: number) => `${name}: ${n === 1 ? 'something is' : `${n} things are`} missing or out of place`,
   lacksWithRepair: (says: string, repair: string) => `${says} — ${repair}`,
   addSection: (heading: string) => `Add ${heading}`,
@@ -50,7 +50,6 @@ export const S = {
   // The page of shapes (0586 §9, step 4).
   pageTitle: 'Shapes',
   pageLabel: 'The shapes of this workspace',
-  pageAbout: 'What each kind of document here must have.',
   showPage: 'Show the shapes…',
   fromComponents: 'From components',
   writtenHere: 'Written in this workspace',

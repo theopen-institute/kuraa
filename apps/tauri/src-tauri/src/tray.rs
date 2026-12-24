@@ -297,12 +297,18 @@ fn hide_window(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.hide();
     }
-    // Out of the Dock and the app switcher, as menu bar apps are, until the window shows again: unless a person's
-    // window (0479) is still shown.
+    settle(app);
+}
+
+/// Out of the Dock and the app switcher, as menu bar apps are, while no window is in sight: the main one hidden, no
+/// person's (0479) shown, nor one of its own (1016).
+pub fn settle(app: &AppHandle) {
     #[cfg(target_os = "macos")]
-    if !crate::people::any_shown(app) {
+    if kept(app) && !app.get_webview_window("main").is_some_and(|w| w.is_visible().unwrap_or(true)) && !crate::people::any_shown(app) && !crate::own_windows::any_shown(app) {
         let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
 }
 
 /// Started hidden (at login): out of the Dock from the first.

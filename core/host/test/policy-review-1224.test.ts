@@ -90,6 +90,30 @@ describe('a handover long settled, its giver’s identity recovered since, read 
   });
 });
 
+describe('a claim that reaches the writer before the change of its identity that brings in its key', () => {
+  // Placed before it, the claim counted for nothing for good, and so did what its device had made.
+  it('waits for it, with what its device made, and counts then', async () => {
+    const ada = someone('Ada'), bo = someone('Bo'), dee = someone('Dee');
+    const adas = await found(ada);
+    const bos = (await letIn(adas, bo))!;
+    await grant(adas, bo, 'admin');
+    await adas.cp.writeNow();
+    await meet(adas, bos);
+    // Bo recovers his identity, and pairs a new device after: its only claim is by the identity's new key.
+    await recover(bos, [bos.key]);
+    const newer = await another(bos, 'new');
+    await grant(newer, dee, 'member');
+    const all = JSON.parse(JSON.stringify(await newer.id.records())) as MemberRecord[];
+    await adas.id.takeRecords(all.filter((r) => !(r.kind === 'key-event' && r.event?.t === 'rot')));
+    await adas.cp.writeNow();
+    expect((await adas.id.settled()).tail.some((r) => r.op?.t === 'grant')).toBe(true);
+    await adas.id.takeRecords(all);
+    await adas.cp.writeNow();
+    expect((await adas.id.settled()).tail).toEqual([]);
+    expect(await role(adas, dee)).toBe('member');
+  });
+});
+
 describe('more waiting than a checkpoint once placed (500)', () => {
   // The checkpoint that appoints must place what lets it (the cut of the lost writer's key, which comes late in the
   // order): past 500 entries it could not, and nothing settled again.

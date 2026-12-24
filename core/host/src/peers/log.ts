@@ -135,11 +135,21 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     const r = person && key ? brought.get(`${person}\0${key}`) : undefined;
     return r && recordKey(r);
   };
-  // The claims: of several identities' on one signing key, the first by key.
+  // Every key of each identity that a change held brings in, placed or not.
+  const known = new Set<string>();
+  for (const r of held.values()) if (r.kind === 'key-event') known.add(`${r.subject}\0${r.event!.key}`);
+  // The claims: of several identities' on one signing key, the first by key. One stated by a key of its identity
+  // that no change held brings in waits for that change (the review of 24 December: placed before it, the claim
+  // counted for nothing for good, and what its device had made with it).
+  const early: string[] = [];
   for (const key of [...claims.keys()].sort()) {
     if (settled.has(key) || !unclaimed(key)) continue;
     standing.add(key);
-    node(key, claims.get(key)![0]!, CLAIM);
+    const c = claims.get(key)![0]!;
+    if (c.personKey && !known.has(`${c.person}\0${c.personKey}`)) {
+      early.push(key);
+      waits.set(key, `e:${c.person}`);
+    } else node(key, c, CLAIM);
   }
   // Every claim not placed on a signing key by the identity whose it is: what the key signs comes after them all.
   const claimsOn = (signing: string | undefined, n = 0): string[] => {
@@ -158,7 +168,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   for (const id of linear) {
     const r = ops.get(id)!;
     if (done.has(`p:${id}`)) continue;
-    const stated = r.person === undefined || [...claims.keys()].some((k) => k.startsWith(`c:${r.person}${r.signer}`));
+    const stated = r.person === undefined || [...claims.keys()].some((k) => k.startsWith(`c:${r.person}${r.signer}`) && !waits.has(k));
     if (stated && policyEntry(r).parents.every((p) => whole.has(p))) continue;
     whole.delete(id);
     if (!stated) waits.set(`p:${id}`, `s:${r.signer}`);
@@ -228,7 +238,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   }
   // Were there one all the same, its entries go last, in one order, not lost.
   if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !tail.includes(k)).sort());
-  tail.push(...left.map((id) => `p:${id}`));
+  tail.push(...early, ...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
   if (!lacks) for (const key of tail) put(key);
   return { order, tail, settles: lacks ? 0 : first < 0 ? tail.length : first, waitsFor: first < 0 ? null : waits.get(tail[first]!)!, lacks };

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-322 not decided and 484 left for later, in 386 records.
+323 not decided and 486 left for later, in 387 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 116
+- [Sync, history and backups](#sync-history-and-backups): 119
 - [Identity, keys and permissions](#identity-keys-and-permissions): 99
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
@@ -1808,6 +1808,17 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0995-warnings-the-colour-says-what-it-does.md#later)):
 
 - A button on the light's lines where the warning has one (Update Kuraa, Your servers), as Health has.
+
+### [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
+
+*Not decided* ([Not decided](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#not-decided)):
+
+- Whether a device that waits long should say more than that, and offer to start with settings of its own.
+
+*Later* ([Later](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#later)):
+
+- Each try copies from the one device that vouched (or the server a recovery found).
+- A try looks for two minutes of every three while none is open.
 
 ## Identity, keys and permissions
 

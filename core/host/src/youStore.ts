@@ -63,6 +63,8 @@ const DEV_READ_ONLY = 'pnpm dev only reads your settings: change them in the Kur
 const READ_POLL_MS = 2_000;
 /** The git config naming whose store this is: an identity replaced by another's leaves it for the new one's. */
 const OWNER_KEY = 'kuraa.youperson';
+/** The longest pause between two tries at taking your store from another device of yours (1018). */
+const TAKE_AGAIN_MOST_MS = 15 * 60_000;
 
 export interface YouKeeperOptions {
   /** The store's folder (~/.kuraa/you). */
@@ -141,6 +143,9 @@ export class YouKeeper {
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
+  /** How many tries at taking the store have failed in a row, and when the next may begin (takeAgain). */
+  private failed = 0;
+  private notBefore = 0;
   /**
    * What your settings commit by themselves (0745): which workspaces your computers hold (a thousand commits a minute
    * once, 0737's day), what your computers write signed, a new key asked for; held back past the most in an hour.
@@ -276,7 +281,9 @@ export class YouKeeper {
       this.awaited = false;
       return false;
     }
-    void this.join(t.source).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+    // Not yet, after tries that failed (joinNow): still awaited, and none founded.
+    if (Date.now() < this.notBefore) return true;
+    void this.joinNext(t.source).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
     return true;
   }
 
@@ -798,6 +805,13 @@ export class YouKeeper {
    * and no store is founded here meanwhile (1018): a second one would never meet yours.
    */
   join(src: YouSource): Promise<void> {
+    // Asked for anew (a vouch, a sign-in): tried at once, whatever failed before.
+    this.failed = 0;
+    this.notBefore = 0;
+    return this.joinNext(src);
+  }
+
+  private joinNext(src: YouSource): Promise<void> {
     const next = (this.joining ?? Promise.resolve()).then(() => this.joinNow(src)).finally(() => {
       if (this.joining === next) this.joining = null;
     });
@@ -837,9 +851,15 @@ export class YouKeeper {
     if (had?.copied && had.person === person.id && had.source.workspace.id === src.workspace.id && this.made) return this.taken(had.aside);
     let aside = had?.aside ?? null;
     if (had) {
-      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short.
+      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short. But a
+      // store opened here since (one founded on a server device after a try that failed, 0384; one a version of
+      // before made) is no copy cut short: put aside too, never removed (the review of 1018, 24 December).
       if (aside && !isThereFollowing(aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, aside);
-      else await rm(this.o.dir, { recursive: true, force: true });
+      else if (isThereFollowing(this.o.dir) && (await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null))) {
+        const kept = `${this.o.dir}.replaced-${Date.now()}`;
+        await rename(this.o.dir, kept);
+        if (!aside || !isThereFollowing(aside)) aside = kept;
+      } else await rm(this.o.dir, { recursive: true, force: true });
       if (aside && !isThereFollowing(aside)) aside = null;
     } else if (isThereFollowing(this.o.dir)) {
       aside = `${this.o.dir}.replaced-${Date.now()}`;
@@ -861,6 +881,10 @@ export class YouKeeper {
       // Not reached (or this app closing): nothing of the copy left, what was here left aside, and no store founded,
       // on a server device (0384) or any other (1018). Tried again as it is opened again.
       await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
+      // Tried again after a pause that doubles with each try that failed, a quarter of an hour at most: one that
+      // refuses, or is gone for good, was asked every minute for ever, each try two minutes of looking.
+      this.failed++;
+      this.notBefore = Date.now() + Math.min((this.o.retryMs ?? 60_000) * 2 ** this.failed, TAKE_AGAIN_MOST_MS);
       this.o.log(`your settings: could not take them from ${src.from.name}, to be tried again: ${(e as Error).message}`);
       return;
     }
@@ -875,11 +899,14 @@ export class YouKeeper {
     if (aside && isThereFollowing(aside)) await this.fillFrom(aside);
     await rm(this.takingFile, { force: true });
     this.awaited = false;
+    this.failed = 0;
   }
 
   /** Your identity changed (made, or replaced): the store opened, or made anew for it. */
   async personChanged(): Promise<void> {
     if (this.joining) return;
+    this.failed = 0;
+    this.notBefore = 0;
     const person = await this.person();
     const owner = this.running ? ((await this.running.host.git.setting(OWNER_KEY)) ?? '') : '';
     if (this.running && person && owner && owner !== person.id) await this.shut();

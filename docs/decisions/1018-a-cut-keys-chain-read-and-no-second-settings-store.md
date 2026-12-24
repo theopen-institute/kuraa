@@ -51,6 +51,13 @@ is on its way.**
 This changes 0205: not reached, the store that was here is not put back and opened, but kept aside until yours is in.
 *Built* (youStore.ts); youStore.test.ts fails a copy, starts again and takes it.
 
+Two mends after a review of this (24 December), *built*:
+
+- A store opened here while such a file was left over (a device of the server's, started again after a try that
+  failed) is put aside, `.replaced-<time>`, and filled in from like any other; it was removed, as a copy cut short.
+- A try that fails waits longer before the next: twice as long each time, fifteen minutes at most. Vouching again,
+  or another identity, starts afresh.
+
 ## Not decided
 
 - Whether a device that waits long should say more than that, and offer to start with settings of its own.

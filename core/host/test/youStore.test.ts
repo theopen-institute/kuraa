@@ -298,10 +298,12 @@ describe('your settings’ workspace (0205)', () => {
     expect(desktop.host).toBeNull();
     expect(desktop.arriving).toBe(true);
     expect(existsSync(desktopDir)).toBe(false);
-    // Opened again and again, as the app does now and then and as it starts: still none founded.
+    // Opened again, as the app does now and then: still none founded, and not tried again at once (the pause
+    // doubles with each try that failed).
     await desktop.open();
-    await until(() => !(desktop as unknown as { joining: unknown }).joining, 20_000, 'the second try to give up');
+    expect((desktop as unknown as { joining: unknown }).joining).toBeNull();
     expect(desktop.host).toBeNull();
+    expect(desktop.arriving).toBe(true);
     await desktop.close();
 
     // The laptop back, and the desktop started again: yours taken, from what was kept on the disk.
@@ -315,6 +317,29 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
     await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
     expect(desktopAgain.arriving).toBe(false);
+  });
+
+  // Found by the review of 1018 (24 December): a note left by a try that failed, and a store opened here since, which
+  // the next try removed as if it were a copy cut short.
+  it('puts a store opened here aside, never removes it, where a note of a store still to be taken was left (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    await laptop.close();
+    const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    await desktop.close();
+    writeFileSync(`${desktopDir}.taking.json`, JSON.stringify({ person: ada.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside: null }));
+    const again = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
+    await again.start();
+    await until(() => !(again as unknown as { joining: unknown }).joining && !existsSync(desktopDir), 30_000, 'the try to give up');
+    const aside = (JSON.parse(readFileSync(`${desktopDir}.taking.json`, 'utf8')) as { aside: string | null }).aside;
+    expect(aside).toMatch(/\.replaced-\d+$/);
+    expect(existsSync(join(aside!, '.git')) || existsSync(join(aside!, 'HEAD'))).toBe(true);
+    await again.close();
   });
 
   it('keeps your themes with their fonts, and takes them to your other computer (0471, step 5)', async () => {

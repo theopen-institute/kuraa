@@ -346,7 +346,8 @@ that confirms the changes (the writer) can make a new genesis that carries the p
 genesis it goes on from. Every device goes on under it by itself: it pins it and lets go of the operations,
 checkpoints and invitation links of before; no one joins again. A device that still holds the log it goes on from works the
 state out itself first, and follows only where it is the state said (Health says where it is not); one that cannot
-check takes the writer's word, as a device joining takes its link's. Two uses: the writer **tidies** the log by itself
+check takes the writer's word, as a device joining takes its link's, but for who reads a sealed space: it makes no key of
+one for a reader it did not know, until a reader it knew says who reads it, or its own person agrees there. Two uses: the writer **tidies** the log by itself
 once it holds 5,000 operations, with nothing left to place, and nothing changes for anyone; and the owner **goes back
 to an earlier point** by hand (People › *Go back to an earlier point…*), from the state after an earlier
 confirmation, or where an earlier log began, so that what was made after counts for nothing: the answer to a flood,

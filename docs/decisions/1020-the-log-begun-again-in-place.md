@@ -82,16 +82,28 @@ space's audience without a reader's word (0073, step 2b). Agreed, and built:
   taken the last checkpoints when the others let go of them). That is most devices that were offline at a tidying,
   since the writer tidies as soon as all is placed.
 
-**Left open by it** (*Not decided*): for a device behind, a sealed space's audience said wider than that device
-held agreed. The audit's narrower rule (such a device seals a space's key to no one the new genesis adds, until a
-reader says so by an operation under it) would close that; it reaches into how space keys are sealed and is not
-built.
+**A sealed space's readers, for a device that could not check** (the owner, 24 December: build it). A space's key
+once given is not taken back by a fork, so here the writer's word is not enough. A device that goes on under a
+beginning it could not check, in a sealed workspace, keeps for each space the readers it knew (`readers-held.json`,
+on that device alone) where the new log has more, and **makes no key of the space for those others**
+(`Identity.withheld`, `SpaceKeyring.sealFor`). It still opens and seals under epochs other readers' devices sealed
+for them, and makes no new epoch on their account: devices that checked the state seal for them as ever, so in the
+ordinary case (someone properly added just before a tidying) nothing is seen. It ends for a space when someone the
+device knew as a reader says who reads it under the new log (an audience that counted), or when its own person
+agrees on that device: they are asked as for anyone proposed (0073, step 2b: *Agree* makes the keys, *No* leaves
+them unmade and asks no more). Not for the workspace's own history as a space (0757): who is in the workspace is
+the owner's and the admins' to say in any case. *Built* (`begun-again.test.ts`, `space-keys.test.ts`).
 
 ### Not touched
 
 The limits on the records of who people are (peopleQuota.ts: how many changes of an identity, statements and
 bindings a person's records may hold here) are of another kind and stay; whether they are met by use is to be looked
 at apart (*Later*).
+
+### Settled by the owner after it was built (24 December)
+
+*Go back to an earlier point…* stays in People's actions, beside *Confirm changes on another device…* (Health's
+lines lead there). `TIDIED_AT` and `HELD_MOST` stand at 5,000 and 20,000: neither is a rule on what anyone may do.
 
 ## Steps
 
@@ -148,13 +160,8 @@ at apart (*Later*).
 
 ## Not decided
 
-- Where the owner finds *Go back to an earlier point…*: built in People's actions, beside *Confirm changes on
-  another device…*; Health's lines lead there. The owner's to move.
-- **A device behind at a beginning, and a sealed space's audience** (*The state checked*): whether it seals to no
-  one the new genesis adds until a reader says so again.
 - A rewind to a beginning kept from before `who` was said (a workspace's first genesis) places the entries of who is
   who again in the tail's order: of two claims on one key, another could stand first than did (0939).
-- `TIDIED_AT` and `HELD_MOST`: 5,000 and 20,000 proposed, the second as large as a device has held since 0136.
 
 ## Later
 

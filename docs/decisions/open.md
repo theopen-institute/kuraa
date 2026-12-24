@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-332 not decided and 495 left for later, in 390 records.
+329 not decided and 495 left for later, in 390 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 117
+- [Identity, keys and permissions](#identity-keys-and-permissions): 114
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -2243,10 +2243,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1020-the-log-begun-again-in-place.md#not-decided)):
 
-- Where the owner finds Go back to an earlier point…: built in People's actions, beside Confirm changes on another device…; Health's lines lead there.
-- A device behind at a beginning, and a sealed space's audience (The state checked): whether it seals to no one the new genesis adds until a reader says so again.
 - A rewind to a beginning kept from before `who` was said (a workspace's first genesis) places the entries of who is who again in the tail's order: of two claims on one key, another could stand first than did (0939).
-- `TIDIED_AT` and `HELD_MOST`: 5,000 and 20,000 proposed, the second as large as a device has held since 0136.
 
 *Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
 

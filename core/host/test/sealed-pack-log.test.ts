@@ -219,7 +219,7 @@ function device(name: string, of: typeof ada | null, o: { carrier?: boolean } = 
   mkdirSync(state, { recursive: true });
   const signing = crypto.keyPair();
   const d = { name, of, key: hex(signing), signing, box: box(), xwing: xwingMake(), dir, links: [] as FakeLink[], view: null, carrier: !!o.carrier, carriedTaken: 0 } as unknown as Device;
-  const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing() } as unknown as Identity;
+  const identity = { policy: async () => d.view ?? world.policy, sealing: async () => sealing(), withheld: async () => ({ from: new Map(), asked: new Set() }) } as unknown as Identity;
   const personOfDevice = (k: string) => world.devices.find((x) => x.key === k)?.of?.id ?? null;
   d.ring = new SpaceKeyring({
     stateDir: () => state,

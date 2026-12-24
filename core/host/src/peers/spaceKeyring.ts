@@ -80,6 +80,8 @@ interface Readers {
   boxOfKey: Map<string, string>;
   /** Whose each key was that is no one's now (revoked, or left behind in a recovery: who.ts, cut). None: none known. */
   onceOfKey?: Map<string, string>;
+  /** Whom this device makes no key for yet, by space (1020, Identity.withheld): readers by a beginning it could not check. */
+  withheld: Map<string, Set<string>>;
 }
 
 export class SpaceKeyring {
@@ -133,17 +135,19 @@ export class SpaceKeyring {
   }
 
   private async readers(): Promise<Readers> {
-    const [policy, sealing] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing()]);
-    return { policy, ...sealing };
+    const [policy, sealing, withheld] = await Promise.all([this.ctx.identity.policy(), this.ctx.identity.sealing(), this.ctx.identity.withheld()]);
+    return { policy, ...sealing, withheld: withheld.from };
   }
 
   /**
    * The keys a space's key is sealed for, by what their lockboxes name them by (lockboxFor): each reader's devices'
-   * X-Wing keys (0755), and each reader's backup key's X-Wing half (0806); a box key, never (0871).
+   * X-Wing keys (0755), and each reader's backup key's X-Wing half (0806); a box key, never (0871). `all`: those of
+   * the readers this device makes none for yet too (Readers.withheld): what an epoch may be sealed for, by others.
    */
-  private sealFor(r: Readers, space: string): Map<string, string> {
+  private sealFor(r: Readers, space: string, all = false): Map<string, string> {
     const out = new Map<string, string>();
     for (const person of r.policy.audienceReaders(space)) {
+      if (!all && r.withheld.get(space)?.has(person)) continue;
       const p = r.people.get(person);
       for (const s of p?.seals ?? []) out.set(lockboxFor(s), s);
       if (p?.backupXwing) out.set(lockboxFor(p.backupXwing), p.backupXwing);
@@ -208,6 +212,7 @@ export class SpaceKeyring {
       const mine = r.personOfKey.get(me.publicKey.toString('hex'));
       if (!mine || !r.policy.audienceReaders(space).has(mine)) return null;
       const want = this.sealFor(r, space);
+      const read = this.sealFor(r, space, true);
       const boxes = await this.mine();
       const keys = this.keysOf(r, space, await this.records(space));
       const heads = keys.heads();
@@ -219,7 +224,7 @@ export class SpaceKeyring {
       if (heads.length && !opened.length) return null;
       if (!heads.length && tips.length && !openedTips.length) return null;
       const still = this.backupsStill(r, space);
-      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => want.has(b) || still.has(b)));
+      const fresh = opened.filter((h) => [...keys.sealedFor(h.id)].every((b) => read.has(b) || still.has(b)));
       const made: SpaceKeyRecord[] = [];
       let chosen: { id: string; key: EpochKey; sealed: Set<string> };
       if (!heads.length || !fresh.length || (heads.length > 1 && opened.length === heads.length)) {
@@ -270,6 +275,7 @@ export class SpaceKeyring {
       for (const space of new Set((await this.records()).map((x) => x.space))) {
         if (!r.policy.audienceReaders(space).has(mine)) continue;
         const want = this.sealFor(r, space);
+        const read = this.sealFor(r, space, true);
         const keys = this.keysOf(r, space, await this.records(space));
         for (const e of keys.allEpochs()) {
           const sealed = keys.sealedFor(e.id);
@@ -284,7 +290,7 @@ export class SpaceKeyring {
         const still = this.backupsStill(r, space);
         for (const h of keys.heads()) {
           const sealed = new Set([...keys.sealedFor(h.id), ...made.filter((m): m is Lockbox => m.kind === 'lockbox' && m.epoch === h.id).map((m) => m.for)]);
-          if (![...sealed].every((b) => want.has(b) || still.has(b))) continue;
+          if (![...sealed].every((b) => read.has(b) || still.has(b))) continue;
           const lacking = [...want].filter(([id]) => !sealed.has(id));
           if (!lacking.length) continue;
           const key = this.keyOf(keys, h.id, boxes);

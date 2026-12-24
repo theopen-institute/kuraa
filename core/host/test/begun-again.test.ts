@@ -228,4 +228,58 @@ describe('the log begun again in place (1020)', () => {
       expect((await d.id.begunSaid()).differs, d.label).toBeUndefined();
     }
   });
+
+  it('a device that was behind at a beginning makes no key of a sealed space for the readers it adds, until a reader says so again', async () => {
+    const w = await workspace();
+    const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id], w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    expect([...(await w.phone.id.policy()).audienceReaders(space)].sort()).toEqual([w.ada.id, w.bo.id].sort());
+    // The phone away: Ada, who made it and reads it, adds Cy on her laptop; the writer confirms it and begins the log again.
+    const there = [w.laptop, w.bos, w.cys];
+    await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
+    await all(there);
+    await w.laptop.cp.writeNow();
+    await all(there);
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(there);
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
+    }
+    // Those that held the log checked the state: they make keys for Cy. The phone had the writer's word alone.
+    for (const d of there) expect((await d.id.withheld()).from.size, d.label).toBe(0);
+    const held = await w.phone.id.withheld();
+    expect([...held.from.get(space)!]).toEqual([w.cy.id]);
+    expect(held.asked.has(space)).toBe(true);
+    // Said no to here: no key still, and not asked again.
+    await w.phone.id.declineHeld(space);
+    expect((await w.phone.id.withheld()).asked.size).toBe(0);
+    expect((await w.phone.id.withheld()).from.get(space)?.has(w.cy.id)).toBe(true);
+    // Ada, whom the phone knew as a reader, says on her laptop who reads it under the new log: the phone makes keys for them all.
+    await w.laptop.id.makeSpace(space, [w.ada.id, w.cy.id], w.laptop.key as never);
+    await all(w.devices);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    expect((await w.phone.id.withheld()).from.size).toBe(0);
+  });
+
+  it('agreed to on the device itself, it makes the keys', async () => {
+    const w = await workspace();
+    const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id], w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    const there = [w.laptop, w.bos, w.cys];
+    await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
+    await all(there);
+    await w.laptop.cp.writeNow();
+    await all(there);
+    await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(there);
+    await all(w.devices);
+    expect((await w.phone.id.withheld()).from.get(space)?.has(w.cy.id)).toBe(true);
+    await w.phone.id.agreeHeld(space);
+    expect((await w.phone.id.withheld()).from.size).toBe(0);
+  });
 });

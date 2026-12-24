@@ -1104,18 +1104,90 @@ export class Identity {
       const read = await this.settled();
       const owner = read.chain.length ? null : (await this.policy()).owner;
       let by: MemberRecord | undefined;
+      let unsure = false;
       for (const r of next) {
+        if (!(read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner)) continue;
         // Not one whose state this device works out otherwise from the log it holds (checked): said, begunSaid.
-        if ((read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner) && (await this.checked(r, read)) !== 'differs') {
-          by = r;
-          break;
-        }
+        const is = await this.checked(r, read);
+        if (is === 'differs') continue;
+        by = r;
+        unsure = is === 'unknown';
+        break;
       }
       if (!by) return went;
+      // Followed at the writer's word alone: whom it adds to a sealed space's readers is given no key by this device yet.
+      const before = unsure ? await this.policy() : null;
       await this.goOnUnder(by.subject);
+      if (before?.founded && before.sealed) await this.holdReaders(before);
       this.log?.(`peers: the workspace's log was begun again by its owner's device: this device goes on under ${by.subject.slice(0, 8)}`);
       went = true;
     }
+  }
+
+  /**
+   * The readers of sealed spaces as this device knew them when it went on under a beginning it could not check (1020),
+   * by space, where the new log has more: kept here alone. `no`: this device's person said no to the others.
+   */
+  private readonly readersHeld = new JsonStore<Record<string, { held: string[]; no?: true }>>(() => join(this.stateDir, 'readers-held.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as unknown) : {};
+      if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.values(v).every((x: { held?: unknown }) => Array.isArray(x?.held) && x.held.every((p) => typeof p === 'string'))) throw new Error('not readers by space');
+      return v as Record<string, { held: string[]; no?: true }>;
+    },
+  });
+
+  /** After going on under a beginning not checked: each space `before` knew whose readers are more now, with those it had. */
+  private async holdReaders(before: Policy): Promise<void> {
+    const now = await this.policy();
+    await this.readersHeld.change((kept) => {
+      const out = { ...kept };
+      for (const space of before.spaces.keys()) {
+        // One held already is from a log this device read itself: it stays.
+        const held = out[space]?.held ?? [...before.audienceReaders(space)].sort();
+        if ([...now.audienceReaders(space)].some((p) => !held.includes(p))) out[space] = { ...out[space], held };
+      }
+      return out;
+    });
+  }
+
+  /**
+   * Whom this device makes no key of a sealed space for (1020), by space: readers the log names that it did not know
+   * as readers when it went on under a beginning it could not check (a device that was behind has only the writer's
+   * word for the state, and a key once given is not taken back). Until someone it knew as a reader says who reads the
+   * space under the new log (an audience that counted), or its own person agrees here (agreeHeld); `asked`, the spaces
+   * its person has not said no for. None, almost always.
+   */
+  async withheld(): Promise<{ from: Map<string, Set<string>>; asked: Set<string> }> {
+    const none = { from: new Map<string, Set<string>>(), asked: new Set<string>() };
+    let kept = await this.readersHeld.get();
+    if (!Object.keys(kept).length) return none;
+    const records = await this.records();
+    const policy = await this.policy(records);
+    const w = await this.who(records);
+    const settled = new Set<string>();
+    for (const r of records) {
+      if (r.kind !== 'policy' || r.op?.t !== 'space' || !kept[r.op.id] || !policy.counted.has(r.subject)) continue;
+      if (kept[r.op.id]!.held.includes(personOfKey(w, r.signer ?? '') ?? '')) settled.add(r.op.id);
+    }
+    for (const [space, x] of Object.entries(kept)) if (![...policy.audienceReaders(space)].some((p) => !x.held.includes(p))) settled.add(space);
+    if (settled.size) kept = await this.readersHeld.change((now) => Object.fromEntries(Object.entries(now).filter(([space]) => !settled.has(space))));
+    for (const [space, x] of Object.entries(kept)) {
+      none.from.set(space, new Set([...policy.audienceReaders(space)].filter((p) => !x.held.includes(p))));
+      if (!x.no) none.asked.add(space);
+    }
+    return none;
+  }
+
+  /** This device's person agrees to who reads a space as the log has it (withheld): its keys are made for them all. */
+  async agreeHeld(space: string): Promise<void> {
+    await this.readersHeld.change((now) => (now[space] ? Object.fromEntries(Object.entries(now).filter(([s]) => s !== space)) : undefined));
+  }
+
+  /** This device's person says no (withheld): it goes on making no key for them, and asks no more. */
+  async declineHeld(space: string): Promise<void> {
+    await this.readersHeld.change((now) => (now[space] && !now[space].no ? { ...now, [space]: { ...now[space], no: true as const } } : undefined));
   }
 
   /**
@@ -1197,6 +1269,7 @@ export class Identity {
       await rm(this.inviting.linksFile, { force: true });
       // The beginnings kept were this policy's: no way back to them from another's.
       await rm(join(this.stateDir, 'beginnings.json'), { force: true });
+      await rm(join(this.stateDir, 'readers-held.json'), { force: true });
     });
   }
 

@@ -363,6 +363,10 @@ In full in this file's history. In short:
 
 ## Later
 
+- **Health saying when what a device had read as settled is settled no more** (the seventh audit): the sign that
+  another branch was read over the one it knew, which would also show the two-key case left above. It needs each
+  device to keep what it had read as settled, and would speak in harmless cases too (two of the owner's devices
+  that began apart). The owner, 24 December: not in 0.37.
 - **A member whose own change was refused is told** (the audit of 23 December): Health shows refusals to the owner
   and the admins alone.
 - **Changes made without knowing of each other, in the order of their makers' dates** where no other rule orders

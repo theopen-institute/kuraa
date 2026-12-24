@@ -125,6 +125,76 @@ test('a folder as a corkboard and as an outline: synopses and statuses edited in
   await expect(page.getByTestId(`row:${folder}/a.md`)).toBeVisible();
 });
 
+test('a card opens by a click where nothing on it is edited; its synopsis is still written in place, and a click that ends that opens nothing', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `click-${id}`;
+  expect((await doc(`${folder}/a.md`, 'title: Arrival', 'We came by sea.')).status).toBe(201);
+  expect((await doc(`${folder}/coast/c.md`, 'title: Cliffs', 'High.')).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  const card = page.getByTestId(`card:${folder}/a.md`);
+  /** The middle of the card, under its synopsis's words. */
+  const middle = async () => {
+    const box = (await card.boundingBox())!;
+    return { x: box.width / 2, y: box.height * 0.65 };
+  };
+  await expect(card).toContainText('4 words');
+
+  // The synopsis being written: a click elsewhere on the card keeps it, and stays here.
+  await page.getByTestId(`card-synopsis:${folder}/a.md`).click();
+  await page.getByTestId(`card-synopsis-edit:${folder}/a.md`).fill('At night.');
+  await page.getByTestId(`card:${folder}/coast`).click({ position: { x: 20, y: 100 } });
+  await expect(page.getByTestId(`card-synopsis:${folder}/a.md`)).toHaveText('At night.');
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
+
+  // A folder's card, among the names of what is in it: that folder; and back.
+  await page.getByTestId(`card-peek:${folder}/coast`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText('coast');
+  await page.getByTestId(`cork-crumb:${folder}`).click();
+  await expect(page.getByTestId('cork-title')).toHaveText(folder);
+
+  await card.click({ position: await middle() });
+  await expect(page.getByTestId('editor')).toContainText('We came by sea.');
+});
+
+test('a folder moved into another, and one arranged, undone: each back in its place in its folder’s order', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const folder = `undone-${id}`;
+  for (const p of ['a.md', 'b.md', 'sub/c.md', 'other/d.md']) expect((await doc(`${folder}/${p}`, `title: T${p[0]}`, 'Words.')).status).toBe(201);
+  expect((await api('/api/order', { method: 'POST', body: JSON.stringify({ folder, names: ['a.md', 'sub', 'b.md', 'other'] }) })).ok).toBe(true);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.evaluate(() => localStorage.removeItem('kuraa:folder-view'));
+  await page.getByTestId(`folder:${folder}`).click();
+  await expect.poll(cardsIn(page)).toBe('a.md sub b.md other');
+  /** Undone, and said so: asked again until then, as there is nothing to undo until the host has answered what was done. */
+  const undo = async (said: RegExp) => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await expect(async () => {
+      await page.keyboard.press('ControlOrMeta+z');
+      await expect(page.getByTestId('notice')).toContainText(said, { timeout: 1000 });
+    }).toPass();
+  };
+
+  // Into the other folder, in the file tree.
+  await page.getByTestId(`folder:${folder}/sub`).dragTo(page.getByTestId(`folder:${folder}/other`));
+  await expect.poll(() => readIn(`${folder}/other/sub/c.md`)).toContain('Words.');
+  await expect.poll(orderOf(folder)).toBe('a.md b.md other');
+  await expect.poll(cardsIn(page)).toBe('a.md b.md other');
+  await undo(/Undone: move/);
+  await expect.poll(() => readIn(`${folder}/sub/c.md`)).toContain('Words.');
+  await expect.poll(orderOf(folder)).toBe('a.md sub b.md other');
+  await expect.poll(cardsIn(page)).toBe('a.md sub b.md other');
+
+  // Arranged within its folder, by its card.
+  await page.getByTestId(`card-open:${folder}/sub`).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(orderOf(folder)).toBe('a.md b.md sub other');
+  await undo(/Undone: arrange/);
+  await expect.poll(orderOf(folder)).toBe('a.md sub b.md other');
+  await expect.poll(cardsIn(page)).toBe('a.md sub b.md other');
+});
+
 test('a row moved twice in quick succession: a file list asked for before the second move does not put the first’s order back', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `race-${id}`;

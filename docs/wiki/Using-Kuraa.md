@@ -624,8 +624,8 @@ tree's order, as index cards (each document's title, synopsis, label, status and
 (the synopsis a second line under each). Write a synopsis on a card, or a synopsis, label, status or target in a row,
 and it goes into the document's header, open or not; drag a card or a row to arrange the folder, or
 press **Alt+↑** or **Alt+↓** with its title focused (the file tree follows). A folder's card names the first few things
-in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a document's title opens the document
-([0096](../decisions/0096-corkboard-and-outline.md)). Files or folders dropped on it from the computer are added to the
+in it, in the tree's order, and how many more there are ([0908](../decisions/0908-a-folders-card-names-what-is-in-it.md)); it opens that folder; a click on a document's card, anywhere but its synopsis, opens the document
+([0096](../decisions/0096-corkboard-and-outline.md), [1018](../decisions/1018-a-testers-reports-of-23-december.md)). Files or folders dropped on it from the computer are added to the
 folder, as a drop on its row in the file tree adds them; and the line beside its name counts its documents, their words
 and its other files (PDFs, pictures) ([0853](../decisions/0853-a-testers-fourth-round-the-page-top-and-files-brought-in.md)).
 

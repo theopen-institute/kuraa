@@ -463,9 +463,7 @@ pub fn updates_ready(app: AppHandle, webview: Webview) -> Result<(), String> {
     if webview.label() != "updates" {
         return Err(S::errors::NOT_ALLOWED.into());
     }
-    if let Some(status) = app.state::<Shared>().updates.status() {
-        shell::update_status(&app, &status);
-    }
+    app.state::<Shared>().updates.show(&app);
     Ok(())
 }
 

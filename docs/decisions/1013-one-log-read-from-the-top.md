@@ -199,6 +199,8 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
   this record leaves them standing (a handover standing after its giver's identity moves; a link granted by a revoked
   key).
 - **[1010](1010-an-identity-retired-without-a-new-rule.md)** needs no protocol of its own, and is released with it.
+- **For the release notes:** a handover of ownership made with 0.35.1 or before no longer counts (*Not decided*,
+  settled 24 December): where a workspace's owner reads as the one who gave it away, it is handed on again.
 
 ## Steps
 
@@ -306,14 +308,18 @@ In full in this file's history. In short:
 ## Not decided
 
 - **Handovers made with 0.35.1 or before** (signed by a device's key alone, 0979) no longer count, and the
-  workspace reads as its giver's again (the fourth audit of 24 December). Read for one more version, or the
-  testers' workspaces checked and the release notes saying so. Of the owner's 28 real workspaces two hold one,
-  and their owner reads the same.
+  workspace reads as its giver's again (the fourth audit of 24 December). *Settled by the owner, 24 December:* not
+  read for another version; the workspaces that can be looked at are checked before 0.37 (of the owner's 28, two
+  hold one, and their owner reads the same), and the release notes say it: a workspace handed on before 0.36
+  whose owner reads as the giver after the update is handed on again.
 - **Whether the owner may make a server of theirs the writer** (always on: what is not placed would last seconds).
   Recommended after 0.37, as the owner's choice for a workspace, and not in a sealed one.
 - **Whether an appointment made with the recovery key outranks one made without**, which would keep a recovery
   over a thief who signs the owner's devices out, for one more rule.
-- **Whether retiring an identity (1010) is offered or deleted**, at 0.38.
+- **Whether retiring an identity (1010) is offered or deleted**, at 0.38. *The owner, 24 December:* it stays in
+  0.37 as it is, built and not offered (its button hidden, the host refusing to begin one), though three audits
+  listed it as code that could go: its record kind is read from this protocol on, so offering it later breaks
+  nothing.
 - **The kinds left in step 5**, each the owner's.
 - **Whether the app offers, as a key is revoked, to undo what it did since.**
 

@@ -94,7 +94,7 @@
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';
-import type { PolicyOp, SpaceEntry } from './policyOps.js';
+import type { GenesisState, PolicyOp, SpaceEntry } from './policyOps.js';
 
 export type Role = 'admin' | 'member';
 
@@ -283,6 +283,8 @@ export interface PolicyParts {
   refuses?: (op: PolicyOp, by: string, signer: string) => Refusal | null;
   /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid). */
   said?: () => string;
+  /** The state a genesis would carry for the log to begin again from here, going on from `after` (1020; judging.ts, stateOf). */
+  state?: (after: string) => GenesisState;
 }
 
 export class Policy {
@@ -347,10 +349,13 @@ export class Policy {
   readonly refuses: (op: PolicyOp, by: string, signer?: string) => Refusal | null;
   /** All the entries after are judged by, said in full, one way (judging.ts, stateSaid); '' with no policy. */
   readonly said: () => string;
+  /** The state a genesis would carry for the log to begin again from this policy, going on from `after` (1020); null with no policy. */
+  readonly state: ((after: string) => GenesisState) | null;
 
   constructor(p: PolicyParts) {
     this.refuses = (op, by, signer = '') => p.refuses?.(op, by, signer) ?? null;
     this.said = () => p.said?.() ?? '';
+    this.state = p.state ?? null;
     this.groups = p.groups;
     this.geneses = p.geneses;
     this.awaits = p.awaits ?? null;

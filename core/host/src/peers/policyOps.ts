@@ -157,6 +157,24 @@ export interface GenesisState {
   sealedRefs?: true;
   /** In a workspace not sealed, each space made sealed (0938): the owner's setting. */
   privateSealed?: true;
+  /**
+   * The log begun again (1020): the genesis this one goes on from, in the same workspace. With it, what else a policy
+   * is judged from that outlives its links, as the log of before had left it (judging.ts, stateOf; none where empty).
+   */
+  after?: string;
+  /** Of the keys dropped, the tips of the spaces their dropper held (1000 A1). */
+  droppedIn?: [string, string[]][];
+  /** The removals from the workspace that counted, in their order: whom, by which operation, what it said still counts. */
+  removals?: { who: string; id: string; cutoff?: string[]; inSpaces?: string[] }[];
+  /** The drops of keys that counted, in their order. */
+  drops?: { key: string; id: string }[];
+  /** The removals that left spaces to their readers (0959), and what the readers have said of each. */
+  opens?: [string, string[]][];
+  spaceCuts?: [string, [string, string[]][]][];
+  /** How many handovers have counted (0979). */
+  handed?: number;
+  /** Keys that have been a server's and are none now. */
+  wasServer?: string[];
 }
 
 /**
@@ -188,6 +206,15 @@ export function stateText(s: GenesisState): string {
     ...(s.ownerReads ? { ownerReads: true } : {}),
     ...(s.sealedRefs ? { sealedRefs: true } : {}),
     ...(s.privateSealed ? { privateSealed: true } : {}),
+    // A log begun again (1020): said only where there is any, so a genesis of before is signed as it was.
+    ...(s.after ? { after: s.after } : {}),
+    ...(s.droppedIn?.length ? { droppedIn: s.droppedIn } : {}),
+    ...(s.removals?.length ? { removals: s.removals.map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: r.cutoff } : {}), ...(r.inSpaces ? { inSpaces: r.inSpaces } : {}) })) } : {}),
+    ...(s.drops?.length ? { drops: s.drops.map((d) => ({ key: d.key, id: d.id })) } : {}),
+    ...(s.opens?.length ? { opens: s.opens } : {}),
+    ...(s.spaceCuts?.length ? { spaceCuts: s.spaceCuts } : {}),
+    ...(s.handed ? { handed: s.handed } : {}),
+    ...(s.wasServer?.length ? { wasServer: s.wasServer } : {}),
   });
 }
 
@@ -388,6 +415,14 @@ const genesisState = z.object({
   ownerReads: z.literal(true).optional(),
   sealedRefs: z.literal(true).optional(),
   privateSealed: z.literal(true).optional(),
+  after: hexKey.optional(),
+  droppedIn: z.array(z.tuple([hexKey, heads])).refine(firstsAscending).optional(),
+  removals: z.array(z.object({ who, id: hexKey, cutoff: heads.optional(), inSpaces: heads.optional() })).optional(),
+  drops: z.array(z.object({ key: hexKey, id: hexKey })).optional(),
+  opens: z.array(z.tuple([hexKey, sortedUnique(spaceId)])).refine(firstsAscending).optional(),
+  spaceCuts: z.array(z.tuple([hexKey, z.array(z.tuple([spaceId, heads])).refine(firstsAscending)])).refine(firstsAscending).optional(),
+  handed: z.int().positive().optional(),
+  wasServer: sortedUnique(hexKey).optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)
   .refine((s) => !s.sealedRefs || s.sealed === true)
@@ -439,6 +474,8 @@ const oldOp = z.union([
 
 /** An operation as a record holds it (0163), checked for shape (not for who may make it): today's, or a form from before. */
 export const signedOp = z.union([policyOp, oldOp]);
+/** Whether a state is one a genesis may carry: its shape, each list sorted and said once. */
+export const genesisStateHolds = (state: unknown): boolean => genesisState.safeParse(state).success;
 
 /** An operation from elsewhere, checked for shape (not for who may make it); null if it is not one. */
 export const readOp = (v: unknown): SignedOp | null => parsed(signedOp, v);

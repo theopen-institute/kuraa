@@ -229,6 +229,7 @@ export function policyNow(j: Judging): Policy {
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
     refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, { ...j.env, grants: new Map() }),
     said: () => stateSaid(j),
+    state: (after) => stateOf(s, after),
   });
 }
 
@@ -349,14 +350,55 @@ const view = (s: State, workspace: string) => new Policy({ counted: NONE, groups
 function firstStateOf(id: string, st: GenesisState): State {
   const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
+  const inSpaces = new Map(st.droppedIn ?? []);
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
     sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
-    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admittedByPerson: new Set(),
-    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
+    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(), admittedByPerson: new Set(),
+    admitters: new Map(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
-    opens: new Map(), spaceCuts: new Map(), handed: 0,
-    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]), removals: [], drops: [], known: new Set([id]),
+    opens: new Map((st.opens ?? []).map(([of, spaces]) => [of, [...spaces]])), spaceCuts: new Map((st.spaceCuts ?? []).map(([of, said]) => [of, new Map(said.map(([space, heads]) => [space, [...heads]]))])), handed: st.handed ?? 0,
+    heads: new Set([id]), shares: new Map(), others: 0, strangers: 0, cutoffs: st.cutoffs.map(([who, commits]) => [who, [...commits]]),
+    removals: (st.removals ?? []).map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: [...r.cutoff] } : {}), ...(r.inSpaces ? { inSpaces: [...r.inSpaces] } : {}) })), drops: (st.drops ?? []).map((d) => ({ ...d })), known: new Set([id]),
+  };
+}
+
+/**
+ * The state a genesis would carry for the log to begin again from the judging as it stands (1020): all the entries
+ * after are judged by that outlives a genesis's links. Not in it: the links used and ended and who let whom in (each
+ * link names its genesis, and ends with it), and which operations there were (those after name the new genesis).
+ * `after`: the genesis it goes on from. firstStateOf reads it back: a judging begun from it stands as this one does.
+ */
+export function stateOf(s: State, after: string): GenesisState {
+  const byFirst = <T>(a: [string, T], b: [string, T]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  const pairs = <T, U>(m: Map<string, T>, to: (v: T) => U): [string, U][] => [...m].map(([k, v]): [string, U] => [k, to(v)]).sort(byFirst);
+  const droppedIn = pairs(new Map([...s.dropped].filter(([, c]) => c.inSpaces)), (c) => [...c.inSpaces!]);
+  const wasServer = [...s.wasServer].filter((k) => !s.servers.has(k)).sort();
+  const opens = pairs(s.opens, (spaces) => [...spaces].sort());
+  const spaceCuts = pairs(s.spaceCuts, (said) => pairs(said, (heads) => [...heads]));
+  return {
+    owner: s.owner!,
+    groups: pairs(s.groups, (g) => pairs(g, (role) => role)),
+    perms: pairs(s.perms, (p) => ({ ...(p.write ? { write: [...p.write] } : {}), ...(p.read ? { read: [...p.read] } : {}), ...(p.space ? { space: p.space } : {}) })),
+    spaces: pairs(s.spaces, (x) => ({ audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed ? { sealed: true as const } : {}) })),
+    servers: [...s.servers].sort(),
+    dropped: pairs(s.dropped, (c) => [...(c.commits ?? [])]),
+    cutoffs: s.cutoffs.map(([who, commits]): [string, string[]] => [who, [...commits]]),
+    takenOut: [...s.takenOut].sort(),
+    publications: [...s.publications.values()].map((p) => ({ ...p })).sort((a, b) => (a.id < b.id ? -1 : 1)),
+    unpublished: [...s.unpublished].sort(),
+    ...(s.sealed ? { sealed: true } : s.unsealed ? { sealed: false } : {}),
+    ...(s.sealed && s.ownerReads ? { ownerReads: true as const } : {}),
+    ...(s.sealed && s.sealedRefs ? { sealedRefs: true as const } : {}),
+    ...(s.privateSealed ? { privateSealed: true as const } : {}),
+    after,
+    ...(droppedIn.length ? { droppedIn } : {}),
+    ...(s.removals.length ? { removals: s.removals.map((r) => ({ who: r.who, id: r.id, ...(r.cutoff ? { cutoff: [...r.cutoff] } : {}), ...(r.inSpaces ? { inSpaces: [...r.inSpaces] } : {}) })) } : {}),
+    ...(s.drops.length ? { drops: s.drops.map((d) => ({ ...d })) } : {}),
+    ...(opens.length ? { opens } : {}),
+    ...(spaceCuts.length ? { spaceCuts } : {}),
+    ...(s.handed ? { handed: s.handed } : {}),
+    ...(wasServer.length ? { wasServer } : {}),
   };
 }
 

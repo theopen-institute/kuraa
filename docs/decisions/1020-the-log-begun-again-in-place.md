@@ -1,11 +1,11 @@
 ---
-status: decided
+status: in progress
 area: people
 changes: [0136, 0702, 0753, 0915, 0941, 1013]
 ---
 # 1020 · The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
 
-**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Nothing built yet.**
+**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Step 1 built; the rest not.**
 The owner: *"I really don't like these arbitrary caps. Isn't there a better way to do this, to distinguish between
 valid and spammy policy statements?"*; of claiming the workspace again as the answer to a log spoiled: *"is there any
 possibility of rewinding the log rather than refounding the workspace? I'm concerned about buggy code, as we've seen
@@ -61,8 +61,7 @@ before; and it refuses nothing for good, as a new beginning puts every device on
    workspace claimed again.
 5. **A device that was away across both a change of writer and a beginning** cannot tell that the new genesis is
    the writer's: it is told to ask for a new invite link (0933's way back).
-6. **Not carried over**: who took whose place by a `continues` naming a removal of before (the places given stay);
-   the count of handovers (it begins at 1 under each genesis, which a handover's signature names).
+6. **Not carried over**: who took whose place by a `continues` naming a removal of before (the places given stay).
 
 ### Not touched
 
@@ -74,7 +73,10 @@ at apart (*Later*).
 
 1. **The state in full, from a policy.** A genesis's state holds all a policy is judged from that outlives its
    links: with what 0915 has, the spaces' tips of those out (1000 A1) and the spaces left to their readers (0959).
-   `Policy.state()`; a policy judged from the state it says is the policy. *Not built.*
+   With them the removals and drops that counted (what a reader's cutoff names), the count of handovers (so not
+   lost after all: 6 below) and the keys that were servers. `Policy.state(after)` (judging.ts, `stateOf`); a judging
+   begun from the state a policy says stands as that policy's, but for its links and which operations there were
+   (policy-properties.test.ts). *Built.*
 2. **A genesis that goes on from another** (`after`), carrying the workspace's secret sealed to everyone in it, so
    a device that had missed a removal's reads on. Made by the writer; followed by every device that reads it signed
    by the writer (`Identity.goOnUnder`): pinned, the operations, checkpoints, acks and links of before let go of.

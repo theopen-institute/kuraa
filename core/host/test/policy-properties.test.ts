@@ -21,7 +21,7 @@ import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { clashWords } from '../src/peers/clashes.js';
 import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
-import { boundGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
+import { boundGrantMessage, genesisStateHolds, makeOp, stateText, type JoinRole, type PolicyEntry, type PolicyOp, firstState } from '../src/peers/policyOps.js';
 import { evaluateInOrder, judgeNext, judgingAt, judgingFrom, linearOrder, policyNow, stateSaid, type PolicyContext } from '../src/peers/judging.js';
 import { evaluate, handoverOp, joinOp } from './policyOf.js';
 
@@ -471,6 +471,36 @@ describe('the policy in one order (0504, its spike)', () => {
             expect([...p.counted].sort()).toEqual([...q.counted].sort());
           }
         }), { numRuns: RUNS, seed: SEED + 6 });
+      });
+
+      it('begun again from the state it says at any place, stands as it stood, but for its links and which operations there were (1020)', () => {
+        // What a new genesis does not carry: the links (each names its genesis, and ends with it), and the operations.
+        const LEFT = ['applied', 'known', 'heads', 'usedLinks', 'unlinked', 'admittedByPerson', 'admitters', 'shares', 'others', 'strangers'];
+        const lasting = (said: string) => Object.fromEntries(Object.entries(JSON.parse(said) as Record<string, unknown>).filter(([k]) => !LEFT.includes(k)));
+        const NEXT = 'ab'.repeat(32);
+        fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {
+          const { ctx, all } = play(steps);
+          const order = causalOrder(all, seed);
+          const genesis = order.find((e) => e.op.t === 'genesis' && e.id === ctx.pin);
+          if (!genesis || genesis.op.t !== 'genesis') return;
+          for (let k = 0; k <= order.length; k += Math.max(1, Math.floor(order.length / 6))) {
+            const before = judgingFrom(genesis.id, genesis.op.state, ctx);
+            for (const e of order.slice(0, k)) judgeNext(before, e);
+            const was = policyNow(before);
+            const state = was.state!(genesis.id);
+            // Said one way, and read as a genesis's state is.
+            expect(JSON.parse(stateText(state))).toEqual(state);
+            expect(genesisStateHolds(state)).toBe(true);
+            const again = judgingFrom(NEXT, state, { ...ctx, pin: NEXT });
+            expect(lasting(stateSaid(again))).toEqual(lasting(stateSaid(before)));
+            const now = policyNow(again);
+            const { applied: _a, heads: _h, counted: _c, usedLinks: _u, clashes: _x, ...lastingNow } = summary(now);
+            const { applied: _a2, heads: _h2, counted: _c2, usedLinks: _u2, clashes: _x2, ...lastingWas } = summary(was);
+            expect(lastingNow).toEqual(lastingWas);
+            // And says the same state again.
+            expect(now.state!(genesis.id)).toEqual(state);
+          }
+        }), { numRuns: RUNS, seed: SEED + 7 });
       });
 
       it('is the same from the same order, any operation repeated', () => {

@@ -55,7 +55,7 @@ describe('records', () => {
     const more = [1, 2, 3, 4].map((h) => record('checkpoint', NOW - h * HOUR, { previous: 'b' }));
     const chain = [first, ...more].map((r) => ({ id: r.subject, previous: r.previous ?? null, placed: [], state: '0'.repeat(64), signers: [r.by] }));
     // Two operations placed, one waiting in the tail.
-    const settled = { order: [signs, ...ops], chain, owner: null, writer: null, appointed: 0, open: false, keys: ops.slice(0, 2).map((r) => `p:${r.subject}`), placed: ops.slice(0, 2), claims: [], final: [], tail: ops.slice(2), settles: 1, tailWaitsFor: null, waitingFor: null, disagrees: [], base: null, stateAfter: () => '0'.repeat(64), fullAfter: () => undefined };
+    const settled = { order: [signs, ...ops], chain, owner: null, writer: null, appointed: 0, open: false, dispute: false, keys: ops.slice(0, 2).map((r) => `p:${r.subject}`), placed: ops.slice(0, 2), claims: [], final: [], tail: ops.slice(2), settles: 1, tailWaitsFor: null, waitingFor: null, disagrees: [], base: null, stateAfter: () => '0'.repeat(64), fullAfter: () => undefined };
     const h = recordsHealth([signs, ...ops, first, ...more], settled, 'w1', NOW);
     expect(h.order).toEqual({ records: 3, settled: 2 });
     expect(h.kinds.find((k) => k.kind === 'policy')).toMatchObject({ held: 3, inOrder: 2 });

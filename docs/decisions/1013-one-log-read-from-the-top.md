@@ -36,7 +36,8 @@ a rule of its own (0939, 0942, 0945, 0974, 0979, 1011, 1012).
    revocation or a recovery that comes later (the rules below), and is judged by the order it then has.
 3. **The owner's checkpoints fix the order, and say the result.** Each places what came since the one before, and says
    the state after it (who is in, as what, with which keys). Any device works that state out from the log; one that
-   reads another says so and does not follow the checkpoint. What no checkpoint places yet counts at once, in an order
+   reads another says so (it did not follow the checkpoint at first; since the review of 23 December, late, it
+   does: the state is a check, not a gate). What no checkpoint places yet counts at once, in an order
    every device works out alike.
 4. **Nothing of before is read.** Each workspace's log begins again in 0.37 from how it stands; the reader of before
    (who.ts's `policyInOrder`, policyOrder.ts's `arrange`, the handovers made final, what a device followed, the
@@ -838,19 +839,57 @@ the owner's as the writer would make this seconds (under *Not decided*).
 Eight tests said the rule that went, and say this one now; one more says that a revocation placed cuts all its
 key makes after. The real workspaces read as before.
 
+## What the review after it found, and what was built (23 December, late)
+
+Another chat read the branch as built and tried it with real identities and real checkpointing, ten tests in all,
+eight of which failed. Its findings, each mended, its tests now in `writer-lost.test.ts`:
+
+1. **A lost writer was never taken over from by itself.** Whether the writer's key was still the owner's was asked
+   of a reading that answers for keys cut too (`personOfKey`). Asked now of whose the key is (`personOf`): with the
+   writer's key revoked, or left behind by a recovery, another device of the owner's becomes the writer by itself.
+2. **No takeover while the chain waited.** A writer lost after a checkpoint naming a record no one holds stopped
+   settling for good: nothing was written while the chain waited, asked or not, and People hid the button. A device
+   of the owner's, asked (*Confirm them on this device*), now writes beside the checkpoint waited at, and with one
+   writer more its branch is read; People offers it once changes have waited an hour, whatever they wait for. Not by
+   itself: a device that has just joined holds the first checkpoint before what it places, and would write a rival.
+3. **A writer whose own key was placed as cut wrote on.** Its term now ends there (`open`, as after a handover):
+   only an appointment goes on. Asked only at a checkpoint placing a revocation, a change of an identity or a drop.
+4. **A device that disagreed with the first checkpoint wrote a rival first one**, having read no writer. Gone with 6.
+5. **A device that joined late refused a key's revocation the chain placed**, where its maker had been taken out
+   since (older than this record: 0.36 does the same). Its chain ended there for good, and it could read other people
+   in than everyone else. A revocation that a checkpoint held places is now taken whoever passes it on
+   (`records.ts`, `judge`; `Standing.placed`), and one from a device out that none places waits instead of being
+   refused, as its checkpoint may come after it.
+6. **The state stopped a device following.** It is a hash of the whole of what the judging keeps, so a later mend or
+   a new field could set two versions apart, and the device that stopped read its own order of everything after,
+   further from the others' than the chain's. Now a check and no more, as the owner asked of snapshots: every
+   checkpoint is followed, and where the chain's last says another state than this device works out, Health and
+   People say so (as before: failing, "Update Kuraa on both"). Only the last is asked, so reading a chain no longer
+   works a state out for each checkpoint.
+7. **A dispute was said nowhere.** Two branches with as many writers, by two keys (`Chain.dispute`): every device
+   reads the same one, as before. It is said, in Health and in People, on a device of the owner's that is not the
+   writer, where it can be settled: *Confirm them on this device* makes the next appointment, and the dispute is
+   over. Not said to anyone else, who could do nothing; nor on the writer's own device.
+
+Smaller: `takeOver` and `placeAll` no longer share one flag that either could clear for the other; `logOrder`'s
+comment and two lines of the wiki said rules since replaced.
+
+Not done, and said to the owner: reading a long chain from cold costs more than it should (half a second at 400
+checkpoints, as measured by the review); three older transitions are due to go (0757, 0761, 0868); and this record
+is long, its replaced rules still standing above the ones that replaced them.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
    operation judged by who was who before it). `log.test.ts`: the past bugs as logs; for any log, more after it changes
    nothing before; every device reads the same log. *Built.*
-2. **The checkpoints place the whole log**, and say the state after them; a device that reads another state does not
-   follow. *Built.* A checkpoint says `state`: a hash of what the log makes up to its last place (`log.ts`,
+2. **The checkpoints place the whole log**, and say the state after them; a device that reads another state says
+   so (and, since the review of 23 December, late, follows all the same: below). *Built.* A checkpoint says `state`: a hash of what the log makes up to its last place (`log.ts`,
    `logState`: the owner and the handovers, which operations count, the groups and roles, what each folder allows, the
    spaces, the servers, who and which keys are out, the links used and ended, what is published, how the workspace is
    sealed, and whose each signing key is; names are left out, as they change nothing). A device follows a checkpoint
-   only where it works out the same; one it reads otherwise is passed over and counted (`disagrees`), what it placed
-   stays read as not placed yet, and the owner's device writes nothing on top of a disagreement. Health and Devices
-   say it at once, as failing: "This device and the owner’s read who is in this workspace differently… Update Kuraa on
+   whatever state it says; where the chain's last says another than the device works out, that is said
+   (`disagrees`). Health and Devices say it at once, as failing: "This device and the owner’s read who is in this workspace differently… Update Kuraa on
    both." A claim placed now waits, like any entry, for a statement that makes it to be held (0939 let it count with
    none: two devices would then work out different states from what each happened to hold).
 3. **The app reads by it; the reader of before deleted**, with its tests brought over or dropped, each said. *Built*

@@ -151,6 +151,8 @@ export const peopleStrings = {
     /** 1013: on a device of the owner's that is not the one confirming them. */
     unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices.`,
     keepOrderHere: 'Confirm them on this device',
+    /** 1013: two branches of checkpoints with as many writers, on a device of the owner's that is not the writer. */
+    dispute: 'Two of your devices each confirmed changes to who is in this workspace while apart.',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
     unsettledHelp: 'One of the owner’s devices puts these changes in one order for everyone. Until it does, a late change from a device that was offline could come first.',

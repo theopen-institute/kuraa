@@ -101,10 +101,11 @@ person used, the operations allowed (`judged`), that counted (`counted`) and tha
 (`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
 passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
-other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits, for as long as none has,
+other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits, an hour at most,
 [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
-commits held on a device has in its past waits there while some of them have not come, for as long as they have not
-(1013's review of 22 December: after an hour it was refused, and a merge took it out for everyone); what is in the
+commits held on a device has in its past waits there while some of them have not come, an hour at most too, counted
+only while the device is asking, and is then judged by what is here (the reviews of 23 December: with no limit, one
+commit no device connected would ever bring held back everything brought with it, for good); what is in the
 workspace's own history waits for commits of that history alone, never for those of a space the device does not read,
 [1000](../decisions/1000-what-the-review-of-21-december-found.md), A1).
 
@@ -123,7 +124,7 @@ signer, so a claim's notice can name the genesis before it is made.
 
 A workspace from before 0.34 began with a genesis of an older form, naming its owner alone, and a fresh start from it
 (0712: `start`, saying the policy as it stood), which every device followed by a rule of its own copy. Both are still
-read (`policyOps.ts`, `readEntry`, until 0.36): the start as the genesis it is, with its state and no parents, under
+read (`policyOps.ts`, `readEntry`, until 0.39): the start as the genesis it is, with its state and no parents, under
 its own ID; the old genesis as one whose state is its owner alone. A device still pinned to the old genesis moves its
 pin to the start it followed once, as the workspace starts syncing, and your settings' store as theirs does (`carries/genesis-from-start.ts`, `settings-genesis-from-start.ts`, by 0712's rule: the owner's,
 going on from that genesis, lifting no drop; of two, the lower ID); where no start is one to follow, the pin stays, and

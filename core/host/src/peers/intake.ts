@@ -90,6 +90,8 @@ export class RecordIntake {
       ...(await this.ctx.managers()),
       // Records dated ahead of this device's clock wait (FUTURE_MS).
       now: this.ctx.clock(),
+      // What the checkpoints held place: a key's revocation among them is taken whoever passes it on (judge).
+      placed: new Set((await this.ctx.records()).flatMap((r) => (r.kind === 'checkpoint' ? r.placed ?? [] : []))),
     };
   }
 
@@ -207,7 +209,8 @@ export class RecordIntake {
           if (CHANGES_WHO.has(r.kind)) secret = true;
           await this.ctx.applyOrLater(r, { rethrow: false, secretLater: true });
           // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
-          if (CHANGES_WHO.has(r.kind)) stale = true;
+          // A checkpoint may place a revocation that waited for it.
+          if (CHANGES_WHO.has(r.kind) || r.kind === 'checkpoint') stale = true;
           taken.push(r);
           progress = true;
         } else if (verdict === 'wait') next.push(r);

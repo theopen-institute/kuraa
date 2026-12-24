@@ -71,6 +71,8 @@ export function healthLines(f: HealthFacts, now = Date.now()): HealthLine[] {
     const s = p.settling;
     if (s && s.unmovedSince !== null && now - s.unmovedSince >= UNSETTLED_MS) out.push({ level: 'delayed', text: s.waitingFor ? S.health.unsettledAwaiting(at(s.unmovedSince)) : S.health.unsettled(at(s.unmovedSince)), where: 'people' });
     // The owner's device says another state than this one works out from the same records (1013): said at once, as waiting mends nothing.
+    // Two of the owner's devices each became the writer while apart (1013): said where it can be settled, on another device of theirs.
+    if (s?.dispute && s.mayTake) out.push({ level: 'delayed', text: S.health.dispute, where: 'people' });
     if (s?.disagrees) out.push({ level: 'failing', text: S.health.disagrees, where: 'people' });
     if (p.tooLarge) out.push({ level: 'failing', text: S.health.tooLarge, where: 'people' });
     const proposed = p.people?.proposed;

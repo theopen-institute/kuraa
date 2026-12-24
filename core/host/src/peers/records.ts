@@ -450,6 +450,11 @@ export interface Standing {
    * from one of them (P-4, 0974). None given: from an admin's (`managers`).
    */
   linkMakers?: Set<string>;
+  /**
+   * What the checkpoints held place, by key (recordKey): a key's revocation among them is taken whoever passes it on,
+   * as every device that reads the chain must hold what it places. None given: nothing is known placed.
+   */
+  placed?: ReadonlySet<string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
@@ -477,6 +482,10 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // from anyone (selfProven): from a device out too (0792, A2), as from one never seen, which it can make itself be with a
   // key of its own. Refused, they reached the devices that took them before it was out, and no others: an identity in
   // dispute on some and not on others, an operation its revoker had seen counting on some alone.
+  // A key's revocation a checkpoint places is taken from its maker though out since: a device that joins later held the
+  // chain's checkpoint and not what it placed, and its chain ended there for good. Not placed, one from a device out
+  // waits (it may be placed by a checkpoint that comes after it).
+  if (r.kind === 'revoke-key' && s.placed && s.removed.has(r.by) && !s.back?.has(r.by)) return s.placed.has(recordKey(r)) ? 'take' : 'wait';
   if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined' || r.kind === 'continues') && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no

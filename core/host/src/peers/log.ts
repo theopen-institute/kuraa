@@ -58,12 +58,10 @@ const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * order. The tail, alike on every device holding the same records, has each entry after those it rests on: an
  * operation after those its maker had seen and after the claim on its key; a claim, a revocation or a handover after
  * the change of the identity that brought in the key that signed it; a change of an identity after the one before it; a
- * revocation after the operations its maker had seen that are held (it waits for none that is not); and a handover after every recovery of its giver's identity not
- * placed, and every revocation of the key that made it (it is for good, and whoever took the key could have made it). Of those free to go: a revocation first (it takes effect where
- * its maker stood), then the claims, then the operations by ID, then the identities' changes (as late as what rests on
- * them lets them be, so that what a device did before its person recovered their identity without it stands). A
- * revocation holds nothing back: what its key signed beside it counts or not by where the two fall, and what should not have counted
- * is undone by a new entry (1013, the rule for conflicts). Of several
+ * revocation after the operations its maker had seen that are held (it waits for none that is not). Of those free
+ * to go (the ranks above): the identities that begin, the claims and the operations, by ID; then what cuts a key (a
+ * revocation, a recovery, a move); last a handover. So nothing is taken away from what was made beside a cut, and
+ * what should not have counted is undone by a new entry (1013, the rule for conflicts). Of several
  * identities' claims on one signing key, the first in the log stands for good (0939: what is placed, then by key),
  * and the others' statements for it are not in the order.
  * `withTail` false: what is placed alone, as the chain is read (checkpoints.ts).

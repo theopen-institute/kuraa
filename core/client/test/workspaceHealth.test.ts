@@ -60,6 +60,9 @@ describe('a workspace’s health', () => {
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 5, unmovedSince: NOW - 2 * HOUR, waitingFor: 'p:' + 'a'.repeat(64) } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.unsettledAwaiting(time(new Date(NOW - 2 * HOUR).toISOString())), where: 'people' }]);
     // Another state than the owner's device says (1013): said at once, failing.
     expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, disagrees: 1 } }) }), NOW)).toEqual([{ level: 'failing', text: S.health.disagrees, where: 'people' }]);
+    // A dispute (1013): said on a device of the owner's that can settle it, and on no other.
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, dispute: true, mayTake: true } }) }), NOW)).toEqual([{ level: 'delayed', text: S.health.dispute, where: 'people' }]);
+    expect(healthLines(facts({ peers: peers({ settling: { settled: 3, of: 3, unmovedSince: null, waitingFor: null, dispute: true, mayTake: false } }) }), NOW)).toEqual([]);
   });
 
   it('says what the sync light says, the failing first', () => {

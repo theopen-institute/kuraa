@@ -304,9 +304,12 @@ describe('the policy settled by checkpoints (0903)', () => {
       const c1 = h.next(h.O.key)!;
       const cyIn = h.letIn(h.O.key, h.person());
       const a = h.checkpoint(c1.subject, h.keysOf(cyIn), phone, true, { n: 2, key: hex(phone.signing) });
+      expect(h.read().dispute).toBe(false);
       const b = h.checkpoint(c1.subject, h.keysOf(cyIn), tablet, true, { n: 2, key: hex(tablet.signing) });
       const least = a.subject < b.subject ? a : b;
       expect(h.ids(h.read().chain)).toEqual([c1.subject, least.subject]);
+      // As many writers on each, by two keys: a dispute, read alike by all.
+      expect(h.read().dispute).toBe(true);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, least.subject]);
       // The other goes on: the longer now.
       const other = least === a ? b : a;
@@ -314,6 +317,10 @@ describe('the policy settled by checkpoints (0903)', () => {
       const more = h.checkpoint(other.subject, h.keysOf(deeIn), other === a ? phone : tablet, true, null);
       expect(h.ids(h.read().chain)).toEqual([c1.subject, other.subject, more.subject]);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, other.subject, more.subject]);
+      // Settled by the next appointment: the laptop made the writer again, after either.
+      const third = h.checkpoint(more.subject, [], h.O.key, true, { n: 3, key: hex(h.O.key.signing) });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, other.subject, more.subject, third.subject]);
+      expect(h.read().dispute).toBe(false);
     });
   });
 

@@ -114,11 +114,10 @@ identities' claims on one key, which only whoever holds the key can make, the fi
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and which key each
 device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint also says the
 **state** the log makes up to its last place (a hash of who owns the workspace, who is in and as what, what each
-may do, which keys and people are out, and whose each signing key is: `logState`). A device follows a checkpoint
-only where it works out the same state from the same entries; where it does not, it passes the checkpoint over,
-reads what it placed as not placed yet, and Health says at once that this device and the owner's read the
-workspace differently (two versions of Kuraa, or a bug). Where the device that reads otherwise is the owner's, they
-can make it the writer (People), and it writes on from the last checkpoint it agrees with. The state is a check and no more: every device
+may do, which keys and people are out, and whose each signing key is: `logState`). A device follows the chain
+whatever state its checkpoints say; where its last says another than the device works out from the same entries,
+Health says at once that this device and the owner's read the workspace differently (two versions of Kuraa, or a
+bug). The state is a check and no more: every device
 reads the log from its first entry, each time, and no checkpoint carries the state itself, nor does a device keep
 one it agreed with or an invite link name one to begin from (for a day in the building of 0.37 they did; the largest
 real log is a hundred entries, read in a few milliseconds:
@@ -146,8 +145,10 @@ names the signing key it is said with and carries that key's signature
 - **Written as changes come.** The writer, holding records the chain does not place, writes the next checkpoint
   after a wait of a second or two; at most 500 records in one. Another device of the owner's writes only to become
   the writer: by itself where there is none to wait for (no checkpoint yet, a handover placed, the writer's key
-  revoked or left behind by a recovery), and where its person asks: **People says, on a device of the owner's,
-  when changes have waited an hour for another of their devices, and offers *Confirm them on this device***. While
+  revoked or left behind by a recovery; once such a cut is placed, nothing the old writer's key writes counts), and
+  where its person asks: **People says, on a device of the owner's, when changes have waited an hour for another of
+  their devices, and offers *Confirm them on this device***. That also gets past a checkpoint of the old writer's
+  naming a change that never arrives. While
   the writer is away the changes count all the same, from the part not placed; they are only not fixed in their
   place.
 - **Which branch is read, of several.** The one with the most writers appointed, then the longest, then the one
@@ -155,7 +156,8 @@ names the signing key it is said with and carries that key's signature
   whatever order the records came in. A recovery, a handover and the owner moving the writer are each the next
   appointment, and so go on over whatever the writer of before writes beside them. Nothing else is asked: not who
   gave the workspace away, not whose key is cut. **Two branches with as many writers are a dispute.** Every device
-  reads the same one of them, and the people settle it: these rules keep order among people who trust each other,
+  reads the same one of them. Where both are the owner's own devices, apart for a while, People and Health say so on
+  the one that is not the writer, and *Confirm them on this device* ends it. Otherwise the people settle it: these rules keep order among people who trust each other,
   and where that trust is gone (a change of mind, a theft) the answer is the workspace claimed again (Claim
   ownership…, a fork: 0753), the others told and sent a new invite link, and what should not have been done
   undone by hand (the owner, 23 December).

@@ -263,7 +263,7 @@ describe('a genesis pinned and not held (1012)', () => {
 });
 
 describe('a checkpoint says the state its places make (1013)', () => {
-  it('one that says another is not followed, and said; what it placed stays read after the chain, and the next goes on from the last agreed', () => {
+  it('one that says another is followed all the same, and said, until the chain’s last says the state this device works out', () => {
     const w = workspace();
     const bo = person();
     w.op(member(bo), w.laptop);
@@ -276,16 +276,15 @@ describe('a checkpoint says the state its places make (1013)', () => {
     const other = checkpoint({ ...said, state: 'ee'.repeat(32) }, w.laptop);
     w.records.push(other);
     const read = w.read();
-    expect(read.chain.map((c) => c.id)).toEqual([first.subject]);
+    // Followed: a device that stopped there read its own order of all that came after, further from the others'.
+    expect(read.chain.map((c) => c.id)).toEqual([first.subject, other.subject]);
     expect(read.disagrees).toEqual([other.subject]);
-    // Nothing lost by it: the change counts as any not placed yet does.
-    expect(read.tail).toHaveLength(1);
+    expect(read.tail).toEqual([]);
     expect(w.policy().role(cy.id)).toBe('member');
-    // One that says the state this device works out is followed beside it.
+    // The next says the state this device works out: nothing says the two disagree any more.
+    w.op(member(person()), w.laptop);
     const agreed = w.settle(w.laptop)!;
-    expect(w.read().chain.map((c) => c.id)).toEqual([first.subject, agreed.subject]);
-    expect(w.read().tail).toEqual([]);
-    // And the one not followed is past: the chain went on beside it, so nothing says the two disagree any more.
+    expect(w.read().chain.map((c) => c.id)).toEqual([first.subject, other.subject, agreed.subject]);
     expect(w.read().disagrees).toEqual([]);
   });
 
@@ -356,8 +355,8 @@ describe('a checkpoint says the state its places make (1013)', () => {
     w.op(member(person()), w.laptop);
     const other = checkpoint({ ...nextCheckpoint(w.read())!, state: 'ee'.repeat(32) }, w.laptop);
     w.records.push(other);
-    expect(w.read().chain).toEqual([]);
-    expect(recordOrder(w.records, WS, w.genesis.id, new Set([other.subject])).chain.map((c) => c.id)).toEqual([other.subject]);
+    expect(w.read().disagrees).toEqual([other.subject]);
+    expect(recordOrder(w.records, WS, w.genesis.id, new Set([other.subject])).disagrees).toEqual([]);
   });
 
   it('one that says none, as before 1013, is read by no one', () => {

@@ -337,6 +337,11 @@ In full in this file's history. In short:
   so a branch one key writes alone never outnumbers another. Built, with a test for each history
   (`checkpoints.test.ts`). Left, by the owner's principle: two keys that were both the owner's passing the term
   between them.
+  Its second finding: judging made a copy of every operation applied so far for each operation judged, so reading
+  the policy took time growing with the square of its length (12,000 operations: 3.0 s). The view a rule asks its
+  questions of is given none to copy (`judging.ts`, `view`): 24 ms for the same, and nothing read otherwise (the
+  28 real workspaces read as before). Left: the order itself (`logOrder`) still grows somewhat faster than its
+  length, 0.8 s at 12,000, far past what a workspace holds.
 
 ## Not decided
 

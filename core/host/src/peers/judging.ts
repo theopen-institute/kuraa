@@ -336,8 +336,14 @@ interface State {
 /** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
 const droppedCut = (commits: readonly string[], inSpaces?: readonly string[]): Cut => ({ person: null, commits: [...commits], ...(inSpaces ? { inSpaces: [...inSpaces] } : {}), ops: null, why: 'dropped' });
 
-/** A view of a state to judge by. */
-const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed });
+/** No operations: what a view says counted, which nothing asks of it. */
+const NONE: Set<string> = new Set();
+
+/**
+ * A view of a state to judge by. Given `counted`, as a Policy with none copies all that is applied: one made for each
+ * operation judged, the reading took time growing with the square of the log's length (the seventh audit).
+ */
+const view = (s: State, workspace: string) => new Policy({ counted: NONE, groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed, ownerReads: s.ownerReads, privateSealed: s.privateSealed });
 
 /** The state a genesis says (0915; 0712's start), to judge what comes after it by. */
 function firstStateOf(id: string, st: GenesisState): State {

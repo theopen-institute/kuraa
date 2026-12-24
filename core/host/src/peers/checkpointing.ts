@@ -193,6 +193,14 @@ export class Checkpointing {
     return (await this.vacant(read)) && (await this.ownersDevice(read, key));
   }
 
+  /**
+   * This device made the writer where it may place (mayPlace), before a handover is made here: after it the owner is
+   * another, and a device that had written no checkpoint yet could write none to place it (the first is the owner's).
+   */
+  async placesHere(): Promise<boolean> {
+    return (await this.mayPlace()) && (await this.takeTerm());
+  }
+
   /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
     const id = checkpointId(said.previous, said.placed, said.state, said.appoints);

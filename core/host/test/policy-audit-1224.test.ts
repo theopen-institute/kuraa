@@ -107,4 +107,21 @@ describe('a workspace handed on from a device that does not confirm its changes'
     expect(await laptop.cp.takeTerm()).toBe(true);
     expect(await laptop.cp.mayPlace()).toBe(true);
   });
+
+  // The notes app, handing its notes on as it becomes its person's device: founded, with no checkpoint written yet.
+  // After the handover the owner is another, and the first checkpoint is the owner's: so it is written before.
+  it('is settled by a device that had written no checkpoint, made the writer first', async () => {
+    const ada = someone('Ada');
+    const bo = someone('Bo');
+    const lost = await found(ada);
+    await letIn(lost, bo);
+    await handOver(lost, bo);
+    expect(await lost.cp.placeAll()).toBe(false);
+    const laptop = await found(ada);
+    await letIn(laptop, bo);
+    expect(await laptop.cp.placesHere()).toBe(true);
+    await handOver(laptop, bo);
+    expect(await laptop.cp.placeAll()).toBe(true);
+    expect((await laptop.id.policy()).owner).toBe(bo.id);
+  });
 });

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-328 not decided and 493 left for later, in 389 records.
+330 not decided and 495 left for later, in 390 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 111
+- [Identity, keys and permissions](#identity-keys-and-permissions): 115
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -2238,6 +2238,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Changes made without knowing of each other, in the order of their makers' dates: where no other rule orders them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
 - A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none; records made by 0.36.4's code are read (`histories-0.36.4`).
 - The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
+
+### [1020](1020-the-log-begun-again-in-place.md) The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
+
+*Not decided* ([Not decided](1020-the-log-begun-again-in-place.md#not-decided)):
+
+- Where the owner finds Go back to an earlier point…: with what Health says of the workspace, or under People.
+- `TIDIED_AT` and `HELD_MOST`: 5,000 and 20,000 proposed, the second as large as a device has held since 0136.
+
+*Later* ([Later](1020-the-log-begun-again-in-place.md#later)):
+
+- The limits on the records of who people are (peopleQuota.ts), looked at as the shares were: which are met by use over years.
+- A device's own changes not kept, made again by itself: where they still may be.
 
 ## Hosts, hubs and servers
 

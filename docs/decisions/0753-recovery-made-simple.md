@@ -6,7 +6,7 @@ changes: [0138, 0686, 0688, 0689, 0708, 0712, 0738, 0740, 0752]
 # 0753 · Recovery made simple: one recovery, and ownership claimed by a fork
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md) and [0915](0915-the-genesis-carries-its-state.md).
+> Changed by [0759](0759-recovery-options-asked-in-a-dialog.md), [0761](0761-a-recovery-key-of-fixed-length.md), [0806](0806-the-recovery-key-opens-and-finds.md), [0862](0862-an-owner-who-lost-everything-and-what-comes-back.md), [0876](0876-the-invite-and-move-pages-say-less.md), [0915](0915-the-genesis-carries-its-state.md) and [1020](1020-the-log-begun-again-in-place.md).
 <!-- /made -->
 
 **Status: decided by the owner (2026-12-14), from a review of the code on main of how a lost identity is recovered

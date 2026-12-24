@@ -5,6 +5,10 @@ changes: [0136, 0702]
 ---
 # 0941 · Junk kept out of the heads and of the members' share
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1020](1020-the-log-begun-again-in-place.md).
+<!-- /made -->
+
 **Status: part of step 5 of the plan after the audit of 19 December
 ([0931](0931-three-holes-in-the-policys-reading-mended.md), finding 5), asked for by the owner; the two parts that are
 judging's alone built 2026-12-19. The third, what a device keeps, is known and left for now, by the owner: below.**

@@ -5,6 +5,10 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1020](1020-the-log-begun-again-in-place.md).
+<!-- /made -->
+
 **Status: decided by the owner (2026-12-22) and built; nine reviews between 22 and 24 December found faults, each
 mended; the owner's review, a trial on two devices and the release left (2026-12-24).** This record is the rules as
 they stand. How they were come to, review by review, was written here at length and is in this file's history

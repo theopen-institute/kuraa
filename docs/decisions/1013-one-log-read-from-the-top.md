@@ -6,7 +6,8 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 # 1013 · One log, read from the top
 
 **Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what three more reviews of 23
-December found built too (below); the owner's review and the release left (2026-12-23).** The owner, after the
+December found built too, and after them one writer at a time and a simpler order of what is not placed (below);
+the owner's review and the release left (2026-12-23).** The owner, after the
 review of [1012](1012-the-policy-reviewed-settled-work-judged-once.md): *"I think what I want should be extremely simple:
 an ongoing log of membership policy changes. It should be possible for everyone to build them from scratch, producing a
 common understanding of the status quo. If we need a single authority to determine sequencing, that's fine. If it's
@@ -699,7 +700,7 @@ placed being said by whoever passes it on; a removed person's late changes to fi
 Checked: typecheck, lint, the host's unit tests, the gate's tests, and the real workspaces read as before but for
 the count of entries waiting.
 
-## Proposed: one writer at a time (23 December, night; not decided, not built)
+## One writer at a time (proposed 23 December, night; decided by the owner and built the same night)
 
 The owner asked why there are several chains at all, and whether two chains are not simply a fork: *"this is a system
 designed for people who trust each other broadly… it's unusual that somebody will be actively trying to subvert
@@ -765,6 +766,78 @@ appointment names a key, not a person, so nothing stands against it); where the 
 **Size.** `checkpoints.ts` and `checkpointing.ts`, the record's form, a line and a button in Settings, the tests of
 the chain restated: some two days with the checks, before the owner's review.
 
+**Decided and built.** The owner: *"These rules are meant to provide order among people who trust each other. If
+there's actual fraud, forking and rewinding changes manually is valid."* And, asked whether to build it with the
+rule for what is not placed (below): yes. Built as proposed, but for this:
+
+- **An appointment is the device's own word, not a signature of the identity's key.** A checkpoint says *the
+  chain's n-th writer is the key I am said with*, and counts where that key is a device's of the owner's as the
+  chain stands there (the test a checkpoint's writer had to pass before). A device seldom has its identity's key
+  in hand, and reading it from the key store for each new workspace would have asked the person each time; a
+  stolen device holds the identity's key as well as its own, so the signature would have kept out no one this
+  does not.
+- **Who becomes the writer by itself**: a device of the owner's, where there is no writer to wait for: no
+  checkpoint yet (so every workspace's chain begins again here, as protocol 34 reads none of before), a handover
+  placed, or the writer's key no longer the owner's (revoked, or left behind by a recovery). Else only where its
+  person asks: People, on a device of the owner's that is not the writer, says when changes have waited an hour
+  for another of their devices and offers *Confirm them on this device*; and a handover's giver's device, to place
+  it. A writer cannot appoint itself again.
+- **An appointing checkpoint may place nothing.**
+- **Kept**: the guard that a checkpoint by no key of someone who could own the workspace is passed over before
+  anything is judged for it (`mayWrite`, `possibleOwners`: the audit of 20 December's P-3). `Chain.final` stays,
+  as what ends a writer's term.
+- **Gone**: `givenAway`, `cut`, `recoveredSince`, the two passes and their fallback, `givers`,
+  `ChainJudge.cutAt` and `.recoveries`, several signers of one checkpoint counting, the owner's device writing
+  beside a checkpoint it disagrees with (the owner makes that device the writer instead).
+
+Only 3 of the host's 1,575 unit tests read otherwise, each a device forking from before its cut and now
+appointing itself: restated as the dispute they are. A former owner's longer chain beside the new owner's is now
+not read at all (the new owner's device is the next writer). The real workspaces read as before (none holds a
+checkpoint protocol 34 reads).
+
+## What is not placed yet: nothing taken away from what was made beside it (23 December, night; decided and built)
+
+The owner asked the same of the other hard part, the order of what is not placed. It was five ranks and a set of
+rules of their own (a revocation first, after what its maker had seen; a handover after every recovery and every
+revocation that had not seen it; rings of these broken), nearly all to say, of a cut and something made beside it,
+which came first.
+
+**The fault that showed it** (the whole integration suite, run that night: `recoveryByLink` failed one time in
+three on the branch, never on `main`): someone let in by the owner's laptop, the laptop then lost, the owner
+recovering on a new device before any checkpoint placed the join. The recovery and the joiner's identity were both
+free to go, and which went first was by which of two keys was the lesser. With the recovery first the join read as
+let in by a dropped key, and the only other holder of the workspace was out of it.
+
+**The rule.** Each entry after what it rests on, as before: an operation after its parents and the claim on its
+key (a join after its granter's claims, a drop after the claims on the key it drops), a claim after the identity's
+change that brought in the key stating it, a revocation after the operations its maker says it had seen. Of those
+free to go: the claims, the operations, the identities that begin; then what cuts a key (a revocation; a recovery
+or a move, which says nothing of what its maker had seen, so everything held goes before it); last a handover.
+What was made beside a cut, held and not placed, counts, and is undone by a new entry if it should not; a handover
+beside a cut of its key, the one thing no later entry undoes, counts for nothing and is made again. Once the
+writer has placed a cut, nothing its key makes after counts.
+
+**What went**: the revocation's own rank first; `seenBy`; the handover's rules (after every recovery of its giver,
+after every revocation that had not seen it); the ring and its breaking (none can be: nothing rests on a
+revocation now).
+
+**What it reverses**: *in conflict, the careful case* (above) for things made beside each other and not placed: a
+cut used to void what its key made beside it, to be made again. The owner, of the principle: yes.
+
+**Tried first, and wrong**: every operation that takes away (a removal, a drop, a link closed) after the key cuts
+too. On the real workspaces the owner's own closing of a link, and a recovery days later, read as made beside
+each other (a recovery says nothing of what it had seen), and the link's closing was cut. Only the handover goes
+last. And dropping "a revocation after what it had seen" lost operations in two real workspaces: that is cause
+and effect, not a rule for things made apart, and stays.
+
+**What it costs**: someone taken out, or a stolen key, with a changed app, can go on adding beside the cut until
+the writer places it (let someone in, who then reads what is shared with everyone). The writer is at hand
+whenever the owner cuts a key themselves; an admin's removal while the owner is away waits for them. A server of
+the owner's as the writer would make this seconds (under *Not decided*).
+
+Eight tests said the rule that went, and say this one now; one more says that a revocation placed cuts all its
+key makes after. The real workspaces read as before.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each
@@ -828,8 +901,13 @@ the chain restated: some two days with the checks, before the owner's review.
 
 ## Not decided
 
-- **One writer at a time** (above, *Proposed*): whether the chain is written by one appointed device, two
-  chains with as many appointments being a dispute the people settle; and with it whether a handover stays final by rule.
+- **One writer at a time**: whether the chain is written by one appointed device, two chains with as many
+  appointments being a dispute the people settle; and with it whether a handover stays final by rule. *Settled by
+  the owner (23 December): yes; a handover is final against what is placed after it, not against a branch built
+  beside it. Built.*
+- **Whether an appointment made with the recovery key outranks one made without**, which would keep a recovery
+  over a thief who writes, for one more rule. Not built: fraud is answered by claiming the workspace again.
+- **Whether the owner may appoint a server's key the writer** (always on: what is not placed would last seconds).
 - **A key's unplaced past, claimed by two identities.** Where nothing of a key is placed yet, an identity with a
   lesser ID that also claims it stands first; only the key's holder can make such a claim. One way: the identity the
   key's own operations name stands. (The last review, 23 December.) *Settled by the owner (23 December, "do what you recommend"): left as it is.*

@@ -50,7 +50,7 @@ export type PeersInfo =
        * `disagrees`: how many of the owner's checkpoints this device does not follow, as it works out another state of
        * the workspace than they say from the same records (1013).
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number; writer?: 'here' | 'elsewhere' | 'none'; mayTake?: boolean } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
@@ -201,6 +201,8 @@ export const PEERS = {
   continues: coreRoute({ method: 'POST', path: '/api/peers/people/:id/continues', params: { id: KEY }, body: wire<{ lost: string }>(), reply: wire<PeopleInfo & { spacesLeft: number }>() }),
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   proposals: coreRoute({ method: 'POST', path: '/api/peers/proposals', reply: wire<PeopleInfo>() }),
+  /** This device, the owner's, made the one that puts the changes to who is in in order (1013), where the one that did is away. */
+  keepOrder: coreRoute({ method: 'POST', path: '/api/peers/order', reply: wire<{ ok: boolean }>() }),
   /** Someone taken out, with their devices (an admin's to do; or yourself); `closeLinks` (0676), where said. */
   removePerson: coreRoute({ method: 'DELETE', path: '/api/peers/people/:id', params: { id: KEY }, body: wire<{ closeLinks?: boolean } | undefined>(), reply: wire<PeopleInfo>() }),
   /** This device renamed. */

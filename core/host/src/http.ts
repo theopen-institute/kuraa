@@ -751,6 +751,11 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.acceptProposals());
     return peers.people();
   }),
+  // This device made the workspace's writer (1013), as its owner asks on it.
+  served(PEERS.keepOrder, { gate: 'invites' }, async ({ host }) => {
+    const peers = await host.peersForInvites();
+    return { ok: await allowed(() => peers.keepOrderHere()) };
+  }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
   served(PEERS.removePerson, { gate: 'invites' }, async ({ host, body: read, params }) => {
     const peers = await host.peersForInvites();

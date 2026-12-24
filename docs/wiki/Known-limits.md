@@ -38,9 +38,9 @@
   outside the app moves open files to that branch's version, saving their edits on the old branch; the
   files fewer people read become that branch's too, which git alone does not switch (their changes not
   yet saved are saved on the old branch), also where the branch was switched while the app was closed.
-- A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once a
-  device of the owner's has placed it in a checkpoint: until then, a change made elsewhere at the same time
-  may still come before it. While the owner's devices are away, nothing settles
+- A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once the
+  owner's device that keeps the order has placed it in a checkpoint: until then, a change made elsewhere at the same time
+  may still come before it. While that device is away, nothing settles, until the owner confirms them on another of theirs (People)
   ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md); [The policy](Policy.md)). A workspace
   whose owner's device has not opened it since it was updated has no checkpoint yet: there, as before, a
   change made on a device long offline can still undo one made long ago.

@@ -38,12 +38,12 @@ the file's history, listed as *not kept*, to read and for someone who may change
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
 policy go into one order that every device agrees on, and each counts as everything before it in that
 order says; one refused there is listed in Workspace settings, where whoever may can **Make it
-again**. Once a device of the owner's has placed it in a checkpoint, it is settled: a late change from a
+again**. Once the owner's device that keeps the order has placed it in a checkpoint, it is settled: a late change from a
 device that was offline goes after it, never before
 ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md), after [0504](../decisions/0504-the-policy-settled.md),
-which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While no
-device of the owner's is open, nothing settles; Workspace settings says how far the order has settled and
-since when something waits. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While that
+device is away, nothing settles (the changes count all the same); People says since when something waits, and on
+another device of the owner's offers **Confirm them on this device**. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 

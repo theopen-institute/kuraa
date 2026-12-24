@@ -71,12 +71,12 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
    entry after what it rests on: an operation after its parents and after the claim on its key; a claim or a
    revocation after the change of the identity that brought in the key that signed it; a revocation after the
-   operations its maker had seen (`policyHeads`). Of those free to go: revocations, then operations by the lowest
-   ID, then claims, then the identities' changes, which so come as late as they can (what a device did before its
-   person recovered their identity without it stands). What a key signed that its own person's revocation of it
-   had not seen comes after that revocation and counts for nothing ([0708](../decisions/0708-four-holes-in-the-identity-closed.md),
-   as an order of the tail: nothing a checkpoint placed is judged again); a handover comes after every recovery
-   of its giver's identity not placed. The workspace's secret rides in
+   operations its maker had seen (`policyHeads`). Of those free to go: claims, then operations by the lowest
+   ID, then the identities that begin, then what cuts a key (a revocation; an identity's recovery or move), and
+   last a handover. Nothing is taken away from what was made beside it: what a key signed beside its revocation or
+   its person's recovery, not placed, counts, and is undone by a new operation if it should not; a handover alone
+   falls after a cut of its key made beside it, and counts for nothing
+   ([1013](../decisions/1013-one-log-read-from-the-top.md)). The workspace's secret rides in
    the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
@@ -84,11 +84,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    apart are simply one after the other, and what comes later never changes how one before it was
    judged. An admin's place is the owner's to give and take (0070); who was an admin once
    and is one no more is changed as anyone else is (1013: the rule that only the owner changes them went with
-   the order no one chooses). One exception, a handover made final
-   ([0942](../decisions/0942-a-handover-is-final.md)): an `owner` operation that counted as the policy stood at
-   the end of the checkpoint placing it (`readChain`'s `final`) is applied where it falls, asked nothing again,
-   so no revocation that comes after, saying its maker had not seen it, undoes it. Of two branches of the chain that
-   place one handover, one that ends there loses to one its new owner wrote on (1012).
+   the order no one chooses). A handover that counts where a checkpoint places it
+   ends that checkpoint's writer's term ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's
+   device appoints itself the writer in the next.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).

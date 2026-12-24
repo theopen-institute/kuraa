@@ -148,9 +148,12 @@ export const peopleStrings = {
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s devices.`,
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
+    /** 1013: on a device of the owner's that is not the one confirming them. */
+    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices.`,
+    keepOrderHere: 'Confirm them on this device',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
-    unsettledHelp: 'The owner’s devices put these changes in one order for everyone. Until they do, a late change from a device that was offline could come first.',
+    unsettledHelp: 'One of the owner’s devices puts these changes in one order for everyone. Until it does, a late change from a device that was offline could come first.',
     /** 0745: something Kuraa writes by itself, made too often lately, held back. */
     writesHeld: (made: number, what: string) => `Kuraa wrote ${what} ${made} times in the last hour, so it is pausing. Your work is not affected.`,
     writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),

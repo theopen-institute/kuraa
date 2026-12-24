@@ -1143,6 +1143,11 @@ export class Peers {
     return this.members.mayFoundAlone();
   }
 
+  /** This device made the writer of the workspace's checkpoints (1013), as its owner asks on it: whether it is now. */
+  keepOrderHere(): Promise<boolean> {
+    return this.node.keepOrderHere();
+  }
+
   mayComeBack(): Promise<boolean> {
     return this.members.mayComeBack();
   }

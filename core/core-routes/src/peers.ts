@@ -51,7 +51,7 @@ export type PeersInfo =
        * the same records (1013); it follows the chain all the same. `dispute`: another branch of
        * checkpoints held has as many writers and ends with another owner.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).

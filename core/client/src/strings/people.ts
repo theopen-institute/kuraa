@@ -138,6 +138,7 @@ export const peopleStrings = {
     rejoin: 'Join again…',
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s devices.`,
+    unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
     /** 1013: on a device of the owner's that is not the one confirming them. */
     unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices. If it is lost, sign it out in Settings › You, and this device takes over.`,

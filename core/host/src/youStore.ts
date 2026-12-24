@@ -29,7 +29,7 @@ import { keyId, readSealKey, sealKeys } from './sealing.js';
 import { sealedEntryOf, settingKind, type Kept, changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, withLater, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServerEntries, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, youReadable, type BackupChange, type KeysChange, type SealedEntry, type ServerWrite, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './base/keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, type Judge } from './settingsTaken.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, takenFile, type Judge } from './settingsTaken.js';
 import type { YouSource } from './you-source.js';
 import { signHex, type SigningKey } from './signer.js';
 import { carrySettings } from './carries/index.js';
@@ -926,6 +926,10 @@ export class YouKeeper {
 
   /** The store copied whole from another device of yours: opened, what was put aside filled in, and no longer awaited. */
   private async taken(aside: string | null, node?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
+    // What this computer kept of the store before (settings-taken.json, by identity, not by store) is not laid over
+    // this one: signed by a key no other device counts, it stayed for good, and the devices read different settings
+    // (the audit of 24 December). What the store put aside had is filled in below, as changes of now.
+    if (this.o.said) await rm(takenFile(this.o.said.person), { force: true });
     await this.openNow(node);
     if (!this.running) return;
     if (aside && isThereFollowing(aside)) await this.fillFrom(aside);

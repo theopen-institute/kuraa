@@ -164,7 +164,7 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <!-- Written too often by itself lately, held back (0745): for anyone, as any device may. -->
     <p v-for="h in info.writesHeld ?? []" :key="`${h.settings ? 's' : 'r'}:${h.kind}`" class="menu-facts warn" role="status" data-testid="writes-held">{{ S.devices.writesHeld(h.made, S.devices.writesHeldWhat(h.kind, !!h.settings)) }}</p>
-    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+    <p v-if="unsettled(info)" class="menu-facts warn" role="status" data-testid="unsettled">{{ info.settling?.waitingFor ? S.devices.unsettledAwaiting(unsettled(info)!) : info.settling?.ownersOther ? S.devices.unsettledYours(unsettled(info)!) : info.settling?.notBegun ? S.devices.unsettledNotBegun : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
     <p v-if="!info.removed && info.settling?.disagrees" class="menu-facts warn" role="status" data-testid="disagrees">{{ S.devices.disagrees }}</p>
     <p v-if="!info.removed && networkSaid(info)" class="menu-facts warn" data-testid="this-network">{{ networkSaid(info) }}</p>
 

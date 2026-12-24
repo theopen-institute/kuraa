@@ -121,11 +121,16 @@ conventions are still the most important."* So:
   device still can be.
 - **A handover not placed yet is undone by a recovery or a move of its giver's identity**, with what the new
   owner did since: it is made again (the owner, 24 December: left so, as a stolen identity then cannot hand the
-  workspace away beside its owner's recovery). One made from the writer's device is placed as it is made; one made on
-  another device of the owner's waits for the writer.
+  workspace away beside its owner's recovery). The app makes one only where it is placed as it is made (above),
+  on a device made the writer first where it had written no checkpoint yet.
 - **Two of the owner's devices that each begin the chain while apart** (after the update, say): one branch is
   read, and what the other had placed is placed again after it. Where the branch read holds a removal, those the
   removed person had let in on the other are out, and are let in again.
+- **A handover made just before the update, on devices that had not met since**, can be read two ways, each
+  naming another owner, and does not mend itself (the audit of 24 December; very rare, not mended): the devices of
+  a workspace lately handed on sync before they update.
+- **A key's revocation made by someone since taken out** stays waiting, and Health goes on saying so (the same
+  audit; 0.36.4 did worse; not mended).
 - **An owner's identity moved twice beside itself** (two moves from one key) reads as no one's: no checkpoint of
   theirs counts until the workspace is claimed again.
 
@@ -274,7 +279,8 @@ In full in this file's history. In short:
   and the admins alone.
 - **Changes made without knowing of each other, in the order of their makers' dates** where no other rule orders
   them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
-- **A writer that has written 60 checkpoints in an hour tries again by itself**: it waits for the next change now.
+- **A writer that has written 60 checkpoints in an hour tries again by itself**: it waited for the next change.
+  *Done in [1013](1013-one-log-read-from-the-top.md)* (24 December: after ten minutes).
 - **A test that opens a data folder really written by 0.36** (the audit of 23 December): there is none; records
   made by 0.36.4's code are read (`histories-0.36.4`).
 - **The limits on records as they arrive, and the chain reader's "could this key ever be an owner's"**, made

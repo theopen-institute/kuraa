@@ -119,7 +119,10 @@ describe('a workspace handed on from a device that does not confirm its changes'
     expect(await lost.cp.placeAll()).toBe(false);
     const laptop = await found(ada);
     await letIn(laptop, bo);
+    // Until a first checkpoint is read, what waits is said to wait for the owner's Kuraa, not since a date.
+    expect((await laptop.cp.settling()).notBegun).toBe(true);
     expect(await laptop.cp.placesHere()).toBe(true);
+    expect((await laptop.cp.settling()).notBegun).toBeUndefined();
     await handOver(laptop, bo);
     expect(await laptop.cp.placeAll()).toBe(true);
     expect((await laptop.id.policy()).owner).toBe(bo.id);

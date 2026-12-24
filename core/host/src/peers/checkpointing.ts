@@ -16,9 +16,12 @@ import { checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints
 import { checkpointMessage, sign } from './records.js';
 import type { SigningKey } from '../signer.js';
 import type { SettledRecords } from './policyOrder.js';
+import { HeldBack } from '../selfWrites.js';
 
 /** The wait before writing, at least and at most (ms): a second or two at random. */
 export const WRITE_WAIT_MS: readonly [number, number] = [1000, 2500];
+/** How long until a checkpoint held back (too many written in the hour) is tried again. */
+const AGAIN_MS = 10 * 60_000;
 
 /** How far the policy's order has settled here (0903): what Settings › This workspace and Health say of it. */
 export interface Settling {
@@ -33,6 +36,8 @@ export interface Settling {
   unmovedSince: number | null;
   /** A checkpoint places a record not held here (its key): the chain waits for it. */
   waitingFor: string | null;
+  /** No checkpoint is read yet, in a workspace with changes waiting: its owner has not opened it with a Kuraa that writes them (1013). */
+  notBegun?: boolean;
   /**
    * This device works out another state than the chain's last checkpoint says, from the same records (1013): it and
    * the owner's read the log differently, as two versions might. It follows the chain all the same.
@@ -84,13 +89,17 @@ export class Checkpointing {
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
-  changed(): void {
+  changed(wait?: number): void {
     if (this.closed || this.timer) return;
     const [least, most] = WRITE_WAIT_MS;
     this.timer = setTimeout(() => {
       this.timer = null;
-      void this.writeNow().catch((e: Error) => this.ctx.log(`peers: the policy's checkpoint: ${e.message}`));
-    }, least + Math.random() * (most - least));
+      void this.writeNow().catch((e: Error) => {
+        this.ctx.log(`peers: the policy's checkpoint: ${e.message}`);
+        // Too many written in the hour (selfWrites.ts): tried again after a while, not left until the next change.
+        if (e instanceof HeldBack) this.changed(AGAIN_MS);
+      });
+    }, wait ?? least + Math.random() * (most - least));
     this.timer.unref?.();
   }
 
@@ -244,7 +253,7 @@ export class Checkpointing {
     // Of what may be placed alone: what names a record no one holds never can be, and would be said for good.
     const may = read.waitingFor ? read.tail : read.tail.slice(0, read.settles);
     const since = may.length ? Math.min(Date.now(), Math.max(read.chainAt ?? 0, Math.min(...may.map((r) => r.at)))) : null;
-    return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: since, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.disagrees.length ? { disagrees: read.disagrees.length } : {}), ...(read.dispute ? { dispute: true } : {}) } };
+    return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: since, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(since !== null && !read.chain.length ? { notBegun: true } : {}), ...(read.disagrees.length ? { disagrees: read.disagrees.length } : {}), ...(read.dispute ? { dispute: true } : {}) } };
   }
 
   close(): void {

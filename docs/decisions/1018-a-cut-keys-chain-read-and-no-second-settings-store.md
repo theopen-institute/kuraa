@@ -66,6 +66,15 @@ to a store of its own).
 - Where none is reached, Settings › You says so, with *Go on without them…*: the note is dropped and the store that
   was here put back, or one founded. Yours is taken once this device is added again from one that has it.
 
+And two from the audit of the same day, *built*, both in 0.36 too:
+
+- A store taken whole from another device starts what this one keeps of it afresh (`settings-taken.json`, kept by
+  identity, not by store): what it had kept of the store before was laid over the new one, signed by a key no other
+  device counts, and the devices read different settings for good.
+- Git's locks on the branches, left by a Kuraa killed in the middle of a save, are taken away as a folder is opened,
+  where they are older than ten seconds (`clearRefLocks`): git never clears them, and no setting could be changed
+  again; a workspace's the same.
+
 ## Not decided
 
 - *Settled by the owner, 24 December:* a device that waits says so and offers to go on with settings of its own (above).

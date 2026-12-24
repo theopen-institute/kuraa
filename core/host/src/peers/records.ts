@@ -476,6 +476,9 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
  */
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
+  // A checkpoint of before the log began again, this device's own too (below; before its own word is taken: it took
+  // its own old ones back from a device that still had them, and Health said the update could not finish).
+  if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).
@@ -486,6 +489,9 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // A key's revocation a checkpoint places is taken from its maker though out since: a device that joins later held the
   // chain's checkpoint and not what it placed, and its chain ended there for good. Not placed, one from a device out
   // waits (it may be placed by a checkpoint that comes after it).
+  // One a checkpoint places is taken whoever passes it on and whatever else is asked of one: a device joining later
+  // stayed behind it for good where its passer-on was signed out since (the audit of 24 December).
+  if (r.kind === 'revoke-key' && s.placed?.has(recordKey(r))) return 'take';
   if (r.kind === 'revoke-key' && s.placed && s.removed.has(r.by) && !s.back?.has(r.by)) return s.placed.has(recordKey(r)) ? 'take' : 'wait';
   if (s.removed.has(r.by) && !OWN_WORD.has(r.kind) && !(s.back?.has(r.by) && (COMING_BACK.has(r.kind) || r.kind === 'revoke-key')) && !((r.kind === 'founded' || r.kind === 'joined' || r.kind === 'continues') && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
@@ -501,8 +507,7 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // optional since 24 December, so that a later version may say none) where it appoints a writer or follows one
   // held of the form since the log began again (1013). Those of before said none either, and a device that has let
   // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
-  // that the update could not finish (the audit of 24 December).
-  if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
+  // that the update could not finish (the audit of 24 December). Refused above.
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';

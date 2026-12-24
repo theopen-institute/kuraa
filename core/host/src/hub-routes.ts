@@ -94,7 +94,7 @@ export interface HubServed {
   listing(): HubList;
   create(name: string, servers?: readonly string[], backups?: readonly string[], progress?: string, o?: { sealed?: boolean }): Promise<HubWorkspace & { servers?: ServerGiven[]; backups?: BackupMade[] }>;
   backupOffers(): Promise<BackupOffer[]>;
-  remove(id: string, o?: { putAway?: boolean }): Promise<PutAway | null>;
+  remove(id: string, o?: { putAway?: boolean; asked?: boolean }): Promise<PutAway | null>;
   mayDelete(id: string): Promise<string | null>;
   deleteWorkspace(id: string): Promise<PutAway | null>;
   onlyHereOf(id: string): Promise<boolean>;
@@ -780,7 +780,7 @@ const workspaceRoutes: HubRoute[] = [
   // Taken off the list. `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days: the
   // owner's alone, as deleting is (0613 L1).
   served(HUB_WORKSPACES.remove, (url) => (url.searchParams.get('folder') === 'away' ? ['owner', 'add'] : 'add'), async ({ hub, q, params }) => {
-    const went = await hub.remove(params.id, { putAway: q.get('folder') === 'away' });
+    const went = await hub.remove(params.id, { putAway: q.get('folder') === 'away', asked: true });
     return { ok: true as const, ...(went ? { went } : {}) };
   }),
 ];

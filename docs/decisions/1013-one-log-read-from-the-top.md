@@ -263,8 +263,34 @@ In full in this file's history. In short:
   by the audit itself: a stolen device signed out could hand the workspace to an accomplice
   (`accomplice.test.ts`).
 
+- **24 December, a fourth audit**, of the branch as mended (its findings each run again here by its stories
+  first). Five mends, the missing rule its own words: *a device settles only once it has caught up, goes on from
+  the longer history when it finds one, and hands the job over in a way the others will hear.* (1) Health could
+  not say that the update read people differently (the comparison's key had lost the handover followed: put
+  back). (2) Someone let in while the link's maker's computer slept was out when it woke after the link had
+  expired: the maker, the writer, unlinked its expired link and settled that before it heard of the join. **No
+  link is unlinked for having expired any more** (its maker's, 0121, nor one for anyone, 0112): the expiry is
+  checked by the device letting someone in, and only one who could make the link anew lets anyone in by it
+  (0711); a link revoked is unlinked as before. (3) A device of the owner's that signed the lost writer out
+  before it had heard all that one settled put those entries after the key's removal, where they counted for
+  nothing: **a writer made so while behind goes on from the end of the chain of before once it holds it**,
+  appointed again there (`checkpointing.ts`, `settledWithout`); the reader's rule is as it was. (4) The writer
+  taking the workspace off itself with no device connected took its word that it stops with it: **refused then**,
+  where a person asks and another device of the owner's could go on (`hub.ts`, `NOT_WHILE_ALONE`). (5) A join
+  made by a device whose clock was behind had not seen the word that let it in, and fell before it at the
+  update: **a join is read after the admit of its link and key, where held** (`log.ts`). And five lesser ones:
+  a key's revocation a checkpoint places is taken from anyone; a checkpoint of before is refused though this
+  device wrote it; a handover is refused to someone with no device in the workspace; the refusal on a device
+  that is not the writer names *Confirm changes on another device…*; Health counts what is settled as People
+  does. Left: its 7, 9, 12, 13, 15, 17 and 18, and its question of handovers made with 0.35.1 or before (*Not
+  decided*).
+
 ## Not decided
 
+- **Handovers made with 0.35.1 or before** (signed by a device's key alone, 0979) no longer count, and the
+  workspace reads as its giver's again (the fourth audit of 24 December). Read for one more version, or the
+  testers' workspaces checked and the release notes saying so. Of the owner's 28 real workspaces two hold one,
+  and their owner reads the same.
 - **Whether the owner may make a server of theirs the writer** (always on: what is not placed would last seconds).
   Recommended after 0.37, as the owner's choice for a workspace, and not in a sealed one.
 - **Whether an appointment made with the recovery key outranks one made without**, which would keep a recovery

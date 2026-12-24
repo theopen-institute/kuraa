@@ -67,6 +67,21 @@ export async function recover(d: Dev, keep: Key[]) {
   await d.id.vouch(d.p.person, d.key as never, { box: BOX });
 }
 /** A real invite link made on `by`, used by a new person, let in by `by`. */
+/**
+ * Let in, the join made without the word that let it in among what it had seen: as by a device whose clock was behind,
+ * the admit, dated ahead, held back as it came (the audit of 24 December).
+ */
+export async function letInBeside(by: Dev, p: P): Promise<Dev> {
+  const l = decodeLink(await by.id.createLink(null, true, undefined, { key: by.key as never }));
+  const d = await device(p, `${p.name}'s`, (await by.id.workspace())!, await by.id.pin());
+  await give(by, d);
+  await says(d);
+  await d.id.joinPolicy(l, d.key as never);
+  await by.id.admit(l.id, hex(d.key), by.key as never);
+  await by.id.useLink(l.id);
+  await give(d, by); await give(by, d);
+  return d;
+}
 export async function letIn(by: Dev, p: P, once = true): Promise<Dev | null> {
   const text = await by.id.createLink(null, once, undefined, { key: by.key as never });
   const l = decodeLink(text);

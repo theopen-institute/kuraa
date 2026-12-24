@@ -204,6 +204,13 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   // The revocations: each after the operations its maker had seen that are held (one naming an operation not held
   // waits for nothing: it would wait for good where that operation was let go of).
   for (const [key, r] of held) if (r.kind === 'revoke-key' && !done.has(key)) node(key, r, CUT);
+  // Who let each key in by each link (admit), of the tail.
+  const admits = new Map<string, string[]>();
+  for (const [id, r] of ops) {
+    if (r.op?.t !== 'admit') continue;
+    const of = `${r.op.link}\0${r.op.key}`;
+    admits.set(of, [...(admits.get(of) ?? []), `p:${id}`]);
+  }
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
   for (const n of nodes.values()) {
@@ -215,7 +222,10 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
     else {
       on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer, r.n));
-      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n));
+      // A join after the word that let it in, where held: made beside it by a device whose clock was behind, the
+      // admit (dated ahead, and held back as it came) was not among what the join had seen, and the join, falling
+      // before it, was no one's letting in (the audit of 24 December: 0.36.4 had such people in).
+      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n), ...(admits.get(`${r.op.link}\0${r.signer}`) ?? []));
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
       // found it no one's and counted.
       if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key, r.n));

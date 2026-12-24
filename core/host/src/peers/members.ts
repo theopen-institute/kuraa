@@ -167,7 +167,7 @@ export interface LinkInfo {
 }
 
 /** A handover is made only on the device that settles it at once (1013, checkpointing.ts mayPlace). */
-const NOT_SETTLED_HERE = 'Another of your devices confirms changes to who is in this workspace. Hand it on from that device; if it is lost, sign it out in Settings › You first.';
+const NOT_SETTLED_HERE = 'Another of your devices confirms changes to who is in this workspace. Hand it on from that device, or choose “Confirm changes on another device…” in People there first; if it is lost, sign it out in Settings › You.';
 
 /** The workspace's people and devices, as this person manages them. */
 export class Members {
@@ -195,7 +195,7 @@ export class Members {
       mayPlace: () => this.node.checkpointing.placesHere(),
       continuity: () => this.continuityWork(),
       signingKeyNow: () => this.node.signingKeyNow(),
-      unlinkStale: (key, now) => id().unlinkStale(key, now),
+      unlinkStale: (key) => id().unlinkStale(key),
       revokeKey: async (r, o) => id().revokeKey(r.person!, r.personKey!, r.subject, r.proof!, await this.node.tipsApart(), { lost: true, ...(o.admin ? { admin: true } : {}) }),
       signedWithHere: async (key) => (await id().devicesSigningWith(key)).length > 0,
       cutKeys: () => id().cutKeys(),
@@ -513,6 +513,8 @@ export class Members {
     const name = (await this.node.identity.people()).find((p) => p.key === person)?.name || 'someone';
     // Only where it is settled at once (1013, the audit of 24 December): on the device that confirms the changes.
     // One made on another device waited for that one, and was lost with it.
+    // To someone with a device here: with none, no device could ever confirm a change again (the owner's alone do).
+    if (!(await this.node.identity.keysOf(person)).keys.some((k) => k.stated && k.devices.length > 0)) throw new NotAllowed(`${name} has no device in this workspace. Hand it on once they have opened it on one.`);
     if (!(await this.node.checkpointing.placesHere())) throw new NotAllowed(NOT_SETTLED_HERE);
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
     if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');

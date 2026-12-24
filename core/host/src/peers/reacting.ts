@@ -11,7 +11,6 @@ import { carryOverSpaces, mayGivePlace, mayHandBack, type ContinuityWork } from 
 import { placesToGive, type Places } from './founding.js';
 import { digestOf } from './gossip.js';
 import type { IssuedLink } from './invite.js';
-import { GRACE_MS } from './inviting.js';
 import type { Policy } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
 import type { MemberRecord } from './records.js';
@@ -46,7 +45,7 @@ export interface ReactingWork {
   continuity(): ContinuityWork;
   signingKeyNow(): Promise<KeyPair>;
   /** Links that let no one in any more unlinked (inviting.ts, unlinkStale), by an admin's device. */
-  unlinkStale(key: KeyPair, now: number): Promise<void>;
+  unlinkStale(key: KeyPair): Promise<void>;
   /** A revocation of a key as lost said here too (identity.ts, revokeKey): by its person, or as an admin's (0708). */
   revokeKey(r: LostRevocation, o: { admin: boolean }): Promise<void>;
   /** Whether a device in this workspace signs with the key (identity.ts, devicesSigningWith). */
@@ -68,9 +67,6 @@ export class Reacting {
   private lastDigest: string | null = null;
   /** The lost revocations reacted to, by their signatures: each once. */
   private readonly lostSaid = new Set<string>();
-  /** When a link's grace next runs out (schedule), and the run waiting for it. */
-  private dueAt: number | null = null;
-  private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly work: ReactingWork) {}
 
@@ -108,12 +104,6 @@ export class Reacting {
     return this.exclusive(() => this.lost(r));
   }
 
-  /** The node is closing: no run waits for a link's grace any more. */
-  close(): void {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-  }
-
   private exclusive<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.chain.then(fn);
     this.chain = p.catch(() => undefined);
@@ -123,54 +113,25 @@ export class Reacting {
   private async react(): Promise<void> {
     if (this.work.closing()) return;
     const records = await this.work.records();
-    const now = Date.now();
-    const changed = digestOf(records) !== this.lastDigest;
-    const due = this.dueAt !== null && this.dueAt <= now;
-    if (!changed && !due) return;
-    this.dueAt = null;
-    if (changed) {
-      // First: a lost key's links closed, its revocation said here, before anything else is made on record.
-      for (const r of records) {
-        if (r.kind !== 'revoke-key' || !r.lost || this.lostSaid.has(r.sig)) continue;
-        this.lostSaid.add(r.sig);
-        await this.lost(r).catch((e: Error) => this.work.log(`peers: a device lost: ${e.message}`));
-      }
-      // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
-      // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5: accept).
-      await this.giveBackPlaces(false).catch((e: Error) => this.work.log(`peers: giving back places: ${e.message}`));
-      // Someone invited back in a lost identity's place by a link of this device's (0738), or a claim handed back to its
-      // owner's new identity by one (0862): given as their join counts.
-      await this.givePlacesByLinks().catch((e: Error) => this.work.log(`peers: giving a place by its link: ${e.message}`));
+    if (digestOf(records) === this.lastDigest) return;
+    // First: a lost key's links closed, its revocation said here, before anything else is made on record.
+    for (const r of records) {
+      if (r.kind !== 'revoke-key' || !r.lost || this.lostSaid.has(r.sig)) continue;
+      this.lostSaid.add(r.sig);
+      await this.lost(r).catch((e: Error) => this.work.log(`peers: a device lost: ${e.message}`));
     }
-    // Links this device revoked, or made and expired, and (0112) any link the joins by it say has expired, unlinked in
-    // the policy, where their grants could still let someone in; an hour's grace after expiry (0121).
+    // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
+    // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5: accept).
+    await this.giveBackPlaces(false).catch((e: Error) => this.work.log(`peers: giving back places: ${e.message}`));
+    // Someone invited back in a lost identity's place by a link of this device's (0738), or a claim handed back to its
+    // owner's new identity by one (0862): given as their join counts.
+    await this.givePlacesByLinks().catch((e: Error) => this.work.log(`peers: giving a place by its link: ${e.message}`));
+    // Links this device revoked, unlinked in the policy, where their grants could still let someone in. Not one that
+    // expired (the audit of 24 December): see unlinkStale.
     if (!this.work.joining() && (await this.work.me())) {
-      await this.work.unlinkStale(await this.work.signingKeyNow(), now).catch((e: Error) => this.work.log(`peers: could not unlink old invite links: ${e.message}`));
+      await this.work.unlinkStale(await this.work.signingKeyNow()).catch((e: Error) => this.work.log(`peers: could not unlink old invite links: ${e.message}`));
     }
     this.lastDigest = digestOf(await this.work.records());
-    await this.schedule(now);
-  }
-
-  /** The run waiting for the next link's grace to run out, if any link's will. */
-  private async schedule(now: number): Promise<void> {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    if (this.work.closing()) return;
-    let next: number | null = null;
-    const at = (expires: number | undefined) => {
-      if (!expires) return;
-      const due = expires + GRACE_MS;
-      if (due > now && (next === null || due < next)) next = due;
-    };
-    for (const l of await this.work.links()) at(l.expires);
-    for (const r of await this.work.records()) {
-      const op = r.kind === 'policy' ? r.op : undefined;
-      if (op?.t === 'join' && !op.once && op.role !== 'server') at(op.expires);
-    }
-    this.dueAt = next;
-    if (next === null) return;
-    this.timer = setTimeout(() => void this.changed().catch(() => undefined), Math.min(next - now + 1000, 2 ** 31 - 1));
-    this.timer.unref?.();
   }
 
   /**

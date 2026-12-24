@@ -35,8 +35,6 @@ const LINKS_EACH = 8;
  */
 const MAX_SPENT_LINK_TOPICS = 8;
 const SPENT_LINK_MS = 7 * 24 * 3_600_000;
-/** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
-export const GRACE_MS = 3600_000;
 
 /**
  * What a device in the workspace says to one joining by a link it may not let it in by (0711): only a device of someone
@@ -274,30 +272,22 @@ export class Inviting {
   }
 
   /**
-   * Unlink in the policy what no longer lets anyone in but its join could still
-   * count by: links this device revoked on record, links it made that have
-   * expired, and (0112) any link for anyone that the joins by it say has expired,
-   * whoever made it. A link's expiry is checked only by the clock of the device
-   * letting someone in (admit), and every join by a link carries its grant, so
-   * anyone in the workspace could let someone in by an old one: unlinked, its
-   * grant lets no one in, whoever holds it. Only an admin's device may (unlink). And (0670) a link for anyone revoked on
-   * record, by any device in, that a key now cut (lost, stolen) joined by: its person revokes it as they remove the lost
-   * device (0659), but only an admin may unlink it, and they need not be one; an admin's device does, seeing it.
+   * Unlink in the policy what no longer lets anyone in but its join could still count by: links this device revoked
+   * on record. Only an admin's device may (unlink). And (0670) a link for anyone revoked on record, by any device in,
+   * that a key now cut (lost, stolen) joined by: its person revokes it as they remove the lost device (0659), but only
+   * an admin may unlink it, and they need not be one; an admin's device does, seeing it.
+   *
+   * Not a link that has expired (0112 did, its maker's device and any that held a join by one for anyone; the audit of
+   * 24 December): the unlink, made by a device that had been asleep and settled by it at once, fell before the join
+   * of someone another device had let in in time, who was then out. A link's expiry is checked by the device letting
+   * someone in (admit), and only one who could make the link anew lets anyone in by it (0711).
    */
-  async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
+  async unlinkStale(key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
     if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !policy.founded) return;
     const records = await this.ctx.records();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));
     const stale = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used' && r.by === self).map((r) => r.subject));
-    // An hour's grace (0121): an expired link unlinked at once could beat the join of someone let in just before it expired.
-    const expired = (at: number | undefined) => !!at && at + GRACE_MS <= now;
-    for (const l of await this.links()) if (expired(l.expires) && !used.has(l.id)) stale.add(l.id);
-    for (const r of records) {
-      const op = r.kind === 'policy' ? r.op : undefined;
-      if (op?.t === 'join' && !op.once && op.role !== 'server' && expired(op.expires)) stale.add(op.link);
-    }
     const revoked = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used').map((r) => r.subject));
     const cut = revoked.size ? await this.ctx.cutKeys() : new Map<string, unknown>();
     for (const r of records) {

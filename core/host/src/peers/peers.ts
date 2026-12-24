@@ -1320,7 +1320,6 @@ export class Peers {
    */
   async close(judging?: Promise<unknown>, o: { quitting?: boolean; took?: (step: string, ms: number) => void } = {}): Promise<void> {
     this.closed = true;
-    this.members.reacting.close();
     this.yours.close();
     clearTimeout(this.announceTimer);
     this.holdingClock.stop();

@@ -5,10 +5,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, found, give, handOver, hex, letIn, meet, someone } from './policySim.js';
+import { another, clean, found, give, handOver, hex, letIn, letInBeside, meet, revokeBy, role, someone } from './policySim.js';
 import { decodeLink, encodeLink, linkMessage, linkSigned } from '../src/peers/invite.js';
 import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
-import { judge, signRecord, type MemberRecord, type Standing } from '../src/peers/records.js';
+import { judge, recordKey, signRecord, type MemberRecord, type Standing } from '../src/peers/records.js';
 
 afterEach(clean);
 
@@ -34,6 +34,11 @@ describe('a checkpoint of before the log began again, passed on by a device that
   it('is refused: it says no state, appoints no one and follows none of the new form', () => {
     expect(judge(checkpoint({}), standing())).toBe('refuse');
     expect(judge(checkpoint({ previous: 'ab'.repeat(32) }), standing())).toBe('refuse');
+  });
+  it('is refused though this device wrote it itself (the fourth audit: it took its own back)', () => {
+    const mine = crypto.keyPair();
+    const st = { ...standing(), self: mine.publicKey.toString('hex') } as Standing;
+    expect(judge(signRecord({ kind: 'checkpoint', workspace: 'w', subject: 'cd'.repeat(32), placed: [], signer: 'ef'.repeat(32), proof: '00'.repeat(64) } as never, mine as never), st)).toBe('refuse');
   });
   it('one of the new form is not: saying a state, appointing a writer, or following one held that is', () => {
     expect(judge(checkpoint({ state: '11'.repeat(32) }), standing())).not.toBe('refuse');
@@ -126,5 +131,59 @@ describe('a workspace handed on from a device that does not confirm its changes'
     await handOver(laptop, bo);
     expect(await laptop.cp.placeAll()).toBe(true);
     expect((await laptop.id.policy()).owner).toBe(bo.id);
+  });
+});
+
+// The fourth audit of 24 December.
+describe('someone let in whose join had not seen the word that let it in', () => {
+  it('is in all the same: a join is read after its admit, where held', async () => {
+    // Without the rule the two went by their IDs: in or out by chance, so several are tried.
+    for (let i = 0; i < 8; i++) {
+      const ada = someone('Ada');
+      const bo = someone('Bo');
+      const laptop = await found(ada);
+      const bos = await letInBeside(laptop, bo);
+      expect(await role(laptop, bo)).toBe('member');
+      await laptop.cp.writeNow();
+      await give(laptop, bos);
+      expect(await role(bos, bo)).toBe('member');
+    }
+  });
+});
+
+describe('a writer made so while behind', () => {
+  it('goes on from the end of the chain of before once it holds it, so what that writer settled stays', async () => {
+    const ada = someone('Ada');
+    const bo = someone('Bo');
+    const mac = await found(ada);
+    await mac.cp.writeNow();
+    const pad = await another(mac, 'pad');
+    await meet(mac, pad);
+    await mac.cp.writeNow();
+    // The Mac lets Bo in and settles it, the iPad off; then the Mac is lost, and the iPad, on alone, signs it out.
+    const bos = (await letIn(mac, bo))!;
+    await mac.cp.writeNow();
+    await give(mac, bos);
+    await revokeBy(pad, mac.key);
+    await pad.cp.writeNow();
+    expect((await pad.cp.settling()).writer).toBe('here');
+    // It hears what the Mac had settled, from Bo's device: Bo stays in, on both.
+    await give(bos, pad);
+    await pad.cp.writeNow();
+    await pad.cp.writeNow();
+    expect(await role(pad, bo)).toBe('member');
+    expect((await pad.cp.settling()).writer).toBe('here');
+    await give(pad, bos);
+    expect(await role(bos, bo)).toBe('member');
+    expect((await bos.id.settled()).tail).toHaveLength(0);
+  });
+});
+
+describe('a key’s revocation a checkpoint places', () => {
+  it('is taken from whoever passes it on, a device in too: one joining later stayed behind it for good', () => {
+    const r = signRecord({ kind: 'revoke-key', workspace: 'w', subject: 'ab'.repeat(32), person: 'p' } as never, crypto.keyPair() as never);
+    const st = (placed: string[]): Standing => ({ workspace: 'w', self: 'aa'.repeat(32), members: new Set(), removed: new Set(), placed: new Set(placed) }) as unknown as Standing;
+    expect(judge(r, st([]))).toBe('wait');
+    expect(judge(r, st([recordKey(r)]))).toBe('take');
   });
 });

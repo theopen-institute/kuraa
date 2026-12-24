@@ -148,6 +148,22 @@ export class Checkpointing {
     if (!this.ctx.mayWrite()) return null;
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key) return null;
+    // Made the writer while behind (it signed the lost writer out before it had heard all that one settled): where
+    // the chain of before is held longer now, this device goes on from its end, appointed there, and what it placed
+    // meanwhile is placed after. Else the longer branch, with one appointment fewer, was not read, and what its
+    // writer had settled (people let in, a handover) fell after its key's removal and counted for nothing (the audit
+    // of 24 December).
+    if (read.writer === key && read.appointed > 1 && !read.open) {
+      const before = await this.ctx.identity.settledWithout(key, read.appointed);
+      const mine = new Set(read.chain.map((c) => c.id));
+      if (before.appointed === read.appointed - 1 && !before.waitingFor && before.chain.length + 1 > read.chain.length && before.chain.some((c) => !mine.has(c.id))) {
+        const on = nextCheckpoint(before, key);
+        if (on && checkpointId(on.previous, on.placed, on.state, on.appoints) !== this.written) {
+          await this.write(on);
+          return on;
+        }
+      }
+    }
     // The writer writes on. Another device of the owner's writes only to become it, with no writer to wait for. With
     // none read yet and a record waited for, not: its first checkpoint's records are on their way (a device that has
     // just joined). With one whose key is cut, also past a checkpoint of its that waits for a record that never comes.

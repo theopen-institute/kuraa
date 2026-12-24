@@ -71,7 +71,8 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    stands ([0939](../decisions/0939-a-keys-first-claim-stands.md)), and the key is that identity's, or was,
    whatever is stated for it later; where none is placed yet, the first by the claim's key.
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
-   entry after what it rests on: an operation after its parents and after the claim on its key; a claim or a
+   entry after what it rests on: an operation after its parents and after the claim on its key; a join after the
+   `admit` of its link and key, where held; a claim or a
    revocation after the change of the identity that brought in the key that signed it; a revocation after the
    operations its maker had seen (`policyHeads`). An operation that names its maker waits for a claim of theirs on its key to be
    held. Of those free to go: the identities that begin, then claims, then operations by the lowest
@@ -90,7 +91,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    the order no one chooses). A handover that counts where a checkpoint places it
    ends that checkpoint's writer's term where the writer's key is the new owner's no more
    ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's device appoints itself the writer in
-   the next.
+   the next. A device made the writer while behind (it signed the lost writer out before it had heard all
+   that one settled) goes on from the end of that writer's chain once it holds it, appointed again there, so what
+   was settled stays.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).

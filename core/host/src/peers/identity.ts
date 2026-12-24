@@ -883,6 +883,16 @@ export class Identity {
     await this.setPin(genesis);
   }
 
+  /**
+   * The log as the records would have it without the checkpoints this key wrote in its `n`-th term: where the chain
+   * ended before this device was made the writer, as far as it is held now (checkpointing.ts, writeNext).
+   */
+  async settledWithout(key: string, n: number): Promise<SettledRecords> {
+    const all = await this.records();
+    const ws = await this.workspace();
+    return recordOrder(all.filter((r) => !(r.kind === 'checkpoint' && r.signer === key && r.n === n)), ws?.id ?? '', await this.pin(), new Set(), undefined, this.followed);
+  }
+
   /** How many checkpoints are held from before the log began again (1013; checkpointsBefore, below). */
   async checkpointsBefore(): Promise<number> {
     return checkpointsBefore(await this.records()).size;
@@ -954,7 +964,7 @@ export class Identity {
     // The same records as last asked (the store's counts, 0831 R3): as worked out then, at no cost.
     const asked = `${ws?.id ?? ''}\0${pin ?? ''}\0${this.listKey(records)}`;
     if (this.policyMemo?.asked === asked) return this.policyMemo.policy;
-    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
+    const key = hashing('sha256').update(`${ws?.id ?? ''}\0${pin ?? ''}\0${this.followed ?? ''}\0`).update(records.filter((r) => POLICY_KINDS.has(r.kind)).map((r) => r.sig).join('\n')).digest('hex');
     if (this.policyMemo?.key === key) {
       this.policyMemo = { ...this.policyMemo, asked };
       return this.policyMemo.policy;
@@ -1471,8 +1481,8 @@ export class Identity {
   }
 
   /** Unlink in the policy what no longer lets anyone in but its join could still count by (inviting.ts, unlinkStale). */
-  unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
-    return this.inviting.unlinkStale(key, now);
+  unlinkStale(key: KeyPair): Promise<void> {
+    return this.inviting.unlinkStale(key);
   }
 
   /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */

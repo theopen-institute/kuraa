@@ -1,8 +1,8 @@
 // How a workspace's policy is worked out from its operations (0066; docs/wiki/Policy-in-full.md): from the genesis it
 // is pinned to, whose state it begins with (0915; 0712's one set of rules), in one order, the log's (1013: log.ts, what
 // the checkpoints place, then the rest in logOrder's), each operation judged by everything before it
-// (refusal), and applied if it counts (effect). What each operation is, and who may make it, is said at the top of
-// policy.ts; the Policy this makes, policy.ts's too.
+// (refusal), and applied if it counts (effect). What each operation is, and who may make it, is said in
+// docs/wiki/Policy-in-full.md's table; the Policy this makes is policy.ts's.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { everyoneSpace, Policy, WORKSPACE, type Clash, type PassedOver, type Perm, type Publication, type Refusal, type Role } from './policy.js';
@@ -175,7 +175,9 @@ const read = (v: unknown): unknown => {
 /**
  * The judging's state said in full, one way (1013: what a checkpoint says the hash of, log.ts, logState, and every
  * device holding the log up to it works out the same): all the entries after it are judged by. Not in it: what is said of the entries judged so far
- * (which counted, which were refused and why), which nothing is judged by.
+ * (which counted, which were refused and why), which nothing is judged by. (But one thing: an entry passed
+ * over for its parents is not judged again if the order holds it a second time, after them. No order of the log's
+ * repeats an entry.)
  */
 export const stateSaid = (j: Judging): string => JSON.stringify(canonical(j.s));
 
@@ -297,8 +299,6 @@ interface State {
   dropped: Map<string, Cut>;
   /** Invite links unlinked: as `<link> <group>` by an admin of that group, as `<link>` alone by an admin of the workspace, for every group (0931). */
   unlinked: Set<string>;
-  /** Whom a person in the workspace let in by a link, as `<link> <signing key>` (0112): a server's admit counts only for a link for one person. */
-  admittedByPerson: Set<string>;
   /** Whom a device in the workspace let in by a link, as `<link> <signing key>`, and who did: their identities (or a server's key), judged at the join (0711). */
   admitters: Map<string, Set<string>>;
   /** Servers' signing keys (0099); and every key that has been one. */
@@ -354,7 +354,7 @@ function firstStateOf(id: string, st: GenesisState): State {
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}), ...(x.sealed && st.sealed !== true ? { sealed: true as const } : {}) }])), owner: st.owner, sealed: st.sealed === true, unsealed: st.sealed === false, ownerReads: st.sealed === true && st.ownerReads === true,
     sealedRefs: st.sealed === true && st.sealedRefs === true, privateSealed: st.sealed !== true && st.privateSealed === true,
-    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(), admittedByPerson: new Set(),
+    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits, inSpaces.get(key))])), unlinked: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set([...st.servers, ...(st.wasServer ?? [])]),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
     opens: new Map((st.opens ?? []).map(([of, spaces]) => [of, [...spaces]])), spaceCuts: new Map((st.spaceCuts ?? []).map(([of, said]) => [of, new Map(said.map(([space, heads]) => [space, [...heads]]))])), handed: st.handed ?? 0,
@@ -503,11 +503,9 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (op.role !== 'server' && !op.once && s.takenOut.has(by)) return 'takenOut';
       // Only for whom a device in the workspace let in by the link, before it.
       if (!s.admitters.has(`${op.link} ${e.signer}`)) return 'notLetIn';
-      // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
-      // as its admit would otherwise let anyone in by any such link's grant, which every join by it carries, expired or not.
-      if (!op.once && op.role !== 'server' && !s.admittedByPerson.has(`${op.link} ${e.signer}`)) return 'notLetIn';
       // By the rules of 0711: let in by someone who could have made the link, as they are here, or by a server for a
-      // link for one person. A link's expiry is the clock of whoever let them in, which no rule reads: only those who
+      // link for one person alone (0112: its admit would otherwise let anyone in by any link for anyone's grant, which
+      // every join by it carries, expired or not). A link's expiry is the clock of whoever let them in, which no rule reads: only those who
       // could make a new link anyway are taken at their word.
       if (![...(s.admitters.get(`${op.link} ${e.signer}`) ?? [])].some((a) =>
         s.servers.has(a) ? op.once : op.role === 'server' ? now.isOwner(a) : op.group === WORKSPACE && op.role === 'admin' ? now.mayAssignAdmins(a) : now.isAdmin(a, op.group))) return 'notLetIn';
@@ -560,7 +558,7 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       return 'other';
     case 'drop': {
       // A server blocking its own key (0112: given a new one, kuraa server new-key), in every workspace at once.
-      if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return s.dropped.has(op.key) ? 'alreadyDone' : null;
+      if (op.key === by && by === e.signer && (s.servers.has(by) || s.wasServer.has(by))) return null;
       // One's own computer; or an admin, a member's (the owner, anyone's: 0070).
       if (s.dropped.has(op.key)) return 'alreadyDone';
       if (!now.role(by)) return 'notIn';
@@ -661,7 +659,6 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       if (op.once) s.usedLinks.set(op.link, by);
       // A server (0099): one of the servers, in no group; not a key dropped before.
       if (op.role === 'server') {
-        if (s.dropped.has(by)) return false;
         s.servers.add(by);
         s.wasServer.add(by);
         // Named in a group by a grant before this join: in none, as a server.
@@ -754,7 +751,6 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       return true;
     case 'admit': {
       const at = `${op.link} ${op.key}`;
-      if (!s.servers.has(by)) s.admittedByPerson.add(at);
       const who = s.admitters.get(at) ?? new Set<string>();
       who.add(by);
       s.admitters.set(at, who);

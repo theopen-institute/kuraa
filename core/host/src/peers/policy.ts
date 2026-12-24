@@ -11,86 +11,8 @@
 // what has come that is not placed yet, each after what it rests on, what cuts a key last (log.ts, logOrder). So
 // every device holding the same records reaches the same policy, whatever order they arrived in.
 //
-// - genesis: the first, carrying the policy as its founder signs it (0915: its owner, groups, permissions, spaces,
-//   servers, keys dropped, publications, sealed or not), from which every device judges what follows by one set of
-//   rules (0712). A workspace is pinned to its genesis (`kuraa.genesis`, and every invite link carries it): nothing
-//   else counts.
-// - grant, revoke: a person put in a group (as admin or member) or taken out.
-//   An admin of the group, or of the workspace, may. Taking someone out of the
-//   workspace takes them out of every group. Anyone may leave a group.
-// - join: whoever was let in by an invite link puts themselves in the group the
-//   link names, as it says, signed by an admin of it (the link's grant). A link
-//   for one person puts one in. A join counts only for whom a device in the
-//   workspace let in by the link (`admit`, in the join's past): that device
-//   checked, by its clock, that the link had not expired, so the policy needs
-//   none.
-// - unlink: an invite link lets no one in any more: no join by it counts after it in the order. An admin of the
-//   workspace's shuts it for every group, whatever group the unlink names; an admin of one group's, for that group
-//   (0931).
-//
-// - rule: who may change what (0066, step 3): a path (the whole workspace `''`,
-//   a folder `dir/`, or a file) and who may write there: people, groups
-//   (`group:<name>`), or the workspace's admins (`admins`). The most specific
-//   rule for a file counts; with none, anyone may. Only the workspace's admins
-//   make rules; a rule naming no one is taken away.
-//
-// - space: who may read a set of files (0066, step 5): a space's ID and its
-//   audience (people, `group:<name>`, `admins`), like a rule's. Anyone in the
-//   workspace may make one they are in themselves; its audience may be changed
-//   by whoever made it, or by the owner (0110). The owner, and the workspace's
-//   servers, read every space besides its audience. Files not in a space are
-//   the workspace's: everyone in it reads them.
-//
-// - perm: a file's or folder's permission (0069): who may change it (`write`,
-//   as a rule's), and, for a folder, who reads what is made in it (`read`, an
-//   audience: its files' space). Either may be absent; with neither, the
-//   permission is taken away. The nearest up the tree counts, for each. An
-//   admin's to make. A private path (in a space, or under a folder others may
-//   not read) is named by its hash (`h:<hex>`, hashedPath): those who know the
-//   path match it; others learn only that a permission exists. `rule` is the
-//   same as a perm's `write`, as made before perms.
-//
-// - owner (0070): one person above the admins. Only the owner makes someone an
-//   admin, makes an admin a member, or takes an admin out (an invite link that
-//   makes admins too); the owner cannot be made a member, taken out, or leave,
-//   but gives the role to someone in the workspace (`owner`), staying an admin.
-//   The genesis's admin is the first owner.
-//
-// - drop (0072): a person's signing key (one computer of theirs) no longer counts
-//   here, with the commits the dropper had (`cutoff`; the spaces' apart, `inSpaces`): its devices stop syncing,
-//   and what it signs from then on counts for nothing. Its own person's to make,
-//   or an admin's (the owner's, for an admin's computer). For good.
-//
-// - cutoff (0959): a removal (a `revoke` of the workspace, a `drop`) says which spaces its cutoff leaves open, those
-//   the person reads of which the remover held nothing (`open`); a reader of such a space says its cutoff, the space's
-//   tips as their device held them (`cutoff`, naming the removal). Anyone in the workspace who reads the space may;
-//   several count together.
-//
-// - servers (0099): a key no person vouched for, in the workspace as itself,
-//   by its own `join` with an owner's invite link for a server (role `server`,
-//   for one). Of a key that is no one's, only that counts, a server's `admit`
-//   (it lets people in by their links), and its `drop` of its own key (0112). A
-//   server reads everything in the workspace, every space too (0110), changes
-//   nothing, and is in no group. The owner takes it out as a person
-//   is taken out (`revoke`, of the workspace): it may be invited back, by a new
-//   link. A `drop` of its key (lost or stolen) is for good, as a computer's.
-//
-// - publish, unpublish (0268): a page published from the workspace's servers, for anyone with its link: its ID
-//   (the link's), the file (by its hash where it is in a space, with that space), and the commit it shows (its
-//   snapshot). Publishing it again with the same ID is an update (the same file, another commit). The right to say
-//   who reads the file: for the workspace's own files, an admin's; for a space's, its maker's or the owner's. An
-//   unpublished ID is gone for good, whatever is said of it after. A publication outlives its
-//   publisher's place: it was judged when it was made.
-//
-// - a signing key is a person's only by their identity's statement for it as a device (0702: a vouch naming its box
-//   key); none is held by a server (0174's marks are gone with the old judging, 0712).
-//
-// An operation not allowed where it falls in the order is refused, on record
-// (a clash, 0078); two made at the same time are ordered, by no merit (0504, 0616).
-//
-// Groups: `workspace` (everyone in it), and any an admin of the workspace makes
-// by putting someone in it. A group may hold people (identity IDs) and, as
-// members, other groups (`group:<name>`).
+// What each operation is, who may make it and when it counts is said once, in docs/wiki/Policy-in-full.md (its
+// table), and judged in judging.ts (refusal, effect): not said again here, where it had gone stale.
 import { hashing } from '../base/crypto.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';
 import { noCuts, type Cuts } from './cuts.js';

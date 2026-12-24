@@ -475,7 +475,7 @@ describe('the policy in one order (0504, its spike)', () => {
 
       it('begun again from the state it says at any place, stands as it stood, but for its links and which operations there were (1020)', () => {
         // What a new genesis does not carry: the links (each names its genesis, and ends with it), and the operations.
-        const LEFT = ['applied', 'known', 'heads', 'usedLinks', 'unlinked', 'admittedByPerson', 'admitters', 'shares', 'others', 'strangers'];
+        const LEFT = ['applied', 'known', 'heads', 'usedLinks', 'unlinked', 'admitters', 'shares', 'others', 'strangers'];
         const lasting = (said: string) => Object.fromEntries(Object.entries(JSON.parse(said) as Record<string, unknown>).filter(([k]) => !LEFT.includes(k)));
         const NEXT = 'ab'.repeat(32);
         fc.assert(fc.property(fc.array(step, { maxLength: STEPS }), fc.integer(), (steps, seed) => {

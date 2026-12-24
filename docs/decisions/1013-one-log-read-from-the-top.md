@@ -363,6 +363,12 @@ In full in this file's history. In short:
   case whose worst is a link to make again, or one to close by hand. A link's record is still held back by its
   date for it. Nor the numbers themselves, which are the clock's or one past the highest known: a device once far
   ahead leaves a high number that another of the same person passes only once it has heard of it.
+  Its simplifications, where no fault was shown, taken where valid (the owner): the rule that a link for anyone lets
+  in only where a person admitted is implied by the next (who let them in could have made the link), so
+  `admittedByPerson` is out of the state; two branches never reached, out; the rules said a third time at the top of
+  `policy.ts`, stale (it still had the `rule` kind), cut to a pointer at the wiki's table. Left for
+  [1020](1020-the-log-begun-again-in-place.md)'s step 2, which changes the same door: operations placed before
+  their parents (`parentsFirst`) and `lacks`. Left: who is who worked out in one place, which is large.
 
 ## Not decided
 

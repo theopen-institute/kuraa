@@ -11,7 +11,7 @@ import { handoverMessage, makeOp, type PolicyEntry, type PolicyOp, firstState } 
 import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { stateSaid } from './policyOrderOf.js';
 import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
-import { joinOp } from './policyOf.js';
+import { appointsAfter, joinOp } from './policyOf.js';
 import { causeOf, clashWords, type Refusals } from '../src/peers/clashes.js';
 import { policyEntry } from '../src/peers/records.js';
 import { logKey } from '../src/peers/log.js';
@@ -89,12 +89,12 @@ let world: { records: MemberRecord[]; pin: string } | null = null;
 /**
  * A checkpoint by `d`, named and signed by the key it signs with (0940), saying the state the log makes up to its last
  * place (1013): the one given (nextCheckpoint's), or, made by hand, as the records of the workspace made last have it now
- * (what it places must be among them already).
+ * (what it places must be among them already). It appoints its key the writer where an honest device would (appointsAfter).
  */
-function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing): MemberRecord {
+function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing, appoints = appointsAfter(world!.records, said.previous, hex(signing))): MemberRecord {
   const state = said.state ?? stateSaid(world!.records, WS, world!.pin, said.previous, said.placed);
-  const id = checkpointId(said.previous, said.placed, state);
-  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
+  const id = checkpointId(said.previous, said.placed, state, appoints);
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), ...(appoints ? { n: appoints.n } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
 }
 
 /** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
@@ -166,7 +166,23 @@ describe('a handover, and what its giver’s identity does after (1012)', () => 
 });
 
 describe('a former owner’s longer chain with the same handover in it (1012, 1013)', () => {
-  it('is read, the workspace the new owner’s on it too, and what it let in undone by the new owner’s own entry', () => {
+  it('a handover placed ends its writer’s term: the giver’s device places nothing after it, the new owner’s is the next writer', () => {
+    const h = handed(false);
+    h.w.settle(h.w.laptop);
+    const e = h.w.op(member(person()), h.bos);
+    expect(h.w.read().open).toBe(true);
+    const n = h.w.read().chain.length;
+    // By the writer of before, saying nothing of the writer: no checkpoint.
+    h.w.settle(h.w.laptop);
+    expect(h.w.read().chain.length).toBe(n);
+    h.w.settle(h.bos);
+    expect(h.w.read().chain.length).toBe(n + 1);
+    expect(h.w.read().writer).toBe(hex(h.bos.signing));
+    expect(h.w.read().open).toBe(false);
+    expect(h.w.policy().counted.has(e.id)).toBe(true);
+  });
+
+  it('is not read beside the new owner’s, whose device is the next writer; what the former owner made counts for nothing there', () => {
     const h = handed();
     const cy = person();
     h.w.records.push(...who(cy, device()));
@@ -180,13 +196,12 @@ describe('a former owner’s longer chain with the same handover in it (1012, 10
       h.w.records.push(c);
       previous = c.subject;
     }
-    // Read, as the longer (till 0.37 a rule of its own made it lose; by the rule for conflicts, 1013, what it did is
-    // undone by a new entry, not by the reading): the workspace is Bo's on it too, Ada is out by Bo's removal, not
-    // placed there yet, and whom she let in is in until Bo takes them out, on the chain his device goes on from.
+    // The new owner's device was appointed the writer after the handover; the former owner's goes on as the writer
+    // of before, one writer fewer, however long (1013). Whom she let in, after she was no owner, is not in.
     for (const list of [h.w.records, [...h.w.records].reverse()]) {
       const p = policyRead(recordOrder(list, WS, h.w.genesis.id), WS, h.w.genesis.id);
       expect(p.owner).toBe(h.bo.id);
-      expect(p.role(cy.id)).toBe('admin');
+      expect(p.role(cy.id)).toBeNull();
       expect(p.role(h.w.ada.id)).toBeNull();
     }
     h.w.op({ t: 'revoke', group: WORKSPACE, who: cy.id }, h.bos, [h.w.tip(), more.at(-1)!.id]);

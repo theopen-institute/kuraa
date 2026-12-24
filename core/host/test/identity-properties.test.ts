@@ -286,8 +286,10 @@ async function play(steps: Step[]) {
     const placed = r === P && stolen ? shuffle(said.placed, seed) : said.placed;
     // Saying the state the log makes with these placed, as the device's own reading has it (1013); named and signed by its signing key (0940).
     const state = placed === said.placed ? said.state : stateSaid(records, WS, PIN, said.previous, placed);
-    const id = checkpointId(said.previous, placed, state);
-    await make(r, signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(r.self.signing), proof: sign(checkpointMessage(WS, id), r.self.signing, 'device'), at: at() }, r.self.device));
+    // By the writer; or appointing this device's key, an owner's and not the writer's (1013).
+    const appoints = v.read.writer === signing && !v.read.open ? undefined : { n: v.read.appointed + 1, key: signing };
+    const id = checkpointId(said.previous, placed, state, appoints);
+    await make(r, signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, ...(said.previous ? { previous: said.previous } : {}), ...(appoints ? { n: appoints.n } : {}), signer: hex(r.self.signing), proof: sign(checkpointMessage(WS, id), r.self.signing, 'device'), at: at() }, r.self.device));
     return true;
   };
   const adaEvents = async (r: Replica) => (await r.store.records()).filter((x) => x.kind === 'key-event' && x.subject === ada.id).map((x) => x.event!);

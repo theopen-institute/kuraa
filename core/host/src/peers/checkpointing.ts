@@ -1,10 +1,12 @@
-// The policy's checkpoints written (0903): on each of the owner's devices, when the records change and something waits
-// to be placed, after a wait of a second or two at random (two devices of the owner's seldom write at once), the next
-// checkpoint as the order reads it (checkpoints.ts, nextCheckpoint), unless one placing it came meanwhile. Nothing on a
-// server, nothing on any other device; nothing while this device joins or copies. Where a checkpoint of the owner's says a state
-// this device works out otherwise, it writes on from the last it agrees with, beside that one (1013). Each
-// says the state the log makes up to its last place (log.ts, logState). What Settings and Health say of settling (how
-// far the chain has come, since when something has waited, what is read otherwise) is read here too, on every device.
+// The policy's checkpoints written (0903, 1013): by one device at a time, the writer (checkpoints.ts), when the records
+// change and something waits to be placed, after a wait of a second or two at random: the next checkpoint as the order
+// reads it (nextCheckpoint). A device of the owner's that is not the writer writes only to become it, in a checkpoint
+// that appoints its key: by itself where there is no writer to wait for (no checkpoint yet; a handover placed, whose
+// new owner's it is; the writer's key no longer the owner's, revoked or left behind by a recovery), and where its
+// person asks (takeOver: Settings, on a device of theirs, where the writer is away). Nothing on a server, nothing on
+// any other device; nothing while this device joins or copies. Each says the state the log makes up to its last
+// place (log.ts, logState). What Settings and Health say of settling (how far the chain has come, since when
+// something has waited, what is read otherwise, where the writer is) is read here too, on every device.
 import type { Identity } from './identity.js';
 import { checkpointId, nextCheckpoint, type CheckpointSaid } from './checkpoints.js';
 import { checkpointMessage, sign } from './records.js';
@@ -28,6 +30,9 @@ export interface Settling {
    * from the same records (1013): this device and the owner's read the log differently, as two versions might.
    */
   disagrees?: number;
+  /** The writer (1013): this device, another, or none yet; and whether this device, the owner's and not the writer, may become it. */
+  writer: 'here' | 'elsewhere' | 'none';
+  mayTake: boolean;
 }
 
 export interface CheckpointingContext {
@@ -51,12 +56,28 @@ export class Checkpointing {
   /** The checkpoint last written here, and whether it was said that it does not count (written again no more). */
   private written: string | null = null;
   private notCountedSaid = false;
+  /** Its person asked for this device to be the writer (takeOver): the next checkpoint appoints it, placing nothing if nothing waits. */
+  private asked = false;
 
   constructor(private readonly ctx: CheckpointingContext) {}
 
   /** How far the order has settled here, read now (Settings › This workspace, Health). */
   async settling(): Promise<Settling> {
-    return this.note(await this.ctx.identity.settled()).settling;
+    const { read, settling } = this.note(await this.ctx.identity.settled());
+    const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+    const here = !!key && read.writer === key && !read.open;
+    return { ...settling, writer: here ? 'here' : read.writer ? 'elsewhere' : 'none', mayTake: !here && !!key && (await this.ownersDevice(read, key)) };
+  }
+
+  /** This device made the writer, as its person asks (Settings): whether it is now. Only a device of the owner's can be. */
+  async takeOver(): Promise<boolean> {
+    this.asked = true;
+    try {
+      await this.writeNow();
+    } finally {
+      this.asked = false;
+    }
+    return (await this.settling()).writer === 'here';
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -86,14 +107,18 @@ export class Checkpointing {
   private async writeNext(): Promise<CheckpointSaid | null> {
     if (this.closed) return null;
     const { read } = this.note(await this.ctx.identity.settled());
-    // A checkpoint this device reads otherwise is no reason to write nothing: it writes from the last it agrees
-    // with, beside it, and the devices that read as it does follow that (the review of 22 December, 3).
-    if (!read.tail.length || read.waitingFor || !this.ctx.mayWrite()) return null;
-    if (!(await this.ownersDevice(read))) return null;
-    const next = nextCheckpoint(read);
+    if (read.waitingFor || !this.ctx.mayWrite()) return null;
+    const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+    if (!key) return null;
+    // The writer writes on. Another device of the owner's writes only to become it: asked to, or with no writer to wait for.
+    const writer = read.writer === key && !read.open;
+    const takes = !writer && (this.asked || (await this.vacant(read))) && (await this.ownersDevice(read, key));
+    if (!writer && !takes) return null;
+    if (!read.tail.length && !(takes && this.asked)) return null;
+    const next = nextCheckpoint(read, takes ? key : undefined);
     if (!next) return null;
-    const id = checkpointId(next.previous, next.placed, next.state);
-    // Written already, and not counted (the chain reads this device as no owner's where it would go): said once, not again.
+    const id = checkpointId(next.previous, next.placed, next.state, next.appoints);
+    // Written already, and not counted (the chain reads another branch): said once, not again.
     if (id === this.written) {
       if (!this.notCountedSaid) this.ctx.log(`peers: the policy's checkpoint ${id.slice(0, 8)}… written here does not count in the chain as read; not written again`);
       this.notCountedSaid = true;
@@ -107,24 +132,30 @@ export class Checkpointing {
 
   /**
    * Everything held placed by this device, the owner's, now (1010): one who hands the workspace on writes the checkpoint
-   * their handover is in, as no other may. Whether no handover waits any more: one does where a record placed before it is
+   * their handover is in. Whether no handover waits any more: one does where a record placed before it is
    * not here yet, or this device may write none now.
    */
   async placeAll(): Promise<boolean> {
-    for (;;) {
-      const read = await this.ctx.identity.settled();
-      if (!read.tail.length) return true;
-      if (await this.writeNow()) continue;
-      return (await this.ctx.identity.settled()).tail.every((r) => r.op?.t !== 'owner');
+    // Its person's own act: where another device of theirs is the writer, this one becomes it to place it.
+    this.asked = true;
+    try {
+      for (;;) {
+        const read = await this.ctx.identity.settled();
+        if (!read.tail.length) return true;
+        if (await this.writeNow()) continue;
+        return (await this.ctx.identity.settled()).tail.every((r) => r.op?.t !== 'owner');
+      }
+    } finally {
+      this.asked = false;
     }
   }
 
   /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
-    const id = checkpointId(said.previous, said.placed, said.state);
+    const id = checkpointId(said.previous, said.placed, said.state, said.appoints);
     const key = await this.ctx.signing();
     const ws = await this.ctx.identity.workspace();
-    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.previous ? { previous: said.previous } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
+    await this.ctx.identity.decide('checkpoint', id, { placed: said.placed, state: said.state, ...(said.previous ? { previous: said.previous } : {}), ...(said.appoints ? { n: said.appoints.n } : {}), signer: key.publicKey.toString('hex'), proof: sign(checkpointMessage(ws!.id, id), key, 'device') });
     return id;
   }
 
@@ -132,27 +163,31 @@ export class Checkpointing {
     const id = await this.sign(said);
     this.written = id;
     this.notCountedSaid = false;
-    this.ctx.log(`peers: the policy's order settled here: ${said.placed.length} placed${said.previous ? '' : ' in its first checkpoint'}`);
+    this.ctx.log(`peers: the policy's order settled here: ${said.placed.length} placed${said.previous ? '' : ' in its first checkpoint'}${said.appoints ? `, this device its writer now (the ${said.appoints.n}${said.appoints.n === 1 ? 'st' : said.appoints.n === 2 ? 'nd' : said.appoints.n === 3 ? 'rd' : 'th'})` : ''}`);
     await this.ctx.told();
   }
 
   /**
    * Whether this is a device of the workspace's owner as the policy stands at the end of the chain (what the chain
-   * places), which is who may write the next checkpoint (checkpoints.ts): so the old owner's device
-   * places a handover, its last, and the new owner's write from the next. With no checkpoint yet, as the policy stands
-   * over everything held (the first's own places).
+   * places), which is who may be appointed the next writer (checkpoints.ts): so the old owner's device places a
+   * handover, its last, and the new owner's goes on. With no checkpoint yet, as the policy stands over everything
+   * held (the first's own places).
    */
-  private async ownersDevice(read: SettledRecords): Promise<boolean> {
+  private async ownersDevice(read: SettledRecords, key: string): Promise<boolean> {
     const id = this.ctx.identity;
-    // The chain's own judge's word (readChain), so the device writing and the chain reading never disagree on whose turn it is.
     const owner = read.chain.length ? read.owner : (await id.policy()).owner;
-    if (!owner) return false;
-    const key = await id.signingKeyOf(this.ctx.self());
-    return !!key && (await id.personOfKey(key)) === owner;
+    return !!owner && (await id.personOfKey(key)) === owner;
+  }
+
+  /** Whether there is no writer to wait for: none yet, its term ended by a handover, or its key no longer the owner's (revoked, or left behind by a recovery). */
+  private async vacant(read: SettledRecords): Promise<boolean> {
+    if (!read.writer || read.open) return true;
+    const owner = read.owner ?? (await this.ctx.identity.policy()).owner;
+    return (await this.ctx.identity.personOfKey(read.writer)) !== owner;
   }
 
   /** What was read, and what Settings and Health say of it. */
-  private note(read: SettledRecords): { read: SettledRecords; settling: Settling } {
+  private note(read: SettledRecords): { read: SettledRecords; settling: Omit<Settling, 'writer' | 'mayTake'> } {
     if (read.tail.length) this.tailSince ??= Date.now();
     else this.tailSince = null;
     return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.disagrees.length ? { disagrees: read.disagrees.length } : {}) } };

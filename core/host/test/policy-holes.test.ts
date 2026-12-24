@@ -14,7 +14,7 @@ import { checkpointId, nextCheckpoint } from '../src/peers/checkpoints.js';
 import { logKey } from '../src/peers/log.js';
 import { PEOPLE_MOST, overShares } from '../src/peers/peopleQuota.js';
 import { OPERATIONS_MOST, SHARE_MOST, STRANGER_MOST } from '../src/peers/judging.js';
-import { evaluate, joinOp, newSpace } from './policyOf.js';
+import { appointsAfter, evaluate, joinOp, newSpace } from './policyOf.js';
 
 /**
  * A handover by its giver's identity's own act (0979): to `who` (or, with `link`, whoever joins by it), the `n`th of the
@@ -89,12 +89,12 @@ let world: { records: MemberRecord[]; pin: string } | null = null;
 /**
  * A checkpoint by `d`, named and signed by the key it signs with (0940), saying the state the log makes up to its last
  * place (1013): the one given (nextCheckpoint's), or, made by hand, as the records of the workspace made last have it now
- * (what it places must be among them already).
+ * (what it places must be among them already). It appoints its key the writer where an honest device would (appointsAfter).
  */
-function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing): MemberRecord {
+function checkpoint(said: { previous: string | null; placed: string[]; state?: string }, d: Device, signing = d.signing, appoints = appointsAfter(world!.records, said.previous, hex(signing))): MemberRecord {
   const state = said.state ?? stateSaid(world!.records, WS, world!.pin, said.previous, said.placed);
-  const id = checkpointId(said.previous, said.placed, state);
-  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
+  const id = checkpointId(said.previous, said.placed, state, appoints);
+  return signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, state, ...(said.previous ? { previous: said.previous } : {}), ...(appoints ? { n: appoints.n } : {}), signer: hex(signing), proof: sign(checkpointMessage(WS, id), signing, 'device'), at: at() }, d.device);
 }
 
 /** Ada's identity's revocation of a signing key, passed on by `by`, as having seen `heads` of the policy alone (0708). */
@@ -789,7 +789,7 @@ describe('a checkpoint is its signing key’s (0940)', () => {
     expect(readRecord(JSON.parse(JSON.stringify(signRecord(bare, w.laptop.device))))).toBeNull();
   });
 
-  it('a revoked key’s checkpoint is no less a revoked key’s for a key that is no one’s saying the same beside it', () => {
+  it('a revoked key’s chain from before its revocation, appointing itself, is read as the one with more writers: a dispute; a key that is no one’s adds nothing to it', () => {
     const w = workspace();
     const phone = device();
     w.records.push(statement(phone, w.ada), signs(phone));
@@ -810,8 +810,11 @@ describe('a checkpoint is its signing key’s (0940)', () => {
       w.records.push(c, checkpoint({ ...said, state: c.state }, phone, stranger));
       previous = c.subject;
     }
-    expect(w.read().chain.map((c) => c.id)).toContain(honest.subject);
-    expect(w.read().chain).toHaveLength(2);
+    // Nothing in the rule tells this from the owner moving the writer to her phone: the people do (1013).
+    expect(w.read().chain.map((c) => c.id)).not.toContain(honest.subject);
+    expect(w.read().chain).toHaveLength(3);
+    expect(w.read().writer).toBe(hex(phone.signing));
+    expect(w.read().chain.every((c) => !c.signers.includes(hex(stranger)))).toBe(true);
   });
 });
 

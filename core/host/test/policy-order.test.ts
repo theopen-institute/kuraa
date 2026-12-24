@@ -196,8 +196,8 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
     const who = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...of(boDevice, bo, 'Bo')];
     const placed = [...new Set([...who.filter((x) => x.kind !== 'signs'), ...ops].map(logKey))];
     const state = stateSaid([...who, ...ops], WS, genesis.id, null, placed);
-    const id = checkpointId(null, placed, state);
-    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, signer: hex(laptop.signing), proof: sign(checkpointMessage(WS, id), laptop.signing, 'device') }, laptop.device);
+    const id = checkpointId(null, placed, state, { n: 1, key: hex(laptop.signing) });
+    const c1 = signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed, state, n: 1, signer: hex(laptop.signing), proof: sign(checkpointMessage(WS, id), laptop.signing, 'device') }, laptop.device);
     const read = recordOrder([...who, ...ops, c1], WS, genesis.id);
     expect(read.chain.map((c) => c.id)).toEqual([c1.subject]);
     expect(read.owner).toBe(ada.id);

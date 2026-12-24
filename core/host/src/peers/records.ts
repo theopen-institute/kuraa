@@ -347,7 +347,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
   // `state`: what it says the log makes up to its last place (1013; log.ts, logState); one from before says none, and is read by no device (checkpointsOf).
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
+  // `n`: it makes its signing key the writer, the chain's n-th (1013; checkpoints.ts).
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).

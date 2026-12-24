@@ -41,3 +41,16 @@ export function joinOp(workspace: string, pin: string, o: { signer: string; gran
   const linkProof = crypto.sign(linkProofMessage(workspace, o.link, o.signer), lk.secretKey).toString('hex');
   return { t: 'join', group, role: o.role, link: o.link, once: o.once, granter: o.granter.publicKey.toString('hex'), grant, expires: o.expires ?? 0, issuer: o.issuer, linkKey, linkProof, ...(reads ? { reads: 'all' as const } : {}) };
 }
+
+/**
+ * Whom a checkpoint after `previous`, said with `key`, appoints the writer (1013; checkpoints.ts), as an honest device
+ * does: its own key, the next in number, where the last writer on the way back from `previous` is another, or there
+ * is none; no one where it is the writer already. `records`: where the checkpoints before it are.
+ */
+export function appointsAfter(records: readonly { kind: string; subject: string; previous?: string; n?: number; signer?: string }[], previous: string | null, key: string): { n: number; key: string } | undefined {
+  const byId = new Map(records.filter((r) => r.kind === 'checkpoint').map((r) => [r.subject, r]));
+  for (let at = previous ? byId.get(previous) : undefined; at; at = at.previous ? byId.get(at.previous) : undefined) {
+    if (at.n !== undefined) return at.signer === key ? undefined : { n: at.n + 1, key };
+  }
+  return { n: 1, key };
+}

@@ -3,6 +3,7 @@
 // device writes. Past what is worked out (PolicyTooLarge), none of those last offered is taken, the records set back as
 // they were and those refused remembered. Records of who people are past their maker's share (peopleQuota.ts) are let
 // go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
+import { checkpointsBefore } from './checkpoints.js';
 import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
 import { PolicyTooLarge } from './judging.js';
@@ -92,6 +93,7 @@ export class RecordIntake {
       now: this.ctx.clock(),
       // What the checkpoints held place: a key's revocation among them is taken whoever passes it on (judge).
       placed: new Set((await this.ctx.records()).flatMap((r) => (r.kind === 'checkpoint' ? r.placed ?? [] : []))),
+      formNow: checkpointsNow(await this.ctx.records()),
     };
   }
 
@@ -238,4 +240,10 @@ export class RecordIntake {
     if (taken.length) await this.ctx.syncRemotesOrLater();
     return taken;
   }
+}
+
+/** The checkpoints held that are of the form since the log began again (1013), by ID: what one saying no state must follow to be taken (records.ts, judge). */
+function checkpointsNow(records: readonly MemberRecord[]): Set<string> {
+  const before = checkpointsBefore(records);
+  return new Set(records.filter((r) => r.kind === 'checkpoint' && !before.has(`${r.subject}\0${r.by}`)).map((r) => r.subject));
 }

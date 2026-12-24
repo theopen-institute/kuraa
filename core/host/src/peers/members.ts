@@ -505,7 +505,11 @@ export class Members {
   async makeOwner(person: string, headers: Record<string, string | string[] | undefined> = {}): Promise<void> {
     if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
     const name = (await this.node.identity.people()).find((p) => p.key === person)?.name || 'someone';
+    // Only where it is settled at once (1013, the audit of 24 December): on the device that confirms the changes.
+    // One made on another device waited for that one, and was lost with it.
+    if (!(await this.node.checkpointing.mayPlace())) throw new NotAllowed('Another of your devices confirms changes to who is in this workspace. Hand it on from that device; if it is lost, sign it out in Settings › You first.');
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
+    if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
   }
 
   /** The owner's role handed to `person` by a giver's word, or a link's given as it was made (0979). */

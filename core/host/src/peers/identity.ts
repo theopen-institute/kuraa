@@ -36,6 +36,7 @@ import { cutKeysOf, devicesFrom, identitiesOf, personOfKey, recordsAbout, record
 import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
+import { checkpointsBefore } from './checkpoints.js';
 import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
@@ -1527,20 +1528,3 @@ function saying(r: Record<string, unknown>): string {
 
 /** Whether a record made now would say just what `r` says (0745). */
 const sameSaying = (r: MemberRecord, now: Record<string, unknown>): boolean => saying(r as unknown as Record<string, unknown>) === saying(now);
-
-/**
- * The checkpoints among `records` from before the log began again (1013), each record by its ID and who passed it on: those naming no signing key, and those
- * that say no state, appoint no writer and follow none that does either (a chain of the new form begins with one
- * that appoints, so one of its that says no state, as a later version may, is not taken for one of before).
- */
-function checkpointsBefore(records: readonly MemberRecord[]): Set<string> {
-  const byId = new Map(records.filter((r) => r.kind === 'checkpoint').map((r) => [r.subject, r]));
-  const now = (r: MemberRecord | undefined): boolean => {
-    for (const seen = new Set<string>(); r && !seen.has(r.subject); r = r.previous ? byId.get(r.previous) : undefined) {
-      if (r.state || r.n !== undefined) return true;
-      seen.add(r.subject);
-    }
-    return false;
-  };
-  return new Set(records.filter((r) => r.kind === 'checkpoint' && (!r.signer || !now(r))).map((r) => `${r.subject}\0${r.by}`));
-}

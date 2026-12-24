@@ -282,7 +282,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const last = best.step.c;
   return {
     chain: stepsOf(best.step).map((st) => st.c!), owner: last ? judged(best.step).owner : null, writer: best.step.writer, appointed: best.step.n, open: best.step.open, ended: best.step.ended,
-    dispute: !!last && left.some((e) => e.step.n === best.step.n && e.step.writer !== best.step.writer && !!e.step.c && judged(e.step).owner !== judged(best.step).owner),
+    dispute: !!last && left.some((e) => (e.step.open || !best.step.open) && e.step.n === best.step.n && e.step.writer !== best.step.writer && !!e.step.c && judged(e.step).owner !== judged(best.step).owner),
     keys, final: finalOf(best.step), waitingFor: best.waitingFor,
     disagrees: last && judge.agrees && !judge.agrees(last, keys) ? [last.id] : [],
   };
@@ -321,3 +321,20 @@ export function nextCheckpoint(read: { chain: readonly Checkpoint[]; tail: reado
 
 /** A state that says nothing, where none is asked for (a test's judge). */
 export const NO_STATE = '0'.repeat(64);
+
+/**
+ * The checkpoints among `records` from before the log began again (1013), each record by its ID and who passed it on: those naming no signing key, and those
+ * that say no state, appoint no writer and follow none that does either (a chain of the new form begins with one
+ * that appoints, so one of its that says no state, as a later version may, is not taken for one of before).
+ */
+export function checkpointsBefore(records: readonly MemberRecord[]): Set<string> {
+  const byId = new Map(records.filter((r) => r.kind === 'checkpoint').map((r) => [r.subject, r]));
+  const now = (r: MemberRecord | undefined): boolean => {
+    for (const seen = new Set<string>(); r && !seen.has(r.subject); r = r.previous ? byId.get(r.previous) : undefined) {
+      if (r.state || r.n !== undefined) return true;
+      seen.add(r.subject);
+    }
+    return false;
+  };
+  return new Set(records.filter((r) => r.kind === 'checkpoint' && (!r.signer || !now(r))).map((r) => `${r.subject}\0${r.by}`));
+}

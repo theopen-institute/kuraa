@@ -5,7 +5,7 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22) and built; eight reviews between 22 and 24 December found faults, each
+**Status: decided by the owner (2026-12-22) and built; nine reviews between 22 and 24 December found faults, each
 mended; the owner's review, a trial on two devices and the release left (2026-12-24).** This record is the rules as
 they stand. How they were come to, review by review, was written here at length and is in this file's history
 (`git log -p`, up to 24 December); *How it was come to*, below, lists it.
@@ -68,7 +68,8 @@ so a later version may say another kind, or none, with no change of protocol.
 on every device holding the same records. Two with as many writers and the same owner are nothing to say (two of
 the owner's devices each began the chain, or each went on after a lost writer, while apart: one is read, what the
 other placed is placed again). Two with as many that end with two owners are a *dispute*: Health says so, and the
-people settle it.
+people settle it. Not where the branch read ends with a handover placed and the other does not: that is the
+handover itself, seen from a device of the giver's that had begun a chain of its own.
 
 **What is not placed yet** counts at once, in an order every device works out alike. Each entry comes after what it
 rests on: an operation after those its maker had seen and after the claim on its key (one that names its maker
@@ -78,7 +79,9 @@ under a later key of the identity); a claim after the change of the identity tha
 before that change is held; a change of an identity after the one before it; a revocation
 after the operations its maker had seen. Of those free to go, in this order: identities that begin; claims;
 operations; then what takes away (someone taken out, a device dropped, a link closed); then what cuts a key (a
-revocation, a recovery, a move); last a handover. **Nothing is taken away from what was made beside a removal or a
+revocation, a recovery, a move); last a handover. Of what cuts a key, an identity's change goes just before the
+first operation that rests on it, in the operations' own order, and one nothing rests on after them all (they
+went by ID, so a later recovery could fall before the change an invitation rested on). **Nothing is taken away from what was made beside a removal or a
 cut**: an admin's invitation made on a train while they were being taken out stands, and is undone by hand if it
 should not. A handover beside a cut of its key counts for nothing, and is made again if it was meant.
 
@@ -111,6 +114,9 @@ conventions are still the most important."* So:
   December an appointment needs the writer's term ended); where it holds the identity's key as well, its holder
   can sign the owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
+- **A handover is made only where it is settled at once**: on the device that confirms the changes (People says
+  so on another, and to sign a lost one out first). So none is left unplaced by the app; one made by a link's
+  word or by `kuraa owner` on another device still can be.
 - **A handover not placed yet is undone by a recovery or a move of its giver's identity**, with what the new
   owner did since: it is made again (the owner, 24 December: left so, as a stolen identity then cannot hand the
   workspace away beside its owner's recovery). One made from the writer's device is placed as it is made; one made on
@@ -204,9 +210,9 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
 8. **The owner's review, a trial on two devices, then the release.**
 
 Tests: `log.test.ts`, `checkpoints.test.ts`, `policy-holes.test.ts`, `policy-1012.test.ts`, `writer-lost.test.ts`,
-`policy-apart.test.ts` and `policy-review-1224.test.ts` (the last three on real identities, invite links and
-checkpointing, from the reviews; the last reads seven histories made and settled by 0.36.4's code, kept in
-`core/host/test/histories-0.36.4/`).
+`policy-apart.test.ts`, `policy-review-1224.test.ts`, `policy-audit-1224.test.ts` and `accomplice.test.ts` (from
+the reviews, on real identities, invite links and checkpointing; thirteen histories made and settled by 0.36.4's
+code are read, kept in `core/host/test/histories-0.36.4/` and `histories-0.36.4-update/`).
 
 ## How it was come to
 
@@ -239,6 +245,16 @@ In full in this file's history. In short:
   changes. A handover long settled was undone at the update by its giver's later recovery (*Of before*). A claim
   placed before the change of its identity that brings in its key counted for nothing for good (it waits). The
   carry took a checkpoint saying no state for one of before (told by its chain now).
+
+- **24 December, an audit** (three reviewers; its five mends each run again here first). People out at the
+  update where the inviter had changed identity and the invited recovered later (an identity's change placed by
+  what rests on it). A new owner who could never settle, handed on from a device that was not the writer (a
+  handover made only on the writer). Old checkpoints taken back from devices not yet carried, Health saying for
+  good that the update could not finish (refused at the door). Links of 0.36.4 refused where the workspace had
+  been handed on (the handover they named is under their signature: kept). A false dispute after an ordinary
+  handover. Its rule that the new owner's device take the writing over by the handover it places was withdrawn
+  by the audit itself: a stolen device signed out could hand the workspace to an accomplice
+  (`accomplice.test.ts`).
 
 ## Not decided
 

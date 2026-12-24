@@ -228,7 +228,22 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       next.set(k, [...(next.get(k) ?? []), n]);
     }
   }
-  const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
+  // A change of an identity goes just before the first operation that rests on it (in the operations' own order), and
+  // one that nothing rests on after them all: before it, what its keys had made would be by a key cut.
+  const at = new Map(linear.map((id, i) => [`p:${id}`, i]));
+  const when = new Map<string, number>();
+  const first0 = (n: Node): number => {
+    let w = when.get(n.key);
+    if (w !== undefined) return w;
+    w = at.get(n.key) ?? Infinity;
+    when.set(n.key, w);
+    for (const c of next.get(n.key) ?? []) w = Math.min(w, first0(c));
+    when.set(n.key, w);
+    return w;
+  };
+  const cutAt = (n: Node) => (n.rank === CUT ? first0(n) : 0);
+  const by = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
+  const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || by(cutAt(a), cutAt(b)) || least(a.key, b.key));
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
   // No ring can be: an operation rests on operations and claims, a claim on an identity's change, a change on the
   // one before it, a revocation on operations and a change, and nothing rests on a revocation.

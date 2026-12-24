@@ -1,0 +1,106 @@
+// What the audit of 24 December (the third review of that day) found in the one log (1013), each shown and mended:
+// people out at the update where two identities had changed, old checkpoints taken back, links of before refused,
+// a false dispute, and a workspace handed on where it could not be settled.
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { another, clean, found, give, handOver, hex, letIn, meet, someone } from './policySim.js';
+import { decodeLink, encodeLink, linkMessage, linkSigned } from '../src/peers/invite.js';
+import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
+import { judge, signRecord, type MemberRecord, type Standing } from '../src/peers/records.js';
+
+afterEach(clean);
+
+describe('histories made by 0.36.4 where the inviter had changed their identity and the invited recovered later', () => {
+  // A change of an identity went among what cuts a key by its hash, so the later recovery could fall before the
+  // change the invitation rests on, and the join was then by a key cut. It goes just before the first operation that
+  // rests on it now, and one nothing rests on last.
+  const dir = join(import.meta.dirname, 'histories-0.36.4-update');
+  for (const f of readdirSync(dir).sort()) {
+    it(`${f}: no one is out at the update`, () => {
+      const h = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { ws: { id: string }; pin: string; followed: string | null; names: Record<string, string>; roles: Record<string, string>; records: MemberRecord[] };
+      const p = policyRead(recordOrder(h.records.filter((r) => r.kind !== 'checkpoint'), h.ws.id, h.pin, undefined, undefined, h.followed), h.ws.id, h.pin);
+      const roles = Object.fromEntries(Object.entries(h.names).filter(([, name]) => name in h.roles).map(([id, name]) => [name, p.role(id)]));
+      expect(roles).toEqual(h.roles);
+    });
+  }
+});
+
+describe('a checkpoint of before the log began again, passed on by a device that has not let go of it yet', () => {
+  // Taken back, it was held for good, and Health said the update could not finish.
+  const standing = (formNow: string[] = []): Standing => ({ workspace: 'w', self: 'aa'.repeat(32), members: new Set(), removed: new Set(), formNow: new Set(formNow) }) as unknown as Standing;
+  const checkpoint = (o: Partial<MemberRecord>) => signRecord({ kind: 'checkpoint', workspace: 'w', subject: 'cd'.repeat(32), placed: [], signer: 'ef'.repeat(32), proof: '00'.repeat(64), ...o } as never, crypto.keyPair() as never);
+  it('is refused: it says no state, appoints no one and follows none of the new form', () => {
+    expect(judge(checkpoint({}), standing())).toBe('refuse');
+    expect(judge(checkpoint({ previous: 'ab'.repeat(32) }), standing())).toBe('refuse');
+  });
+  it('one of the new form is not: saying a state, appointing a writer, or following one held that is', () => {
+    expect(judge(checkpoint({ state: '11'.repeat(32) }), standing())).not.toBe('refuse');
+    expect(judge(checkpoint({ n: 1 }), standing())).not.toBe('refuse');
+    expect(judge(checkpoint({ previous: 'ab'.repeat(32) }), standing(['ab'.repeat(32)]))).not.toBe('refuse');
+  });
+});
+
+describe('an invite link made by 0.36.4 in a workspace handed on before', () => {
+  // It named the handover its maker had followed, under its signature; read past, the signature no longer held.
+  it('is signed still, and written out again as it came', async () => {
+    const adas = await found(someone('Ada'));
+    const l = decodeLink(await adas.id.createLink(null, false, undefined, { key: adas.key as never }));
+    const handover = 'ab'.repeat(32);
+    const device = await adas.id.deviceKey();
+    const old = { ...l, handover, signature: crypto.sign(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.topic, l.tip, l.grant?.linkKey, l.secretHash, l.workspace.forkedFrom, handover), device.secretKey).toString('hex') };
+    expect(l.issuer.key).toBe(hex(device));
+    const read = decodeLink(encodeLink(old));
+    expect(read.handover).toBe(handover);
+    expect(linkSigned(read)).toBe(true);
+    expect(linkSigned({ ...read, handover: undefined })).toBe(false);
+  });
+});
+
+describe('two of the owner’s devices each opened after the update before meeting, then an ordinary handover', () => {
+  // The branch not read ended with the old owner, the one read with the new: said as a dispute between two owners,
+  // with the advice to claim the workspace again.
+  it('is no dispute', async () => {
+    const ada = someone('Ada'), bo = someone('Bo');
+    const laptop = await found(ada);
+    const phone = await another(laptop, 'phone');
+    const bos = (await letIn(laptop, bo))!;
+    await meet(laptop, phone);
+    await meet(laptop, bos);
+    // Each begins the chain, apart.
+    await laptop.cp.writeNow();
+    await phone.cp.writeNow();
+    await meet(laptop, phone);
+    const writer = (await laptop.cp.settling()).writer === 'here' ? laptop : phone;
+    await handOver(writer, bo);
+    await writer.cp.writeNow();
+    for (const d of [laptop, phone]) await give(writer, d);
+    await meet(writer, bos);
+    await bos.cp.writeNow();
+    await meet(writer, bos);
+    await meet(laptop, phone);
+    for (const d of [laptop, phone, bos]) {
+      expect((await d.id.policy()).owner).toBe(bo.id);
+      expect((await d.cp.settling()).dispute).toBeUndefined();
+    }
+  });
+});
+
+describe('a workspace handed on from a device that does not confirm its changes', () => {
+  // It waited for the writer; with the writer gone and the giver out since, no device of the new owner's could be
+  // appointed. A handover is made only where it is settled at once (members.ts, makeOwner asks this).
+  it('may not be placed there, and may on the writer', async () => {
+    const ada = someone('Ada');
+    const laptop = await found(ada);
+    await laptop.cp.writeNow();
+    const phone = await another(laptop, 'phone');
+    await meet(laptop, phone);
+    expect(await laptop.cp.mayPlace()).toBe(true);
+    expect(await phone.cp.mayPlace()).toBe(false);
+    // The laptop's term over: the phone may.
+    await laptop.cp.endTerm();
+    await meet(laptop, phone);
+    expect(await phone.cp.mayPlace()).toBe(true);
+  });
+});

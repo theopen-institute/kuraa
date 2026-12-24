@@ -177,6 +177,20 @@ export class Checkpointing {
     }
   }
 
+  /**
+   * Whether this device may place what is made here now: it is the writer, or would be made it at its next
+   * checkpoint (none yet, or the writer's term over, and this a device of the owner's). Asked before a handover is
+   * made (members.ts, makeOwner): one made elsewhere waits for the writer, and with the writer gone and its giver
+   * out since, no device of the new owner's could ever be appointed (the audit of 24 December).
+   */
+  async mayPlace(): Promise<boolean> {
+    const read = await this.ctx.identity.settled();
+    const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
+    if (!key || !this.ctx.mayWrite() || read.waitingFor) return false;
+    if (read.writer === key && !read.open) return true;
+    return (await this.vacant(read)) && (await this.ownersDevice(read, key));
+  }
+
   /** A checkpoint said by this device: named and signed by the key it signs with (0940), and by the device as any record. */
   private async sign(said: CheckpointSaid): Promise<string> {
     const id = checkpointId(said.previous, said.placed, said.state, said.appoints);

@@ -454,6 +454,8 @@ export interface Standing {
    * as every device that reads the chain must hold what it places. None given: nothing is known placed.
    */
   placed?: ReadonlySet<string>;
+  /** The checkpoints held of the form since the log began again (1013), by ID. */
+  formNow?: ReadonlySet<string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
@@ -496,10 +498,11 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // own the workspace (which chain it counts in, and whether it counts, is the order's to say: checkpoints.ts), from a
   // member's, a server's or a stranger's not (0974: a member wrote thousands, each judged on every device).
   // One naming no key is read by no device: not taken. One saying no state is taken (the state is a check, and
-  // optional since 24 December, so that a later version may say none): those of before the log began again (1013)
-  // said none either, but no device sends them any more (carries/log-begun-again.ts), and none would be read (a
-  // chain begins with a checkpoint that appoints its writer).
-  if (r.kind === 'checkpoint' && !r.signer) return 'refuse';
+  // optional since 24 December, so that a later version may say none) where it appoints a writer or follows one
+  // held of the form since the log began again (1013). Those of before said none either, and a device that has let
+  // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
+  // that the update could not finish (the audit of 24 December).
+  if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';

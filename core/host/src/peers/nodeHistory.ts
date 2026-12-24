@@ -201,6 +201,17 @@ export class NodeHistory {
         const person = access.personOfDevice(device);
         return !!person && !!access.policy?.mayRead(person, space);
       },
+      // A device out since, whose key was once a person's who reads the space still (revoked, or left behind in a
+      // recovery: 0868, *A key cut since*; as the pack logs' signerReads, 0830): asked only by a reader of the space,
+      // never by a server or another carrier, which take nothing new signed by a cut key. A server's key was never a
+      // person's (who.ts), so a server's chain is never taken by this.
+      readOnce: async (device, space) => {
+        const me = access.personOfDevice(ctx.myKey());
+        if (access.isServerDevice(ctx.myKey()) || !me || !access.policy?.mayRead(me, space)) return false;
+        const key = await ctx.identity.signingKeyOf(device);
+        const person = key ? (await ctx.identity.sealing()).onceOfKey.get(key) : undefined;
+        return !!person && !!access.policy?.mayRead(person, space);
+      },
       inRoomTurn: (fetch) => this.transfer.inRoomTurn(fetch),
       moved: () => {
         void this.sealedMoved().catch((e: Error) => ctx.logUnlessClosing(e));

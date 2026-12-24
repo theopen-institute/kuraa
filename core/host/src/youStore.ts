@@ -17,6 +17,7 @@ import type { DocumentType, FormatType } from '@kuraa-writer/kernel';
 import { HttpError } from './base/errors.js';
 import { lockForProcess } from './processLock.js';
 import { readIfThere, writeAtomic, isThereFollowing } from './base/files.js';
+import { writePrivate } from './base/keys.js';
 import { repositoryAt } from './repositoryAt.js';
 import type { CloseOptions } from './host.js';
 import type { HostTimings } from './host-ports.js';
@@ -77,8 +78,10 @@ export interface YouKeeperOptions {
   pastVersions?: PastVersionsSetting;
   timings?: Partial<HostTimings>;
   log: (m: string) => void;
-  /** How often to try again for the lock another process holds. Default a minute. */
+  /** How often to try again for the lock another process holds, and for a store still to be taken (1018). Default a minute. */
   retryMs?: number;
+  /** How long one try at taking the store from another device of yours looks for it. Default copyFromDevice's (two minutes). */
+  copyMs?: number;
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
   /**
@@ -110,8 +113,23 @@ export interface YouKeeperOptions {
   };
 }
 
+/**
+ * A store being taken from another device of yours (1018), kept beside it (`you.taking.json`) from before the copy
+ * begins until it is in and filled: whose it is, where it comes from (as a server device keeps its own, you-source.ts:
+ * never the key what you share is sealed with, nor an address on the other device's loopback), the store that was here,
+ * put aside (null: none), and whether the copy is whole. While it is there nothing founds a store here.
+ */
+interface Taking {
+  person: string;
+  source: YouSource;
+  aside: string | null;
+  copied?: boolean;
+}
+
 export class YouKeeper {
   private running: KeptHost | null = null;
+  /** A store is still to be taken from another device of yours (Taking), as far as this process has seen. */
+  private awaited = false;
   /** How to let go of the lock beside the store, while this process holds it. */
   private locked: (() => Promise<void>) | null = null;
   private closed = false;
@@ -189,6 +207,56 @@ export class YouKeeper {
     return `${this.o.dir}.lock`;
   }
 
+  private get takingFile(): string {
+    return `${this.o.dir}.taking.json`;
+  }
+
+  /** The store still to be taken here (Taking), or null: none, or a file that says none. */
+  private async taking(): Promise<Taking | null> {
+    const text = await readIfThere(this.takingFile);
+    if (text === null) return null;
+    try {
+      const v = JSON.parse(text) as Partial<Taking> | null;
+      if (v && typeof v.person === 'string' && typeof v.source?.workspace?.id === 'string' && typeof v.source.from?.key === 'string') {
+        return { person: v.person, source: v.source, aside: typeof v.aside === 'string' ? v.aside : null, ...(v.copied === true ? { copied: true } : {}) };
+      }
+    } catch {
+      // Not read: as none.
+    }
+    return null;
+  }
+
+  /**
+   * A store still to be taken from another device of yours (1018: the first try did not reach it, or the app stopped
+   * meanwhile) taken again, in the background, and none founded here meanwhile: whether there is one. One meant for an
+   * identity this device no longer has is given up, what was put aside for it put back.
+   */
+  private async takeAgain(): Promise<boolean> {
+    if (this.o.serverDevice || this.o.readOnly || this.closed || this.running) return false;
+    if (this.joining) return true;
+    const t = await this.taking();
+    this.awaited = !!t;
+    if (!t) return false;
+    const person = await this.person();
+    if (!person) return false;
+    // Kept by another process here: it takes it.
+    if (!(await this.lock())) return true;
+    if (person.id !== t.person) {
+      if (t.aside && isThereFollowing(t.aside)) {
+        await rm(this.o.dir, { recursive: true, force: true });
+        await rename(t.aside, this.o.dir);
+      } else if (!t.aside || t.copied) {
+        // Nothing was here before it but what was copied of it.
+        await rm(this.o.dir, { recursive: true, force: true });
+      }
+      await rm(this.takingFile, { force: true });
+      this.awaited = false;
+      return false;
+    }
+    void this.join(t.source).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
+    return true;
+  }
+
   /** The store's host, while it is open here. */
   get host(): KeptHost | null {
     return this.running;
@@ -228,7 +296,10 @@ export class YouKeeper {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
     }
-    const next = this.opening.then(() => this.openNow());
+    // A store still to be taken from another device of yours is taken, and none founded meanwhile (1018).
+    const next = this.opening.then(async () => {
+      if (!(await this.takeAgain())) await this.openNow();
+    });
     this.opening = next.catch(() => undefined);
     return next;
   }
@@ -705,7 +776,9 @@ export class YouKeeper {
   /**
    * Take your store from another computer of yours (its source came with the holder's vouch for this one, 0454):
    * the one here, if any, put aside, and what it had filled in where yours has nothing yet. Started at once; done
-   * in the background, as the other computer is reached.
+   * in the background, as the other computer is reached. Where it is not reached, or the app stops meanwhile, the
+   * source is kept beside the store (Taking) and tried again, as the store is next opened and now and then (start),
+   * and no store is founded here meanwhile (1018): a second one would never meet yours.
    */
   join(src: YouSource): Promise<void> {
     const next = (this.joining ?? Promise.resolve()).then(() => this.joinNow(src)).finally(() => {
@@ -717,7 +790,7 @@ export class YouKeeper {
 
   /** Being taken from another computer of yours now (join): what it holds is not here yet. */
   get arriving(): boolean {
-    return !!this.joining;
+    return !!this.joining || this.awaited;
   }
 
   /** Its syncing with your other devices, while it is open: renamed with the device (0332). */
@@ -740,7 +813,24 @@ export class YouKeeper {
       return;
     }
     await this.shut();
-    const aside = isThereFollowing(this.o.dir) ? await this.putAside() : null;
+    const person = await this.person();
+    if (!person) return;
+    // Kept on the disk before anything moves (1018): where it comes from, and where what is here goes.
+    const had = await this.taking();
+    if (had?.copied && had.person === person.id && had.source.workspace.id === src.workspace.id && this.made) return this.taken(had.aside);
+    let aside = had?.aside ?? null;
+    if (had) {
+      // Tried before: what is here is what was to be put aside, where it was not yet, else a copy cut short.
+      if (aside && !isThereFollowing(aside) && isThereFollowing(this.o.dir)) await rename(this.o.dir, aside);
+      else await rm(this.o.dir, { recursive: true, force: true });
+      if (aside && !isThereFollowing(aside)) aside = null;
+    } else if (isThereFollowing(this.o.dir)) {
+      aside = `${this.o.dir}.replaced-${Date.now()}`;
+    }
+    const taking: Taking = { person: person.id, source: { workspace: src.workspace, from: { key: src.from.key, name: src.from.name } }, aside };
+    await writePrivate(this.takingFile, JSON.stringify(taking));
+    this.awaited = true;
+    if (!had && aside) await rename(this.o.dir, aside);
     const given = this.o.peers();
     const { bootstrap, relays, lan } = given;
     let copied;
@@ -748,18 +838,26 @@ export class YouKeeper {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[${this.logAs}] ${m}`),
         ...deviceFor(given, this.o.keys), ...(this.o.pastVersions ? { pastVersions: this.o.pastVersions } : {}),
+        ...(this.o.copyMs ? { timeoutMs: this.o.copyMs } : {}),
       });
     } catch (e) {
-      // Not reached: the store here as it was, to try again with your identity copied again.
+      // Not reached (or this app closing): nothing of the copy left, what was here left aside, and no store founded,
+      // on a server device (0384) or any other (1018). Tried again as it is opened again.
       await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
-      if (aside) await rename(aside, this.o.dir).catch(() => undefined);
-      this.o.log(`your settings: could not take them from ${src.from.name}: ${(e as Error).message}`);
-      // A server device founds none of its own (0384): it tries again as it is opened again, and meanwhile keeps none.
-      if (!this.o.serverDevice) await this.openNow();
+      this.o.log(`your settings: could not take them from ${src.from.name}, to be tried again: ${(e as Error).message}`);
       return;
     }
-    await this.openNow(copied.node);
-    if (aside) await this.fillFrom(aside);
+    await writePrivate(this.takingFile, JSON.stringify({ ...taking, copied: true }));
+    await this.taken(aside, copied.node);
+  }
+
+  /** The store copied whole from another device of yours: opened, what was put aside filled in, and no longer awaited. */
+  private async taken(aside: string | null, node?: Awaited<ReturnType<typeof copyFromDevice>>['node']): Promise<void> {
+    await this.openNow(node);
+    if (!this.running) return;
+    if (aside && isThereFollowing(aside)) await this.fillFrom(aside);
+    await rm(this.takingFile, { force: true });
+    this.awaited = false;
   }
 
   /** Your identity changed (made, or replaced): the store opened, or made anew for it. */

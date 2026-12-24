@@ -59,12 +59,12 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what =
 }
 
 /** One of Ada's computers: its own signing key and store, her identity; `changed` told when her settings change there. */
-function computer(person: Person, name: string, changed?: () => void): YouKeeper {
+function computer(person: Person, name: string, changed?: () => void, o: { dir?: string; copyMs?: number } = {}): YouKeeper {
   const k = new YouKeeper({
     keys: new PersonKeys(personFile()),
-    dir: join(temp(`kuraa-you-${name}-`), 'you'),
+    dir: o.dir ?? join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
-    types: standardTypes, timings: FAST,
+    types: standardTypes, timings: FAST, ...(o.copyMs ? { copyMs: o.copyMs } : {}),
     log: (m) => {
       logged.push(`${new Date().toISOString().slice(11, 23)} [${name}] ${m}`);
       if (process.env.PEER_LOG) console.log(`[${name}] ${m}`);
@@ -250,8 +250,49 @@ describe('your settings’ workspace (0205)', () => {
     await desktop.close();
     await joining;
     expect(Date.now() - began).toBeLessThan(20_000);
-    // What it had, as it was: put back.
-    expect(readFileSync(join((desktop as unknown as { o: { dir: string } }).o.dir, 'settings.json'), 'utf8')).toContain('Ada');
+    // What it had, as it was: put aside, and named with where yours come from, to be taken when it next opens (1018).
+    const dir = (desktop as unknown as { o: { dir: string } }).o.dir;
+    const taking = JSON.parse(readFileSync(`${dir}.taking.json`, 'utf8')) as { aside: string; source: { workspace: { id: string } } };
+    expect(taking.source.workspace.id).toBe(src.workspace.id);
+    expect(readFileSync(join(taking.aside, 'settings.json'), 'utf8')).toContain('Ada');
+    expect(existsSync(dir)).toBe(false);
+  });
+
+  it('founds no store of its own where your other computer is not reached: yours taken when it next opens, what was here filled in (1018)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptopDir = join(temp('kuraa-you-laptop-'), 'you');
+    const laptop = computer(ada, 'laptop', undefined, { dir: laptopDir });
+    await laptop.start();
+    await laptop.change({ color: '#30a46c', name: 'Ada' });
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
+    // The laptop's lid closed as its words are accepted: the desktop looks for it, and gives up.
+    await laptop.close();
+    const desktopDir = join(temp('kuraa-you-desktop-'), 'you');
+    const desktop = computer(ada, 'desktop', undefined, { dir: desktopDir, copyMs: 2_000 });
+    await desktop.start();
+    await desktop.change({ editorsOff: ['text'] });
+    await desktop.join(src);
+    // No store here now, least of all a new one of its own, which yours would never meet: still on their way.
+    expect(desktop.host).toBeNull();
+    expect(desktop.arriving).toBe(true);
+    expect(existsSync(desktopDir)).toBe(false);
+    // Opened again and again, as the app does now and then and as it starts: still none founded.
+    await desktop.open();
+    await until(() => !(desktop as unknown as { joining: unknown }).joining, 20_000, 'the second try to give up');
+    expect(desktop.host).toBeNull();
+    await desktop.close();
+
+    // The laptop back, and the desktop started again: yours taken, from what was kept on the disk.
+    const laptopAgain = computer(ada, 'laptop', undefined, { dir: laptopDir });
+    await laptopAgain.start();
+    expect((await laptopAgain.source())?.from.key).toBe(src.from.key);
+    const desktopAgain = computer(ada, 'desktop', undefined, { dir: desktopDir });
+    await desktopAgain.start();
+    await until(async () => (await desktopAgain.read())?.name === 'Ada', 60_000, 'the desktop to take the laptop’s settings');
+    expect((await desktopAgain.host!.host.peers!.node.identity.workspace())?.id).toBe(src.workspace.id);
+    await until(async () => (await desktopAgain.read())?.editorsOff?.[0] === 'text', 20_000, 'what the desktop had filled in');
+    await until(() => !existsSync(`${desktopDir}.taking.json`), 20_000, 'nothing awaited any longer');
+    expect(desktopAgain.arriving).toBe(false);
   });
 
   it('keeps your themes with their fonts, and takes them to your other computer (0471, step 5)', async () => {

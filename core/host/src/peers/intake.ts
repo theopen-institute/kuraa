@@ -4,7 +4,7 @@
 // they were and those refused remembered. Records of who people are past their maker's share (peopleQuota.ts) are let
 // go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
 import { checkpointsBefore } from './checkpoints.js';
-import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { judge, policyEntry, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
 import { PolicyTooLarge } from './judging.js';
 import type { SerialQueue } from '../base/serial.js';
@@ -64,6 +64,8 @@ export interface IntakeContext {
   /** Whether a record kept was not applied (Identity.reconcile applies it); and saying one was not. */
   unapplied(): boolean;
   markUnapplied(): void;
+  /** The genesis this workspace is pinned to; a test's context may give none. */
+  pin?(): Promise<string | null>;
   /** Forget the policy worked out (its memo): the records it was worked out from were set back. */
   forgetPolicy(): void;
   /** Whether an identity, or a key, is in the workspace (0793): in it, taken out of it, or a server, as the policy has it; or the person of a device in. */
@@ -94,7 +96,19 @@ export class RecordIntake {
       // What the checkpoints held place: a key's revocation among them is taken whoever passes it on (judge).
       placed: new Set((await this.ctx.records()).flatMap((r) => (r.kind === 'checkpoint' ? r.placed ?? [] : []))),
       formNow: checkpointsNow(await this.ctx.records()),
+      ...(await this.begun(ws?.id)),
     };
+  }
+
+  /** Where the log has begun again here (1020): what the door then asks (records.ts, Standing.begun). */
+  private async begun(workspace: string | undefined): Promise<Pick<Standing, 'begun'>> {
+    const pin = (await this.ctx.pin?.()) ?? null;
+    const records = (await this.ctx.records()).filter((r) => r.workspace === workspace);
+    const genesis = pin ? records.find((r) => r.kind === 'policy' && r.subject === pin) : undefined;
+    const op = genesis ? policyEntry(genesis).op : undefined;
+    if (!pin || op?.t !== 'genesis' || !op.state.after) return {};
+    const ids = (kind: RecordKind) => new Set(records.filter((r) => r.kind === kind).map((r) => r.subject));
+    return { begun: { pin, ops: ids('policy'), checkpoints: ids('checkpoint') } };
   }
 
   /**
@@ -207,6 +221,8 @@ export class RecordIntake {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.ctx.store.keepRecord(r))) continue;
+          if (r.kind === 'policy') standing.begun?.ops.add(r.subject);
+          if (r.kind === 'checkpoint') standing.begun?.checkpoints.add(r.subject);
           // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
           if (CHANGES_WHO.has(r.kind)) secret = true;
           await this.ctx.applyOrLater(r, { rethrow: false, secretLater: true });

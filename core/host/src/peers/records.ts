@@ -477,6 +477,11 @@ export interface Standing {
   formNow?: ReadonlySet<string>;
   /** Now, as this device's clock says (ms). */
   now?: number;
+  /**
+   * The log begun again here (1020: the pinned genesis goes on from another): that genesis, and the operations and
+   * checkpoints held, by ID. Nothing of before is taken again from a device still behind (judge).
+   */
+  begun?: { pin: string; ops: Set<string>; checkpoints: Set<string> };
 }
 
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
@@ -525,6 +530,14 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // held of the form since the log began again (1013). Those of before said none either, and a device that has let
   // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
   // that the update could not finish (the audit of 24 December). Refused above.
+  // Where the log has begun again (1020), nothing of before: a genesis only where it is the pinned one or goes on from
+  // it; an operation only once its parents are held (one of before names some that never come); a checkpoint only
+  // after one held, the first placing the pinned genesis. They wait, as what they wait for may yet come.
+  if (s.begun && r.kind === 'policy') {
+    const e = policyEntry(r);
+    if (e.op.t === 'genesis' ? r.subject !== s.begun.pin && e.op.state.after !== s.begun.pin : !e.parents.length || !e.parents.every((p) => s.begun!.ops.has(p))) return 'wait';
+  }
+  if (s.begun && r.kind === 'checkpoint' && !(r.previous ? s.begun.checkpoints.has(r.previous) : r.placed?.includes(`p:${s.begun.pin}`))) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';

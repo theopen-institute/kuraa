@@ -37,7 +37,7 @@ import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
 import { checkpointsBefore } from './checkpoints.js';
-import { pinIn, policyRead, possibleOwners, recordOrder, type SettledRecords } from './policyOrder.js';
+import { pinIn, policyRead, possibleOwners, recordOrder, stateBegun, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -60,6 +60,15 @@ export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; state?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
+
+/** Only the device that confirms the changes to who is in the workspace begins its log again (1020). */
+export const NOT_THE_WRITER = 'Only the device that confirms changes to who is in this workspace can do that';
+
+/** The genesis a genesis on record says it goes on from (1020); undefined: not one that goes on. */
+const goesOnFrom = (r: MemberRecord): string | undefined => {
+  const op = policyEntry(r).op;
+  return op.t === 'genesis' ? op.state.after : undefined;
+};
 
 /**
  * Where to seal for one person (Identity.sealing): their devices' box keys and X-Wing keys as their identity named them,
@@ -193,6 +202,7 @@ export class Identity {
       markUnapplied: () => {
         this.unapplied = true;
       },
+      pin: () => this.pin(),
       forgetPolicy: () => {
         this.policyMemo = null;
       },
@@ -934,6 +944,96 @@ export class Identity {
   }
 
   /**
+   * The log begun again in place (1020), by this device, the writer: a genesis that goes on from the pinned one,
+   * carrying the policy's state as the first `kept` checkpoints of the chain leave it (all: as the chain's end has it;
+   * fewer: rewound, what was settled after counting for nothing), the order who is who was settled in up to there,
+   * and the workspace's secret as it is, sealed to every device in. Then this device goes on under it, as every other
+   * does when it reads it. What is held and not placed counts for nothing after: asked only with none waiting, or by
+   * the owner who means it. Its genesis.
+   */
+  async beginInPlace(key: KeyPair, kept?: number): Promise<string> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) throw new Error('This repository is not a workspace shared between devices');
+    const read = await this.settled();
+    const signer = key.publicKey.toString('hex');
+    if (read.writer !== signer || read.open) throw new Error(NOT_THE_WRITER);
+    if (read.waitingFor) throw new Error('The order of changes waits for a record this device does not hold yet');
+    if (kept !== undefined && (!Number.isInteger(kept) || kept < 1 || kept > read.chain.length)) throw new Error('No such point to go back to');
+    const state = stateBegun(await this.records(), ws.id, pin, read, kept);
+    if (!state) throw new Error('This workspace has no policy to begin again from');
+    const secret = await this.secret.sealedNow();
+    const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}) }, key);
+    await this.goOnUnder(genesis);
+    this.log?.(`peers: the workspace's log begun again${kept !== undefined && kept < read.chain.length ? `, from where it stood ${read.chain.length - kept} confirmation(s) ago` : ''}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
+    return genesis;
+  }
+
+  /**
+   * Go on under a genesis held that goes on from the pinned one (1020), where the chain's writer signed it as this
+   * device reads the chain (no chain yet: a device of the owner's); of several, the least ID. Again, for one that
+   * goes on from that. Whether it went on.
+   */
+  async goOnIfBegun(): Promise<boolean> {
+    let went = false;
+    for (;;) {
+      const ws = await this.workspace();
+      const pin = await this.pin();
+      if (!ws || !pin) return went;
+      const next = (await this.records())
+        .filter((r) => r.kind === 'policy' && r.workspace === ws.id && !!r.signer && goesOnFrom(r) === pin)
+        .sort((a, b) => (a.subject < b.subject ? -1 : 1));
+      if (!next.length) return went;
+      const read = await this.settled();
+      const owner = read.chain.length ? null : (await this.policy()).owner;
+      let by: MemberRecord | undefined;
+      for (const r of next) {
+        if (read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner) {
+          by = r;
+          break;
+        }
+      }
+      if (!by) return went;
+      await this.goOnUnder(by.subject);
+      this.log?.(`peers: the workspace's log was begun again by its owner's device: this device goes on under ${by.subject.slice(0, 8)}`);
+      went = true;
+    }
+  }
+
+  /**
+   * This device goes on under `genesis`, held, which goes on from the pinned one (1020): the operations, checkpoints,
+   * acks, links and link revocations of before let go of (those that follow from the new genesis kept, if any came
+   * with it), the genesis pinned. Who signs with which key, and the secret, stay.
+   */
+  private async goOnUnder(genesis: string): Promise<void> {
+    const ws = await this.workspace();
+    if (!ws) return;
+    await this.serial(async () => {
+      if (this.unapplied) await this.reconcileNow();
+      const records = await this.records();
+      const ours = records.filter((r) => r.workspace === ws.id);
+      // What follows from the new genesis: operations by their parents, checkpoints from one that places it.
+      const ops = new Set([genesis]);
+      const marks = new Set<string>();
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const r of ours) {
+          if (r.kind === 'policy' && !ops.has(r.subject) && r.parents?.length && r.parents.every((p) => ops.has(p))) grew = !!ops.add(r.subject);
+          if (r.kind === 'checkpoint' && !marks.has(r.subject) && (r.previous ? marks.has(r.previous) : r.placed?.includes(`p:${genesis}`))) grew = !!marks.add(r.subject);
+        }
+      }
+      const gone = (r: MemberRecord) => r.workspace === ws.id && (r.kind === 'policy' ? !ops.has(r.subject) : r.kind === 'checkpoint' ? !marks.has(r.subject) : r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link');
+      await this.store.writeRecords(records.filter((r) => !gone(r)));
+      await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
+      await this.forgetChain();
+      await rm(this.inviting.linksFile, { force: true });
+      await this.setPin(genesis);
+      this.unapplied = true;
+      await this.reconcileNow().catch(() => undefined);
+    });
+  }
+
+  /**
    * The workspace's policy, its order's checkpoints, links and secrets let go of here (fork, leaveFor): who signs with
    * which key (signs, vouches, key events) stays on record.
    */
@@ -1444,8 +1544,11 @@ export class Identity {
   log: ((message: string) => void) | null = null;
 
   /** Records from another device, each taken as records.ts (judge) says, until no more can be; those taken (intake.ts). */
-  takeRecords(list: unknown[]): Promise<MemberRecord[]> {
-    return this.intake.takeRecords(list);
+  async takeRecords(list: unknown[]): Promise<MemberRecord[]> {
+    const taken = await this.intake.takeRecords(list);
+    // A genesis that goes on from this one, the writer's (1020): followed.
+    if (taken.some((r) => r.kind === 'policy' && r.op?.t === 'genesis')) await this.goOnIfBegun();
+    return taken;
   }
 
   /** Why this workspace's records are no longer taken here, if they are not (0136: intake.ts). */

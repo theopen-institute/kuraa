@@ -4,6 +4,7 @@
 import { claimants, identitiesOf, personOfKey, whoOf, type Who } from './who.js';
 import type { IdentityState } from './kel.js';
 import type { Policy } from './policy.js';
+import type { GenesisState } from './policyOps.js';
 import { claimOf, policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { checkpointsOf, readChain, type Checkpoint, type ChainJudge } from './checkpoints.js';
 import { isEntry, logKey, logOrder, logState, policyByLog } from './log.js';
@@ -61,6 +62,8 @@ export interface SettledRecords {
   disagrees: string[];
   /** The state the log makes with these placed after the chain (log.ts, logState): what the next checkpoint says (nextCheckpoint). */
   stateAfter(placed: readonly string[]): string;
+  /** What the pinned genesis says was settled of who is who before it (1020, begunWith): placed before the chain's. */
+  begun: string[];
 }
 
 /**
@@ -78,7 +81,8 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, writer: null, appointed: 0, open: false, ended: false, dispute: false, keys: [], final: [], waitingFor: null, disagrees: [] };
   const lastId = read.chain.length ? read.chain[read.chain.length - 1]!.id : null;
   const lastAt = lastId ? records.filter((r) => r.kind === 'checkpoint' && r.subject === lastId).map((r) => r.at) : [];
-  const log = logOrder(mine, workspace, read.keys, true, followed);
+  const before = begunWith(mine, workspace, pin);
+  const log = logOrder(mine, workspace, [...before, ...read.keys], true, followed);
   const one = new Map<string, MemberRecord>();
   const claims: string[] = [];
   for (const r of log.order) {
@@ -95,19 +99,45 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,
     stateAfter: (placed) => stateAt(mine, workspace, pin, [...read.keys, ...placed]),
+    begun: before,
   };
 }
 
 /** The state the log makes over what a chain places (`keys`, in its order) and nothing after (log.ts, logState). */
 const stateAt = (records: readonly MemberRecord[], workspace: string, pin: string | null, keys: readonly string[]): string =>
-  logState(logOrder(records, workspace, keys, false).order, workspace, pin);
+  logState(logOrder(records, workspace, [...begunWith(records, workspace, pin), ...keys], false).order, workspace, pin);
+
+/**
+ * What the pinned genesis says the log of before had settled of who is who, in its order (1020: a genesis that goes on
+ * from another): read as placed, before all the chain places. None for a genesis that begins a workspace.
+ */
+export function begunWith(records: readonly MemberRecord[], workspace: string, pin: string | null): string[] {
+  const genesis = pin ? records.find((r) => r.kind === 'policy' && r.workspace === workspace && r.subject === pin) : undefined;
+  const op = genesis ? policyEntry(genesis).op : undefined;
+  return op?.t === 'genesis' ? op.state.who ?? [] : [];
+}
+
+/**
+ * The state a genesis would carry for the log to begin again (1020) from what the first `kept` checkpoints of the
+ * chain read place (all of them: from the chain's end), going on from `pin`: the policy's (Policy.state), with the
+ * entries of who is who in the order settled up to there. Null with no policy there.
+ */
+export function stateBegun(records: readonly MemberRecord[], workspace: string, pin: string, read: Pick<SettledRecords, 'chain' | 'begun'>, kept = read.chain.length): GenesisState | null {
+  const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
+  const keys = [...read.begun, ...read.chain.slice(0, kept).flatMap((c) => c.placed)];
+  const state = policyByLog(logOrder(mine, workspace, keys, false).order, workspace, pin).state?.(pin);
+  if (!state) return null;
+  const who = [...new Set(keys.filter((k) => !k.startsWith('p:')))];
+  return { ...state, ...(who.length ? { who } : {}) };
+}
 
 /** The policy as the log read makes it (log.ts, policyByLog). */
 export const policyRead = (read: Pick<SettledRecords, 'order'>, workspace: string, pin: string | null): Policy => policyByLog(read.order, workspace, pin);
 
 /** What the chain is read by (readChain), from the records held: the log over what a chain places, and who is who by it. */
 export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | null, agreed?: Set<string>): ChainJudge {
-  const placedOnly = (keys: readonly string[]) => logOrder(mine, workspace, keys, false).order;
+  const before = begunWith(mine, workspace, pin);
+  const placedOnly = (keys: readonly string[]) => logOrder(mine, workspace, [...before, ...keys], false).order;
   // Who is who as all the records held say, by one identity's claim on a key alone (0939): a second identity's claim
   // on the owner's key (whoever holds the key can make one) ends no checkpoint it wrote, and what could write one
   // waits on no order of claims, which the chain itself gives.

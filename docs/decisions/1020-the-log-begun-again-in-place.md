@@ -5,7 +5,7 @@ changes: [0136, 0702, 0753, 0915, 0941, 1013]
 ---
 # 1020 · The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
 
-**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Step 1 built; the rest not.**
+**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Steps 1 and 2 built (the host's side, tried between devices in tests, not on real ones); the rest not.**
 The owner: *"I really don't like these arbitrary caps. Isn't there a better way to do this, to distinguish between
 valid and spammy policy statements?"*; of claiming the workspace again as the answer to a log spoiled: *"is there any
 possibility of rewinding the log rather than refounding the workspace? I'm concerned about buggy code, as we've seen
@@ -77,21 +77,27 @@ at apart (*Later*).
    lost after all: 6 below) and the keys that were servers. `Policy.state(after)` (judging.ts, `stateOf`); a judging
    begun from the state a policy says stands as that policy's, but for its links and which operations there were
    (policy-properties.test.ts). *Built.*
-2. **A genesis that goes on from another** (`after`, in its state). *Not built.* As designed:
+2. **A genesis that goes on from another** (`after`, in its state). *Built* (`begun-again.test.ts`: tidied,
+   rewound, one forged by an admin followed by no one, a device that was away). As designed:
    - **What it carries beside the state.** The order the entries of who is who (changes of identities, claims on
      keys, revocations of keys) were settled in (`who`, their keys in the log): they stay on record, and of several
      claims on one key the first in the log stands (0939), so placed again in the tail's order a key could become
      someone else's. They are read as placed, before the chain's places (`log.ts`, `policyOrder.ts`). And the
      workspace's secret sealed to every device in (`secret`, as a removal carries it, 0916), so a device that had
      missed a removal's reads on: the old revocations, placed before the genesis, no longer say the secret.
-   - **Made** by the writer (`Identity.beginAgain`), from a state and the order up to it.
+   - **Made** by the writer (`Identity.beginInPlace`), from a state and the order up to it.
    - **Followed** (`Identity.goOnUnder`) by a device that holds a genesis naming its own as `after`, signed by the
      chain's writer as this device reads it (no chain yet: by a device of the owner's); of several, the least ID.
      It pins it, and lets go of the operations, checkpoints, acks, links and link revocations of before.
    - **The door** takes a genesis only where it is the pinned one or goes on from it; an operation only where it
      holds its parents; a first checkpoint only where it places the pinned genesis. So nothing of before is kept
-     again from a device still behind. With it the seventh audit's simplifications 2 and 4: an operation is never
-     placed before its parents (`parentsFirst` goes), and `lacks` goes.
+     again from a device still behind. Asked only where the log has begun again: records of before 0915 that
+     some workspaces hold (a genesis of the old form beside a start) are taken as they were.
+   - **Left of it:** the seventh audit's simplifications 2 and 4 are not taken with it after all. `lacks` is now
+     reached (a device that does not hold yet an entry the genesis says was settled reads the log up to it and
+     waits), and `parentsFirst` still serves the logs never begun again. **To check with real devices:** someone
+     put back by a rewind after a removal that made the secret anew is not among those the genesis seals it to
+     (it is sealed to the devices in as the rewind is made), and is handed it as their device connects.
 3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing waiting. It keeps the states of the
    last beginnings, for a rewind. *Not built.*
 4. **Rewound**: the owner's device begins again from the state at a checkpoint of the chain, or a beginning kept.

@@ -34,7 +34,8 @@ export type PolicyOp =
    * it, its owner the state's, from which every device judges what follows by one set of rules (0712). A device pins
    * it (`kuraa.genesis`), and every invite link names it: nothing else counts.
    */
-  | { t: 'genesis'; state: GenesisState }
+  /** `secret` (1020): where it goes on from another (`state.after`), the workspace's secret as it is, sealed to every device in. */
+  | { t: 'genesis'; state: GenesisState; secret?: SealedSecret }
   | { t: 'grant'; group: string; who: string; role: Role }
   /**
    * `secret` (0916): the workspace's secret made anew, where the revoke takes someone out of the workspace. `open`
@@ -175,6 +176,12 @@ export interface GenesisState {
   handed?: number;
   /** Keys that have been a server's and are none now. */
   wasServer?: string[];
+  /**
+   * The entries of who is who (changes of identities, claims on keys, revocations of keys) in the order the log of
+   * before had settled them, by their keys in the log (log.ts, logKey): read as placed, before the chain's places, as
+   * of several claims on one key the first in the log stands (0939).
+   */
+  who?: string[];
 }
 
 /**
@@ -215,6 +222,7 @@ export function stateText(s: GenesisState): string {
     ...(s.spaceCuts?.length ? { spaceCuts: s.spaceCuts } : {}),
     ...(s.handed ? { handed: s.handed } : {}),
     ...(s.wasServer?.length ? { wasServer: s.wasServer } : {}),
+    ...(s.who?.length ? { who: s.who } : {}),
   });
 }
 
@@ -276,7 +284,7 @@ const inSpacesText = (tips: string[] | undefined): string[] => (tips ? [`c:${sig
 function encodeOp(op: SignedOp): string {
   switch (op.t) {
     // TRANSITION(0915, until 0.39): a genesis of the old form, by its admins.
-    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state)) : signedText('genesis', signedList(op.admins), '');
+    case 'genesis': return 'state' in op ? signedText('genesis', stateText(op.state), ...sealedSecretText(op.secret)) : signedText('genesis', signedList(op.admins), '');
     case 'grant': return signedText('grant', op.group, op.who, op.role);
     case 'revoke': return signedText('revoke', op.group, op.who, ...(op.cutoff ? [signedList(op.cutoff)] : []), ...inSpacesText(op.inSpaces), ...sealedSecretText(op.secret), ...openText(op.open));
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
@@ -423,6 +431,7 @@ const genesisState = z.object({
   spaceCuts: z.array(z.tuple([hexKey, z.array(z.tuple([spaceId, heads])).refine(firstsAscending)])).refine(firstsAscending).optional(),
   handed: z.int().positive().optional(),
   wasServer: sortedUnique(hexKey).optional(),
+  who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
 })
   .refine((s) => !s.ownerReads || s.sealed === true)
   .refine((s) => !s.sealedRefs || s.sealed === true)
@@ -431,7 +440,7 @@ const genesisState = z.object({
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
 export const policyOp = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState) }),
+  z.object({ t: z.literal('genesis'), state: z.lazy(() => genesisState), secret: z.lazy(() => sealedSecret).optional() }).refine((op) => !op.secret || !!op.state.after),
   z.object({ t: z.literal('grant'), group, who, role }),
   z.object({ t: z.literal('revoke'), group, who, cutoff, inSpaces, secret: sealedSecret.optional(), open }).refine(spacesBesideCutoff),
   z.object({

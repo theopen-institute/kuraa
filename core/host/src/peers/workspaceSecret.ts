@@ -55,6 +55,8 @@ export function currentSecret(order: readonly MemberRecord[], workspace: string,
     if (r.kind === 'policy') {
       const op = r.op;
       if (op && ((op.t === 'revoke' && op.group === WORKSPACE) || op.t === 'drop') && op.secret && policy.counted.has(r.subject)) return { record: r, sealed: op.secret };
+      // The genesis the log began again with (1020) says the secret as it was then: what came before it says none.
+      if (op?.t === 'genesis' && 'secret' in op && op.secret && policy.geneses.includes(r.subject)) return { record: r, sealed: op.secret };
     } else if (r.kind === 'revoke-key' && r.secret && devicesIn.has(r.by) && carries(r)) return { record: r, sealed: r.secret };
   }
   return null;
@@ -97,9 +99,24 @@ export class WorkspaceSecret {
    */
   async sealed(outgoing: ReadonlySet<string>): Promise<SealedSecret | null> {
     if (!outgoing.size) return null;
+    const secret = randomBytes(32).toString('hex');
+    const sealed = await this.sealedTo(secret, outgoing);
+    this.drawn = secret;
+    return sealed;
+  }
+
+  /**
+   * The workspace's secret as it is, sealed to every device in (1020): what a genesis that goes on from another
+   * carries, so that a device that had missed the removal that made it reads on. Null where this device has none.
+   */
+  async sealedNow(): Promise<SealedSecret | null> {
+    const secret = (await this.ctx.workspace())?.secret;
+    return secret ? this.sealedTo(secret, new Set()) : null;
+  }
+
+  private async sealedTo(secret: string, outgoing: ReadonlySet<string>): Promise<SealedSecret> {
     const records = await this.ctx.records();
     const [devices, who] = await Promise.all([this.ctx.devices(records), this.ctx.who(records)]);
-    const secret = randomBytes(32).toString('hex');
     const to = new Map<string, string>();
     let unnamed = 0;
     for (const device of devices.in.keys()) {
@@ -113,8 +130,7 @@ export class WorkspaceSecret {
       const id = lockboxFor(xwing);
       if (!to.has(id)) to.set(id, sealToKey(xwing, Buffer.from(secret, 'hex'), SECRET_PURPOSE));
     }
-    if (unnamed) this.ctx.log(`peers: the workspace's secret made anew is sealed to no X-Wing key for ${unnamed} device(s) that named none: handed to each as it connects`);
-    this.drawn = secret;
+    if (unnamed) this.ctx.log(`peers: the workspace's secret is sealed to no X-Wing key for ${unnamed} device(s) that named none: handed to each as it connects`);
     return { hash: secretHashOf(secret), to: [...to].sort(([a], [b]) => (a < b ? -1 : 1)) };
   }
 

@@ -159,41 +159,34 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(h.judge(read.order).role(cy.id, (forged!.op as { group: string }).group)).toBeNull();
   });
 
-  it('reads a fork one way: the branch of the writer appointed last; the loser’s operations are placed again', () => {
+  it('reads a fork one way: the writer’s branch; a second writer appointed while the first stands is not read, and its operations are placed by the first', () => {
     const h = history();
     const phone = h.O.device();
     const bo = h.person();
     const cy = h.person();
     const c0 = h.next(h.O.key)!;
     // Each of the owner's devices lets one person in, apart from the other, and writes a checkpoint from c0: the
-    // laptop as the writer it is, the phone made the writer (its person asked).
+    // laptop as the writer it is, the phone appointing itself (a changed app: ours does not, while the laptop stands).
     const boIn = h.letIn(h.O.key, bo, [h.genesis.id]);
     const cyIn = h.letIn(phone, cy, [h.genesis.id]);
     const a = h.checkpoint(c0.subject, h.keysOf(boIn), h.O.key);
     const b = h.checkpoint(c0.subject, h.keysOf(cyIn), phone);
-    const tie = h.read();
-    const least = b;
-    const lost = boIn;
     expect(a.n).toBeUndefined();
-    expect(h.ids(tie.chain)).toEqual([c0.subject, least.subject]);
-    // The loser's operations are in the tail, and judged there: both people are in.
-    expect(tie.tail.map(recordKey)).toEqual(h.keysOf(lost));
-    expect(h.judge(tie.order).role(bo.id)).toBe('member');
-    expect(h.judge(tie.order).role(cy.id)).toBe('member');
-    // The next checkpoint places them: whichever device writes next continues the chain it read.
-    const c2 = h.next(phone)!;
-    expect(c2.previous).toBe(least.subject);
-    expect(c2.placed).toEqual(h.keysOf(lost));
-    const settled = h.read();
-    expect(settled.tail).toEqual([]);
-    const lostIds = [lost.admit.id, lost.joined.id];
-    expect(settled.placed.map(subject)).toEqual([...h.entries.map((e) => e.id).filter((id) => !lostIds.includes(id)), ...lostIds]);
-    expect(h.judge(settled.order).role(bo.id)).toBe('member');
-    expect(h.judge(settled.order).role(cy.id)).toBe('member');
-    // The laptop going on from its own, however long, is the writer of before: not read.
-    const more = h.checkpoint(a.subject, h.keysOf(cyIn), h.O.key, false);
-    const again = h.checkpoint(more.subject, [h.keyOf(h.genesis)], h.O.key, false);
-    expect(h.ids(h.read([...h.records.filter((r) => r !== c2), more, again]).chain)).toEqual([c0.subject, b.subject]);
+    expect(b.n).toBe(2);
+    const read = h.read();
+    expect(h.ids(read.chain)).toEqual([c0.subject, a.subject]);
+    // What the phone placed is in the tail, and judged there: both people are in.
+    expect(read.tail.map(recordKey)).toEqual(h.keysOf(cyIn));
+    expect(h.judge(read.order).role(bo.id)).toBe('member');
+    expect(h.judge(read.order).role(cy.id)).toBe('member');
+    // The writer places them; the phone's branch, however long, is never read while the laptop's key is the owner's.
+    const c2 = h.next(h.O.key)!;
+    expect(c2.previous).toBe(a.subject);
+    expect(c2.placed).toEqual(h.keysOf(cyIn));
+    const more = h.checkpoint(b.subject, h.keysOf(boIn), phone, true, null);
+    h.checkpoint(more.subject, [h.keyOf(h.genesis)], phone, true, null);
+    expect(h.ids(h.read().chain)).toEqual([c0.subject, a.subject, c2.subject]);
+    expect(h.read().tail).toEqual([]);
   });
 
   it('passes the pen at a handover, and a stale device of the old owner cannot take it back', () => {
@@ -221,7 +214,7 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(h.judge(h.read().order).owner).toBe(bo.id);
   });
 
-  it('a device of the owner’s revoked writes no more once its revocation is placed; a chain of its own from before, appointing itself, is read: a dispute (1013)', () => {
+  it('a device of the owner’s revoked writes no more once its revocation is placed; a chain of its own from before, appointing itself, is not read (1013)', () => {
     const h = history();
     const phone = h.O.device();
     const bo = h.person();
@@ -246,45 +239,50 @@ describe('the policy settled by checkpoints (0903)', () => {
     const p2 = h.checkpoint(p1.subject, [h.keyOf(deeIn.joined)], phone);
     const p3 = h.checkpoint(p2.subject, h.keysOf(cyIn), phone);
     const held = new Map(h.records.filter((r) => r.kind === 'policy' || r.kind === 'revoke-key').map((r) => [recordKey(r), r]));
-    // The phone's branch has had two writers, the laptop's one: it is read, on every device. Nothing in the rule
-    // tells a thief from an owner moving the writer; the people do, and claim the workspace again (1013).
-    expect(readChain(held, checkpointsOf(h.records, WS), h.chainJudge).chain.map((c) => c.id)).toEqual([c1.subject, p1.subject, p2.subject, p3.subject]);
+    // It appointed itself while the laptop's term stood: no writer, and its branch is not read.
+    expect(readChain(held, checkpointsOf(h.records, WS), h.chainJudge).chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
     // Had it not appointed itself, it would be no writer's, and count for nothing.
     const plain = h.checkpoint(c1.subject, [h.keyOf(deeIn.admit)], phone, false, null);
     expect(readChain(held, checkpointsOf([...h.records.filter((r) => ![p1, p2, p3].includes(r)), plain], WS), h.chainJudge).chain.map((c) => c.id)).toEqual([c1.subject, c2.subject, c3.subject]);
   });
 
   describe('one writer at a time (1013)', () => {
-    it('only the writer’s key writes on; another device of the owner’s becomes the writer by saying so, and the one before writes no more', () => {
+    it('only the writer’s key writes on; another device of the owner’s becomes the writer only once the first is signed out', () => {
       const h = history();
       const phone = h.O.device();
       const [bo, cy, dee] = [h.person(), h.person(), h.person()];
-      const boIn = h.letIn(h.O.key, bo);
+      h.letIn(h.O.key, bo);
       const c1 = h.next(h.O.key)!;
       expect(h.read().writer).toBe(hex(h.O.key.signing));
       expect(h.read().appointed).toBe(1);
       const cyIn = h.letIn(h.O.key, cy);
-      // The phone, saying nothing of the writer: no checkpoint. Nor with a number that is not the next, nor the writer appointing itself again.
+      // The phone, saying nothing of the writer: no checkpoint. Nor saying it is the second while the laptop stands,
+      // nor with a number that is not the next, nor the writer appointing itself again.
       h.checkpoint(c1.subject, h.keysOf(cyIn), phone, true, null);
-      h.checkpoint(c1.subject, h.keysOf(cyIn), phone, true, { n: 3, key: hex(phone.signing) });
+      h.checkpoint(c1.subject, h.keysOf(cyIn), phone, true, { n: 2, key: hex(phone.signing) });
+      h.checkpoint(c1.subject, [], phone, true, { n: 2, key: hex(phone.signing) });
       h.checkpoint(c1.subject, h.keysOf(cyIn), h.O.key, true, { n: 2, key: hex(h.O.key.signing) });
       expect(h.ids(h.read().chain)).toEqual([c1.subject]);
-      // Saying it is the second: the writer from there on, placing nothing if it likes.
-      const c2 = h.checkpoint(c1.subject, [], phone, true, { n: 2, key: hex(phone.signing) });
+      // The laptop signed out (lost), its revocation placed by the checkpoint that appoints: the phone is the writer.
+      const cut = h.revokeKey(hex(h.O.key.signing), phone);
+      h.checkpoint(c1.subject, [...h.keysOf(cyIn), recordKey(cut)], phone, true, { n: 3, key: hex(phone.signing) });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject]);
+      const c2 = h.checkpoint(c1.subject, [...h.keysOf(cyIn), recordKey(cut)], phone, true, { n: 2, key: hex(phone.signing) });
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
       expect(h.read().writer).toBe(hex(phone.signing));
-      // The laptop writes on beside it, twice as long: one writer fewer, not read. On it, it writes no more.
+      // The laptop writes on beside it, twice as long: not read. Nor after the phone's.
       const l1 = h.checkpoint(c1.subject, [h.keyOf(cyIn.admit)], h.O.key, true, null);
       const l2 = h.checkpoint(l1.subject, [h.keyOf(cyIn.joined)], h.O.key, true, null);
-      h.checkpoint(l2.subject, h.keysOf(h.letIn(h.O.key, dee)), h.O.key, true, null);
+      h.checkpoint(l2.subject, [recordKey(cut)], h.O.key, true, null);
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, c2.subject]);
-      h.checkpoint(c2.subject, h.keysOf(cyIn), h.O.key, true, null);
+      const deeIn = h.letIn(phone, dee);
+      h.checkpoint(c2.subject, h.keysOf(deeIn), h.O.key, true, null);
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
       const c3 = h.next(phone)!;
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
-      expect(h.judge(h.read().order).role(bo.id)).toBe('member');
-      expect(boIn).toBeDefined();
+      expect(h.judge(h.read().order).role(cy.id)).toBe('member');
+      expect(h.judge(h.read().order).role(dee.id)).toBe('member');
     });
 
     it('no one’s key but a device’s of the owner’s is appointed', () => {
@@ -303,23 +301,26 @@ describe('the policy settled by checkpoints (0903)', () => {
       h.letIn(h.O.key, h.person());
       const c1 = h.next(h.O.key)!;
       const cyIn = h.letIn(h.O.key, h.person());
-      const a = h.checkpoint(c1.subject, h.keysOf(cyIn), phone, true, { n: 2, key: hex(phone.signing) });
-      expect(h.read().dispute).toBe(false);
-      const b = h.checkpoint(c1.subject, h.keysOf(cyIn), tablet, true, { n: 2, key: hex(tablet.signing) });
+      // The laptop lost and signed out: the phone and the tablet, apart, each place that and go on as the writer.
+      const cut = h.revokeKey(hex(h.O.key.signing), phone);
+      const placed = [...h.keysOf(cyIn), recordKey(cut)];
+      const a = h.checkpoint(c1.subject, placed, phone, true, { n: 2, key: hex(phone.signing) });
+      const b = h.checkpoint(c1.subject, placed, tablet, true, { n: 2, key: hex(tablet.signing) });
       const least = a.subject < b.subject ? a : b;
       expect(h.ids(h.read().chain)).toEqual([c1.subject, least.subject]);
+      expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, least.subject]);
       // As many writers on each, both the owner's own devices: one is read, and it is no dispute.
       expect(h.read().dispute).toBe(false);
-      expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, least.subject]);
       // The other goes on: the longer now.
       const other = least === a ? b : a;
-      const deeIn = h.letIn(h.O.key, h.person());
-      const more = h.checkpoint(other.subject, h.keysOf(deeIn), other === a ? phone : tablet, true, null);
+      const by = other === a ? phone : tablet;
+      const deeIn = h.letIn(by, h.person());
+      const more = h.checkpoint(other.subject, h.keysOf(deeIn), by, true, null);
       expect(h.ids(h.read().chain)).toEqual([c1.subject, other.subject, more.subject]);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, other.subject, more.subject]);
     });
 
-    it('two branches with as many writers that end with two owners are a dispute, until the next appointment', () => {
+    it('two branches with as many writers that end with two owners are a dispute', () => {
       const h = history();
       const bo = h.person();
       const oldPhone = h.O.device();
@@ -328,17 +329,27 @@ describe('the policy settled by checkpoints (0903)', () => {
       const handover = h.add(h.handover(h.O, h.O.key, bo), h.O.key);
       const c2 = h.next(h.O.key)!;
       expect(c2.placed).toEqual([h.keyOf(handover)]);
-      // Bo's device goes on after the handover; the old owner's phone becomes the writer beside it, from before it.
+      // Bo's device goes on after the handover. From before it, the old owner's phone signs the laptop out and goes
+      // on as the writer beside it (a changed app, or a phone that never saw the handover).
       const c3 = h.checkpoint(c2.subject, [], bo.key, true, { n: 2, key: hex(bo.key.signing) });
       expect(h.read().dispute).toBe(false);
-      h.checkpoint(c1.subject, [], oldPhone, true, { n: 2, key: hex(oldPhone.signing) });
+      const cut = h.revokeKey(hex(h.O.key.signing), oldPhone);
+      h.checkpoint(c1.subject, [recordKey(cut)], oldPhone, true, { n: 2, key: hex(oldPhone.signing) });
       expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
       expect(h.read().dispute).toBe(true);
-      const bos = bo.device();
-      const c4 = h.checkpoint(c3.subject, [], bos, true, { n: 3, key: hex(bos.signing) });
-      expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject, c4.subject]);
-      expect(h.read().dispute).toBe(false);
     });
+  });
+
+  it('a checkpoint that says no state is read all the same: the state is a check, and optional', () => {
+    const h = history();
+    h.letIn(h.O.key, h.person());
+    const said = nextCheckpoint(h.read())!;
+    const appoints = { n: 1, key: hex(h.O.key.signing) };
+    const id = checkpointId(null, said.placed, undefined, appoints);
+    expect(id).not.toBe(checkpointId(null, said.placed, NO_STATE, appoints));
+    h.records.push(signRecord({ kind: 'checkpoint', workspace: WS, subject: id, placed: said.placed, n: 1, signer: appoints.key, proof: sign(checkpointMessage(WS, id), h.O.key.signing, 'device'), at: 1 }, h.O.key.device));
+    expect(h.ids(h.read().chain)).toEqual([id]);
+    expect(h.read().tail).toEqual([]);
   });
 
   it('a checkpoint placing what is placed already, or nothing, or not saying its own ID, counts for nothing', () => {

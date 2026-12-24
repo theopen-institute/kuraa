@@ -49,7 +49,9 @@ export interface Log {
 // thing no later entry undoes: beside a cut of its key it falls after it and counts for nothing, made again if it
 // was meant. What else was made beside a cut, held and not placed, counts, and is undone by a new entry if it
 // should not.
-const CLAIM = 1, OPERATION = 2, EVENT = 3, CUT = 4, HANDOVER = 5;
+const EVENT = 0, CLAIM = 1, OPERATION = 2, REMOVAL = 3, CUT = 4, HANDOVER = 5;
+/** An operation that takes away: someone out, a computer dropped, a link closed. After what was made beside it (as a key's cut is). */
+const rankOf = (r: MemberRecord) => (r.op?.t === 'owner' ? HANDOVER : r.op?.t === 'revoke' || r.op?.t === 'drop' || r.op?.t === 'unlink' ? REMOVAL : OPERATION);
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -147,6 +149,16 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const ops = new Map([...held.values()].filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
   const linear = linearOrder([...ops.values()].map(policyEntry)).map((e) => e.id);
   const whole = new Set(linear);
+  // Nor is one placed that names its maker (0918) where no statement of theirs for its key is here yet: placed before
+  // it, it would count for nothing for good.
+  for (const id of linear) {
+    const r = ops.get(id)!;
+    if (done.has(`p:${id}`)) continue;
+    const stated = r.person === undefined || [...claims.keys()].some((k) => k.startsWith(`c:${r.person}${r.signer}`));
+    if (stated && policyEntry(r).parents.every((p) => whole.has(p))) continue;
+    whole.delete(id);
+    if (!stated) waits.set(`p:${id}`, `s:${r.signer}`);
+  }
   const left = [...ops.keys()].filter((id) => !whole.has(id) && !done.has(`p:${id}`)).sort();
   // Each waits for the first operation before it that is not held.
   const lacking = (id: string): string => {
@@ -161,8 +173,8 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
     return id;
   };
-  for (const id of left) waits.set(`p:${id}`, lacking(id));
-  for (const id of linear) if (!done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, ops.get(id)!.op?.t === 'owner' ? HANDOVER : OPERATION);
+  for (const id of left) if (!waits.has(`p:${id}`)) waits.set(`p:${id}`, lacking(id));
+  for (const id of linear) if (whole.has(id) && !done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, rankOf(ops.get(id)!));
   // The revocations: each after the operations its maker had seen that are held (one naming an operation not held
   // waits for nothing: it would wait for good where that operation was let go of).
   for (const [key, r] of held) if (r.kind === 'revoke-key' && !done.has(key)) node(key, r, CUT);

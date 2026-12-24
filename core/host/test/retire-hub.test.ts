@@ -9,6 +9,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { PersonHere, RetirePlan, RetiringShown, TakenOverShown } from '@kuraa-writer/core-routes';
 import { DeviceHub, DevicePeople, startHub, type RunningHub } from './kuraa-host.js';
 import { youDir } from '../src/youStore.js';
+import { RETIRING } from '../src/person-routes.js';
 import { createPerson, severalPeople, signingFile, signingKey } from '../src/peers/person.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -44,6 +45,9 @@ const link = async (h: RunningHub, id: string) => (await call<{ link: string }>(
 const people = (h: RunningHub, id: string) => call<{ people: { owner: string | null; people: { id: string; goesOn?: { id: string; may: boolean } }[] } }>(h, `/w/${id}/api/peers`).then((r) => r.people);
 const standing = (h: RunningHub) => call<{ retiring: RetiringShown | null; taken: TakenOverShown[] }>(h, '/api/person/retire');
 const text = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
+
+// Not offered in 0.37: the host refuses to begin one unless this is set (person-routes.ts).
+RETIRING.offered = true;
 
 describe('an identity retired from the app (1010)', () => {
   it('into someone signed in on the same device: the workspaces theirs, with their history; one of someone else’s once they say yes; the retired one signed out only then', async () => {
@@ -82,6 +86,11 @@ describe('an identity retired from the app (1010)', () => {
       const labHere = (await call<{ workspace: { id: string; path: string } }>(a, '/hub/api/workspaces', { kind: 'join', invitation: await link(b, lab.id), name: 'Lab' }, 201)).workspace;
       await vi.waitFor(async () => expect((await people(b, lab.id)).people).toHaveLength(2), { timeout: 20_000 });
 
+      // As 0.37 has it, not offered: the host begins none.
+      RETIRING.offered = false;
+      await call(a, '/api/person/retire/plan', { folder: gF }, 404);
+      await call(a, '/api/person/retire', { folder: gF, leave: [] }, 404);
+      RETIRING.offered = true;
       const { plan } = await vi.waitFor(() => call<{ plan: RetirePlan }>(a, '/api/person/retire/plan', { folder: gF }), { timeout: 20_000 });
       expect(plan.to).toEqual({ id: grace, name: 'Grace' });
       expect(plan.workspaces.map((w) => [w.name, w.place, w.there, !!w.asks, w.stays])).toEqual([['Thesis', 'owner', false, false, undefined], ['Shared', 'owner', true, false, undefined], ['Lab', 'member', false, true, undefined]]);

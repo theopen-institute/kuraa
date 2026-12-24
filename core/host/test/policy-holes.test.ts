@@ -335,7 +335,7 @@ describe('a handover is final, whoever reads (0974)', () => {
     expect(newcomer(w)().owner).toBe(dee.id);
   });
 
-  it('two of the owner’s devices each placing the handover, apart: neither branch loses for it, the longer read', () => {
+  it('two of the owner’s devices each placing the handover, apart: the writer’s is read, and the new owner goes on after it', () => {
     const w = workspace();
     const phone = device();
     const bo = person();
@@ -349,22 +349,24 @@ describe('a handover is final, whoever reads (0974)', () => {
     const onPhone = checkpoint({ previous: first.subject, placed: [`p:${extra.id}`, `p:${handover.id}`] }, phone);
     w.records.push(onPhone);
     const cy = w.op(member(person()), bos, [handover.id]);
+    // After the phone's (which appointed itself while the laptop's term stood: no writer), Bo's is not read; after the laptop's, it is.
     w.records.push(checkpoint({ previous: onPhone.subject, placed: [`p:${cy.id}`] }, bos));
+    expect(recordOrder(w.records, WS, w.genesis.id).chain.map((c) => c.id)).not.toContain(onPhone.subject);
+    const byLaptop = w.read().chain.at(-1)!.id;
+    const byBo = checkpoint({ previous: byLaptop, placed: [`p:${extra.id}`, `p:${cy.id}`] }, bos);
+    w.records.push(byBo);
     const read = recordOrder(w.records, WS, w.genesis.id);
-    expect(read.chain.map((c) => c.id)).toContain(onPhone.subject);
+    expect(read.chain.at(-1)!.id).toBe(byBo.subject);
+    expect(read.tail).toEqual([]);
     expect(policyRead(read, WS, w.genesis.id).owner).toBe(bo.id);
   });
 
   // A stolen device of the owner's, revoked: its holder forks from before the revocation and hands the workspace to
-  // an identity of their own. The handover's key, and the checkpoint's, are cut by their own person: it is no reason
-  // for the owner's branch to lose, and the order reads it as before (a revoked key's branch loses).
-  // Since 0.37 a handover is its giver's identity's act alone, and a device of the owner's holds the identity's key: so
-  // a stolen one can make it. The act is the identity's whatever is said of the device key since (0979: or its giver
-  // could take a handover back by revoking the key and forking from before it), so the branch that makes it final
-  // wins, though the other had revoked the key first. The two cannot be told apart from the records. Left so by the
-  // owner (1013, 23 December): the way out is the workspace claimed again, a fork, not a rule. By a device's key alone,
-  // as before 0.37, such a handover took nothing.
-  it('a stolen device’s handover by its owner’s identity’s act, on a branch from before its key’s revocation, takes the workspace', () => {
+  // an identity of their own, by the identity's own act (a device of the owner's holds the identity's key). Till 24
+  // December that branch, appointing itself, was read (left so by the owner on the 23rd: the way out a fork). Since an
+  // appointment counts only where the writer's term has ended, it is not: the laptop's term stood, and the handover,
+  // by a key whose revocation the chain had placed, counts for nothing.
+  it('a stolen device’s handover by its owner’s identity’s act, on a branch from before its key’s revocation, takes nothing', () => {
     const w = workspace();
     const phone = device();
     w.records.push(statement(phone, w.ada), signs(phone));
@@ -380,10 +382,10 @@ describe('a handover is final, whoever reads (0974)', () => {
     w.records.push(record(taken, phone));
     w.records.push(checkpoint({ previous: w.read().chain[0]!.id, placed: [`p:${taken.id}`] }, phone));
     const read = newcomer(w);
-    expect(read().owner).toBe(mal.id);
+    expect(read().owner).toBe(w.ada.id);
     const r = recordOrder(w.records, WS, w.genesis.id);
-    expect(r.chain.map((c) => c.id)).not.toContain(honest.subject);
-    expect(r.final).toEqual([taken.id]);
+    expect(r.chain.map((c) => c.id)).toContain(honest.subject);
+    expect(r.final).toEqual([]);
     // By the device's key alone it takes nothing, the honest chain read whole.
     const w2 = workspace();
     const phone2 = device();
@@ -789,7 +791,7 @@ describe('a checkpoint is its signing key’s (0940)', () => {
     expect(readRecord(JSON.parse(JSON.stringify(signRecord(bare, w.laptop.device))))).toBeNull();
   });
 
-  it('a revoked key’s chain from before its revocation, appointing itself, is read as the one with more writers: a dispute; a key that is no one’s adds nothing to it', () => {
+  it('a revoked key’s chain from before its revocation, appointing itself, is not read; a key that is no one’s adds nothing to it', () => {
     const w = workspace();
     const phone = device();
     w.records.push(statement(phone, w.ada), signs(phone));
@@ -810,10 +812,10 @@ describe('a checkpoint is its signing key’s (0940)', () => {
       w.records.push(c, checkpoint({ ...said, state: c.state }, phone, stranger));
       previous = c.subject;
     }
-    // Nothing in the rule tells this from the owner moving the writer to her phone: the people do (1013).
-    expect(w.read().chain.map((c) => c.id)).not.toContain(honest.subject);
-    expect(w.read().chain).toHaveLength(3);
-    expect(w.read().writer).toBe(hex(phone.signing));
+    // It appointed itself while the laptop's term stood: no writer (1013, 24 December).
+    expect(w.read().chain.map((c) => c.id)).toContain(honest.subject);
+    expect(w.read().chain).toHaveLength(2);
+    expect(w.read().writer).toBe(hex(w.laptop.signing));
     expect(w.read().chain.every((c) => !c.signers.includes(hex(stranger)))).toBe(true);
   });
 });
@@ -1008,9 +1010,10 @@ describe('three branches at once: the same chain however the records came (1013)
     const all = [phones, laptops, tablets];
     const orders = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
     const ends = orders.map((o) => recordOrder([...shared, ...o.flatMap((i) => all[i]!.records)], WS, w.genesis.id).chain.at(-1)!.id);
-    // The laptop's, the longest, is out (its key cut on the phone's); of the two left, the tablet's is the longer.
-    expect(new Set(ends)).toEqual(new Set([tablets.end]));
-    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).chain.at(-1)!.id).toBe(tablets.end);
+    // The phone's is the one read: it placed the laptop's key's cut, so its appointment counts. The laptop's, the
+    // longest, has a writer fewer; the tablet's appointed itself while the laptop's term stood.
+    expect(new Set(ends)).toEqual(new Set([phones.end]));
+    expect(recordOrder([...w.records].reverse(), WS, w.genesis.id).chain.at(-1)!.id).toBe(phones.end);
   });
 });
 

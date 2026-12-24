@@ -321,7 +321,7 @@ export const settingsStrings = {
     /** 0862: no one else, no server and no backup keeps a copy: losing your devices loses it, recovery key or not. */
     yoursAlone: 'Only your own devices have a copy of this workspace. If you lose them all, it is gone, even with your recovery key. Add a server, or a personal backup, to keep a copy elsewhere.',
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
-    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online, or once the owner confirms them on another of their devices, in People.', 'since'),
+    unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online. If that device is lost, the owner signs it out and another of theirs takes over.', 'since'),
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
     /** 1013: two branches of checkpoints with as many writers, that end with two owners. */
     dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',

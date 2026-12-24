@@ -6,7 +6,8 @@
 //
 // One device writes them at a time: the writer, a signing key (1013, the owner, 23 December: two chains are a fork,
 // and among people who trust each other a fork is theirs to settle). A checkpoint that says so (`appoints`: "the
-// chain's n-th writer is the key I am signed with") makes its key the writer, where n is one more than the chain has
+// chain's n-th writer is the key I am signed with") makes its key the writer, where there is no writer to go on (none
+// yet; its term ended; its key cut by what this checkpoint places), n is one more than the chain has
 // had and the key is a device's of the owner's, as the policy stands at the end of the checkpoint before it (the
 // first: over its own places) and as the log stands with the checkpoint's own places (so an owner who has recovered
 // their identity appoints the device they recovered on, in the checkpoint that places the recovery). Any other
@@ -36,32 +37,36 @@ export interface Checkpoint {
   previous: string | null;
   /** The records it places after `previous`, in order, each by its key (recordKey). */
   placed: string[];
-  /** What it says the log makes up to its last place (log.ts, logState): a device that works out another says so (1013). */
-  state: string;
+  /**
+   * What it says the log makes up to its last place (log.ts, logState): a device that works out another says so (1013).
+   * A check and no part of what a checkpoint must say: one that says none is read all the same, so a later version
+   * may say another kind of state, or none, with no change of protocol.
+   */
+  state?: string;
   /** The signing key it was said with: the key a record of it names and is signed by (0940). */
   signers: string[];
   /** It makes its signing key the chain's n-th writer (its ID says so, and the key). */
   appoints?: number;
 }
 
-export function checkpointId(previous: string | null, placed: readonly string[], state: string, appoints?: { n: number; key: string }): string {
-  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}\0state\0${state}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}`).digest('hex');
+export function checkpointId(previous: string | null, placed: readonly string[], state: string | undefined, appoints?: { n: number; key: string }): string {
+  return hashing('sha256').update(`checkpoint\0${previous ?? ''}\0${placed.join('\0')}${state ? `\0state\0${state}` : ''}${appoints ? `\0writer\0${appoints.n}\0${appoints.key}` : ''}`).digest('hex');
 }
 
 /**
  * The checkpoints among `records` of this workspace, those saying the same (the same ID) as one, each with the signing
- * keys it was said with. One that says no state, or names no signing key, is none: made before the log began again
- * (1013), it is read by no device.
+ * keys it was said with. One that names no signing key is none. One made before the log began again (1013) appoints
+ * no writer, and a chain begins only with a checkpoint that does (readChain): none of before is read.
  */
 export function checkpointsOf(records: readonly MemberRecord[], workspace: string): Checkpoint[] {
   const byId = new Map<string, Checkpoint>();
   for (const r of records) {
-    if (r.kind !== 'checkpoint' || r.workspace !== workspace || !r.placed || !r.state || !r.signer) continue;
+    if (r.kind !== 'checkpoint' || r.workspace !== workspace || !r.placed || !r.signer) continue;
     const previous = r.previous ?? null;
     // One whose ID is not what it says: no checkpoint (made by hand).
     if (r.subject !== checkpointId(previous, r.placed, r.state, r.n !== undefined ? { n: r.n, key: r.signer } : undefined)) continue;
     let c = byId.get(r.subject);
-    if (!c) byId.set(r.subject, (c = { id: r.subject, previous, placed: r.placed, state: r.state, signers: [], ...(r.n !== undefined ? { appoints: r.n } : {}) }));
+    if (!c) byId.set(r.subject, (c = { id: r.subject, previous, placed: r.placed, ...(r.state ? { state: r.state } : {}), signers: [], ...(r.n !== undefined ? { appoints: r.n } : {}) }));
     if (!c.signers.includes(r.signer)) c.signers.push(r.signer);
   }
   return [...byId.values()];
@@ -231,6 +236,10 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       const policy = step.c ? judged(step) : judged(next);
       const key = c.signers[0]!;
       if (!policy.owner || !judge.is(keysOf(next), key, policy.owner) || policy.out.keys.has(key)) continue;
+      // And only where there is no writer to go on: its term ended before this, or by what this places (its key cut).
+      // Else a second writer, appointed while the first was away, put out what the first had settled meanwhile
+      // (the review of 24 December).
+      if (step.writer && !step.open && !judged(next).out.keys.has(step.writer) && judge.is(keysOf(next), step.writer, policy.owner)) continue;
       next.writer = key;
       next.n = c.appoints;
     }
@@ -292,7 +301,7 @@ export interface CheckpointSaid {
 /**
  * What the writer would write next: the first of the tail (at most MOST_PLACED entries, and none from the first
  * naming a record not held: `settles`), after the last checkpoint of the chain; null where nothing may be placed, or the
- * chain waits for a record not held. `appoints`: it makes this key the next writer, and may then place nothing, and
+ * chain waits for a record not held. `appoints`: it makes this key the next writer, and may then
  * write beside a checkpoint the chain waits at (the writer's, naming a record that does not come).
  * `stateAfter`: the state the log makes with these placed too (recordOrder gives it); none: a test's reading, whose
  * judge asks for none.

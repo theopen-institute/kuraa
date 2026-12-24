@@ -114,7 +114,8 @@ identities' claims on one key, which only whoever holds the key can make, the fi
 key under a second identity takes back nothing the key did. Invite links, acknowledgements and which key each
 device signs with (`signs`) are not placed: nothing of who is in depends on them. A checkpoint also says the
 **state** the log makes up to its last place (a hash of who owns the workspace, who is in and as what, what each
-may do, which keys and people are out, and whose each signing key is: `logState`). A device follows the chain
+may do, which keys and people are out, and whose each signing key is: `logState`). It is optional in a checkpoint's form, so a later
+version may say another kind of state, or none. A device follows the chain
 whatever state its checkpoints say; where its last says another than the device works out from the same entries,
 Health says at once that this device and the owner's read the workspace differently (two versions of Kuraa, or a
 bug). The state is a check and no more: every device
@@ -144,16 +145,17 @@ names the signing key it is said with and carries that key's signature
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
 - **Written as changes come.** The writer, holding records the chain does not place, writes the next checkpoint
   after a wait of a second or two; at most 500 records in one. Another device of the owner's writes only to become
-  the writer: by itself where there is none to wait for (no checkpoint yet, a handover placed, the writer's key
-  revoked or left behind by a recovery; once such a cut is placed, nothing the old writer's key writes counts), and
-  where its person asks: **People says, on a device of the owner's, when changes have waited an hour for another of
-  their devices, and offers *Confirm them on this device***. That also gets past a checkpoint of the old writer's
-  naming a change that never arrives. While
-  the writer is away the changes count all the same, from the part not placed; they are only not fixed in their
-  place.
+  the writer, and only where there is none to go on: no checkpoint yet, a handover placed, or the writer's key
+  revoked or left behind by a recovery (the checkpoint that appoints the next places that cut; after it nothing the
+  old writer's key writes counts). No device is made the writer over one whose term stands: for a day *Confirm them
+  on this device* did that, and pressed on a device that was offline it put out what the first writer had settled
+  meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
+  **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over by
+  itself**, also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
+  of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
 - **Which branch is read, of several.** The one with the most writers appointed, then the longest, then the one
   whose first differing checkpoint has the least ID: one rule, of all the branches held at once, the same
-  whatever order the records came in. A recovery, a handover and the owner moving the writer are each the next
+  whatever order the records came in. A recovery, a handover and a lost writer signed out are each the next
   appointment, and so go on over whatever the writer of before writes beside them. Nothing else is asked: not who
   gave the workspace away, not whose key is cut. **Two branches with as many writers are a dispute.** Every device
   reads the same one of them. Where both end with the same owner (two of their own devices, apart for a while), there
@@ -179,9 +181,12 @@ names the signing key it is said with and carries that key's signature
 - **What is not placed yet: nothing taken away from what was made beside it** (1013). Each entry comes after what
   it rests on: a change after its parents and after the claim on the key that made it, a claim after the
   identity's change that brought in the key stating it, a revocation after the changes its maker says it had
-  seen. Of those free to go, the identities that begin, the claims and the changes go first; then what cuts a
+  seen; a change that names its maker waits for their claim on its key to be here. Of those free to go, the
+  identities that begin, the claims and the changes go first; then what takes away (someone taken out, a device
+  dropped, a link closed); then what cuts a
   key (a revocation; a recovery or move of an identity, which leaves keys behind); last a handover. So someone
-  let in by a device that is then lost or revoked, before the writer had placed it, stays in; what a cut key made
+  let in by an admin who was being taken out at that moment, or by a device that is then lost or revoked, before
+  the writer had placed it, stays in; what a cut key made
   beside its cut counts, and is undone by a new change if it should not; and a handover made beside a cut of its
   key, the one thing no later change undoes, counts for nothing and is made again if it was meant
   ([0945](../decisions/0945-a-handover-placed-with-its-keys-revocation.md)). Once the writer has placed a cut,

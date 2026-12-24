@@ -88,15 +88,20 @@ describe('the writer lost', () => {
     expect((await phone.id.settled()).tail).toHaveLength(1);
     expect(await pw.writeNow(), 'the phone writes, as the writer’s key was left behind').not.toBeNull();
   });
-  it('its last checkpoint naming a record that never comes: the owner’s other device can take over', async () => {
-    const { phone, laptop, laptopKey, pw } = await adas();
+  it('its last checkpoint naming a record that never comes: signed out, the owner’s other device goes on past it', async () => {
+    const { ada, phone, laptop, laptopKey, pw } = await adas();
     const last = (await laptop.id.settled()).chain.at(-1)!;
     const placed = [`p:${'ef'.repeat(32)}`], state = 'ab'.repeat(32);
     const cid = checkpointId(last.id, placed, state);
     await laptop.id.decide('checkpoint', cid, { placed, state, previous: last.id, signer: hex(laptopKey), proof: sign(checkpointMessage((await laptop.id.workspace())!.id, cid), laptopKey as never, 'device') });
     await give(laptop, phone);
     expect((await phone.id.settled()).waitingFor).toBe(placed[0]);
-    expect(await pw.takeOver(), 'Confirm them on this device').toBe(true);
+    // While the laptop's term stands, no one writes beside it (what it settled meanwhile would be put out).
+    expect(await pw.writeNow()).toBeNull();
+    await revokeBy(phone, ada, laptopKey, { lost: true });
+    expect((await pw.writeNow())?.appoints?.n).toBe(2);
+    expect((await pw.settling()).writer).toBe('here');
+    expect((await phone.id.settled()).waitingFor).toBeNull();
   });
 });
 
@@ -133,11 +138,12 @@ describe('a device that joins later', () => {
 });
 
 describe('who writes', () => {
-  it('the same lost writer, asked for by hand: the phone takes over', async () => {
-    const { ada, phone, laptopKey, pw } = await adas();
-    await revokeBy(phone, ada, laptopKey, { lost: true });
-    expect(await pw.takeOver()).toBe(true);
-    expect((await phone.id.settled()).tail).toEqual([]);
+  it('a writer away, its key the owner’s still, is not taken over from: what it settles meanwhile stays', async () => {
+    const { phone, phoneKey, pw } = await adas();
+    await phone.id.adminOp({ t: 'grant', group: 'workspace', who: someone('Dee').person.id, role: 'member' }, phoneKey as never);
+    expect(await pw.writeNow()).toBeNull();
+    expect(await pw.settling()).toMatchObject({ writer: 'elsewhere', ownersOther: true });
+    expect((await phone.id.settled()).tail).toHaveLength(1);
   });
   it('the writer whose own revocation is placed is no longer the writer', async () => {
     const { ada, laptop, laptopKey, phone, lw, pw } = await adas();
@@ -229,8 +235,14 @@ describe('a late device, further', () => {
     expect((await late.id.settled()).chain.length).toBe((await laptop.id.settled()).chain.length);
   });
   it('Bo out, the old writer gone: the owner’s new computer can settle anything', async () => {
-    const { late, lateKey } = await bosRevocationPlaced(true);
-    expect(await writerOf(late, lateKey).takeOver()).toBe(true);
+    const w = await bosRevocationPlaced(true);
+    const { late, lateKey } = w;
+    const { ada, laptopKey } = w;
+    const lw2 = writerOf(late, lateKey);
+    expect((await late.id.settled()).waitingFor).toBeNull();
+    await revokeBy(late, ada, laptopKey, { lost: true });
+    expect(await lw2.writeNow()).not.toBeNull();
+    expect((await lw2.settling()).writer).toBe('here');
   });
   it('the late device reads the same people in as the others', async () => {
     for (let go = 0; go < 6; go++) {

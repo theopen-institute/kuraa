@@ -25,8 +25,16 @@ import { forServerDevice } from './you-source.js';
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere, PersonGate>();
 
-/** Your identity's retirement here (1010): the hub's, never a host's on its own. */
-function retiringOr404(host: PersonHere) {
+/**
+ * Whether retiring an identity is offered (1010): not in 0.37, where the page hides its button and the host refuses
+ * to begin one (the owner, 24 December: built and untried; offered or deleted at 0.38). One begun already goes on
+ * and can be stopped. A test of it sets this.
+ */
+export const RETIRING = { offered: false };
+
+/** Your identity's retirement here (1010): the hub's, never a host's on its own. `begins`: what is asked begins one. */
+function retiringOr404(host: PersonHere, begins = true) {
+  if (begins && !RETIRING.offered) throw new HttpError(404, 'Retiring an identity is not offered in this version of Kuraa');
   const r = host.person.retiring?.();
   if (!r) throw new HttpError(404, 'An identity is retired from the app, where all its workspaces are');
   return r;
@@ -153,7 +161,7 @@ export const personRoutes: Route<PersonHere, PersonGate>[] = [
     return { retiring: await retire.shown() };
   }),
   gated(PERSON.retireStop, async ({ host }) => {
-    await retiringOr404(host).retire.stop();
+    await retiringOr404(host, false).retire.stop();
     return { retiring: null };
   }),
   // A device's request answered by its person (0473 W4): yes, and it is vouched for (or the identity moved to it), and

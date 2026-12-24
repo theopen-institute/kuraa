@@ -140,7 +140,8 @@ export function judgeFor(mine: MemberRecord[], workspace: string, pin: string | 
     // all before it and its state, and what it places is placed by key, so one agreed with stays so.
     agrees: (c, keys) => {
       if (agreed?.has(c.id)) return true;
-      const same = c.state === stateAt(mine, workspace, pin, keys);
+      // One that says no state says nothing to disagree with.
+      const same = c.state === undefined || c.state === stateAt(mine, workspace, pin, keys);
       if (same) agreed?.add(c.id);
       return same;
     },

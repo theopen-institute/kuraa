@@ -73,10 +73,11 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    What is not placed (and everything, where no checkpoint is on record) is read as the tail (`logOrder`), each
    entry after what it rests on: an operation after its parents and after the claim on its key; a claim or a
    revocation after the change of the identity that brought in the key that signed it; a revocation after the
-   operations its maker had seen (`policyHeads`). Of those free to go: claims, then operations by the lowest
-   ID, then the identities that begin, then what cuts a key (a revocation; an identity's recovery or move), and
-   last a handover. Nothing is taken away from what was made beside it: what a key signed beside its revocation or
-   its person's recovery, not placed, counts, and is undone by a new operation if it should not; a handover alone
+   operations its maker had seen (`policyHeads`). An operation that names its maker waits for a claim of theirs on its key to be
+   held. Of those free to go: the identities that begin, then claims, then operations by the lowest
+   ID, then what takes away (`revoke`, `drop`, `unlink`), then what cuts a key (a revocation; an identity's recovery
+   or move), and last a handover. Nothing is taken away from what was made beside it: what someone did beside their
+   removal, or a key signed beside its revocation or its person's recovery, not placed, counts, and is undone by a new operation if it should not; a handover alone
    falls after a cut of its key made beside it, and counts for nothing
    ([1013](../decisions/1013-one-log-read-from-the-top.md)). The workspace's secret rides in
    the removal that counts last in this order ([0916](../decisions/0916-the-removal-carries-the-secret.md)).

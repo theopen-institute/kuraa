@@ -877,7 +877,11 @@ export class Identity {
     await this.setPin(genesis);
   }
 
-  /** The checkpoints held from before the log began again (1013): those saying no state, or naming no signing key, which no device reads. */
+  /**
+   * The checkpoints held from before the log began again (1013): those saying no state, or naming no signing key.
+   * While the carry that asks this stands, every version says a state in each checkpoint it writes; one that is to
+   * say none comes after the carry has gone.
+   */
   async checkpointsBefore(): Promise<number> {
     return (await this.records()).filter((r) => r.kind === 'checkpoint' && (!r.state || !r.signer)).length;
   }

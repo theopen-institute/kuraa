@@ -516,11 +516,6 @@ export class PeerNode {
     return this.membership.checkpointing.settling();
   }
 
-  /** This device made the writer of the checkpoints (1013; checkpointing.ts, takeOver). */
-  keepOrderHere(): Promise<boolean> {
-    return this.membership.checkpointing.takeOver();
-  }
-
   /** The policy's checkpoints (0903): the first written from the base's order by its carry. */
   get checkpointing() {
     return this.membership.checkpointing;

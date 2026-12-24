@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-332 not decided and 492 left for later, in 389 records.
+329 not decided and 494 left for later, in 389 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 119
-- [Identity, keys and permissions](#identity-keys-and-permissions): 113
+- [Identity, keys and permissions](#identity-keys-and-permissions): 112
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -2229,21 +2229,20 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Not decided* ([Not decided](1013-one-log-read-from-the-top.md#not-decided)):
 
-- Whether an appointment made with the recovery key outranks one made without, which would keep a recovery over a thief who writes, for one more rule.
-- Whether the owner may appoint a server's key the writer (always on: what is not placed would last seconds).
-- Each row of the tables proposed otherwise than keep.
-- Whether the app offers, as a key is revoked, to undo what it did since.
-- How a disagreement is mended (the review's 3): by the owner's device writing beside the checkpoint, by itself or when asked.
-- Whether a device holds to the checkpoints it has followed (the audit's 2 and 3), and what is shown where two of the owner's follow one.
-- Whether the reader is made one step from state to state (the audit's 5), before or after the release.
-- Whether who is who joins the one step (the audit of 23 December), so a state said in full is one thing and no checkpoint's writer is worked out from the top.
+- Whether the owner may make a server of theirs the writer (always on: what is not placed would last seconds).
+- Whether an appointment made with the recovery key outranks one made without, which would keep a recovery over a thief who signs the owner's devices out, for one more rule.
+- Whether retiring an identity (1010) is offered or deleted, at 0.38.
+- The kinds left in step 5, each the owner's.
+- Whether the app offers, as a key is revoked, to undo what it did since
 
 *Later* ([Later](1013-one-log-read-from-the-top.md#later)):
 
 - A member whose own change was refused is told (the audit of 23 December): Health shows refusals to the owner and the admins alone.
-- A writer that has written 60 checkpoints in an hour tries again by itself (`selfWrites.ts`): it waits for the next change now.
+- Changes made without knowing of each other, in the order of their makers' dates: where no other rule orders them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
+- A writer that has written 60 checkpoints in an hour tries again by itself: it waits for the next change now.
 - A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none.
-- Reading a long chain from cold (84 ms at 400 checkpoints, as the audit measured after the state was asked of the last checkpoint alone): left.
+- A lost writer with more than 500 entries waiting (above).
+- The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
 
 ## Hosts, hubs and servers
 

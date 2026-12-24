@@ -7,7 +7,7 @@ replaces: [1003]
 # 1010 · An identity retired without a new rule
 
 **Status: in progress** (steps 1–6 built; not yet tried on real devices; **not offered in 0.37**: its button is not
-shown, the owner's decision of 23 December after that day's reviews, [1013](1013-one-log-read-from-the-top.md). Before it is
+shown, the owner's decision of 23 December after that day's reviews, [1013](1013-one-log-read-from-the-top.md); and since 24 December the host refuses to begin one (`person-routes.ts`, `RETIRING`), so no untried path is live; one begun goes on and can be stopped. Offered or deleted at 0.38. Before it is
 offered: `retiring.json` was removed only on Stop (it goes with the keys now, where they are deleted); a place is now
 passed on only where its handover was placed here). Decided by the owner on 22 December 2026:
 *"waiting for an admin is fine"*. [1003](1003-an-identity-retired-into-another.md) was built on a branch and paused the

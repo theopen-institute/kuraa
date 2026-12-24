@@ -346,7 +346,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
-  // `state`: what it says the log makes up to its last place (1013; log.ts, logState); one from before says none, and is read by no device (checkpointsOf).
+  // `state`: what it says the log makes up to its last place (1013; log.ts, logState); a check, and optional: one that says none is read all the same (checkpoints.ts).
   // `n`: it makes its signing key the writer, the chain's n-th (1013; checkpoints.ts).
   anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
@@ -496,8 +496,11 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // A checkpoint (0903) is a device's word of the owner's: taken from a device that is, or was, of someone who could
   // own the workspace (which chain it counts in, and whether it counts, is the order's to say: checkpoints.ts), from a
   // member's, a server's or a stranger's not (0974: a member wrote thousands, each judged on every device).
-  // One from before the log began again (1013), saying no state or naming no key, is read by no device: not taken.
-  if (r.kind === 'checkpoint' && (!r.state || !r.signer)) return 'refuse';
+  // One naming no key is read by no device: not taken. One saying no state is taken (the state is a check, and
+  // optional since 24 December, so that a later version may say none): those of before the log began again (1013)
+  // said none either, but no device sends them any more (carries/log-begun-again.ts), and none would be read (a
+  // chain begins with a checkpoint that appoints its writer).
+  if (r.kind === 'checkpoint' && !r.signer) return 'refuse';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';

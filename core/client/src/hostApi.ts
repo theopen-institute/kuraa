@@ -442,7 +442,6 @@ export class HostApi {
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.call(PEERS.proposals); }
   /** This device, the owner's, made the one that confirms changes to who is in (1013). */
-  keepOrderHere() { return this.call(PEERS.keepOrder); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and
    * whether this host keeps them: from `/api/backups`, in the shape each sync had before.

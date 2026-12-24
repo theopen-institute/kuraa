@@ -166,6 +166,9 @@ export interface LinkInfo {
   by?: string;
 }
 
+/** A handover is made only on the device that settles it at once (1013, checkpointing.ts mayPlace). */
+const NOT_SETTLED_HERE = 'Another of your devices confirms changes to who is in this workspace. Hand it on from that device; if it is lost, sign it out in Settings › You first.';
+
 /** The workspace's people and devices, as this person manages them. */
 export class Members {
   constructor(
@@ -189,6 +192,7 @@ export class Members {
       adminOp: (op) => this.adminOp(op),
       recognise: (lost, next) => this.recognise(lost, next),
       handBack: (next, link) => this.handBack(next, link),
+      mayPlace: () => this.node.checkpointing.mayPlace(),
       continuity: () => this.continuityWork(),
       signingKeyNow: () => this.node.signingKeyNow(),
       unlinkStale: (key, now) => id().unlinkStale(key, now),
@@ -232,6 +236,8 @@ export class Members {
       const here = (await this.founded()).here;
       const why = mayHandBack(policy, me, here);
       if (why) throw new NotAllowed(why);
+      // As a handover made here (makeOwner): this device carries the link's out, so it is the one that settles it.
+      if (!(await this.node.checkpointing.mayPlace())) throw new NotAllowed(NOT_SETTLED_HERE);
       owner = here!.owner!;
     }
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
@@ -507,7 +513,7 @@ export class Members {
     const name = (await this.node.identity.people()).find((p) => p.key === person)?.name || 'someone';
     // Only where it is settled at once (1013, the audit of 24 December): on the device that confirms the changes.
     // One made on another device waited for that one, and was lost with it.
-    if (!(await this.node.checkpointing.mayPlace())) throw new NotAllowed('Another of your devices confirms changes to who is in this workspace. Hand it on from that device; if it is lost, sign it out in Settings › You first.');
+    if (!(await this.node.checkpointing.mayPlace())) throw new NotAllowed(NOT_SETTLED_HERE);
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
     if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');
   }
@@ -725,6 +731,7 @@ export class Members {
         await this.handOver(who, { link: link!.id, word });
       };
       const r = await handBack(this.continuityWork(), owner, here!, next);
+      await this.node.checkpointing.placeAll();
       await this.node.membersChanged();
       return r;
     } catch (e) {

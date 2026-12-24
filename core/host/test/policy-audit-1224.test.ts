@@ -102,5 +102,9 @@ describe('a workspace handed on from a device that does not confirm its changes'
     await laptop.cp.endTerm();
     await meet(laptop, phone);
     expect(await phone.cp.mayPlace()).toBe(true);
+    // Nor on the laptop itself, which writes nothing until asked to go on; once it is, it may again.
+    expect(await laptop.cp.mayPlace()).toBe(false);
+    expect(await laptop.cp.takeTerm()).toBe(true);
+    expect(await laptop.cp.mayPlace()).toBe(true);
   });
 });

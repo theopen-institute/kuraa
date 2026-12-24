@@ -115,8 +115,10 @@ conventions are still the most important."* So:
   can sign the owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
 - **A handover is made only where it is settled at once**: on the device that confirms the changes (People says
-  so on another, and to sign a lost one out first). So none is left unplaced by the app; one made by a link's
-  word or by `kuraa owner` on another device still can be.
+  so on another, and to sign a lost one out first), and not on one that ended its own term until it goes on
+  again. A claim handed back by a link follows the same rule: the link is made only there, and its handover waits
+  until its device may settle it. So none is left unplaced by the app; one made by `kuraa owner` on another
+  device still can be.
 - **A handover not placed yet is undone by a recovery or a move of its giver's identity**, with what the new
   owner did since: it is made again (the owner, 24 December: left so, as a stolen identity then cannot hand the
   workspace away beside its owner's recovery). One made from the writer's device is placed as it is made; one made on

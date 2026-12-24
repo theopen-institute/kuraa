@@ -188,6 +188,8 @@ export class Checkpointing {
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key || !this.ctx.mayWrite() || read.waitingFor) return false;
     if (read.writer === key && !read.open) return true;
+    // Not one that ended its own term: it writes nothing until asked to go on (takeTerm), so nothing would be placed.
+    if (read.ended && read.writer === key) return false;
     return (await this.vacant(read)) && (await this.ownersDevice(read, key));
   }
 

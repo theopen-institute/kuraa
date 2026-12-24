@@ -44,6 +44,7 @@ function fake(o: { me?: string | null; policy?: Policy; here?: Places | null; fo
     adminOp: async (op) => void did.ops.push(op),
     recognise: async (lost, next) => void did.recognised.push([lost, next]),
     handBack: async () => undefined,
+    mayPlace: async () => true,
     continuity: () => ({ policy: work.policy, entries: work.entries, records: work.records, personOfKey: async () => null, space: async () => undefined }) as never,
     signingKeyNow: async () => ({}) as never,
     unlinkStale: async () => void did.unlink++,

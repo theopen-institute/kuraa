@@ -41,6 +41,8 @@ export interface ReactingWork {
   adminOp(op: AdminOp): Promise<void>;
   recognise(lost: string, next: string): Promise<unknown>;
   handBack(next: string, link?: IssuedLink): Promise<unknown>;
+  /** Whether a handover made here is settled here at once (checkpointing.ts, mayPlace). */
+  mayPlace(): Promise<boolean>;
   continuity(): ContinuityWork;
   signingKeyNow(): Promise<KeyPair>;
   /** Links that let no one in any more unlinked (inviting.ts, unlinkStale), by an admin's device. */
@@ -211,7 +213,8 @@ export class Reacting {
         continue;
       }
       const next = policy.usedBy.get(l.id);
-      if (!next) continue;
+      // Only where it is settled at once, as a handover made by hand (1013): the link waits until this device may.
+      if (!next || !(await this.work.mayPlace())) continue;
       await this.work.handBack(next, l).catch((e: Error) => this.work.log(`peers: could not hand the claim back by its link: ${e.message}`));
       await this.work.placeDone(l.id);
     }

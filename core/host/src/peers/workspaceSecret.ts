@@ -114,12 +114,24 @@ export class WorkspaceSecret {
     return secret ? this.sealedTo(secret, new Set()) : null;
   }
 
-  private async sealedTo(secret: string, outgoing: ReadonlySet<string>): Promise<SealedSecret> {
+  /**
+   * The secret a genesis that takes the workspace back carries (1020, rewound), sealed to `devices`, those in by the
+   * state it goes back to: drawn now where that puts a device out (`anew`), as a removal's is (0916); else as it is.
+   */
+  async sealedFor(devices: ReadonlySet<string>, anew: boolean): Promise<SealedSecret | null> {
+    const secret = anew ? randomBytes(32).toString('hex') : (await this.ctx.workspace())?.secret;
+    if (!secret) return null;
+    const sealed = await this.sealedTo(secret, new Set(), devices);
+    if (anew) this.drawn = secret;
+    return sealed;
+  }
+
+  private async sealedTo(secret: string, outgoing: ReadonlySet<string>, only?: ReadonlySet<string>): Promise<SealedSecret> {
     const records = await this.ctx.records();
     const [devices, who] = await Promise.all([this.ctx.devices(records), this.ctx.who(records)]);
     const to = new Map<string, string>();
     let unnamed = 0;
-    for (const device of devices.in.keys()) {
+    for (const device of only ?? devices.in.keys()) {
       if (outgoing.has(device)) continue;
       const signing = who.signsWith.get(device);
       const xwing = signing ? who.xwings.get(signing) : undefined;

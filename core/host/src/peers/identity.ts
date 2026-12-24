@@ -996,12 +996,34 @@ export class Identity {
     const n = typeof from === 'number' ? from : read.chain.length;
     const at = kept ? kept.genesis : n ? read.chain[n - 1]!.id : pin;
     const state: GenesisState = { ...plain, at, ...(kept || n < read.chain.length ? { rewound: true as const } : {}) };
-    const secret = await this.secret.sealedNow();
+    // Rewound: the secret sealed to the devices in by the state gone back to, and made anew where that puts one out.
+    const rewound = state.rewound ? await this.devicesAt(state) : null;
+    const secret = rewound ? await this.secret.sealedFor(rewound.in, rewound.out) : await this.secret.sealedNow();
     const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}) }, key);
     await this.goOnUnder(genesis);
     const back = kept ? ', from where an earlier log of it began' : typeof from === 'number' && from < read.chain.length ? `, from where it stood ${read.chain.length - from} confirmation(s) ago` : '';
     this.log?.(`peers: the workspace's log begun again${back}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
     return genesis;
+  }
+
+  /**
+   * The devices in by a state the workspace is taken back to (1020, rewound): each whose signing key is its person's
+   * still and not dropped by the state, its person in the workspace by it, or a server of it. `out`: whether a device
+   * in now is not among them.
+   */
+  private async devicesAt(state: GenesisState): Promise<{ in: Set<string>; out: boolean }> {
+    const records = await this.records();
+    const w = await this.who(records);
+    const people = new Set((state.groups.find(([g]) => g === WORKSPACE)?.[1] ?? []).map(([who]) => who));
+    const dropped = new Set(state.dropped.map(([key]) => key));
+    const servers = new Set(state.servers);
+    const then = new Set<string>();
+    for (const [device, key] of w.signsWith) {
+      if (w.cut.has(key) || dropped.has(key)) continue;
+      const person = w.personOf.get(key)?.key;
+      if (person ? people.has(person) : servers.has(key)) then.add(device);
+    }
+    return { in: then, out: [...(await this.devices(records)).in.keys()].some((d) => !then.has(d)) };
   }
 
   /** The beginnings of the log this device has gone on from (1020), each with the state its log began with: kept here alone, for a rewind. */
@@ -1106,7 +1128,8 @@ export class Identity {
       let by: MemberRecord | undefined;
       let unsure = false;
       for (const r of next) {
-        if (!(read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner)) continue;
+        // No chain yet (just begun): a key that is the owner's now, not one that was.
+        if (!(read.chain.length ? r.signer === read.writer : !!owner && (await this.who(await this.records())).personOf.get(r.signer!)?.key === owner)) continue;
         // Not one whose state this device works out otherwise from the log it holds (checked): said, begunSaid.
         const is = await this.checked(r, read);
         if (is === 'differs') continue;
@@ -1200,7 +1223,9 @@ export class Identity {
     const ws = await this.workspace();
     const pin = await this.pin();
     const op = policyEntry(r).op;
-    if (!ws || !pin || op.t !== 'genesis' || !op.state.at) return 'unknown';
+    if (!ws || !pin || op.t !== 'genesis') return 'unknown';
+    // One that does not say where its state stood is not checked by anyone: not one to follow (a record made by hand; the door takes none).
+    if (!op.state.at) return 'differs';
     const at = op.state.at;
     const n = read.chain.findIndex((c) => c.id === at) + 1;
     const kept = n || at === pin ? undefined : (await this.beginnings.get()).find((b) => b.genesis === at);
@@ -1233,6 +1258,11 @@ export class Identity {
         const mine = (await this.settled()).tail.filter((r) => r.kind === 'policy' && r.by === self).length;
         await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, began: was.at, state, left: Date.now(), ...(mine ? { mine } : {}) }]));
       }
+      // The genesis of each beginning up to this one stays (one record each), passed on as any record: a device that
+      // was away across several walks forward through them (goOnIfBegun), each going on from the one it holds.
+      const byId = new Map(ours.filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
+      const before = new Set<string>();
+      for (let at = byId.has(genesis) ? goesOnFrom(byId.get(genesis)!) : undefined; at && !before.has(at) && byId.has(at); at = goesOnFrom(byId.get(at)!)) before.add(at);
       // What follows from the new genesis: operations by their parents, checkpoints from one that places it.
       const ops = new Set([genesis]);
       const marks = new Set<string>();
@@ -1243,7 +1273,7 @@ export class Identity {
           if (r.kind === 'checkpoint' && !marks.has(r.subject) && (r.previous ? marks.has(r.previous) : r.placed?.includes(`p:${genesis}`))) grew = !!marks.add(r.subject);
         }
       }
-      const gone = (r: MemberRecord) => r.workspace === ws.id && (r.kind === 'policy' ? !ops.has(r.subject) : r.kind === 'checkpoint' ? !marks.has(r.subject) : r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link');
+      const gone = (r: MemberRecord) => r.workspace === ws.id && (r.kind === 'policy' ? !ops.has(r.subject) && !before.has(r.subject) : r.kind === 'checkpoint' ? !marks.has(r.subject) : r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link');
       await this.store.writeRecords(records.filter((r) => !gone(r)));
       await this.settings.write((g) => g.unsetSetting('kuraa.revokedlinks', { all: true }));
       await this.forgetChain();

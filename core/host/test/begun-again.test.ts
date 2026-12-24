@@ -42,8 +42,8 @@ describe('the log begun again in place (1020)', () => {
     expect((await kinds(w.laptop)).policy).toBeGreaterThan(8);
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
     expect(await w.laptop.id.pin()).toBe(genesis);
-    // The laptop holds its genesis alone of the policy, and no checkpoint of before.
-    expect(await kinds(w.laptop)).toMatchObject({ policy: 1 });
+    // The laptop holds its genesis and the one before (kept for a device away across several), and no checkpoint of before.
+    expect(await kinds(w.laptop)).toMatchObject({ policy: 2 });
     expect((await kinds(w.laptop)).checkpoint).toBeUndefined();
     await w.laptop.cp.writeNow();
     await all(w.devices);
@@ -51,7 +51,7 @@ describe('the log begun again in place (1020)', () => {
       expect(await d.id.pin(), d.label).toBe(genesis);
       expect(await roles(d, w.people), d.label).toEqual(before);
       expect((await d.id.policy()).owner, d.label).toBe(w.ada.id);
-      expect((await kinds(d)).policy, d.label).toBe(1);
+      expect((await kinds(d)).policy, d.label).toBe(2);
       expect((await d.id.workspace())!.secret, d.label).toBe(secrets[w.devices.indexOf(d)]);
       const read = await d.id.settled();
       expect({ writer: read.writer, tail: read.tail.length, waitingFor: read.waitingFor }, d.label).toEqual({ writer: hex(w.laptop.key), tail: 0, waitingFor: null });
@@ -102,7 +102,7 @@ describe('the log begun again in place (1020)', () => {
     await expect(w.bos.id.beginInPlace(w.bos.key as never)).rejects.toThrow(NOT_THE_WRITER);
     // Bo's changed app makes one all the same, himself the owner in it.
     const state = (await w.bos.id.policy()).state!(pin!);
-    const forged = await (w.bos.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making.makePolicy({ t: 'genesis', state: { ...state, owner: w.bo.id } }, w.bos.key);
+    const forged = await (w.bos.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making.makePolicy({ t: 'genesis', state: { ...state, owner: w.bo.id, at: pin } }, w.bos.key);
     await all(w.devices);
     for (const d of w.devices) {
       expect(await d.id.pin(), d.label).toBe(pin);
@@ -127,12 +127,12 @@ describe('the log begun again in place (1020)', () => {
     await all(w.devices);
     expect(await w.cys.id.pin()).toBe(genesis);
     expect(await role(w.cys, w.cy)).toBe('admin');
-    expect((await kinds(w.cys)).policy).toBe(1);
+    expect((await kinds(w.cys)).policy).toBe(2);
     // Nothing of before came back to those that had gone on, though Cy's device passed all it held.
     expect(stale).toBeGreaterThan(1);
-    for (const d of online) expect((await kinds(d)).policy, d.label).toBe(1);
+    for (const d of online) expect((await kinds(d)).policy, d.label).toBe(2);
     await give(w.cys, w.laptop);
-    expect((await kinds(w.laptop)).policy).toBe(1);
+    expect((await kinds(w.laptop)).policy).toBe(2);
   });
 
   it('tidied by the writer by itself once the log has grown, with nothing left to place; the beginning gone on from is kept', async () => {
@@ -149,7 +149,7 @@ describe('the log begun again in place (1020)', () => {
     await cp.writeNow();
     const genesis = (await w.laptop.id.pin())!;
     expect(genesis).not.toBe(was);
-    expect((await kinds(w.laptop)).policy).toBe(1);
+    expect((await kinds(w.laptop)).policy).toBe(2);
     // Not again at once: the log is short.
     await cp.writeNow();
     expect(await w.laptop.id.pin()).toBe(genesis);
@@ -281,5 +281,61 @@ describe('the log begun again in place (1020)', () => {
     expect((await w.phone.id.withheld()).from.get(space)?.has(w.cy.id)).toBe(true);
     await w.phone.id.agreeHeld(space);
     expect((await w.phone.id.withheld()).from.size).toBe(0);
+  });
+
+  it('a device away across two beginnings walks forward through them: each genesis is kept and passed on (the audit of 24 December, 2)', async () => {
+    const w = await workspace();
+    const first = (await w.laptop.id.pin())!;
+    const there = [w.laptop, w.phone, w.bos];
+    await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(there);
+    await w.laptop.cp.writeNow();
+    await all(there);
+    const second = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(there);
+    await grant(w.laptop, w.cy, 'admin');
+    await w.laptop.cp.writeNow();
+    await all(there);
+    expect(await w.cys.id.pin()).toBe(first);
+    // Cy's device meets one that went through both, not the writer.
+    for (let i = 0; i < 4; i++) await meet(w.bos, w.cys);
+    expect(await w.cys.id.pin()).toBe(second);
+    expect(await role(w.cys, w.cy)).toBe('admin');
+  });
+
+  it('a genesis that goes on without saying where the state stood is not one; nor is one followed that a key once the owner\u2019s signed (1)', async () => {
+    const w = await workspace();
+    const pin = (await w.laptop.id.pin())!;
+    const good = (await w.laptop.id.policy()).state!(pin);
+    const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
+    await making.makePolicy({ t: 'genesis', state: { ...good, owner: w.bo.id } }, w.laptop.key);
+    await all(w.devices);
+    for (const d of w.devices) expect(await d.id.pin(), d.label).toBe(pin);
+  });
+
+  it('a rewind that puts someone out makes the workspace\u2019s secret anew on the writer; one that puts no one out keeps it (3)', async () => {
+    const w = await workspace();
+    const secret = async (d: Dev) => (await d.id.workspace())!.secret;
+    const was = await secret(w.laptop);
+    const eve = someone('Eve');
+    const eves = (await letIn(w.bos, eve))!;
+    await all([...w.devices, eves]);
+    await w.laptop.cp.writeNow();
+    await all([...w.devices, eves]);
+    expect(await role(w.laptop, eve)).toBe('member');
+    const { points } = await w.laptop.id.rewindPoints();
+    const before = points.find((p) => p.out.includes('Eve'))!;
+    await w.laptop.id.beginInPlace(w.laptop.key as never, before.from);
+    await all([...w.devices, eves]);
+    expect(await role(w.laptop, eve)).toBeNull();
+    const now = await secret(w.laptop);
+    expect(now).not.toBe(was);
+    expect(await secret(eves)).not.toBe(now);
+    // Tidied, no one out: the secret as it is.
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(w.devices);
+    expect(await secret(w.laptop)).toBe(now);
   });
 });

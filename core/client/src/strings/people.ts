@@ -150,7 +150,7 @@ export const peopleStrings = {
     /** 1020: the owner takes who is in, and what they may do, back to an earlier point, on their device that confirms the changes. */
     goBack: 'Go back to an earlier point…',
     goBackTitle: 'Go back to an earlier point',
-    goBackAbout: 'Who is in this workspace, and what they can do, becomes as it was at the point you choose. Changes made after it no longer count; make them again if they were meant. Files and their history are not changed. Invitation links not used yet stop working.',
+    goBackAbout: 'Everything about who can do what becomes as it was at the point you choose: who is in, their devices, who owns the workspace, who can change and read each folder, what is private, sealed or published. Changes made after it no longer count; make them again if they were meant. Files and their history are not changed. Invitation links not used yet stop working.',
     goBackNotHere: 'Another of your devices confirms changes to who is in this workspace. Do this there.',
     goBackNone: 'There is no earlier point to go back to.',
     goBackUndone: (n: number) => (n === 1 ? '1 later change will no longer count' : `${n} later changes will no longer count`),

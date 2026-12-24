@@ -100,6 +100,32 @@ The limits on the records of who people are (peopleQuota.ts: how many changes of
 bindings a person's records may hold here) are of another kind and stay; whether they are met by use is to be looked
 at apart (*Later*).
 
+### The second audit's findings (24 December; the owner: do what was recommended for all six)
+
+1. **Where the state stood is always said.** A genesis that goes on from another without `at` is not of its shape
+   (the door takes none), and one made by hand is followed by no one (`checked`: differs). With no chain yet, its
+   signer must be a key that is the owner's now, not one that was. A device that holds the log but not the
+   checkpoint `at` names still follows at the writer's word: the others have let go of that checkpoint, so waiting
+   for it would strand the device for good; what it then withholds is above. A stolen owner's device can hand the
+   workspace over by an ordinary operation, so the check is against a state a bug made, not against theft. *Built.*
+2. **Each beginning's genesis is kept** by every device that goes on from it (one record each), and passed on as
+   any record: a device away across several beginnings takes the one that goes on from its own and walks forward
+   (`goOnIfBegun`). A device none of whose peers lived through a beginning it missed joins again by a link, and is
+   not told so (a genesis it cannot place proves nothing of its maker). *Built.*
+3. **A rewind that puts a device out makes the workspace's secret anew**, sealed to the devices in by the state
+   gone back to (`Identity.devicesAt`, `WorkspaceSecret.sealedFor`); one that puts none out seals it as it is to
+   them. Those put out are not recorded as taken out: by the state gone back to they never were in, and what they
+   committed counts as its bringer's (gate.ts, `membersOnly`). *Built.*
+4. **A rewind takes back the whole state**, not who is in alone (the owner): it is the mend for a policy a bug has
+   damaged, which may be any part of it, and a state mixed from two points is one no device could check. The dialog
+   says all it takes back. *Built.*
+5. **Forced tidying, left.** Not counting the operations of keys that are no one's toward `TIDIED_AT` was looked
+   at and not built: the writer places them like any, so they would then never be tidied away, and reading the log
+   would slow without end. The tidying is what clears a flood; with 2 built, what one costs is the invitation
+   links not used yet and the changes in flight, and whoever floods is taken out.
+6. **A full device holds back members' operations, left**: joins wait there until the tidying, which the writer
+   does long before a device is full unless it is away.
+
 ### Settled by the owner after it was built (24 December)
 
 *Go back to an earlier point…* stays in People's actions, beside *Confirm changes on another device…* (Health's

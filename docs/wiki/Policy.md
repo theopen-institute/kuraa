@@ -344,13 +344,13 @@ it as its owner alone, and judges what followed it by today's rules.
 **The log begun again in place** ([1020](../decisions/1020-the-log-begun-again-in-place.md)). The owner's device
 that confirms the changes (the writer) can make a new genesis that carries the policy's state in full and says which
 genesis it goes on from. Every device goes on under it by itself: it pins it and lets go of the operations,
-checkpoints and invitation links of before; no one joins again. A device that still holds the log it goes on from works the
+checkpoints and invitation links of before, keeping each beginning's genesis, so that a device away across several walks forward through them; no one joins again. A device that still holds the log it goes on from works the
 state out itself first, and follows only where it is the state said (Health says where it is not); one that cannot
 check takes the writer's word, as a device joining takes its link's, but for who reads a sealed space: it makes no key of
 one for a reader it did not know, until a reader it knew says who reads it, or its own person agrees there. Two uses: the writer **tidies** the log by itself
 once it holds 5,000 operations, with nothing left to place, and nothing changes for anyone; and the owner **goes back
 to an earlier point** by hand (People › *Go back to an earlier point…*), from the state after an earlier
-confirmation, or where an earlier log began, so that what was made after counts for nothing: the answer to a flood,
+confirmation, or where an earlier log began, so that what was made after counts for nothing, of the whole policy and not who is in alone (where it puts a device out, the workspace's secret is made anew): the answer to a flood,
 a fraud, or what a fault of the app wrote. A change the writer had not counted yet is not kept across either, and its
 maker's device says so. Because of it no one's share of the log is counted: there is no limit on how many
 operations a person makes. A device that holds 20,000 under one genesis takes only the owner's and the admins'

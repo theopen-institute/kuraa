@@ -5,8 +5,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, device, found, give, handOver, hex, letIn, letInBeside, meet, revokeBy, role, says, someone } from './policySim.js';
+import { another, clean, device, found, give, grant, handOver, hex, letIn, letInBeside, meet, removeP, revokeBy, role, says, someone } from './policySim.js';
 import { NOT_SAID_YET } from '../src/peers/policyMaking.js';
+import { foundedState } from '../src/peers/founding.js';
 import { decodeLink, encodeLink, linkMessage, linkSigned } from '../src/peers/invite.js';
 import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { judge, recordKey, signRecord, type MemberRecord, type Standing } from '../src/peers/records.js';
@@ -232,5 +233,74 @@ describe('a device that gave the confirming up', () => {
     expect(s.stoodDown).toBeUndefined();
     expect(s.writer).toBe('here');
     expect((await laptop.id.settled()).tail).toHaveLength(0);
+  });
+});
+
+// The sixth audit of 24 December.
+describe('a computer removed by the owner or an admin', () => {
+  it('is none its person has in the workspace: nothing handed to them by it, no confirming moved to it', async () => {
+    const ada = someone('Ada');
+    const bo = someone('Bo');
+    const mac = await found(ada);
+    await mac.cp.writeNow();
+    const bos = (await letIn(mac, bo))!;
+    await mac.cp.writeNow();
+    expect(await mac.id.hasDeviceIn(bo.id)).toBe(true);
+    await mac.id.dropKey(hex(bos.key), [], mac.key as never);
+    await mac.cp.writeNow();
+    expect(await mac.id.hasDeviceIn(bo.id)).toBe(false);
+    // The owner's own other device removed so: the confirming is not offered to it, nor waited on once given up.
+    const phone = await another(mac, 'phone');
+    await meet(mac, phone);
+    await mac.cp.writeNow();
+    expect((await mac.cp.settling()).canMove).toBe(true);
+    await mac.id.dropKey(hex(phone.key), [], mac.key as never);
+    await mac.cp.writeNow();
+    expect((await mac.cp.settling()).canMove).toBeUndefined();
+  });
+});
+
+describe('a workspace whose handover can be confirmed by no one', () => {
+  // Two of the owner's devices began the log apart; one handed on to Bo; the other's longer chain came, and its device
+  // went away; the old owner left. Bo reads as the owner and may write no checkpoint that counts.
+  it('is claimed again by its owner, who confirms changes from then on', async () => {
+    const ada = someone('Ada');
+    const bo = someone('Bo');
+    const cy = someone('Cy');
+    const laptop = await found(ada);
+    const phone = await another(laptop, 'phone');
+    const bos = (await letIn(laptop, bo))!;
+    await letIn(laptop, cy);
+    await meet(laptop, phone);
+    await meet(laptop, bos);
+    await phone.cp.writeNow();
+    await laptop.cp.writeNow();
+    expect(await laptop.cp.placesHere()).toBe(true);
+    await handOver(laptop, bo);
+    await laptop.cp.placeAll();
+    await meet(laptop, bos);
+    await grant(phone, cy, 'admin');
+    await phone.cp.writeNow();
+    await grant(phone, cy, 'member');
+    await phone.cp.writeNow();
+    await meet(laptop, phone);
+    await meet(laptop, bos);
+    await removeP(laptop, ada).catch(() => undefined);
+    await meet(laptop, bos);
+    for (let i = 0; i < 3; i++) await bos.cp.writeNow();
+    const stuck = await bos.cp.settling();
+    expect((await bos.id.policy()).owner).toBe(bo.id);
+    expect(stuck.writer).not.toBe('here');
+    expect(stuck.settled).toBeLessThan(stuck.of);
+    // Claimed again it is Bo's, with a log of its own that Bo's device confirms.
+    await bos.id.forkUnder(bo.id, bos.key as never, foundedState(await bos.id.policy(), bo.id, null));
+    expect((await bos.id.policy()).isOwner(bo.id)).toBe(true);
+    await grant(bos, cy, 'admin');
+    await bos.cp.writeNow();
+    const s = await bos.cp.settling();
+    expect(s.writer).toBe('here');
+    expect(s.dispute).toBeUndefined();
+    expect((await bos.id.settled()).tail).toHaveLength(0);
+    expect(await role(bos, cy)).toBe('admin');
   });
 });

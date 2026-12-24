@@ -651,6 +651,15 @@ export class Identity {
   }
 
   /**
+   * Whether a person has a device in the workspace by a key stated as theirs (another than `but`): one that can confirm
+   * changes where they are its owner (1013). Not one taken out, whose key may still be theirs elsewhere (dropped here).
+   */
+  async hasDeviceIn(person: string, but?: string): Promise<boolean> {
+    const [{ keys }, { in: inside, out }] = [await this.keysOf(person), await this.devices()];
+    return keys.some((k) => k.key !== but && k.stated && k.devices.some((d) => inside.has(d.key) && !out.has(d.key)));
+  }
+
+  /**
    * Where to seal for each person (0073, step 2), by their identity's ID: the box key each of their signing keys is
    * stated with now (0702: a statement as a device names it, never the device's own word), the X-Wing key their identity
    * named for it (0755), and for each key the one to seal to (`seals`: its X-Wing key where named, else its box key);

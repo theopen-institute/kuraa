@@ -7,7 +7,8 @@ import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { MAX_RECORDS, inParts, type RecordParts } from './gossip.js';
-import { decodeLink } from './invite.js';
+import { decodeLink, type InviteLink } from './invite.js';
+import { NOT_SAID_YET } from './policyMaking.js';
 import { saidByPeer } from './said.js';
 import { readRecord } from './records.js';
 import type { SigningKey } from '../signer.js';
@@ -59,7 +60,27 @@ export class Welcomes {
   /** A welcome in parts (0615), with its records so far, and how many parts are still to come. */
   private readonly welcoming = new WeakMap<PeerLink, { m: Extract<ControlMessage, { type: 'welcome' }>; records: unknown[]; left: number }>();
 
+  /** The link whose join could not be made yet, as this device had not said whose it is (policyMaking.ts, NOT_SAID_YET). */
+  private waiting: InviteLink | null = null;
+
   constructor(private readonly ctx: WelcomesContext) {}
+
+  /**
+   * The join that waited made, now that this device may have said whose it is (node.ts, after syncPerson): refused,
+   * it was never made again, and its person held the workspace in no one's People. Whether it was made.
+   */
+  async joinAgain(): Promise<boolean> {
+    const l = this.waiting;
+    if (!l) return false;
+    try {
+      await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow());
+    } catch (e) {
+      if ((e as Error).message !== NOT_SAID_YET) this.waiting = null;
+      return false;
+    }
+    this.waiting = null;
+    return true;
+  }
 
   /**
    * A message from a device, as a welcome takes it (0615): the welcome, or one of the records messages of its parts
@@ -199,7 +220,12 @@ export class Welcomes {
     if ((person || asServer) && this.ctx.ticket()) {
       // Whose key this is, on record before the join, which names it: a second welcome came past the first's word of it.
       if (person) await this.ctx.syncPerson();
-      await this.ctx.identity.joinPolicy(decodeLink(this.ctx.ticket()!), await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`));
+      const l = decodeLink(this.ctx.ticket()!);
+      await this.ctx.identity.joinPolicy(l, await this.ctx.signingKeyNow()).catch((e: Error) => {
+        // Not said yet whose this device is (its identity's key not here, no vouch kept): made once it is (joinAgain).
+        if (e.message === NOT_SAID_YET) this.waiting = l;
+        this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`);
+      });
     }
     // Out, its own join counted or not (0099): a key removed for good, or a link that did not let it back in.
     if ((await this.ctx.identity.removed()).includes(this.ctx.myKey())) {

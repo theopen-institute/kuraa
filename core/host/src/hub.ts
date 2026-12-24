@@ -153,7 +153,7 @@ export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its setti
 export { slugOf } from './hub-folders.js';
 
 /** Said where the device that confirms a workspace's changes is asked to stop using it with no other device connected. */
-const NOT_WHILE_ALONE = 'No other device with this workspace is connected now to hear that this one stops confirming changes to who is in it. Try again when one is.';
+const NOT_WHILE_ALONE = 'No other device with this workspace is connected now to hear that this one stops confirming changes to who is in it. Try again when one is; if your other device is lost, sign it out in Settings › You first.';
 
 export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */

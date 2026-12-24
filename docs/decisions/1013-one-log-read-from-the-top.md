@@ -133,6 +133,16 @@ conventions are still the most important."* So:
   a workspace lately handed on sync before they update.
 - **A key's revocation made by someone since taken out** stays waiting, and Health goes on saying so (the same
   audit; 0.36.4 did worse; not mended).
+- **A handover made with 0.36, whose giver recovered their identity before the new owner's device had followed
+  it**, can read as two owners after the update, each device by the handover it had followed, and stay so (the
+  sixth audit; 0.36 had lost the handover on both). The devices of a workspace lately handed on sync before they
+  update; where owners disagree after, the workspace is claimed again.
+- **A handover confirmed can become unconfirmed for good** where two of the owner's devices each began the log
+  apart, one handed on, the other's longer chain came and its device went away, and the old owner left: the new
+  owner reads as the owner and confirms nothing (the sixth audit). The reader's choice between chains is left as
+  it is; the owner claims the workspace again (tried).
+- **Someone's own leaving, made on an old device and arriving after they were let back in**, takes them out
+  again at the update (the sixth audit, one history): they are let in again.
 - **An owner's identity moved twice beside itself** (two moves from one key) reads as no one's: no checkpoint of
   theirs counts until the workspace is claimed again.
 
@@ -200,7 +210,8 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
   key).
 - **[1010](1010-an-identity-retired-without-a-new-rule.md)** needs no protocol of its own, and is released with it.
 - **For the release notes:** a handover of ownership made with 0.35.1 or before no longer counts (*Not decided*,
-  settled 24 December): where a workspace's owner reads as the one who gave it away, it is handed on again.
+  settled 24 December): where a workspace's owner reads as the one who gave it away, it is handed on again. And: every device of a workspace handed on lately syncs
+  before it updates; where two devices read different owners after, the owner claims the workspace again.
 
 ## Steps
 
@@ -304,6 +315,15 @@ In full in this file's history. In short:
   chain of before only where that chain, as held now, is longer than its own; where it had settled more changes
   of its own first, or a third device took over, what the lost writer had settled is placed after its key's
   removal, and those let in are let in again (0.36.4 lost them in each of these too).
+
+- **24 December, a sixth audit**: ready for device testing after one mend. A computer removed by the owner or an
+  admin still counted as one its person has in the workspace: a workspace could be handed to someone with none,
+  and the confirming be offered to a device that was gone (`Identity.hasDeviceIn`, asked in both places). And a
+  join refused because its device had not said whose it is was never made again, against what the fifth audit's
+  mend said of it: it is made once the device has (`welcomes.ts`, `joinAgain`). Three rare cases left as they are,
+  by the owner (under *What the rules do not do*). Tried for them: a workspace whose handover no one can confirm,
+  claimed again by its owner, is theirs with a log of its own that their device confirms
+  (`policy-audit-1224.test.ts`).
 
 ## Not decided
 

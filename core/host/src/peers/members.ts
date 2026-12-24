@@ -514,7 +514,7 @@ export class Members {
     // Only where it is settled at once (1013, the audit of 24 December): on the device that confirms the changes.
     // One made on another device waited for that one, and was lost with it.
     // To someone with a device here: with none, no device could ever confirm a change again (the owner's alone do).
-    if (!(await this.node.identity.keysOf(person)).keys.some((k) => k.stated && k.devices.length > 0)) throw new NotAllowed(`${name} has no device in this workspace. Hand it on once they have opened it on one.`);
+    if (!(await this.node.identity.hasDeviceIn(person))) throw new NotAllowed(`${name} has no device in this workspace. Hand it on once they have opened it on one.`);
     if (!(await this.node.checkpointing.placesHere())) throw new NotAllowed(NOT_SETTLED_HERE);
     await this.handOver(person, handoverGiver(this.opts.keys, name, headers, this.opts.person));
     if (!(await this.node.checkpointing.placeAll())) throw new Error('The workspace is handed on, but that is not settled here yet');

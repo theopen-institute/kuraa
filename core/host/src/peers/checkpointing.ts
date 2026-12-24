@@ -258,7 +258,7 @@ export class Checkpointing {
 
   /** Whether the owner has another device in the workspace than this one, by its signing key: one that could be the writer. */
   private async another(read: SettledRecords, key: string): Promise<boolean> {
-    return !!read.owner && (await this.ctx.identity.keysOf(read.owner)).keys.some((k) => k.key !== key && k.stated && k.devices.length > 0);
+    return !!read.owner && (await this.ctx.identity.hasDeviceIn(read.owner, key));
   }
 
   /**

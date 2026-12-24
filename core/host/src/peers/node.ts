@@ -782,7 +782,7 @@ export class PeerNode {
     Object.assign(this.o, o, { joining: false, copying: false, ticket: undefined });
     this.events = events;
     this.history.followSetting();
-    await this.membership.self.syncPerson();
+    await this.saysWhose();
     // The members the join learned of: just paired, so dialled.
     for (const m of await this.identity.members()) this.dial(m.key);
     // How it merges, and the records, which the join's hello did not carry.
@@ -834,7 +834,13 @@ export class PeerNode {
    */
   async historyCame(): Promise<void> {
     if (!this.membership.historyCame() || this.closing) return;
-    if (await this.membership.self.syncPerson()) await this.membersChanged();
+    if (await this.saysWhose()) await this.membersChanged();
+  }
+
+  /** Whose this device is said where that changed, and a join that waited for it made (welcomes.ts, joinAgain). Whether either was. */
+  private async saysWhose(): Promise<boolean> {
+    const said = await this.membership.self.syncPerson();
+    return (await this.welcomes.joinAgain()) || said;
   }
 
   /** The commits this device's branches, and the spaces it holds, are at, apart: a cutoff's heads (0066, 1000 A1). */
@@ -893,7 +899,7 @@ export class PeerNode {
    * keeps it. A host is one person, whoever edits through it.
    */
   async signingKey(): Promise<SigningKey> {
-    if (await this.membership.self.syncPerson()) void this.membersChanged().catch(() => undefined);
+    if (await this.saysWhose()) void this.membersChanged().catch(() => undefined);
     return this.signingKeyNow();
   }
 

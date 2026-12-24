@@ -333,7 +333,12 @@ export const settingsStrings = {
     dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
-    tooLarge: 'This device has stopped taking in changes to who is in this workspace: its list of them has grown too large to work through.',
+    tooLarge: 'This device was sent far more changes to who is in this workspace than people make, and has not kept all of them. The owner can take out whoever sent them, or go back to an earlier point in People.',
+    /** 1020: the owner took who is in back to an earlier point; changes made on this device were not kept; this device cannot follow. */
+    rewound: message('On {when}, the owner took who is in this workspace back to an earlier point. Changes made after that point no longer count.', 'when'),
+    notKept: message('{n, plural, one {# change} other {# changes}} you made to who is in this workspace on this device did not reach the owner’s device in time and {n, plural, one {was} other {were}} not kept. Make {n, plural, one {it} other {them}} again.', 'n'),
+    beginningDiffers: 'The owner’s device has restated who is in this workspace, and it does not match what this device has on record. This device has not accepted it. Update Kuraa on both; if it stays, check with the owner.',
+    missed: 'This device was away while this workspace changed and can no longer follow who is in it. Ask someone in it for a new invitation link.',
     proposed: 'Something in People is waiting for your decision.',
     recordsFast: message('{day, plural, one {# change} other {# changes}} to this workspace’s people, devices and permissions in the last day, more than in the whole week before ({week}). Each is kept for good on every device: check People for anything repeating.', 'day', 'week'),
     see: 'See People',

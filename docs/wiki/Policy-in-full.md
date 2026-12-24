@@ -106,7 +106,7 @@ handovers, rules narrowed together). Each device now judges by the one order ins
 The result: groups and roles, the owner, the servers, permissions, spaces and their audiences, the links for one
 person used, the operations allowed (`judged`), that counted (`counted`) and that changed something
 (`applied`), the clashes, the heads (what a new operation names: of the operations judged alone, never one
-passed over, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
+passed over, nor one refused of a key that is no one's here, [0941](../decisions/0941-junk-kept-out-of-the-heads-and-the-members-share.md)), and each person out of the
 workspace with their cutoff (the commits of theirs that still count: the write gate refuses any
 other; in a space their removal left open, its readers' cutoffs too, and until one has come their work there waits, an hour at most,
 [0959](../decisions/0959-cutoffs-for-spaces-the-remover-cannot-read.md); a commit of theirs that none of the cutoff's
@@ -128,6 +128,16 @@ workspace's genesis names its owner as its one admin; one founded again ([0753](
 carries the permissions and spaces as they were, the lost owner's place given to the claimant where they reclaim it. A
 device pins the genesis (`kuraa.genesis`), and every invite link names it. Its ID is foreseen from its state and its
 signer, so a claim's notice can name the genesis before it is made.
+
+A genesis may go on from another ([1020](../decisions/1020-the-log-begun-again-in-place.md): `state.after`), made by
+the chain's writer (`Identity.beginInPlace`): its state then carries all the policy is judged from (the removals and
+drops that applied, what was left open, the handovers counted, keys once a server's), the order the entries of who is
+who had been settled in (`who`), where in the log of before it stood so (`at`), whether that was an earlier point
+than its end (`rewound`), and beside the state the workspace's secret sealed to every device in. A device follows
+one signed by the writer as it reads the chain (`goOnIfBegun`; of several, the least ID), and where it holds what
+`at` names, only one whose state is the state it works out (`checked`). The door then takes nothing of before
+(`records.ts`, `Standing.begun`). No share of the log is counted in the judging; a device holding `HELD_MOST`
+operations takes only those of keys the owner or an admin signs with, and what a checkpoint held places (`fullFor`).
 
 A workspace from before 0.34 began with a genesis of an older form, naming its owner alone, and a fresh start from it
 (0712: `start`, saying the policy as it stood), which every device followed by a rule of its own copy. Both are still

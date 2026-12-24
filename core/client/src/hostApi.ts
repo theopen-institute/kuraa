@@ -394,6 +394,9 @@ export class HostApi {
   setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
   orderHere(here: boolean) { return this.call(PEERS.order, { body: { here } }); }
+  /** Where the workspace can be taken back to (1020), and taking it back there. */
+  rewindPoints() { return this.call(PEERS.rewindPoints); }
+  rewind(from: number | string, under: string) { return this.call(PEERS.rewind, { body: { from, under } }); }
   makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686); or who says they go on as `id` (1010). */

@@ -55,6 +55,15 @@ export interface Settling {
   canMove?: boolean;
   /** This device ended its own term, and none has gone on since: it takes one again where asked (takeTerm). */
   stoodDown?: boolean;
+  /**
+   * The log's last beginning (1020), where there is something to say of it (Identity.begunSaid): the owner took the
+   * workspace back to an earlier point, or changes made on this device were not kept. `missed`: this device cannot
+   * follow a beginning it holds, and joins again by a link.
+   */
+  begun?: { at: number; rewound?: true; mine?: number };
+  missed?: true;
+  /** The owner's device began the log again from a state this device works out otherwise, and this device does not follow (1020). */
+  differs?: true;
 }
 
 export interface CheckpointingContext {
@@ -68,6 +77,8 @@ export interface CheckpointingContext {
   /** A checkpoint written here: the devices connected told of it, as of any record made here (node.ts, membersChanged). */
   told: () => Promise<void>;
   log: (message: string) => void;
+  /** How many operations the log holds when this device, its writer, tidies it (1020); TIDIED_AT where not said (a test says fewer). */
+  tidiedAt?: number;
 }
 
 export class Checkpointing {
@@ -85,7 +96,7 @@ export class Checkpointing {
     const here = !!key && read.writer === key && !read.open;
     const ownersOther = !here && !!key && (await this.ownersDevice(read, key));
     const canMove = here && (await this.another(read, key!));
-    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}) };
+    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}), ...(await this.ctx.identity.begunSaid()) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -136,6 +147,26 @@ export class Checkpointing {
     return next;
   }
 
+  /**
+   * The workspace taken back to an earlier point (1020, rewound), as its owner asks on this device, the writer: the
+   * log begun again from the state it had there (Identity.beginInPlace). `under`, the genesis the points were listed
+   * under: after another beginning meanwhile they are no longer the same, and nothing is done. With no writer (none
+   * since the log last began, or its term over), this device takes up the writing first. The new genesis.
+   */
+  rewind(from: number | string, under: string): Promise<string> {
+    const next = this.writing.then(async () => {
+      if (this.closed || !this.ctx.mayWrite()) throw new Error('This device could not do that now. Try again once it has finished syncing.');
+      if ((await this.ctx.identity.pin()) !== under) throw new Error('The workspace has changed since this list was made. Open it again.');
+      const read = await this.ctx.identity.settled();
+      if (read.writer !== (await this.ctx.identity.signingKeyOf(this.ctx.self())) || read.open) await this.writeNext(true);
+      const genesis = await this.ctx.identity.beginInPlace(await this.ctx.signing(), from);
+      await this.ctx.told();
+      return genesis;
+    });
+    this.writing = next.catch(() => null);
+    return next;
+  }
+
   /** This device made the writer where asked: one that ended its own term, with no other gone on since. Whether it is the writer now. */
   async takeTerm(): Promise<boolean> {
     await this.writeNow(true);
@@ -148,6 +179,13 @@ export class Checkpointing {
     if (!this.ctx.mayWrite()) return null;
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     if (!key) return null;
+    // Tidied (1020): the writer, with nothing left to place and nothing waited for, begins the log again by itself once
+    // it has grown; every device goes on under the new genesis as it reads it, and nothing changes for anyone.
+    if (read.writer === key && !read.open && !read.waitingFor && !read.dispute && !read.tail.length && (await this.ctx.identity.grown(this.ctx.tidiedAt))) {
+      await this.ctx.identity.beginInPlace(await this.ctx.signing());
+      await this.ctx.told();
+      return null;
+    }
     // Made the writer while behind (it signed the lost writer out before it had heard all that one settled): where
     // the chain of before is held longer now, this device goes on from its end, appointed there, and what it placed
     // meanwhile is placed after. Else the longer branch, with one appointment fewer, was not read, and what its
@@ -183,8 +221,8 @@ export class Checkpointing {
       return null;
     }
     await this.write(next);
-    // What came while it was written: the next after another wait.
-    if (this.note(await this.ctx.identity.settled()).read.tail.length) this.changed();
+    // What came while it was written: the next after another wait. Or the log to tidy, with all of it placed now.
+    if (this.note(await this.ctx.identity.settled()).read.tail.length || (await this.ctx.identity.grown(this.ctx.tidiedAt))) this.changed();
     return next;
   }
 

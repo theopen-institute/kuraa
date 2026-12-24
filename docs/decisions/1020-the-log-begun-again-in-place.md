@@ -5,7 +5,7 @@ changes: [0136, 0702, 0753, 0915, 0941, 1013]
 ---
 # 1020 · The log begun again in place: tidied by the owner's device, rewound by the owner, and no one's share of it counted
 
-**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. Steps 1 and 2 built (the host's side, tried between devices in tests, not on real ones); the rest not.**
+**Status: decided by the owner (24 December), from the seventh audit's finding on the shares. All six steps built (the host's side tried between devices in tests; the dialog and Health's lines typechecked, not tried in a browser; nothing on real devices).**
 The owner: *"I really don't like these arbitrary caps. Isn't there a better way to do this, to distinguish between
 valid and spammy policy statements?"*; of claiming the workspace again as the answer to a log spoiled: *"is there any
 possibility of rewinding the log rather than refounding the workspace? I'm concerned about buggy code, as we've seen
@@ -47,9 +47,10 @@ before; and it refuses nothing for good, as a new beginning puts every device on
 
 ### What it costs, said to the owner
 
-1. **The past is let go.** A device that held the log of before can check the new state against what it worked out
-   (said in Health where it differs, and followed all the same, as a checkpoint's state is). A device that joins
-   later reads from the new genesis, which its invite link names.
+1. **The past is let go.** A device that holds the log the beginning goes on from works the state out itself and
+   follows only where it is the state said; where it differs it does not follow, and Health says so (*The state
+   checked*, below). A device that cannot check (behind, or joining later by a link that names the new genesis)
+   takes the writer's word for it.
 2. **A change in flight is not kept.** One made under the genesis of before that the writer had not counted when it
    began again counts for nothing after. (The owner was first told it would be kept across a tidying. It cannot be,
    simply: an operation is rooted in its genesis. The writer tidies only with nothing waiting at its own device, the
@@ -62,6 +63,29 @@ before; and it refuses nothing for good, as a new beginning puts every device on
 5. **A device that was away across both a change of writer and a beginning** cannot tell that the new genesis is
    the writer's: it is told to ask for a new invite link (0933's way back).
 6. **Not carried over**: who took whose place by a `continues` naming a removal of before (the places given stay).
+
+### The state checked (the audit of 24 December, after step 2)
+
+As first written, a device followed a beginning whose state differed from its own "all the same, as a checkpoint's
+state is". The audit: that does not carry over. A checkpoint's state is a check beside an order, and a device that
+disagrees still reads its own policy from the records; a genesis's state *is* the policy from there on, so following
+it takes the writer's word for who is in, who owns, and who reads each space, which 1013 weighed and did not take
+("no state is taken at another's word"). And one thing in it the owner cannot do by operations: widen a sealed
+space's audience without a reader's word (0073, step 2b). Agreed, and built:
+
+- A genesis that goes on says **where its state stood so** (`at`: the checkpoint of the log of before after which,
+  the genesis it goes on from, or an earlier beginning).
+- A device that holds that (the checkpoint in the chain it reads, or the beginning it kept) **works the state out
+  and follows only where it is the same** (`Identity.checked`). Where it differs it stays under its genesis, and
+  Health says, as failing, that the owner's device has restated who is in and this device has not accepted it.
+- A device that does not hold it follows at the writer's word: one that joins later, and **one behind** (it had not
+  taken the last checkpoints when the others let go of them). That is most devices that were offline at a tidying,
+  since the writer tidies as soon as all is placed.
+
+**Left open by it** (*Not decided*): for a device behind, a sealed space's audience said wider than that device
+held agreed. The audit's narrower rule (such a device seals a space's key to no one the new genesis adds, until a
+reader says so by an operation under it) would close that; it reaches into how space keys are sealed and is not
+built.
 
 ### Not touched
 
@@ -98,22 +122,38 @@ at apart (*Later*).
      waits), and `parentsFirst` still serves the logs never begun again. **To check with real devices:** someone
      put back by a rewind after a removal that made the secret anew is not among those the genesis seals it to
      (it is sealed to the devices in as the rewind is made), and is handed it as their device connects.
-3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing waiting. It keeps the states of the
-   last beginnings, for a rewind. *Not built.*
-4. **Rewound**: the owner's device begins again from the state at a checkpoint of the chain, or a beginning kept.
-   The route, and the dialog that says what is undone. *Not built.*
+3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing left to place and nothing waited
+   for, at its next look after placing (`checkpointing.ts`, writeNext). Every device keeps, in a file of its own
+   (`beginnings.json`), each beginning it has gone on from with the state its log began with, for a rewind; let go
+   of with the policy at a claim. *Built* (`begun-again.test.ts`).
+4. **Rewound**: `GET` and `POST /api/peers/rewind`. The points, latest first: after each checkpoint of the chain but
+   the last, where this log began, and where each earlier log kept began; each with when, how many changes made
+   since count for nothing then (where known), and who is in no longer or in again by it. Asked on the owner's
+   device that confirms the changes (one that may takes up the writing first, where there is no writer since the
+   last beginning); the list names the genesis it was made under, and a choice from an older list does nothing. The
+   dialog (*Go back to an earlier point…*, in People's actions, shown to the owner) lists them and says, behind its
+   (?), that files and their history are not changed and open invitation links stop working. *Built* (host:
+   `begun-again.test.ts`; the dialog not tried in a browser).
 5. **No share counted**: `shares`, `others`, `strangers` and PolicyTooLarge out of the judging and the intake (with
    the records set back and those refused remembered); `HELD_MOST` at the door (records.ts, `fullFor`: a full
    device takes an operation only from a key the owner or an admin signs with, or where a checkpoint held places
    it), said as before by the People line and Health. With no share of them counted, an operation refused of a key
    that is no one's here is no head: anyone makes such keys, and each tip of theirs was a parent of the next
    operation made. *Built* (`policy-too-large.test.ts`).
-6. **Said**: Health says a beginning (tidied or rewound, by whom), a state that differs, and a device's own changes
-   not kept. The wiki's Policy pages. *Not built.*
+6. **Said**, in Health, for a week after a device goes on: that the owner took who is in back to an earlier point
+   (the genesis says `rewound`), and how many changes made on this device the writer had not counted and so were
+   not kept. And for as long as it is so: that this device holds a beginning it cannot follow (away while the
+   writer changed too: a new invitation link), or one whose state it works out otherwise (not accepted). A tidying
+   that lost nothing of the device's is not said: nothing changed for anyone. The wiki's Policy pages. *Built.*
 
 ## Not decided
 
-- Where the owner finds *Go back to an earlier point…*: with what Health says of the workspace, or under People.
+- Where the owner finds *Go back to an earlier point…*: built in People's actions, beside *Confirm changes on
+  another device…*; Health's lines lead there. The owner's to move.
+- **A device behind at a beginning, and a sealed space's audience** (*The state checked*): whether it seals to no
+  one the new genesis adds until a reader says so again.
+- A rewind to a beginning kept from before `who` was said (a workspace's first genesis) places the entries of who is
+  who again in the tail's order: of two claims on one key, another could stand first than did (0939).
 - `TIDIED_AT` and `HELD_MOST`: 5,000 and 20,000 proposed, the second as large as a device has held since 0136.
 
 ## Later

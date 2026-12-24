@@ -19,6 +19,7 @@ import type { XwingStatement } from './xwingNamed.js';
 import type { BackupXwing } from './backupXwing.js';
 import { hashing } from '../base/crypto.js';
 import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../base/serial.js';
@@ -26,7 +27,7 @@ import { HeldWrites, WITHIN_MS } from '../selfWrites.js';
 import type { Cut } from './cuts.js';
 import { policyEntry, readRecord, signRecord, statementNumber, type MemberRecord, type RecordKind } from './records.js';
 import { WORKSPACE, type Policy, type Refusal } from './policy.js';
-import { boundGrantMessage, linkProofMessage, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
+import { boundGrantMessage, genesisStateHolds, linkProofMessage, stateText, type GenesisState, type JoinRole, type PolicyEntry, type PolicyOp, type MakerStatement } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair, SecretPair } from '../base/keys.js';
@@ -44,6 +45,8 @@ import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
+import { TIDIED_AT } from './judging.js';
+import { JsonStore } from '../json-store.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking, type Cutoff, type CutoffFor, type HandoverGiver, type HandoverWord } from './policyMaking.js';
@@ -62,6 +65,33 @@ export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this
 type Decided = { places?: [string, string, 'admin' | 'member'][]; placed?: string[]; state?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; inSpaces?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; previous?: string; contests?: true };
 
 /** Only the device that confirms the changes to who is in the workspace begins its log again (1020). */
+const NO_SUCH_POINT = 'No such point to go back to';
+
+/** A beginning of the log a device has gone on from (1020): its genesis, when that was made, and the state it carried. */
+export interface Beginning {
+  genesis: string;
+  began: number;
+  state: GenesisState;
+  /** When this device went on from it (ms), and how many changes made here were not counted by then, and so not kept. */
+  left?: number;
+  mine?: number;
+}
+
+/** How long a device says the workspace was taken back to an earlier point, or that changes of its own were not kept (begunSaid): a week. */
+const BEGUN_SAID_MS = 7 * 24 * 60 * 60_000;
+
+/** A point the workspace can be taken back to (Identity.rewindPoints): how many of the chain's checkpoints are kept, or the genesis of a beginning kept. */
+export interface RewindPoint {
+  from: number | string;
+  /** When it stood so (ms). */
+  at: number;
+  /** How many changes made since count for nothing then, where known (not for a beginning kept: its log is gone). */
+  undone?: number;
+  /** Who is in now and would not be; who is not and would be again. By name. */
+  out: string[];
+  back: string[];
+}
+
 export const NOT_THE_WRITER = 'Only the device that confirms changes to who is in this workspace can do that';
 
 /** The genesis a genesis on record says it goes on from (1020); undefined: not one that goes on. */
@@ -941,14 +971,14 @@ export class Identity {
   }
 
   /**
-   * The log begun again in place (1020), by this device, the writer: a genesis that goes on from the pinned one,
-   * carrying the policy's state as the first `kept` checkpoints of the chain leave it (all: as the chain's end has it;
-   * fewer: rewound, what was settled after counting for nothing), the order who is who was settled in up to there,
-   * and the workspace's secret as it is, sealed to every device in. Then this device goes on under it, as every other
-   * does when it reads it. What is held and not placed counts for nothing after: asked only with none waiting, or by
-   * the owner who means it. Its genesis.
+   * The workspace's log begun again in place (1020), by this device, the writer of its order: a new genesis that goes on
+   * from the pinned one and carries the policy's state in full, signed by the key the chain has as its writer's, with
+   * the workspace's secret sealed to the devices in. From the state as it stands (tidied); or, rewound, as it stood
+   * after the first `from` checkpoints of the chain (none: as this log began), or as the log of an earlier beginning
+   * kept here began (`from` its genesis): what was made after counts for nothing. Every device that reads the chain
+   * goes on under it by itself (goOnIfBegun). The new genesis.
    */
-  async beginInPlace(key: KeyPair, kept?: number): Promise<string> {
+  async beginInPlace(key: KeyPair, from?: number | string): Promise<string> {
     const ws = await this.workspace();
     const pin = await this.pin();
     if (!ws || !pin) throw new Error('This repository is not a workspace shared between devices');
@@ -956,14 +986,104 @@ export class Identity {
     const signer = key.publicKey.toString('hex');
     if (read.writer !== signer || read.open) throw new Error(NOT_THE_WRITER);
     if (read.waitingFor) throw new Error('The order of changes waits for a record this device does not hold yet');
-    if (kept !== undefined && (!Number.isInteger(kept) || kept < 1 || kept > read.chain.length)) throw new Error('No such point to go back to');
-    const state = stateBegun(await this.records(), ws.id, pin, read, kept);
-    if (!state) throw new Error('This workspace has no policy to begin again from');
+    if (typeof from === 'number' && (!Number.isInteger(from) || from < 0 || from > read.chain.length)) throw new Error(NO_SUCH_POINT);
+    const kept = typeof from === 'string' ? (await this.beginnings.get()).find((b) => b.genesis === from) : undefined;
+    if (typeof from === 'string' && !kept) throw new Error(NO_SUCH_POINT);
+    const stood = kept ? { ...kept.state, after: pin } : stateBegun(await this.records(), ws.id, pin, read, typeof from === 'number' ? from : undefined);
+    if (!stood) throw new Error('This workspace has no policy to begin again from');
+    // Said rewound where it goes on from an earlier point, not the log's end: every device says so (begunSaid).
+    const { rewound: _was, at: _at, ...plain } = stood;
+    const n = typeof from === 'number' ? from : read.chain.length;
+    const at = kept ? kept.genesis : n ? read.chain[n - 1]!.id : pin;
+    const state: GenesisState = { ...plain, at, ...(kept || n < read.chain.length ? { rewound: true as const } : {}) };
     const secret = await this.secret.sealedNow();
     const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}) }, key);
     await this.goOnUnder(genesis);
-    this.log?.(`peers: the workspace's log begun again${kept !== undefined && kept < read.chain.length ? `, from where it stood ${read.chain.length - kept} confirmation(s) ago` : ''}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
+    const back = kept ? ', from where an earlier log of it began' : typeof from === 'number' && from < read.chain.length ? `, from where it stood ${read.chain.length - from} confirmation(s) ago` : '';
+    this.log?.(`peers: the workspace's log begun again${back}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
     return genesis;
+  }
+
+  /** The beginnings of the log this device has gone on from (1020), each with the state its log began with: kept here alone, for a rewind. */
+  private readonly beginnings = new JsonStore<Beginning[]>(() => join(this.stateDir, 'beginnings.json'), {
+    private: true,
+    makeFolder: false,
+    read: (text) => {
+      const v = text ? (JSON.parse(text) as unknown) : [];
+      if (!Array.isArray(v) || !v.every((b: Beginning) => typeof b?.genesis === 'string' && typeof b.began === 'number' && genesisStateHolds(b.state))) throw new Error('not a list of beginnings');
+      return v as Beginning[];
+    },
+  });
+
+  /**
+   * What to say of the log's last beginning here (1020), for a week after: that the owner took the workspace back to
+   * an earlier point (`rewound`), and how many changes made on this device were not kept (`mine`). A log tidied, with
+   * nothing of this device's lost, changes nothing for anyone and is not said. `missed`: this device holds a genesis
+   * that goes on from its own and a first checkpoint that places it, and does not follow it, as it cannot tell its
+   * maker is the writer (it was away while the writer changed too): it joins again by a link. `differs`: the writer
+   * signed one whose state is not what this device works out from the log it holds (checked), which it does not follow.
+   */
+  async begunSaid(now = Date.now()): Promise<{ begun?: { at: number; rewound?: true; mine?: number }; missed?: true; differs?: true }> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return {};
+    const records = (await this.records()).filter((r) => r.workspace === ws.id);
+    const next = new Set(records.filter((r) => r.kind === 'policy' && goesOnFrom(r) === pin).map((r) => r.subject));
+    const missed = next.size > 0 && records.some((r) => r.kind === 'checkpoint' && !r.previous && r.placed?.some((k) => next.has(k.slice(2))));
+    // One the writer signed that says another state than this device works out from the log it holds: not followed.
+    let differs = false;
+    if (next.size) {
+      const read = await this.settled();
+      for (const r of records) if (r.kind === 'policy' && next.has(r.subject) && r.signer === read.writer && (await this.checked(r, read)) === 'differs') differs = true;
+    }
+    const last = (await this.beginnings.get()).at(-1);
+    const genesis = records.find((r) => r.kind === 'policy' && r.subject === pin);
+    const op = genesis ? policyEntry(genesis).op : undefined;
+    const rewound = op?.t === 'genesis' && op.state.rewound === true && op.state.after === last?.genesis;
+    const said = last?.left !== undefined && now - last.left < BEGUN_SAID_MS && op?.t === 'genesis' && op.state.after === last.genesis && (rewound || !!last.mine);
+    return { ...(said ? { begun: { at: last.left!, ...(rewound ? { rewound: true as const } : {}), ...(last.mine ? { mine: last.mine } : {}) } } : {}), ...(differs ? { differs: true as const } : missed ? { missed: true as const } : {}) };
+  }
+
+  /** Whether the log has grown to where its writer tidies it (1020, TIDIED_AT; checkpointing.ts). */
+  async grown(at = TIDIED_AT): Promise<boolean> {
+    const ws = await this.workspace();
+    let n = 0;
+    for (const r of await this.records()) if (r.kind === 'policy' && r.workspace === ws?.id && ++n >= at) return true;
+    return false;
+  }
+
+  /**
+   * Where the owner's device, the writer, can take the workspace back to (1020, rewound), latest first: after each
+   * checkpoint of the chain but the last, where this log began, and where each earlier log kept here began. For each,
+   * when, how many changes made since count for nothing then, and who is in or out again by it.
+   */
+  async rewindPoints(): Promise<{ under: string | null; points: RewindPoint[] }> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return { under: null, points: [] };
+    const records = await this.records();
+    const read = await this.settled();
+    const now = await this.policy(records);
+    const names = new Map([...(await this.who(records)).personOf.values()].map((p) => [p.key, p.name]));
+    const inNow = new Set(now.groups.get(WORKSPACE)?.keys() ?? []);
+    const name = (id: string) => names.get(id) ?? `someone (${id.slice(0, 6)})`;
+    const differs = (state: GenesisState) => {
+      const then = new Set((state.groups.find(([g]) => g === WORKSPACE)?.[1] ?? []).map(([who]) => who));
+      return { out: [...inNow].filter((p) => !then.has(p)).map(name).sort(), back: [...then].filter((p) => !inNow.has(p)).map(name).sort() };
+    };
+    const at = (kind: RecordKind, id: string) => records.find((r) => r.kind === kind && r.subject === id && r.workspace === ws.id)?.at ?? 0;
+    const ops = (keys: readonly string[]) => keys.filter((k) => k.startsWith('p:')).length;
+    const after = read.chain.map((c) => ops(c.placed));
+    const unplaced = read.tail.filter((r) => r.kind === 'policy').length;
+    const out: RewindPoint[] = [];
+    for (let kept = read.chain.length - 1; kept >= 0; kept--) {
+      const state = stateBegun(records, ws.id, pin, read, kept);
+      if (!state) continue;
+      const undone = unplaced + after.slice(kept).reduce((a, b) => a + b, 0);
+      out.push({ from: kept, at: kept ? at('checkpoint', read.chain[kept - 1]!.id) : at('policy', pin), undone, ...differs(state) });
+    }
+    for (const b of [...(await this.beginnings.get())].reverse()) out.push({ from: b.genesis, at: b.began, ...differs(b.state) });
+    return { under: pin, points: out };
   }
 
   /**
@@ -985,7 +1105,8 @@ export class Identity {
       const owner = read.chain.length ? null : (await this.policy()).owner;
       let by: MemberRecord | undefined;
       for (const r of next) {
-        if (read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner) {
+        // Not one whose state this device works out otherwise from the log it holds (checked): said, begunSaid.
+        if ((read.chain.length ? r.signer === read.writer : !!owner && (await this.personOfKey(r.signer!)) === owner) && (await this.checked(r, read)) !== 'differs') {
           by = r;
           break;
         }
@@ -995,6 +1116,26 @@ export class Identity {
       this.log?.(`peers: the workspace's log was begun again by its owner's device: this device goes on under ${by.subject.slice(0, 8)}`);
       went = true;
     }
+  }
+
+  /**
+   * Whether the state a genesis that goes on from the pinned one says is the state this device works out (1020), where
+   * it holds what the genesis says it stood at (`at`): the chain's checkpoint, the pinned genesis, or an earlier
+   * beginning kept here. 'unknown' where it does not (a device behind, or one from before `at` was said): it has only
+   * the writer's word, as a device that joins has its link's.
+   */
+  private async checked(r: MemberRecord, read: SettledRecords): Promise<'same' | 'differs' | 'unknown'> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    const op = policyEntry(r).op;
+    if (!ws || !pin || op.t !== 'genesis' || !op.state.at) return 'unknown';
+    const at = op.state.at;
+    const n = read.chain.findIndex((c) => c.id === at) + 1;
+    const kept = n || at === pin ? undefined : (await this.beginnings.get()).find((b) => b.genesis === at);
+    const mine = kept ? { ...kept.state, after: pin } : n || at === pin ? stateBegun(await this.records(), ws.id, pin, read, n) : null;
+    if (!mine) return 'unknown';
+    const plain = ({ rewound: _rewound, at: _at, ...state }: GenesisState) => stateText(state);
+    return plain(mine) === plain(op.state) ? 'same' : 'differs';
   }
 
   /**
@@ -1009,6 +1150,17 @@ export class Identity {
       if (this.unapplied) await this.reconcileNow();
       const records = await this.records();
       const ours = records.filter((r) => r.workspace === ws.id);
+      // The beginning gone on from, kept here with the state its log began with: the owner can take the workspace back to it.
+      const pin = await this.pin();
+      const was = ours.find((r) => r.kind === 'policy' && r.subject === pin);
+      const op = was ? policyEntry(was).op : undefined;
+      if (pin && was && op?.t === 'genesis') {
+        const { after: _after, rewound: _rewound, at: _at, ...state } = op.state;
+        // What this device made and the writer had not counted: not kept (said, begunSaid).
+        const self = (await this.deviceKey()).publicKey.toString('hex');
+        const mine = (await this.settled()).tail.filter((r) => r.kind === 'policy' && r.by === self).length;
+        await this.beginnings.change((now) => (now.some((b) => b.genesis === pin) ? undefined : [...now, { genesis: pin, began: was.at, state, left: Date.now(), ...(mine ? { mine } : {}) }]));
+      }
       // What follows from the new genesis: operations by their parents, checkpoints from one that places it.
       const ops = new Set([genesis]);
       const marks = new Set<string>();
@@ -1043,6 +1195,8 @@ export class Identity {
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await this.forgetChain();
       await rm(this.inviting.linksFile, { force: true });
+      // The beginnings kept were this policy's: no way back to them from another's.
+      await rm(join(this.stateDir, 'beginnings.json'), { force: true });
     });
   }
 

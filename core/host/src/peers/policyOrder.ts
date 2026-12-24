@@ -123,6 +123,12 @@ export function begunWith(records: readonly MemberRecord[], workspace: string, p
  * entries of who is who in the order settled up to there. Null with no policy there.
  */
 export function stateBegun(records: readonly MemberRecord[], workspace: string, pin: string, read: Pick<SettledRecords, 'chain' | 'begun'>, kept = read.chain.length): GenesisState | null {
+  // With none kept, as this log began: the pinned genesis's own state (the first checkpoint places the genesis).
+  if (!kept) {
+    const genesis = records.find((r) => r.kind === 'policy' && r.workspace === workspace && r.subject === pin);
+    const op = genesis ? policyEntry(genesis).op : undefined;
+    return op?.t === 'genesis' ? { ...op.state, after: pin } : null;
+  }
   const mine = records.filter((r) => r.workspace === workspace && ORDERED_KINDS.has(r.kind));
   const keys = [...read.begun, ...read.chain.slice(0, kept).flatMap((c) => c.placed)];
   const state = policyByLog(logOrder(mine, workspace, keys, false).order, workspace, pin).state?.(pin);

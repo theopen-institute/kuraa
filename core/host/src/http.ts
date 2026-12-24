@@ -667,6 +667,15 @@ const peerRoutes: Route[] = [
     return { ok: true };
   }),
 
+  // The workspace taken back to an earlier point (1020): its owner's to do, on the device that confirms the changes.
+  served(PEERS.rewindPoints, { gate: 'invites' }, async ({ host }) => (await host.peersForInvites()).rewindPoints()),
+  served(PEERS.rewind, { gate: 'invites' }, async ({ host, body: read }) => {
+    const peers = await host.peersForInvites();
+    const { from, under } = await read(body({ from: z.union([z.int().nonnegative(), z.string().regex(/^[0-9a-f]{64}$/)]), under: z.string().regex(/^[0-9a-f]{64}$/) }));
+    await allowed(() => peers.rewind(from, under));
+    return { ok: true };
+  }),
+
   served(PEERS.revokeLink, { gate: 'invites' }, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await peers.revokeLink(params.id);

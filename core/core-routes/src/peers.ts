@@ -50,8 +50,12 @@ export type PeersInfo =
        * `disagrees`: this device works out another state of the workspace than the chain's last checkpoint says, from
        * the same records (1013); it follows the chain all the same. `dispute`: another branch of
        * checkpoints held has as many writers and ends with another owner.
+       * `begun` (1020): the log's last beginning, where the owner took the workspace back to an earlier point
+       * (`rewound`) or changes made on this device were not kept (`mine`), since when; `missed`: this device cannot
+       * follow a beginning it holds, and joins again by a link; `differs`: the owner's device began the log again
+       * from a state this device works out otherwise, and this device does not follow.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; notBegun?: boolean; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; begun?: { at: number; rewound?: true; mine?: number }; missed?: true; differs?: true; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
@@ -142,6 +146,16 @@ export interface Named { id: string; name: string | null }
 /** A claim of ownership made in a workspace (0753): by whom, whose ownership, reclaimed or contested, who joined it. */
 export interface ClaimShown { claimant: Named; owner: Named; reclaims: boolean; genesis: string; at: number; joined: Named[]; /** Sealed: your spaces that wait for you to come along. */ waitsForYou?: (string | null)[] }
 
+/**
+ * Where a workspace can be taken back to (1020), latest first: `from`, what to ask for (how many confirmations of
+ * the changes are kept, or an earlier beginning this device kept); `at`, when it stood so (ms); `undone`, how many
+ * changes made since count for nothing then, where known; `out`, who is in now and would not be, `back`, who would be
+ * again, by name. `under`, what the list was made under, sent back with the choice; `here`, whether this device can
+ * do it (it confirms the changes to who is in, or may).
+ */
+export interface RewindPoint { from: number | string; at: number; undone?: number; out: string[]; back: string[] }
+export interface RewindPoints { under: string | null; here: boolean; points: RewindPoint[] }
+
 /** What claiming ownership of a workspace here would do (0753), for the Claim ownership dialog (the host's ClaimPlan). */
 export interface ClaimPlan {
   you: string;
@@ -188,6 +202,9 @@ export const PEERS = {
   claim: coreRoute({ method: 'GET', path: '/api/peers/claim', reply: wire<ClaimPlan>() }),
   /** Which of the owner's devices puts the changes to who is in in order (1013): this one no longer (`here` false: another of theirs goes on), or this one again, after it stopped. */
   order: coreRoute({ method: 'POST', path: '/api/peers/order', body: wire<{ here: boolean }>(), reply: wire<{ ok: boolean }>() }),
+  /** Where the workspace can be taken back to (1020), for the owner's dialog; and taken back there: every change made since counts for nothing. */
+  rewindPoints: coreRoute({ method: 'GET', path: '/api/peers/rewind', reply: wire<RewindPoints>() }),
+  rewind: coreRoute({ method: 'POST', path: '/api/peers/rewind', body: wire<{ from: number | string; under: string }>(), reply: wire<{ ok: boolean }>() }),
   /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   fork: coreRoute({ method: 'POST', path: '/api/peers/fork', body: wire<{ reclaims?: boolean; offer?: boolean }>(), reply: wire<{ ok: boolean }>() }),
   /** A server taken out (0099); `for-good`, never with that key again. The owner's. */

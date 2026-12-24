@@ -19,7 +19,7 @@ import type { SecretPair } from '../base/keys.js';
 import type { Duplex } from 'node:stream';
 import type { SwarmConnection } from 'hyperswarm';
 import type { Ref } from '../repository.js';
-import { Identity } from './identity.js';
+import { Identity, type RewindPoint } from './identity.js';
 import type { WorkspaceIdentity } from './config.js';
 import { addressGroup } from './tcp.js';
 import { branchTips, tipsApart, type TipsApart } from './tips.js';
@@ -519,6 +519,15 @@ export class PeerNode {
   /** The writing of the checkpoints (1013) moved off this device (`here` false: its term ended), or taken up here again after that; whether done. */
   orderHere(here: boolean): Promise<boolean> {
     return here ? this.membership.checkpointing.takeTerm() : this.membership.checkpointing.endTerm();
+  }
+
+  /** Where the workspace can be taken back to (1020), and taking it back there: the owner's, on the device that confirms the changes. */
+  async rewindPoints(): Promise<{ under: string | null; here: boolean; points: RewindPoint[] }> {
+    return { ...(await this.identity.rewindPoints()), here: await this.membership.checkpointing.mayPlace() };
+  }
+
+  rewind(from: number | string, under: string): Promise<string> {
+    return this.membership.checkpointing.rewind(from, under);
   }
 
   /** The policy's checkpoints (0903): the first written from the base's order by its carry. */

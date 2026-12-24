@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { another, clean, found, give, grant, hex, letIn, meet, removeP, role, someone, type Dev, type P } from './policySim.js';
 import { NOT_THE_WRITER } from '../src/peers/identity.js';
+import { Checkpointing } from '../src/peers/checkpointing.js';
 
 afterEach(clean);
 
@@ -132,5 +133,99 @@ describe('the log begun again in place (1020)', () => {
     for (const d of online) expect((await kinds(d)).policy, d.label).toBe(1);
     await give(w.cys, w.laptop);
     expect((await kinds(w.laptop)).policy).toBe(1);
+  });
+
+  it('tidied by the writer by itself once the log has grown, with nothing left to place; the beginning gone on from is kept', async () => {
+    const w = await workspace();
+    const was = (await w.laptop.id.pin())!;
+    const before = await roles(w.laptop, w.people);
+    // The laptop's writing, tidying a log of eight operations or more.
+    const cp = new Checkpointing({ identity: w.laptop.id, self: () => w.laptop.self, signing: async () => w.laptop.key as never, mayWrite: () => true, told: async () => undefined, log: () => undefined, tidiedAt: 8 });
+    // Something not placed yet: placed first, the log left as it is; tidied at the next look.
+    await removeP(w.bos, w.cy);
+    await meet(w.bos, w.laptop);
+    expect(await cp.writeNow()).not.toBeNull();
+    expect(await w.laptop.id.pin()).toBe(was);
+    await cp.writeNow();
+    const genesis = (await w.laptop.id.pin())!;
+    expect(genesis).not.toBe(was);
+    expect((await kinds(w.laptop)).policy).toBe(1);
+    // Not again at once: the log is short.
+    await cp.writeNow();
+    expect(await w.laptop.id.pin()).toBe(genesis);
+    await all(w.devices);
+    for (const d of [w.laptop, w.phone, w.bos]) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect(await roles(d, w.people), d.label).toEqual([before[0], before[1], null, null]);
+    }
+    // Every device kept where the log of before began: only Ada in.
+    for (const d of [w.laptop, w.phone, w.bos]) {
+      const { under, points } = await d.id.rewindPoints();
+      expect(under, d.label).toBe(genesis);
+      expect(points.at(-1), d.label).toMatchObject({ from: was, out: ['Bo'], back: [] });
+    }
+  });
+
+  it('rewound by its owner from the points listed: who would be out and in again said; to a checkpoint, and to an earlier beginning kept', async () => {
+    const w = await workspace();
+    const first = (await w.laptop.id.pin())!;
+    const eve = someone('Eve');
+    const eves = (await letIn(w.bos, eve))!;
+    await removeP(w.bos, w.cy);
+    await all([...w.devices, eves]);
+    await w.laptop.cp.writeNow();
+    await all([...w.devices, eves]);
+    const { under, points } = await w.laptop.id.rewindPoints();
+    expect(under).toBe(first);
+    // The latest point: before what the last confirmation placed.
+    expect(points[0]).toMatchObject({ out: ['Eve'], back: ['Cy'] });
+    expect(points[0]!.undone).toBeGreaterThanOrEqual(2);
+    // Where the log began: Ada alone.
+    expect(points.at(-1)).toMatchObject({ from: 0, out: ['Bo', 'Eve'], back: [] });
+    // Not on a device that does not confirm the changes; nor from a list made under another beginning.
+    await expect(w.bos.cp.rewind(points[0]!.from, under!)).rejects.toThrow(NOT_THE_WRITER);
+    await expect(w.laptop.cp.rewind(points[0]!.from, 'ab'.repeat(32))).rejects.toThrow(/has changed/);
+    const genesis = await w.laptop.cp.rewind(points[0]!.from, under!);
+    await w.laptop.cp.writeNow();
+    await all([...w.devices, eves]);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect(await roles(d, [...w.people, eve]), d.label).toEqual(['admin', 'admin', 'member', null, null]);
+    }
+    // And back to where the first log began, kept by the device: with no checkpoint under the new genesis yet, the
+    // laptop takes up the writing first.
+    const again = await w.laptop.id.rewindPoints();
+    expect(again.points.map((p) => p.from)).toContain(first);
+    const second = await w.laptop.cp.rewind(first, again.under!);
+    await all(w.devices);
+    for (const d of [w.laptop, w.phone]) {
+      expect(await d.id.pin(), d.label).toBe(second);
+      expect(await roles(d, w.people), d.label).toEqual(['admin', null, null, null]);
+    }
+  });
+
+  it('a beginning whose state is not what the log makes is followed by no device that holds the log, and said (the audit of 24 December)', async () => {
+    const w = await workspace();
+    const pin = (await w.laptop.id.pin())!;
+    const read = await w.laptop.id.settled();
+    const good = (await w.laptop.id.policy()).state!(pin);
+    // The writer's changed app says Dee, taken out, is an admin, at the chain's end.
+    const groups = good.groups.map(([g, list]) => [g, g === 'workspace' ? [...list, [w.dee.id, 'admin'] as [string, 'admin']].sort((a, b) => (a[0] < b[0] ? -1 : 1)) : list]) as typeof good.groups;
+    const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
+    const forged = await making.makePolicy({ t: 'genesis', state: { ...good, groups, at: read.chain.at(-1)!.id } }, w.laptop.key);
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(pin);
+      expect(await role(d, w.dee), d.label).toBeNull();
+      expect((await d.id.begunSaid()).differs, d.label).toBe(true);
+    }
+    expect((await w.bos.id.records()).some((r) => r.subject === forged)).toBe(true);
+    // The true one beside it is followed, and nothing more is said.
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect(await d.id.pin(), d.label).toBe(genesis);
+      expect((await d.id.begunSaid()).differs, d.label).toBeUndefined();
+    }
   });
 });

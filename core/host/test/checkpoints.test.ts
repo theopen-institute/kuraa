@@ -308,8 +308,8 @@ describe('the policy settled by checkpoints (0903)', () => {
       const b = h.checkpoint(c1.subject, h.keysOf(cyIn), tablet, true, { n: 2, key: hex(tablet.signing) });
       const least = a.subject < b.subject ? a : b;
       expect(h.ids(h.read().chain)).toEqual([c1.subject, least.subject]);
-      // As many writers on each, by two keys: a dispute, read alike by all.
-      expect(h.read().dispute).toBe(true);
+      // As many writers on each, both the owner's own devices: one is read, and it is no dispute.
+      expect(h.read().dispute).toBe(false);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, least.subject]);
       // The other goes on: the longer now.
       const other = least === a ? b : a;
@@ -317,9 +317,26 @@ describe('the policy settled by checkpoints (0903)', () => {
       const more = h.checkpoint(other.subject, h.keysOf(deeIn), other === a ? phone : tablet, true, null);
       expect(h.ids(h.read().chain)).toEqual([c1.subject, other.subject, more.subject]);
       expect(h.ids(h.read([...h.records].reverse()).chain)).toEqual([c1.subject, other.subject, more.subject]);
-      // Settled by the next appointment: the laptop made the writer again, after either.
-      const third = h.checkpoint(more.subject, [], h.O.key, true, { n: 3, key: hex(h.O.key.signing) });
-      expect(h.ids(h.read().chain)).toEqual([c1.subject, other.subject, more.subject, third.subject]);
+    });
+
+    it('two branches with as many writers that end with two owners are a dispute, until the next appointment', () => {
+      const h = history();
+      const bo = h.person();
+      const oldPhone = h.O.device();
+      h.letIn(h.O.key, bo);
+      const c1 = h.next(h.O.key)!;
+      const handover = h.add(h.handover(h.O, h.O.key, bo), h.O.key);
+      const c2 = h.next(h.O.key)!;
+      expect(c2.placed).toEqual([h.keyOf(handover)]);
+      // Bo's device goes on after the handover; the old owner's phone becomes the writer beside it, from before it.
+      const c3 = h.checkpoint(c2.subject, [], bo.key, true, { n: 2, key: hex(bo.key.signing) });
+      expect(h.read().dispute).toBe(false);
+      h.checkpoint(c1.subject, [], oldPhone, true, { n: 2, key: hex(oldPhone.signing) });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject]);
+      expect(h.read().dispute).toBe(true);
+      const bos = bo.device();
+      const c4 = h.checkpoint(c3.subject, [], bos, true, { n: 3, key: hex(bos.signing) });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject, c3.subject, c4.subject]);
       expect(h.read().dispute).toBe(false);
     });
   });

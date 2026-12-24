@@ -156,8 +156,8 @@ names the signing key it is said with and carries that key's signature
   whatever order the records came in. A recovery, a handover and the owner moving the writer are each the next
   appointment, and so go on over whatever the writer of before writes beside them. Nothing else is asked: not who
   gave the workspace away, not whose key is cut. **Two branches with as many writers are a dispute.** Every device
-  reads the same one of them. Where both are the owner's own devices, apart for a while, People and Health say so on
-  the one that is not the writer, and *Confirm them on this device* ends it. Otherwise the people settle it: these rules keep order among people who trust each other,
+  reads the same one of them. Where both end with the same owner (two of their own devices, apart for a while), there
+  is nothing to settle and nothing is said. Where they end with two owners, Health says so, and the people settle it: these rules keep order among people who trust each other,
   and where that trust is gone (a change of mind, a theft) the answer is the workspace claimed again (Claim
   ownership…, a fork: 0753), the others told and sent a new invite link, and what should not have been done
   undone by hand (the owner, 23 December).

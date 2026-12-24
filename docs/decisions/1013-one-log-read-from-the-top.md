@@ -5,15 +5,68 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what three more reviews of 23
-December found built too, and after them one writer at a time and a simpler order of what is not placed (below);
-the owner's review and the release left (2026-12-23).** The owner, after the
+**Status: decided by the owner (2026-12-22); steps 1 to 4 and 6 built, 5 in part; what the reviews of 23 December
+found built too, and after them one writer at a time and a simpler order of what is not placed; the owner's review
+and the release left (2026-12-24). The rules as built are in the next section; the sections after it are how they
+were come to, in the order it happened, and several state rules since replaced.** The owner, after the
 review of [1012](1012-the-policy-reviewed-settled-work-judged-once.md): *"I think what I want should be extremely simple:
 an ongoing log of membership policy changes. It should be possible for everyone to build them from scratch, producing a
 common understanding of the status quo. If we need a single authority to determine sequencing, that's fine. If it's
 useful to have snapshots to protect against erratic behavior in the case of future bugs, that's also fine."* And: an
 admin's change does not wait for the owner; old policy histories may be begun again, as this is a prototype; nothing
 of the reader of before is kept; a full review by the owner before the release.
+
+## The rules as they stand (24 December)
+
+One page of what is built. Where a later section says otherwise, it is the older.
+
+**The log.** Everything who is in the workspace, and what they may do, is worked out from: the policy's operations,
+each person's changes of their identity, their claims on their devices' keys, their revocations of those keys. Each
+entry is judged once, at its place, by the log before it: it counts if its maker might make it as things stood just
+before. Nothing after an entry is asked about it. Undoing is a new entry.
+
+**The chain.** Checkpoints fix the order. Each names the one before it and places what came since, in order (500 at
+most). What a checkpoint on the chain read has placed stays placed. Each also says a hash of the state the log makes
+up to it; a device that works out another says so (Health, as failing) and follows all the same. Every device reads
+the log from its first entry; no state is taken at another's word.
+
+**One writer.** One device writes the checkpoints at a time, a device of the owner's.
+
+- The writer changes by an *appointment*: a checkpoint by another key that says "this key is the chain's n-th
+  writer". It counts where n is one more than the chain has had, and the key is a device's of the owner's as the
+  policy stands at the end of the checkpoint before it, not revoked, left behind or dropped as the log stands with
+  the checkpoint's own places.
+- A writer's term ends where a handover that counts is placed, and where its own key is placed as cut (revoked, left
+  behind by a recovery, dropped). After that only an appointment goes on.
+- A device of the owner's that is not the writer appoints itself in two cases. By itself, where there is no writer
+  to wait for (no checkpoint yet; the term ended; the writer's key no longer the owner's) and the chain waits for no
+  record. And where its person asks: People offers *Confirm them on this device* once changes have waited an hour,
+  counted from the records' own dates.
+
+**Several branches.** Read: the one with the most writers appointed, then the longest, then the least ID. The same
+on every device holding the same records. Two with as many writers and the same owner are nothing to say: two of the
+owner's devices each became the writer while apart, one is read, what the other placed is placed again. Two with as
+many that end with two owners are a *dispute*: Health says so, and the people settle it.
+
+**What is not placed yet** counts at once, in an order every device works out alike. Each entry comes after what it
+rests on: an operation after those its maker had seen and the claim on its key; a claim after the change of the
+identity that brought in its key; a change of an identity after the one before it; a revocation after the operations
+its maker had seen. Of those free to go: identities that begin, claims and operations first; then what cuts a key
+(a revocation, a recovery, a move); last a handover. So nothing is taken away from what was made beside a cut, and a
+handover beside a cut of its key counts for nothing. Once a cut is placed, nothing its key makes after counts.
+
+**A signing key** is the first identity's that claims it (0939).
+
+**What is refused** is derived from the log, the same on every device, with its place and the entry that made it
+so, and shown in Health to the owner and the admins. Its maker, if neither, is not told (not built; under *Later*).
+
+**What the rules do not do.** They keep order among people who trust each other (the owner, 23 December). A former
+owner, or whoever holds a device of the owner's since revoked, can with a changed app write a branch that is read; a
+recovery does not beat such a branch; someone removed, with a changed app, can add until the writer places the
+removal. The answer to each is the workspace claimed again, and what should not have been done undone by hand.
+
+**Of before.** Records and operations of older forms stay read. Chains of before 0.37 are not: each workspace's
+chain begins again from how its log stands.
 
 ## What was wrong
 
@@ -43,7 +96,7 @@ a rule of its own (0939, 0942, 0945, 0974, 0979, 1011, 1012).
    (who.ts's `policyInOrder`, policyOrder.ts's `arrange`, the handovers made final, what a device followed, the
    transitions) is deleted.
 
-## The rules where two things were done apart
+## The rules where two things were done apart (as first decided, 22 December; replaced, see *The rules as they stand*)
 
 Kept few, and each for a reason that can be said in a line:
 
@@ -76,7 +129,8 @@ The owner (2026-12-22): *"In cases of conflict, we should fall back to the more 
 to be repeated is not a huge deal, especially if the UI can indicate it coherently and clearly. Likewise, we don't need
 to automatically undo actions done with stolen keys. They can be undone as new records if it makes things simpler."* So
 where a rule would have to choose, the entry is refused, said plainly to whoever made it, and made again; no rule is
-kept only to save someone that.
+kept only to save someone that. (As built, it is said to the owner and the admins, in Health; a member whose own
+change was refused is told nowhere: found by the audit of 23 December, under *Later*.)
 
 ## What is refused is shown, and where
 
@@ -756,7 +810,9 @@ part not placed, and a single writer does not touch it. (Said otherwise in the c
   theirs). Changes count meanwhile as they do now, from the part not placed; they are only not fixed in their place.
 - **Two devices appointing at once** (the new owner's laptop and phone, each on seeing the handover): rule 3 picks
   one, the other sees it is not the writer and stops; what it placed is placed again. Kept rare by appointing only
-  where the person acts (the device that accepts, recovers, or is told "keep the log here").
+  where the person acts (the device that accepts, recovers, or is told "keep the log here"). (Not as built: a
+  device also appoints itself where there is no writer to wait for, so this is not rare, least of all at the update
+  to 0.37; it is harmless, and since 24 December no dispute.)
 - **The protocol**: a checkpoint's form changes, within protocol 34, not released; no chain of before is read
   already, so nothing is carried.
 
@@ -866,10 +922,12 @@ eight of which failed. Its findings, each mended, its tests now in `writer-lost.
    checkpoint is followed, and where the chain's last says another state than this device works out, Health and
    People say so (as before: failing, "Update Kuraa on both"). Only the last is asked, so reading a chain no longer
    works a state out for each checkpoint.
-7. **A dispute was said nowhere.** Two branches with as many writers, by two keys (`Chain.dispute`): every device
-   reads the same one, as before. It is said, in Health and in People, on a device of the owner's that is not the
-   writer, where it can be settled: *Confirm them on this device* makes the next appointment, and the dispute is
-   over. Not said to anyone else, who could do nothing; nor on the writer's own device.
+7. **A dispute was said nowhere.** Two branches with as many writers (`Chain.dispute`): every device reads the same
+   one, as before, and Health says it. Built first for any two keys, said on the owner's other device; the audit
+   after it showed that false between two of the owner's own devices (each opening after the update before they
+   meet; two left after a lost writer), and lasting until someone confirmed. Since 24 December a dispute is two
+   branches with as many writers that end with **two owners**, and Health says it as failing, to whoever sees
+   Health: "This workspace has two histories that disagree about who owns it…".
 
 Smaller: `takeOver` and `placeAll` no longer share one flag that either could clear for the other; `logOrder`'s
 comment and two lines of the wiki said rules since replaced.
@@ -877,6 +935,19 @@ comment and two lines of the wiki said rules since replaced.
 Not done, and said to the owner: reading a long chain from cold costs more than it should (half a second at 400
 checkpoints, as measured by the review); three older transitions are due to go (0757, 0761, 0868); and this record
 is long, its replaced rules still standing above the ones that replaced them.
+
+## What the audit of 23 December found of the writer (built 24 December)
+
+A whole-repository audit (another chat) found the design sound and four faults; the two in this record's code:
+
+- **The false dispute** above (7).
+- ***Confirm them on this device* could fail and say nothing**: the host answered "not done" as done, and the page
+  ignored it. Refused now, with words the page shows. **Its hour restarted with the host**, being kept in memory, so
+  an owner with only a phone might never be offered it: counted now from the records' own dates (the earliest of
+  what waits, and not before the chain's last checkpoint was written).
+
+The other two are in what is released and not of the policy (a recovery in a workspace with sealed refs; a second
+store of settings): mended on a branch of their own, from `main`.
 
 ## Steps
 
@@ -1007,3 +1078,13 @@ is long, its replaced rules still standing above the ones that replaced them.
   *Settled by the owner (23 December): mended. Built: the branch where the identity has been recovered since wins.*
 - **Whether who is who joins the one step** (the audit of 23 December), so a state said in full is one thing and
   no checkpoint's writer is worked out from the top.
+
+## Later
+
+- **A member whose own change was refused is told** (the audit of 23 December): Health shows refusals to the owner
+  and the admins alone. Shown to its maker whatever their role, or left.
+- **A writer that has written 60 checkpoints in an hour tries again by itself** (`selfWrites.ts`): it waits for the
+  next change now.
+- **A test that opens a data folder really written by 0.36** (the audit of 23 December): there is none.
+- **Reading a long chain from cold** (84 ms at 400 checkpoints, as the audit measured after the state was asked of
+  the last checkpoint alone): left.

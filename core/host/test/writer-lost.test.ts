@@ -174,6 +174,29 @@ describe('who writes', () => {
   });
 });
 
+describe('two devices of the owner’s, each writing before they meet', () => {
+  // As at an update that begins the chain again (0.37), each device opening apart: found by the audit of 23 December.
+  it('read one writer between them, and it is no dispute', async () => {
+    const ada = someone('Ada');
+    const [laptopKey, phoneKey] = [crypto.keyPair(), crypto.keyPair()];
+    const laptop = await copy();
+    await says(laptop, ada, laptopKey);
+    await laptop.id.ensureGenesis(ada.person.id, laptopKey as never, true);
+    const phone = await copy((await laptop.id.workspace())!, await laptop.id.pin());
+    await says(phone, ada, phoneKey);
+    await meet(laptop, phone);
+    const lw = writerOf(laptop, laptopKey), pw = writerOf(phone, phoneKey);
+    expect((await lw.writeNow())?.appoints?.n).toBe(1);
+    expect((await pw.writeNow())?.appoints?.n).toBe(1);
+    await meet(laptop, phone);
+    const [ls, ps] = [await lw.settling(), await pw.settling()];
+    expect([ls.writer, ps.writer].sort()).toEqual(['elsewhere', 'here']);
+    expect([ls.dispute, ps.dispute]).toEqual([undefined, undefined]);
+    expect((await laptop.id.settled()).tail).toEqual([]);
+    expect((await phone.id.settled()).tail).toEqual([]);
+  });
+});
+
 describe('a late device, further', () => {
   async function bosRevocationPlaced(leaves: boolean) {
     const w = await adas();

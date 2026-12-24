@@ -22,7 +22,12 @@ export interface Settling {
   /** Of what the order places (operations, key revocations, changes of identities, and whose each signing key is: 0939), how much the chain places, of how much held. */
   settled: number;
   of: number;
-  /** Since when (ms) something has waited to be placed; null: nothing waits. */
+  /**
+   * Since when (ms) something has waited to be placed; null: nothing waits. By the records' own dates (the earliest
+   * of what waits, and not before the chain's last checkpoint was written), so it is the same after a restart: kept
+   * in memory, the hour after which the owner's other device is offered to become the writer began again with the
+   * host, and a phone seldom ran that long.
+   */
   unmovedSince: number | null;
   /** A checkpoint places a record not held here (its key): the chain waits for it. */
   waitingFor: string | null;
@@ -32,8 +37,8 @@ export interface Settling {
    */
   disagrees?: number;
   /**
-   * Another branch of checkpoints held has as many writers, by another key (1013: a dispute): two devices of the
-   * owner's each became the writer while apart. Every device reads the same one; the next appointment settles it.
+   * Another branch of checkpoints held has as many writers and ends with another owner (1013: a dispute). Every
+   * device reads the same one; the people settle it.
    */
   dispute?: boolean;
   /** The writer (1013): this device, another, or none yet; and whether this device, the owner's and not the writer, may become it. */
@@ -57,8 +62,6 @@ export interface CheckpointingContext {
 export class Checkpointing {
   private timer: NodeJS.Timeout | null = null;
   private closed = false;
-  /** Since when something has waited to be placed, as read here. */
-  private tailSince: number | null = null;
   /** The checkpoint last written here, and whether it was said that it does not count (written again no more). */
   private written: string | null = null;
   private notCountedSaid = false;
@@ -75,7 +78,10 @@ export class Checkpointing {
     return { ...settling, writer: here ? 'here' : read.writer ? 'elsewhere' : 'none', mayTake: !here && !!key && (await this.ownersDevice(read, key)) };
   }
 
-  /** This device made the writer, as its person asks (Settings): whether it is now. Only a device of the owner's can be. */
+  /**
+   * This device made the writer, as its person asks (Settings): whether it is now. Only a device of the owner's can
+   * be, and not one still joining or copying (`mayWrite`); one that is not is told so (http.ts).
+   */
   async takeOver(): Promise<boolean> {
     this.asked++;
     try {
@@ -198,9 +204,8 @@ export class Checkpointing {
 
   /** What was read, and what Settings and Health say of it. */
   private note(read: SettledRecords): { read: SettledRecords; settling: Omit<Settling, 'writer' | 'mayTake'> } {
-    if (read.tail.length) this.tailSince ??= Date.now();
-    else this.tailSince = null;
-    return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: this.tailSince, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.disagrees.length ? { disagrees: read.disagrees.length } : {}), ...(read.dispute ? { dispute: true } : {}) } };
+    const since = read.tail.length ? Math.min(Date.now(), Math.max(read.chainAt ?? 0, Math.min(...read.tail.map((r) => r.at)))) : null;
+    return { read, settling: { settled: read.keys.length, of: read.keys.length + read.tail.length, unmovedSince: since, waitingFor: read.waitingFor ?? read.tailWaitsFor, ...(read.disagrees.length ? { disagrees: read.disagrees.length } : {}), ...(read.dispute ? { dispute: true } : {}) } };
   }
 
   close(): void {

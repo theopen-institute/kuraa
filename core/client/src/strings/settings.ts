@@ -336,8 +336,8 @@ export const settingsStrings = {
     versions: message('{count, plural, one {# version} other {# versions}}', 'count'),
     unsettled: message('Changes to who is in this workspace have been waiting since {since} for the owner’s device that confirms them. They are confirmed once it is online, or once the owner confirms them on another of their devices, in People.', 'since'),
     unsettledAwaiting: message('Changes to who is in this workspace have been waiting since {since} for one from the owner’s device that has not reached this device yet. It comes once a device that has it is online.', 'since'),
-    /** 1013: two branches of checkpoints with as many writers, on a device of the owner's that is not the writer. */
-    dispute: 'Two of your devices each confirmed changes to who is in this workspace while apart. Confirm them on one, in People.',
+    /** 1013: two branches of checkpoints with as many writers, that end with two owners. */
+    dispute: 'This workspace has two histories that disagree about who owns it. Every device follows the same one. If it is the wrong one, the owner can claim the workspace again.',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
     tooLarge: 'This device has stopped taking in changes to who is in this workspace: its list of them has grown too large to work through.',

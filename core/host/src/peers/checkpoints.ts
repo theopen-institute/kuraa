@@ -17,9 +17,11 @@
 //
 // At a fork (readChain, its end): the branch with the most writers appointed, then the longest, then the least ID.
 // Nothing else is asked: a recovery, a handover, the owner moving the writer to another device are each the next
-// appointment, and go on over a branch the writer of before writes beside them. Two branches with as many, by two
-// keys, are a dispute (`dispute`): every device reads the same one, and the people settle it, by the next appointment
-// (or the workspace claimed again, if need be). A checkpoint placing a record this device does not hold ends the chain
+// appointment, and go on over a branch the writer of before writes beside them. Two branches with as many, that end
+// with two owners, are a dispute (`dispute`): every device reads the same one, and the people settle it, by the next
+// appointment (or the workspace claimed again, if need be). Two with as many and one owner are none: two devices of
+// theirs each became the writer while apart (each opening after an update, or left after a lost writer), one is read,
+// and what the other placed is placed again. A checkpoint placing a record this device does not hold ends the chain
 // here until it comes, or until another device of the owner's is made the writer beside it. The state a checkpoint
 // says is a check and no more: one this device works out otherwise is followed all the same, and said (`disagrees`).
 // Every device reads, and every device holding the same records reads the same order.
@@ -109,7 +111,7 @@ export interface Chain {
   appointed: number;
   /** The writer's term has ended, by a handover placed or its own key placed as cut: only a checkpoint that appoints goes on. */
   open: boolean;
-  /** Another branch held has as many writers appointed, its last another key: read the same by every device, the people's to settle. */
+  /** Another branch held has as many writers appointed and ends with another owner: read the same by every device, the people's to settle. */
   dispute: boolean;
   /** What it places, by key (log.ts, logKey), in its order: the settled part of the log. */
   keys: string[];
@@ -266,7 +268,7 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
   const last = best.step.c;
   return {
     chain: stepsOf(best.step).map((st) => st.c!), owner: last ? judged(best.step).owner : null, writer: best.step.writer, appointed: best.step.n, open: best.step.open,
-    dispute: left.some((e) => e.step.n === best.step.n && e.step.writer !== best.step.writer),
+    dispute: !!last && left.some((e) => e.step.n === best.step.n && e.step.writer !== best.step.writer && !!e.step.c && judged(e.step).owner !== judged(best.step).owner),
     keys, final: finalOf(best.step), waitingFor: best.waitingFor,
     disagrees: last && judge.agrees && !judge.agrees(last, keys) ? [last.id] : [],
   };

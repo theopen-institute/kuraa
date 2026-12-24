@@ -48,8 +48,8 @@ export type PeersInfo =
        * devices have placed in the order, since when (ms since 1970) some have waited (null: none wait), and a change a
        * checkpoint placed that has not come here yet (its key), if one. Null before the first reading.
        * `disagrees`: this device works out another state of the workspace than the chain's last checkpoint says, from
-       * the same records (1013); it follows the chain all the same. `dispute`: two devices of the owner's each became
-       * the one that confirms changes while apart; said on a device of theirs that can settle it (`mayTake`).
+       * the same records (1013); it follows the chain all the same. `dispute`: another branch of
+       * checkpoints held has as many writers and ends with another owner.
        */
       settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; mayTake?: boolean } | null;
       /**

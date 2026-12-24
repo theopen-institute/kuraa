@@ -127,7 +127,7 @@ test('an R Markdown document’s header form and Source view are Pandoc’s, wit
   }
 });
 
-test('what is changed in the header is kept when the document is opened again under it', async ({ page }) => {
+test('what is changed in the header is kept when the document is shown as source under it', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
@@ -137,10 +137,11 @@ test('what is changed in the header is kept when the document is opened again un
     await openHeader(page, 'paper.md');
     const dialog = page.getByTestId('header');
     await dialog.getByRole('textbox', { name: 'Title', exact: true }).fill('Kept title');
-    // Formatting as you type turned off while Settings is open (0105): the editor opens the document again, without it.
+    // Documents to open as source, chosen while Settings is open: the open one is at once (1019), Settings keeping the focus.
     await page.getByTestId('settings-tab-editor').click();
-    await page.getByTestId('settings-window').getByRole('checkbox', { name: 'Pandoc markdown', exact: true }).uncheck();
-    await expect(editor).toContainText('Introduction');
+    await page.getByTestId('opens-as-pandoc-markdown').selectOption('source');
+    await expect(page.getByTestId('source-editor')).toContainText('Introduction');
+    await expect(page.getByTestId('source-editor')).not.toBeFocused();
     // What was typed in the header is still there, and written as Settings closes.
     await page.getByTestId('settings-tab-document').click();
     await expect(dialog.getByRole('textbox', { name: 'Title', exact: true })).toHaveValue('Kept title');

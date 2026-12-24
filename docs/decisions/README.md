@@ -41,7 +41,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 ## Areas
 
-- [Writing in the editor](#writing-in-the-editor): 70 records, 1 replaced
+- [Writing in the editor](#writing-in-the-editor): 71 records, 1 replaced
 - [Formats and files](#formats-and-files): 43 records
 - [Reading and research](#reading-and-research): 68 records
 - [The window](#the-window): 199 records, 4 replaced
@@ -66,7 +66,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 |---|---|---|
 | [0002](0002-declarative-node-views.md) | Declarative node views | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
 | [0008](0008-markdown-cues.md) | No toolbar or top bar; formatting comes from typing markdown | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0891](0891-a-testers-fifth-round-typing.md) |
-| [0015](0015-editable-source.md) | The Source view is editable | done |
+| [0015](0015-editable-source.md) | The Source view is editable | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md) |
 | [0022](0022-titles-and-filenames.md) | Documents are known by their title; filenames are made from it | done; changed by [0946](0946-file-names-in-the-titles-own-script.md) |
 | [0040](0040-writing-in-the-editor.md) | Writing in the editor: citations, images, math, tables, find, the outline | done |
 | [0055](0055-title-in-the-page.md) | A Pandoc document's title is shown, and typed, in the page | done |
@@ -121,7 +121,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
 | [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0717](0717-the-phones-bar-keyboard-and-page.md), [0891](0891-a-testers-fifth-round-typing.md) |
 | [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
-| [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done; changed by [1009](1009-components-settings-by-topic.md) |
+| [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done; changed by [1009](1009-components-settings-by-topic.md), [1019](1019-documents-open-as-formatted-text-or-source.md) |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
 | [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
 | [0784](0784-a-causal-diagram-drawn-as-other-drawing-apps-draw.md) | A causal diagram drawn as other drawing apps draw | done; changed by [0840](0840-a-causal-diagrams-variables-as-circles-its-editor-kept-in-webkit.md) |
@@ -134,6 +134,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0920](0920-a-testers-sixth-round.md) | A tester's sixth round: five fixes | done |
 | [0987](0987-codes-on-a-phone-as-comments-are.md) | Codes on a phone as comments are, and a selection that leaves the margin alone | done |
 | [1016](1016-the-ways-of-opening-one-list.md) | The ways of opening a document as one list, a window of its own among them; one peek on a phone; a set's new document opened as Return is pressed | done |
+| [1019](1019-documents-open-as-formatted-text-or-source.md) | Documents open as formatted text, or as source | done |
 
 ## Formats and files
 
@@ -467,7 +468,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [1002](1002-a-testers-reports-of-21-december.md) | A tester's reports of 21 December: Sign out readable, Someone New, a set's New document, the recovery key apart | done; changed by [1003](1003-an-identity-retired-into-another.md), [1015](1015-the-iphones-reports-of-23-december.md), [1016](1016-the-ways-of-opening-one-list.md) |
 | [1007](1007-a-components-settings-on-its-page.md) | A component's settings on its page: You, Workspace and Host the core's alone; every group folds; a × on a phone | done; changed by [1008](1008-the-main-panels-drawn-by-the-core.md), [1009](1009-components-settings-by-topic.md) |
 | [1008](1008-the-main-panels-drawn-by-the-core.md) | You, Document, Workspace and Host are drawn by the core; components give them choices and fields | done |
-| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done |
+| [1009](1009-components-settings-by-topic.md) | Components' settings by topic, in the Settings sidebar | done; changed by [1019](1019-documents-open-as-formatted-text-or-source.md) |
 | [1014](1014-a-line-earns-its-place.md) | A line on screen earns its place: no text that repeats its label, describes the usual, or warns ahead of a confirmation | done |
 
 ## Rendering, export and publishing

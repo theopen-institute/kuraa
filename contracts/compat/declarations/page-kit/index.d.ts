@@ -1919,15 +1919,13 @@ declare const KURAA_FORMATS: CoreServicePoint<FormatsService>;
 interface FormatsService {
     /**
      * A document type's editor module (prosemirror-kit's `FormatEditor`: its cues, keys, behaviour, the looks of its
-     * nodes), by the type's id; null where it has none, or this person turned it off (Settings › Components). A file's
-     * type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
+     * nodes), by the type's id; null where it has none. A file's type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
      * @since kuraa.prosemirror 1.2
      */
     editor(type: string): FormatEditor | null;
     /**
      * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
-     * `FormatPage`: its languages, its source's look, its `styles`), by the type's id, whether or not
-     * its editing is on; null where the page has no format of that id.
+     * `FormatPage`: its languages, its source's look, its `styles`), by the type's id; null where the page has no format of that id.
      * @since kuraa.formats 2.0
      */
     format(type: string): FormatPage | null;

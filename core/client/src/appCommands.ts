@@ -59,7 +59,7 @@ export interface AppCommandsContext {
   readOnly: () => boolean;
   /** The open document's conflicts, as the file list has them. */
   conflicts: () => number;
-  /** The open document's format's commands, as its editor module lists them (1000 M3): none where that is off. */
+  /** The open document's format's commands, as its editor module lists them (1000 M3). */
   formatMenu: () => readonly FormatMenuCommand[];
   openSettings: (section?: SettingsSection) => void;
   /** A link to the open document put on the clipboard, for other apps (0502); none where this app has no `kuraa:` links. */

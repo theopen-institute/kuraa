@@ -168,6 +168,7 @@ test('a plain block’s cue to its kind: a misspelt kind put right, R shown made
     await expect(numbered.getByTestId('code-cue')).toBeHidden();
     await shown.getByTestId('code-cue').getByRole('button', { name: 'Make it a chunk' }).click();
     // Now a chunk: its header in braces, its code kept, run controls in its header.
+    // stale-specs: editor-code-node-code_chunk is a code block's, by its node's name (nodeviews.ts).
     await expect(editor.locator('.editor-code-node-code_chunk')).toHaveCount(1);
     await expect(editor.locator('.editor-code-node-code_chunk .cm-content')).toContainText('x <- 1');
     await expect(editor.locator('.editor-code-node-code_chunk [data-testid="code-cue"]')).toHaveCount(0);

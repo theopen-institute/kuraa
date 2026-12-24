@@ -13,9 +13,9 @@ export type YouSettings = {
   name?: string;
   email?: string;
   color?: string;
-  /** Formats whose formatting as you type you turned off, by id. */
+  /** Formats whose documents open in the Source view (1019), by id. */
   editorsOff?: string[];
-  /** Exceptions to that (0662): by workspace, each format's formatting as you type on or off there. */
+  /** Exceptions to that (0662): by workspace, each format's documents opened as formatted text there (true) or in the Source view. */
   editingIn?: Record<string, Record<string, boolean>>;
   /** Features you hid, by id. */
   /** The features for you (0417 §10: a person's) switched on or off, by id; one not named as its manifest's `onByDefault` says. */

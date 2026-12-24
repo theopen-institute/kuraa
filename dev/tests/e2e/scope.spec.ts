@@ -226,7 +226,7 @@ test('a person’s feature set otherwise for one workspace or on this device, on
   }
 });
 
-test('formatting as you type set otherwise for one workspace or on this device, in Settings › Editor; your default’s switch sets it everywhere again (0662, 1009)', async ({ page }) => {
+test('how documents open set otherwise for one workspace or on this device, in Settings › Editor; your default’s choice sets it everywhere again (0662, 1019)', async ({ page }) => {
   const hub = await ownHub({ workspace: false });
   try {
     const w = await hub.hub.create('Notes');
@@ -235,53 +235,45 @@ test('formatting as you type set otherwise for one workspace or on this device, 
     await page.getByTestId('file:notes.md').click();
     const editor = page.getByTestId('editor');
     await expect(editor).toContainText('Plain text here.');
-    const typeAtEnd = async (text: string) => {
-      await editor.locator('p', { hasText: 'Plain text here.' }).click();
-      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
-      await page.keyboard.type(text);
-    };
+    const source = page.getByTestId('source-editor');
 
-    // Off in Notes, for which the card is drawn: what is typed stays as typed; your default, Everywhere's, mixed.
+    // As source in Notes, for which the card is drawn, the open document at once; your default, Everywhere's, neither.
     await openTopic(page, 'editor');
-    const place = page.getByTestId('panel-place-formatting');
-    const reset = page.getByTestId('panel-place-reset-formatting');
-    const box = page.getByTestId('editor-pandoc-markdown');
+    const place = page.getByTestId('panel-place-opens-as');
+    const reset = page.getByTestId('panel-place-reset-opens-as');
+    const opens = page.getByTestId('opens-as-pandoc-markdown');
     await expect(place).toHaveValue('yours');
-    await expect(box).toBeChecked();
+    await expect(opens).toHaveValue('text');
     await place.selectOption({ label: 'In “Notes”' });
-    await box.uncheck();
+    await opens.selectOption('source');
     await expect(place.locator('option:checked')).toHaveText('In “Notes” (set differently)');
     await place.selectOption('yours');
-    await expect(box).toBeChecked();
-    await expect(box).toHaveJSProperty('indeterminate', true);
+    await expect(opens.locator('option:checked')).toHaveText('Different in some places');
     await page.keyboard.press('Escape');
-    await typeAtEnd(' **as typed** ');
-    await expect(editor).toContainText('**as typed**');
-    await expect(editor.locator('strong')).toHaveCount(0);
+    await expect(source).toContainText('Plain text here.');
 
-    // Your default's switch sets it the same everywhere: the exception given up.
+    // Your default's choice sets it the same everywhere, chosen as it was too: the exception given up.
     await openTopic(page, 'editor');
-    await box.uncheck();
-    await box.check();
-    await expect(box).toHaveJSProperty('indeterminate', false);
+    await opens.selectOption('text');
+    await expect(opens).toHaveValue('text');
+    await expect(source).toHaveCount(0);
     await place.selectOption({ label: 'In “Notes”' });
     await expect(reset).toHaveCount(0);
 
-    // Off on this device: before the workspace's.
+    // As source on this device: before the workspace's.
     await place.selectOption('here');
-    await box.uncheck();
+    await opens.selectOption('source');
     await page.keyboard.press('Escape');
-    await typeAtEnd(' **still typed** ');
-    await expect(editor).toContainText('**still typed**');
-    // Back to the default here: formatting as you type again.
+    await expect(source).toContainText('Plain text here.');
+    // Back to the default here: formatted text again.
     await openTopic(page, 'editor');
     await place.selectOption('here');
-    await expect(box).not.toBeChecked();
+    await expect(opens).toHaveValue('source');
     await reset.click();
-    await expect(box).toBeChecked();
+    await expect(opens).toHaveValue('text');
     await page.keyboard.press('Escape');
-    await typeAtEnd(' **bold** ');
-    await expect(editor.locator('strong')).toHaveText('bold');
+    await expect(source).toHaveCount(0);
+    await expect(editor).toBeVisible();
   } finally {
     await hub.close();
   }

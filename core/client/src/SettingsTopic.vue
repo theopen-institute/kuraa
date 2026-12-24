@@ -2,12 +2,12 @@
 // A topic of Settings (1009): components' settings by what they are about, for someone who looks for that and not for
 // the component bringing it. The page, its order and its cards' headings are the core's, what is in a card its
 // component's, but for your keys (0298) and what this computer's owner sets (1007), the core's to draw. One that serves
-// another and has only a key is in that one's card. A component not in use leaves one line, with the switch it has in Components. Editor has the core's
-// formatting as you type too, for each format whose editor does something (0662), and at its foot the way to the theme; Connections, to your servers.
+// another and has only a key is in that one's card. A component not in use leaves one line, with the switch it has in Components. Editor has the
+// core's way documents open too, for each format whose editor does something (0662, 1019), and at its foot the way to the theme; Connections, to your servers.
 // Drawn only: SettingsComponents says what.
 import { computed, nextTick, ref, watch } from 'vue';
 import type { SettingsTopic } from '@kuraa-writer/feature-kit';
-import type { FormattingFormat, FormattingPlace, TopicCard } from './settingsPanels.js';
+import type { OpensAsPlace, TopicCard } from './settingsPanels.js';
 import type { HostApi } from './api.js';
 import ComponentPanel from './ComponentPanel.vue';
 import CredentialRow from './CredentialRow.vue';
@@ -18,11 +18,11 @@ import TopicOff from './TopicOff.vue';
 
 const props = defineProps<{
   topic: SettingsTopic;
-  /** In order: those before formatting as you type, and those after. */
+  /** In order: those before how documents open, and those after. */
   first: TopicCard[];
   rest: TopicCard[];
-  formats: FormattingFormat[];
-  formattingPlaces: FormattingPlace[];
+  formats: { id: string; label: string }[];
+  opensAsPlaces: OpensAsPlace[];
   /** The card to show at once, where one was asked for: a new object each time. */
   at: { id: string } | null;
   api: HostApi;
@@ -32,13 +32,13 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [id: string]; you: [] }>();
 const T = S.components.topic;
-const checked = (e: Event) => (e.target as HTMLInputElement).checked;
+const value = (e: Event) => (e.target as HTMLSelectElement).value;
 
 const chosen = ref<string | null>(null);
-const place = computed(() => props.formattingPlaces.find((p) => p.key === chosen.value) ?? props.formattingPlaces[0] ?? null);
+const place = computed(() => props.opensAsPlaces.find((p) => p.key === chosen.value) ?? props.opensAsPlaces[0] ?? null);
 const parts = computed(() => [
   ...props.first.map((card) => ({ key: card.id, card })),
-  ...(props.formats.length && place.value ? [{ key: 'formatting', card: null }] : []),
+  ...(props.formats.length && place.value ? [{ key: 'opens-as', card: null }] : []),
   ...props.rest.map((card) => ({ key: card.id, card })),
 ]);
 
@@ -60,14 +60,18 @@ watch(() => props.at, async (at) => {
 <template>
   <div ref="root" class="settings-topic" :data-testid="`settings-topic-${topic}`">
     <template v-for="p in parts" :key="p.key">
-      <!-- Formatting as you type, for each format (0201, 0662). -->
-      <section v-if="!p.card" class="settings-part" data-card="formatting" data-testid="topic-card-formatting">
-        <h4>{{ T.formatting }}<HelpTip :text="T.formattingAbout" :about="T.formatting" /></h4>
-        <PlaceMenu v-if="formattingPlaces.length > 1" of="formatting" :title="T.formatting" :places="formattingPlaces" :at="place!" @choose="(key) => (chosen = key)" />
+      <!-- How documents open, for each format (0662, 1019): set otherwise somewhere, neither, until one is chosen for everywhere. -->
+      <section v-if="!p.card" class="settings-part" data-card="opens-as" data-testid="topic-card-opens-as">
+        <h4>{{ T.opensAs }}<HelpTip :text="T.opensAsAbout" :about="T.opensAs" /></h4>
+        <PlaceMenu v-if="opensAsPlaces.length > 1" of="opens-as" :title="T.opensAs" :places="opensAsPlaces" :at="place!" @choose="(key) => (chosen = key)" />
         <div class="topic-formats">
-          <label v-for="f in formats" :key="f.id" class="pref-check">
-            <input type="checkbox" :checked="place!.on(f.id)" :indeterminate="place!.mixed(f.id)" :title="place!.mixed(f.id) ? S.components.parts.mixed(f.label) : f.title" :data-testid="`editor-${f.id}`" @change="place!.toggle(f.id, checked($event))">
-            {{ f.label }}
+          <label v-for="f in formats" :key="f.id">
+            <span>{{ f.label }}</span>
+            <select :value="place!.mixed(f.id) ? '' : place!.formatted(f.id) ? 'text' : 'source'" :data-testid="`opens-as-${f.id}`" @change="place!.choose(f.id, value($event) === 'text')">
+              <option v-if="place!.mixed(f.id)" value="" disabled>{{ T.opensMixed }}</option>
+              <option value="text">{{ T.opensText }}</option>
+              <option value="source">{{ T.opensSource }}</option>
+            </select>
           </label>
         </div>
       </section>

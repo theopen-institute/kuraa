@@ -56,15 +56,10 @@ export interface TopicCard {
   off: { why: string | null; turnOn: (() => void) | null; byPlace: boolean } | null;
 }
 
-/** Formatting as you type, a card of Editor's (1009), for a place (0662): each format, on or off there. */
-export interface FormattingPlace extends SettingsAt {
-  on: (format: string) => boolean;
+/** How documents open (1019), a card of Editor's (1009), for a place (0662): each format, as formatted text there or in the Source view. */
+export interface OpensAsPlace extends SettingsAt {
+  formatted: (format: string) => boolean;
   /** Set otherwise somewhere (your default's alone). */
   mixed: (format: string) => boolean;
-  toggle: (format: string, on: boolean) => void;
-}
-export interface FormattingFormat {
-  id: string;
-  label: string;
-  title: string;
+  choose: (format: string, formatted: boolean) => void;
 }

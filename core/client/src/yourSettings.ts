@@ -50,7 +50,7 @@ const json = <T extends object>(at: string, check: (v: unknown) => T, o: { empty
 const words = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 const TABLE = {
-  /** Formats whose formatting as you type you turned off, by id; and set otherwise for a workspace (0662). */
+  /** Formats whose documents open in the Source view (1019), by id; and set otherwise for a workspace (0662: false, as source). */
   editorsOff: json('kuraa:editors-off', words),
   editingIn: json('kuraa:editing-in', exceptionsOf),
   /** The features for you switched on or off (0417 §10), and set otherwise for a workspace (0657). */

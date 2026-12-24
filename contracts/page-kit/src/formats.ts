@@ -2,8 +2,7 @@
 // their editor modules are the workspace's file types (0418 §7). A page part has each by name, its manifest naming it
 // in `uses`: `ctx.service(KURAA_FORMATS)`, `ctx.service(KURAA_BLOCKS)` (0468).
 //
-// The registries stay the core's: which formats the page has (its own, and those components bring), which editor
-// modules this person turned off (Settings › Components), the block renderers and the check of what they draw
+// The registries stay the core's: which formats the page has (its own, and those components bring), the block renderers and the check of what they draw
 // (`@kuraa-writer/drawing-check`). An editor asks them as it opens a document and as they change; the node view that
 // draws a block, and the editor module's plugins, are the editor's.
 import type { DocumentType, FormatPage, HighlightLanguage } from '@kuraa-writer/format-kit';
@@ -18,15 +17,13 @@ export const KURAA_FORMATS = coreServicePoint<FormatsService>('kuraa.formats', 2
 export interface FormatsService {
   /**
    * A document type's editor module (prosemirror-kit's `FormatEditor`: its cues, keys, behaviour, the looks of its
-   * nodes), by the type's id; null where it has none, or this person turned it off (Settings › Components). A file's
-   * type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
+   * nodes), by the type's id; null where it has none. A file's type is `ctx.files.typeOf(path)`. ProseMirror's shape, so `kuraa.prosemirror`'s (0434 §6): `kuraa.formats` 1 had it.
    * @since kuraa.prosemirror 1.2
    */
   editor(type: string): FormatEditor | null;
   /**
    * What a document type's or a shown type's page half gives every surface showing its files (0428 §1: format-kit's
-   * `FormatPage`: its languages, its source's look, its `styles`), by the type's id, whether or not
-   * its editing is on; null where the page has no format of that id.
+   * `FormatPage`: its languages, its source's look, its `styles`), by the type's id; null where the page has no format of that id.
    * @since kuraa.formats 2.0
    */
   format(type: string): FormatPage | null;

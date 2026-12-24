@@ -138,7 +138,7 @@ const props = defineProps<{
   setPersonFeature?: (id: string, on: boolean) => void;
   /** A person's features set otherwise for a workspace or this device (0657), on each feature's page. */
   personExceptions?: PersonExceptionsView | null;
-  /** Formatting as you type set otherwise for a workspace or this device (0662), on each format's page. */
+  /** How a format's documents open (1019), set otherwise for a workspace or this device (0662). */
   formatExceptions?: PersonExceptionsView | null;
   /** A component's settings for you set otherwise for a workspace or this device (0669), on its page. */
   youPlaces?: YouPlacesView | null;
@@ -157,7 +157,8 @@ const emit = defineEmits<{
   switchWorkspace: [id: string];
   /** Your settings changed: those given, the rest as they are now. */
   saveSettings: [settings: Partial<Settings>];
-  editorsOff: [ids: string[]];
+  /** How a format's documents open, chosen as your default: as formatted text, or in the Source view (1019). */
+  editing: [format: string, on: boolean];
   renameWorkspace: [];
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
@@ -504,7 +505,7 @@ function onEscape() {
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"
             :editors-off="editorsOff"
-            @editors-off="(ids) => emit('editorsOff', ids)"
+            @editing="(id, on) => emit('editing', id, on)"
             @available="(a) => (available = a)"
             @listed="(l) => (componentsListed = l)"
             @topics="(t) => (topics = t)"

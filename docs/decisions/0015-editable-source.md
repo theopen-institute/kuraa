@@ -4,6 +4,10 @@ area: editor
 ---
 # 0015 · The Source view is editable
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1019](1019-documents-open-as-formatted-text-or-source.md).
+<!-- /made -->
+
 **Source** (status bar) shows the document as markdown in CodeMirror, and it can be edited: what
 you type reaches the live document, and what others change appears in it as they type
 (`packages/client/src/SourceEditor.ts`). It starts from the file on disk, so blocks nobody has

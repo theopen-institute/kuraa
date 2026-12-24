@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { startHost, type RunningHost } from '../../../core/host/test/kuraa-host.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds, standardFeatures, standardManifests, standardTypes } from '../../../core/own-components/src/node.js';
 import { E2E } from './env.js';
-import { componentsTab, openComponentPage, openSettings, openTopic } from './settings.js';
+import { componentsTab, openComponentPage, openSettings } from './settings.js';
 
 const RMD = '# Chunks\n\n```{r}\n1 + 1\n```\n';
 
@@ -80,7 +80,7 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(organised).toHaveCount(0);
     await expect(device).toHaveCount(0);
     for (const kind of ['Languages', 'Environments', 'Tools']) await expect(page.getByTestId('components').locator('h4', { hasText: kind })).toHaveCount(0);
-    // The document formats under You; formatting as you type is Editor's (1009).
+    // The document formats under You; how they open is Editor's (1009, 1019).
     await expect(yours.getByTestId('components-formats')).toContainText('Pandoc markdown');
     await expect(yours.getByTestId('components-formats').getByRole('checkbox')).toHaveCount(0);
     await expect(yours.getByTestId('components-formats')).not.toContainText('R Markdown');
@@ -204,43 +204,7 @@ test('a link in a document reaches the page only if it is a web or mail address'
   }
 });
 
-test('editing behaviour is yours alone (Settings › Editor), and kept', async ({ page }) => {
-  const host = await ownHost();
-  try {
-    await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
-    await page.getByTestId('file:notes.md').click();
-    const editor = page.getByTestId('editor');
-    await expect(editor).toContainText('Plain text here.');
-
-    await openTopic(page, 'editor');
-    // Yours: formatting as you type, a box for each kind of document (1009).
-    await box(page, 'Pandoc markdown').uncheck();
-    await page.keyboard.press('Escape');
-    await editor.locator('p', { hasText: 'Plain text here.' }).click();
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
-    await page.waitForTimeout(100);
-    await page.keyboard.type(' **as typed** ');
-    await expect(editor).toContainText('**as typed**');
-    await expect(editor.locator('strong')).toHaveCount(0);
-
-    // Kept in this browser; turned back on, typing formats again.
-    await page.reload();
-    await page.getByTestId('file:notes.md').click();
-    await openTopic(page, 'editor');
-    await expect(box(page, 'Pandoc markdown')).not.toBeChecked();
-    await box(page, 'Pandoc markdown').check();
-    await page.keyboard.press('Escape');
-    await editor.locator('p', { hasText: 'Plain text here.' }).click();
-    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
-    await page.waitForTimeout(100);
-    await page.keyboard.type(' **bold** ');
-    await expect(editor.locator('strong')).toHaveText('bold');
-  } finally {
-    await host.close();
-  }
-});
-
-test('on the shared host too, only your editing behaviour can change', async ({ page }) => {
+test('on the shared host too, how documents open is yours to choose', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Guest`);
   await expect(page.getByTestId('workspace-name')).toBeVisible();
   await openSettingsAt(page, 'components');
@@ -274,7 +238,7 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await componentsTab(page, 'workspace');
   await expect(page.getByTestId('components-workspace')).toBeVisible();
   await expect(page.getByTestId('column:on')).toHaveCount(0);
-  // Formatting as you type is yours, wherever the host is.
+  // How documents open is yours, wherever the host is.
   await page.getByTestId('settings-tab-editor').click();
-  await expect(box(page, 'Pandoc markdown')).toBeEnabled();
+  await expect(page.getByTestId('opens-as-pandoc-markdown')).toBeEnabled();
 });

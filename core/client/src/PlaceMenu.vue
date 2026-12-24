@@ -1,13 +1,13 @@
 <script setup lang="ts">
 // Where settings of yours are drawn for (0669): a *For* menu over them, your default, this device or a workspace, those
 // set otherwise marked, and giving up what the place chosen sets otherwise. Over a component's panel and over
-// formatting as you type (0662).
+// how documents open (0662, 1019).
 import type { SettingsAt } from './settingsPanels.js';
 import HelpTip from './HelpTip.vue';
 import { S } from './strings.js';
 
 defineProps<{
-  /** What the test ids say it is for: a feature's id, or `formatting`. */
+  /** What the test ids say it is for: a feature's id, or `opens-as`. */
   of: string;
   /** What is set there, for people. */
   title: string;

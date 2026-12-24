@@ -13,8 +13,8 @@ import { scopeKind, type WorkspaceScope } from './workspaceScope.js';
 
 export interface DocumentTabsContext {
   layout: Readonly<ShallowRef<L.Layout>>;
-  /** A pane's own: its Source view shown. */
-  paneOf: (group: string) => { showSource: boolean };
+  /** A pane's document is shown in the Source view. */
+  sourceIn: (group: string) => boolean;
   /** The formatting bar over the text, as the person has it (0396). */
   formatBar: () => boolean;
   /** The host has said which components are in use (featureHost's `known`). */
@@ -98,7 +98,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
     let stopDoc = () => {};
     let stopped = false;
     const active = () => ctx.layout.value.active === group;
-    const stopWatch = watch(() => [active(), ctx.paneOf(group).showSource, ctx.formatBar()], () => {
+    const stopWatch = watch(() => [active(), ctx.sourceIn(group), ctx.formatBar()], () => {
       for (const fn of [...told]) fn();
     });
     let stopKnown = () => {};
@@ -120,7 +120,7 @@ export function useDocumentTabs(ctx: DocumentTabsContext) {
         if (tab) ctx.keepPlace(tab, path, place);
       },
       active,
-      source: () => ctx.paneOf(group).showSource,
+      source: () => ctx.sourceIn(group),
       formatBar: () => ctx.formatBar(),
       onChange: (fn) => {
         told.add(fn);

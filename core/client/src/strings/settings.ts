@@ -464,7 +464,6 @@ export const settingsStrings = {
       notHere: 'Not switched at this level',
     },
     forLevel: (label: string, level: string) => `${label} · ${level}`,
-    editorTitle: (label: string, about: string) => (about ? `${label}: ${about}` : label),
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only people who can change the workspace’s settings can switch these.',
     onlyEditor: 'The only editor in use. Turn another on first.',
@@ -544,8 +543,12 @@ export const settingsStrings = {
       turnOnLabel: (label: string) => `Turn on ${label}`,
       /** On a component's page, where its settings are. */
       settingsIn: 'Its settings are in',
-      formatting: 'Formatting as you type',
-      formattingAbout: 'Off, you edit the file’s text as written.',
+      /** How each format's documents open (1019). */
+      opensAs: 'Open documents as',
+      opensAsAbout: 'Source in a document’s ⋯ menu switches it while it’s open.',
+      opensText: 'Formatted text',
+      opensSource: 'Markdown source',
+      opensMixed: 'Different in some places',
       /** At Editor's foot: the theme is the core's, in You. */
       themeIn: 'Fonts, sizes and colours come from your theme, in',
       /** At Connections' foot: the servers are the core's, in You. */

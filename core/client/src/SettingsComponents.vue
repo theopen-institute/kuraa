@@ -55,7 +55,7 @@ import ComponentTool from './ComponentTool.vue';
 import ComputerSettings from './ComputerSettings.vue';
 import ComponentPage, { type PageException, type PageLevel, type PageLine } from './ComponentPage.vue';
 import SettingsTopicPage from './SettingsTopic.vue';
-import type { FormattingFormat, FormattingPlace, PagePanel, PagePlace, TopicCard } from './settingsPanels.js';
+import type { OpensAsPlace, PagePanel, PagePlace, TopicCard } from './settingsPanels.js';
 import { topicOf } from './settingsSections.js';
 import { chosenOn, defaultOn, fixedOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, SETTINGS_TOPICS, type FeatureCategory, type FeatureScope, type SettingsTopic } from '@kuraa-writer/feature-kit';
@@ -98,12 +98,12 @@ const props = defineProps<{
   setPersonFeature?: (id: string, on: boolean) => void;
   /** Turn a feature on or off for the workspace (the app's: it goes through if Settings closes meanwhile). */
   turnFeature: (id: string, on: boolean) => Promise<void>;
-  /** Every editor module, by format id, and the ones you turned off (in this browser). */
+  /** Every editor module, by format id, and the formats whose documents open in the Source view for you (1019). */
   editors: Record<string, FormatEditor>;
   editorsOff: string[];
   /**
    * Your settings kept in step among your computers (0205): which are set differently on this device (0201, step 2,
-   * as 0486 shows it here), and setting one so or giving that up; under For you, for formatting as you type and the
+   * as 0486 shows it here), and setting one so or giving that up; under For you, for how documents open and the
    * features you switch (0592). Absent where they are this device's alone anyway.
    */
   here?: DeviceOverrides | null;
@@ -124,7 +124,7 @@ const props = defineProps<{
    * workspaces of this hub to offer it for, by the key the exceptions name them by. Absent with no hub (none offered).
    */
   exceptions?: PersonExceptionsView | null;
-  /** Formatting as you type set otherwise than your default (0662), the same way, on each format's page. */
+  /** How documents open set otherwise than your default (0662), the same way: in Settings › Editor. */
   formatExceptions?: PersonExceptionsView | null;
   /**
    * A component's settings for you set otherwise in a workspace or on this device (0669), where its `you` panel says
@@ -132,7 +132,7 @@ const props = defineProps<{
    */
   youPlaces?: YouPlacesView | null;
 }>();
-const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: [] }>();
+const emit = defineEmits<{ editing: [format: string, on: boolean]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; topics: [topics: SettingsTopic[]]; topic: [topic: SettingsTopic, id: string | null]; list: []; you: [] }>();
 const { view, editable, options } = props.form;
 /** A device's component's options (1000 M1), where it has some: its owner's, drawn on its page. */
 const optionsOf = (id: string) => options.value?.components.find((c) => c.id === id) ?? null;
@@ -301,11 +301,8 @@ const stopBlocks = onBlockRenderers(() => {
 });
 onBeforeUnmount(stopBlocks);
 
-/** An editor module that does something in the editor, to be turned off (one with only node looks still draws them). */
+/** An editor module that does something in the editor, so that its formatted text and its source are two ways to write. */
 const edits = (e: FormatEditor) => !!(e.plugins || e.nodeViews || e.views || e.commands || e.help);
-function toggleEditor(id: string, on: boolean) {
-  emit('editorsOff', on ? props.editorsOff.filter((x) => x !== id) : [...props.editorsOff, id]);
-}
 
 // ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
@@ -542,7 +539,7 @@ const tabsAbout = computed<Record<Tab, string>>(() => {
 /** A person's feature set otherwise somewhere (0657): for a workspace (here or not), or on this device. Its switch in the list is then mixed. */
 const exceptedIn = (ex: PersonExceptionsView | null | undefined, id: string) => !!ex && (id in ex.here || Object.values(ex.in).some((m) => id in m));
 const excepted = (id: string) => exceptedIn(props.exceptions, id);
-/** A format's formatting as you type set otherwise somewhere (0662): its switch in the list mixed. */
+/** How a format's documents open set otherwise somewhere (0662). */
 const formatExcepted = (id: string) => exceptedIn(props.formatExceptions, id);
 /** The rows of a page's *Except* (0657, 0662): this device's, then each workspace of this hub's, each the default, on or off. */
 function exceptionRows(ex: PersonExceptionsView, id: string, dflt: boolean): PageException[] {
@@ -770,27 +767,24 @@ const formatPage = computed(() => {
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
     about: [...(t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : []), ...offeredOf(t.id)], relations: [], problems: [], levels: [], exceptions: [], noLevel: P.noLevel, panels: [],
-    // Formatting as you type, where its editor has any: Editor's (1009).
-    topic: topicSaid(formatsEdited.value.some((f) => f.id === t.id) ? 'editor' : null),
+    // How its documents open, where there are two ways: Editor's (1009, 1019).
+    topic: topicSaid(formatsOpened.value.some((f) => f.id === t.id) ? 'editor' : null),
     panelsLater: null, credentials: [], computer: false, tools: toolsOf(t.id),
   };
 });
 // ── The topics (1009): the settings of the components that name one, whichever tab each is listed under; the app's own
-// first, then the core's formatting as you type (Editor's), then the rest by name.
-/** The formats whose editor does something, so formatting as you type is on or off for them. */
-const formatsEdited = computed<FormattingFormat[]>(() => formatRows.value.flatMap((t) => {
-  const e = props.editors[t.id];
-  return e && edits(e) ? [{ id: t.id, label: t.label, title: S.components.editorTitle(e.label ?? t.label, e.description ?? '') }] : [];
-}));
-/** Formatting as you type for each place it may be set for (0662): your default, this device, each workspace of this hub's. */
-const formattingPlaces = computed<FormattingPlace[]>(() => {
-  const ids = formatsEdited.value.map((f) => f.id);
+// first, then the core's way documents open (Editor's), then the rest by name.
+/** The formats whose documents open as formatted text or in the Source view (1019): those whose editor does something. */
+const formatsOpened = computed(() => formatRows.value.filter((t) => props.editors[t.id] && edits(props.editors[t.id]!)).map((t) => ({ id: t.id, label: t.label })));
+/** How documents open for each place it may be set for (0662): your default, this device, each workspace of this hub's. */
+const opensAsPlaces = computed<OpensAsPlace[]>(() => {
+  const ids = formatsOpened.value.map((f) => f.id);
   const dflt = (id: string) => !props.editorsOff.includes(id);
-  const yours: FormattingPlace = { key: 'yours', label: P.everywhere, set: false, on: dflt, mixed: formatExcepted, toggle: toggleEditor };
+  const yours: OpensAsPlace = { key: 'yours', label: P.everywhere, set: false, formatted: dflt, mixed: formatExcepted, choose: (id, on) => emit('editing', id, on) };
   const ex = props.formatExceptions;
   if (!ex) return [yours];
-  const place = (key: string, label: string, by: Record<string, boolean>, set: (id: string, on: boolean | null) => void): FormattingPlace => ({
-    key, label, set: ids.some((id) => id in by), on: (id) => by[id] ?? dflt(id), mixed: () => false, toggle: set,
+  const place = (key: string, label: string, by: Record<string, boolean>, set: (id: string, on: boolean | null) => void): OpensAsPlace => ({
+    key, label, set: ids.some((id) => id in by), formatted: (id) => by[id] ?? dflt(id), mixed: () => false, choose: set,
     reset: () => ids.filter((id) => id in by).forEach((id) => set(id, null)),
   });
   return [yours, place('here', P.onThisDevice, ex.here, ex.setHere), ...ex.workspaces.map((w) => place(`in:${w.key}`, P.inWorkspace(w.name), ex.in[w.key] ?? {}, (id, on) => ex.setIn(w.key, id, on)))];
@@ -878,11 +872,11 @@ const topicPage = computed(() => {
   if (!t) return null;
   return {
     topic: t, at: props.topicAt ?? null, ...topicsCards.value.get(t)!,
-    formats: t === 'editor' ? formatsEdited.value : [], formattingPlaces: formattingPlaces.value,
+    formats: t === 'editor' ? formatsOpened.value : [], opensAsPlaces: opensAsPlaces.value,
   };
 });
 /** The topics with anything in them here: the others are not listed. */
-watch(() => SETTINGS_TOPICS.filter((t) => topicRows(t).length || (t === 'editor' && formatsEdited.value.length)), (now, was) => {
+watch(() => SETTINGS_TOPICS.filter((t) => topicRows(t).length || (t === 'editor' && formatsOpened.value.length)), (now, was) => {
   if (now.join() !== was?.join()) emit('topics', now);
 }, { immediate: true });
 /** A component's page from its topic: in the list, back to which goes ‹ Components. */
@@ -1074,7 +1068,7 @@ watch(shownPage, (p) => {
                 </table>
               </template>
 
-              <!-- Document formats: every one the host has, on (0201); formatting as you type is Editor's (1009). -->
+              <!-- Document formats: every one the host has, on (0201); how their documents open is Editor's (1009, 1019). -->
               <template v-else-if="c.kind === 'formats'">
                 <table class="component-table">
                   <tbody>

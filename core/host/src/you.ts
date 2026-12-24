@@ -17,11 +17,11 @@ export interface YouSettings {
   name?: string;
   email?: string;
   color?: string;
-  /** Formats whose formatting as you type you turned off, by id. */
+  /** Formats whose documents open in the Source view (1019), by id. */
   editorsOff?: string[];
   /**
-   * Exceptions to `editorsOff` (0662): by workspace (as `personFeaturesIn` names them), each format's formatting as you
-   * type on or off there. One setting, the later change winning whole.
+   * Exceptions to `editorsOff` (0662): by workspace (as `personFeaturesIn` names them), each format's documents
+   * opened as formatted text there (true) or in the Source view. One setting, the later change winning whole.
    */
   editingIn?: Record<string, Record<string, boolean>>;
   /**
@@ -221,7 +221,7 @@ const switchedBy = (idOk: (id: string) => boolean) => (v: unknown): Record<strin
 const switched = switchedBy((id) => FEATURE_ID.test(id));
 
 /**
- * Exceptions to a person's features (0657) or to formatting as you type (0662): by workspace id (at most 200 characters,
+ * Exceptions to a person's features (0657) or to how documents open (0662, 1019): by workspace id (at most 200 characters,
  * 500 of them), each workspace's switches; one with none dropped.
  */
 const switchedInBy = (idOk: (id: string) => boolean) => (v: unknown): Record<string, Record<string, boolean>> | undefined => {

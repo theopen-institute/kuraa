@@ -77,11 +77,21 @@ at apart (*Later*).
    lost after all: 6 below) and the keys that were servers. `Policy.state(after)` (judging.ts, `stateOf`); a judging
    begun from the state a policy says stands as that policy's, but for its links and which operations there were
    (policy-properties.test.ts). *Built.*
-2. **A genesis that goes on from another** (`after`), carrying the workspace's secret sealed to everyone in it, so
-   a device that had missed a removal's reads on. Made by the writer; followed by every device that reads it signed
-   by the writer (`Identity.goOnUnder`): pinned, the operations, checkpoints, acks and links of before let go of.
-   The door takes no operation whose parents it does not hold, and no first checkpoint that does not place its
-   genesis: nothing of before is kept again. *Not built.*
+2. **A genesis that goes on from another** (`after`, in its state). *Not built.* As designed:
+   - **What it carries beside the state.** The order the entries of who is who (changes of identities, claims on
+     keys, revocations of keys) were settled in (`who`, their keys in the log): they stay on record, and of several
+     claims on one key the first in the log stands (0939), so placed again in the tail's order a key could become
+     someone else's. They are read as placed, before the chain's places (`log.ts`, `policyOrder.ts`). And the
+     workspace's secret sealed to every device in (`secret`, as a removal carries it, 0916), so a device that had
+     missed a removal's reads on: the old revocations, placed before the genesis, no longer say the secret.
+   - **Made** by the writer (`Identity.beginAgain`), from a state and the order up to it.
+   - **Followed** (`Identity.goOnUnder`) by a device that holds a genesis naming its own as `after`, signed by the
+     chain's writer as this device reads it (no chain yet: by a device of the owner's); of several, the least ID.
+     It pins it, and lets go of the operations, checkpoints, acks, links and link revocations of before.
+   - **The door** takes a genesis only where it is the pinned one or goes on from it; an operation only where it
+     holds its parents; a first checkpoint only where it places the pinned genesis. So nothing of before is kept
+     again from a device still behind. With it the seventh audit's simplifications 2 and 4: an operation is never
+     placed before its parents (`parentsFirst` goes), and `lacks` goes.
 3. **Tidied**: the writer begins again by itself past `TIDIED_AT`, with nothing waiting. It keeps the states of the
    last beginnings, for a rewind. *Not built.*
 4. **Rewound**: the owner's device begins again from the state at a checkpoint of the chain, or a beginning kept.

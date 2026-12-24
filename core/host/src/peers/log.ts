@@ -141,9 +141,12 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     node(key, claims.get(key)![0]!, CLAIM);
   }
   // Every claim not placed on a signing key by the identity whose it is: what the key signs comes after them all.
-  const claimsOn = (signing: string | undefined): string[] => {
+  const claimsOn = (signing: string | undefined, n = 0): string[] => {
     const prefix = signing && claimant.has(signing) ? `c:${claimant.get(signing)}${signing}` : undefined;
-    return prefix ? [...nodes.keys()].filter((k) => k.startsWith(prefix)) : [];
+    const all = prefix ? [...nodes.keys()].filter((k) => k.startsWith(prefix)) : [];
+    const least0 = (k: string) => Math.min(...claims.get(k)!.map((r) => r.n ?? 0));
+    const then = all.filter((k) => least0(k) <= n);
+    return then.length ? then : all.sort((a, b) => least0(a) - least0(b) || least(a, b)).slice(0, 1);
   };
   // The operations whose every parent is held, back to the first; the rest wait for one.
   const ops = new Map([...held.values()].filter((r) => r.kind === 'policy').map((r) => [r.subject, r]));
@@ -188,11 +191,11 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     else if (r.kind === 'vouch') on.push(bringing(r.person, r.personKey));
     else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
     else {
-      on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer));
-      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter));
+      on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer, r.n));
+      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n));
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
       // found it no one's and counted.
-      if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key));
+      if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key, r.n));
     }
     for (const k of new Set(on)) {
       if (!k || k === n.key || !nodes.has(k)) continue;

@@ -658,6 +658,15 @@ const peerRoutes: Route[] = [
     return withStatus(201, { link, throughServer, ...(await peers.links()).at(-1)! });
   }),
 
+  // The writer of the policy's order (1013) moved off this device, or taken up here again after that, as its owner asks on it.
+  served(PEERS.order, { gate: 'invites' }, async ({ host, body: read }) => {
+    const peers = await host.peersForInvites();
+    const { here } = await read(body({ here: z.boolean() }));
+    // Not done (the device still joining or copying, not the owner's, or not the one that confirms them): refused, so the page says so.
+    if (!(await peers.orderHere(here))) throw new HttpError(409, 'This device could not do that now. Try again once it has finished syncing.');
+    return { ok: true };
+  }),
+
   served(PEERS.revokeLink, { gate: 'invites' }, async ({ host, params }) => {
     const peers = await host.peersForInvites();
     await peers.revokeLink(params.id);

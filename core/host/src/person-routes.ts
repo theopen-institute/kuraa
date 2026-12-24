@@ -12,7 +12,7 @@ import { PERSON, type CoreRoute } from '@kuraa-writer/core-routes';
 import { body, given, passOver } from './input.js';
 import { oneLine } from './messages.js';
 import { askByWords, bootstrapOf, pairingRoutes, WORDS_SHOWN_HERE, wrongPlace } from './pairing-routes.js';
-import { hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
+import { RETIRING, hostPerson, keysDo, personGate, type PersonGate, keysKept, keysSeen, personChanged, personKeys, recoveringHere, settingsKeyAnew, youSource } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { isPairCode, readSuccessorLine } from './peers/index.js';
 import { recoverIdentity } from './recovery.js';
@@ -25,12 +25,7 @@ import { forServerDevice } from './you-source.js';
 /** A core route served from its definition (0831 R10e), answering through your identity's part of the host. */
 const served = servedBy<PersonHere, PersonGate>();
 
-/**
- * Whether retiring an identity is offered (1010): not in 0.37, where the page hides its button and the host refuses
- * to begin one (the owner, 24 December: built and untried; offered or deleted at 0.38). One begun already goes on
- * and can be stopped. A test of it sets this.
- */
-export const RETIRING = { offered: false };
+export { RETIRING };
 
 /** Your identity's retirement here (1010): the hub's, never a host's on its own. `begins`: what is asked begins one. */
 function retiringOr404(host: PersonHere, begins = true) {

@@ -800,6 +800,11 @@ export class Peers {
     return onlyHere(this.host.git, await this.node.heads(), links.filter((l) => stays(l.key)).map((l) => l.spaces ?? {}), (remote) => remotes.has(remote));
   }
 
+  /** Which of the owner's devices confirms the changes to who is in (1013): no longer this one, or this one again (node.ts, orderHere). */
+  orderHere(here: boolean): Promise<boolean> {
+    return this.node.orderHere(here);
+  }
+
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
   inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string; owner?: boolean }, headers?: Record<string, string | string[] | undefined>): Promise<string> {
     return this.members.inviteLink(o, headers);

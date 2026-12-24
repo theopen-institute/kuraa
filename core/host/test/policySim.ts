@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import { handoverMessage } from '../src/peers/policyOps.js';
 import { Identity } from '../src/peers/identity.js';
 import { Checkpointing } from '../src/peers/checkpointing.js';
 import { revokeKeyMessage, sign, recordKey } from '../src/peers/records.js';
@@ -96,3 +97,7 @@ export async function another(d: Dev, label: string) {
   return n;
 }
 export { hex, recordKey };
+/** The workspace handed on by `d`'s person, their identity's own act (0979). */
+export async function handOver(d: Dev, to: P) {
+  await d.id.handOver(to.id, d.key as never, async (ask) => ({ personKey: hex(d.p.key), given: crypto.sign(handoverMessage(ask.workspace, ask.genesis, { who: ask.who }, ask.n, ask.signer), d.p.key.secretKey).toString('hex') }));
+}

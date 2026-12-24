@@ -1522,6 +1522,9 @@ export class Hub implements HubServed, HubParts {
       // Your other computers told it is no longer here (0376): the workspace's id and this device's key in it.
       const node = this.hosts.get(id)?.host.peers?.node;
       const was = node ? { workspace: node.ws.id, key: node.myKey } : null;
+      // Where this device is the writer of the policy's order (1013), it says its term is over: another device of its
+      // owner's goes on, which would else wait for one that no longer has the workspace.
+      await node?.checkpointing.endTerm().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));
       await this.table.closeHost(id);
       if (was) void this.yours?.removed(was.workspace, was.key);
       // Everything known of it forgotten, and the list saved.

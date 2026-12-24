@@ -101,6 +101,10 @@ const unsettled = (i: Info) => {
   return time(new Date(s.unmovedSince).toISOString());
 };
 
+/** The confirming of changes moved off this device (1013): asked first, as changes wait until another of yours is open. */
+async function orderElsewhere() {
+  if (await askConfirm(S.devices.orderElsewhereAsk, S.devices.orderElsewhereButton)) await act(() => props.api.orderHere(false));
+}
 /** What People proposes (0702, H5): yours to do, asked first. */
 async function acceptProposals(p: { spaces: number; places: number }) {
   if (await askConfirm(S.people.proposedAsk(p.spaces, p.places), S.people.proposedButton)) await act(() => props.api.acceptProposals());
@@ -217,6 +221,9 @@ const noContact = (i: Info) =>
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
       <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
+      <!-- The owner's device that confirms the changes to who is in (1013), where they have another: moved off it; taken up again where it stopped. -->
+      <button v-if="info.settling?.canMove" type="button" :disabled="busy" data-testid="order-elsewhere" @click="orderElsewhere">{{ S.devices.orderElsewhere }}</button>
+      <button v-if="info.settling?.stoodDown" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
     </div>
 
     <FormerServers v-if="!hasServers(info) && info.people?.formerServers?.length && managesServers(info)" :formers="info.people.formerServers" :busy="busy" @block="blockFormer" />

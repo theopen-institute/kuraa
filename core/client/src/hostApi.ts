@@ -393,6 +393,7 @@ export class HostApi {
   /** Make someone of the workspace an admin or a member (an admin's to do, 0066). */
   setRole(id: string, role: 'admin' | 'member') { return this.call(PEERS.setRole, { params: { id }, body: { role } }); }
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
+  orderHere(here: boolean) { return this.call(PEERS.order, { body: { here } }); }
   makeOwner(id: string) { return this.call(PEERS.owner, { params: { id } }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686); or who says they go on as `id` (1010). */

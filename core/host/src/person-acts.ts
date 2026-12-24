@@ -8,6 +8,13 @@ import type { Recovering } from './recovery.js';
 import { callAccount, forgetAccount, readAccount } from './serverAccount.js';
 import { loadHolder, loadPerson } from './peers/index.js';
 
+/**
+ * Whether retiring an identity is offered (1010): not in 0.37, where the page hides its button and the host refuses
+ * to begin one (the owner, 24 December: built and untried; offered or deleted at 0.38). One begun already goes on
+ * and can be stopped. A test of it sets this.
+ */
+export const RETIRING = { offered: false };
+
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.

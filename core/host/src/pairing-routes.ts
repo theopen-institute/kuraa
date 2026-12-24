@@ -7,7 +7,7 @@ import { HttpError } from './base/errors.js';
 import { send, servedBy, withStatus, type Route } from './http-core.js';
 import { PAIRING } from '@kuraa-writer/core-routes';
 import { body } from './input.js';
-import { hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
+import { RETIRING, hostPerson, keysDo, personChanged, personKeys } from './person-acts.js';
 import type { PersonHere } from './person-scope.js';
 import { keepSealKey } from './sealing.js';
 import type { Offered } from './pairings.js';
@@ -127,6 +127,7 @@ export function wrongPlace(got: PairKind, wanted: PairKind): string {
 export const pairingRoutes: Route<PersonHere>[] = [
   served(PAIRING.offer, async ({ host, body: read }) => {
     const { kind, line } = await read(body({ kind: z.enum(['invite', 'device', 'move', 'succeed'], { error: 'An invite link, this device asking to be yours, asking to keep your identity, or ready to have another retired into it' }), line: z.string().optional() }));
+    if (kind === 'succeed' && !RETIRING.offered) throw new HttpError(404, 'Retiring an identity is not offered in this version of Kuraa');
     let shown: string;
     let answer: ((reply: string) => Promise<string>) | undefined;
     if (kind === 'device') {

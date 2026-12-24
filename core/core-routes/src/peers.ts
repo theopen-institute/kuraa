@@ -51,7 +51,7 @@ export type PeersInfo =
        * the same records (1013); it follows the chain all the same. `dispute`: another branch of
        * checkpoints held has as many writers and ends with another owner.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; ownersOther?: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; waitingFor: string | null; disagrees?: number; dispute?: boolean; writer?: 'here' | 'elsewhere' | 'none'; ownersOther?: boolean; canMove?: boolean; stoodDown?: boolean } | null;
       /**
        * What this computer made too much of by itself lately, and holds back (0745): of this workspace's shared records,
        * by kind, or of your settings (`settings`); how many in the hour before, and since when (ms since 1970).
@@ -187,6 +187,8 @@ export const PEERS = {
   /** What claiming ownership here would do (0753), for its dialog. */
   claim: coreRoute({ method: 'GET', path: '/api/peers/claim', reply: wire<ClaimPlan>() }),
   /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
+  /** Which of the owner's devices puts the changes to who is in in order (1013): this one no longer (`here` false: another of theirs goes on), or this one again, after it stopped. */
+  order: coreRoute({ method: 'POST', path: '/api/peers/order', body: wire<{ here: boolean }>(), reply: wire<{ ok: boolean }>() }),
   fork: coreRoute({ method: 'POST', path: '/api/peers/fork', body: wire<{ reclaims?: boolean; offer?: boolean }>(), reply: wire<{ ok: boolean }>() }),
   /** A server taken out (0099); `for-good`, never with that key again. The owner's. */
   removeServer: coreRoute({ method: 'DELETE', path: '/api/peers/servers/:key', params: { key: KEY }, query: wire<{ 'for-good'?: '1' }>(), reply: wire<PeopleInfo>() }),

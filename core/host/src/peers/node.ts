@@ -516,6 +516,11 @@ export class PeerNode {
     return this.membership.checkpointing.settling();
   }
 
+  /** The writing of the checkpoints (1013) moved off this device (`here` false: its term ended), or taken up here again after that; whether done. */
+  orderHere(here: boolean): Promise<boolean> {
+    return here ? this.membership.checkpointing.takeTerm() : this.membership.checkpointing.endTerm();
+  }
+
   /** The policy's checkpoints (0903): the first written from the base's order by its carry. */
   get checkpointing() {
     return this.membership.checkpointing;

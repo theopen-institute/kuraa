@@ -352,7 +352,33 @@ describe('the policy settled by checkpoints (0903)', () => {
     expect(h.read().tail).toEqual([]);
   });
 
-  it('a checkpoint placing what is placed already, or nothing, or not saying its own ID, counts for nothing', () => {
+  // The review of 24 December: the writer was whichever of the owner's devices opened first, and could not be moved.
+  it('the writer ends its term by a checkpoint that places nothing: nothing more of its counts, and any device of the owner’s is appointed next, that one too', () => {
+    const h = history();
+    const phone = h.O.device();
+    const c1 = h.next(h.O.key)!;
+    // Placing nothing by a device that is not the writer: no checkpoint.
+    h.checkpoint(c1.subject, [], phone, true, null);
+    expect(h.read()).toMatchObject({ open: false, ended: false });
+    const end = h.checkpoint(c1.subject, [], h.O.key, true, null);
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, end.subject]);
+    expect(h.read()).toMatchObject({ open: true, ended: true, writer: hex(h.O.key.signing), appointed: 1 });
+    // The one that ended writes on all the same: not read.
+    const bo = h.person();
+    const boIn = h.letIn(h.O.key, bo);
+    h.checkpoint(end.subject, h.keysOf(boIn), h.O.key, true, null);
+    expect(h.read().tail.map(recordKey)).toEqual(h.keysOf(boIn));
+    // The owner's other device goes on.
+    const c2 = h.next(phone)!;
+    expect(h.read()).toMatchObject({ open: false, ended: false, writer: hex(phone.signing), appointed: 2, tail: [] });
+    // It ends its term too, and the first is appointed again.
+    const end2 = h.checkpoint(c2.subject, [], phone, true, null);
+    const c3 = h.checkpoint(end2.subject, [], h.O.key, true, { n: 3, key: hex(h.O.key.signing) });
+    expect(h.ids(h.read().chain)).toEqual([c1.subject, end.subject, c2.subject, end2.subject, c3.subject]);
+    expect(h.read()).toMatchObject({ open: false, writer: hex(h.O.key.signing), appointed: 3 });
+  });
+
+  it('a checkpoint placing what is placed already, or not saying its own ID, counts for nothing', () => {
     const h = history();
     const bo = h.person();
     h.letIn(h.O.key, bo);
@@ -363,8 +389,6 @@ describe('the policy settled by checkpoints (0903)', () => {
     h.checkpoint(c1.subject, [h.keyOf(h.genesis), ...h.keysOf(cyIn)], h.O.key);
     expect(h.ids(h.read().chain)).toEqual([c1.subject]);
     expect(h.read().tail.map(recordKey)).toEqual(h.keysOf(cyIn));
-    h.checkpoint(c1.subject, [], h.O.key);
-    expect(h.ids(h.read().chain)).toEqual([c1.subject]);
     h.records.push(signRecord({ kind: 'checkpoint', workspace: WS, subject: 'ab'.repeat(32), placed: h.keysOf(cyIn), previous: c1.subject }, h.O.key.device));
     expect(h.ids(h.read().chain)).toEqual([c1.subject]);
     const c2 = h.next(h.O.key)!;

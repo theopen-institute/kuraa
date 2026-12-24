@@ -51,6 +51,8 @@ export interface SettledRecords {
   writer: string | null;
   appointed: number;
   open: boolean;
+  /** Its term ended by its own word (checkpoints.ts, Chain.ended). */
+  ended: boolean;
   /** Another branch held has as many writers appointed and ends with another owner (checkpoints.ts, Chain.dispute). */
   dispute: boolean;
   /** When the chain's last checkpoint was written, as its record says (ms); none with no chain. */
@@ -72,7 +74,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
   const checkpoints = pin ? checkpointsOf(records, workspace) : [];
   // What a checkpoint may place and is held: each record by its key, and each claim by a statement that makes it.
   const held = new Map(mine.filter(isEntry).map((r) => [logKey(r), r]));
-  const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, writer: null, appointed: 0, open: false, dispute: false, keys: [], final: [], waitingFor: null, disagrees: [] };
+  const read = pin && checkpoints.length ? readChain(held, checkpoints, judge ?? judgeFor(mine, workspace, pin, agreed)) : { chain: [], owner: null, writer: null, appointed: 0, open: false, ended: false, dispute: false, keys: [], final: [], waitingFor: null, disagrees: [] };
   const lastId = read.chain.length ? read.chain[read.chain.length - 1]!.id : null;
   const lastAt = lastId ? records.filter((r) => r.kind === 'checkpoint' && r.subject === lastId).map((r) => r.at) : [];
   const log = logOrder(mine, workspace, read.keys);
@@ -87,7 +89,7 @@ export function recordOrder(records: readonly MemberRecord[], workspace: string,
     }
   }
   return {
-    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
+    order: log.order, chain: read.chain, owner: read.owner, writer: read.writer, appointed: read.appointed, open: read.open, ended: read.ended, dispute: read.dispute, chainAt: lastAt.length ? Math.min(...lastAt) : null, keys: read.keys, placed: read.keys.map((k) => held.get(k)).filter((x): x is MemberRecord => !!x && x.kind !== 'vouch'), claims, final: read.final,
     tail: log.tail.map((k) => one.get(k)).filter((r): r is MemberRecord => !!r), settles: log.settles, tailWaitsFor: log.waitsFor,
     waitingFor: read.waitingFor ?? log.lacks,
     disagrees: read.disagrees,

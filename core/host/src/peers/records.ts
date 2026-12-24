@@ -319,8 +319,6 @@ const linkId = z.string().regex(/^[0-9a-f]{16}$/);
 /** An X-Wing key (0755): its public half, 1216 bytes, hex. */
 const xwingKey = z.string().regex(/^[0-9a-f]{2432}$/);
 const policyHeads = z.array(hexKey).max(1000);
-/** How many records one checkpoint places at most (0903): more wait for the next (checkpointing.ts writes again at once). */
-export const MOST_PLACED = 500;
 /**
  * What a checkpoint places, by its key: an operation by its hash, another record by its signature (recordKey); an
  * identity's claim on a signing key by the two (claimKey, 0939).
@@ -344,11 +342,12 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
-  // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys.
+  // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys
+  // (as many as wait: one that appoints must place what lets it, wherever that falls; a record's size is the transport's to bound).
   // The signing key it is said with, and that key's signature of it (0940: checkpointMessage); one from before names none.
   // `state`: what it says the log makes up to its last place (1013; log.ts, logState); a check, and optional: one that says none is read all the same (checkpoints.ts).
   // `n`: it makes its signing key the writer, the chain's n-th (1013; checkpoints.ts).
-  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey).max(MOST_PLACED), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
+  anyRecord.extend({ kind: z.literal('checkpoint'), previous: hexKey.optional(), placed: z.array(placedKey), signer: hexKey.optional(), state: hexKey.optional(), n: z.int().positive().optional() }).refine((r) => (r.signer === undefined) === (r.proof === undefined)),
   // A person's records name the key that signed them (0066); those from before identities had logs do not, and count for nothing.
   // What the key is among its person's devices (a browser's), where said: its name and its proof together, a server device only with them.
   // Numbered (0713): a statement, naming its box key, its key name and server device in what the identity signed (no proof of their own).

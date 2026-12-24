@@ -31,6 +31,7 @@ const GATED: [method: string, path: string, gate: HostGate][] = [
   ['DELETE', `/api/peers/servers/${KEY}`, 'invites'],
   ['POST', `/api/peers/people/${KEY}`, 'invites'],
   ['POST', '/api/peers/changers', 'invites'],
+  ['POST', '/api/peers/order', 'invites'],
   ['POST', `/api/peers/people/${KEY}/changes`, 'invites'],
   ['POST', `/api/peers/owner/${KEY}`, 'invites'],
   ['POST', `/api/peers/people/${KEY}/continues`, 'invites'],

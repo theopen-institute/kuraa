@@ -64,22 +64,21 @@ describe('the records in one order, with no checkpoint yet (0504, 0903)', () => 
   const member = (id: string): PolicyOp => ({ t: 'grant', group: WORKSPACE, who: id, role: 'member' });
   const carol = person();
 
-  it('keeps what a revoked key signed before its revoker had seen it, and nothing after', () => {
+  it('keeps what a revoked key signed before its revoker had seen it, and what it signed beside it, not placed', () => {
     const h = history([member(bo.id), phone], [member(carol.id), phone]);
     const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records, revoke(phone, ada, [h.ops[1]!.id])];
     const p = policyOf(movingOrder(held, WS), WS);
     expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
-    expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
+    expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(true);
   });
 
-  // One of before 0.30 (none is made so now): it had a rank of its own, last, so it cut nothing; it now goes as any
-  // revocation does, first of what is free, and what its key did after it counts for nothing (the careful one, 1013).
-  it('a revocation that says nothing of what it had seen goes first, as one that had seen nothing', () => {
+  // One of before 0.30 (none is made so now): as any revocation, after the operations held.
+  it('a revocation that says nothing of what it had seen goes after the operations held, as any does', () => {
     const h = history([member(bo.id), phone], [member(carol.id), phone]);
     const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), revoke(phone, ada), ...h.records];
     const order = movingOrder(held, WS);
-    expect(order.findIndex((r) => r.kind === 'revoke-key')).toBeLessThan(order.findIndex((r) => r.kind === 'policy' && r.subject === h.ops[1]!.id));
-    expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(carol.id)).toBe(false);
+    expect(order.findIndex((r) => r.kind === 'revoke-key')).toBeGreaterThan(order.findIndex((r) => r.kind === 'policy' && r.subject === h.ops[1]!.id));
+    expect(policyOf(order, WS).groups.get(WORKSPACE)!.has(carol.id)).toBe(true);
   });
 
   // 0806: a device recovering Ada's identity, with none of hers kept, copying her workspace (no base's order yet).

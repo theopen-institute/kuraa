@@ -131,7 +131,7 @@ function handed(settled = true) {
 }
 
 describe('a handover, and what its giver’s identity does after (1012)', () => {
-  it('stands after they move it to another device, settled or not, on every device', async () => {
+  it('stands after they move it to another device, where it was settled; not settled, it is made again', async () => {
     const h = handed();
     await h.move();
     {
@@ -142,7 +142,7 @@ describe('a handover, and what its giver’s identity does after (1012)', () => 
     }
     const tail = handed(false);
     await tail.move();
-    expect(as(tail.w).policy.owner).toBe(tail.bo.id);
+    expect(as(tail.w).policy.owner).toBe(tail.w.ada.id);
   });
 
   it.each(['keeping the laptop', 'leaving the laptop behind'])('stands after they recover it, %s, and the new owner settles on', (how) => {
@@ -221,7 +221,7 @@ describe('a link granted by a key its person revoked (1012)', () => {
     expect(w.policy().role(bo.id)).toBe('member');
   });
 
-  it('one who joined as it was revoked, unseen by whoever revoked it, is refused and said, to be made again, as by a key dropped', () => {
+  it('one who joined as it was revoked, unseen by whoever revoked it, is in: nothing is taken from what was made beside a cut', () => {
     const w = workspace();
     const [phone, bos] = [device(), device()];
     const bo = person();
@@ -231,7 +231,8 @@ describe('a link granted by a key its person revoked (1012)', () => {
     const j = w.op(joinOp(WS, w.genesis.id, { signer: hex(bos.signing), granter: w.laptop.signing, link: 'ab'.repeat(8), role: 'member', once: true, issuer: hex(w.laptop.signing) }), bos);
     expect(w.policy().role(bo.id)).toBe('member');
     w.records.push(revocation(w, w.laptop.signing, phone, [seen]));
-    expect(w.policy().clashes.find((c) => c.lost === j.id)?.refused).toBe('droppedKey');
+    expect(w.policy().clashes.find((c) => c.lost === j.id)).toBeUndefined();
+    expect(w.policy().role(bo.id)).toBe('member');
   });
 });
 

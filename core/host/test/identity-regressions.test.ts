@@ -51,15 +51,16 @@ describe('a revocation passed on by the device of the key it revokes (0708, 1013
   /** In the base's order as given (the thief's operations appended before the revocations), or with none (movingOrder). */
   const has = (records: MemberRecord[], p: Person, base = true) => policyInOrder(base ? records : movingOrder(records, WS), WS, genesis.id).groups.get(WORKSPACE)!.has(p.id);
 
-  it('cuts what comes after the revocation in the log, placed after the last its maker had seen, though the thief passes it on with all it did (1013)', () => {
-    expect(has([...who, ...ops, honest], cy, false)).toBe(false);
+  it('takes nothing away from what was made beside it and not placed, whoever passes it on: that is undone by a new entry (1013)', () => {
+    // Nothing is taken away from what was made without knowing of it: Cy, let in beside the revocation, is in.
+    expect(has([...who, ...ops, honest], cy, false)).toBe(true);
     // The thief, holding the phone, wraps Ada's revocation of it (her identity signed the key alone) with its own heads:
-    // the first of the two in the log cuts.
+    // nothing changes by it.
     const rewrapped = revokedBy(phone, ada, phoneDevice, [toCy.id]);
-    expect(has([...who, ...ops, honest, rewrapped], cy, false)).toBe(false);
-    expect(has([...who, ...ops, rewrapped, honest], cy, false)).toBe(false);
+    expect(has([...who, ...ops, honest, rewrapped], cy, false)).toBe(true);
+    expect(has([...who, ...ops, rewrapped, honest], cy, false)).toBe(true);
     expect(has([...who, ...ops, honest, rewrapped], bo, false)).toBe(true);
-    // Where the log has the thief's operation before the revocation, it stands, and is undone by a new entry (1013).
+    // And so where the log has the thief's operation placed before the revocation.
     expect(has([...who, ...ops, honest], cy)).toBe(true);
   });
 

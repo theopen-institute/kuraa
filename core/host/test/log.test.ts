@@ -226,20 +226,22 @@ describe('the log in one order (1013)', () => {
     }
   });
 
-  it('puts a revocation where its maker stood: what its key did that it had not seen after it, counting for nothing', () => {
+  it('puts a revocation after what its key made beside it, which stands, and a handover after the revocation, counting for nothing', () => {
     const w = workspace();
     const toBo = w.op(member(w.bo), w.phone);
     // The phone, stolen, lets Cy in and hands the workspace to him; Ada's revocation had seen Bo let in, no more.
+    // Cy is in, to be taken out by a new entry; the handover, which nothing undoes, falls after the cut.
     const toCy = w.op(member(w.cy), w.phone);
     const given = w.op(handover(w.pin, w.ada, w.cy, w.phone), w.phone);
     const cut = revoke(w.phone, w.ada, [toBo.subject]);
     for (let i = 0; i < 10; i++) {
       const log = logOrder(shuffled([...w.start, toBo, toCy, given, cut]), WS, []);
       expect(log.tail.indexOf(logKey(toBo))).toBeLessThan(log.tail.indexOf(logKey(cut)));
-      expect(log.tail.indexOf(logKey(cut))).toBeLessThan(log.tail.indexOf(logKey(toCy)));
+      expect(log.tail.indexOf(logKey(toCy))).toBeLessThan(log.tail.indexOf(logKey(cut)));
+      expect(log.tail.indexOf(logKey(cut))).toBeLessThan(log.tail.indexOf(logKey(given)));
       const p = policyByLog(log.order, WS, w.pin);
       expect(p.groups.get(WORKSPACE)!.has(w.bo.id)).toBe(true);
-      expect(p.groups.get(WORKSPACE)!.has(w.cy.id)).toBe(false);
+      expect(p.groups.get(WORKSPACE)!.has(w.cy.id)).toBe(true);
       expect(p.owner).toBe(w.ada.id);
     }
     // The revocation naming an operation not held here waits for nothing (it would wait for good where that
@@ -250,6 +252,18 @@ describe('the log in one order (1013)', () => {
     expect(lacking.waitsFor).toBe(toBo.subject);
     expect(lacking.tail.slice(lacking.settles).sort()).toEqual([logKey(toCy), logKey(given)].sort());
     expect(policyByLog(lacking.order, WS, w.pin).owner).toBe(w.ada.id);
+  });
+
+  it('cuts everything its key makes after a revocation placed', () => {
+    const w = workspace();
+    const toBo = w.op(member(w.bo), w.phone);
+    const cut = revoke(w.phone, w.ada, [toBo.subject]);
+    // The owner's device has placed the revocation: what the phone signs then comes after it, and counts for nothing.
+    const placed = logOrder([...w.start, toBo, cut], WS, []).tail;
+    const toCy = w.op(member(w.cy), w.phone);
+    const p = policyByLog(logOrder(shuffled([...w.start, toBo, cut, toCy]), WS, placed).order, WS, w.pin);
+    expect(p.groups.get(WORKSPACE)!.has(w.bo.id)).toBe(true);
+    expect(p.groups.get(WORKSPACE)!.has(w.cy.id)).toBe(false);
   });
 
   it('goes on where two keys’ revocations each name what the other’s key did', () => {
@@ -264,7 +278,7 @@ describe('the log in one order (1013)', () => {
     for (let i = 0; i < 10; i++) expect(logOrder(shuffled(records), WS, []).tail).toEqual(whole.tail);
   });
 
-  it('has a handover after a recovery of its giver’s identity, neither placed: it counts for nothing, and after a move it stands', async () => {
+  it('has a handover after a recovery of its giver’s identity, neither placed: it counts for nothing, and so after a move', async () => {
     const w = workspace();
     const toBo = w.op(member(w.bo), w.laptop);
     const given = w.op(handover(w.pin, w.ada, w.bo, w.laptop), w.laptop);
@@ -274,7 +288,7 @@ describe('the log in one order (1013)', () => {
     const otherBo = other.op(member(other.bo), other.laptop);
     const otherGiven = other.op(handover(other.pin, other.ada, other.bo, other.laptop), other.laptop);
     const afterMove = [...other.start, otherBo, otherGiven, await moved(other.ada, [other.laptop, other.phone])];
-    expect(policyByLog(logOrder(afterMove, WS, []).order, WS, other.pin).owner).toBe(other.bo.id);
+    expect(policyByLog(logOrder(afterMove, WS, []).order, WS, other.pin).owner).toBe(other.ada.id);
     const afterRecovery = [...before, recovered(w.ada, [w.laptop, w.phone])];
     expect(policyByLog(logOrder(afterRecovery, WS, []).order, WS, w.pin).owner).toBe(w.ada.id);
     // Placed first, it stands.

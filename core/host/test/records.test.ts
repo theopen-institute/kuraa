@@ -866,7 +866,7 @@ describe('a device and its records', () => {
     expect((await id.members()).map((m) => m.name)).toEqual(['bo']);
   }, 30_000);
 
-  it('keeps what a key revoked signed of the policy before, and nothing after (0072)', async () => {
+  it('keeps what a key revoked signed of the policy before, and what it signs beside its revocation, not placed (0072, 1013)', async () => {
     const { id } = repo();
     const { ws, me, myKey } = await founded(id);
     const b = inRecords(ws.id, bo, 'Bo');
@@ -878,9 +878,10 @@ describe('a device and its records', () => {
     // What it signed before still counts: Bo is still an admin, Ada still the owner.
     expect(policy.role(b.person.id)).toBe('admin');
     expect(policy.owner).toBe(me.id);
-    // Whoever has the laptop signs more: it counts for nothing.
+    // Whoever has the laptop signs more, beside the revocation and before the owner's device has placed it: it
+    // counts, to be undone by a new entry (1013). After the revocation's place nothing of the key's does (log.test.ts).
     const thief = await id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, myKey);
-    expect((await id.policy()).applied).not.toContain(thief);
+    expect((await id.policy()).applied).toContain(thief);
   });
 
 

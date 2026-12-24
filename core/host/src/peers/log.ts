@@ -41,11 +41,15 @@ export interface Log {
 }
 
 /** Which of the tail's entries goes first, of those free to go (logOrder). */
-// An identity's change that leaves keys behind (a recovery, a move) goes last: what those keys made, held and not
-// placed, was made before anyone could know of it, and still counts (someone let in by a device since lost stays
-// in; a handover alone comes after it, below). Before, which of an identity's beginning and another's recovery went
-// first was by their keys, and by that chance the one let in was out.
-const REVOCATION = 0, CLAIM = 1, OPERATION = 2, EVENT = 3, CHANGE = 4;
+// Nothing is taken away from what was made without knowing of it (1013, the owner, 23 December: these rules keep
+// order among people who trust each other; fraud is answered by claiming the workspace again and undoing by hand).
+// So of those free to go, the identities that begin, the claims and the operations go first. Then what cuts a key:
+// a revocation (after what its maker says it had seen), an identity's change that leaves keys behind (a recovery,
+// a move: it says nothing of what its maker had seen, so everything held goes before it). Last a handover, the one
+// thing no later entry undoes: beside a cut of its key it falls after it and counts for nothing, made again if it
+// was meant. What else was made beside a cut, held and not placed, counts, and is undone by a new entry if it
+// should not.
+const CLAIM = 1, OPERATION = 2, EVENT = 3, CUT = 4, HANDOVER = 5;
 const seqOf = (r: MemberRecord) => (r.event!.t === 'icp' ? 0 : r.event!.seq);
 const least = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -120,7 +124,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const brought = new Map<string, MemberRecord>();
   for (const [key, r] of held) {
     if (r.kind !== 'key-event' || done.has(key)) continue;
-    node(key, r, r.event!.t === 'icp' ? EVENT : CHANGE);
+    node(key, r, r.event!.t === 'icp' ? EVENT : CUT);
     byHash.set(eventHash(r.event!), key);
     const k = `${r.subject}\0${r.event!.key}`;
     const other = brought.get(k);
@@ -160,22 +164,10 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     return id;
   };
   for (const id of left) waits.set(`p:${id}`, lacking(id));
-  for (const id of linear) if (!done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, OPERATION);
-  // The revocations: each after the operations its maker had seen that are held. One naming an operation not held
-  // waits for nothing (it would wait for good where that operation was let go of, and the log never settle): it goes
-  // by what is here, and what its key made that comes later counts for nothing, made again if it was meant.
-  for (const [key, r] of held) if (r.kind === 'revoke-key' && !done.has(key)) node(key, r, REVOCATION);
-  /** What a revocation had seen, of the operations held: those it names and all before them. */
-  const seenBy = (r: MemberRecord) => {
-    const seen = new Set<string>();
-    for (const todo = [...(r.policyHeads ?? [])]; todo.length;) {
-      const id = todo.pop()!;
-      if (seen.has(id)) continue;
-      seen.add(id);
-      todo.push(...(ops.get(id)?.parents ?? []));
-    }
-    return seen;
-  };
+  for (const id of linear) if (!done.has(`p:${id}`)) node(`p:${id}`, ops.get(id)!, ops.get(id)!.op?.t === 'owner' ? HANDOVER : OPERATION);
+  // The revocations: each after the operations its maker had seen that are held (one naming an operation not held
+  // waits for nothing: it would wait for good where that operation was let go of).
+  for (const [key, r] of held) if (r.kind === 'revoke-key' && !done.has(key)) node(key, r, CUT);
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
   for (const n of nodes.values()) {
@@ -187,20 +179,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     else if (r.kind === 'revoke-key') on.push(...(r.policyHeads ?? []).map((h) => `p:${h}`), bringing(r.person, r.personKey));
     else {
       on.push(...(r.parents ?? []).map((p) => `p:${p}`), ...claimsOn(r.signer));
-      if (r.op?.t === 'owner' && r.op.personKey) {
-        // A handover is its giver's identity's own act, and for good: after the change that brought in the key that
-        // signed it, and after every recovery of that identity not placed, which makes it count for nothing (the
-        // careful one: whoever took the identity's key could have made it).
-        const giver = claimant.get(r.signer ?? '');
-        on.push(bringing(giver, r.op.personKey), ...[...nodes.values()].filter((x) => x.r.kind === 'key-event' && x.r.subject === giver && x.r.event!.t === 'rot').map((x) => x.key));
-        // And after every revocation of the key it was made with, said to be its giver's and not placed, that had not
-        // seen it: no later entry undoes a handover, so beside its key's revocation it counts for nothing, and is
-        // made again. (One that had seen it rests on it, and the handover stands.)
-        on.push(...[...nodes.values()].filter((x) => x.r.kind === 'revoke-key' && x.r.subject === r.signer && x.r.person === giver && !seenBy(x.r).has(r.subject)).map((x) => x.key));
-      }
       if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter));
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
-      // found it no one's and counted (the review of 23 December, last).
+      // found it no one's and counted.
       if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key));
     }
     for (const k of new Set(on)) {
@@ -210,21 +191,15 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
   }
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || least(a.key, b.key));
-  const out = new Set<string>();
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
-  for (;;) {
-    for (let n = ready.pop(); n; n = ready.pop()) {
-      out.add(n.key);
-      tail.push(n.key);
-      for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
-    }
-    // Entries resting on each other in a ring (made so on purpose: two handovers and two revocations, each naming
-    // the other's) hold nothing back: the first of those left goes, a revocation before what its key made, and the
-    // rest follow. Left as stuck, nothing made after them could ever be placed.
-    const rest = [...nodes.values()].filter((n) => !out.has(n.key)).sort((x, y) => x.rank - y.rank || least(x.key, y.key))[0];
-    if (!rest) break;
-    ready.push(rest);
+  // No ring can be: an operation rests on operations and claims, a claim on an identity's change, a change on the
+  // one before it, a revocation on operations and a change, and nothing rests on a revocation.
+  for (let n = ready.pop(); n; n = ready.pop()) {
+    tail.push(n.key);
+    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
   }
+  // Were there one all the same, its entries go last, in one order, not lost.
+  if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !tail.includes(k)).sort());
   tail.push(...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
   if (!lacks) for (const key of tail) put(key);

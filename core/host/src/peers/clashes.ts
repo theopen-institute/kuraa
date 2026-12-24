@@ -84,7 +84,12 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
   // With the changes refused where they fell, those a key signed after it was signed out (1013: passed over, `cut`):
   // they had no effect either, and nothing else says so.
   const cut: Policy['clashes'] = [...(refusals?.passedOver ?? [])].filter(([, why]) => why === 'cut').map(([lost]) => ({ lost }));
-  const list = [...from.clashes, ...cut].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
+  // And a join settled before its device had said whose it was (passed over, `maker`: the audit of 24 December): the
+  // person holds the workspace and is in no one's People, and nothing else said so. Other changes that are no one's
+  // (a stranger's) are not listed.
+  const unnamed: Policy['clashes'] = [...(refusals?.passedOver ?? [])].filter(([lost, why]) => why === 'maker' && entries.get(lost)?.op.t === 'join').map(([lost]) => ({ lost }));
+  const noOnes = new Set(unnamed.map((c) => c.lost));
+  const list = [...from.clashes, ...cut, ...unnamed].sort((a, b) => (at.get(b.lost) ?? 0) - (at.get(a.lost) ?? 0));
   const name = (id: string | null) => (!id ? 'someone' : id === me ? 'you' : names.get(id) ?? 'someone');
   const signedOut = new Set(cut.map((c) => c.lost));
   // The changes that counted, in the log's order, for what made each refusal so.
@@ -102,7 +107,7 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
     const redo = mayRedo(policy, lost.op, lostBy, me, c.refused);
     const when = madeAt(c.lost);
     const first = redo ? null : firstDo(policy, c.refused, lost.op, me);
-    const why = signedOut.has(c.lost) ? 'the device it was made on was no longer theirs by then' : refusedWhy(c.refused, lost.op, lostBy, me, name);
+    const why = signedOut.has(c.lost) ? 'the device it was made on was no longer theirs by then' : noOnes.has(c.lost) ? 'it was settled before their device had said whose it was' : refusedWhy(c.refused, lost.op, lostBy, me, name);
     const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}${when ? ` on ${day(when)}` : ''}, but it had no effect: ${why}.${first ? ` ${first}` : ''}`;
     const again = redo && lost.op.t === 'join' ? joinAgain(lost.op.group, name(lostBy)) : null;
     const placed = refusals ? await whereOf(refusals, c.lost, lost, c.refused, lostBy, signedOut.has(c.lost), counted, personOf, name, path, madeAt) : {};

@@ -74,7 +74,7 @@ export interface InvitingContext {
   revokedLinks(): Promise<string[]>;
   /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
   cutKeys(): Promise<Map<string, unknown>>;
-  makePolicy(op: PolicyOp, key: KeyPair): Promise<string>;
+  makePolicy(op: PolicyOp, key: KeyPair, o?: { named?: boolean }): Promise<string>;
   decide(kind: RecordKind, subject: string, extra?: { name?: string; topic?: string; expires?: number }): Promise<MemberRecord>;
   /** Said where a workspace with no genesis pinned is asked to change its policy (identity.ts). */
   readonly noPolicy: string;
@@ -239,7 +239,7 @@ export class Inviting {
       t: 'join', group: g.group, role: g.role, link: l.id, once: l.once, granter: g.granter, grant: g.signature, expires: l.expires, issuer: l.issuer.key,
       ...(g.linkKey && proof ? { linkKey: g.linkKey, linkProof: proof } : {}),
       ...(g.linkKey && g.role === 'server' ? { reads: 'all' as const } : {}),
-    }, key);
+    }, key, g.role === 'server' ? {} : { named: true });
   }
 
   /**

@@ -120,7 +120,7 @@ whatever state its checkpoints say; where its last says another than the device 
 Health says at once that this device and the owner's read the workspace differently (two versions of Kuraa, or a
 bug). The state is a check and no more: every device
 reads the log from its first entry, each time, and no checkpoint carries the state itself, nor does a device keep
-one it agreed with or an invite link name one to begin from (for a day in the building of 0.37 they did; the largest
+one it agreed with or an invite link name one to begin from (the largest
 real log is a hundred entries, read in a few milliseconds:
 ([1013](../decisions/1013-one-log-read-from-the-top.md)). A checkpoint's ID is the hash of what it says; it
 names the signing key it is said with and carries that key's signature
@@ -149,9 +149,8 @@ names the signing key it is said with and carries that key's signature
   after a wait of a second or two, placing all that waits in one. Another device of the owner's writes only to become
   the writer, and only where there is none to go on: no checkpoint yet, the workspace handed on, the writer's key
   revoked, dropped or left behind by a recovery (the checkpoint that appoints the next places that cut; after it
-  nothing the old writer's key writes counts), or the writer's own word that its term is over. No device is made the writer over one whose term stands: for a day *Confirm them
-  on this device* did that, and pressed on a device that was offline it put out what the first writer had settled
-  meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
+  nothing the old writer's key writes counts), or the writer's own word that its term is over. No device is made the writer over one whose term stands: done on a device that
+  was offline, that would put out what the first writer had settled meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
   **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over by
   itself**, also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.

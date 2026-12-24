@@ -197,6 +197,8 @@ export class Welcomes {
     const person = await this.ctx.me();
     const asServer = !person && !!this.ctx.ticket() && decodeLink(this.ctx.ticket()!).grant?.role === 'server';
     if ((person || asServer) && this.ctx.ticket()) {
+      // Whose key this is, on record before the join, which names it: a second welcome came past the first's word of it.
+      if (person) await this.ctx.syncPerson();
       await this.ctx.identity.joinPolicy(decodeLink(this.ctx.ticket()!), await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not join the workspace's policy: ${e.message}`));
     }
     // Out, its own join counted or not (0099): a key removed for good, or a link that did not let it back in.

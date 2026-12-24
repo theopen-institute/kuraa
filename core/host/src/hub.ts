@@ -153,7 +153,7 @@ export const SERVER_DEVICE_OWNER_OFF = 'You are signed in to a server. Its setti
 export { slugOf } from './hub-folders.js';
 
 /** Said where the device that confirms a workspace's changes is asked to stop using it with no other device connected. */
-const NOT_WHILE_ALONE = 'This device confirms changes to who is in this workspace, and no other device with it is connected now. Try again when one is, or choose “Confirm changes on another device…” in People first.';
+const NOT_WHILE_ALONE = 'No other device with this workspace is connected now to hear that this one stops confirming changes to who is in it. Try again when one is.';
 
 export class Hub implements HubServed, HubParts {
   /** Its workspaces (hub-workspaces.ts): the list and its file, and what it knows of each, by id. */
@@ -1528,7 +1528,11 @@ export class Hub implements HubServed, HubParts {
       // Where this device confirms the changes to who is in (1013) and another of its owner's could, not while no
       // device is connected to hear that it stops (the audit of 24 December): the word would go with the workspace,
       // and the others wait for good. Only where a person asked: what the app removes by itself goes on.
-      if (o.asked && node && !node.anyConnected && (await node.checkpointing.settling().catch(() => null))?.canMove) throw new HttpError(409, NOT_WHILE_ALONE);
+      if (o.asked && node && !node.anyConnected) {
+        // Nor where it gave the confirming up and no other device has gone on since: that word too may have been heard by none.
+        const s = await node.checkpointing.settling().catch(() => null);
+        if (s?.canMove || s?.stoodDown) throw new HttpError(409, NOT_WHILE_ALONE);
+      }
       // Where this device is the writer of the policy's order (1013), it says its term is over: another device of its
       // owner's goes on, which would else wait for one that no longer has the workspace.
       await node?.checkpointing.endTerm().catch((err: Error) => this.log(`removing ${id}: the writer's term not ended: ${err.message}`));

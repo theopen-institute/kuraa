@@ -211,6 +211,18 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     const of = `${r.op.link}\0${r.op.key}`;
     admits.set(of, [...(admits.get(of) ?? []), `p:${id}`]);
   }
+  /** Whether an operation rests on another, through the parents held and not placed. */
+  const restsOn = (id: string, on: string): boolean => {
+    const seen = new Set<string>();
+    for (const todo = [id]; todo.length;) {
+      const at = todo.pop()!;
+      if (at === on) return true;
+      if (seen.has(at) || done.has(`p:${at}`)) continue;
+      seen.add(at);
+      todo.push(...(ops.get(at)?.parents ?? []));
+    }
+    return false;
+  };
   // What each rests on, of the tail.
   const next = new Map<string, Node[]>();
   for (const n of nodes.values()) {
@@ -225,7 +237,8 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       // A join after the word that let it in, where held: made beside it by a device whose clock was behind, the
       // admit (dated ahead, and held back as it came) was not among what the join had seen, and the join, falling
       // before it, was no one's letting in (the audit of 24 December: 0.36.4 had such people in).
-      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n), ...(admits.get(`${r.op.link}\0${r.signer}`) ?? []));
+      // Not an admit that itself rests on the join (someone left and tried the same link again): the two were a ring.
+      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n), ...(admits.get(`${r.op.link}\0${r.signer}`) ?? []).filter((a) => !restsOn(a.slice(2), r.subject)));
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
       // found it no one's and counted.
       if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key, r.n));
@@ -255,8 +268,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const by = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || by(cutAt(a), cutAt(b)) || least(a.key, b.key));
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
-  // No ring can be: an operation rests on operations and claims, a claim on an identity's change, a change on the
-  // one before it, a revocation on operations and a change, and nothing rests on a revocation.
+  // No ring is meant: an operation rests on operations and claims (a join on its admit too, unless that rests on
+  // it), a claim on an identity's change, a change on the one before it, a revocation on operations and a change,
+  // and nothing rests on a revocation.
   for (let n = ready.pop(); n; n = ready.pop()) {
     tail.push(n.key);
     for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);

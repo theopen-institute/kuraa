@@ -148,7 +148,7 @@ export class Identity {
       devices: () => this.devices(),
       revokedLinks: () => this.revokedLinks(),
       cutKeys: () => this.cutKeys(),
-      makePolicy: (op, key) => this.makePolicy(op, key),
+      makePolicy: (op, key, o) => this.making.makePolicy(op, key, o),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       noPolicy: NO_POLICY,
     });
@@ -599,7 +599,6 @@ export class Identity {
     return [signs, ...records.filter((r) => r.kind === 'revoke-key' && r.subject === signs.subject)];
   }
 
-  /** The devices whose latest word is that they sign with `key`, in the workspace or out of it (0433). */
   /**
    * The server a device runs on, where it is a person's server device (0702: their identity's statement for the key it
    * signs with names the server, by its key); null where it is not one.

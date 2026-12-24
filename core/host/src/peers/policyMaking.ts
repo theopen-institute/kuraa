@@ -88,6 +88,9 @@ const sortedTips = (c: Cutoff): Pick<Cutoff, 'cutoff' | 'inSpaces'> => {
   return { cutoff: sorted(c.cutoff), ...(c.inSpaces ? { inSpaces: sorted(c.inSpaces) } : {}) };
 };
 
+/** A person's join asked for before this device's statement of whose key it signs with is on record here. */
+export const NOT_SAID_YET = 'This device has not said whose it is in this workspace yet: its join is made once it has';
+
 export class PolicyMaking {
   constructor(private readonly ctx: PolicyMakingContext) {}
 
@@ -95,7 +98,7 @@ export class PolicyMaking {
    * Make a policy operation, signed with this person's signing key, after all this device knows of: the policy's heads;
    * naming its maker's statement for the key (0918), where the workspace has one.
    */
-  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[] } = {}): Promise<string> {
+  async makePolicy(op: PolicyOp, key: KeyPair, o: { mustCount?: boolean; parents?: string[]; named?: boolean } = {}): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
@@ -103,6 +106,9 @@ export class PolicyMaking {
     if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = o.parents ?? policy?.heads ?? [];
     const by = await this.statementFor(key.publicKey.toString('hex'));
+    // `named`: not made where it would name no one (a person's join, inviting.ts): settled before its maker's
+    // statement came, it was no one's for good (the audit of 24 December); naming it, it waits for it (0918).
+    if (o.named && !by) throw new Error(NOT_SAID_YET);
     const e = makeOp(ws.id, op, parents, key, by);
     const record = { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof, ...(by ? { person: by.person, n: by.n } : {}) };
     // `mustCount`: what a person asked for is tried first (0937), and not made where it would not count.

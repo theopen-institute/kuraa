@@ -186,9 +186,9 @@ export const PEERS = {
   }),
   /** What claiming ownership here would do (0753), for its dialog. */
   claim: coreRoute({ method: 'GET', path: '/api/peers/claim', reply: wire<ClaimPlan>() }),
-  /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   /** Which of the owner's devices puts the changes to who is in in order (1013): this one no longer (`here` false: another of theirs goes on), or this one again, after it stopped. */
   order: coreRoute({ method: 'POST', path: '/api/peers/order', body: wire<{ here: boolean }>(), reply: wire<{ ok: boolean }>() }),
+  /** Ownership claimed (0753): a fork of this copy, you its owner; `reclaims`, you say you are its owner under a new identity. */
   fork: coreRoute({ method: 'POST', path: '/api/peers/fork', body: wire<{ reclaims?: boolean; offer?: boolean }>(), reply: wire<{ ok: boolean }>() }),
   /** A server taken out (0099); `for-good`, never with that key again. The owner's. */
   removeServer: coreRoute({ method: 'DELETE', path: '/api/peers/servers/:key', params: { key: KEY }, query: wire<{ 'for-good'?: '1' }>(), reply: wire<PeopleInfo>() }),

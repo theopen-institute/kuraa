@@ -114,6 +114,8 @@ conventions are still the most important."* So:
   December an appointment needs the writer's term ended); where it holds the identity's key as well, its holder
   can sign the owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
+- **A writer made so while behind keeps what the lost writer settled only where it has not settled more itself**
+  (the fifth audit, above): sign a lost device out from one that has synced.
 - **A handover is made only where it is settled at once**: on the device that confirms the changes (People says
   so on another, and to sign a lost one out first), and not on one that ended its own term until it goes on
   again. A claim handed back by a link follows the same rule: the link is made only there, and its handover waits
@@ -284,6 +286,22 @@ In full in this file's history. In short:
   that is not the writer names *Confirm changes on another device…*; Health counts what is settled as People
   does. Left: its 7, 9, 12, 13, 15, 17 and 18, and its question of handovers made with 0.35.1 or before (*Not
   decided*).
+
+- **24 December, a fifth audit**, of the branch after those mends: fit, and ready for device testing after two.
+  (1) Someone let in by a link could be out for good, and no one told: their device, welcomed twice at once, made
+  its join before it had said whose key it signs with; the join named no one, was settled before the statement
+  came, and was passed over as no one's. **A person's join is made only once it names its maker** (`makePolicy`,
+  `named`: the statement is said before every join, `welcomes.ts`, and a join that would name no one is not made
+  and is tried at the next welcome); naming one, it waits for the statement (0918). One settled so already is
+  listed in Health, to be let in again. The reader is as it was: it cannot tell a join made too early from the
+  histories of before that hold no statements. (2) The refusal of the fourth audit's 4 advised *Confirm changes on
+  another device…*, which, done alone, led to what it was there against: the advice is gone, and the removal is
+  refused too where this device gave the confirming up and none has gone on since. Lesser: a device that gave the
+  confirming up goes on by itself once the owner has no other device in; a join does not rest on an admit that
+  rests on it. **The limit of the fourth audit's 3**, said here: the writer made so while behind goes on from the
+  chain of before only where that chain, as held now, is longer than its own; where it had settled more changes
+  of its own first, or a third device took over, what the lost writer had settled is placed after its key's
+  removal, and those let in are let in again (0.36.4 lost them in each of these too).
 
 ## Not decided
 

@@ -84,8 +84,8 @@ export class Checkpointing {
     const key = await this.ctx.identity.signingKeyOf(this.ctx.self());
     const here = !!key && read.writer === key && !read.open;
     const ownersOther = !here && !!key && (await this.ownersDevice(read, key));
-    const canMove = here && !!read.owner && (await this.ctx.identity.keysOf(read.owner)).keys.some((k) => k.key !== key && k.stated && k.devices.length > 0);
-    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && read.ended && read.writer === key ? { stoodDown: true } : {}) };
+    const canMove = here && (await this.another(read, key!));
+    return { ...settling, writer: here ? 'here' : read.writer && !read.open ? 'elsewhere' : 'none', ownersOther, ...(canMove ? { canMove } : {}), ...(ownersOther && (await this.stoodDown(read, key!)) ? { stoodDown: true } : {}) };
   }
 
   /** The records changed (taken or made here): after a short wait, the next checkpoint written where this is the owner's device. */
@@ -169,7 +169,7 @@ export class Checkpointing {
     // just joined). With one whose key is cut, also past a checkpoint of its that waits for a record that never comes.
     const writer = read.writer === key && !read.open;
     // One that ended its own term takes none by itself: it would be the writer again at its next change.
-    const stoodDown = read.ended && read.writer === key;
+    const stoodDown = await this.stoodDown(read, key);
     const takes = !writer && (!!read.writer || !read.waitingFor) && (asked || !stoodDown) && (await this.vacant(read)) && (await this.ownersDevice(read, key));
     if (!takes && (!writer || read.waitingFor)) return null;
     if (!read.tail.length && !(takes && asked)) return null;
@@ -214,7 +214,7 @@ export class Checkpointing {
     if (!key || !this.ctx.mayWrite() || read.waitingFor) return false;
     if (read.writer === key && !read.open) return true;
     // Not one that ended its own term: it writes nothing until asked to go on (takeTerm), so nothing would be placed.
-    if (read.ended && read.writer === key) return false;
+    if (await this.stoodDown(read, key)) return false;
     return (await this.vacant(read)) && (await this.ownersDevice(read, key));
   }
 
@@ -254,6 +254,19 @@ export class Checkpointing {
     const id = this.ctx.identity;
     const owner = read.chain.length ? read.owner : (await id.policy()).owner;
     return !!owner && (await id.personOf(key))?.key === owner;
+  }
+
+  /** Whether the owner has another device in the workspace than this one, by its signing key: one that could be the writer. */
+  private async another(read: SettledRecords, key: string): Promise<boolean> {
+    return !!read.owner && (await this.ctx.identity.keysOf(read.owner)).keys.some((k) => k.key !== key && k.stated && k.devices.length > 0);
+  }
+
+  /**
+   * Whether this device ended its own term and leaves the writing to another: only while the owner has another device
+   * in. With that one signed out since, it goes on by itself; it settled nothing until asked (the audit of 24 December).
+   */
+  private async stoodDown(read: SettledRecords, key: string): Promise<boolean> {
+    return read.ended && read.writer === key && (await this.another(read, key));
   }
 
   /** Whether there is no writer to wait for: none yet, its term ended by a handover, or its key no longer the owner's (revoked, or left behind by a recovery). */

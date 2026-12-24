@@ -5,7 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { another, clean, found, give, handOver, hex, letIn, letInBeside, meet, revokeBy, role, someone } from './policySim.js';
+import { another, clean, device, found, give, handOver, hex, letIn, letInBeside, meet, revokeBy, role, says, someone } from './policySim.js';
+import { NOT_SAID_YET } from '../src/peers/policyMaking.js';
 import { decodeLink, encodeLink, linkMessage, linkSigned } from '../src/peers/invite.js';
 import { policyRead, recordOrder } from '../src/peers/policyOrder.js';
 import { judge, recordKey, signRecord, type MemberRecord, type Standing } from '../src/peers/records.js';
@@ -185,5 +186,51 @@ describe('a key’s revocation a checkpoint places', () => {
     const st = (placed: string[]): Standing => ({ workspace: 'w', self: 'aa'.repeat(32), members: new Set(), removed: new Set(), placed: new Set(placed) }) as unknown as Standing;
     expect(judge(r, st([]))).toBe('wait');
     expect(judge(r, st([recordKey(r)]))).toBe('take');
+  });
+});
+
+// The fifth audit of 24 December.
+describe('a join asked for before its device has said whose it is', () => {
+  it('is not made: it would name no one, and settled before the statement came was no one’s for good', async () => {
+    const ada = someone('Ada');
+    const eve = someone('Eve');
+    const laptop = await found(ada);
+    await laptop.cp.writeNow();
+    const l = decodeLink(await laptop.id.createLink(null, true, undefined, { key: laptop.key as never }));
+    const eves = await device(eve, 'Eve’s', (await laptop.id.workspace())!, await laptop.id.pin());
+    await laptop.id.admit(l.id, hex(eves.key), laptop.key as never);
+    await give(laptop, eves);
+    await expect(eves.id.joinPolicy(l, eves.key as never)).rejects.toThrow(NOT_SAID_YET);
+    // Said, it is made, names her, and counts though the owner's device settled in between.
+    await give(eves, laptop);
+    await laptop.cp.writeNow();
+    await says(eves);
+    await eves.id.joinPolicy(l, eves.key as never);
+    expect((await eves.id.records()).find((r) => r.op?.t === 'join')?.person).toBe(eve.id);
+    await give(eves, laptop);
+    await laptop.cp.writeNow();
+    expect(await role(laptop, eve)).toBe('member');
+  });
+});
+
+describe('a device that gave the confirming up', () => {
+  it('goes on by itself once the owner has no other device in', async () => {
+    const ada = someone('Ada');
+    const bo = someone('Bo');
+    const laptop = await found(ada);
+    await laptop.cp.writeNow();
+    const phone = await another(laptop, 'phone');
+    await meet(laptop, phone);
+    await laptop.cp.writeNow();
+    expect(await laptop.cp.endTerm()).toBe(true);
+    expect((await laptop.cp.settling()).stoodDown).toBe(true);
+    // The phone signed out: no one else to go on.
+    await revokeBy(laptop, phone.key);
+    await letIn(laptop, bo);
+    await laptop.cp.writeNow();
+    const s = await laptop.cp.settling();
+    expect(s.stoodDown).toBeUndefined();
+    expect(s.writer).toBe('here');
+    expect((await laptop.id.settled()).tail).toHaveLength(0);
   });
 });

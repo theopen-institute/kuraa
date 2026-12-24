@@ -5,8 +5,9 @@
 // (records.ts, judge). So each workspace's log begins again: with no chain read, every device reads the whole log in
 // the one order all work out alike (log.ts, logOrder), and the owner's device places it in checkpoints of the new form
 // as it opens the workspace (checkpointing.ts). What is left to carry is on each device: the old checkpoints, which
-// would sit in its records for good, and what it kept of their chain beside the genesis (till 0.37, the handover it
-// followed, 0942, which no device reads by now). Both go. Needed where a checkpoint from before is held.
+// would sit in its records for good. They go. The handover the device followed in that chain (0942) stays, until
+// the new chain places it (identity.ts, `followed`: log.ts reads it as settled). Needed where a checkpoint from
+// before is held.
 import { carry, type WorkspaceContext } from './carry.js';
 
 /** The log begun again, in a workspace or in your settings' store (settings-log-begun-again.ts): what both carries do. */

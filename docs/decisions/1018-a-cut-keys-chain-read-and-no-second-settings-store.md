@@ -58,11 +58,17 @@ Two mends after a review of this (24 December), *built*:
 - A try that fails waits longer before the next: twice as long each time, fifteen minutes at most. Vouching again,
   or another identity, starts afresh.
 
+And two after the review of protocol 34 the same day, *built*: with the first copy failed and the device that
+vouched gone for good, this device kept no settings and refused every change, however long it waited (0.36 fell back
+to a store of its own).
+
+- Each try asks every device the store's records were passed on by (eight at most), not the one that vouched alone.
+- Where none is reached, Settings › You says so, with *Go on without them…*: the note is dropped and the store that
+  was here put back, or one founded. Yours is taken once this device is added again from one that has it.
+
 ## Not decided
 
-- Whether a device that waits long should say more than that, and offer to start with settings of its own.
-  A device whose only source is gone for good waits until it is vouched for again or recovers. Recommended: leave it,
-  until someone meets it.
+- *Settled 24 December:* a device that waits says so and offers to go on with settings of its own (above).
 
 ## Later
 

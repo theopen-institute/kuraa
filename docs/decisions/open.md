@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-329 not decided and 494 left for later, in 389 records.
+328 not decided and 493 left for later, in 389 records.
 
 - [Writing in the editor](#writing-in-the-editor): 40
 - [Formats and files](#formats-and-files): 63
@@ -16,8 +16,8 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 149
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 119
-- [Identity, keys and permissions](#identity-keys-and-permissions): 112
+- [Sync, history and backups](#sync-history-and-backups): 118
+- [Identity, keys and permissions](#identity-keys-and-permissions): 111
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 60
@@ -1811,10 +1811,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [1018](1018-a-cut-keys-chain-read-and-no-second-settings-store.md) A lost device's sealed chain read after a recovery; no second store of your settings where the first copy fails
 
-*Not decided* ([Not decided](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#not-decided)):
-
-- Whether a device that waits long should say more than that, and offer to start with settings of its own.
-
 *Later* ([Later](1018-a-cut-keys-chain-read-and-no-second-settings-store.md#later)):
 
 - Each try copies from the one device that vouched (or the server a recovery found).
@@ -2240,8 +2236,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A member whose own change was refused is told (the audit of 23 December): Health shows refusals to the owner and the admins alone.
 - Changes made without knowing of each other, in the order of their makers' dates: where no other rule orders them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
 - A writer that has written 60 checkpoints in an hour tries again by itself: it waits for the next change now.
-- A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none.
-- A lost writer with more than 500 entries waiting (above).
+- A test that opens a data folder really written by 0.36 (the audit of 23 December): there is none; records made by 0.36.4's code are read (`histories-0.36.4`).
 - The limits on records as they arrive, and the chain reader's "could this key ever be an owner's", made simpler: they are each device's own, and need no change of protocol.
 
 ## Hosts, hubs and servers

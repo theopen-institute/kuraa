@@ -200,7 +200,7 @@ describe('the binding, numbered by the device (0713)', () => {
     expect((await id.records()).filter((r) => r.kind === 'signs').map((r) => r.n)).toEqual([2]);
   });
 
-  it('is made numbered here, past its own and no less than now; a new log is a new binding, signed for (signsWith, nameWriter)', async () => {
+  it('is made numbered here, past its own and no less than now; a new log is a new binding, signed for (signsWith)', async () => {
     const id = repo();
     await id.found();
     const signing = crypto.keyPair();

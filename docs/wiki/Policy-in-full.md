@@ -88,8 +88,9 @@ of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or c
    judged. An admin's place is the owner's to give and take (0070); who was an admin once
    and is one no more is changed as anyone else is (1013: the rule that only the owner changes them went with
    the order no one chooses). A handover that counts where a checkpoint places it
-   ends that checkpoint's writer's term ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's
-   device appoints itself the writer in the next.
+   ends that checkpoint's writer's term where the writer's key is the new owner's no more
+   ([0942](../decisions/0942-a-handover-is-final.md), 1013): the new owner's device appoints itself the writer in
+   the next.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).

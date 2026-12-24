@@ -8,8 +8,8 @@
 // alike. Each is signed by the signing key of a person (the identity that
 // vouched for that key is who made it), and checked against the policy as the
 // operations before it in one order left it: what the chain of the owner's checkpoints places (0903), and after it
-// what has come that is not placed yet, parents first, then by hash (policyOrder.ts). So every device holding the
-// same records reaches the same policy, whatever order they arrived in.
+// what has come that is not placed yet, each after what it rests on, what cuts a key last (log.ts, logOrder). So
+// every device holding the same records reaches the same policy, whatever order they arrived in.
 //
 // - genesis: the first, carrying the policy as its founder signs it (0915: its owner, groups, permissions, spaces,
 //   servers, keys dropped, publications, sealed or not), from which every device judges what follows by one set of

@@ -43,7 +43,7 @@ device that was offline goes after it, never before
 ([0903](../decisions/0903-the-policy-settled-by-checkpoints.md), after [0504](../decisions/0504-the-policy-settled.md),
 which replaced [0078](../decisions/0078-restrictive-wins.md)'s "the one that gives less counts"). While that
 device is away, nothing settles (the changes count all the same); People says since when something waits; if that device is
-lost, its owner signs it out in Settings › You and another of their devices takes over. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
+lost, its owner signs it out in Settings › You and another of their devices takes over; to move it off a device seldom open, the owner chooses **Confirm changes on another device…** under People on that device. What someone taken out, or a dropped, revoked or lost key, signs after that counts for
 nothing anywhere; merges are made again by every device that brings them in, so none can slip a
 change past the rules. How every device works the policy out, and how it travels between them, is in [The policy](Policy.md).
 

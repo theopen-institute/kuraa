@@ -313,7 +313,7 @@ export function policyByLog(order: readonly MemberRecord[], workspace: string, p
  * counts, the links used and ended, what is published, how it is sealed, each maker's share, which operations a later
  * one may name), and what each entry said of who is who (who.ts, WhoFact). Not in it: names and box keys (a later statement of the same claim changes them, and nothing of who
  * is in), what a device alone knows (what it waits for), and which entries were refused and why. A change to what
- * this says is a change of protocol: a device reading otherwise follows no checkpoint.
+ * this says is a change of protocol: a device reading otherwise says so, and follows the chain all the same.
  */
 export function logState(order: readonly MemberRecord[], workspace: string, pin: string | null): string {
   const p = policyByLog(order, workspace, pin);

@@ -5,7 +5,7 @@ changes: [0903, 0918, 0942, 0945, 0974, 1012]
 ---
 # 1013 · One log, read from the top
 
-**Status: decided by the owner (2026-12-22) and built; seven reviews between 22 and 24 December found faults, each
+**Status: decided by the owner (2026-12-22) and built; eight reviews between 22 and 24 December found faults, each
 mended; the owner's review, a trial on two devices and the release left (2026-12-24).** This record is the rules as
 they stand. How they were come to, review by review, was written here at length and is in this file's history
 (`git log -p`, up to 24 December); *How it was come to*, below, lists it.
@@ -34,8 +34,8 @@ entry is judged once, at its place, by the log before it: it counts if its maker
 before. Nothing after an entry is asked about it. Undoing is a new entry. A change counts at once, on every device
 that holds it; an admin's waits for no one.
 
-**The chain.** Checkpoints fix the order. Each names the one before it and places what came since, in order (500 at
-most). What a checkpoint on the chain read has placed stays placed. Every device reads the log from its first entry;
+**The chain.** Checkpoints fix the order. Each names the one before it and places what came since, in order, all
+of it in one. What a checkpoint on the chain read has placed stays placed. Every device reads the log from its first entry;
 no state is taken at another's word.
 
 **The state, a check.** A checkpoint may say a hash of the state the log makes up to it (`state`; every version
@@ -47,9 +47,10 @@ so a later version may say another kind, or none, with no change of protocol.
 
 - A chain begins with a checkpoint that makes its key the first writer.
 - The writer changes by an *appointment*: a checkpoint by another key that says "this key is the chain's n-th
-  writer". It counts only where **there is no writer to go on**: the writer's term has ended (a handover that counts
-  was placed), or this checkpoint's own places end it (the writer's key revoked, left behind by a recovery, or
-  dropped). And where n is one more than the chain has had, and the key is a device's of the owner's as the policy
+  writer". It counts only where **there is no writer to go on**: the writer's term has ended, or this checkpoint's
+  own places end it. A term ends where the writer's key is no longer a device's of the owner's as the log stands at
+  the checkpoint's end (the workspace handed on to someone else; the key revoked, left behind by a recovery, or
+  dropped), and where the writer says so itself (below). And where n is one more than the chain has had, and the key is a device's of the owner's as the policy
   stands at the end of the checkpoint before it, not cut as the log stands with the checkpoint's own places.
 - So no one is made the writer over one whose term stands. A writer that is merely away is waited for: changes
   count meanwhile, and are only not fixed in their place. A writer that is lost is signed out by its owner
@@ -57,6 +58,10 @@ so a later version may say another kind, or none, with no change of protocol.
   device*, which made another device the writer on request: pressed on a device that was offline, it put out what
   the first writer had settled meanwhile. Taken out 24 December.)
 - Once a writer's own key is placed as cut, nothing it writes after counts.
+- **The writer ends its own term** by a checkpoint that places nothing: the owner moves the writing off a device
+  seldom open (People: *Confirm changes on another device…*), and it is said as a workspace is taken off the
+  writer's computer. Any device of the owner's is appointed next: another by itself, at its next change; the one
+  that ended only where asked (*Confirm changes on this device*).
 
 **Several branches.** Read: the one with the most writers appointed, then the longest, then the least ID. The same
 on every device holding the same records. Two with as many writers and the same owner are nothing to say (two of
@@ -66,8 +71,10 @@ people settle it.
 
 **What is not placed yet** counts at once, in an order every device works out alike. Each entry comes after what it
 rests on: an operation after those its maker had seen and after the claim on its key (one that names its maker
-waits for a claim of theirs to be held, so it is never placed before it and passed over for good); a claim after
-the change of the identity that brought in its key; a change of an identity after the one before it; a revocation
+waits for a claim of theirs to be held, so it is never placed before it and passed over for good; of several
+claims on its key, it waits for those made by the time of the statement it names, not for one restated since
+under a later key of the identity); a claim after the change of the identity that brought in its key, and not
+before that change is held; a change of an identity after the one before it; a revocation
 after the operations its maker had seen. Of those free to go, in this order: identities that begin; claims;
 operations; then what takes away (someone taken out, a device dropped, a link closed); then what cuts a key (a
 revocation, a recovery, a move); last a handover. **Nothing is taken away from what was made beside a removal or a
@@ -80,7 +87,11 @@ should not. A handover beside a cut of its key counts for nothing, and is made a
 so, and shown in Health to the owner and the admins (below). Its maker, if neither, is not told (*Later*).
 
 **Of before.** Records and operations of older forms stay read. Chains of before 0.37 are not: each workspace's
-chain begins again from how its log stands, written by the owner's device as it opens the workspace.
+chain begins again from how its log stands, written by the owner's device as it opens the workspace. One thing of
+the old chain is kept until then, on each device that followed it: the last handover it had made final
+(`kuraa.handover`, 0942), which with those before it goes as an operation does, not last. Read from the top by the
+rule above, a handover long settled fell after any later move or recovery of its giver's identity, and the
+workspace was the giver's again.
 
 ## What the rules do not do
 
@@ -99,9 +110,14 @@ conventions are still the most important."* So:
   December an appointment needs the writer's term ended); where it holds the identity's key as well, its holder
   can sign the owner's other devices out and go on as the owner would.
 - **Nothing is placed while the writer is away.**
-- **More than 500 entries waiting when a writer is lost**: the checkpoint that appoints the next must place the
-  cut of the lost writer's key, and what cuts a key comes late in the order. Past 500 it cannot. The real logs hold
-  a hundred entries in all. Not mended.
+- **A handover not placed yet is undone by a recovery or a move of its giver's identity**, with what the new
+  owner did since: it is made again. One made from the writer's device is placed as it is made; one made on
+  another device of the owner's waits for the writer.
+- **Two of the owner's devices that each begin the chain while apart** (after the update, say): one branch is
+  read, and what the other had placed is placed again after it. Where the branch read holds a removal, those the
+  removed person had let in on the other are out, and are let in again.
+- **An owner's identity moved twice beside itself** (two moves from one key) reads as no one's: no checkpoint of
+  theirs counts until the workspace is claimed again.
 
 The answer to fraud is the workspace claimed again (Claim ownership…: 0753), the others told and sent a new link,
 and what should not have been done undone by hand.
@@ -140,6 +156,14 @@ with what it undid.
   which anyone can build the state from scratch.
 - **One cap in place of each person's share of operations** (24 December): the shares are a few lines, and with
   them whoever floods the policy can still be taken out. The owner: no arbitrary cap.
+- **A handover placed before what cuts a key, always** (24 December, tried): it mends the handover undone at the
+  update, and lets one made with a stolen identity stand beside its owner's recovery, which 1012 and 0942 had
+  closed. Kept for those the old chain had made final alone (*Of before*).
+- **The branch placing the most entries, not the longest** (24 December, tried): a former owner's branch from
+  before a handover then won over the new owner's.
+- **The first new checkpoint taking the old chain's order whole** (24 December, tried on 84 histories made by
+  0.36.4): the old chain placed no changes of identities, and its order read by these rules made other owners in
+  16 of them.
 - **A server as the writer**, and **an appointment by the recovery key outranking others**: under *Not decided*.
 
 ## Protocol 34: what it breaks
@@ -177,8 +201,10 @@ sync. The next release is 0.37, and no release goes out between. What rides on i
    the writer's term has ended, 24 December.*
 8. **The owner's review, a trial on two devices, then the release.**
 
-Tests: `log.test.ts`, `checkpoints.test.ts`, `policy-holes.test.ts`, `policy-1012.test.ts`, `writer-lost.test.ts`
-and `policy-apart.test.ts` (the last two on real identities, invite links and checkpointing, from the reviews).
+Tests: `log.test.ts`, `checkpoints.test.ts`, `policy-holes.test.ts`, `policy-1012.test.ts`, `writer-lost.test.ts`,
+`policy-apart.test.ts` and `policy-review-1224.test.ts` (the last three on real identities, invite links and
+checkpointing, from the reviews; the last reads seven histories made and settled by 0.36.4's code, kept in
+`core/host/test/histories-0.36.4/`).
 
 ## How it was come to
 
@@ -201,6 +227,16 @@ In full in this file's history. In short:
   state made optional in a checkpoint's form. Timestamps and no writer weighed; the owner keeps the writer.
   Retiring an identity ([1010](1010-an-identity-retired-without-a-new-rule.md)) not offered in 0.37: its button
   hidden and the host refusing to begin one.
+- **24 December, a fresh review** (two reviewers not given the earlier conclusions; each fault run again before it
+  was mended). A handover placed ended its writer's term whoever's it was, so a new owner's only device settled
+  once and never again (a term ends where the key is no longer the owner's). People were out after the update with
+  nothing done beside anything: an operation waited for every claim on its key, those restated under a later key
+  too (it waits for those of its statement's time). Past 500 entries waiting, the checkpoint that appoints could
+  not place what lets it (a checkpoint places all that waits). A writer dropped by the policy was never replaced.
+  The writer could not be moved (it ends its own term). The chain read slowly where checkpoints held identities'
+  changes. A handover long settled was undone at the update by its giver's later recovery (*Of before*). A claim
+  placed before the change of its identity that brings in its key counted for nothing for good (it waits). The
+  carry took a checkpoint saying no state for one of before (told by its chain now).
 
 ## Not decided
 
@@ -219,7 +255,7 @@ In full in this file's history. In short:
 - **Changes made without knowing of each other, in the order of their makers' dates** where no other rule orders
   them (they go by ID now): closer to what people expect, and a wrong clock would reach only what is not placed.
 - **A writer that has written 60 checkpoints in an hour tries again by itself**: it waits for the next change now.
-- **A test that opens a data folder really written by 0.36** (the audit of 23 December): there is none.
-- **A lost writer with more than 500 entries waiting** (above).
+- **A test that opens a data folder really written by 0.36** (the audit of 23 December): there is none; records
+  made by 0.36.4's code are read (`histories-0.36.4`).
 - **The limits on records as they arrive, and the chain reader's "could this key ever be an owner's"**, made
   simpler: they are each device's own, and need no change of protocol.

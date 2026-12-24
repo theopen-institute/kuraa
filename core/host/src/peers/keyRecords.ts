@@ -75,18 +75,6 @@ export class KeyRecords {
   }
 
   /**
-   * Say this device's log in the workspace's base (0504): bound again (0713), naming it, so that it writes there once it
-   * is in. Nothing where it already says so, or where this device signs with no key yet.
-   */
-  async nameWriter(writer: string, key: KeyPair): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const latest = latestBy('signs', self, await this.ctx.records());
-    if (!latest || (latest.writer === writer && latest.subject === key.publicKey.toString('hex'))) return;
-    await this.bind(self, key, latest.name, latest, writer);
-  }
-
-  /**
    * This device bound to `key` (0713): with its name and its log (`writer`; else the one it said), numbered one past the
    * highest of its own held here (`latest`, the highest), and no less than the time now, so a device that lost its records
    * is not outnumbered by its own older bindings; signed by the key for this binding alone.

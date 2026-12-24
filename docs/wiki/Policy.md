@@ -136,23 +136,28 @@ names the signing key it is said with and carries that key's signature
   the policy stood at the end of the checkpoint before it (the first: over its own places) and theirs as the log
   stands with the checkpoint's own places, and its number is one more than the chain has had. So the first
   checkpoint appoints the device that writes it; an owner who recovers their identity appoints the device they
-  recovered on, in the checkpoint that places the recovery; and a handover placed ends its writer's term, the new
-  owner's device appointing itself in the next. A checkpoint by anyone else, one placing a record placed already,
-  or one placing nothing and appointing no one, counts for nothing. A device takes one only from a device of
+  recovered on, in the checkpoint that places the recovery; and a handover placed ends its writer's term where
+  the writer's key is no longer the owner's, the new owner's device appointing itself in the next (a new owner's
+  own device, placing the handover to them in its first checkpoint, goes on). The writer ends its term itself by a
+  checkpoint that places nothing and appoints no one. A checkpoint by anyone else, or one placing a record placed
+  already, counts for nothing. A device takes one only from a device of
   someone who could own the workspace (its genesis's owner, or someone a handover made by one of them names), and
   passes over one said by no key of theirs before judging anything for it
   ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
 - **Written as changes come.** The writer, holding records the chain does not place, writes the next checkpoint
-  after a wait of a second or two; at most 500 records in one. Another device of the owner's writes only to become
-  the writer, and only where there is none to go on: no checkpoint yet, a handover placed, or the writer's key
-  revoked or left behind by a recovery (the checkpoint that appoints the next places that cut; after it nothing the
-  old writer's key writes counts). No device is made the writer over one whose term stands: for a day *Confirm them
+  after a wait of a second or two, placing all that waits in one. Another device of the owner's writes only to become
+  the writer, and only where there is none to go on: no checkpoint yet, the workspace handed on, the writer's key
+  revoked, dropped or left behind by a recovery (the checkpoint that appoints the next places that cut; after it
+  nothing the old writer's key writes counts), or the writer's own word that its term is over. No device is made the writer over one whose term stands: for a day *Confirm them
   on this device* did that, and pressed on a device that was offline it put out what the first writer had settled
   meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
   **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over by
   itself**, also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
+  **The owner moves the writing** off a device seldom open, on that device (People, **Confirm changes on another
+  device…**): it ends its term, and another of theirs goes on at its next change; the first takes it up again only
+  where asked (**Confirm changes on this device**). A workspace taken off the writer's computer says the same.
 - **Which branch is read, of several.** The one with the most writers appointed, then the longest, then the one
   whose first differing checkpoint has the least ID: one rule, of all the branches held at once, the same
   whatever order the records came in. A recovery, a handover and a lost writer signed out are each the next
@@ -174,7 +179,7 @@ names the signing key it is said with and carries that key's signature
 - **A handover** is the giver's identity's own act
   ([0979](../decisions/0979-a-handover-the-identitys-own-act.md)): its key signs it, asked with them there as a
   revocation is (or by the server keeping it, on its page), for one handover, of one workspace, made by one key.
-  Placed, it ends its writer's term and the workspace is the new owner's
+  Placed, it ends the term of a writer that is the giver's device, and the workspace is the new owner's
   ([0942](../decisions/0942-a-handover-is-final.md): final still against everything placed after it, no longer
   against a branch built beside it). A handover by a device's key alone, as made before, counts for nothing since
   0.37.

@@ -949,6 +949,20 @@ A whole-repository audit (another chat) found the design sound and four faults; 
 The other two are in what is released and not of the policy (a recovery in a workspace with sealed refs; a second
 store of settings): mended on a branch of their own, from `main`.
 
+## No writer at all, weighed and not taken (24 December)
+
+The owner asked whether the order could be had with timestamps, or with no writer. Weighed:
+
+- **Timestamps** are each device's own word: backdated with a changed app, wrong with a wrong clock, and never
+  final, as an older entry may still come.
+- **No checkpoints**: the whole log read as the part not placed is now (each entry after what its maker had seen,
+  then a fixed order), with a removal over all its maker had not seen of the person removed. The chain, the
+  writer, the appointments, the takeover, the dispute and the state check would go, some 700 lines, and nothing
+  would wait on a device. But nothing would ever be settled: a change a month old, come late, puts everything
+  since in another order; and what an admin did honestly beside their own removal would count for nothing.
+
+**The owner: keep the writer.** It is the simplest thing that makes the past stay put.
+
 ## Steps
 
 1. **The reader.** `log.ts`: `logOrder` (the log from the records and what the chain places) and `policyByLog` (each

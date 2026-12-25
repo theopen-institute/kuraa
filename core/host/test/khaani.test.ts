@@ -1,7 +1,7 @@
 // Kuraa Khaani (docs/decisions/0570-kuraa-khaani.md) on a host: a folder made a project, a document of a kind made in
 // its kind's folder, one written from another (given an id for the link, and linked by it), the project's documents,
 // links and next steps, and a document given a kind.
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { standardManifests } from '@kuraa-writer/own-components';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -86,6 +86,31 @@ describe('Kuraa Khaani', () => {
     const dawn = p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md');
     expect(dawn.written).toEqual([path]);
     expect(p.steps.some((s: { about: string }) => s.about === 'study/notes/dawn.md')).toBe(false);
+  });
+
+  it('keeps favorites with the project, no document changed by one, and follows those renamed or moved (1033)', async () => {
+    await post('project', { folder: 'study' });
+    const dawn = 'study/notes/dawn.md';
+    const before = { text: file(dawn), log: git(dir, 'log', '--format=%H', '--', dawn) };
+    const stars = async () => (await json('/api/features/khaani/project?folder=study')).documents.filter((d: { favorite?: boolean }) => d.favorite).map((d: { path: string }) => d.path);
+    expect(await stars()).toEqual([]);
+    expect(await post('favorite', { folder: 'study', path: dawn, favorite: true })).toEqual({ path: dawn, favorite: true });
+    expect(await stars()).toEqual([dawn]);
+    expect(file('study/.kuraa-khaani-favorites')).toBe('notes/dawn.md\n');
+    expect({ text: file(dawn), log: git(dir, 'log', '--format=%H', '--', dawn) }).toEqual(before);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // A document that is not there is refused.
+    expect((await api('/api/features/khaani/favorite', { method: 'POST', body: JSON.stringify({ folder: 'study', path: 'study/none.md', favorite: true, by: ANA }) })).status).toBe(404);
+
+    // Renamed, then its folder moved, then taken out of the project.
+    const move = (from: string, to: string) => json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, by: ANA }) });
+    await move(dawn, 'study/notes/first light.md');
+    await vi.waitFor(async () => expect(await stars()).toEqual(['study/notes/first light.md']), { timeout: 10_000 });
+    await move('study/notes', 'study/fieldwork');
+    await vi.waitFor(async () => expect(await stars()).toEqual(['study/fieldwork/first light.md']), { timeout: 10_000 });
+    expect(await post('favorite', { folder: 'study', path: 'study/fieldwork/first light.md', favorite: false })).toMatchObject({ favorite: false });
+    expect(await stars()).toEqual([]);
+    expect(existsSync(join(dir, 'study/.kuraa-khaani-favorites'))).toBe(false);
   });
 
   it('begins a field memo as a copy of its observation, linked back, and says what was written from it (0604)', async () => {

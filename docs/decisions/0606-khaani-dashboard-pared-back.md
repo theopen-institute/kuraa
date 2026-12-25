@@ -5,6 +5,10 @@ changes: [0570]
 ---
 # 0606 · Khaani's dashboard pared back, a page of its own for each line
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1033](1033-a-khaanis-favorites.md).
+<!-- /made -->
+
 Narrows [0570](0570-kuraa-khaani.md)'s dashboard; moves [0604](0604-observations-by-day-and-a-field-memo-copied.md)'s
 calendar and the dashboard's next steps, figures' chart and documents of no kind onto the lines' pages or a fold.
 

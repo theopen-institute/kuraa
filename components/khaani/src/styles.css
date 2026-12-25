@@ -61,6 +61,15 @@
 .khaani-item-head { display: flex; align-items: baseline; gap: var(--sp-6); min-width: 0; }
 .khaani-item-title { border: 0; background: none; padding: 0; font: inherit; font-weight: 500; color: var(--text); text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .khaani-item-title:hover { text-decoration: underline; }
+/* A document's star (1033): empty, only where the pointer or the keyboard is; a favorite's always. */
+.khaani-star { flex: none; align-self: center; border: 0; background: none; padding: var(--sp-2) var(--sp-3); margin: calc(-1 * var(--sp-2)) 0; line-height: 0; color: var(--muted); cursor: pointer; border-radius: var(--r-6); opacity: 0; }
+.khaani-star path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.khaani-star[aria-pressed='true'] { opacity: 1; color: var(--khaani-hue, var(--accent)); }
+.khaani-star[aria-pressed='true'] path { fill: currentColor; }
+.khaani-item-head:hover > .khaani-star, tr:hover .khaani-star, .khaani-star:focus-visible { opacity: 1; }
+.khaani-star:hover { background: var(--hover, var(--selected)); }
+@media (hover: none) { .khaani-star { opacity: 1; } }
+.khaani-table .khaani-card-title { padding-right: var(--sp-4); }
 .khaani-item-time { flex: none; color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .khaani-item-note { flex: none; color: var(--muted); font-size: var(--fs-11_5); font-style: italic; }
 .khaani-item-meta { margin: 0; color: var(--muted); font-size: var(--fs-12); overflow-wrap: anywhere; }

@@ -40,6 +40,11 @@ export const S = {
   orderLatest: 'Latest first',
   orderTitle: 'By title',
   titleHead: 'Title',
+  // A document's star (1033): the project's favorites, first in each list.
+  favorites: 'Favorites',
+  favorite: 'Add to favorites',
+  unfavorite: 'Remove from favorites',
+  isFavorite: 'Favorite',
   sections: 'Sections',
   changedHead: 'Changed',
   datedHead: 'Date',

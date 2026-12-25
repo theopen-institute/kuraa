@@ -36,6 +36,9 @@ const JOINING_LOOKUPS_MS = [3_000, 6_000, 15_000, 60_000];
 const DAY_MS = 24 * 3600_000;
 const AWAY_DIAL_MS = 6 * 3600_000;
 
+/** A device that turned this one away longer ago than this does so anew: longer than the schedule's longest wait (lookOn). */
+const REFUSED_ANEW_MS = 20 * 60_000;
+
 /** How long a device another one reaches is dialled directly before this one goes through that one (a tunnel). */
 const TUNNEL_AFTER_MS = 20_000;
 
@@ -88,6 +91,10 @@ export class Reaching {
   private readonly tunnelTimers = new Map<string, NodeJS.Timeout>();
   /** When each away device was last dialled (lookup). */
   private readonly dialledAway = new Map<string, number>();
+  /** When each device last turned this one away, or was turned away by it (lookOn). */
+  private readonly refusedAt = new Map<string, number>();
+  /** Whether the schedule's next look waits (nextLookup). */
+  private lookWaits = false;
   /** When each device never seen here was first missed (lookup). */
   private readonly missingSince = new Map<string, number>();
 
@@ -133,6 +140,7 @@ export class Reaching {
    */
   stopLooking(): void {
     clearTimeout(this.lookupTimer);
+    this.lookWaits = false;
     this.soonDue = null;
   }
 
@@ -179,6 +187,7 @@ export class Reaching {
     const due = Date.now() + ms;
     if (this.soonDue !== null && this.soonDue <= due) return;
     clearTimeout(this.lookupTimer);
+    this.lookWaits = false;
     this.lookupStep = 0;
     this.soonDue = due;
     this.lookupTimer = setTimeout(() => {
@@ -190,6 +199,21 @@ export class Reaching {
     }, ms + Math.random() * (ms / 2));
     this.lookupTimer.unref();
   }
+
+  /**
+   * A device was here and one of the two told the other to go (1032): looked for on the schedule, from its start the first
+   * time, and from then on where the schedule stands, so less and less often for as long as it goes on. As a device lost
+   * (lookSoon), it was met and told to go again every two or three seconds, for as long as both ran. What may change its
+   * mind (either of them started again or updated, the network back) looks at once by itself.
+   */
+  lookOn(key: string): void {
+    const now = Date.now();
+    const before = this.refusedAt.get(key);
+    this.refusedAt.set(key, now);
+    if (before === undefined || now - before > REFUSED_ANEW_MS) return this.lookAgain();
+    if (!this.lookWaits) this.nextLookup();
+  }
+
   /** When a look in a moment (lookSoon) is due, while one waits. */
   private soonDue: number | null = null;
 
@@ -202,6 +226,7 @@ export class Reaching {
     if (this.ctx.closing() || !delays.length) return;
     // After the last, the last again: lookup stops the schedule once no one is missing.
     const ms = delays[Math.min(this.lookupStep++, delays.length - 1)]!;
+    this.lookWaits = true;
     this.lookupTimer = setTimeout(() => void this.lookup().catch((e: Error) => this.ctx.log(`peers: looking for the workspace's devices: ${e.message}`)), ms + Math.random() * (ms / 4));
     this.lookupTimer.unref();
   }
@@ -215,6 +240,7 @@ export class Reaching {
    * device are tunnelled to again (reach).
    */
   private async lookup(): Promise<void> {
+    this.lookWaits = false;
     if (this.ctx.closing() || !(await this.missing())) return;
     // A device not seen for a day (or never: one left by a join that did not finish) is dialled every six hours at
     // most, not at every look (0099: a server's members are laptops, mostly away, and it held hundreds of such).

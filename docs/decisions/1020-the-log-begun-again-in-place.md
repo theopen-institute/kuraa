@@ -180,6 +180,10 @@ rewind and use begin again"*.
   can be dropped at 0.39; a workspace whose owner's device has not opened it on 0.37 or 0.38 by then is claimed
   again. Invitation links made before the update and not used yet stop working with it. Tried with the carry's
   mark in a test; not with a log of the old forms, nor on a device updated from 0.36.
+  *The owner, 24 December:* the reading of before protocol 34 is simply dropped this time, soon, with no converter
+  kept for it (a frozen one would be a copy of the whole reading: the ordering, the judging, who is who); later
+  changes are to be made with more care: additive where they can be, an old form converted once at the edge as it
+  is read, and no state of before passed into the live ordering (as the handover followed is here).
 - **The log let go of is kept beside** on each device, as signed, one file for each beginning
   (`logs-before/<genesis>.json` in the workspace's state there): for the record, read by nothing. Whole on the
   writer's device; what it held, on another.

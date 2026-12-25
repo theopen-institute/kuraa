@@ -2,7 +2,7 @@
 // order (0903), never the latest by a clock.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, xwingKeyMessage, xwingStatementMessage, type MemberRecord } from '../src/peers/records.js';
 import type { Policy } from '../src/peers/policy.js';
 import type { SealedSecret } from '../src/peers/policyOps.js';
 import { currentSecret, revocationCarries } from '../src/peers/workspaceSecret.js';
@@ -110,6 +110,45 @@ describe('a secret counts only from a removal that counts (0974)', () => {
     expect(current([own], [real, own])).toBe('c3'.repeat(32));
     const byAdmin = revocation(mal, hex(phone.signing), desk, sealed('c4'));
     expect(current([byAdmin], [real, byAdmin])).toBe('c4'.repeat(32));
+  });
+
+  describe('once the device revoked is back with a new key, whose record takes the place of the one before (1029)', () => {
+    /** The identity of `p` naming `xwing` for `key`, as each device's is on record (0755). */
+    const named = (p: Person, key: Key, xwing: string, n = 1): MemberRecord => {
+      const keyProof = sign(xwingKeyMessage(hex(key), xwing), key, 'device');
+      return signRecord({ kind: 'xwing', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), xwing, n, keyProof, proof: sign(xwingStatementMessage(hex(key), p.id, xwing, n, keyProof), p.key, 'identity'), at: now }, key);
+    };
+    const [phoneX, laptopX, deskX] = ['1a', '2b', '3c'].map((x) => x.repeat(1216)) as [string, string, string];
+    const again: Device = { device: phone.device, signing: crypto.keyPair() };
+    // As the devices keep them: the phone's word for the key it signed with before is gone, the vouch for it kept.
+    const kept = [...base.filter((r) => !(r.kind === 'signs' && r.subject === hex(phone.signing))), ...who(mal, again)];
+    const xwings = [named(mal, phone.signing, phoneX), named(mal, again.signing, phoneX), named(mal, laptop.signing, laptopX), named(owner, desk.signing, deskX)];
+    const read = (r: MemberRecord, records = [...kept, ...xwings]) => {
+      const list = [...records, r];
+      const policy = counted([real]);
+      return currentSecret([real, r], WS, policy, inside, revocationCarries(list, whoOf(list, identitiesOf(list)), policy))?.sealed.hash;
+    };
+
+    it('its revocation carries the secret still, by another of the person’s devices or by an admin’s', () => {
+      expect(read(revocation(mal, hex(phone.signing), laptop, sealed('c3')))).toBe('c3'.repeat(32));
+      expect(read(revocation(mal, hex(phone.signing), desk, sealed('c4')))).toBe('c4'.repeat(32));
+    });
+
+    it('never one passed on by the device itself, nor another’s, nor of a key no device is known by, nor by a device not in', () => {
+      expect(read(revocation(mal, hex(phone.signing), again, sealed('d1')))).toBe('a2'.repeat(32));
+      expect(read(revocation(owner, hex(phone.signing), desk, sealed('d2')))).toBe('a2'.repeat(32));
+      expect(read(revocation(mal, hex(crypto.keyPair()), laptop, sealed('d3')))).toBe('a2'.repeat(32));
+      expect(read(revocation(mal, hex(phone.signing), device(), sealed('d4')))).toBe('a2'.repeat(32));
+    });
+
+    it('none where the X-Wing keys do not tell the two computers apart: as before 1029', () => {
+      const own = revocation(mal, hex(phone.signing), laptop, sealed('e1'));
+      expect(read(own, kept)).toBe('a2'.repeat(32));
+      expect(read(own, [...kept, named(mal, phone.signing, phoneX)])).toBe('a2'.repeat(32));
+      expect(read(own, [...kept, named(mal, laptop.signing, laptopX)])).toBe('a2'.repeat(32));
+      // Named by an identity key that is not the person's.
+      expect(read(own, [...kept, named(mal, laptop.signing, laptopX), named({ ...mal, key: crypto.keyPair() }, phone.signing, phoneX)])).toBe('a2'.repeat(32));
+    });
   });
 
   it('a removal from a group other than the workspace (anyone may leave one) carries none', () => {

@@ -68,18 +68,34 @@ export function currentSecret(order: readonly MemberRecord[], workspace: string,
  * that is or was its person's and that a device of the workspace signed with, passed on by another device of that
  * person's or by an admin's. A member's device revoking a key of no one's with a secret of noise made it the one that
  * counts: every join refused, and the devices split between secrets. `records`: those the order was read from.
+ *
+ * Once the device is signed in again (1029), with a new key, its word for that takes the place of the one before, and no
+ * device signs with the key revoked: that one did is told by the X-Wing key its identity named for it (0755), which
+ * stays on record. It tells which computer it was too, as a computer keeps its X-Wing key whatever it signs with: a
+ * revocation passed on by that computer itself (a thief's, in its person's words) carries none, as before it was back.
  */
 export function revocationCarries(records: readonly MemberRecord[], who: Pick<Who, 'signsWith' | 'personOf' | 'cut'>, policy: Pick<Policy, 'isAdmin'>): (r: MemberRecord) => boolean {
   const signed = new Set(who.signsWith.values());
+  let ids: ReturnType<typeof identitiesOf> | undefined;
+  const identities = () => (ids ??= identitiesOf([...records]));
+  /** The X-Wing keys the identity of `person` named for one of their signing keys, now or before. */
+  const xwingsOf = (key: string, person: string) => {
+    const state = identities().get(person);
+    return new Set(state && !state.disputed ? records.filter((x) => x.kind === 'xwing' && x.subject === key && x.person === person && state.events.some((e) => e.key === x.personKey)).map((x) => x.xwing!) : []);
+  };
   let counting: Set<string> | undefined;
   return (r) => {
-    if (!r.person || personOfKey(who, r.subject) !== r.person || !signed.has(r.subject)) return false;
+    if (!r.person || personOfKey(who, r.subject) !== r.person) return false;
     const wrapping = who.signsWith.get(r.by);
     if (!wrapping || wrapping === r.subject) return false;
     const by = personOfKey(who, wrapping);
     if (by !== r.person && !policy.isAdmin(by)) return false;
-    const list = [...records];
-    return (counting ??= new Set(revocationsCounting(list, identitiesOf(list)).map((x) => x.sig))).has(r.sig);
+    if (!signed.has(r.subject)) {
+      const computer = xwingsOf(r.subject, r.person);
+      const passing = by === r.person ? xwingsOf(wrapping, r.person) : null;
+      if (!computer.size || (passing && (!passing.size || [...passing].some((x) => computer.has(x))))) return false;
+    }
+    return (counting ??= new Set(revocationsCounting([...records], identities()).map((x) => x.sig))).has(r.sig);
   };
 }
 

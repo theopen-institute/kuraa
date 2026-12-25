@@ -5,6 +5,10 @@ changes: [0433, 0880, 0916]
 ---
 # 1025 · Your settings met again by a device signed in again, and where each workspace is
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1029](1029-a-workspaces-new-secret-from-your-list.md).
+<!-- /made -->
+
 > Changes [0433](0433-your-devices-and-a-device-removed-comes-back.md) (what a device signed in again takes),
 > [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) (what Settings › You says of your workspaces) and
 > [0916](0916-the-removal-carries-the-secret.md) (a device retired in one workspace, and your settings).
@@ -46,7 +50,8 @@ A device removed does stop syncing your workspaces, as before: nothing to change
 
 - Whether a device removed but not lost should keep its way back in your other workspaces and settings too, their
   secret not made anew (0916 left it open). Signing in again now mends your settings; a workspace whose secret was made
-  anew while the device was away is still joined again by a link.
+  anew while the device was away is still joined again by a link. *Settled by [1029](1029-a-workspaces-new-secret-from-your-list.md): the secret is made anew as before, and taken
+  from your list on signing in again.*
 
 ## Later
 

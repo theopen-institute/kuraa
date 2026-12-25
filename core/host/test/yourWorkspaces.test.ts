@@ -1,7 +1,7 @@
 // Your workspaces on all your computers (0376): listed in your settings' store, sealed with a key made from your
 // identity; each computer saying what it holds, offering what it does not, and copying one when asked, with no invite.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -82,6 +82,19 @@ describe('the entries (0376)', () => {
     const renewed = noting(key, readWorkspaces(merged), [held({ name: 'My thesis', workspace: { ...held().workspace, secret: 'd4'.repeat(32) } })]);
     expect(Object.keys(renewed!.workspaces!)).toEqual([ID]);
     expect(copySource(key, readWorkspaces(apply(merged, renewed, 3000)), ID)!.src.workspace.secret).toBe('d4'.repeat(32));
+  });
+
+  it('are not written over by a computer that cannot tell its other secret to be the newer (1029), which is still said to hold it; sealed again under a new key, as they were', () => {
+    const now = held();
+    const old = held({ workspace: { ...now.workspace, secret: 'd4'.repeat(32) }, name: 'Thesis, long ago', key: PHONE, device: 'Phone', behind: true });
+    const text = apply('', noting([key], {}, [now], { now: 1000 }), 1000);
+    const change = noting([key], readWorkspaces(text), [old], { now: 2000 })!;
+    expect(change.workspaces).toEqual({});
+    expect(change.holders).toHaveLength(1);
+    const again = apply(apply(text, change, 2000), noting([other, key], readWorkspaces(apply(text, change, 2000)), [old], { now: 3000 }), 3000);
+    expect(entryOf(other, readWorkspaces(again), ID)).toMatchObject({ name: 'Thesis', workspace: { secret: now.workspace.secret } });
+    // Not behind, its own is written, as a new secret is.
+    expect(Object.keys(noting([key], readWorkspaces(text), [{ ...old, behind: false }], { now: 2000 })!.workspaces!)).toEqual([ID]);
   });
 
   it('take a computer off where it was removed, and mark the workspace out where you are out of it; sealed again under a new key', () => {
@@ -317,6 +330,39 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     return { h, call, you, home, host };
   }
 
+  /** A computer whose person is its own file's, as the app's hub is. */
+  const own = async (name: string, home = temp(`kuraa-yours-${name}-`)) => {
+    const h = await startHub({
+      defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name, personFile: join(home, 'person.json'),
+      hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 } },
+      peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: name },
+      log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+    });
+    hubs.push(h);
+    const call = async <T>(path: string, b?: unknown): Promise<{ status: number; body: T }> => {
+      const r = await fetch(h.url + path, { ...(b === undefined ? {} : { method: 'POST', body: JSON.stringify(b) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+      return { status: r.status, body: (await r.json()) as T };
+    };
+    const close = async () => {
+      await h.close();
+      hubs.splice(hubs.indexOf(h), 1);
+    };
+    return { h, home, call, close, you: () => (h.hub as unknown as { you: YouKeeper | null }).you };
+  };
+  type Own = Awaited<ReturnType<typeof own>>;
+  const secretOf = async (c: Own) => (await c.you()?.host?.host.peers?.node.identity.workspace())?.secret ?? null;
+  /** `device` shows its words; typed on `holder`, whose person says it is theirs. Its signing key from then on. */
+  const byWords = async (holder: Own, device: Own) => {
+    const offered = await device.call<{ id: string; code: string }>('/api/pair', { kind: 'device' });
+    expect([offered.status, offered.body]).toEqual([201, expect.anything()]);
+    const asks = await holder.call<{ asking: string }>('/api/person/devices/add', { line: offered.body.code });
+    expect([asks.status, asks.body]).toEqual([202, expect.anything()]);
+    const added = await holder.call<{ key: string }>('/api/person/asking', { asking: asks.body.asking, yes: true });
+    expect([added.status, added.body]).toEqual([200, expect.anything()]);
+    await until(async () => (await device.call<{ state: string }>(`/api/pair/${offered.body.id}`)).body.state === 'paired', 20_000, 'the words to be taken');
+    return added.body.key;
+  };
+
   it('founds a workspace unsealed unless made sealed (0914), and a duplicate too: the start says it, no carry seals it, its owner may', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
@@ -536,38 +582,6 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   // The iPhone of 21 December, by the routes the app uses: removed, signed in again, and left by the Kuraa of then with
   // the secret of before. Reconnect… (YourKeys.vue) shows the device's words, though it is signed in.
   it('offers what was made since on a device whose settings had lost the others, once it is reconnected by its words (1025)', async () => {
-    /** A computer whose person is its own file's, as the app's hub is. */
-    const own = async (name: string, home = temp(`kuraa-yours-${name}-`)) => {
-      const h = await startHub({
-        defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name, personFile: join(home, 'person.json'),
-        hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 } },
-        peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: name },
-        log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
-      });
-      hubs.push(h);
-      const call = async <T>(path: string, b?: unknown): Promise<{ status: number; body: T }> => {
-        const r = await fetch(h.url + path, { ...(b === undefined ? {} : { method: 'POST', body: JSON.stringify(b) }), headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
-        return { status: r.status, body: (await r.json()) as T };
-      };
-      const close = async () => {
-        await h.close();
-        hubs.splice(hubs.indexOf(h), 1);
-      };
-      return { h, home, call, close, you: () => (h.hub as unknown as { you: YouKeeper | null }).you };
-    };
-    type Own = Awaited<ReturnType<typeof own>>;
-    const secretOf = async (c: Own) => (await c.you()?.host?.host.peers?.node.identity.workspace())?.secret ?? null;
-    /** `device` shows its words; typed on `holder`, whose person says it is theirs. Its signing key from then on. */
-    const byWords = async (holder: Own, device: Own) => {
-      const offered = await device.call<{ id: string; code: string }>('/api/pair', { kind: 'device' });
-      expect([offered.status, offered.body]).toEqual([201, expect.anything()]);
-      const asks = await holder.call<{ asking: string }>('/api/person/devices/add', { line: offered.body.code });
-      expect([asks.status, asks.body]).toEqual([202, expect.anything()]);
-      const added = await holder.call<{ key: string }>('/api/person/asking', { asking: asks.body.asking, yes: true });
-      expect([added.status, added.body]).toEqual([200, expect.anything()]);
-      await until(async () => (await device.call<{ state: string }>(`/api/pair/${offered.body.id}`)).body.state === 'paired', 20_000, 'the words to be taken');
-      return added.body.key;
-    };
     const offeredOn = async (c: Own) => (await c.call<{ workspaces?: { name: string }[] }>('/hub/api/yours')).body.workspaces?.map((w) => w.name) ?? [];
 
     const laptop = await own('Laptop');
@@ -579,22 +593,16 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     const before = (await secretOf(phone))!;
     const { home } = phone;
     await phone.close();
-    const kept = join(home, 'you-as-it-was');
-    cpSync(join(home, 'you'), kept, { recursive: true });
 
     // Removed on the laptop, not as lost, while it is off: the settings' secret made anew all the same.
     expect((await laptop.call('/api/person/revoke', { key: first })).status).toBe(200);
     await until(async () => (await secretOf(laptop)) !== before, 20_000, 'the secret to be made anew');
+    // Signed in again on the Kuraa of then, which took nothing of the settings it was handed, as it had that store already.
     phone = await own('iPhone', home);
     await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings');
+    phone.you()!.join = () => Promise.resolve();
     await byWords(laptop, phone);
-    await until(async () => (await secretOf(phone)) === (await secretOf(laptop)), 30_000, 'the phone to take the new secret');
     await phone.close();
-
-    // As the Kuraa of then left it: signed in, its key good, and nothing taken into its settings, neither the secret nor
-    // the records that say it was made anew.
-    rmSync(join(home, 'you'), { recursive: true, force: true });
-    renameSync(kept, join(home, 'you'));
     phone = await own('iPhone', home);
     await until(() => !!phone.you()?.host, 20_000, 'the phone to open its settings again');
     expect((await laptop.call('/hub/api/workspaces', { kind: 'new', name: 'Aging Project' })).status).toBe(201);
@@ -605,6 +613,101 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
     await byWords(laptop, phone);
     await until(async () => (await offeredOn(phone)).includes('Aging Project'), 60_000, 'the phone to be offered the laptop’s workspace');
     expect(await secretOf(phone)).toBe(await secretOf(laptop));
+  });
+
+  // Removed on the laptop, its other workspaces get a new secret (0916): signed in again, the phone looked for them by the
+  // one of before, and each was joined again by a link.
+  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one from your list (1029)', async (meanwhile, earlier) => {
+    const laptop = await own('Laptop');
+    expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
+    await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
+    let phone = await own('iPhone');
+    const key = await byWords(laptop, phone);
+    expect((await laptop.call('/hub/api/workspaces', { kind: 'new', name: 'Grant' })).status).toBe(201);
+    const grant = (c: Own) => [...(c.h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.values()][0]?.host;
+    const secret = async (c: Own) => (await grant(c)?.peers?.node.identity.workspace())?.secret ?? null;
+    let id = '';
+    const copies = async (c: Own) => {
+      await until(async () => !!(id = (await c.call<{ workspaces?: { id: string }[] }>('/hub/api/yours')).body.workspaces?.[0]?.id ?? ''), 60_000, 'it to be offered');
+      expect((await c.call(`/hub/api/yours/${id}`, {})).status).toBe(201);
+    };
+    await copies(phone);
+    if (earlier) {
+      // Another of yours, removed before the phone is: the workspace's records carry a secret from before the phone's removal too.
+      const tablet = await own('Tablet');
+      const its = await byWords(laptop, tablet);
+      await copies(tablet);
+      await until(async () => (await grant(laptop)!.peers!.status()).devices.some((d) => d.online && d.name === 'Tablet'), 30_000, 'the laptop to meet the tablet');
+      const first = await secret(laptop);
+      await tablet.close();
+      expect((await laptop.call('/api/person/revoke', { key: its })).status).toBe(200);
+      await until(async () => (await secret(laptop)) !== first, 20_000, 'the first new secret');
+    }
+    await until(async () => !!(await secret(phone)) && (await secret(phone)) === (await secret(laptop)), 20_000, 'both to hold it');
+    writeFileSync(join(grant(laptop)!.dir, 'before.md'), '# Before\n');
+    await until(() => existsSync(join(grant(phone)!.dir, 'before.md')), 30_000, 'the two to sync');
+    const before = await secret(laptop);
+    const { home } = phone;
+    if (meanwhile === 'off') await phone.close();
+
+    expect((await laptop.call('/api/person/revoke', { key })).status).toBe(200);
+    await until(async () => (await secret(laptop)) !== before, 20_000, 'the workspace’s secret to be made anew');
+    const anew = await secret(laptop);
+    if (meanwhile === 'off') {
+      phone = await own('iPhone', home);
+      await until(() => !!phone.you()?.host && !!grant(phone)?.peers, 20_000, 'the phone to open what it has');
+    } else await until(async () => !!(await grant(phone)!.peers!.status()).removed, 20_000, 'the phone to hear it was removed');
+    expect(await secret(phone)).toBe(before);
+
+    await byWords(laptop, phone);
+    await until(async () => (await secret(phone)) === anew, 60_000, 'the phone to take the workspace’s new secret');
+    writeFileSync(join(grant(laptop)!.dir, 'from-laptop.md'), '# From the laptop\n');
+    writeFileSync(join(grant(phone)!.dir, 'from-phone.md'), '# From the phone\n');
+    await until(() => existsSync(join(grant(phone)!.dir, 'from-laptop.md')), 40_000, 'the laptop’s document on the phone');
+    await until(() => existsSync(join(grant(laptop)!.dir, 'from-phone.md')), 40_000, 'the phone’s document on the laptop');
+    // Both by the new one, and your list left alone: not written by the two by turns.
+    expect([await secret(laptop), await secret(phone)]).toEqual([anew, anew]);
+    const listed = async () => JSON.stringify([await laptop.you()!.workspaces(), await phone.you()!.workspaces()].map((w) => w?.[id]?.sealed));
+    let last = '';
+    await until(async () => last === (last = await listed()), 20_000, 'the list to settle');
+    await new Promise((r) => setTimeout(r, 3000 * SLOW));
+    expect(await listed()).toBe(last);
+    const [one, other] = JSON.parse(last) as string[];
+    expect(one).toBe(other);
+  });
+
+  // The same id, a secret and a genesis of its own (0753): no removal carries that secret, and none is kept as the one before.
+  it('lists a workspace claimed here by its new secret, and takes nothing of the one it was into it (1029)', async () => {
+    const [adas, laptop] = [await own('Studio'), await own('Laptop')];
+    for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
+      expect((await c.call('/api/person', { name })).status).toBe(201);
+      await until(() => !!c.you()?.host, 20_000, `${name}’s settings to be kept`);
+    }
+    // Ada's workspace, Bo in it, who claims it.
+    const made = await adas.call<{ workspace: { id: string } }>('/hub/api/workspaces', { kind: 'new', name: 'Grant' });
+    expect(made.status).toBe(201);
+    const { link } = (await adas.call<{ link: string }>(`/w/${made.body.workspace.id}/api/peers/links`, { hours: 1, once: true })).body;
+    const joined = await laptop.call('/hub/api/workspaces', { kind: 'join', invitation: link });
+    expect([joined.status, joined.body]).toEqual([201, expect.anything()]);
+    const { host } = [...(laptop.h.hub as unknown as { hosts: Map<string, { host: Host }> }).hosts.values()][0]!;
+    const identity = () => host.peers!.node.identity;
+    const { yours } = laptop.h.hub as unknown as { yours: { note(): Promise<void>; o: { sealKey(): Promise<Buffer | null> } } };
+    const id = (await identity().workspace())!.id;
+    const listed = async () => {
+      const key = await yours.o.sealKey();
+      return key ? entryOf(key, (await laptop.you()!.workspaces()) ?? {}, id)?.workspace : undefined;
+    };
+    await until(async () => (await listed())?.genesis === (await identity().pin()) && !!(await listed())?.genesis, 30_000, 'it to be listed');
+    const was = (await listed())!;
+    expect(await identity().sameLog(was)).toBe(true);
+
+    await host.fork();
+    const now = (await identity().workspace())!;
+    expect([now.id, now.secret === was.secret]).toEqual([id, false]);
+    expect(await identity().sameLog(was)).toBe(false);
+    await yours.note();
+    expect(await listed()).toMatchObject({ secret: now.secret, genesis: await identity().pin() });
+    expect((await identity().records()).filter((r) => r.kind === 'policy' && r.subject === was.genesis)).toEqual([]);
   });
 
   it('copies two workspaces asked for at once, each from the computer that holds it', async () => {

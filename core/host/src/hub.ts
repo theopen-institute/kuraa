@@ -659,6 +659,7 @@ export class Hub implements HubServed, HubParts {
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
+        take: (w) => this.yourWorkspaces.take(w),
         // A kind of backup of a feature off for you (Settings › Components) is not copied from: as the page reads it
         // (1000 R7), with no workspace's exceptions, as none is open for it.
         backupOn: async () => backupKindOn(await this.yourChoices(null), knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests)),

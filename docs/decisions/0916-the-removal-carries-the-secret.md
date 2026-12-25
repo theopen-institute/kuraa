@@ -7,7 +7,7 @@ replaces: [0517]
 # 0916 · The removal carries the secret
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) and [1025](1025-settings-met-again-and-where-each-workspace-is.md).
+> Changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md) and [1029](1029-a-workspaces-new-secret-from-your-list.md).
 <!-- /made -->
 
 > Changes [0050](0050-networking-review.md), whose secret is made anew as a record when a device is removed;
@@ -125,7 +125,7 @@ they go with the kinds.
 - Whether the leaver's and the raced device's knowledge of the secret (above) is worth a secret made by another device
   after the fact, as 0670 and 0659 had it, or a removal of their key by an admin. None is known to have mattered.
 - Whether a retired device's revocation should carry no secret in the person's other workspaces too (it does, by
-  default: only the asking workspace knows it was retired).
+  default: only the asking workspace knows it was retired). *Settled by [1029](1029-a-workspaces-new-secret-from-your-list.md).*
 
 ## Later
 

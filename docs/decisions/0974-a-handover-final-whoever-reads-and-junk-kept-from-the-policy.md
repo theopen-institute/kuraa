@@ -6,7 +6,7 @@ changes: [0903, 0916, 0942, 0945, 0659]
 # 0974 · A handover final whoever reads, and junk kept from the policy's records
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md) and [1013](1013-one-log-read-from-the-top.md).
+> Changed by [0979](0979-a-handover-the-identitys-own-act.md), [1012](1012-the-policy-reviewed-settled-work-judged-once.md), [1013](1013-one-log-read-from-the-top.md) and [1029](1029-a-workspaces-new-secret-from-your-list.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-20) after the security audit of that day; its findings P-1 to P-4 of the

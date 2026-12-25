@@ -334,7 +334,8 @@ Settings › You and in each workspace's People (You says so wherever any worksp
 identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
 gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). What you wrote
 on it and it had not sent yet is put back too, on every device ([1005](../decisions/1005-unsent-work-put-back-by-a-device-signed-in-again.md)). Ticking **This device is lost or stolen**, in
-red, also gives each workspace it is in a new secret (its removal there carries it), so it can come back only by joining each again. The
+red, also gives each workspace it is in a new secret (its removal there carries it), which it never gets unless you sign
+it in again yourself: it then takes each from your list of workspaces ([1029](../decisions/1029-a-workspaces-new-secret-from-your-list.md)). The
 servers it was paired with stay on your list: after a theft, look through **Settings › You › Your servers** for one you do not know. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at

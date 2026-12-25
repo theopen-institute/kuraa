@@ -44,8 +44,13 @@ describe('the log begun again in place (1020)', () => {
     const secrets = await Promise.all(w.devices.map(async (d) => (await d.id.workspace())!.secret));
     expect((await kinds(w.laptop)).policy).toBeGreaterThan(8);
     const pin0 = (await w.laptop.id.pin())!;
+    const listed = { genesis: pin0, records: await w.phone.id.records() };
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
     expect(await w.laptop.id.pin()).toBe(genesis);
+    // Told as the same workspace's by a device on either side of it (1029: what your list says), never by an id alone.
+    expect(await w.laptop.id.sameLog(listed)).toBe(true);
+    expect(await w.phone.id.sameLog({ genesis, records: await w.laptop.id.records() })).toBe(true);
+    expect(await w.phone.id.sameLog({ genesis: 'ab'.repeat(32), records: [] })).toBe(false);
     // The log of before is kept beside, as signed, in a file of its own: every operation and checkpoint it held.
     const kept = JSON.parse(readFileSync(join((w.laptop.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin0}.json`), 'utf8')) as { genesis: string; goesOn: string; records: { kind: string }[] };
     expect(kept).toMatchObject({ genesis: pin0, goesOn: genesis });

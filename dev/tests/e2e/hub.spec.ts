@@ -56,8 +56,9 @@ test('workspaces are added from the app: a new folder, or one joined from a link
     await page.getByTestId('components-tab:you').click();
     await page.getByTestId('open-component-composition').click();
     await expect(page.getByTestId('feature-needs-composition')).toHaveText('Needs editor.');
-    // Its settings are in Editor (1009), which says when they show.
-    await page.getByTestId('component-settings').getByTestId('open-topic-editor').click();
+    // Its settings are on its page and in Editor (1009, 1027), each saying when they show.
+    await expect(page.getByTestId('component-settings-later')).toHaveText('Its settings show here once it’s on in an open workspace.');
+    await page.getByTestId('settings-tab-editor').click();
     await expect(page.getByTestId('settings-title')).toHaveText('Editor');
     await expect(page.getByTestId('topic-off-why-composition')).toHaveText('Its settings show here once it’s on in an open workspace.');
     await expect(page.getByTestId('topic-turn-on-composition')).toHaveCount(0);

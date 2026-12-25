@@ -568,8 +568,8 @@ export const settingsStrings = {
       off: 'Off',
       turnOn: 'Turn on',
       turnOnLabel: (label: string) => `Turn on ${label}`,
-      /** On a component's page, where its settings are. */
-      settingsIn: 'Its settings are in',
+      /** On a component's card, before its name (1027): the way to its page. */
+      from: 'From',
       /** How each format's documents open (1019). */
       opensAs: 'Open documents as',
       opensAsAbout: 'Source in a document’s ⋯ menu switches it while it’s open.',

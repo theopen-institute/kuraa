@@ -33,7 +33,7 @@ const RENDER_FEATURE = 'render-pandoc';
 // Library sources, through the Library) has no row: its parts are that one's, its settings and keys on that one's page.
 //
 // A component whose manifest names a topic (1009, `settingsTopic`) has its settings in that topic of Settings, drawn from
-// here (SettingsTopic) in place of the list, and only the way there on its page; a place asking for them goes there. With
+// here (SettingsTopic) in place of the list, and the same cards on its page (1027); a place asking for them goes there. With
 // them, your keys for it, and what this computer's owner sets of it. What only serves another and has a key alone is in
 // that one's card (Zotero, in the Library's). Running code is a topic only where code can run: on a phone, Pandoc's
 // settings are on its page.
@@ -682,8 +682,19 @@ function panelsOf(x: FeatureRow): PagePanel[] {
   if (settings.device && x.status && chosenOn(x.status, choices.value)) add('device', settings.device, S.components.featureSettingsDevice, 'feature-device');
   return panels;
 }
-/** The topic a component's settings are in (1009), as its page says it. */
-const topicSaid = (t: SettingsTopic | null) => t && { id: t, label: S.sections[t] };
+/**
+ * A feature's cards in a topic (1009), as its page has them (1027): its own and those of the ones listed with it (0667),
+ * or, where it is a part of another's card (Zotero, in the Library's), that part. What the page is headed by, or says at
+ * its foot, is not said again: its name, and that it is off.
+ */
+function cardsOnPage(x: FeatureRow): TopicCard[] {
+  const all = [...topicsCards.value.values()].flatMap((t) => [...t.first, ...t.rest]);
+  const ids = [x.id, ...listedOf(x).map((r) => r.id)];
+  const own = all.filter((c) => ids.includes(c.from.id));
+  return (own.length ? own : all.flatMap((c) => c.parts).filter((c) => ids.includes(c.from.id)))
+    .filter((c) => !c.off || c.computer)
+    .map((c) => ({ ...c, title: c.title !== x.label ? c.title : c.panels.length || c.computer ? P.settings : P.keys, ...(c.off ? { off: null, who: P.thisComputer } : {}) }));
+}
 const featurePage = computed(() => {
   const o = opened.value;
   const asked = o?.kind === 'feature' ? featureRows.value.find((r) => r.id === o.id) : undefined;
@@ -721,7 +732,6 @@ const featurePage = computed(() => {
   // Its exceptions (0657).
   const exceptions = x.scope === 'person' && st && props.exceptions && fixedOn(st, choices.value) === null ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   // Its settings, and those of the ones listed with it (0667), under their names; not those a topic has (1009).
-  const topic = topicWith(x);
   const panels = [...(x.topic ? [] : panelsOf(x)), ...listedHere.filter((r) => !r.topic).flatMap((r) => panelsOf(r).map((p) => ({ ...p, key: `${p.key}:${r.id}`, title: r.label })))];
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];
@@ -753,7 +763,7 @@ const featurePage = computed(() => {
   ];
   return {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
-    about, relations, problems, levels, exceptions, noLevel: null, panels, topic: topicSaid(topic),
+    about, relations, problems, levels, exceptions, noLevel: null, panels, cards: cardsOnPage(x), opensAs: null,
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw. With no
     // workspace open, off because there is none to be on in (0874): said so.
     panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)) ? (ws ? P.notInUse : P.notInUseNoWorkspace) : null,
@@ -764,11 +774,12 @@ const formatPage = computed(() => {
   const o = opened.value;
   const t = o?.kind === 'format' ? formatRows.value.find((r) => r.id === o.id) : undefined;
   if (!t) return null;
+  const opens = formatsOpened.value.filter((f) => f.id === t.id);
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
     about: [...(t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : []), ...offeredOf(t.id)], relations: [], problems: [], levels: [], exceptions: [], noLevel: P.noLevel, panels: [],
-    // How its documents open, where there are two ways: Editor's (1009, 1019).
-    topic: topicSaid(formatsOpened.value.some((f) => f.id === t.id) ? 'editor' : null),
+    // How its documents open, where there are two ways: Editor's too (1009, 1019), here for it alone.
+    cards: [], opensAs: opens.length ? { formats: opens, places: opensAsPlaces(opens) } : null,
     panelsLater: null, credentials: [], computer: false, tools: toolsOf(t.id),
   };
 });
@@ -776,9 +787,9 @@ const formatPage = computed(() => {
 // first, then the core's way documents open (Editor's), then the rest by name.
 /** The formats whose documents open as formatted text or in the Source view (1019): those whose editor does something. */
 const formatsOpened = computed(() => formatRows.value.filter((t) => props.editors[t.id] && edits(props.editors[t.id]!)).map((t) => ({ id: t.id, label: t.label })));
-/** How documents open for each place it may be set for (0662): your default, this device, each workspace of this hub's. */
-const opensAsPlaces = computed<OpensAsPlace[]>(() => {
-  const ids = formatsOpened.value.map((f) => f.id);
+/** How documents of these formats open for each place it may be set for (0662): your default, this device, each workspace of this hub's. */
+function opensAsPlaces(formats: { id: string }[]): OpensAsPlace[] {
+  const ids = formats.map((f) => f.id);
   const dflt = (id: string) => !props.editorsOff.includes(id);
   const yours: OpensAsPlace = { key: 'yours', label: P.everywhere, set: false, formatted: dflt, mixed: formatExcepted, choose: (id, on) => emit('editing', id, on) };
   const ex = props.formatExceptions;
@@ -788,7 +799,7 @@ const opensAsPlaces = computed<OpensAsPlace[]>(() => {
     reset: () => ids.filter((id) => id in by).forEach((id) => set(id, null)),
   });
   return [yours, place('here', P.onThisDevice, ex.here, ex.setHere), ...ex.workspaces.map((w) => place(`in:${w.key}`, P.inWorkspace(w.name), ex.in[w.key] ?? {}, (id, on) => ex.setIn(w.key, id, on)))];
-});
+}
 /** Turning a feature on from its topic, by the switch it has in the list, where this person may; null where not. */
 function turnOnOf(x: FeatureRow): (() => void) | null {
   const st = x.status;
@@ -822,13 +833,14 @@ const listedOf = (x: FeatureRow) => featureRows.value.filter((r) => listedWithIn
 function topicCards(x: FeatureRow, serving: FeatureRow[] = []): TopicCard[] {
   const listed = listedOf(x).filter((r) => r.topic === x.topic);
   const components = [x, ...listed, ...serving].map((r) => r.id);
+  const from = { id: x.id, label: x.label };
   const own = panelsOf(x);
   const why = offWhy(x);
   if (!own.length && (!wanted(x) || why)) {
     const lacks = !!props.featureRelations.get(x.id)?.lacks.length;
     // Off for you, a computer of yours may run code for others all the same: what its owner sets of it, still there.
     return [{
-      id: x.id, components, title: x.label, who: null, panels: [], keys: [], computer: x.scope === 'person' && hasComputer(x.id), parts: [],
+      id: x.id, components, title: x.label, from, who: null, panels: [], keys: [], computer: x.scope === 'person' && hasComputer(x.id), parts: [],
       off: { why, turnOn: wanted(x) || lacks ? null : turnOnOf(x), byPlace: !!x.status && x.scope === 'person' && excepted(x.id) },
     }];
   }
@@ -837,7 +849,7 @@ function topicCards(x: FeatureRow, serving: FeatureRow[] = []): TopicCard[] {
   const parts = serving.flatMap((r) => topicCards(r));
   const computer = hasComputer(x.id);
   const cards: TopicCard[] = [];
-  const card = (c: Partial<TopicCard>) => cards.push({ id: x.id, components, title: x.label, who: null, panels: [], keys: [], computer: false, parts: [], off: null, ...c });
+  const card = (c: Partial<TopicCard>) => cards.push({ id: x.id, components, title: x.label, from, who: null, panels: [], keys: [], computer: false, parts: [], off: null, ...c });
   if (computer) card({ computer, who: P.thisComputer });
   if (panels.length || keys.length || parts.length) {
     const device = panels.every((p) => p.key === 'device');
@@ -872,7 +884,7 @@ const topicPage = computed(() => {
   if (!t) return null;
   return {
     topic: t, at: props.topicAt ?? null, ...topicsCards.value.get(t)!,
-    formats: t === 'editor' ? formatsOpened.value : [], opensAsPlaces: opensAsPlaces.value,
+    formats: t === 'editor' ? formatsOpened.value : [], opensAsPlaces: opensAsPlaces(formatsOpened.value),
   };
 });
 /** The topics with anything in them here: the others are not listed. */
@@ -923,13 +935,10 @@ watch(shownPage, (p) => {
       :allow-installs="!!tools?.allowInstalls"
       @back="back()"
       @open="(id) => openPage('feature', id)"
-      @topic="(t) => emit('topic', t, shownPage?.id ?? null)"
       @tool="(t, a) => toolAction(t, a)"
     >
       <!-- A device's component's options (1000 M1: an engine's images), its owner's; and rendering's settings, where code runs nowhere. -->
-      <template v-if="shownPage.computer" #computer>
-        <ComputerSettings v-bind="computerOf(shownPage.id)" />
-      </template>
+      <template #computer="{ id }"><ComputerSettings v-bind="computerOf(id)" /></template>
     </ComponentPage>
     <form v-else :data-testid="canChangeSettings ? 'preferences-components' : undefined" novalidate @submit.prevent>
       <!-- A tab for each level (0614): You, Workspace, Device; under each, every group a card of its own, its rows in it. -->

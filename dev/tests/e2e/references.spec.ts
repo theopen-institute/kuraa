@@ -232,13 +232,12 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(panel.getByTestId('references-edits:lib/1')).not.toBeChecked();
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('Refuge group');
   await expect(panel.getByTestId('references-library:lib/2')).toContainText('121 items, updated');
-  // The Library's page, in Components, has none of it: the way there.
+  // The Library's page, in Components, has the same card (1027), the source's key in it.
   await page.getByTestId('settings-tab-components').click();
   await page.getByTestId('open-component-library').click();
-  await expect(page.getByTestId('feature-you-references')).toHaveCount(0);
+  await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
+  await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
   await expect(page.getByTestId('component-keys')).toHaveCount(0);
-  await page.getByTestId('open-topic-connections').click();
-  await expect(panel).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toBeHidden();
 

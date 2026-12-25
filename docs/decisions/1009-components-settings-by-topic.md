@@ -6,7 +6,7 @@ changes: [1007, 0064, 0585, 0662]
 # 1009 · Components' settings by topic, in the Settings sidebar
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [1019](1019-documents-open-as-formatted-text-or-source.md).
+> Changed by [1019](1019-documents-open-as-formatted-text-or-source.md) and [1027](1027-a-components-settings-on-its-page-too.md).
 <!-- /made -->
 
 **Status: built: step 1 (Editor and Notifications) on 2026-12-22, the rest on 2026-12-23, asked for by the owner; Links stays on its page (step 4).** The owner, after [1008](1008-the-main-panels-drawn-by-the-core.md):

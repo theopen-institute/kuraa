@@ -56,13 +56,15 @@ test('Settings › Components, Device: a feature of this device’s, its setting
     await componentsTab(page, 'device');
     const on = page.getByTestId('components-device').getByTestId('feature-this-device-notifications');
     await expect(on).toBeChecked();
-    // Its settings for this device, in Notifications, its page saying so; switched on its page.
+    // Its settings for this device, on its page and in Notifications, the same card (1027); switched on its page.
     await openComponentPage(page, 'notifications');
-    await expect(page.getByTestId('feature-device-notifications')).toHaveCount(0);
-    await page.getByTestId('open-topic-notifications').click();
-    await expect(page.getByTestId('settings-tab-notifications')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
-    await page.getByTestId('settings-tab-components').click();
+    await page.getByTestId('settings-tab-notifications').click();
+    await expect(page.getByTestId('feature-device-notifications').getByTestId('notifications-comments')).toBeVisible();
+    // There, whose card it is, and the way to its page.
+    await expect(page.getByTestId('topic-from-notifications')).toHaveText('System notifications');
+    await page.getByTestId('topic-from-notifications').click();
+    await expect(page.getByTestId('component-page:notifications')).toBeVisible();
     const switched = page.getByTestId('page-level-device').getByRole('checkbox');
     await switched.uncheck();
     await expect(switched).not.toBeChecked();
@@ -271,6 +273,14 @@ test('how documents open set otherwise for one workspace or on this device, in S
     await expect(opens).toHaveValue('source');
     await reset.click();
     await expect(opens).toHaveValue('text');
+    // On the format's page too, for it alone (1027).
+    await page.getByTestId('settings-tab-components').click();
+    await openComponentPage(page, 'pandoc-markdown');
+    await expect(page.locator('[data-testid^="opens-as-"]')).toHaveCount(1);
+    await opens.selectOption('source');
+    await page.getByTestId('settings-tab-editor').click();
+    await expect(opens).toHaveValue('source');
+    await opens.selectOption('text');
     await page.keyboard.press('Escape');
     await expect(source).toHaveCount(0);
     await expect(editor).toBeVisible();

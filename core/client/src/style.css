@@ -1367,12 +1367,17 @@ button.device-tag:disabled { cursor: progress; }
 .settings-topic .topic-part > .topic-off { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
 .settings-topic .component-page-panel h3 { margin: var(--sp-8) 0 var(--sp-6); font-size: var(--fs-13); font-weight: 600; }
 .settings-topic .topic-part h4 { font-size: var(--fs-12_5); font-weight: 600; }
-.settings-topic .settings-part > h4 + .components-group, .settings-topic .settings-part > h4 + .topic-part > * { border-top: 0; padding-top: 0; }
+.settings-topic .settings-card-head + .components-group, .settings-topic .settings-card-head + .topic-part > * { border-top: 0; padding-top: 0; }
 /* No line over a key where the panel above it draws nothing. */
 .settings-topic .component-page-panel:not(:has(:not(div, [hidden]))) + .topic-part > * { border-top: 0; padding-top: 0; }
 .topic-off-said { margin-left: var(--sp-8); font-weight: 400; color: var(--muted); }
 .topic-elsewhere { margin: var(--sp-12) var(--sp-18) 0; }
 .component-page .settings-part > h4, .settings-topic .settings-part > h4 { margin: 0 0 var(--sp-6); }
+/* A card's name, and at the line's end the component it is from (1027). */
+.settings-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-10); margin: 0 0 var(--sp-6); }
+.settings-card-head > h4 { margin: 0; }
+.settings-card-from { flex: none; font-size: var(--fs-12); color: var(--muted); }
+.settings-card-from > .link { padding: var(--sp-2) 0; color: inherit; }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }
 /* A tab for each level (0614), You, Workspace, Device: kept in view against the top of the scrolling content (its
    padding, 20px, above, covered), the column heads of a card that has them kept in view beneath it (--kinds-h). */

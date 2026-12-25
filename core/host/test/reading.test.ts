@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Policy, WORKSPACE, type Role } from '../src/peers/policy.js';
-import { REREAD_SHOWN_MS, Readings } from '../src/peers/reading.js';
+import { firstState } from '../src/peers/policyOps.js';
+import { REREAD_SHOWN_MS, Readings, rereadOf } from '../src/peers/reading.js';
 
 const policy = (members: [string, Role][], counted: string[]) =>
   new Policy({ groups: new Map([[WORKSPACE, new Map(members)]]), geneses: ['g'], applied: [], heads: [], owner: members[0]![0], counted: new Set(counted) });
@@ -26,5 +27,22 @@ describe('the policy as last read (0.34.2)', () => {
     expect(await r.reread(4000 + 1)).toEqual(reread);
     expect(await r.reread(4000 + REREAD_SHOWN_MS)).toBeNull();
     expect(await r.note('k2', policy([['ada', 'admin'], ['mateo', 'admin']], ['g', 'admit']), 5000)).toMatchObject({ roles: ['mateo'], counts: 0 });
+  });
+
+  it('says nothing of operations that count differently where the rules come to the same (25 December)', async () => {
+    const r = new Readings(await mkdtemp(join(tmpdir(), 'reading-')));
+    const stated = (counted: string[], owner = 'ada') =>
+      new Policy({ groups: new Map([[WORKSPACE, new Map([['ada', 'admin' as Role]])]]), geneses: ['g'], applied: [], heads: [], owner: 'ada', counted: new Set(counted), state: () => firstState(owner) });
+    expect(await r.note('k', stated(['g', 'sealed-1', 'sealed-2']), 1000)).toBeNull();
+    // A repeat no longer counting, the state the same: nothing said, nothing kept to say.
+    expect(await r.note('k', stated(['g', 'sealed-1']), 2000)).toBeNull();
+    expect(await r.reread(2001)).toBeNull();
+    // The state another: said.
+    expect(await r.note('k', stated(['g'], 'bo'), 3000)).toMatchObject({ counts: 0, countsNoMore: 1, v: 2 });
+    // Against a reading kept before the state was (0.36.4): what changes nothing as the policy stands is left out.
+    const before = { records: 'k', version: '0.36.4', members: [['ada', 'admin']] as [string, string][], counted: ['g', 'a', 'again'] };
+    const now = { records: 'k', version: null, members: before.members, counted: ['g', 'a'], state: 'x' };
+    expect(rereadOf(before, now, 1, (id) => id === 'again')).toBeNull();
+    expect(rereadOf(before, now, 1)).toMatchObject({ countsNoMore: 1 });
   });
 });

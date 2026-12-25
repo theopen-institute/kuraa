@@ -1366,7 +1366,7 @@ export class Identity {
     });
     this.policyMemo = { key, asked, policy };
     // Kept as read, and said where the same records read differently before (an update: reading.ts); never in its way.
-    void policy.then((p) => this.readings.note(key, p)).then((r) => {
+    void policy.then((p) => this.readings.note(key, p, undefined, (id) => records.find((r) => r.kind === 'policy' && r.subject === id)?.op?.t)).then((r) => {
       if (r) this.log?.(`peers: the same records read differently since ${r.from ?? 'the last run'} (now ${r.to ?? 'not a release'}): ${r.joined.length} in, ${r.left.length} out, ${r.roles.length} in another role; ${r.counts} operations count that did not, ${r.countsNoMore} no longer`);
     }).catch(() => undefined);
     policy.catch(() => {

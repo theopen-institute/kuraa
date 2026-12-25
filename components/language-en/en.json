@@ -684,7 +684,7 @@
       "health.proposed": "Something in People is waiting for your decision.",
       "health.recordsFast": "{day, plural, one {# change} other {# changes}} to this workspace’s people, devices and permissions in the last day, more than in the whole week before ({week}). Each is kept for good on every device: check People for anything repeating.",
       "health.rereadIn": "{names} now in",
-      "health.rereadOps": "Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.",
+      "health.rereadOps": "Since Kuraa was updated ({at}), {count, plural, one {# change to who may do what in this workspace counts} other {# changes to who may do what in this workspace count}} differently on this device. Who is in is the same.",
       "health.rereadOut": "{names} now out",
       "health.rereadPeople": "Since Kuraa was updated ({at}), this device reads who is in this workspace differently from the same changes: {change}. If that looks wrong, tell the owner.",
       "health.rereadRole": "{names} in another role",

@@ -355,7 +355,7 @@ export const settingsStrings = {
     rereadIn: message('{names} now in', 'names'),
     rereadOut: message('{names} now out', 'names'),
     rereadRole: message('{names} in another role', 'names'),
-    rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change} other {# changes}} to who may do what in this workspace count differently on this device. Who is in is the same.', 'at', 'count'),
+    rereadOps: message('Since Kuraa was updated ({at}), {count, plural, one {# change to who may do what in this workspace counts} other {# changes to who may do what in this workspace count}} differently on this device. Who is in is the same.', 'at', 'count'),
     sealedNotWritten: message('This device could not send its history at {at}: a part was missing ({why}). Your files are fine, but your changes are not reaching anyone until its history is repaired. Kuraa tries again with each change, and tries to mend the history each day.', 'at', 'why'),
     /** 0870: changes to the workspace itself signed by a server someone made their device, or keeps their identity on. */
     fromServers: 'Changes made through a server in the last 30 days. If you don’t recognise one, undo it in People and block that server.',

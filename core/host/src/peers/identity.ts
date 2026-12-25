@@ -45,7 +45,7 @@ import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { WorkspaceSecret } from './workspaceSecret.js';
 import { xwingKeys } from '../boxKey.js';
 import type { SealedSecret } from './policyOps.js';
-import { TIDIED_AT } from './judging.js';
+import { TIDIED_AT, judgingFrom, policyNow } from './judging.js';
 import { JsonStore } from '../json-store.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
@@ -91,6 +91,10 @@ export interface RewindPoint {
   out: string[];
   back: string[];
 }
+
+/** Whether a state is less sealed than a policy held (1020): the workspace sealed, or its refs, in the one and not the other. */
+const lessSealed = (held: Pick<Policy, 'founded' | 'sealed' | 'sealedRefs'>, state: GenesisState): boolean =>
+  held.founded && ((held.sealed && state.sealed !== true) || (held.sealedRefs && state.sealedRefs !== true));
 
 export const NOT_THE_WRITER = 'Only the device that confirms changes to who is in this workspace can do that';
 
@@ -991,6 +995,8 @@ export class Identity {
     if (typeof from === 'string' && !kept) throw new Error(NO_SUCH_POINT);
     const stood = kept ? { ...kept.state, after: pin } : stateBegun(await this.records(), ws.id, pin, read, typeof from === 'number' ? from : undefined);
     if (!stood) throw new Error('This workspace has no policy to begin again from');
+    const before = await this.policy();
+    if (lessSealed(before, stood)) throw new Error(NO_SUCH_POINT);
     // Said rewound where it goes on from an earlier point, not the log's end: every device says so (begunSaid).
     const { rewound: _was, at: _at, ...plain } = stood;
     const n = typeof from === 'number' ? from : read.chain.length;
@@ -1001,6 +1007,8 @@ export class Identity {
     const secret = rewound ? await this.secret.sealedFor(rewound.in, rewound.out) : await this.secret.sealedNow();
     const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}) }, key);
     await this.goOnUnder(genesis);
+    // Rewound: whom it gives a sealed space back to as a reader is given no key here either, until a reader says so.
+    if (state.rewound && before.sealed) await this.holdReaders(before);
     const back = kept ? ', from where an earlier log of it began' : typeof from === 'number' && from < read.chain.length ? `, from where it stood ${read.chain.length - from} confirmation(s) ago` : '';
     this.log?.(`peers: the workspace's log begun again${back}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
     return genesis;
@@ -1013,16 +1021,10 @@ export class Identity {
    */
   private async devicesAt(state: GenesisState): Promise<{ in: Set<string>; out: boolean }> {
     const records = await this.records();
-    const w = await this.who(records);
-    const people = new Set((state.groups.find(([g]) => g === WORKSPACE)?.[1] ?? []).map(([who]) => who));
-    const dropped = new Set(state.dropped.map(([key]) => key));
-    const servers = new Set(state.servers);
-    const then = new Set<string>();
-    for (const [device, key] of w.signsWith) {
-      if (w.cut.has(key) || dropped.has(key)) continue;
-      const person = w.personOf.get(key)?.key;
-      if (person ? people.has(person) : servers.has(key)) then.add(device);
-    }
+    const ws = await this.workspace();
+    // As the policy the state makes has them: someone in through a group of the workspace's too.
+    const policy = policyNow(judgingFrom(state.after ?? '', state, { workspace: ws?.id ?? '', pin: state.after ?? null, personOf: () => null }));
+    const then = new Set(devicesFrom(await this.who(records), policy).in.keys());
     return { in: then, out: [...(await this.devices(records)).in.keys()].some((d) => !then.has(d)) };
   }
 
@@ -1100,11 +1102,11 @@ export class Identity {
     const out: RewindPoint[] = [];
     for (let kept = read.chain.length - 1; kept >= 0; kept--) {
       const state = stateBegun(records, ws.id, pin, read, kept);
-      if (!state) continue;
+      if (!state || lessSealed(now, state)) continue;
       const undone = unplaced + after.slice(kept).reduce((a, b) => a + b, 0);
       out.push({ from: kept, at: kept ? at('checkpoint', read.chain[kept - 1]!.id) : at('policy', pin), undone, ...differs(state) });
     }
-    for (const b of [...(await this.beginnings.get())].reverse()) out.push({ from: b.genesis, at: b.began, ...differs(b.state) });
+    for (const b of [...(await this.beginnings.get())].reverse()) if (!lessSealed(now, b.state)) out.push({ from: b.genesis, at: b.began, ...differs(b.state) });
     return { under: pin, points: out };
   }
 
@@ -1134,11 +1136,13 @@ export class Identity {
         const is = await this.checked(r, read);
         if (is === 'differs') continue;
         by = r;
-        unsure = is === 'unknown';
+        // At the writer's word alone, or rewound (which no reader of a space had a say in).
+        const op = policyEntry(r).op;
+        unsure = is === 'unknown' || (op.t === 'genesis' && op.state.rewound === true);
         break;
       }
       if (!by) return went;
-      // Followed at the writer's word alone: whom it adds to a sealed space's readers is given no key by this device yet.
+      // Whom it adds to a sealed space's readers is given no key by this device yet.
       const before = unsure ? await this.policy() : null;
       await this.goOnUnder(by.subject);
       if (before?.founded && before.sealed) await this.holdReaders(before);
@@ -1226,6 +1230,9 @@ export class Identity {
     if (!ws || !pin || op.t !== 'genesis') return 'unknown';
     // One that does not say where its state stood is not checked by anyone: not one to follow (a record made by hand; the door takes none).
     if (!op.state.at) return 'differs';
+    // Nor one less sealed than the policy held: no operation unseals a workspace or takes its sealed refs back, so
+    // no state that follows from this one is so (a device needs no log to tell; the third audit).
+    if (lessSealed(await this.policy(), op.state)) return 'differs';
     const at = op.state.at;
     const n = read.chain.findIndex((c) => c.id === at) + 1;
     const kept = n || at === pin ? undefined : (await this.beginnings.get()).find((b) => b.genesis === at);

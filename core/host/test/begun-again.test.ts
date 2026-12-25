@@ -338,4 +338,45 @@ describe('the log begun again in place (1020)', () => {
     await all(w.devices);
     expect(await secret(w.laptop)).toBe(now);
   });
+
+  it('a rewind gives no one a sealed space\u2019s key again by itself: every device holds back the readers it gives back, until a reader says so (the third audit)', async () => {
+    const w = await workspace();
+    const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    const kept = (await w.laptop.id.settled()).chain.length;
+    await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id], w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    for (const d of w.devices) expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(false);
+    await w.laptop.id.beginInPlace(w.laptop.key as never, kept);
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
+      expect([...((await d.id.withheld()).from.get(space) ?? [])], d.label).toEqual([w.cy.id]);
+    }
+    await w.bos.id.agreeHeld(space);
+    expect((await w.bos.id.withheld()).from.size).toBe(0);
+    expect((await w.phone.id.withheld()).from.size).toBe(1);
+  });
+
+  it('a beginning less sealed than the policy held is followed by no device, behind or not (the third audit)', async () => {
+    const w = await workspace();
+    const pin = (await w.laptop.id.pin())!;
+    expect((await w.cys.id.policy()).sealed).toBe(true);
+    // Cy's device away while the laptop confirms more; then the writer's changed app says the workspace is not sealed.
+    const there = [w.laptop, w.phone, w.bos];
+    await grant(w.laptop, w.cy, 'admin');
+    await w.laptop.cp.writeNow();
+    await all(there);
+    const read = await w.laptop.id.settled();
+    const { sealed: _sealed, ownerReads: _reads, sealedRefs: _refs, ...open } = (await w.laptop.id.policy()).state!(pin);
+    const making = (w.laptop.id as unknown as { making: { makePolicy(op: unknown, key: unknown): Promise<string> } }).making;
+    const forged = await making.makePolicy({ t: 'genesis', state: { ...open, at: read.chain.at(-1)!.id } }, w.laptop.key);
+    const record = (await w.laptop.id.records()).filter((r) => r.subject === forged);
+    await w.cys.id.takeRecords(JSON.parse(JSON.stringify(record)));
+    expect(await w.cys.id.pin()).toBe(pin);
+    expect((await w.cys.id.policy()).sealed).toBe(true);
+    expect((await w.cys.id.begunSaid()).differs).toBe(true);
+  });
 });

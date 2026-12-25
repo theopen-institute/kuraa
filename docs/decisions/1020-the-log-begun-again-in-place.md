@@ -126,6 +126,27 @@ at apart (*Later*).
 6. **A full device holds back members' operations, left**: joins wait there until the tidying, which the writer
    does long before a device is full unless it is away.
 
+### The third audit's findings (24 December; the owner: build all three)
+
+A rewind took back who reads a sealed space with the rest: readers a space's maker had since taken away read it
+again on every device, the check and all, and a rewind to before the workspace was sealed unsealed it; and a
+beginning that left `sealed` out was followed by a device behind, which then let the owner and the servers read
+every space.
+
+1. **Never less sealed.** No operation unseals a workspace or takes its sealed refs back, so a beginning whose state
+   is less sealed than the policy a device holds is followed by none, whether or not it holds the log
+   (`checked`: differs, said in Health as any not accepted); such a point is not offered to go back to, and
+   `beginInPlace` refuses one. Whether the owner reads (`ownerReads`) is not compared: it is turned on by an
+   operation, and whom it makes a reader is held back as below. *Built.*
+2. **Readers held back after any rewind.** Every device that follows a rewound genesis, the writer's among them,
+   keeps the readers it knew of each sealed space where the new state has more, and makes no key for those others
+   until a reader it knew says so or its own person agrees there (*A sealed space's readers*, above): the state a
+   rewind carries stays whole, and checked, but gives no one a space's key by itself. *Built.*
+3. **The new secret after a rewind** is sealed to the devices in by the policy the state makes
+   (`devicesFrom`), someone in through a group among them. *Built.*
+
+A device away across a change of writer and a beginning joins again by a link, as said under *The state checked*.
+
 ### Settled by the owner after it was built (24 December)
 
 *Go back to an earlier point…* stays in People's actions, beside *Confirm changes on another device…* (Health's

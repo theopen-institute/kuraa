@@ -339,7 +339,7 @@ describe('the log begun again in place (1020)', () => {
     expect(await secret(w.laptop)).toBe(now);
   });
 
-  it('a rewind gives no one a sealed space\u2019s key again by itself: every device holds back the readers it gives back, until a reader says so (the third audit)', async () => {
+  it('a rewind gives no one a sealed space\u2019s key again by itself: whom it names again is proposed, on every device, until a reader agrees (the third audit)', async () => {
     const w = await workspace();
     const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
     await w.laptop.cp.writeNow();
@@ -352,12 +352,52 @@ describe('the log begun again in place (1020)', () => {
     await w.laptop.id.beginInPlace(w.laptop.key as never, kept);
     await all(w.devices);
     for (const d of w.devices) {
-      expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
-      expect([...((await d.id.withheld()).from.get(space) ?? [])], d.label).toEqual([w.cy.id]);
+      const policy = await d.id.policy();
+      expect(policy.spaces.get(space)!.audience, d.label).toContain(w.cy.id);
+      expect(policy.audienceReaders(space).has(w.cy.id), d.label).toBe(false);
+      expect([...policy.proposed(space)], d.label).toEqual([w.cy.id]);
+      expect((await d.id.begunSaid()).begun?.rewound, d.label).toBe(true);
     }
-    await w.bos.id.agreeHeld(space);
-    expect((await w.bos.id.withheld()).from.size).toBe(0);
-    expect((await w.phone.id.withheld()).from.size).toBe(1);
+    // In the log, not beside it: a device signed in after reads the same.
+    const tablet = await another(w.bos, 'Bo-2');
+    await all([...w.devices, tablet]);
+    expect((await tablet.id.policy()).audienceReaders(space).has(w.cy.id)).toBe(false);
+    // Bo, who reads it, agrees: Cy reads it everywhere.
+    await w.bos.id.agree(space, w.bos.key as never);
+    await all(w.devices);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    for (const d of w.devices) expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
+  });
+
+  it('a rewind that does not say it is one, or gives a space its readers back whole, or says an end that is not the end, is followed by no device that holds the log', async () => {
+    const forge = async (change: (state: Record<string, unknown>, w: Awaited<ReturnType<typeof workspace>>, space: string) => Promise<Record<string, unknown>> | Record<string, unknown>) => {
+      const w = await workspace();
+      const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
+      await w.laptop.cp.writeNow();
+      await all(w.devices);
+      const kept = (await w.laptop.id.settled()).chain.length;
+      await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id], w.laptop.key as never);
+      await w.laptop.cp.writeNow();
+      await all(w.devices);
+      const pin = (await w.laptop.id.pin())!;
+      const making = (w.laptop.id as unknown as { making: { makePolicy(op: { state: Record<string, unknown> }, key: unknown): Promise<string> } }).making;
+      const real = making.makePolicy.bind(making);
+      making.makePolicy = async (op, key) => real({ ...op, state: await change(op.state, w, space) }, key);
+      await w.laptop.id.beginInPlace(w.laptop.key as never, kept).catch(() => undefined);
+      await all(w.devices);
+      for (const d of [w.phone, w.bos, w.cys]) {
+        expect(await d.id.pin(), d.label).toBe(pin);
+        expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(false);
+        expect((await d.id.begunSaid()).differs, d.label).toBe(true);
+      }
+    };
+    // The mark and the end left off: a rewind said as a tidying.
+    await forge(({ rewound: _r, ended: _e, ...state }) => state);
+    // Said rewound, the space's readers as they were at the point, whole.
+    await forge((state, _w, space) => ({ ...state, spaces: (state.spaces as [string, { agreed?: string[] }][]).map(([id, { agreed: _a, ...x }]) => (id === space ? [id, x] : [id, { ...x, ...(_a ? { agreed: _a } : {}) }])) }));
+    // An end that is not the chain's: an earlier checkpoint named, so that nothing is narrowed.
+    await forge((state) => ({ ...state, ended: state.at }));
   });
 
   it('a beginning less sealed than the policy held is followed by no device, behind or not (the third audit)', async () => {

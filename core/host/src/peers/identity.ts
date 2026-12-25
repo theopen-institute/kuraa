@@ -38,7 +38,7 @@ import { RecordStore } from './recordStore.js';
 import { backupNamed } from './backupKey.js';
 import type { Refusals } from './clashes.js';
 import { checkpointsBefore } from './checkpoints.js';
-import { pinIn, policyRead, possibleOwners, recordOrder, stateBegun, type SettledRecords } from './policyOrder.js';
+import { narrowedTo, pinIn, policyRead, possibleOwners, recordOrder, stateBegun, type SettledRecords } from './policyOrder.js';
 import { Readings, type Reread } from './reading.js';
 import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
@@ -998,19 +998,21 @@ export class Identity {
     const before = await this.policy();
     if (lessSealed(before, stood)) throw new Error(NO_SUCH_POINT);
     // Said rewound where it goes on from an earlier point, not the log's end: every device says so (begunSaid).
-    const { rewound: _was, at: _at, ...plain } = stood;
+    const { rewound: _was, at: _at, ended: _ended, ...plain } = stood;
     const n = typeof from === 'number' ? from : read.chain.length;
     const at = kept ? kept.genesis : n ? read.chain[n - 1]!.id : pin;
-    const state: GenesisState = { ...plain, at, ...(kept || n < read.chain.length ? { rewound: true as const } : {}) };
+    // Rewound: said so, with where the chain left ended, and each sealed space read as its readers had agreed there.
+    const back = !!kept || n < read.chain.length;
+    const end = back ? stateBegun(await this.records(), ws.id, pin, read) : null;
+    const narrowed = back && end ? narrowedTo(plain, end) : plain;
+    const state: GenesisState = { ...narrowed, at, ...(back ? { rewound: true as const, ended: read.chain.at(-1)?.id ?? pin } : {}) };
     // Rewound: the secret sealed to the devices in by the state gone back to, and made anew where that puts one out.
     const rewound = state.rewound ? await this.devicesAt(state) : null;
     const secret = rewound ? await this.secret.sealedFor(rewound.in, rewound.out) : await this.secret.sealedNow();
     const genesis = await this.making.makePolicy({ t: 'genesis', state, ...(secret ? { secret } : {}) }, key);
     await this.goOnUnder(genesis);
-    // Rewound: whom it gives a sealed space back to as a reader is given no key here either, until a reader says so.
-    if (state.rewound && before.sealed) await this.holdReaders(before);
-    const back = kept ? ', from where an earlier log of it began' : typeof from === 'number' && from < read.chain.length ? `, from where it stood ${read.chain.length - from} confirmation(s) ago` : '';
-    this.log?.(`peers: the workspace's log begun again${back}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
+    const said = kept ? ', from where an earlier log of it began' : typeof from === 'number' && from < read.chain.length ? `, from where it stood ${read.chain.length - from} confirmation(s) ago` : '';
+    this.log?.(`peers: the workspace's log begun again${said}: ${genesis.slice(0, 8)} goes on from ${pin.slice(0, 8)}`);
     return genesis;
   }
 
@@ -1136,13 +1138,11 @@ export class Identity {
         const is = await this.checked(r, read);
         if (is === 'differs') continue;
         by = r;
-        // At the writer's word alone, or rewound (which no reader of a space had a say in).
-        const op = policyEntry(r).op;
-        unsure = is === 'unknown' || (op.t === 'genesis' && op.state.rewound === true);
+        unsure = is === 'unknown';
         break;
       }
       if (!by) return went;
-      // Whom it adds to a sealed space's readers is given no key by this device yet.
+      // Followed at the writer's word alone: whom it adds to a sealed space's readers is given no key by this device yet.
       const before = unsure ? await this.policy() : null;
       await this.goOnUnder(by.subject);
       if (before?.founded && before.sealed) await this.holdReaders(before);
@@ -1233,12 +1233,25 @@ export class Identity {
     // Nor one less sealed than the policy held: no operation unseals a workspace or takes its sealed refs back, so
     // no state that follows from this one is so (a device needs no log to tell; the third audit).
     if (lessSealed(await this.policy(), op.state)) return 'differs';
-    const at = op.state.at;
+    const { at, ended } = op.state;
+    const records = await this.records();
+    const last = read.chain.at(-1)?.id ?? pin;
+    const inChain = (id: string) => id === pin || read.chain.some((c) => c.id === id);
+    // Rewound, it says where the chain it left ended. Only the writer adds to the chain, so no device holds more of
+    // it: one that does was told an end that is not the end. One that holds less of it cannot check.
+    if (ended && !inChain(ended)) return 'unknown';
+    if (ended && ended !== last) return 'differs';
     const n = read.chain.findIndex((c) => c.id === at) + 1;
     const kept = n || at === pin ? undefined : (await this.beginnings.get()).find((b) => b.genesis === at);
-    const mine = kept ? { ...kept.state, after: pin } : n || at === pin ? stateBegun(await this.records(), ws.id, pin, read, n) : null;
+    const stood = kept ? { ...kept.state, after: pin } : n || at === pin ? stateBegun(records, ws.id, pin, read, n) : null;
+    if (!stood) return 'unknown';
+    // Not said rewound, its state is the log's end: one that stood earlier is a rewind that does not say so.
+    if (!ended && (kept || at !== last)) return 'differs';
+    // Rewound: each sealed space read by no more than its readers had agreed to at the end (narrowedTo).
+    const end = ended ? stateBegun(records, ws.id, pin, read) : null;
+    const mine = ended ? (end ? narrowedTo(stood, end) : null) : stood;
     if (!mine) return 'unknown';
-    const plain = ({ rewound: _rewound, at: _at, ...state }: GenesisState) => stateText(state);
+    const plain = ({ rewound: _rewound, at: _at, ended: _ended, ...state }: GenesisState) => stateText(state);
     return plain(mine) === plain(op.state) ? 'same' : 'differs';
   }
 
@@ -1259,7 +1272,7 @@ export class Identity {
       const was = ours.find((r) => r.kind === 'policy' && r.subject === pin);
       const op = was ? policyEntry(was).op : undefined;
       if (pin && was && op?.t === 'genesis') {
-        const { after: _after, rewound: _rewound, at: _at, ...state } = op.state;
+        const { after: _after, rewound: _rewound, at: _at, ended: _ended, ...state } = op.state;
         // What this device made and the writer had not counted: not kept (said, begunSaid).
         const self = (await this.deviceKey()).publicKey.toString('hex');
         const mine = (await this.settled()).tail.filter((r) => r.kind === 'policy' && r.by === self).length;

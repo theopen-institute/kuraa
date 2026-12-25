@@ -191,6 +191,12 @@ export interface GenesisState {
    * the policy only by a device that cannot check.
    */
   at?: string;
+  /**
+   * Rewound, the last checkpoint of the chain left behind (the genesis gone on from, with none): each sealed space is
+   * read by those its readers had agreed to as the log stood there and no more (narrowedTo), which a device holding
+   * the chain to there works out too. Said where `rewound` is, and only there.
+   */
+  ended?: string;
 }
 
 /**
@@ -234,6 +240,7 @@ export function stateText(s: GenesisState): string {
     ...(s.who?.length ? { who: s.who } : {}),
     ...(s.rewound ? { rewound: true } : {}),
     ...(s.at ? { at: s.at } : {}),
+    ...(s.ended ? { ended: s.ended } : {}),
   });
 }
 
@@ -445,7 +452,9 @@ const genesisState = z.object({
   who: z.array(z.string().regex(/^[ces]:[0-9a-f:]{64,400}$/)).max(100_000).refine((list) => new Set(list).size === list.length).optional(),
   rewound: z.literal(true).optional(),
   at: hexKey.optional(),
+  ended: hexKey.optional(),
 })
+  .refine((s) => !!s.rewound === !!s.ended)
   .refine((s) => !s.ownerReads || s.sealed === true)
   .refine((s) => !s.sealedRefs || s.sealed === true)
   // A space sealed on its own, and the setting, only where the workspace is not (0938).

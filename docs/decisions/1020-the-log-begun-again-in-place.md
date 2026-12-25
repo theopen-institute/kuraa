@@ -138,10 +138,15 @@ every space.
    (`checked`: differs, said in Health as any not accepted); such a point is not offered to go back to, and
    `beginInPlace` refuses one. Whether the owner reads (`ownerReads`) is not compared: it is turned on by an
    operation, and whom it makes a reader is held back as below. *Built.*
-2. **Readers held back after any rewind.** Every device that follows a rewound genesis, the writer's among them,
-   keeps the readers it knew of each sealed space where the new state has more, and makes no key for those others
-   until a reader it knew says so or its own person agrees there (*A sealed space's readers*, above): the state a
-   rewind carries stays whole, and checked, but gives no one a space's key by itself. *Built.*
+2. **Readers held back after any rewind**, first on each device as for one behind; *replaced the same day* (the
+   audit of that: the hold hung on a mark the writer's device sets itself, and a device signed in after had none).
+   **Now in the state:** a rewound genesis says where the chain it left ended (`ended`, said wherever `rewound` is),
+   and each sealed space of its state is read by no more than its readers had agreed to there
+   (`narrowedTo`: `agreed` the entries both hold). Whom the rewind names again is proposed, a reader's to agree to
+   by 0073's own rule, on every device alike and one signed in after. A device holding the chain works the same
+   out and follows only that (`checked`): not one whose end is not the chain's end (only the writer adds to the
+   chain, so no device holds more of it), nor one not said rewound whose state stood before the end. One that holds
+   less of the chain cannot check, and withholds by itself as above. *Built* (`begun-again.test.ts`).
 3. **The new secret after a rewind** is sealed to the devices in by the policy the state makes
    (`devicesFrom`), someone in through a group among them. *Built.*
 

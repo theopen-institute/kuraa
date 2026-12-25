@@ -119,7 +119,9 @@ conventions are still the most important."* So:
 - **A former owner, with a changed app, can write a branch from before the handover**; with as many writers it is
   the dispute above, and with more it is read. One key alone cannot make it more: a stolen device signed out, or a
   former owner's one device, stays at the number it had, and the branch that cut it is read (since 24 December an
-  appointment needs the writer's term ended, and a key that ends its own term and goes on keeps its number). Two
+  appointment needs the writer's term ended, and a key that ends its own term and goes on keeps its number; and
+  since the second full audit a writer's term is ended by another's appointing checkpoint only where that places
+  the writer's key cut by its identity's own word, not by a drop, which any key of the owner's can make). Two
   keys that were both the owner's at that point can, each appointed after the other: that is fraud, and the answer
   is the workspace claimed again. Where a stolen device holds the identity's key as well, its holder can sign the
   owner's other devices out and go on as the owner would.
@@ -371,6 +373,20 @@ In full in this file's history. In short:
   `policy.ts`, stale (it still had the `rule` kind), cut to a pointer at the wiki's table. Left for
   [1020](1020-the-log-begun-again-in-place.md)'s step 2, which changes the same door: operations placed before
   their parents (`parentsFirst`) and `lacks`. Left: who is who worked out in one place, which is large.
+- **The second full audit (24 December; the owner: build its four recommendations).** Each shown in a test first.
+  *A key of the owner's signed out took the chain by a drop*: from before the placing of its own revocation it
+  dropped the writer's key (a person's key drops their own) and appointed itself in the checkpoint that placed the
+  drop, one writer more than the branch that had cut it. An appointment over a writer whose term stands now needs
+  that writer's key cut by its identity's own word in what the checkpoint places (a revocation, a change of the
+  identity); a drop ends a writer's term only where the writer places it (`checkpoints.test.ts`). *A ring of
+  joins and admits across two pairs* (each join waiting for an admit that rested on the other) put everything
+  after it last, by key, parents after their children: a join now waits for its admit only while something else
+  is free to go, and of joins so stuck the least goes first (`log.test.ts`). *A join could be made again*: the
+  word that lets a key in by a link (admit) is used up by the join it lets count, so someone taken out of a group
+  is not back by the same join until let in anew (`second-audit-1224.test.ts`; `letInBy` no longer says a device
+  was let in where its join has counted). *The place of a cut* among the operations is worked out by a loop, not
+  a call for each operation that rests on another. Noted and left: a once-link's use is kept by the link's ID, not
+  bound to its key; a handover not placed sits after every free cut; some dead code in the chain's reading.
 
 ## Not decided
 

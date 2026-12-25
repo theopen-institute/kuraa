@@ -69,14 +69,6 @@ export function readersWords(audience: string[], me: string | null, names: Map<s
   return words.length === 1 && words[0] === 'You' ? 'Only you' : listWords(words);
 }
 
-type Withheld = Awaited<ReturnType<PeerNode['identity']['withheld']>>;
-
-/**
- * Whom a space's readers are asked about: those its audience proposes (Policy.proposed), and those this device makes
- * no key for yet, readers by a beginning of the log it could not check (1020, Identity.withheld), where not said no to.
- */
-const proposedOf = (policy: Policy, held: Withheld, space: string): string[] => [...new Set([...policy.proposed(space), ...(held.asked.has(space) ? held.from.get(space) ?? [] : [])])];
-
 /** The audience of a space that its readers read by (0073, step 2b): sealed, the one they agreed to; whom it proposes not yet. */
 export function readAudience(policy: Policy, space: string): string[] {
   const s = policy.spaces.get(space);
@@ -173,7 +165,6 @@ export class PathRules {
   async access(path: string): Promise<FileAccess> {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
-    const held = await this.node.identity.withheld();
     const rule = policy.founded ? policy.ruleFor(path) : null;
     const names = namesWithChangers(new Map((await this.node.identity.people()).map((p) => [p.key, p.name])), policy);
     const words = (w: string) => (w === 'admins' ? 'admins' : w === 'owner' ? 'the owner' : w.startsWith('group:') ? names.get(w) ?? w.slice(6) : names.get(w) ?? `${w.slice(0, 8)}…`);
@@ -193,8 +184,7 @@ export class PathRules {
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
       // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
-      // And whom this device makes no key for yet (1020, Identity.withheld): its person's to agree to again.
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...(proposedOf(policy, held, space).length ? { proposed: proposedOf(policy, held, space), ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(readAudience(policy, space), me, names, policy), ...([...policy.proposed(space)].length ? { proposed: [...policy.proposed(space)], ...(me && policy.spaceHolds(space, me) ? { asked: true as const } : {}) } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
       ...((await this.notYours(policy, me, path, space)) ? { notYours: true as const } : {}),
     };
@@ -370,7 +360,6 @@ export class PathRules {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
     if (!space || !me || !policy.spaceHolds(space, me)) throw new NotAllowed('Only someone who reads this file agrees to who else reads it');
-    await this.node.identity.agreeHeld(space);
     await this.node.identity.agree(space, await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
@@ -380,7 +369,6 @@ export class PathRules {
     const { policy, me } = await this.node.policy();
     const space = this.host.spaceOf(path);
     if (!space || !me || !policy.spaceHolds(space, me)) throw new NotAllowed('Only someone who reads this file says no to who else would read it');
-    await this.node.identity.declineHeld(space);
     await this.node.identity.decline(space, await this.node.signingKeyNow());
     await this.node.membersChanged();
   }
@@ -685,7 +673,7 @@ export class PathRules {
       clashes: await this.clashes(policy, names, me, shown),
       // The owner's: what their file list leaves out (0687), to open from here.
       ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
-      ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me, await id.withheld()) } : {}),
+      ...(policy.founded && policy.sealed && me ? { asked: this.asked(known.files, names, policy, me) } : {}),
     };
   }
 
@@ -700,15 +688,15 @@ export class PathRules {
   }
 
   /** The spaces this person reads that propose someone (RulesInfo.asked), sorted by the path they are named by. */
-  private asked(files: string[], names: Map<string, string>, policy: Policy, me: string, held: Withheld): NonNullable<RulesInfo['asked']> {
+  private asked(files: string[], names: Map<string, string>, policy: Policy, me: string): NonNullable<RulesInfo['asked']> {
     const by = new Map<string, string[]>();
     for (const path of files) {
       const space = this.host.spaceOf(path);
-      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || !proposedOf(policy, held, space).length) continue;
+      if (!space || path.endsWith('/.gitkeep') || !policy.spaceHolds(space, me) || ![...policy.proposed(space)].length) continue;
       by.set(space, [...(by.get(space) ?? []), path]);
     }
     return [...by].map(([space, paths]) => {
-      const proposed = proposedOf(policy, held, space);
+      const proposed = [...policy.proposed(space)];
       const s = policy.spaces.get(space)!;
       // The owner proposed by the rule, said as the owner; anyone else by name.
       const who = proposed.map((id) => (id === policy.owner && s.audience.includes('owner') && !s.audience.includes(id) ? 'owner' : id));

@@ -285,6 +285,21 @@ describe('the policy settled by checkpoints (0903)', () => {
       expect(h.judge(h.read().order).role(dee.id)).toBe('member');
     });
 
+    it('a key of the owner’s signed out does not take the chain by dropping the writer’s key in the checkpoint that appoints it (the second full audit, R1)', () => {
+      const h = history();
+      const phone = h.O.device();
+      const c1 = h.next(h.O.key)!;
+      // The phone stolen: signed out by the owner's identity, the laptop placing it.
+      h.revokeKey(hex(phone.signing), h.O.key);
+      const c2 = h.next(h.O.key)!;
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
+      // From before that placing, the phone drops the laptop's key (a person's key drops their own) and appoints itself.
+      const drop = h.add({ t: 'drop', key: hex(h.O.key.signing), cutoff: [] }, phone, [h.genesis.id]);
+      h.checkpoint(c1.subject, [h.keyOf(drop)], phone, true, { n: 2, key: hex(phone.signing) });
+      expect(h.ids(h.read().chain)).toEqual([c1.subject, c2.subject]);
+      expect(h.read().writer).toBe(hex(h.O.key.signing));
+    });
+
     it('no one’s key but a device’s of the owner’s is appointed', () => {
       const h = history();
       const bo = h.person();

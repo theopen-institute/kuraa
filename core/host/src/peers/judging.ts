@@ -611,6 +611,10 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       }
       return true;
     case 'join': {
+      // The word that let this key in by the link (admit) is used up by the join it lets count: taken out of the
+      // group after, the same join made again counts for nothing until a device that may lets them in again (the
+      // second full audit; a link for anyone was a way back for whoever had once joined by it).
+      s.admitters.delete(`${op.link} ${e.signer}`);
       // A link for one person puts one in: the first in the order (one after it is refused, linkUsed).
       if (op.once) s.usedLinks.set(op.link, by);
       // A server (0099): one of the servers, in no group; not a key dropped before.

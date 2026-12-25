@@ -309,11 +309,15 @@ export class Inviting {
 
   /**
    * Whether a device has said in the policy that it let the holder of `signer` in by the link (admit): a join by it
-   * counts only after one (0711). Read where a device in already joins by a link (0883, hearing.ts): let in by it
+   * counts only after one (0711), and uses it up. Read where a device in already joins by a link (0883, hearing.ts): let in by it
    * before (a server's join tried again, 0099), nothing is said again.
    */
   async letInBy(link: string, signer: string): Promise<boolean> {
-    return (await this.ctx.records()).some((r) => r.kind === 'policy' && r.op?.t === 'admit' && r.op.link === link && r.op.key === signer);
+    const records = (await this.ctx.records()).filter((r) => r.kind === 'policy');
+    if (!records.some((r) => r.op?.t === 'admit' && r.op.link === link && r.op.key === signer)) return false;
+    // Not where a join by it has counted since: that used the word up (judging.ts, join), and the next needs one anew.
+    const counted = (await this.ctx.policy()).counted;
+    return !records.some((r) => r.op?.t === 'join' && r.op.link === link && r.signer === signer && counted.has(r.subject));
   }
 
   /** A link for one person has let them in: on record, so no device lets anyone else in by it. */

@@ -118,6 +118,58 @@ export function begunWith(records: readonly MemberRecord[], workspace: string, p
 }
 
 /**
+ * What of the records held follows from a genesis (1020): the operations that descend from it by their parents (not
+ * another genesis, nor what descends from one), the checkpoints from one that places it, each after the one before;
+ * and `before`, what each genesis held goes on from, from this one back. What a device pinned to it keeps of the log
+ * (Identity.leaveBefore) and judges what comes by (records.ts, underBegun).
+ */
+export function followsFrom(records: readonly MemberRecord[], workspace: string, genesis: string): { ops: Set<string>; checkpoints: Set<string>; before: Set<string>; from?: string } {
+  const ours = records.filter((r) => r.workspace === workspace);
+  const after = new Map<string, string | undefined>();
+  const lacks = new Map<string, number>();
+  const children = new Map<string, string[]>();
+  const next = new Map<string, string[]>();
+  const firsts: string[] = [];
+  for (const r of ours) {
+    if (r.kind === 'checkpoint') {
+      if (r.previous) next.set(r.previous, [...(next.get(r.previous) ?? []), r.subject]);
+      else if (r.placed?.includes(`p:${genesis}`)) firsts.push(r.subject);
+    }
+    if (r.kind !== 'policy' || !r.op) continue;
+    const op = policyEntry(r).op;
+    if (op.t === 'genesis') {
+      after.set(r.subject, op.state.after);
+      continue;
+    }
+    const parents = [...new Set(r.parents ?? [])];
+    if (!parents.length) continue;
+    lacks.set(r.subject, parents.length);
+    for (const p of parents) children.set(p, [...(children.get(p) ?? []), r.subject]);
+  }
+  const ops = new Set([genesis]);
+  for (const todo = [genesis]; todo.length;) {
+    for (const child of children.get(todo.pop()!) ?? []) {
+      const left = (lacks.get(child) ?? 0) - 1;
+      lacks.set(child, left);
+      if (left !== 0 || ops.has(child)) continue;
+      ops.add(child);
+      todo.push(child);
+    }
+  }
+  const checkpoints = new Set<string>();
+  for (const todo = [...firsts]; todo.length;) {
+    const id = todo.pop()!;
+    if (checkpoints.has(id)) continue;
+    checkpoints.add(id);
+    todo.push(...(next.get(id) ?? []));
+  }
+  const before = new Set<string>();
+  const from = after.get(genesis);
+  for (let at = from; at && !before.has(at); at = after.get(at)) before.add(at);
+  return { ops, checkpoints, before, ...(from ? { from } : {}) };
+}
+
+/**
  * The state a genesis would carry for the log to begin again (1020) from what the first `kept` checkpoints of the
  * chain read place (all of them: from the chain's end), going on from `pin`: the policy's (Policy.state), with the
  * entries of who is who in the order settled up to there. Null with no policy there.

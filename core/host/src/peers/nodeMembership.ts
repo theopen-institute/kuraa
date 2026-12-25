@@ -299,8 +299,9 @@ export class NodeMembership {
   }
 
   /**
-   * Records compared with a device in the workspace: its were taken, or it holds none this device lacks. Whom a log
-   * from before protocol 34 has met is noted (Identity.metAll).
+   * Records compared with a device in the workspace: it holds the same, or none this device lacks (gossip.ts,
+   * sameRecords; not after each part of the records it sends, as a large log comes in several: the second full
+   * audit). Whom a log from before protocol 34 has met is noted (Identity.metAll).
    */
   async compared(link: PeerLink): Promise<void> {
     if (!link.accepted || link.closed || link.hello?.workspace !== this.ctx.ws().id) return;

@@ -143,8 +143,9 @@ describe('more waiting than a checkpoint once placed (500)', () => {
 });
 
 describe('the writer’s key dropped by the policy, not revoked by its identity', () => {
-  // Whether there was a writer to wait for was asked of who is who alone, where a dropped key is someone's still.
-  it('another device of the owner’s goes on', async () => {
+  // Any key of the owner's can drop another of theirs, a key signed out too, from before its own cut was placed: a
+  // drop alone makes no one the writer over one whose term stands (the second full audit, R1). The identity's word does.
+  it('another device of the owner’s goes on once their identity revokes the writer’s key, not by the drop alone', async () => {
     const ada = someone('Ada'), bo = someone('Bo');
     const laptop = await found(ada);
     const phone = await another(laptop, 'phone');
@@ -153,6 +154,9 @@ describe('the writer’s key dropped by the policy, not revoked by its identity'
     expect(await phone.cp.settling()).toMatchObject({ writer: 'elsewhere', ownersOther: true });
     await phone.id.dropKey(hex(laptop.key), [], phone.key as never);
     await grant(phone, bo, 'member');
+    expect(await phone.cp.writeNow(true)).toBeNull();
+    expect(await phone.cp.settling()).toMatchObject({ writer: 'elsewhere' });
+    await revokeBy(phone, laptop.key);
     expect(await phone.cp.writeNow()).toMatchObject({ appoints: { n: 2 } });
     expect(await phone.cp.settling()).toMatchObject({ writer: 'here', unmovedSince: null });
   });

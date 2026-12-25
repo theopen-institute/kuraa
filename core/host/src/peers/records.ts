@@ -121,6 +121,8 @@ export interface MemberRecord {
    * workspace signs with the key revoked (the removal carries the secret: workspaceSecret.ts).
    */
   secret?: SealedSecret;
+  /** ack, link, revoke-link: the genesis the workspace was pinned to where it was made (1020): one of a log of before is not taken again where the log has begun again (judge). */
+  under?: string;
   /** link: the topic the link's holders look the workspace up by, hex. */
   topic?: string;
   /** link: when it stops letting people in (ms since 1970); 0: never. */
@@ -188,7 +190,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const xwing = r.xwing !== undefined ? ['xwing', r.xwing] : [];
   // The secret a revocation carries (0916), likewise.
   const secret = r.secret !== undefined ? ['secret', ...sealedSecretText(r.secret)] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret));
+  // The genesis an ack, a link or its revocation was made under (1020), likewise.
+  const under = r.under !== undefined ? ['under', r.under] : [];
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...inSpaces, ...policyHeads, ...held, ...box, ...lost, ...writer, ...previous, ...keyName, ...places, ...n, ...contests, ...xwing, ...placed, ...secret, ...under));
 }
 
 /** What a signing key signed to say a device signs with it, before bindings were numbered (0713: read, never made). */
@@ -346,13 +350,13 @@ const freeField = z.string().refine((s) => !s.includes('\0'));
 const anyRecord = z.object({
   v: z.literal(1), workspace: freeField, subject: hexKey, by: hexKey, at: z.number(), sig: signature,
   name: freeField.optional(), proof: signature.optional(), person: hexKey.optional(), keyProof: signature.optional(),
-  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent,
+  personKey: absent, event: absent, op: absent, parents: absent, signer: absent, heads: absent, inSpaces: absent, policyHeads: absent, topic: absent, expires: absent, attestation: absent, held: absent, box: absent, writer: absent, previous: absent, placed: absent, keyName: absent, server: absent, keyNameProof: absent, n: absent, contests: absent, xwing: absent, secret: absent, under: absent,
 });
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
-  anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId }),
-  anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0) }),
+  anyRecord.extend({ kind: z.literal('revoke-link'), subject: linkId, under: hexKey.optional() }),
+  anyRecord.extend({ kind: z.literal('link'), subject: linkId, topic: hexKey, expires: z.int().nonnegative().default(0), under: hexKey.optional() }),
   // Numbered since 0713 (`n`, its proof over the binding); none: one from before, its proof over the device alone.
   anyRecord.extend({ kind: z.literal('signs'), proof: signature, writer: hexKey.optional(), n: z.int().positive().optional() }),
   // A checkpoint of the policy's order (0903): the one it follows, and the records it places after it, by their keys
@@ -383,7 +387,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('joined'), person: hexKey, signer: hexKey, proof: signature, n: z.int().positive().optional() }),
   // Its maker's statement (0918): the person and the statement's number, both or neither (entrySigned checks them against the operation's signature).
   anyRecord.extend({ kind: z.literal('policy'), op: signedOp, parents: z.array(z.string()), signer: z.string(), proof: signature, n: z.int().positive().optional() }).refine((r) => (r.person === undefined) === (r.n === undefined)),
-  anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional() }),
+  anyRecord.extend({ kind: z.literal('ack'), policyHeads, n: z.int().positive().optional(), under: hexKey.optional() }),
 ]);
 
 /** A record from another device, checked for shape and signature; null if it is not one. */
@@ -469,11 +473,12 @@ export interface Standing {
   /** Now, as this device's clock says (ms). */
   now?: number;
   /**
-   * The log begun again here (1020: the pinned genesis goes on from another): that genesis, and the operations and
-   * checkpoints held, by ID; `from`, what the pinned genesis goes on from. Nothing of before is taken again from a
-   * device still behind (judge).
+   * The log begun again here (1020: the pinned genesis goes on from another): that genesis; the operations and
+   * checkpoints held that follow from it, by ID (policyOrder.ts, followsFrom); `from`, what the pinned genesis goes on
+   * from; `before`, what each genesis held up to the pinned one goes on from. Nothing of before is taken again from
+   * a device still behind (judge, underBegun).
    */
-  begun?: { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string> };
+  begun?: Begun;
   /** How many operations this device holds, and the keys the owner and the admins sign with: what a full device still takes (HELD_MOST). */
   held?: number;
   trusted?: ReadonlySet<string>;
@@ -487,6 +492,29 @@ export interface Standing {
  * (TIDIED_AT, judging.ts).
  */
 export const HELD_MOST = 20_000;
+
+export interface Begun { pin: string; from?: string; ops: Set<string>; checkpoints: Set<string>; before: Set<string> }
+
+/** Whether a genesis is one a device pinned to a log begun again holds (1020): the pinned one, one of those before it, one that goes on from it, or one that goes on from what it goes on from with a lesser ID (the lesser of two is followed). */
+export const genesisHeld = (subject: string, after: string | undefined, b: Pick<Begun, 'pin' | 'from' | 'before'>): boolean =>
+  subject === b.pin || b.before.has(subject) || after === b.pin || (!!b.from && after === b.from && subject < b.pin);
+
+/**
+ * Whether a record is of the log as it stands where the log has begun again (1020), this device's own too: a genesis
+ * only where it is one a device holds under this one (genesisHeld); an operation only once its parents are held and
+ * follow from the pinned genesis (one of before names some that never do); a checkpoint only after one held, the first
+ * placing the pinned genesis; an acknowledgement, a link or its revocation only where made under the pinned genesis.
+ * Else it waits: what it waits for may yet come.
+ */
+function underBegun(r: MemberRecord, b: Begun): boolean {
+  if (r.kind === 'policy') {
+    const e = policyEntry(r);
+    return e.op.t === 'genesis' ? genesisHeld(r.subject, e.op.state.after, b) : e.parents.length > 0 && e.parents.every((p) => b.ops.has(p));
+  }
+  if (r.kind === 'checkpoint') return r.previous ? b.checkpoints.has(r.previous) : !!r.placed?.includes(`p:${b.pin}`);
+  if (r.kind === 'ack' || r.kind === 'link' || r.kind === 'revoke-link') return r.under === b.pin;
+  return true;
+}
 
 /** Whether a device holding `held` operations is full, and so passes this one over for now. */
 export const fullFor = (r: MemberRecord, s: Pick<Standing, 'held' | 'trusted' | 'placed'>): boolean =>
@@ -511,6 +539,9 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // A checkpoint of before the log began again, this device's own too (below; before its own word is taken: it took
   // its own old ones back from a device that still had them, and Health said the update could not finish).
   if (r.kind === 'checkpoint' && (!r.signer || (!r.state && r.n === undefined && !(r.previous && s.formNow?.has(r.previous))))) return 'refuse';
+  // Where the log has begun again (1020), nothing of before, this device's own neither (a device still behind
+  // gave back all this one had made under the log of before, and with it the whole of that log: the second full audit).
+  if (s.begun && !underBegun(r, s.begun)) return 'wait';
   if (r.by === s.self) return 'take';
   // Where the workspace went on (0689), and who joined a claim (0753), is said by someone leaving it: taken however late
   // it comes; from someone taken out by another, not (0702, M15).
@@ -538,17 +569,8 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   // held of the form since the log began again (1013). Those of before said none either, and a device that has let
   // go of them (carries/log-begun-again.ts) took them back from any that had not yet, and Health said for good
   // that the update could not finish (the audit of 24 December). Refused above.
-  // Where the log has begun again (1020), nothing of before: a genesis only where it is the pinned one, goes on from
-  // it, or goes on from what it goes on from with a lesser ID (two of the owner's devices each began again: the
-  // lesser is followed, Identity.goOnIfBegun); an operation only once its parents are held (one of before names some that never come); a checkpoint only
-  // after one held, the first placing the pinned genesis. They wait, as what they wait for may yet come.
   // A device full (HELD_MOST) takes only the owner's and the admins' operations, and those a checkpoint places.
   if (fullFor(r, s)) return 'wait';
-  if (s.begun && r.kind === 'policy') {
-    const e = policyEntry(r);
-    if (e.op.t === 'genesis' ? r.subject !== s.begun.pin && e.op.state.after !== s.begun.pin && !(e.op.state.after === s.begun.from && r.subject < s.begun.pin) : !e.parents.length || !e.parents.every((p) => s.begun!.ops.has(p))) return 'wait';
-  }
-  if (s.begun && r.kind === 'checkpoint' && !(r.previous ? s.begun.checkpoints.has(r.previous) : r.placed?.includes(`p:${s.begun.pin}`))) return 'wait';
   if (r.kind === 'checkpoint') return [s.persons?.get(r.by), s.once?.get(r.by)].some((p) => !!p && (!s.owners || s.owners.has(p))) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';

@@ -341,3 +341,38 @@ describe('what the review of 22 December found (1013)', () => {
     expect(isIn(logOrder([...after, record(toDi)], WS, placed).order, w.pin, di)).toBe(true);
   });
 });
+
+describe('the second full audit of 24 December', () => {
+  it('R2: a ring of joins and admits across two pairs does not turn the tail\u2019s order off: every operation still after its parents', () => {
+    const w = workspace();
+    const [k, link] = [crypto.keyPair(), 'ab'.repeat(8)];
+    const join = { t: 'join', group: WORKSPACE, role: 'member', link, once: false, granter: hex(w.laptop), grant: 'cd'.repeat(64) } as PolicyOp;
+    const admit: PolicyOp = { t: 'admit', link, key: hex(k) };
+    const beside = makeOp(WS, member(w.bo), [w.pin], w.laptop);
+    const j1 = makeOp(WS, join, [w.pin], k);
+    const j2 = makeOp(WS, join, [beside.id], k);
+    // Each admit made having seen the other pair's join: each join waits for the admit that does not rest on it.
+    const a1 = makeOp(WS, admit, [j1.id], w.laptop);
+    const a2 = makeOp(WS, admit, [j2.id], w.laptop);
+    const after: PolicyEntry[] = [];
+    for (let i = 0, tip = [a1.id, a2.id]; i < 8; i++, tip = [after.at(-1)!.id]) after.push(makeOp(WS, i % 2 ? member(w.cy) : admin(w.cy), tip, w.laptop));
+    const ops = [beside, j1, j2, a1, a2, ...after];
+    const read = logOrder([...w.start, ...ops.map(record)], WS, []);
+    const at = new Map(read.tail.map((key, i) => [key, i]));
+    for (const e of ops) for (const parent of e.parents) expect(at.get(`p:${parent}`)!, e.op.t).toBeLessThan(at.get(`p:${e.id}`)!);
+    expect(read.settles).toBe(read.tail.length);
+  });
+
+  it('R4: a cut beside a long chain of operations is ordered without a call for each', () => {
+    const w = workspace();
+    // Ada's identity recovered, a tablet stated by its new key, and all the tablet then made: each rests on the one
+    // before, the first on the tablet's claim, and that on the recovery.
+    const cut = recovered(w.ada, [w.laptop]);
+    const tablet = crypto.keyPair();
+    const ops: MemberRecord[] = [];
+    for (let i = 0; i < 12_000; i++) ops.push(w.op(i % 2 ? member(w.bo) : admin(w.bo), tablet));
+    const read = logOrder([...w.start, cut, device(tablet, w.ada), ...ops], WS, []);
+    expect(read.tail.length).toBeGreaterThan(12_000);
+  });
+});
+

@@ -147,8 +147,9 @@ names the signing key it is said with and carries that key's signature
 - **Written as changes come.** The writer, holding records the chain does not place, writes the next checkpoint
   after a wait of a second or two, placing all that waits in one. Another device of the owner's writes only to become
   the writer, and only where there is none to go on: no checkpoint yet, the workspace handed on, the writer's key
-  revoked, dropped or left behind by a recovery (the checkpoint that appoints the next places that cut; after it
-  nothing the old writer's key writes counts), or the writer's own word that its term is over. No device is made the writer over one whose term stands: done on a device that
+  revoked or left behind by a recovery (the checkpoint that appoints the next places that cut, the owner's
+  identity's own word; after it nothing the old writer's key writes counts; a drop of the writer's key ends its term
+  only where the writer itself places it, as any key of the owner's can make one), or the writer's own word that its term is over. No device is made the writer over one whose term stands: done on a device that
   was offline, that would put out what the first writer had settled meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
   **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over**
   (by itself where it is the one device they have left in the workspace, else the one they choose: People,
@@ -349,9 +350,7 @@ that a device away across several walks forward through them; no one joins again
 on each device, as signed, in `logs-before/` in the workspace's state there: for the record, read by nothing, and
 deleted when the device leaves the workspace. A
 device that holds the log to its end works the state out itself first, and follows only where it is the state said
-(Health says where it is not); none follows a beginning less sealed than the policy it holds. At a beginning a
-device makes no key of a sealed space for anyone who did not read it by what the device held just before, until a
-reader says who reads it, or its own person agrees there. Where two of the owner's devices each began again apart, every device ends under the
+(Health says where it is not); none follows a beginning less sealed than the policy it holds. Where two of the owner's devices each began again apart, every device ends under the
 same one of the two. The writer does this by itself once the log holds 5,000
 operations (and once for a log from before protocol 34, when it has met every device in the workspace since the
 update), and the owner by hand (People › *Tidy the record of changes…*) after taking out whoever flooded it;

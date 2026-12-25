@@ -86,7 +86,7 @@ space's audience without a reader's word (0073, step 2b). Agreed, and built:
   taken the last checkpoints when the others let go of them). That is most devices that were offline at a tidying,
   since the writer tidies as soon as all is placed.
 
-**A sealed space's readers, for a device that could not check** (the owner, 24 December: build it). A space's key
+**A sealed space's readers, for a device that could not check** (the owner, 24 December: build it; *removed the same day*, *The second full audit*, below). A space's key
 once given is not taken back by a fork, so here the writer's word is not enough. A device that goes on under a
 beginning it could not check, in a sealed workspace, keeps for each space the readers it knew (`readers-held.json`,
 on that device alone) where the new log has more, and **makes no key of the space for those others**
@@ -173,7 +173,7 @@ rewind and use begin again"*.
 - **What the check is for**: a state a fault of the app made. A changed writer can name an `at` no device holds
   and be followed by all; what stands against it is that none less sealed is followed, and the readers held back,
   below. Beyond that it is the owner's device, and a fraud by it is answered by a fork (1013).
-- **A sealed space's readers at every beginning**: each device, checked or not, makes no key for whoever reads a
+- *(Removed, the second full audit, below.)* **A sealed space's readers at every beginning**: each device, checked or not, makes no key for whoever reads a
   space by the new log and did not by all it held just before, placed or not (`holdReaders`), until a reader says
   so (*A sealed space's readers*): a reader's change the writer left unplaced (a changed app; the honest one
   places all first) gives no one a key on the devices that held it.
@@ -224,9 +224,8 @@ rewind and use begin again"*.
 4. **`checked` says it cannot know** where the device holds the chain's end and not yet all it places: it follows,
    with the readers held, and does not refuse for good a beginning the others have gone on under.
 5. **A beginning held is tried after every batch of records and as the device starts**, not only as its genesis
-   first comes. And a move cut short is finished at the next start: the log of before is written beside first, and
-   says which genesis it goes on under; a device that starts pinned to a genesis with such a file, holding that
-   genesis, goes on under it (`finishBeginning`).
+   first comes. And a move cut short is finished at the next start (since the second full audit by letting go again of what
+   does not follow from the pin, below; first by a file beside read back, `finishBeginning`).
 6. **`missed` is said** wherever a beginning by a key of the owner's, one cut since too, is held and not followed
    (a member's device that holds the key's removal before it reads the beginning): it joins again by a link.
 7. **Smaller**: a batch is judged parents first at the door (`intake.ts`, `parentsFirst`); the two carries that
@@ -241,6 +240,43 @@ workspace**: deleted as a device lets go of its policy (it leaves for a claim, o
 
 Tried in `begun-again.test.ts` (one test for each finding). Not tried: on real devices, nor with a log of the old
 forms.
+
+### The second full audit (24 December; the owner: build the four recommendations, the readers held back removed)
+
+1. **The log of before came back through the door.** The door counted every operation held as of the log, the
+   genesis of each beginning before among them, and took a device's own records before asking anything: a device
+   still behind gave the whole log of before back, the writer placed it again, and a workspace tidied at 5,000 was
+   tidied again for each device that came back. Now the door (`records.ts`, `underBegun`) and the letting go
+   (`Identity.leaveBefore`) read one thing, **what follows from the pinned genesis** (`policyOrder.ts`,
+   `followsFrom`): the operations that descend from it and are no genesis, the checkpoints from the one that places
+   it. A device's own records are asked the same. **An acknowledgement, a link and a link's revocation say the
+   genesis they were made under** (`under`, signed with the rest), and only those of the pinned genesis are taken
+   or kept. `grown` counts no genesis.
+2. **The pin first, then the letting go, which may run any number of times.** `goOnUnder` notes what the device
+   lost, moves the pin, and lets go of what does not follow; `leaveBefore` runs again after every batch of records
+   and as the device starts, so a move cut short is finished with nothing read back from the file beside
+   (`finishBeginning` is gone), and what a device took before it held its genesis goes too. The file beside is
+   named by the genesis the pinned one goes on from, and added to where it is there already. `goOnUnder` moves
+   only from the genesis its caller read (two runs for one genesis: the second does nothing).
+3. **The readers held back are removed** (`readers-held.json`, `withheld`, Agree and No for them). They stopped
+   keys and not content: the device that made no key for someone still showed them the space's heads, served its
+   fetch and let them into its live room, was not written on every path, and its Agree and No were that device's
+   alone. Extending it to content was the other way; the owner chose less. What stands in its place: all is placed
+   before a beginning on an app that is not changed, a beginning less sealed is followed by none, and a fraud by
+   the owner's device is answered by a fork (1013).
+4. **Whom the log from before has met is noted where two devices hold the same records** (`sameRecords`), not
+   after each part of the records one sends.
+5. **Smaller.** `missed` only where a first checkpoint places a beginning its own signer made. What a device lost
+   is said over every beginning it went on from within the week. A genesis of before is taken by the door (the one
+   a genesis held goes on from), so a device that joined after a beginning holds them and one still behind that
+   meets it alone walks forward. `beginInPlace` refuses a state the door's shape would not read. A space sealed of
+   its own (0938) counts in *never less sealed*; the setting for new spaces does not, as it goes both ways.
+   A beginning a device found to differ from the log it held, as it went on under another beside it, is not
+   followed later as the lesser of the two (`Beginning.differed`): the log it was checked against is gone by then,
+   and it would have been followed unchecked (found as the lesser beginnings came to be kept; a test failed one
+   run in two).
+
+Tried in `begun-again.test.ts` (*the second full audit*). Not tried on real devices.
 
 ### Settled by the owner after it was built (24 December)
 

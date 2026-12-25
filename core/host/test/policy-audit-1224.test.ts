@@ -274,7 +274,9 @@ describe('a workspace whose handover can be confirmed by no one', () => {
     await letIn(laptop, cy);
     await meet(laptop, phone);
     await meet(laptop, bos);
-    await phone.cp.writeNow();
+    // Asked to on each (1021): two chains begun apart, the phone's the longer by the end. (Unasked, the phone wrote
+    // none here, the two were as long, and which was read fell to their IDs.)
+    await phone.cp.writeNow(true);
     await laptop.cp.writeNow();
     expect(await laptop.cp.placesHere()).toBe(true);
     await handOver(laptop, bo);

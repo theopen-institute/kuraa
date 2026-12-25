@@ -7,7 +7,7 @@
 // One device writes them at a time: the writer, a signing key (1013, the owner, 23 December: two chains are a fork,
 // and among people who trust each other a fork is theirs to settle). A checkpoint that says so (`appoints`: "the
 // chain's n-th writer is the key I am signed with") makes its key the writer, where there is no writer to go on (none
-// yet; its term ended; its key cut by what this checkpoint places), n is one more than the chain has
+// yet; its term ended; its key cut by its identity's own word in what this checkpoint places, not by a drop), n is one more than the chain has
 // had and the key is a device's of the owner's, as the policy stands at the end of the checkpoint before it (the
 // first: over its own places) and as the log stands with the checkpoint's own places (so an owner who has recovered
 // their identity appoints the device they recovered on, in the checkpoint that places the recovery). Any other
@@ -245,10 +245,13 @@ export function readChain(held: ReadonlyMap<string, MemberRecord>, checkpoints: 
       const policy = step.c ? judged(step) : judged(next);
       const key = c.signers[0]!;
       if (!policy.owner || !judge.is(keysOf(next), key, policy.owner) || policy.out.keys.has(key)) continue;
-      // And only where there is no writer to go on: its term ended before this, or by what this places (its key cut).
-      // Else a second writer, appointed while the first was away, put out what the first had settled meanwhile
-      // (the review of 24 December).
-      if (step.writer && !step.open && !judged(next).out.keys.has(step.writer) && judge.is(keysOf(next), step.writer, policy.owner)) continue;
+      // And only where there is no writer to go on: its term ended before this, or by what this places of its
+      // identity's own word (its key revoked, the identity changed without it). Else a second writer, appointed while
+      // the first was away, put out what the first had settled meanwhile (the review of 24 December). Not by a drop
+      // of the writer's key this places: any key of the owner's can make one, and a key signed out, from before its
+      // own cut was placed, dropped the writer's and appointed itself (the second full audit). A drop ends a writer's
+      // term where the writer places it.
+      if (step.writer && !step.open && judge.is(keysOf(next), step.writer, policy.owner)) continue;
       next.writer = key;
       next.n = c.appoints;
     }

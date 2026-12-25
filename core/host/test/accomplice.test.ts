@@ -880,7 +880,11 @@ describe('who may write the next checkpoint (0931)', () => {
     w.settle(phone);
     expect(w.read().chain).toHaveLength(1);
     w.op({ t: 'drop', key: hex(phone.signing) }, w.laptop);
+    // The laptop does not make itself the writer by placing the drop: any key of the owner's can make one (the second
+    // full audit, R1). The writer places it, and its term is over.
     w.settle(w.laptop);
+    expect(w.read().chain).toHaveLength(1);
+    w.settle(phone);
     expect(w.read().chain).toHaveLength(2);
     expect(w.policy().out.keys.has(hex(phone.signing))).toBe(true);
     w.op(member(person()), w.laptop);

@@ -172,60 +172,6 @@ describe('the log begun again in place (1020)', () => {
     }
   });
 
-  it('a device that was behind at a beginning makes no key of a sealed space for the readers it adds, until a reader says so again', async () => {
-    const w = await workspace();
-    const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id], w.laptop.key as never);
-    await w.laptop.cp.writeNow();
-    await all(w.devices);
-    expect([...(await w.phone.id.policy()).audienceReaders(space)].sort()).toEqual([w.ada.id, w.bo.id].sort());
-    // The phone away: Ada, who made it and reads it, adds Cy on her laptop; the writer confirms it and begins the log again.
-    const there = [w.laptop, w.bos, w.cys];
-    await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
-    await all(there);
-    await w.laptop.cp.writeNow();
-    await all(there);
-    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
-    await all(there);
-    await all(w.devices);
-    for (const d of w.devices) {
-      expect(await d.id.pin(), d.label).toBe(genesis);
-      expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
-    }
-    // Those that held the log checked the state: they make keys for Cy. The phone had the writer's word alone.
-    for (const d of there) expect((await d.id.withheld()).from.size, d.label).toBe(0);
-    const held = await w.phone.id.withheld();
-    expect([...held.from.get(space)!]).toEqual([w.cy.id]);
-    expect(held.asked.has(space)).toBe(true);
-    // Said no to here: no key still, and not asked again.
-    await w.phone.id.declineHeld(space);
-    expect((await w.phone.id.withheld()).asked.size).toBe(0);
-    expect((await w.phone.id.withheld()).from.get(space)?.has(w.cy.id)).toBe(true);
-    // Ada, whom the phone knew as a reader, says on her laptop who reads it under the new log: the phone makes keys for them all.
-    await w.laptop.id.makeSpace(space, [w.ada.id, w.cy.id], w.laptop.key as never);
-    await all(w.devices);
-    await w.laptop.cp.writeNow();
-    await all(w.devices);
-    expect((await w.phone.id.withheld()).from.size).toBe(0);
-  });
-
-  it('agreed to on the device itself, it makes the keys', async () => {
-    const w = await workspace();
-    const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id], w.laptop.key as never);
-    await w.laptop.cp.writeNow();
-    await all(w.devices);
-    const there = [w.laptop, w.bos, w.cys];
-    await w.laptop.id.makeSpace(space, [w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
-    await all(there);
-    await w.laptop.cp.writeNow();
-    await all(there);
-    await w.laptop.id.beginInPlace(w.laptop.key as never);
-    await all(there);
-    await all(w.devices);
-    expect((await w.phone.id.withheld()).from.get(space)?.has(w.cy.id)).toBe(true);
-    await w.phone.id.agreeHeld(space);
-    expect((await w.phone.id.withheld()).from.size).toBe(0);
-  });
-
   it('a device away across two beginnings walks forward through them: each genesis is kept and passed on (the audit of 24 December, 2)', async () => {
     const w = await workspace();
     const first = (await w.laptop.id.pin())!;
@@ -292,7 +238,7 @@ describe('the log begun again in place (1020)', () => {
     expect((await w.laptop.id.begunSaid()).begun).toBeUndefined();
   });
 
-  it('a reader\u2019s change the writer left unplaced as it began again: whom it took out of a sealed space is given no key by the devices that held it', async () => {
+  it('a reader\u2019s change the writer left unplaced as it began again counts for nothing after, and is said on the device that made it', async () => {
     const w = await workspace();
     const space = await w.laptop.id.newSpace([w.ada.id, w.bo.id, w.cy.id], w.laptop.key as never);
     await w.laptop.cp.writeNow();
@@ -313,7 +259,6 @@ describe('the log begun again in place (1020)', () => {
     for (const d of [w.phone, w.bos]) {
       expect(await d.id.pin(), d.label).toBe(genesis);
       expect((await d.id.policy()).audienceReaders(space).has(w.cy.id), d.label).toBe(true);
-      expect([...((await d.id.withheld()).from.get(space) ?? [])], d.label).toEqual([w.cy.id]);
     }
     expect((await w.phone.id.begunSaid()).begun?.mine).toBe(1);
   });
@@ -499,16 +444,24 @@ describe('the full audit of 24 December (1020)', () => {
   it('5: a move under a beginning that was cut short is finished as the device starts', async () => {
     const w = await workspace();
     const pin = (await w.phone.id.pin())!;
+    const before = JSON.parse(JSON.stringify(await w.phone.id.records())) as { sig: string }[];
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
     await give(w.laptop, w.phone);
     expect(await w.phone.id.pin()).toBe(genesis);
-    // As a device stopped after the log of before was let go of and before the pin was moved.
-    await w.phone.id.setPin(pin);
-    expect(await w.phone.id.goOnIfBegun(true)).toBe(true);
+    const after = await kinds(w.phone);
+    // As a device stopped with the pin moved and the log of before still held.
+    const store = (w.phone.id as unknown as { store: { writeRecords(list: unknown[]): Promise<void> } }).store;
+    const held = new Set((await w.phone.id.records()).map((r) => r.sig));
+    await store.writeRecords([...(await w.phone.id.records()), ...before.filter((r) => !held.has(r.sig))]);
+    expect((await kinds(w.phone)).policy).toBeGreaterThan(after.policy!);
+    await w.phone.id.goOnIfBegun();
     expect(await w.phone.id.pin()).toBe(genesis);
+    expect(await kinds(w.phone)).toEqual(after);
     expect(await roles(w.phone, w.people)).toEqual(['admin', 'admin', 'member', null]);
-    const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: unknown[] };
+    const kept = JSON.parse(readFileSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${pin}.json`), 'utf8')) as { records: { sig: string }[] };
     expect(kept.records.length).toBeGreaterThan(8);
+    // Kept once each, though let go of twice.
+    expect(new Set(kept.records.map((r) => r.sig)).size).toBe(kept.records.length);
   });
 
   it('the logs kept beside go as the device lets go of the workspace', async () => {
@@ -539,3 +492,75 @@ describe('the full audit of 24 December (1020)', () => {
     expect(parentsFirst(list).map((x) => (x as { subject: string }).subject)).toEqual(['a', 'b', 'c', 'x', 'y', 's']);
   });
 });
+
+describe('the second full audit of 24 December (1020)', () => {
+  it('B1: a device still under the log of before gives all it holds first: nothing of before is taken again, this device\u2019s own neither', async () => {
+    const w = await workspace();
+    const online = [w.laptop, w.phone, w.bos];
+    // Links and their revocations, and acknowledgements, under the log of before.
+    await w.laptop.id.createLink(null, true, undefined, { key: w.laptop.key as never });
+    await w.laptop.id.acknowledge();
+    await all(w.devices);
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(online);
+    const tidy = await kinds(w.laptop);
+    expect(tidy.policy).toBe(2);
+    expect(tidy.link ?? 0).toBe(0);
+    // Cy's device, still under the log of before, gives what it holds, many times over, before it takes anything.
+    for (let i = 0; i < 3; i++) for (const d of online) await give(w.cys, d);
+    for (const d of online) expect(await kinds(d), d.label).toEqual(tidy);
+    expect((await w.laptop.id.settled()).tail.length).toBe(0);
+    await all(w.devices);
+    expect(await w.cys.id.pin()).toBe(genesis);
+    for (const d of w.devices) expect((await kinds(d)).policy, d.label).toBe(2);
+  });
+
+  it('B1: what is made under the new genesis is taken: a link, its revocation, an acknowledgement', async () => {
+    const w = await workspace();
+    await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(w.devices);
+    await w.laptop.id.createLink(null, true, undefined, { key: w.laptop.key as never });
+    await w.laptop.id.acknowledge();
+    await all(w.devices);
+    for (const d of w.devices) {
+      expect((await kinds(d)).link, d.label).toBe(1);
+      expect((await kinds(d)).ack ?? 0, d.label).toBeGreaterThan(0);
+    }
+  });
+
+  it('B4: going on under one genesis twice changes nothing the second time', async () => {
+    const w = await workspace();
+    const pin = (await w.phone.id.pin())!;
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await give(w.laptop, w.phone);
+    const went = w.phone.id as unknown as { goOnUnder(genesis: string, from: string): Promise<boolean>; beginnings: { get(): Promise<unknown[]> } };
+    const noted = (await went.beginnings.get()).length;
+    const held = await kinds(w.phone);
+    expect(await went.goOnUnder(genesis, pin)).toBe(false);
+    expect(await went.goOnUnder(genesis, genesis)).toBe(false);
+    expect((await went.beginnings.get()).length).toBe(noted);
+    expect(await kinds(w.phone)).toEqual(held);
+    expect(existsSync(join((w.phone.id as unknown as { stateDir: string }).stateDir, LOGS_BEFORE, `${genesis}.json`))).toBe(false);
+  });
+
+  it('B6: a device that joined after a beginning takes the genesis of before, so one still behind that meets it alone walks forward', async () => {
+    const w = await workspace();
+    const first = (await w.laptop.id.pin())!;
+    const online = [w.laptop, w.phone, w.bos];
+    const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
+    await w.laptop.cp.writeNow();
+    await all(online);
+    const eve = someone('Eve');
+    const eves = (await letIn(w.laptop, eve))!;
+    await w.laptop.cp.writeNow();
+    await all([...online, eves]);
+    expect((await eves.id.records()).some((r) => r.kind === 'policy' && r.subject === first)).toBe(true);
+    // Cy's device meets Eve's alone.
+    await meet(eves, w.cys);
+    await meet(eves, w.cys);
+    expect(await w.cys.id.pin()).toBe(genesis);
+  });
+});
+

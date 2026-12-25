@@ -117,7 +117,7 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   const tail: string[] = [];
   const waits = new Map<string, string>();
   /** `rank`: which goes first of those free to go. */
-  interface Node { key: string; r: MemberRecord; rank: number; needs: number }
+  interface Node { key: string; r: MemberRecord; rank: number; needs: number; admits?: Set<string> }
   const nodes = new Map<string, Node>();
   const node = (key: string, r: MemberRecord, rank: number) => nodes.set(key, { key, r, rank, needs: 0 });
   // The identities' changes: each after the one before it; which brought in each of an identity's keys.
@@ -223,8 +223,9 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
     }
     return false;
   };
-  // What each rests on, of the tail.
+  // What each rests on, of the tail; and the joins that wait for each admit.
   const next = new Map<string, Node[]>();
+  const letting = new Map<string, Node[]>();
   for (const n of nodes.values()) {
     const r = n.r;
     const on: (string | undefined)[] = [];
@@ -238,7 +239,16 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
       // admit (dated ahead, and held back as it came) was not among what the join had seen, and the join, falling
       // before it, was no one's letting in (the audit of 24 December: 0.36.4 had such people in).
       // Not an admit that itself rests on the join (someone left and tried the same link again): the two were a ring.
-      if (r.op?.t === 'join') on.push(...claimsOn(r.op.granter, r.n), ...(admits.get(`${r.op.link}\0${r.signer}`) ?? []).filter((a) => !restsOn(a.slice(2), r.subject)));
+      // Waited for apart (below): two such joins, each with an admit that rests on the other, are a ring too.
+      if (r.op?.t === 'join') {
+        on.push(...claimsOn(r.op.granter, r.n));
+        for (const a of new Set(admits.get(`${r.op.link}\0${r.signer}`) ?? [])) {
+          if (!nodes.has(a) || on.includes(a) || restsOn(a.slice(2), r.subject)) continue;
+          (n.admits ??= new Set()).add(a);
+          n.needs++;
+          letting.set(a, [...(letting.get(a) ?? []), n]);
+        }
+      }
       // A key dropped: after the claims on it, or an admin's drop of the owner's new key, falling before its claim,
       // found it no one's and counted.
       if (r.op?.t === 'drop') on.push(...claimsOn(r.op.key, r.n));
@@ -255,28 +265,51 @@ export function logOrder(records: readonly MemberRecord[], workspace: string, pl
   // one that nothing rests on after them all: before it, what its keys had made would be by a key cut.
   const at = new Map(linear.map((id, i) => [`p:${id}`, i]));
   const when = new Map<string, number>();
-  const first0 = (n: Node): number => {
-    let w = when.get(n.key);
-    if (w !== undefined) return w;
-    w = at.get(n.key) ?? Infinity;
-    when.set(n.key, w);
-    for (const c of next.get(n.key) ?? []) w = Math.min(w, first0(c));
-    when.set(n.key, w);
-    return w;
+  // Not by calling itself: under a cut the operations rest on one another as deep as the log is long.
+  const first0 = (root: Node): number => {
+    if (when.has(root.key)) return when.get(root.key)!;
+    when.set(root.key, at.get(root.key) ?? Infinity);
+    for (const stack = [{ n: root, i: 0 }]; stack.length;) {
+      const top = stack.at(-1)!;
+      const c = (next.get(top.n.key) ?? [])[top.i++];
+      if (!c) {
+        stack.pop();
+        const under = stack.at(-1);
+        if (under) when.set(under.n.key, Math.min(when.get(under.n.key)!, when.get(top.n.key)!));
+      } else if (when.has(c.key)) when.set(top.n.key, Math.min(when.get(top.n.key)!, when.get(c.key)!));
+      else {
+        when.set(c.key, at.get(c.key) ?? Infinity);
+        stack.push({ n: c, i: 0 });
+      }
+    }
+    return when.get(root.key)!;
   };
   const cutAt = (n: Node) => (n.rank === CUT ? first0(n) : 0);
   const by = (a: number, b: number) => (a === b ? 0 : a < b ? -1 : 1);
   const ready = new TinyQueue<Node>([], (a, b) => a.rank - b.rank || by(cutAt(a), cutAt(b)) || least(a.key, b.key));
   for (const n of nodes.values()) if (!n.needs) ready.push(n);
-  // No ring is meant: an operation rests on operations and claims (a join on its admit too, unless that rests on
-  // it), a claim on an identity's change, a change on the one before it, a revocation on operations and a change,
-  // and nothing rests on a revocation.
-  for (let n = ready.pop(); n; n = ready.pop()) {
-    tail.push(n.key);
-    for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
+  // No ring is meant: an operation rests on operations and claims, a claim on an identity's change, a change on the
+  // one before it, a revocation on operations and a change, and nothing rests on a revocation. A join waits for its
+  // admit too, unless that rests on it, and only while something else is free to go.
+  const gone = new Set<string>();
+  for (;;) {
+    for (let n = ready.pop(); n; n = ready.pop()) {
+      tail.push(n.key);
+      gone.add(n.key);
+      for (const c of next.get(n.key) ?? []) if (--c.needs === 0) ready.push(c);
+      for (const c of letting.get(n.key) ?? []) if (c.admits?.delete(n.key) && --c.needs === 0) ready.push(c);
+    }
+    // Nothing free, and joins that wait only for their admits (a ring through them: the second full audit): the
+    // least of them goes without, and what rests on it after. It then falls before its admit, as it would have
+    // with no such wait, and counts or not as the log has it there.
+    const stuck = [...nodes.values()].filter((n) => !gone.has(n.key) && !!n.admits?.size && n.needs === n.admits.size).sort((a, b) => least(a.key, b.key))[0];
+    if (!stuck) break;
+    stuck.admits!.clear();
+    stuck.needs = 0;
+    ready.push(stuck);
   }
   // Were there one all the same, its entries go last, in one order, not lost.
-  if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !tail.includes(k)).sort());
+  if (tail.length < nodes.size) tail.push(...[...nodes.keys()].filter((k) => !gone.has(k)).sort());
   tail.push(...early, ...left.map((id) => `p:${id}`));
   const first = tail.findIndex((k) => waits.has(k));
   if (!lacks) for (const key of tail) put(key);

@@ -129,7 +129,7 @@ function device(of: ReturnType<typeof person> | null, o: { xwing?: boolean; carr
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-space-keys-'));
   dirs.push(dir);
   const d = { of, signing: crypto.keyPair(), box: box(), xwing: o.xwing === false ? null : xwingMake(), carries: !!o.carries, links: [] as FakeLink[], held: new Set<string>() } as unknown as Device;
-  const identity = { policy: async () => world.policy, sealing: async () => sealing(), withheld: async () => ({ from: (d as unknown as { withheld?: Map<string, Set<string>> }).withheld ?? new Map(), asked: new Set() }) } as unknown as Identity;
+  const identity = { policy: async () => world.policy, sealing: async () => sealing() } as unknown as Identity;
   d.ring = new SpaceKeyring({
     stateDir: () => dir,
     workspace: () => WS,
@@ -222,32 +222,6 @@ describe('a space’s keys', () => {
     const fromCy = laptop.links.find((l) => l.to === cys)!;
     await laptop.ring.take(fromCy as unknown as PeerLink, { type: 'space-keys', records: [theirs.epoch] });
     expect((await laptop.ring.records()).length).toBe(held);
-  });
-
-  it('are made by a device for no reader it withholds them from (1020), whom other readers’ devices seal for; no new epoch for that', async () => {
-    world.devices = [];
-    world.sealed = true;
-    world.policy = policyWith({ t: 'space', id: SPACE, audience: [ada.id, bo.id, cy.id] });
-    const laptop = device(ada);
-    const phone = device(ada);
-    const cys = device(cy);
-    // The phone was behind at a beginning of the log: Cy a reader by the writer's word alone.
-    (phone as unknown as { withheld: Map<string, Set<string>> }).withheld = new Map([[SPACE, new Set([cy.id])]]);
-    await join2(laptop, phone);
-    await join2(phone, cys);
-    const made = await phone.ring.prepare(SPACE);
-    await settle();
-    const forCy = [cys.xwing!, cy.backupXwing!].map((k) => lockboxFor(hex(k)));
-    const lockboxes = async (d: Device) => (await d.ring.records(SPACE)).filter((r) => r.kind === 'lockbox').map((l) => l.for);
-    expect((await lockboxes(phone)).some((f) => forCy.includes(f))).toBe(false);
-    expect(await phone.ring.sealToNamed()).toBe(0);
-    expect(await cys.ring.open(SPACE, made!.epoch)).toBeNull();
-    // The laptop, which checked the state, seals the same epoch for Cy; the phone then seals under it still.
-    expect(await laptop.ring.sealToNamed()).toBeGreaterThan(0);
-    await settle();
-    expect((await lockboxes(phone)).some((f) => forCy.includes(f))).toBe(true);
-    expect((await phone.ring.prepare(SPACE))!.epoch).toBe(made!.epoch);
-    world.sealed = false;
   });
 
   it('give a device held back nothing (0670): no lockbox said or answered, until it is shown in', async () => {

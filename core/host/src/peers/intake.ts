@@ -3,8 +3,9 @@
 // device writes. A device full of operations takes only the owner's and the admins' (records.ts, HELD_MOST). Records of who people are past their maker's share (peopleQuota.ts) are let
 // go of, the rest taken. Part of Identity (identity.ts), which it reaches through IntakeContext.
 import { checkpointsBefore } from './checkpoints.js';
-import { fullFor, HELD_MOST, judge, policyEntry, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
+import { fullFor, HELD_MOST, judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
 import type { Policy } from './policy.js';
+import { followsFrom } from './policyOrder.js';
 import type { SerialQueue } from '../base/serial.js';
 import type { KeyPair } from '../base/keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';
@@ -138,12 +139,11 @@ export class RecordIntake {
   /** Where the log has begun again here (1020): what the door then asks (records.ts, Standing.begun). */
   private async begun(workspace: string | undefined): Promise<Pick<Standing, 'begun'>> {
     const pin = (await this.ctx.pin?.()) ?? null;
-    const records = (await this.ctx.records()).filter((r) => r.workspace === workspace);
-    const genesis = pin ? records.find((r) => r.kind === 'policy' && r.subject === pin) : undefined;
-    const op = genesis ? policyEntry(genesis).op : undefined;
-    if (!pin || op?.t !== 'genesis' || !op.state.after) return {};
-    const ids = (kind: RecordKind) => new Set(records.filter((r) => r.kind === kind).map((r) => r.subject));
-    return { begun: { pin, from: op.state.after, ops: ids('policy'), checkpoints: ids('checkpoint') } };
+    if (!pin || !workspace) return {};
+    // What follows from the pinned genesis, not all that is held: the genesis of each beginning before it is kept
+    // too, and the log of before named those as its first parents (the second full audit).
+    const follows = followsFrom(await this.ctx.records(), workspace, pin);
+    return follows.from ? { begun: { pin, ...follows } } : {};
   }
 
   /**
@@ -230,7 +230,8 @@ export class RecordIntake {
         if (verdict === 'take') {
           // One that says what a newer record says already is passed over: nothing changes.
           if (!(await this.ctx.store.keepRecord(r))) continue;
-          if (r.kind === 'policy') standing.begun?.ops.add(r.subject);
+          // Not a genesis: what descends from another is not of this log (the standing is read again after the round).
+          if (r.kind === 'policy' && r.op?.t !== 'genesis') standing.begun?.ops.add(r.subject);
           if (r.kind === 'policy') standing.held = (standing.held ?? 0) + 1;
           if (r.kind === 'checkpoint') standing.begun?.checkpoints.add(r.subject);
           // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.

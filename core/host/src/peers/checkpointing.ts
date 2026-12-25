@@ -329,9 +329,14 @@ export class Checkpointing {
     return read.ended && read.writer === key && (await this.another(read, key));
   }
 
-  /** Whether there is no writer to wait for: none yet, its term ended by a handover, or its key no longer the owner's (revoked, or left behind by a recovery). */
+  /**
+   * Whether there is no writer to wait for: none yet, its term ended (a handover; its own key's drop, placed by
+   * itself), or its key no longer the owner's by their identity's word (revoked, or left behind by a recovery). Not
+   * where its key is dropped and the drop not placed by it: no checkpoint appoints over it for that (checkpoints.ts;
+   * the second full audit), and one written would count for nothing.
+   */
   private async vacant(read: SettledRecords): Promise<boolean> {
-    if (!read.writer || read.open || (await this.ctx.identity.policy()).out.keys.has(read.writer)) return true;
+    if (!read.writer || read.open) return true;
     const owner = read.owner ?? (await this.ctx.identity.policy()).owner;
     // Whose the key is now: one revoked or left behind is no one's (personOfKey answers for those too).
     return (await this.ctx.identity.personOf(read.writer))?.key !== owner;

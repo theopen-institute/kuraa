@@ -5,6 +5,10 @@ changes: [0376, 0433, 0916, 0974, 1025]
 ---
 # 1029 · A workspace's new secret taken from your list, by a device signed in again
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1030](1030-a-claim-of-yours-stays-in-your-list.md).
+<!-- /made -->
+
 **Status: done**, not yet tried on devices. Asked for by the owner (2026-12-25), after
 [1025](1025-settings-met-again-and-where-each-workspace-is.md) left it open.
 
@@ -54,7 +58,7 @@ new secret: nothing here lets it in by what it knew.
 ## Not decided
 
 - Two devices of yours, one with a workspace you claimed and one still with the workspace as it was, each write its
-  entry in your list by turns, as before this record.
+  entry in your list by turns, as before this record. *Settled by [1030](1030-a-claim-of-yours-stays-in-your-list.md).*
 
 ## Later
 

@@ -266,6 +266,57 @@ test('Settings › You says where else each workspace is, and when your settings
   }
 });
 
+test('the words of Reconnect… stay until they are answered, though what offered them is over meanwhile (1035)', async ({ page }) => {
+  const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-'));
+  const hub = await startHub({ root, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
+  await hub.hub.create('Grant');
+  const since = Date.now() - 4 * 86_400_000;
+  let apart = true;
+  let state = 'waiting';
+  const cancelled: string[] = [];
+  let ahead = 0;
+  await page.route('**/hub/api/yours', (route) => route.fulfill({ json: { workspaces: [], arriving: false, computers: [], ...(apart ? { unmet: [{ name: 'MacBook', since }] } : {}) } }));
+  // A device whose identity's key is on the MacBook; the pairing's network answered here.
+  await page.route('**/api/person', async (route) => {
+    const r = await route.fetch();
+    const b = (await r.json()) as { person: { identity: object | null } };
+    if (b.person.identity) b.person.identity = { ...b.person.identity, keyHere: null };
+    await route.fulfill({ response: r, json: b });
+  });
+  await page.route('**/api/pair/ahead', (route) => {
+    ahead++;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/api/pair', (route) => route.fulfill({ status: 201, json: { id: 'words', code: 'clap grace carpet brief', expires: Date.now() + 600_000 } }));
+  await page.route('**/api/pair/words', (route) => {
+    if (route.request().method() === 'DELETE') cancelled.push(state);
+    return route.fulfill({ json: route.request().method() === 'DELETE' ? { ok: true } : { state } });
+  });
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+    await openYourSettings(page);
+    const lost = page.getByTestId('settings-unmet');
+    await expect(lost).toContainText('Your settings last synced with MacBook 4 days ago.');
+    await expect.poll(() => ahead).toBe(1);
+    await lost.getByTestId('unmet-words').click();
+    await expect(page.getByTestId('pairing-code')).toHaveText('clap grace carpet brief');
+    // Its syncing stops to start again under its new key: nothing is known apart meanwhile.
+    apart = false;
+    await page.waitForResponse('**/hub/api/yours', { timeout: 30_000 });
+    await page.waitForResponse('**/api/pair/words');
+    await expect(page.getByTestId('pairing-code')).toBeVisible();
+    await expect(lost).toContainText('Your settings last synced with MacBook 4 days ago.');
+    expect(cancelled).toEqual([]);
+    state = 'paired';
+    await expect(lost).toHaveCount(0);
+    await expect(page.getByTestId('person-status')).toBeVisible();
+    expect(cancelled).toEqual([]);
+  } finally {
+    await hub.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('people are invited from the app: a link for anyone, joined elsewhere, then revoked', async ({ page }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);

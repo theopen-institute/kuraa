@@ -134,19 +134,24 @@ export const pairingRoutes: Route<PersonHere>[] = [
       shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box, asked.xwing);
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; xwing?: unknown; you?: unknown };
-        await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
+        // Refused here, said here (1035): the other device is told only that this one did not finish.
+        await keysDo(async () => void (await keys.keepVouched(r.vouched, asked))).catch((e: Error) => {
+          host.log(`this device’s words were answered, and the answer not taken: ${e.message}`);
+          throw e;
+        });
         // Its X-Wing key as your identity named it in the same act (0755); none where it asked with none (named later).
         await keys.keepXwingAnswered(r.xwing, asked).catch((e: Error) => host.log(`this device’s X-Wing key: ${e.message}`));
-        // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
-        if (asked.pending) {
-          await host.person.comeBack();
-        }
         // Your settings' workspace, and the key they are sealed with, as the holder has them (0205, 0454).
         const you = keys.youOf(r.you);
         if (you?.seal) await keepSealKey(you.seal, host.keys.file);
-        if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
-        await personChanged(host);
         host.log('this device was vouched for by your identity’s holder (0454)');
+        // Answered now (1035): what follows takes a phone many seconds, longer than the other device waits.
+        void (async () => {
+          // A new signing key (another identity's was here): each copy starts again with it, as signing in again does.
+          if (asked.pending) await host.person.comeBack();
+          if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
+          await personChanged(host);
+        })().catch((e: Error) => host.log(`this device going on as the one vouched for: ${e.message}`));
         return JSON.stringify({ ok: true });
       };
     } else if (kind === 'move') {

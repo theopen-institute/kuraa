@@ -99,6 +99,8 @@ const props = defineProps<{
   /** The open document, what it is called, and its header (if its format has one). */
   path: string | null;
   docName: string | null;
+  /** The files opened lately here (0955), for Document to open one of with none open (1023). */
+  recentDocuments?: { path: string; name: string }[];
   header: { type: DocumentType; version: number; hidden?: string[] } | null;
   /** The workspace is shared with other people's devices: the open document's Permissions… is offered (0646, 0656). */
   shared?: boolean;
@@ -174,6 +176,8 @@ const emit = defineEmits<{
   permissions: [path: string];
   /** A file to open (0687: the owner's, left out of their file list). */
   openFile: [path: string];
+  /** A document chosen in Document with none open (1023): opened behind the window, which stays. */
+  openDocument: [path: string];
 }>();
 
 /** This device's features are Components' Device tab's (1007; Host's from 0485): a place asking for them (a component's) opens it there. */
@@ -446,7 +450,9 @@ function onEscape() {
             :shared="shared ?? false"
             :api="api"
             :person="{ name: settings.name, email: settings.email, color: settings.color }"
+            :recent="recentDocuments"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
+            @open-document="(p) => emit('openDocument', p)"
           />
           <!-- Read again for each workspace opened while the window is (0552). -->
           <SettingsWorkspace

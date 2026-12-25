@@ -119,6 +119,8 @@ export const settingsStrings = {
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
     noDocument: 'Open a document to change its settings.',
+    /** Beneath it (1023): the documents opened lately, to open one there. */
+    openRecent: 'Open a recent document…',
     documentNone: 'This kind of document has no settings of its own.',
     noWorkspace: 'Open a workspace to change its settings.',
     /** In the bar at the window's foot, on a phone at the foot of the list (0552): another workspace opened, Settings staying open on it. */

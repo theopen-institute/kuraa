@@ -300,7 +300,7 @@ test('the formatting bar (0315): on a touch screen while the text is edited, wha
 
 /**
  * What a finger must hit, on the screen as it is, under 44px either way (0318): each its own target, or its label's
- * (a checkbox in one); a (?) the press reaches from around (14px). A field drawn inside a box of 44 is 2px short of it.
+ * (a checkbox in one); a (?) the press reaches from around (14px), and a link in a sentence (12px, 1023). A field drawn inside a box of 44 is 2px short of it.
  */
 async function small(page: Page): Promise<string[]> {
   await page.waitForTimeout(300);
@@ -312,9 +312,11 @@ async function small(page: Page): Promise<string[]> {
       if (!own.width || !own.height || own.bottom < 0 || own.top > innerHeight || own.right < 0 || own.left > innerWidth) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('.ProseMirror, [aria-hidden=true]')) continue;
-      const r = (el.closest('label') ?? el).getBoundingClientRect();
-      const grow = el.classList.contains('help-tip-button') ? 28 : 0;
-      if (r.height + grow >= 42 && r.width + grow >= 42) continue;
+      // (A label laid out as its parent's grid, `display: contents`, has no box: the field's own.)
+      const label = el.closest('label')?.getBoundingClientRect();
+      const r = label?.width ? label : own;
+      const [across, down] = el.classList.contains('help-tip-button') ? [28, 28] : el.matches('button.link') ? [16, 24] : [0, 0];
+      if (r.height + down >= 42 && r.width + across >= 42) continue;
       out.add(`${el.dataset.testid ?? el.className} ${Math.round(r.width)}x${Math.round(r.height)}`);
     }
     return [...out];
@@ -414,8 +416,19 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await expect(page.getByTestId('settings-close')).toBeHidden();
   // A topic of components' settings (1009).
   await page.getByTestId('settings-tab-editor').tap();
-  await expect(page.getByTestId('topic-card-formatting')).toBeVisible();
+  await expect(page.getByTestId('topic-card-opens-as')).toBeVisible();
   expect(await small(page)).toEqual([]);
+  // A finger resting on a menu selects none of its words (1023).
+  expect(await page.getByTestId('opens-as-rmarkdown').evaluate((el) => getComputedStyle(el).webkitUserSelect)).toBe('none');
+  // A link in a sentence is the words' size, in their line (1023), and pressed from just outside it all the same.
+  const link = page.getByTestId('topic-theme');
+  await link.scrollIntoViewIfNeeded();
+  expect((await link.boundingBox())!.height).toBeLessThan(30);
+  expect((await page.locator('.topic-elsewhere').boundingBox())!.height).toBeLessThan(60);
+  expect(await link.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top - 8) === el;
+  })).toBe(true);
   await page.getByTestId('settings-back').tap();
   // Components' boxes.
   await page.getByTestId('settings-tab-components').tap();

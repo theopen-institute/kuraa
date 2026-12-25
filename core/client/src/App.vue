@@ -1826,6 +1826,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       :owner-off="ownerOff"
       :path="settingsPath"
       :doc-name="settingsPath ? fileName : null"
+      :recent-documents="settingsPath ? [] : recent.listed(recentKey(), null, (p) => fileByPath.has(p)).map((p) => ({ path: p, name: nameOf(p) }))"
       :shared="sharedWithDevices"
       :header="header"
       :opening="!!path && !!type && !drafts.has(path) && !activeView"
@@ -1868,6 +1869,7 @@ watch([treeListed, folderMarks, orders, marksAsked, features, path, mainView, ()
       @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
+      @open-document="(p: string) => select(p)"
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"
       @close="closeSettings"
     />

@@ -32,6 +32,11 @@
 .devices-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .devices-link { border: 0; background: none; padding: 0; margin-left: 4px; color: var(--accent); font: inherit; cursor: pointer; }
 .devices-link.devices-inline { margin: 0; text-decoration: underline; text-underline-offset: 2px; }
+/* In a sentence, the words' size on a touch screen too, its target a finger's from around (1023). */
+@media (pointer: coarse) {
+  .devices-link.devices-inline { position: relative; min-width: 0; min-height: 0; }
+  .devices-link.devices-inline::after { content: ''; position: absolute; inset: -12px -8px; }
+}
 .devices-filter { margin: var(--sp-4) var(--sp-12) var(--sp-6); width: calc(100% - 24px); font-size: var(--fs-12); }
 .devices-tree-row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); min-width: 0; }
 .devices-tree-row:hover:not(:disabled), .devices-tree-row:focus-visible { background: var(--selected); }

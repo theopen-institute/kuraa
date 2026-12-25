@@ -312,7 +312,9 @@ async function small(page: Page): Promise<string[]> {
       if (!own.width || !own.height || own.bottom < 0 || own.top > innerHeight || own.right < 0 || own.left > innerWidth) continue;
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || Number(cs.opacity) === 0 || el.closest('.ProseMirror, [aria-hidden=true]')) continue;
-      const r = (el.closest('label') ?? el).getBoundingClientRect();
+      // With its label, which presses it too; one laid out as no box (`display: contents`) has no size of its own.
+      const label = el.closest('label')?.getBoundingClientRect();
+      const r = label?.width && label.height ? label : own;
       const grow = el.classList.contains('help-tip-button') ? 28 : 0;
       if (r.height + grow >= 42 && r.width + grow >= 42) continue;
       out.add(`${el.dataset.testid ?? el.className} ${Math.round(r.width)}x${Math.round(r.height)}`);

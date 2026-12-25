@@ -157,9 +157,15 @@ describe('live edits, by the rule history is judged by (1000 R1)', () => {
     const release = holdRecords(b);
     await a.host.peers!.setRule('notes.md', [ada.id]);
     await until(() => !takes(a, b), 10_000, 'the rule on Ada’s device');
-    // At once: his room may go to the session hers goes on in, before he hears of the rule.
-    type(bos, 'We counted', 'Bo was here. ');
-    await until(() => file(dirB).includes('Bo was here') && git(dirB, 'status', '--porcelain') === '', 15_000, 'committed on Bo’s device');
+    // At once: his room may go to the session hers goes on in, before he hears of the rule (on a slow computer, before he
+    // types). His page follows it there, as the app does. While his device leads, what he types is committed on it; in a
+    // session hers leads, it is in his room alone, as hers does not take it.
+    await until(async () => {
+      bos = await follow(bos, b, BO);
+      if (!bos.read().textContent.includes('Bo was here')) type(bos, 'We counted', 'Bo was here. ');
+      if (b.host.liveRooms()[0]?.leading === false && a.host.liveRooms()[0]?.leading) return roomText(b).includes('Bo was here');
+      return file(dirB).includes('Bo was here') && git(dirB, 'status', '--porcelain') === '';
+    }, 15_000, 'Bo’s words on his device');
     expect(roomText(a)).not.toContain('Bo was here');
 
     await release();

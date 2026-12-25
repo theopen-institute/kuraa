@@ -5,6 +5,10 @@ changes: [0389, 0651, 0071, 0524, 0911]
 ---
 # 0985 · A lost device looked for in a moment, a network change acted on, and a page that asks in airplane mode
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1032](1032-a-device-turned-away-waits-and-says-so.md).
+<!-- /made -->
+
 > Changes 0389 (what a network change does), 0651 (when the workspace's devices are looked up at once), 0071 (the
 > schedule's first wait), 0524 (the page's cache) and 0911 (a reading shared while on its way).
 

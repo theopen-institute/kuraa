@@ -53,4 +53,34 @@ describe('Reaching', () => {
     expect(dialKnown).toHaveBeenCalledTimes(2);
     r.close();
   });
+
+  // 1032: a server let a laptop in, the laptop told it to go, and the server looked for it as for a device lost, two
+  // seconds on: some 780 times in 22 minutes.
+  it('looks for a device that turned this one away less and less often, and for one lost in a moment', async () => {
+    const { r, dialKnown } = reaching();
+    const refuser = 'b'.repeat(64);
+    // Met at each look, and told to go at once.
+    dialKnown.mockImplementation(async () => {
+      r.lookOn(refuser);
+      return undefined;
+    });
+    r.lookOn(refuser);
+    await vi.advanceTimersByTimeAsync(22 * 60_000);
+    // 15 s, then 1, 2, 4 and 8 minutes on, each up to a quarter more.
+    expect(dialKnown.mock.calls.length).toBeGreaterThanOrEqual(4);
+    expect(dialKnown.mock.calls.length).toBeLessThanOrEqual(6);
+    // Turned away by it again a day later: from the schedule's start.
+    r.stopLooking();
+    await vi.advanceTimersByTimeAsync(24 * 3600_000);
+    dialKnown.mockReset();
+    r.lookOn(refuser);
+    await vi.advanceTimersByTimeAsync(15_000 * 1.25 + 1000);
+    expect(dialKnown).toHaveBeenCalledTimes(1);
+    // Lost, not turned away: in a moment.
+    dialKnown.mockClear();
+    r.lookSoon(2000);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(dialKnown).toHaveBeenCalledTimes(1);
+    r.close();
+  });
 });

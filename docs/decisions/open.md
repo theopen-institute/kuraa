@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 500 left for later, in 398 records.
+334 not decided and 500 left for later, in 399 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
-- [Sync, history and backups](#sync-history-and-backups): 118
+- [Sync, history and backups](#sync-history-and-backups): 119
 - [Identity, keys and permissions](#identity-keys-and-permissions): 118
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
@@ -1834,6 +1834,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Each try copies from the one device that vouched (or the server a recovery found).
 - A try looks for two minutes of every three while none is open.
+
+### [1032](1032-a-device-turned-away-waits-and-says-so.md) A device turned away is met less and less often, and the one that turned it away says so
+
+*Not decided* ([Not decided](1032-a-device-turned-away-waits-and-says-so.md#not-decided)):
+
+- A device whose records say a member knows it, where that member lost those records (its folder put back from before, say): it shows the link it joined by without the link's key's word, and is told to go before it can…
 
 ## Identity, keys and permissions
 

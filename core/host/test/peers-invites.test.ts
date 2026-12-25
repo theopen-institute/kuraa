@@ -402,6 +402,32 @@ describe('what a device says to whoever connects', () => {
     expect(said.filter((m) => m.type === 'bye')).toHaveLength(1);
   });
 
+  // 1032: the device turning another away said nothing in its own log, and only it knows why.
+  it('says in its log which device it turned away and why: once for each reason, and so many an hour', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    node.events = {};
+    const logged: string[] = [];
+    (node as unknown as { o: { log(m: string): void } }).o.log = (m) => void logged.push(m);
+    const lines = () => logged.filter((m) => m.startsWith('peers: turned '));
+    const met = async (key: string, name: string, workspace: string) => {
+      const link = new StandIn(key, []);
+      await (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, { type: 'hello', workspace, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name } as ControlMessage);
+      return link;
+    };
+    const ws = (await node.identity.workspace())!.id;
+    const key = 'c'.repeat(64);
+    const link = await met(key, 'server\nforged', ws);
+    // Not one lost, to be looked for at once.
+    expect(link.refused).toBe(true);
+    await met(key, 'server\nforged', ws);
+    expect(lines()).toEqual(['peers: turned server forged (cccccccc…) away: not in this workspace']);
+    await met(key, 'server\nforged', 'ff'.repeat(16));
+    expect(lines()).toHaveLength(2);
+    for (let i = 0; i < 40; i++) await met(crypto.randomBytes(32).toString('hex'), 'stranger', ws);
+    expect(lines()).toHaveLength(20);
+  });
+
   // The audit of 2026-12: a want saying it holds nothing was answered with every record, each time it was sent.
   it('answers a device asking for records again and again a few times at once, then the rest together, once', async () => {
     const a = await start(repo());

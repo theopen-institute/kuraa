@@ -107,9 +107,10 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(yours.getByTestId('group-toggle:formats')).toHaveAttribute('aria-expanded', 'false');
     await expect(yours.getByTestId('group-toggle:system')).toHaveAttribute('aria-expanded', 'true');
     await yours.getByTestId('group-toggle:formats').click();
-    // What the host lets code do, said in Running code (0201, 1009), its page having the way there: nothing runs here.
+    // What the host lets code do, said in Running code (0201, 1009) and on its page (1027): nothing runs here.
     await openComponentPage(page, 'code');
-    await page.getByTestId('open-topic-running-code').click();
+    await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
+    await page.getByTestId('settings-tab-running-code').click();
     await expect(page.getByTestId('host-allows-run')).toHaveText('Code in documents doesn’t run here.');
     await expect(page.getByTestId('host-allows-network')).toHaveCount(0);
     await expect(page.getByTestId('host-allows-installs')).toBeVisible();

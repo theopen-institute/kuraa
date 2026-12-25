@@ -20,6 +20,10 @@ const to = ref('');
 const daily = ref(false);
 /** Your servers that take reports, as each said (asked of them: a few seconds). */
 const places = ref<{ name: string; to: string }[]>([]);
+/** Your other servers, each with whether it answered (1026): listed too, not to be chosen, saying why. */
+const without = ref<{ name: string; reached: boolean }[]>([]);
+/** Your servers not heard from yet (1026): said in the list, so it is not taken for all there is. */
+const asking = ref(true);
 /** Another server's address being typed. */
 const other = ref(false);
 const typed = ref('');
@@ -35,8 +39,10 @@ onMounted(async () => {
   to.value = you?.reportsTo ?? '';
   daily.value = you?.reportsDaily === true;
   const where = await props.hub.thisDevice.reportPlaces().catch(() => null);
+  asking.value = false;
   if (!where) return;
   places.value = where.places;
+  without.value = where.without;
   // Named by the server keeping your identity, where you named none.
   if (!to.value && where.to) to.value = where.to;
 });
@@ -119,6 +125,8 @@ function choose(value: string): void {
         </div>
         <select :id="`${id}-to`" :value="chosen" data-testid="reports-to" @change="choose(($event.target as HTMLSelectElement).value)">
           <option v-for="c in choices" :key="c.value" :value="c.value">{{ c.label }}</option>
+          <option v-if="asking" disabled value="">{{ S.reports.asking }}</option>
+          <option v-for="(s, i) in without" :key="i" disabled value="">{{ s.reached ? S.reports.takesNone(s.name) : S.reports.notReached(s.name) }}</option>
         </select>
         <input
           v-if="typing"

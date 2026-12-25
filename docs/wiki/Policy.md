@@ -144,7 +144,7 @@ names the signing key it is said with and carries that key's signature
   passes over one said by no key of theirs before judging anything for it
   ([0974](../decisions/0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md)). Servers and
   admins order nothing: a server is a relay with storage, which makes and judges no change (0066).
-- **Written as changes come.** The writer, holding records the chain does not place, writes the next checkpoint
+- **Written as changes come.** The writer (in the app, the workspace's *primary device*), holding records the chain does not place, writes the next checkpoint
   after a wait of a second or two, placing all that waits in one. Another device of the owner's writes only to become
   the writer, and only where there is none to go on: no checkpoint yet, the workspace handed on, the writer's key
   revoked or left behind by a recovery (the checkpoint that appoints the next places that cut, the owner's
@@ -153,10 +153,10 @@ names the signing key it is said with and carries that key's signature
   was offline, that would put out what the first writer had settled meanwhile. So **a writer that is away is waited for**, the changes counting all the same from the part not placed;
   **a writer that is lost is signed out by its owner (Settings › You), and another device of theirs takes over**
   (by itself where it is the one device they have left in the workspace, else the one they choose: People,
-  **Confirm changes on this device**; [1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)), also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
+  **Make this the primary device**; [1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)), also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
-  **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Confirm changes on another
-  device…**): it ends its term, and the owner chooses **Confirm changes on this device** on another of theirs, or on
+  **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Change the primary
+  device…**): it ends its term, and the owner chooses **Make this the primary device** on another of theirs, or on
   the first again. A workspace taken off the writer's computer says the same.
 - **Which branch is read, of several.** One whose writer's key its owner has signed out since goes after every
   other; then the one with the most writers appointed, then the longest, then the one
@@ -344,7 +344,7 @@ as the workspace opens, by the rule it followed it by; a device pinned to an old
 it as its owner alone, and judges what followed it by today's rules.
 
 **The log begun again in place** ([1020](../decisions/1020-the-log-begun-again-in-place.md)). The owner's device
-that confirms the changes (the writer) can make a new genesis that carries the policy's state in full, as it stands
+that settles the changes (the writer) can make a new genesis that carries the policy's state in full, as it stands
 with everything confirmed, and says which genesis it goes on from. Every device goes on under it by itself: it pins
 it and lets go of the operations, checkpoints and invitation links of before, keeping each beginning's genesis, so
 that a device away across several walks forward through them; no one joins again. The log let go of is kept beside

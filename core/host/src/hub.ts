@@ -325,8 +325,7 @@ export class Hub implements HubServed, HubParts {
       // Your servers that take reports (0936): each asked how it stands (its owner's and admins'), a few seconds at most.
       places: async () => {
         const servers = (await this.servers?.list().catch(() => null)) ?? [];
-        const said = await Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => (st.reports ? { name: st.name, to: st.reports } : null), () => null)));
-        return said.filter((p): p is { name: string; to: string } => !!p);
+        return Promise.all(servers.map((s) => this.servers!.status(s.key).then((st) => ({ name: st.name, to: st.reports ?? null, reached: st.reached }), () => ({ name: s.name, to: null, reached: false }))));
       },
       deviceName: async () => (await this.device.deviceName()).name, list: () => this.list(), version: kuraaVersion, log: (m) => this.log(m),
       // On a device others use too (0998): their lines kept out of this person's reports, told apart by whose tags they carry.

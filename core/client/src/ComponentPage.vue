@@ -36,18 +36,19 @@ export interface PageLine {
 <script setup lang="ts">
 // A component's page in Settings › Components (0585, step 2): everything about one component in one place, in place
 // of the list. What it is and how it stands with others (the feature it is part of, its parts, what it needs and adds
-// to); what keeps it from working; its settings at each level, and your keys for it, or the topic of Settings that has
-// them (1009); what this computer holds of it (its downloads; its options, in the `computer` slot); and, always at
+// to); what keeps it from working; its settings at each level, and your keys for it: where a topic of Settings has
+// them (1009), the same cards as there (1027); what this computer holds of it (its downloads; its options, in the `computer` slot); and, always at
 // the foot, below all that is its own, where it is on, one level under another, each with its switch, or who decides
 // it where this person may not (never hidden, never a dash). Drawn only: SettingsComponents says what.
-import type { SettingsTopic } from '@kuraa-writer/feature-kit';
 import type { CredentialView, HostApi, ToolInfo } from './api.js';
 import { S } from './strings.js';
-import type { PagePanel } from './settingsPanels.js';
+import type { OpensAsPlace, PagePanel, TopicCard } from './settingsPanels.js';
 import ComponentPanel from './ComponentPanel.vue';
 import ComponentTool from './ComponentTool.vue';
 import CredentialRow from './CredentialRow.vue';
 import HelpTip from './HelpTip.vue';
+import OpensAsCard from './OpensAsCard.vue';
+import SettingsCard from './SettingsCard.vue';
 
 defineProps<{
   api: HostApi;
@@ -68,8 +69,10 @@ defineProps<{
   /** Said where no level switches it (a format: every one the host has is on, 0201). */
   noLevel?: string | null;
   panels: PagePanel[];
-  /** Its settings are in a topic of Settings (1009), not here: the topic, by its name; null for most. */
-  topic: { id: SettingsTopic; label: string } | null;
+  /** Its cards in a topic of Settings (1009), here too (1027); none for most. */
+  cards: TopicCard[];
+  /** How a format's documents open (1019), Editor's too: null for anything else. */
+  opensAs: { formats: { id: string; label: string }[]; places: OpensAsPlace[] } | null;
   /** It has settings, but is not in use, so they cannot be shown: said so, in these words; null where they are, or it has none. */
   panelsLater: string | null;
   credentials: CredentialView[];
@@ -82,7 +85,7 @@ defineProps<{
   tools: ToolInfo[];
   allowInstalls: boolean;
 }>();
-const emit = defineEmits<{ back: []; open: [id: string]; topic: [topic: SettingsTopic]; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
+const emit = defineEmits<{ back: []; open: [id: string]; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
 </script>
@@ -107,13 +110,15 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <p v-for="(l, i) in problems" :key="`p${i}`" class="component-page-line component-unavailable" :data-testid="l.testid">{{ l.text }}</p>
     </section>
 
-    <!-- Its settings, where a topic has them (1009): the way there. -->
-    <section v-if="topic" class="settings-part" data-testid="component-settings">
-      <h4>{{ S.components.page.settings }}</h4>
-      <p class="pref-note">{{ S.components.topic.settingsIn }} <button type="button" class="link" :data-testid="`open-topic-${topic.id}`" @click="emit('topic', topic.id)">{{ topic.label }}</button>.</p>
-    </section>
+    <!-- Its settings, where a topic has them (1009): the same cards (1027). -->
+    <div v-if="cards.length || opensAs" class="settings-topic" data-testid="component-cards">
+      <OpensAsCard v-if="opensAs" v-bind="opensAs" />
+      <SettingsCard v-for="c in cards" :key="c.id" :card="c" :api="api" :can-connect="canConnect" :kept-on-server="keptOnServer" @open="(to) => emit('open', to)">
+        <template #computer="{ id: of }"><slot name="computer" :id="of" /></template>
+      </SettingsCard>
+    </div>
     <!-- Its settings: the workspace's, yours; this device's. -->
-    <section v-else-if="panels.length || panelsLater" class="settings-part" data-testid="component-settings">
+    <section v-if="panels.length || panelsLater" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
       <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note" data-testid="component-settings-later">{{ panelsLater }}</p>
@@ -134,7 +139,7 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
     <!-- What this computer holds of it: what its owner sets of it (1000 M1), its downloads. -->
     <section v-if="tools.length || computer" class="settings-part" data-testid="component-tools">
       <h4>{{ S.components.page.thisComputer }}</h4>
-      <slot name="computer" />
+      <slot v-if="computer" name="computer" :id="id" />
       <ComponentTool v-for="t in tools" :key="t.id" :tool="t" :allow-installs="allowInstalls" @action="(a) => emit('tool', t, a)" />
     </section>
 

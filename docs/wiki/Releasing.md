@@ -19,11 +19,12 @@ Every release goes out from its candidate branch, `candidate/v0.2.0`
 ([0228](../decisions/0228-against-a-main-that-moves.md),
 [0272](../decisions/0272-every-release-from-its-candidate.md)). `pnpm release --candidate 0.2.0` makes
 it at `main`'s tip here (`--at` names another commit of `main`), in a worktree of its own
-(`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `main`. It first pushes `main`
+(`.claude/worktrees/candidate-v0.2.0`), and pushes it, saying first how CI stands on `main`. It then pushes `main`
 itself, as it is here, where a push after a merge was refused or held, so that GitHub has it: the Release workflow runs as `main` on GitHub has it
 ([0416](../decisions/0416-a-release-starts-by-pushing-main.md)). Only forward: if GitHub's `main` has commits this
 one lacks, it stops (a release this `main` lacks: `pnpm release <its version>` brings it here, for `merge-to-main`),
-but for the merge a published release made there, of commits this `main` has (0476), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own. If something fails, commit the
+but for the merge a published release made there, of commits this `main` has (0476), which the push replaces. Check, Tauri and Browsers run on the candidate, in runs of its own; `main`'s, at the same commit, show as
+cancelled, leaving the testing to them ([1031](../decisions/1031-a-release-sooner.md)), and only the candidate's count. If something fails, commit the
 fix there and push it ([0237](../decisions/0237-a-candidate-fixed-out-of-line.md)). A commit that failed already is not
 pushed until its fix is; one that passed all three already (on `main`) needs no candidate: `pnpm release 0.2.0`
 releases it.
@@ -94,7 +95,7 @@ the release once it passes.
 1. **tag**: the commit's version tag, and that it is the app's version.
 2. **draft**: a draft GitHub release, with the notes from the tag's message and, below them, which file
    to download (a pre-release for a tag with a `-`: installed apps never update to one).
-3. **build**: the desktop app for macOS (Apple silicon and Intel, signed and notarized), Windows and
+3. **build**: the desktop app for macOS (Apple silicon and Intel, both built on Apple silicon, signed and notarized), Windows and
    Linux (x64 and Arm), each started once, then added to the draft, named as
    [0852](../decisions/0852-a-releases-files-named-one-way.md) says; **manifests**: what the release
    tells installed copies (`latest.json`, with each update's signature); **server**: the server

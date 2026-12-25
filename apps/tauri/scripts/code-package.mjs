@@ -27,7 +27,8 @@ import { brotliCompressSync, constants } from 'node:zlib';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, platform, stdout } from 'node:process';
-import { hereTarget, shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
+import { shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
+import { hereTarget, releaseDir } from './target.mjs';
 import { updateName } from './release-names.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
@@ -89,7 +90,7 @@ export function codeManifest(files, shell, v = version) {
  */
 function packedFrom(target) {
   if (!target.startsWith('mac-')) return HOST;
-  const signed = join(APP, 'src-tauri/target/release/bundle/macos/Kuraa.app/Contents/Resources/host');
+  const signed = join(releaseDir(), 'bundle/macos/Kuraa.app/Contents/Resources/host');
   if (!existsSync(join(signed, 'kuraa-desktop.mjs'))) throw new Error(`No signed app at ${signed}: a Mac's code is packed after package-mac.mjs`);
   return signed;
 }
@@ -111,7 +112,7 @@ export function packBrotli(dir, files, archive, quality = 11) {
   rmSync(list);
 }
 
-export function codePackage(target = hereTarget(), out = join(APP, 'src-tauri/target/release/bundle/code')) {
+export function codePackage(target = hereTarget(), out = join(releaseDir(), 'bundle/code')) {
   const key = UPDATER_KEY[target];
   if (!key) throw new Error(`No updater platform for ${target}`);
   if (!env.TAURI_SIGNING_PRIVATE_KEY) throw new Error('The code is signed with TAURI_SIGNING_PRIVATE_KEY, which is not given');

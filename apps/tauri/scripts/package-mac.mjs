@@ -21,9 +21,10 @@
 import { execFileSync } from 'node:child_process';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { argv, arch, env, exit, stdout } from 'node:process';
+import { argv, env, exit, stdout } from 'node:process';
 import { Buffer } from 'node:buffer';
 import { downloadName, updateName } from './release-names.mjs';
+import { hereTarget, releaseDir } from './target.mjs';
 
 const APP_DIR = resolve(import.meta.dirname, '..');
 const TAURI = join(APP_DIR, 'src-tauri');
@@ -31,10 +32,11 @@ const ROOT = resolve(APP_DIR, '../..');
 const test = argv.includes('--test');
 const appOnly = test || argv.includes('--app');
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
-const app = join(TAURI, 'target/release/bundle/macos/Kuraa.app');
+const app = join(releaseDir(), 'bundle/macos/Kuraa.app');
 if (!existsSync(app)) throw new Error(`No app at ${app}: run tauri build first (scripts/build.mjs)`);
 const identity = env.KURAA_SIGN_IDENTITY || '-';
-const cpu = arch === 'arm64' ? 'arm64' : 'x64';
+// The processor the app is for: this Mac's, or the other (target.mjs).
+const target = hereTarget();
 
 /** Whether a file is a Mach-O program or library (or a universal one). */
 function machO(path) {
@@ -81,12 +83,11 @@ function notaryArgs() {
   return null;
 }
 
-const out = join(TAURI, 'target/release/bundle/downloads');
+const out = join(releaseDir(), 'bundle/downloads');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 // The version in the name: the updater takes a Mac's update only as the version its signed comment's file name holds
 // (`tauri signer sign` writes `file:<name>` and no version; 0243, updates.rs signed_as).
-const target = `mac-${cpu}`;
 
 const notary = notaryArgs();
 if (notary && identity !== '-') {
@@ -127,7 +128,7 @@ if (env.TAURI_SIGNING_PRIVATE_KEY) {
   const where = (env.KURAA_UPDATES || '').trim();
   const gh = /^github:([\w.-]+)\/([\w.-]+)$/.exec(where);
   const url = gh ? `https://github.com/${gh[1]}/${gh[2]}/releases/download/v${version}/${tarballName}` : `${where.replace(/\/$/, '')}/${tarballName}`;
-  const key = `darwin-${cpu === 'arm64' ? 'aarch64' : 'x86_64'}`;
+  const key = `darwin-${target === 'mac-arm64' ? 'aarch64' : 'x86_64'}`;
   const now = new Date().toISOString();
   writeFileSync(join(out, `latest-${key}.json`), `${JSON.stringify({ version, pub_date: now, platforms: { [key]: { signature: readFileSync(`${tarball}.sig`, 'utf8').trim(), url } } }, null, 2)}\n`);
 } else stdout.write('package: the update not signed for the updater (no TAURI_SIGNING_PRIVATE_KEY)\n');

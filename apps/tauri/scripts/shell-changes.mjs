@@ -14,7 +14,8 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, env, stdout } from 'node:process';
-import { hereTarget, shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
+import { shellFiles, shellFingerprint } from './shell-fingerprint.mjs';
+import { hereTarget } from './target.mjs';
 import { UPDATER_KEY } from './code-package.mjs';
 
 /** Where the last release's latest.json is: KURAA_UPDATES, else this repository's GitHub releases. */

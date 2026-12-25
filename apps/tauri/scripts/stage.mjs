@@ -18,7 +18,7 @@
 // No git program (0288): libgit2 is the app's git, carried in native/ (0281), and staging refuses a platform it
 // has none for; the computer's own git program is used beside it where there is one (0283, 0285).
 //
-//   node scripts/stage.mjs              this computer's platform
+//   node scripts/stage.mjs              this computer's platform (or KURAA_TARGET's: target.mjs)
 //   node scripts/stage.mjs mac-x64      another's (its native addons)
 //   node scripts/stage.mjs --bridge     only the bridges and pages (enough for `cargo check`)
 //
@@ -27,23 +27,23 @@ import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
-import { arch, argv, exit, platform, stdout } from 'node:process';
+import { argv, exit, stdout } from 'node:process';
 import { buildHostShared, bundleGitWorker, sharedExternal, writeHostEntry } from '../../../dev/scripts/host-shared.mjs';
 import { carryGitNative } from '../../../core/git-native/build/carry.mjs';
 import { BINDING, NATIVE, nativePackageDir } from '../../../dev/scripts/native-addons.mjs';
 import { LICENCES_FILE, writeLicences } from '../../../dev/scripts/third-party-licences.mjs';
-import { NODE_VERSION, TARGETS } from './fetch-node.mjs';
+import { NODE_VERSION } from './fetch-node.mjs';
+import { TARGETS, hereTarget } from './target.mjs';
 import { binDir, bindingPlugin, runtimeFiles } from '../../../components/voice-kokoro/build/onnxruntime.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 const APP = resolve(import.meta.dirname, '..');
 const BUILD = join(APP, 'build');
 const STAGED = join(APP, 'src-tauri/staged');
-const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 const NODE_OS = { mac: 'darwin', win: 'win32', linux: 'linux' };
 
 const onlyBridge = argv.includes('--bridge');
-const target = argv.slice(2).find((a) => !a.startsWith('--')) ?? `${OS[platform] ?? platform}-${arch}`;
+const target = argv.slice(2).find((a) => !a.startsWith('--')) ?? hereTarget();
 const [os, cpu] = target.split('-');
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 

@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release.mjs');
 const VERSION_ONLY = resolve(import.meta.dirname, '../../../dev/scripts/version-only.mjs');
+const ON_CANDIDATE = resolve(import.meta.dirname, '../../../dev/scripts/on-candidate.mjs');
 const NOTES_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/release-notes.mjs');
 const CI_MAIN_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/ci-main.mjs');
 const KITS_SCRIPT = resolve(import.meta.dirname, '../../../dev/scripts/kit-versions.mjs');
@@ -467,6 +468,66 @@ describe('pnpm release', () => {
   });
 });
 
+describe('main and its candidate at one commit (1031)', () => {
+  /** dev/scripts/on-candidate.mjs's exit in dir: 0, a candidate on origin is at HEAD. */
+  const onCandidate = (dir: string) => {
+    try {
+      execFileSync(execPath, [ON_CANDIDATE], { cwd: dir, env: ENV, stdio: 'ignore' });
+      return 0;
+    } catch (e) {
+      return (e as { status: number }).status;
+    }
+  };
+
+  it('pushes the candidate before main, so main’s runs find it there', async () => {
+    const { dir, origin } = repository();
+    commit(dir, 'Unpushed');
+    // Origin refuses main where no candidate is at its commit: what main's runs would find, as they start.
+    const hook = join(origin, 'hooks/update');
+    mkdirSync(join(origin, 'hooks'), { recursive: true });
+    writeFileSync(hook, `#!/bin/sh\n[ "$1" = refs/heads/main ] || exit 0\n[ "$(git rev-parse -q --verify refs/heads/candidate/v0.2.0)" = "$3" ]\n`);
+    chmodSync(hook, 0o755);
+    const c = await release(dir, '--candidate', '0.2.0');
+    expect(c.said).toContain('release: pushed main (1 commits) to origin, as a release starts');
+    expect(c.status).toBe(0);
+    expect(git(origin, 'rev-parse', 'main')).toBe(git(origin, 'rev-parse', 'candidate/v0.2.0'));
+  });
+
+  it('leaves a commit to its candidate only while origin has one at it', () => {
+    const { dir } = repository();
+    expect(onCandidate(dir)).toBe(1);
+    git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/candidate/v0.2.0');
+    expect(onCandidate(dir)).toBe(0);
+    // Main moved on, the candidate behind it: main's to test.
+    commit(dir, 'Later');
+    expect(onCandidate(dir)).toBe(1);
+    // Origin not to be asked: tested.
+    git(dir, 'remote', 'set-url', 'origin', join(dir, 'nowhere'));
+    git(dir, 'checkout', '-q', 'HEAD^');
+    expect(onCandidate(dir)).toBe(1);
+  });
+
+  it('releases a candidate by its own runs, whatever main’s at its commit say', async () => {
+    const { dir, origin } = repository();
+    expect((await release(dir, '--candidate', '0.2.0')).status).toBe(0);
+    const tip = git(origin, 'rev-parse', 'candidate/v0.2.0');
+    const names = ['Check', 'Tauri', 'Browsers'];
+    const later = (r: ReturnType<typeof ciRun>) => ({ ...r, created_at: '2026-12-02T00:00:00Z' });
+    // Main's passed, and are the newer: the candidate's Browsers failed all the same.
+    const runs = [...names.map((n) => later(ciRun(tip, n, 'success'))), ...names.map((n) => ciRun(tip, n, n === 'Browsers' ? 'failure' : 'success', 'completed', 'candidate/v0.2.0'))];
+    await withGitHub(runs, async () => {
+      const refused = await release(dir, '0.2.0');
+      expect(refused.status).toBe(1);
+      expect(refused.said).toContain('Browsers failed on it');
+      // Main's cancelled, left to the candidate's, which passed: released.
+      runs.splice(0, runs.length, ...names.map((n) => later(ciRun(tip, n, 'cancelled'))), ...names.map((n) => ciRun(tip, n, 'success', 'completed', 'candidate/v0.2.0')));
+      const r = await release(dir, '0.2.0');
+      expect(r.said).toContain('release: pushed v0.2.0');
+      expect(r.status).toBe(0);
+    });
+  });
+});
+
 describe('dev/scripts/version-only.mjs', () => {
   it('tells a commit that changes the version alone from one that changes more, or merges', () => {
     const { dir } = repository();
@@ -630,7 +691,7 @@ describe('pnpm release, its notes (0261)', () => {
 });
 
 /** A run of a CI workflow as GitHub's API lists it: named as the workflow is now, found by its file. */
-const ciRun = (sha: string, name: string, conclusion: string | null, status = 'completed') => ({ name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
+const ciRun = (sha: string, name: string, conclusion: string | null, status = 'completed', branch = 'main') => ({ head_branch: branch, name: `CI: ${name}`, path: `.github/workflows/${name.toLowerCase()}.yml`, head_sha: sha, status, conclusion, created_at: '2026-12-01T00:00:00Z', html_url: `https://example.org/${name}` });
 /**
  * fn run against a GitHub made up here, whose API lists `runs` as they are when asked (head_sha=… asks for one commit's),
  * and the repository's secrets, `secrets` as they are when asked (none given: it answers as for a token that may not

@@ -8,6 +8,9 @@
 //   node scripts/build.mjs --app     on a Mac, the app alone, signed, without the downloads (the DMG and
 //                                    update files): what pnpm edge runs
 //
+// KURAA_TARGET=mac-x64, on Apple silicon: the app for an Intel Mac (or the other way about; target.mjs, 1031), with
+// `rustup target add x86_64-apple-darwin` first; given to gather too.
+//
 // Updates: KURAA_UPDATES says where the app looks for newer releases, as for the
 // Electron app: `github:<owner>/<repo>` (each release's latest.json, at
 // releases/latest/download/latest.json) or an https URL (a folder holding
@@ -38,6 +41,7 @@ import { argv, env, execPath, platform, stdout } from 'node:process';
 import { codePackage } from './code-package.mjs';
 import { missingForRelease } from './release-inputs.mjs';
 import { shellFingerprint } from './shell-fingerprint.mjs';
+import { crossTriple } from './target.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const test = argv.includes('--test');
@@ -75,7 +79,9 @@ writeFileSync(overlay, `${JSON.stringify(config, null, 2)}\n`);
 
 // The tests run a Mac's app from its bundle, and elsewhere the program as built, with what it carries beside it.
 const bundles = test ? (platform === 'darwin' ? 'app' : null) : { darwin: 'app', win32: 'nsis', linux: 'deb,rpm,appimage' }[platform];
-const args = ['exec', 'tauri', 'build', '--config', overlay, ...(bundles ? ['--bundles', bundles] : ['--no-bundle']), ...(test ? ['--features', 'test-control'] : [])];
+// For a Mac's other processor (KURAA_TARGET, target.mjs), Rust is told which.
+const triple = crossTriple();
+const args = ['exec', 'tauri', 'build', '--config', overlay, ...(triple ? ['--target', triple] : []), ...(bundles ? ['--bundles', bundles] : ['--no-bundle']), ...(test ? ['--features', 'test-control'] : [])];
 // A Mac's app is signed by package-mac.mjs, not by Tauri's bundler (whose copy of each file would then be sealed
 // before Tauri is done with it).
 const buildEnv = { ...env };

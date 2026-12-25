@@ -31,6 +31,10 @@ jobs:
   # to it once it is published (0476, 0725). Anything else, anywhere, is tested.
   changes:
     runs-on: ubuntu-latest
+    # To cancel this run, where a candidate's tests the same commit.
+    permissions:
+      contents: read
+      actions: write
     outputs:
       test: ${{ steps.what.outputs.test }}
     steps:
@@ -47,6 +51,14 @@ jobs:
             esac
           fi
           echo "test=$test" >> "$GITHUB_OUTPUT"
+      # main pushed as a release starts, at its candidate's commit (0416): the candidate's own run tests it, so this one
+      # cancels itself (1031), never counted as passed. Where it cannot, it goes on and tests.
+      - name: Left to its candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.what.outputs.test == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if node dev/scripts/on-candidate.mjs && gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"; then sleep 120; fi
 
   build:
     needs: changes
@@ -139,15 +151,25 @@ jobs:
         include:
           - os: macos-latest
             name: macos
+            target: mac-arm64
+          # The Intel app, built on Apple silicon as the release builds it (1031).
+          - os: macos-latest
+            name: macos-intel
+            target: mac-x64
           - os: windows-latest
             name: windows
+            target: win-x64
           - os: ubuntu-22.04
             name: linux
+            target: linux-x64
           - os: ubuntu-22.04-arm
             name: linux-arm64
+            target: linux-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     name: ${{ matrix.name }} (as released)
+    env:
+      KURAA_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -157,6 +179,12 @@ jobs:
           cache: pnpm
       # Rust, as the runners have rustup.
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # An Intel Mac's app, on Apple silicon: Rust's target for it, and Rosetta, to start it once (there on GitHub's Macs;
+      # installed where it is not).
+      - if: matrix.target == 'mac-x64'
+        run: |
+          rustup target add "$(node apps/tauri/scripts/target.mjs triple)"
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
       # What Tauri builds against on Linux: WebKitGTK and GTK; rpm, for its .rpm package; a display to start it once.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
@@ -209,7 +237,8 @@ jobs:
           KURAA_UPDATES: github:${{ github.repository }}
         run: |
           set -euo pipefail
-          B=apps/tauri/src-tauri/target/release/bundle
+          B=$(node apps/tauri/scripts/target.mjs)/bundle
+          echo "BUNDLE=$B" >> "$GITHUB_ENV"
           mkdir -p manifests
           if [ "$RUNNER_OS" = macOS ]; then
             cp "$B"/downloads/latest-*.json manifests/
@@ -229,11 +258,10 @@ jobs:
         with:
           name: kuraa-tauri-${{ matrix.name }}
           # The downloads, named as a release names them (release-names.mjs, 0852).
-          path: apps/tauri/src-tauri/target/release/bundle/downloads/Kuraa-*
+          path: ${{ env.BUNDLE }}/downloads/Kuraa-*
           retention-days: 7
 
   # What the release would tell installed copies, from every platform's part (as release.yml's manifests job).
-  # The Intel Mac's part is the one platform missing: release.yml builds it on a runner of its own.
   manifests:
     needs: release-build
     runs-on: ubuntu-latest

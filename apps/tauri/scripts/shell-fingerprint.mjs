@@ -33,11 +33,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { arch, argv, platform, stdout } from 'node:process';
-import { TARGETS } from './fetch-node.mjs';
+import { argv, stdout } from 'node:process';
+import { TARGETS, hereTarget } from './target.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
-const OS = { darwin: 'mac', win32: 'win', linux: 'linux' };
 
 /** The shell's sources, as git has them (read as they are on disk). */
 export const SOURCES = [
@@ -82,9 +81,6 @@ function walk(dir, root) {
   }
   return out;
 }
-
-/** This computer's target (mac-arm64, linux-x64, win-x64, …). */
-export const hereTarget = () => `${OS[platform] ?? platform}-${arch}`;
 
 /** Each file the fingerprint takes in, with its sha256: [path, hash], sorted by path. `root`: a checkout (the tests' own). */
 export function shellFiles(target = hereTarget(), root = ROOT) {

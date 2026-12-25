@@ -199,10 +199,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The current macOS image (GitHub retires older ones), Apple silicon; and an Intel one.
+          # The current macOS image (GitHub retires older ones), Apple silicon; the Intel app built on it too (1031: on
+          # GitHub's Intel Macs it took 19 minutes, everything else waiting for it), and started there under Rosetta.
           - os: macos-latest
             target: mac-arm64
-          - os: macos-15-intel
+          - os: macos-latest
             target: mac-x64
           - os: windows-latest
             target: win-x64
@@ -225,6 +226,8 @@ jobs:
       # same is named in the environment's variable RELEASE_UNSIGNED (win; mac; mac,win).
       KURAA_UNSIGNED: ${{ vars.RELEASE_UNSIGNED }}
       TAG: ${{ needs.tag.outputs.tag }}
+      # What the app is built for (apps/tauri/scripts/target.mjs): this runner's own, or a Mac's other processor.
+      KURAA_TARGET: ${{ matrix.target }}
     steps:
       # Re-run (its jobs that failed, say): the release's deployment in progress again, as draft first made it,
       # rather than left a failure until publish (or failed) says otherwise.
@@ -250,6 +253,12 @@ jobs:
           cache: pnpm
       # Rust, as the runners have rustup.
       - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # An Intel Mac's app, on Apple silicon: Rust's target for it, and Rosetta, to start it once (there on GitHub's Macs;
+      # installed where it is not).
+      - if: matrix.target == 'mac-x64'
+        run: |
+          rustup target add "$(node apps/tauri/scripts/target.mjs triple)"
+          arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
       # What Tauri builds against on Linux: WebKitGTK and GTK; a display and a session bus to start the app once.
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -y -q libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
@@ -320,7 +329,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          B=apps/tauri/src-tauri/target/release/bundle
+          B=$(node apps/tauri/scripts/target.mjs)/bundle
           mkdir -p out manifests
           if [ "$RUNNER_OS" = macOS ]; then
             cp "$B"/downloads/Kuraa-*.dmg "$B"/downloads/update-*.app.tar.gz out/

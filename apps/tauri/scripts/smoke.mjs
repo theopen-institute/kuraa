@@ -18,10 +18,11 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { arch, argv, env, exit, platform, stderr, stdout } from 'node:process';
+import { argv, env, exit, platform, stderr, stdout } from 'node:process';
 import { setTimeout as wait } from 'node:timers/promises';
+import { hereTarget, releaseDir } from './target.mjs';
 
-const RELEASE = resolve(import.meta.dirname, '../src-tauri/target/release');
+const RELEASE = releaseDir();
 const WAIT_MS = 120_000;
 
 /** The app as `tauri build` leaves it: a Mac's bundle; elsewhere the program, with its resources beside it. */
@@ -38,7 +39,9 @@ if (!existsSync(exe)) {
 // Its host folder (tauri.conf.json's resources): in a Mac's bundle, Resources; elsewhere beside the program.
 const hostDir = platform === 'darwin' ? join(dirname(exe), '..', 'Resources', 'host') : join(dirname(exe), 'host');
 // libgit2, its only git since it brings no git program (0288): there, or the app is not one to release.
-const libgit2 = existsSync(join(hostDir, 'native', `${platform}-${arch}`, 'es-git.node'));
+// Of the processor the app is for, which on a Mac may be the other (target.mjs: an Intel app, under Rosetta).
+const NATIVE = `${platform}-${hereTarget().split('-')[1]}`;
+const libgit2 = existsSync(join(hostDir, 'native', NATIVE, 'es-git.node'));
 if (!libgit2) {
   stderr.write(`smoke: the app carries no libgit2 (${hostDir}), and brings no git program: it has no git\n`);
   exit(1);

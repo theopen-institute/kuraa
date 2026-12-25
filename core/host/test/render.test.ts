@@ -403,6 +403,9 @@ describe('renders at once', () => {
     await holding.done;
     await until(() => begun === 4);
     expect(joined.state.state).toBe('rendering');
+    // Stopped and over before its folder goes: it makes its file as it is stopped.
+    renders.close();
+    await joined.done;
   });
 
   it('asked again once it has begun, render again after it: what was changed meanwhile is rendered', async () => {

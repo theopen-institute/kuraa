@@ -96,6 +96,8 @@ interface From {
   key: string;
   name: string;
   link: PeerLink | null;
+  /** From its sealed packs, not fetched from it: they may be behind what it itself has. */
+  packs?: true;
   /** Bring its work in again (its sync, or its sealed packs): once work left to its merger has waited long enough (0866). */
   again?: () => void;
 }
@@ -141,8 +143,8 @@ export class Bringing {
   private readonly apartSaid = new Set<string>();
   /**
    * Devices whose history of a branch has no commit in common with this one's, the workspace's (0846, apart): by
-   * `device/branch`, with the commit of theirs that showed it. For Health (0962, apartFrom), which reads each against the
-   * branch as it is; forgotten as work of theirs comes that is held here, or shares a commit with it (inStep).
+   * `apartKey`, with the commit of theirs that showed it. For Health (0962, apartFrom), which reads each against the
+   * branch as it is; forgotten as work of theirs comes the same way that is held here, or shares a commit with it (inStep).
    */
   private readonly apartNow = new Map<string, { key: string; branch: string; oid: string }>();
   /** The tip of the link this device joined by (joinedTip), once read; and whether it joined by one. */
@@ -798,7 +800,7 @@ export class Bringing {
     if (mine === 'unknown' || theirs === 'unknown') return true;
     if (mine === 'no' || theirs === 'no') return false;
     const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
-    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, again: () => void this.bringSealed(by, space) };
+    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link, packs: true, again: () => void this.bringSealed(by, space) };
     // Its device out, it merges nothing more: never waited for to merge this one's work (0830).
     const forwardOnly = !out && this.takesMergesOf(device);
     let retry = false;
@@ -850,7 +852,7 @@ export class Bringing {
   private async bringBranch(branch: string, oid: string, source: From, forwardOnly: boolean): Promise<boolean> {
     const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
     /** Its work on this branch is of this history: no longer said to have none in common with it (0962). */
-    const inStep = () => void this.apartNow.delete(`${source.key}/${branch}`);
+    const inStep = () => void this.apartNow.delete(this.apartKey(source, branch));
     // Held already: nothing to do, and nothing waits in the queue for it (0071).
     if (await this.holds(await mineNow(), oid)) return (inStep(), false);
     return this.host.serial(async (turn) => {
@@ -980,7 +982,7 @@ export class Bringing {
     if (ours) {
       if (!this.apartSaid.has(said)) this.host.log(`peers: ${source.name}'s history of ${branch} has none of this workspace's: not brought in. It began a history of its own before the workspace's came to it, and carries its work onto the workspace's once it has it`);
       this.apartSaid.add(said);
-      this.apartNow.set(`${source.key}/${branch}`, { key: source.key, branch, oid });
+      this.apartNow.set(this.apartKey(source, branch), { key: source.key, branch, oid });
       return false;
     }
     if (!this.host.carryOnto || branch !== current || this.node.isServerDevice(source.key) || !(await holds(oid))) return null;
@@ -990,6 +992,14 @@ export class Bringing {
     const n = carried.length + beside.length;
     this.host.log(`peers: the workspace's history came from ${source.name}, and what was written here before it came carried onto it (${n} file${n === 1 ? '' : 's'}${beside.length ? `, ${beside.length} kept beside the workspace's of the same name` : ''})`);
     return false;
+  }
+
+  /**
+   * What `apartNow` has a device's branch by: as fetched from it and as its sealed packs have it apart, as the packs may
+   * bring a commit of its from before, held here, just after the fetch showed it began a history of its own.
+   */
+  private apartKey(source: From, branch: string): string {
+    return `${source.key}/${source.packs ? 'packs' : 'fetched'}/${branch}`;
   }
 
   /**

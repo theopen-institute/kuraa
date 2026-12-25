@@ -670,6 +670,23 @@ export class PeerNode {
   }
 
   /**
+   * What another device of this person's knows of the workspace, handed with their identity's word for this one (0454),
+   * to a copy that has it already (1025): its records taken as any device's are, and its secret, where the last counted
+   * removal among them carries it (Identity.handedSecret). A device removed and signed in again: one made anew
+   * meanwhile was sealed to no key of its, and by the one of before the others turn it away. Whether this copy finds the
+   * others now: it has the secret handed, or one its records say is newer.
+   */
+  async handedOn(ws: { secret: string; records: unknown[] }): Promise<boolean> {
+    const before = new Set((await this.identity.members()).map((m) => m.key));
+    const taken = await this.identity.takeRecords(ws.records);
+    if (taken.length) await this.gossiping.changed(before, taken);
+    await this.identity.handedSecret(ws.secret);
+    await this.secretChanged();
+    this.orderChanged();
+    return (await this.identity.workspace())?.secret === ws.secret || (await this.identity.secretCounts());
+  }
+
+  /**
    * The workspace's secret said to the devices in connected here, or to `link` alone (0916): over their links, each
    * the device's own (link.ts). One the removal sealed nothing to (it had named no X-Wing key when the removal was
    * made), or that has not the removal yet, takes it where it is the counted removal's (Identity.handedSecret). Never

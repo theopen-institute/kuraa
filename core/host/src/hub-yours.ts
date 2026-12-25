@@ -12,7 +12,7 @@ import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, NOT_A_COMPUTER, type PeerNode, type PeerOptions, type PersonKeys, type ServersToCopyFrom, Unreached, type YoursAsk, yoursAskMessage, yoursNonce } from './peers/index.js';
 import { backupSignIn } from './shared-credentials.js';
-import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
+import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type Unmet, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { Copied, CopiedHere, DeviceSource, Entry, HubOptions, JoinStatus } from './hub-types.js';
 import type { HubProfile } from './hub-profile.js';
 import type { KeptHost } from './host-start.js';
@@ -63,6 +63,10 @@ export interface HubYoursPort {
   joinName(): string | undefined;
   /** A new copy's git folder kept beside its folder (0700), where the hub keeps them so. */
   apart(): ((dir: string) => Promise<void>) | undefined;
+  /** Your computers your workspaces here meet and your settings do not (1025). */
+  unmet(): Promise<Unmet[]>;
+  /** Your other computers each workspace open here has met lately, by its id on the list (1025). */
+  metIn(): Promise<ReadonlyMap<string, string[]>>;
   /** Once every workspace that was opening has opened (or could not). */
   opened(): Promise<void>;
   /** Workspaces may be added (not to a hub of one folder; not while it closes). */
@@ -172,10 +176,28 @@ export class HubYours {
     const computers = (status?.devices ?? [])
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
-    if (!this.p.profile.isServerDevice) return { workspaces, arriving, computers };
+    if (!this.p.profile.isServerDevice) {
+      const [unmet, where] = await Promise.all([this.p.unmet(), this.where()]);
+      return { workspaces, arriving, computers, ...(unmet.length ? { unmet } : {}), ...(where ? { where } : {}) };
+    }
     // A server device (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
     // kept (0649).
     return { workspaces, arriving, computers, ask: (await this.serverDeviceListed()) ? 'asked' : 'ask' };
+  }
+
+  /** Where else each workspace on this hub's list is (1025), by its id here; none said of one that does not sync. */
+  private async where(): Promise<Record<string, string[]> | null> {
+    const ids = await Promise.all(this.p.entries().map(async (e) => [e.id, isThereFollowing(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null] as const));
+    const held = ids.filter((x): x is readonly [string, string] => !!x[1]);
+    const where = await this.p.yours()?.where(held.map(([, id]) => id));
+    if (!where) return null;
+    // And as the workspace itself has met them: your settings may have lost a computer it syncs with still (unmet).
+    const met = await this.p.metIn();
+    return Object.fromEntries(held.flatMap(([here, id]) => {
+      const listed = where.get(id);
+      const seen = met.get(here) ?? [];
+      return listed || seen.length ? [[here, [...new Set([...seen, ...(listed ?? [])])]]] : [];
+    }));
   }
 
   /** The workspaces this hub holds, by their own ids (shared or not). */

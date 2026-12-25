@@ -83,6 +83,10 @@ export interface YoursNow {
   stalled?: boolean;
   /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
+  /** Your other devices that sync your workspaces with this one and not your settings (1025), with when they last did (ms). */
+  unmet?: { name: string; since: number }[];
+  /** Where else each workspace on this device's list is (1025), by its id on the list: your other devices, then its servers, by name. */
+  where?: Record<string, string[]>;
   /**
    * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked (none
    * listed yet); `asked`, listed as they answered; `no-key`, this browser cannot confirm, so cannot ask.

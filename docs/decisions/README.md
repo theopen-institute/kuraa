@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 18 records, 2 replaced
 - [Running code](#running-code): 18 records
 - [Sync, history and backups](#sync-history-and-backups): 152 records, 3 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 178 records, 10 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 179 records, 10 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 61 records, 5 replaced
 - [Components and the core](#components-and-the-core): 76 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 70 records
@@ -449,7 +449,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0877](0877-a-notes-workspace-shown-as-the-notes-app-shows-it.md) | A notes workspace shown as the notes app shows it | done; changed by [0878](0878-workspace-parameters.md) |
 | [0878](0878-workspace-parameters.md) | Workspace parameters | in progress; changed by [0888](0888-a-notes-workspaces-txt-notes-read-as-markdown.md) |
 | [0879](0879-settings-on-a-phone-a-list-then-a-section.md) | Settings on a phone: the list of sections, then a section | done; changed by [0992](0992-back-in-settings-by-a-swipe.md), [1007](1007-a-components-settings-on-its-page.md) |
-| [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) | Workspaces hidden from the menu, and those on your other devices in Settings › You alone | done |
+| [0880](0880-workspaces-hidden-from-the-menu-and-yours-elsewhere-in-settings-alone.md) | Workspaces hidden from the menu, and those on your other devices in Settings › You alone | done; changed by [1025](1025-settings-met-again-and-where-each-workspace-is.md) |
 | [0890](0890-a-testers-fifth-round-the-quick-ones.md) | A tester's fifth round: the quick ones | done |
 | [0895](0895-a-testers-fifth-round-later-reports.md) | A tester's fifth round: the later reports, the quick ones | done |
 | [0900](0900-a-testers-fifth-round-second-quick-batch.md) | A tester's fifth round: the second quick batch | done; changed by [1026](1026-the-reports-of-25-december.md) |
@@ -743,7 +743,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0410](0410-your-identity-on-a-hub-with-no-workspace.md) | Your identity on a hub with no workspace open | done |
 | [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |
 | [0431](0431-your-identity-kept-on-a-server-under-a-password.md) | Your identity kept on a server, under a password | replaced by [0455](0455-your-identity-in-a-server-vault.md) |
-| [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md) |
+| [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md), [0767](0767-your-devices-each-a-view.md), [0916](0916-the-removal-carries-the-secret.md), [1004](1004-a-device-listed-once-and-told-it-was-removed.md), [1005](1005-unsent-work-put-back-by-a-device-signed-in-again.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md) |
 | [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0440](0440-credentials-on-all-your-computers-by-default.md) | Credentials on all your computers by default | done; changed by [0665](0665-the-keys-small-fixes.md) |
 | [0453](0453-identity-review-of-2026-12-07.md) | The identity review of 2026-12-07: what was found, and the fixes | done |
@@ -855,7 +855,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0913](0913-an-account-made-from-the-sign-in-page.md) | An account made from the sign-in page | done; changed by [0948](0948-sign-in-by-situation.md) |
 | [0914](0914-a-workspace-unsealed-by-its-owners-choice.md) | A workspace unsealed: founded so unless its owner chose sealed, unsealed by their word later | in progress; changed by [0938](0938-private-files-sealed-in-an-unsealed-workspace.md), [0953](0953-a-testers-reports-of-20-december.md), [0954](0954-end-to-end-encrypted-said-not-sealed.md), [1014](1014-a-line-earns-its-place.md) |
 | [0915](0915-the-genesis-carries-its-state.md) | The genesis carries its state | done; changed by [1020](1020-the-log-begun-again-in-place.md) |
-| [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md) |
+| [0916](0916-the-removal-carries-the-secret.md) | The removal carries the secret | done; changed by [0974](0974-a-handover-final-whoever-reads-and-junk-kept-from-the-policy.md), [1025](1025-settings-met-again-and-where-each-workspace-is.md) |
 | [0918](0918-an-operation-names-its-person.md) | An operation names its person | done; changed by [0929](0929-the-policy-read-checked.md), [0939](0939-a-keys-first-claim-stands.md), [0958](0958-left-behind-and-the-statement-named-as-judging-reads-them.md), [1013](1013-one-log-read-from-the-top.md) |
 | [0919](0919-the-reactions-in-one-place.md) | The reactions in one place | done |
 | [0923](0923-health-said-plainly.md) | Health said plainly | done; changed by [0924](0924-every-health-line-said-plainly.md), [0937](0937-a-testers-seventh-round.md) |
@@ -889,6 +889,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [1013](1013-one-log-read-from-the-top.md) | One log, read from the top | in progress; changed by [1020](1020-the-log-begun-again-in-place.md), [1021](1021-the-writer-is-the-device-its-owner-says.md), [1026](1026-the-reports-of-25-december.md) |
 | [1020](1020-the-log-begun-again-in-place.md) | The log begun again in place: tidied by the owner's device, and no one's share of it counted | in progress; changed by [1021](1021-the-writer-is-the-device-its-owner-says.md) |
 | [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress; changed by [1026](1026-the-reports-of-25-december.md) |
+| [1021](1021-the-writer-is-the-device-its-owner-says.md) | The writer is the device its owner says | in progress |
+| [1025](1025-settings-met-again-and-where-each-workspace-is.md) | Your settings met again by a device signed in again, and where each workspace is | done |
 
 ## Hosts, hubs and servers
 

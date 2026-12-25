@@ -17,7 +17,7 @@ import type { KeptHost } from './host-start.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { Pairings } from './pairings.js';
 import type { SettingsKeys } from './settingsKeys.js';
-import type { ComputersKnown } from './yourWorkspaces.js';
+import { metIn, unmet, type ComputersKnown, type Unmet } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
 import { carryOver, earlierPlaces, readSucceeds, writeSucceeds, type SucceedsInfo } from './succession.js';
@@ -270,6 +270,29 @@ export class HubPerson {
       cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
       seen: new Map(about.keys.map((k) => [k.key, k.seen])),
     };
+  }
+
+  /** What your settings know of your keys, and each workspace open here, by its id on the list, with this computer's own key (1025); null where your settings are not kept here. */
+  private async keysApart(): Promise<{ settings: KeysKnown; workspaces: Map<string, KeysKnown>; self: string } | null> {
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    const you = this.p.you()?.host?.host.peers;
+    if (!p || !you) return null;
+    const nothing: KeysKnown = { keys: [], cut: [] };
+    const workspaces = await Promise.all([...this.p.hosts].map(async ([id, h]) => [id, (await h.host.peers?.keysOf(p.id).catch(() => nothing)) ?? nothing] as const));
+    return { settings: await you.keysOf(p.id).catch(() => nothing), workspaces: new Map(workspaces), self: (await you.node.signingKeyNow()).publicKey.toString('hex') };
+  }
+
+  /** Your computers your workspaces here meet and your settings do not (yourWorkspaces.ts, unmet: 1025). */
+  async unmet(): Promise<Unmet[]> {
+    const k = await this.keysApart();
+    return k ? unmet(k.settings, keysTogether([...k.workspaces.values()]), k.self) : [];
+  }
+
+  /** Your other computers each workspace open here has met lately, by its id on the list (yourWorkspaces.ts, metIn: 1025). */
+  async metIn(): Promise<Map<string, string[]>> {
+    const k = await this.keysApart();
+    return new Map([...(k?.workspaces ?? [])].map(([id, known]) => [id, metIn(known, k!.self)]));
   }
 
   /**

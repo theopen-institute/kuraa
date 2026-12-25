@@ -46,6 +46,7 @@ import SignInOnServer from './SignInOnServer.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import SignedByDevice from './SignedByDevice.vue';
 import type { YouPlace } from './settingsWindow.js';
+import { useYoursNow } from './yoursNow.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -521,6 +522,14 @@ async function addDevice() {
 
 /** This device's words shown (0454), for the device holding your identity to type: signing in here, or again. */
 const words = ref(false);
+/** Your settings apart from a device your workspaces meet (1025), said; null while they are not. */
+const { now: yours } = useYoursNow(() => props.hub ?? null);
+const lost = computed(() => {
+  const apart = yours.value?.unmet;
+  if (!apart?.length || !me.value?.identity) return null;
+  const said = me.value.identity.keyHere ? S.account.unmetHolder : S.account.unmet;
+  return said(apart.map((d) => d.name), ago(Math.max(...apart.map((d) => d.since))));
+});
 async function paired() {
   words.value = false;
   await done(null, S.person.imported(person.value?.afterChange ?? ''));
@@ -805,6 +814,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <button type="button" data-testid="again-recovery-key" @click="openRecovery()">{{ S.account.againWithKey }}</button>
           </div>
           <PairingCode v-if="words" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
+        </section>
+        <!-- Your settings no longer meet a device your workspaces here do (1025): the two go on apart, and nothing else says so.
+             Signed in again here, this device takes them up: the words, or your passkey at the server keeping your identity. -->
+        <section v-else-if="lost" class="settings-part account-warning" data-testid="settings-unmet">
+          <p role="alert">{{ lost }}</p>
+          <div v-if="!me.identity?.keyHere" class="menu-actions">
+            <button v-if="account" type="button" data-testid="unmet-server" @click="againAtServer">{{ S.account.againServer }}</button>
+            <button v-else-if="!words" type="button" data-testid="unmet-words" @click="words = true; message = null">{{ S.account.reconnect }}</button>
+          </div>
+          <PairingCode v-if="words && !account && !me.identity?.keyHere" :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
         </section>
         <!-- Signed in with your account before the server named this device's X-Wing key (0871): signing in again names it. -->
         <section v-else-if="me.xwingUnnamed && account" class="settings-part account-warning" data-testid="xwing-unnamed">

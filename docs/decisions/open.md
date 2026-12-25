@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 333 not decided and 497 left for later, in 395 records.
+334 not decided and 497 left for later, in 395 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -17,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
-- [Identity, keys and permissions](#identity-keys-and-permissions): 115
+- [Identity, keys and permissions](#identity-keys-and-permissions): 117
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 61
@@ -2274,6 +2275,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](1021-the-writer-is-the-device-its-owner-says.md#not-decided)):
 
 - Whether a server of the owner's may be chosen as the writer (1013's open item, as before).
+
+### [1025](1025-settings-met-again-and-where-each-workspace-is.md) Your settings met again by a device signed in again, and where each workspace is
+
+*Not decided* ([Not decided](1025-settings-met-again-and-where-each-workspace-is.md#not-decided)):
+
+- Whether a device removed but not lost should keep its way back in your other workspaces and settings too, their secret not made anew (0916 left it open).
+
+*Later* ([Later](1025-settings-met-again-and-where-each-workspace-is.md#later)):
+
+- Reconnecting makes the device a new signing key, as every sign-in does; the one before stays yours, with no device signing by it, until it is removed.
 
 ## Hosts, hubs and servers
 

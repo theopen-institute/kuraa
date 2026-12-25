@@ -776,7 +776,10 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-key { flex: none; min-width: 3.2em; text-align: right; color: var(--muted); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
 .workspace-grip { width: 14px; height: 14px; flex: none; fill: var(--muted); opacity: 0.7; }
 .workspace-key-row:hover .workspace-grip { opacity: 1; }
-.workspace-key-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: inherit; }
+.workspace-key-words { flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: inherit; }
+.workspace-key-name, .workspace-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Where else it is (1025), under its name. */
+.workspace-where { color: var(--muted); font-size: var(--fs-12); }
 .workspace-move { display: flex; opacity: 0; transition: opacity 0.12s; }
 .workspace-key-row:hover .workspace-move, .workspace-move:focus-within { opacity: 1; }
 @media (hover: none) { .workspace-move { opacity: 1; } }

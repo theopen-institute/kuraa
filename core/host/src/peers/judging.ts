@@ -81,7 +81,7 @@ export interface Judging {
 /** The judging begun: at the genesis `id`, whose state is `state`. */
 export function judgingFrom(id: string, state: GenesisState, ctx: PolicyContext): Judging {
   const s = firstStateOf(id, state);
-  return { genesis: id, ctx, s, env: { ctx, grants: new Map() }, said: { judged: [], passedOver: new Map(), clashes: [] } };
+  return { genesis: id, ctx, s, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [] } };
 }
 
 /**
@@ -167,7 +167,7 @@ export const stateSaid = (j: Judging): string => JSON.stringify(canonical(j.s));
  * agree on.
  */
 export function judgingAt(id: string, state: string, ctx: PolicyContext): Judging {
-  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx, grants: new Map() }, said: { judged: [], passedOver: new Map(), clashes: [] } };
+  return { genesis: id, ctx, s: read(JSON.parse(state)) as State, env: { ctx }, said: { judged: [], passedOver: new Map(), clashes: [] } };
 }
 
 /** The policy as the judging stands: made from its state alone, with what is said of the entries judged so far. */
@@ -208,7 +208,7 @@ export function policyNow(j: Judging): Policy {
     unlinked: new Set([...s.unlinked].filter((u) => !u.includes(' '))), unlinkedIn: new Set([...s.unlinked].filter((u) => u.includes(' '))), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished, handovers: s.handed,
     // Asked of the policy as it stands at the end: the same rules each entry was judged by.
-    refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, { ...j.env, grants: new Map() }),
+    refuses: (op, by, signer) => refusal({ id: '', op, parents: [], signer, proof: '' }, by, s, j.env),
     said: () => stateSaid(j),
     state: (after) => stateOf(s, after),
   });
@@ -383,24 +383,18 @@ export const TIDIED_AT = 5_000;
 /** What judging operations needs, as far as the order has come. */
 interface Env {
   ctx: PolicyContext;
-  /** Grants in joins, checked once each: whether signed. */
-  grants: Map<string, boolean>;
 }
 
-/** Whether a join's grant is signed, checked once: as a link of its own key (0121); one of no key of its own lets no one in (0712). */
-function grantOf(e: PolicyEntry, env: Pick<Env, 'grants' | 'ctx'>): boolean {
-  const had = env.grants.get(e.id);
-  if (had !== undefined) return had;
+/** Whether a join's grant is signed (asked once for each join, as it is judged): as a link of its own key (0121); one of no key of its own lets no one in (0712). */
+function grantOf(e: PolicyEntry, env: Pick<Env, 'ctx'>): boolean {
   const op = e.op;
   if (op.t !== 'join') return false;
   const ctx = env.ctx;
   const signed = (m: Buffer) => crypto.verify(m, Buffer.from(op.grant, 'hex'), Buffer.from(op.granter, 'hex'));
   // A link of its own key (0121): its grant names the key, and the key signed this join's signing key; else nothing.
-  const ok = !!op.linkKey
+  return !!op.linkKey
     && signed(boundGrantMessage(ctx.workspace, ctx.pin, op.link, op.group, op.role, op.once, op.expires, op.issuer, op.linkKey, op.reads ?? ''))
     && crypto.verify(linkProofMessage(ctx.workspace, op.link, e.signer), Buffer.from(op.linkProof!, 'hex'), Buffer.from(op.linkKey, 'hex'));
-  env.grants.set(e.id, ok);
-  return ok;
 }
 
 /** Whether an operation names the owner by the word `owner`, in a space's audience or a permission. */

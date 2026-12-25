@@ -1068,7 +1068,7 @@ export class Identity {
    * placed by a first checkpoint, or by a key of the one it names the owner and not placed by the chain read (handed
    * on while this device was away), and does not follow it, as it cannot tell its maker is the writer (it was away
    * while the writer changed, or holds that key's removal already): it joins again by a link. `differs`: the writer signed one whose state is not what this device works out from the log it
-   * holds (checked), which it does not follow.
+   * holds (differs), which it does not follow.
    */
   async begunSaid(now = Date.now()): Promise<{ begun?: { at: number; mine: number }; missed?: true; differs?: true }> {
     const ws = await this.workspace();
@@ -1099,7 +1099,7 @@ export class Identity {
           if (op.t === 'genesis' && !placed.has(`p:${r.subject}`) && w.personOf.get(r.signer ?? '')?.key === op.state.owner) missed = true;
           continue;
         }
-        if ((await this.checked(r, read)) === 'differs') differs = true;
+        if (await this.differs(r, read)) differs = true;
         else missed = true;
       }
     }
@@ -1176,9 +1176,8 @@ export class Identity {
       const differs: string[] = [];
       for (const r of next) {
         if (!(owners(r.signer!) || (!beside(r) && !!read.chain.length && r.signer === read.writer))) continue;
-        // Not one whose state this device works out otherwise from the log it holds (checked): said, begunSaid.
-        const is = await this.checked(r, read);
-        if (is === 'differs') {
+        // Not one whose state this device works out otherwise from the log it holds (differs): said, begunSaid.
+        if (await this.differs(r, read)) {
           differs.push(r.subject);
           continue;
         }
@@ -1195,32 +1194,32 @@ export class Identity {
 
   /**
    * Whether the state a genesis that goes on from the pinned one says is the state this device works out (1020), where
-   * it holds what the genesis says it stood at (`at`): the chain's last checkpoint, or the pinned genesis. 'unknown'
-   * where it does not (a device behind), or holds that checkpoint and not yet all it places: it has only the writer's
-   * word, as a device that joins has its link's.
+   * it holds what the genesis says it stood at (`at`): the chain's last checkpoint, or the pinned genesis. Not said
+   * to differ where it does not (a device behind), or holds that checkpoint and not yet all it places: it has only
+   * the writer's word, as a device that joins has its link's.
    */
-  private async checked(r: MemberRecord, read: SettledRecords): Promise<'same' | 'differs' | 'unknown'> {
+  private async differs(r: MemberRecord, read: SettledRecords): Promise<boolean> {
     const ws = await this.workspace();
     const pin = await this.pin();
     const op = policyEntry(r).op;
-    if (!ws || !pin || op.t !== 'genesis') return 'unknown';
+    if (!ws || !pin || op.t !== 'genesis') return false;
     // One that does not say where its state stood is not checked by anyone: not one to follow (a record made by hand; the door takes none).
-    if (!op.state.at) return 'differs';
+    if (!op.state.at) return true;
     // Nor one less sealed than the policy held: no operation unseals a workspace or takes its sealed refs back, so
     // no state that follows from this one is so (a device needs no log to tell; the third audit).
-    if (lessSealed(await this.policy(), op.state)) return 'differs';
+    if (lessSealed(await this.policy(), op.state)) return true;
     // A record the chain places is not here yet (sync cut between parts): the state worked out would be a part of it,
     // and the others have let go of what this device lacks (the full audit, 4).
-    if (read.waitingFor) return 'unknown';
+    if (read.waitingFor) return false;
     const at = op.state.at;
     const last = read.chain.at(-1)?.id ?? pin;
     // Where the chain it holds ends, the state is worked out. Elsewhere in it: a state that stood earlier, not one
     // to begin again from. Not in it: this device is behind, and cannot check.
-    if (at !== last) return at === pin || read.chain.some((c) => c.id === at) ? 'differs' : 'unknown';
+    if (at !== last) return at === pin || read.chain.some((c) => c.id === at);
     const mine = stateBegun(await this.records(), ws.id, pin, read);
-    if (!mine) return 'unknown';
+    if (!mine) return false;
     const plain = ({ at: _at, ...state }: GenesisState) => stateText(state);
-    return plain(mine) === plain(op.state) ? 'same' : 'differs';
+    return plain(mine) !== plain(op.state);
   }
 
   /**

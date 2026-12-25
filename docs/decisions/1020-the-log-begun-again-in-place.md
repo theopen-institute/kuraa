@@ -203,7 +203,9 @@ rewind and use begin again"*.
 1. **Two of the owner's devices each began a chain apart** (each updated alone, each wrote a first checkpoint
    before meeting anyone), and a beginning by one was followed by neither the other nor any device that read the
    other's chain; where both began again, the workspace split in two, no one told. Shown in a test, then:
-   - A device **takes no term as the writer and begins nothing by itself before it has compared records with
+   - *(Replaced by [1021](1021-the-writer-is-the-device-its-owner-says.md): a device makes itself the writer only
+     where its person says so, where it made the pinned genesis, or where it is the owner's one device.)* A device
+     **takes no term as the writer and begins nothing by itself before it has compared records with
      another device since it started** (their records taken, or it holds all they hold), unless no other device is
      in the workspace. Asked to by its person (Tidy, a handover), it does.
    - **A beginning is followed where the chain's writer signed it, or a key that is the owner's now**: the chain a

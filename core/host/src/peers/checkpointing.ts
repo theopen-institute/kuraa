@@ -5,7 +5,8 @@
 // new owner's it is; the writer's key no longer the owner's, revoked or left behind by a recovery (the checkpoint that
 // appoints places that cut). No one is made the writer over one whose term stands (the review of 24 December: a
 // second writer, asked for while the first was away, put out what the first had settled meanwhile): a writer lost
-// is signed out by its owner, and another device of theirs goes on by itself. The writer itself may end its term
+// is signed out by its owner, and another device of theirs goes on where its person says so there (1021: by itself
+// only where it is the one device of the owner's left, or made the pinned genesis). The writer itself may end its term
 // (endTerm: the owner moves the writing off a device seldom open, or takes the workspace off it): another device of
 // theirs goes on then, and the one that ended only where asked (takeTerm). Nothing on a server, nothing on
 // any other device; nothing while this device joins or copies. Each says the state the log makes up to its last

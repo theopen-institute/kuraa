@@ -21,9 +21,9 @@ computer, with every version kept, so it is never locked inside the app.
 
 - **Citing and publishing.** Type @ to cite from your bibliography or your Zotero library. Export a
   chapter, or the whole book, to Word, PDF, a web page or an EPUB e-book, and see how it will look
-  beside your text as you write.
+  first.
 
-  ![A chapter and how it will look when exported, side by side](docs/images/export.png)
+  ![A chapter and how it will look when exported](docs/images/export.png)
 
 - **On all your computers.** A shared project goes straight between your computers and your
   co-authors', with nothing in between, and keeps working while you are offline.

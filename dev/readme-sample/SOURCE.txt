@@ -1,0 +1,5 @@
+Bronislaw Malinowski, "Argonauts of the Western Pacific" (London: George Routledge & Sons, 1922), in the public
+domain. The Introduction (sections I to IV), the first sections of Chapters III, IV and X, and the Phonetic Note,
+from Project Gutenberg's transcription (ebook 55822), with his italics and footnotes. Each card's synopsis is from
+his table of contents. Two of his footnotes that only name a source are written as citations of references.bib.
+dev/scripts/readme-screenshots.ts takes the README's screenshots of it.

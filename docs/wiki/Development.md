@@ -106,6 +106,11 @@ reconnect without losing anything typed. Ctrl+C writes and commits pending edits
 To point the dev client at some other host instead, run `pnpm web:dev` and enter that host's
 URL and token in the welcome, or later in **Settings…** (You).
 
+The README's screenshots (`docs/images/`) are taken by `pnpm exec tsx dev/scripts/readme-screenshots.ts`, after
+`pnpm --filter @kuraa-writer/web build`, of the sample workspace in `dev/readme-sample/`: the opening of Bronislaw
+Malinowski's *Argonauts of the Western Pacific* (1922, in the public domain), in his words, its card summaries from his
+own table of contents. Whatever text is shown with the app is a person's, never generated.
+
 ## Checks
 
 ```sh

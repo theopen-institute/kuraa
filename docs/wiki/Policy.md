@@ -155,7 +155,7 @@ names the signing key it is said with and carries that key's signature
   (by itself where it is the one device they have left in the workspace, else the one they choose: People,
   **Confirm changes on this device**; [1021](../decisions/1021-the-writer-is-the-device-its-owner-says.md)), also past a checkpoint of the old writer's naming a change that never arrives. People says, on a device
   of the owner's, when changes have waited an hour for another of their devices, and what to do if it is lost.
-  **The owner moves the writing** off a device seldom open, on that device (People, **Confirm changes on another
+  **The owner moves the writing** off a device seldom open, on that device (How it is kept, **Confirm changes on another
   device…**): it ends its term, and the owner chooses **Confirm changes on this device** on another of theirs, or on
   the first again. A workspace taken off the writer's computer says the same.
 - **Which branch is read, of several.** One whose writer's key its owner has signed out since goes after every
@@ -354,7 +354,7 @@ device that holds the log to its end works the state out itself first, and follo
 (Health says where it is not); none follows a beginning less sealed than the policy it holds. Where two of the owner's devices each began again apart, every device ends under the
 same one of the two. The writer does this by itself once the log holds 5,000
 operations (and once for a log from before protocol 34, when it has met every device in the workspace since the
-update), and the owner by hand (People › *Tidy the record of changes…*) after taking out whoever flooded it;
+update), and the owner by hand (Settings › Workspace, How it is kept: *Tidy the record of changes…*) after taking out whoever flooded it;
 nothing changes for anyone, but that invitation links not used yet stop working. There is no going back to an
 earlier state: what is to be undone is undone by a change. Because of it no one's share of the log is counted:
 there is no limit on how many operations a person makes. A device that holds 20,000 under one genesis takes only

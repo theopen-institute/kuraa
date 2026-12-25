@@ -57,6 +57,12 @@ export interface HeldHere extends YourWorkspace {
   behind?: boolean;
 }
 
+/**
+ * What became of an entry of your list taken by this computer (1029: HubYours.take): its own is the one to list, the one
+ * listed stays, or that one is your claim of the workspace, and this computer's the copy you left by claiming (1030).
+ */
+export type Taken = 'ours' | 'listed' | 'claimed';
+
 /** A workspace offered here: listed in your store, held by a computer of yours or kept in a backup of yours, not by this one. */
 export interface Offered {
   id: string;
@@ -469,8 +475,8 @@ export interface YourWorkspacesOptions {
   sealKey?: () => Promise<Buffer | null>;
   /** The workspaces this computer holds that sync (shared), each as the hub knows it. */
   held: () => Promise<HeldHere[]>;
-  /** What your list says of a workspace this computer holds, by a secret other than its own, taken by it where it counts (1029): whether its own is now the one to list. */
-  take?: (w: YourWorkspace['workspace']) => Promise<boolean>;
+  /** What your list says of a workspace this computer holds, by a secret other than its own, taken by it where it counts (1029). */
+  take?: (w: YourWorkspace['workspace']) => Promise<Taken>;
   /** The ids of the workspaces this computer holds, shared or not. */
   heldIds: () => Promise<Set<string>>;
   /** Whether a kind of backup (`sync-git.git`) is on for you here: those a workspace may be copied from (0445). All, where not said. */
@@ -545,7 +551,7 @@ export class YourWorkspaces {
    * What this computer holds, to be said in your store, once it has taken what your store says of those listed there
    * with another secret (1029): said first, this computer's own, of before a removal, would be written over the one
    * your others find each other by. Where it could not be taken, nor its own told to be the newer, the entry stays
-   * (`behind`).
+   * (`behind`). One you claimed on another computer of yours, this one not told so: listed as one you are out of (1030).
    */
   private async heldTaken(keys: Keys, stored: Record<string, StoredWorkspace>): Promise<HeldHere[]> {
     const held = await this.o.held();
@@ -556,12 +562,14 @@ export class YourWorkspaces {
       return listed && listed.secret !== h.workspace.secret ? [listed] : [];
     });
     if (!apart.length) return held;
-    const behind = new Set<string>();
+    const taken = new Map<string, Taken>();
     for (const w of apart) {
-      const ours = await take(w).catch((e: Error) => (this.o.log(`your workspaces: ${w.id.slice(0, 8)}… not taken as your list has it: ${e.message}`), false));
-      if (!ours) behind.add(w.id);
+      taken.set(w.id, await take(w).catch((e: Error) => (this.o.log(`your workspaces: ${w.id.slice(0, 8)}… not taken as your list has it: ${e.message}`), 'listed' as const)));
     }
-    return (await this.o.held()).map((h) => (behind.has(h.workspace.id) ? { ...h, behind: true } : h));
+    return (await this.o.held()).map((h) => {
+      const t = taken.get(h.workspace.id);
+      return t === 'claimed' ? { ...h, inside: false } : t === 'listed' ? { ...h, behind: true } : h;
+    });
   }
 
   private async noteNow(): Promise<void> {

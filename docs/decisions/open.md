@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 500 left for later, in 397 records.
+333 not decided and 500 left for later, in 398 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -2282,14 +2282,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 ### [1029](1029-a-workspaces-new-secret-from-your-list.md) A workspace's new secret taken from your list, by a device signed in again
 
-*Not decided* ([Not decided](1029-a-workspaces-new-secret-from-your-list.md#not-decided)):
-
-- Two devices of yours, one with a workspace you claimed and one still with the workspace as it was, each write its entry in your list by turns, as before this record.
-
 *Later* ([Later](1029-a-workspaces-new-secret-from-your-list.md#later)):
 
 - To be tried on devices: a phone removed and signed in again, with a workspace whose secret changed meanwhile.
 - Beside a device on 0.37.0, not tried: it reads a removal the old way.
+
+### [1030](1030-a-claim-of-yours-stays-in-your-list.md) A workspace you claimed stays in your list as you claimed it
+
+*Not decided* ([Not decided](1030-a-claim-of-yours-stays-in-your-list.md#not-decided)):
+
+- Someone else's claim joined on one device of yours, another having the workspace as it was: you own neither, so the two still write by turns until the other hears that you left.
 
 ## Hosts, hubs and servers
 

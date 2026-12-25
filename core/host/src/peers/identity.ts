@@ -1092,6 +1092,18 @@ export class Identity {
   }
 
   /**
+   * Whether what your list says of this workspace is `person`'s claim of it (0753, 1030), this copy still the workspace
+   * as it was, someone else's: claiming is leaving that, whether or not this copy has heard so. Told by the claim's
+   * genesis, which names its owner. Never on the copy claimed, whose owner is `person`.
+   */
+  async claimedElsewhere(said: { genesis: string | null; records: unknown[] }, person: string): Promise<boolean> {
+    if (await this.sameLog(said)) return false;
+    const genesis = said.records.map(readRecord).find((r) => r?.kind === 'policy' && r.subject === said.genesis);
+    const op = genesis ? policyEntry(genesis).op : undefined;
+    return op?.t === 'genesis' && op.state.owner === person && (await this.policy()).owner !== person;
+  }
+
+  /**
    * What to say of the log's last beginning here (1020), for a week after: how many changes made on this device it
    * had not seen placed (`mine`: not kept, unless the checkpoint that placed them had not reached it). A beginning that lost nothing of this device's changes nothing for anyone and is not said.
    * `missed`: this device holds a genesis that goes on from its own, by a key of the owner's (one cut since too),

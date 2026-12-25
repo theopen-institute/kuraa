@@ -98,7 +98,7 @@ const UNSETTLED_MS = 60 * 60_000;
 /** Since when, as words, changes to who is in have not settled, once that is long. */
 const unsettled = (i: Info) => {
   const s = i.removed ? null : i.settling;
-  // Said at once where it waits for this person to choose which of their devices confirms the changes.
+  // Said at once where it waits for this person to choose which of their devices is the primary one (1026).
   if (!s || s.unmovedSince === null || (!s.canTake && Date.now() - s.unmovedSince < UNSETTLED_MS)) return null;
   return time(new Date(s.unmovedSince).toISOString());
 };
@@ -219,7 +219,7 @@ const noContact = (i: Info) =>
       <button v-if="isAdmin(info)" type="button" data-testid="invite-button" @click="emit('invite')">{{ S.devices.invite }}</button>
       <button v-if="!hasServers(info) && addsServers(info)" type="button" :disabled="busy" data-testid="add-server" @click="addingServer = true">{{ S.servers.add }}</button>
       <button v-if="!info.people?.founded" type="button" :disabled="busy" data-testid="rename-device" @click="rename(info.device.name)">{{ S.devices.rename }}</button>
-      <!-- The owner's device, where none of theirs confirms the changes to who is in (1013, 1021): taken up here. Moving
+      <!-- The owner's device, where none of theirs is the primary one, settling the changes to who is in (1013, 1021): made so here. Moving
            it off the device that does, and tidying the record, are How it is kept's (WorkspaceKept; the owner, 25 December). -->
       <button v-if="info.settling?.canTake" type="button" :disabled="busy" data-testid="order-here" @click="act(() => api.orderHere(true))">{{ S.devices.orderHere }}</button>
     </div>

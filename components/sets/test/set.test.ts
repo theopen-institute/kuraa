@@ -105,6 +105,21 @@ describe('a set’s file', () => {
     expect(writeSet(s, was)).toBe(was);
   });
 
+  it('reads a place two devices changed at once as the first of them, and leaves no marks at its next change (1026)', () => {
+    const file = [
+      '# Ours', 'properties:', '  - key: done', '    type: checkbox', 'views:', '  - type: list', '    name: All', '    sort:',
+      '<<<<<<< Ada (53d4edf)', '      key: done', '      order: ascending', '||||||| original', '      key: done', '      order: descending', '=======',
+      '      key: file.modified', '      order: descending', '>>>>>>> Bo (a5277e9)', '',
+    ].join('\n');
+    const s = readSet('Issues', file);
+    expect(s.list.sort).toEqual({ key: 'done', descending: false });
+    const next = writeSet({ ...s, list: { ...s.list, body: false } }, file);
+    expect(next).toMatch(/^# Ours\n/);
+    expect(next).toContain('name: All');
+    expect(next).not.toMatch(/^[<|=>]{7}/m);
+    expect(readSet('Issues', next)).toEqual({ ...s, list: { ...s.list, body: false } });
+  });
+
   it('says a checkbox finishes its document, and that the list hides finished ones, only where so (0165)', () => {
     const s: DocumentSet = {
       ...emptySet('todo'),

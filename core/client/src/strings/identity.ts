@@ -99,8 +99,8 @@ export const identityStrings = {
     addDevice: 'Another computer or phone',
     /** Add a device… where your server keeps your identity (0702): as the host says when asked. */
     addDeviceServer: 'Your identity key is on your server. Sign in with your account on the new device.',
-    /** Adding a device (0454): the words it shows, typed on the device holding your identity. One line (0876). */
-    addDeviceWords: 'The new device shows the words under Sign in from another device.',
+    /** Adding a device (0454): the words it shows, typed on the device holding your identity: begun there, so that first (1026). */
+    addDeviceWords: 'On the new device, open Kuraa and choose Sign in from another device. Then type the four words it shows here.',
     addDeviceLabel: 'The words your new device shows',
     addDevicePlaceholder: 'four words',
     addDeviceGo: 'Add',

@@ -5,6 +5,10 @@ changes: [0293, 0876, 0914, 0936, 0937]
 ---
 # 0953 · A tester's reports of 20 December: Workspace settings' commands, Error logging, a blocked network, held updates
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [1026](1026-the-reports-of-25-december.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-20)**, from App Testing's reports, triaged: *"go ahead with the small fixes …
 do item 1 as well"*. Built.
 

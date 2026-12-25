@@ -184,6 +184,21 @@ describe('two computers changing one server’s entry while apart (1000 R5)', ()
   });
 });
 
+describe('how a server stands (0520)', () => {
+  it('is asked where it takes reports though it has just answered something else (1026)', async () => {
+    const { desk } = await two();
+    await desk.pair('owner');
+    // Handed a link a moment ago: heard from, but not asked who its people are, which says where it takes reports.
+    answers.push({ t: 'joining' } as AddAnswer);
+    await desk.servers.give(KEY, 'a link', 'desk');
+    const people = { t: 'people', owner: null, admins: [], you: 'owner', reports: 'https://kuraa.example.org' } as AddAnswer;
+    answers.push(people);
+    expect(await desk.servers.status(KEY)).toMatchObject({ reached: true, reports: 'https://kuraa.example.org' });
+    // And within the minute said again without asking.
+    expect(await desk.servers.status(KEY)).toMatchObject({ reached: true, reports: 'https://kuraa.example.org' });
+  });
+});
+
 describe('a server removed (1000 R5)', () => {
   it('takes its keys with it, and does not come back by what a computer that was off writes of it late', async () => {
     const { desk, laptop, sync, later } = await two();

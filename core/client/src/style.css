@@ -155,6 +155,8 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
+/* Text the size it is given: a phone's WebKit draws a line wider than the window larger than the ones beside it (1026). */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* The page itself never scrolls, so it never bounces (macOS's elastic scroll moved the whole app). */
 html, body { overscroll-behavior: none; }
 body { background: var(--bg); color: var(--text); font: 14px/1.45 var(--font); font-variation-settings: var(--font-axes); }
@@ -209,7 +211,7 @@ pre { font-weight: var(--mono-weight); }
 @media (hover: hover) { .window-person:hover .window-monogram { box-shadow: 0 0 0 2px var(--selected); } }
 .window-person[aria-expanded='true'] .window-monogram { box-shadow: 0 0 0 2px var(--border); }
 .window-person:focus-visible .window-monogram { box-shadow: 0 0 0 2px var(--accent); }
-.pane-person { position: absolute; top: 8px; right: 12px; z-index: 16; }
+.pane-person { position: absolute; top: 8px; right: calc(12px + var(--peek-ends, 0px)); z-index: 16; }
 /* At the window's lower right (0564): who else is here, overlapping a little; with no row over navigation, what waits. */
 .window-corner { position: absolute; right: var(--sp-16); bottom: var(--sp-12); z-index: 17; display: flex; align-items: center; gap: var(--sp-8); pointer-events: none; }
 .window-corner > * { pointer-events: auto; }
@@ -366,6 +368,14 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 @keyframes peek-sheet-in { from { transform: translateY(100%); } }
 @keyframes peek-center-in { from { transform: translateX(-50%) scale(0.98); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .peek.side, .peek.center, .peek.sheet { animation: none; } }
+/* On a phone, over a document (1026): its head has no row of its own, but is drawn over the document's top line, its two
+   buttons after the document's ⋯ and what is beside it, which make room for them (`--peek-ends`). Over anything else (a
+   folder, a file shown as it is, a formatting bar at its top), a row, as above. */
+.app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) { --peek-ends: 54px; --here-room: var(--peek-ends); }
+@media (pointer: coarse) { .app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) { --peek-ends: 90px; } }
+.app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) > .peek-bar { position: absolute; z-index: 17; top: 0; left: 0; right: 0; padding: var(--sp-20) 8px var(--sp-4); border: 0; pointer-events: none; }
+.app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) > .peek-bar button { pointer-events: auto; }
+.app:not(.page-alone) .peek.sheet:has(.centre-stack, .pane-making):not(:has(.format-bar-place > *)) > .peek-pane { margin-top: var(--sp-12); }
 /* A document still being made (1016): its title where it will be, sized and placed as the editor's (`.editor-mount`,
    `.editor-title` in its styles; sets.spec.ts holds the two together). */
 .pane-making { height: 100%; overflow: auto; scrollbar-gutter: stable; }
@@ -674,7 +684,7 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   /* The drawer's button at the page's top left (0994) as ⋯ is at its top right. */
   .panes.nav-drawer .nav-show { left: 4px; }
   .pane-group.nav-corner { --nav-corner: 48px; }
-  .pane-person { top: 8px; right: 8px; }
+  .pane-person { top: 8px; right: calc(8px + var(--peek-ends, 0px)); }
   .pane-grip { right: 94px; }
   .settings-nav .settings-tab { min-width: 44px; }
   /* A small round (?) drawn as it is, its target a finger's: the press reaches it from around. */
@@ -1428,36 +1438,36 @@ button.device-tag:disabled { cursor: progress; }
 /* Along the document's foot (0094): what components keep in view, small, to the right. */
 .doc-status { flex: none; display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-14); padding: var(--sp-3) var(--sp-14); border-top: 1px solid var(--border); background: var(--panel); color: var(--muted); font-size: var(--fs-12); min-height: 22px; }
 .doc-status .feature-status { display: flex; align-items: center; min-width: 0; }
-.document-menu-button { position: absolute; top: 8px; right: 12px; z-index: 15; border: 1px solid transparent; background: none; color: var(--muted); font-size: var(--fs-18); line-height: 1; padding: var(--sp-2) var(--sp-8) var(--sp-6); border-radius: var(--r-6); }
+.document-menu-button { position: absolute; top: 8px; right: calc(12px + var(--peek-ends, 0px)); z-index: 15; border: 1px solid transparent; background: none; color: var(--muted); font-size: var(--fs-18); line-height: 1; padding: var(--sp-2) var(--sp-8) var(--sp-6); border-radius: var(--r-6); }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
 /* A document read only (0639): a quiet mark at its top right, beside the ⋯ or the window's monogram where one is there,
    clear of a pane's grip and × where there are several; why, in its tooltip. */
-.read-only-mark { position: absolute; top: 10px; right: 12px; z-index: 15; display: inline-flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: var(--fs-12); line-height: 1.4; cursor: default; user-select: none; }
+.read-only-mark { position: absolute; top: 10px; right: calc(12px + var(--peek-ends, 0px)); z-index: 15; display: inline-flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: var(--fs-12); line-height: 1.4; cursor: default; user-select: none; }
 .read-only-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: 48px; }
+.centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: calc(48px + var(--peek-ends, 0px)); }
 .pane-group:not(.alone) .read-only-mark { right: 108px; }
 @media (pointer: coarse) {
-  .centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: 56px; }
+  .centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: calc(56px + var(--peek-ends, 0px)); }
   .pane-group:not(.alone) .read-only-mark { right: 144px; }
 }
 /* Who else has it open, at a phone's width (1000 C2, OthersHere.vue): before ⋯ (a pane's grip and × too, where there are
    several), on its line; what else is in the band gives up its room (`--here-room`). */
-.others-here { position: absolute; top: 8px; right: 48px; z-index: 15; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-12); }
+.others-here { position: absolute; top: 8px; right: calc(48px + var(--peek-ends, 0px)); z-index: 15; display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); height: 28px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-6); background: none; color: var(--muted); font-size: var(--fs-12); }
 .others-here[aria-expanded='true'] { background: var(--selected); color: var(--text); }
 .others-here .window-monogram, .others-here-list .window-monogram { box-shadow: none; }
-.centre-stack:has(> .others-here) { --here-room: 44px; }
+.centre-stack:has(> .others-here) { --here-room: calc(44px + var(--peek-ends, 0px)); }
 /* The crumbs one row then, each cut short, as on a touch screen: wrapped in what is left they would reach over what is below. */
 .centre-stack:has(> .others-here) .document-crumbs { flex-wrap: nowrap; overflow: hidden; }
 .centre-stack:has(> .others-here) .document-crumb { flex: 0 1 auto; }
 .centre-stack:has(> .others-here) > .format-bar-place { --format-bar-end: 104px; }
-.centre-stack:has(> .others-here) .read-only-mark { right: 104px; }
+.centre-stack:has(> .others-here) .read-only-mark { right: calc(104px + var(--peek-ends, 0px)); }
 .pane-group:not(.alone) .others-here { right: 108px; }
 .pane-group:not(.alone) .centre-stack:has(> .others-here) { --here-room: 100px; }
 .pane-group:not(.alone) .centre-stack:has(> .others-here) .read-only-mark { right: 164px; }
 @media (pointer: coarse) {
-  .others-here { right: 56px; height: 44px; }
-  .centre-stack:has(> .others-here) { --here-room: 52px; }
-  .centre-stack:has(> .others-here) .read-only-mark { right: 112px; }
+  .others-here { right: calc(56px + var(--peek-ends, 0px)); height: 44px; }
+  .centre-stack:has(> .others-here) { --here-room: calc(52px + var(--peek-ends, 0px)); }
+  .centre-stack:has(> .others-here) .read-only-mark { right: calc(112px + var(--peek-ends, 0px)); }
   .pane-group:not(.alone) .others-here { right: 144px; }
   .pane-group:not(.alone) .centre-stack:has(> .others-here) { --here-room: 136px; }
   .pane-group:not(.alone) .centre-stack:has(> .others-here) .read-only-mark { right: 200px; }

@@ -19,6 +19,8 @@ export interface SheetSwipeContext {
   enabled: () => boolean;
   /** Close it, as its × does. */
   close: () => void;
+  /** Where on `head` one may begin (1026: a peek's, whose head is drawn over its document's top line); not given, anywhere. */
+  from?: (y: number) => boolean;
 }
 
 /** Swipes down that close `sheet`, begun on `head`; the function given stops it. */
@@ -36,6 +38,7 @@ export function sheetSwipe(sheet: HTMLElement, head: HTMLElement, ctx: SheetSwip
   const start = (e: TouchEvent) => {
     if (finger || e.touches.length !== 1 || !ctx.enabled()) return;
     const t = e.touches[0]!;
+    if (ctx.from && !ctx.from(t.clientY)) return;
     finger = { id: t.identifier, x: t.clientX, y: t.clientY, swipe: null, last: { y: t.clientY, t: e.timeStamp }, speed: 0 };
   };
   const move = (e: TouchEvent) => {

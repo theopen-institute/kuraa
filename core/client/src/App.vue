@@ -1372,7 +1372,8 @@ const peekEl = ref<HTMLElement | null>(null);
 /** Its head, by which a phone's is drawn down to close it (1016), as its other sheets are (0345). */
 const peekHead = ref<HTMLElement | null>(null);
 watch(peekHead, (head, _was, stopped) => {
-  if (head && peekEl.value) stopped(sheetSwipe(peekEl.value, head, { enabled: () => compact.value, close: closePeek }));
+  // From anywhere along its top, the document's ⋯ and crumbs too, which are on one line with its head (1026).
+  if (head && peekEl.value) stopped(sheetSwipe(peekEl.value, peekEl.value, { enabled: () => compact.value, close: closePeek, from: (y) => y <= head.getBoundingClientRect().bottom }));
 }, { flush: 'post' });
 /**
  * Escape closes the peek (0490), wherever the focus is (in it, in the file tree it was opened from, nowhere), but where

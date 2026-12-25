@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 496 left for later, in 394 records.
+333 not decided and 497 left for later, in 395 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
 - [Reading and research](#reading-and-research): 112
-- [The window](#the-window): 151
+- [The window](#the-window): 152
 - [Rendering, export and publishing](#rendering-export-and-publishing): 14
 - [Running code](#running-code): 8
 - [Sync, history and backups](#sync-history-and-backups): 118
@@ -1271,6 +1271,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What makes the iPhone's app "unbearably and unusually laggy" for the tester, on an older phone.
 - The sidebar on a phone opening behind the page, the page slid aside, in place of over it (0294): the tester asked twice.
+
+### [1026](1026-the-reports-of-25-december.md) The reports of 25 December: a workspace's primary device, a peek's head on its document's line, where reports may go
+
+*Later* ([Later](1026-the-reports-of-25-december.md#later)):
+
+- A set's file merged by its keys, as `features.json` is, so that no marks are made: two changes of one setting would then take one of them, and two of different settings both.
 
 ## Rendering, export and publishing
 

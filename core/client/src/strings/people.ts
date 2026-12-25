@@ -137,25 +137,25 @@ export const peopleStrings = {
     /** Beside it (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     /** 0504, 0903: changes to who is in it and what they may do, not settled for long. */
-    unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s devices.`,
+    unsettled: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for the owner’s primary device.`,
     unsettledNotBegun: 'Changes to who is in this workspace are waiting for the owner to open it with this version of Kuraa.',
     unsettledAwaiting: (since: string) => `Since ${since}, a change to who is in this workspace has not arrived here.`,
-    /** 1013: on a device of the owner's that is not the one confirming them. */
-    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for another of your devices. If it is lost, sign it out in Settings › You, then choose Confirm changes on this device.`,
-    /** The owner's device, where none of theirs confirms the changes: the owner says which does. */
-    unsettledChoose: 'Changes to who is in this workspace are waiting for you to choose which of your devices confirms them: Confirm changes on this device, here or on another.',
-    /** 1013: on the owner's device that confirms them, where they have another: moved off it; and taken up again on one that stopped. */
-    orderElsewhere: 'Confirm changes on another device…',
-    orderElsewhereAsk: 'This device confirms changes to who is in this workspace, for everyone. Changes then wait until you choose Confirm changes on this device on another of your devices.',
+    /** 1013, 1026: the owner's device that settles these changes is the workspace's primary device; here, on another of the owner's. */
+    unsettledYours: (since: string) => `Since ${since}, changes to who is in this workspace are waiting for your primary device. If it is lost, sign it out in Settings › You, then choose Make this the primary device.`,
+    /** The owner's device, where none of theirs is the primary one: the owner says which is. */
+    unsettledChoose: 'This workspace needs a primary device. Choose Make this the primary device here, or on another of your devices.',
+    /** 1013: on the primary device, where the owner has another: moved off it; and taken up again on one that stopped. */
+    orderElsewhere: 'Change the primary device…',
+    orderElsewhereAsk: 'This is the workspace’s primary device. Once it stops, changes to who is in the workspace wait until you choose Make this the primary device on another of your devices.',
     orderElsewhereButton: 'Stop on this device',
-    orderHere: 'Confirm changes on this device',
-    /** 1020: the owner tidies the record of changes by hand, on their device that confirms the changes. */
+    orderHere: 'Make this the primary device',
+    /** 1020: the owner tidies the record of changes by hand, on the primary device. */
     tidy: 'Tidy the record of changes…',
     tidyAsk: 'This clears the record of past changes to who is in this workspace. Who is in, and what they can do, stays exactly as it is now. Invitation links not used yet stop working. Use it after taking out someone who flooded the workspace with changes.',
     tidyButton: 'Tidy',
     /** 1013: the owner's checkpoint says another state than this device works out from the same records. */
     disagrees: 'This device and the owner’s read who is in this workspace differently. Update Kuraa on both.',
-    unsettledHelp: 'One of the owner’s devices puts these changes in one order for everyone. Until it does, a late change from a device that was offline could come first.',
+    unsettledHelp: 'A workspace’s primary device is one of its owner’s, best one that is often on. It settles changes to who is in the workspace, in one order for everyone. Until it does, a late change from a device that was offline could come first.',
     /** 0745: something Kuraa writes by itself, made too often lately, held back. */
     writesHeld: (made: number, what: string) => `Kuraa wrote ${what} ${made} times in the last hour, so it is pausing. Your work is not affected.`,
     writesHeldWhat: (kind: string, settings: boolean) => (settings ? `your settings (${kind})` : `this workspace’s shared records (${kind})`),

@@ -211,11 +211,20 @@ function readList(v: unknown): ListView {
   };
 }
 
+/** A place in a file two devices changed at once, both versions kept between git's marks (the kernel's mergeLines): the first of them caught. */
+const BOTH_KEPT = /^<{7}(?: .*)?\n((?:(?!\|{7}|={7}).*\n)*)(?:\|{7}.*\n(?:(?!={7}).*\n)*)?={7}\n(?:(?!>{7}).*\n)*>{7}.*(?:\n|$)/gm;
+/**
+ * A set's file with one version of each place two devices changed at once, the first (1026): the marks are no YAML, so
+ * what they were in, a list's sort say, was passed over, and the file written afresh at its next change. The first on
+ * every device, as every device makes the merge alike; the next change of the set leaves no marks.
+ */
+const settled = (text: string): string => text.replace(BOTH_KEPT, '$1');
+
 /** A folder's set as its file says; what it does not say well is passed over. */
 export function readSet(folder: string, text: string): DocumentSet {
   let v: unknown;
   try {
-    v = parseDocument(text).toJS();
+    v = parseDocument(settled(text)).toJS();
   } catch {
     v = null;
   }
@@ -272,7 +281,7 @@ export function writeSet(s: DocumentSet, was?: string | null): string {
   const list = listBody(s.list);
   const fresh = () => HEADER + stringify({ properties, views: [list] });
   if (!was) return fresh();
-  const doc = parseDocument(was);
+  const doc = parseDocument(settled(was));
   if (doc.errors.length || !isMap(doc.contents)) return fresh();
   const before = readSet(s.folder, was);
   if (JSON.stringify(before.properties.map(propertyBody)) !== JSON.stringify(properties)) doc.set('properties', doc.createNode(properties));

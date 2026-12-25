@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0096, 0296, 0397, 0508]
 ---
-# 1018 · A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents
+# 1022 · A tester's reports of 23 December: a card opened wherever it is clicked, a move undone to its place, a look for updates shown, who can edit documents
 
 **Status: built (2026-12-24).** From App Testing's reports, four of them.
 

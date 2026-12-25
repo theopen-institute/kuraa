@@ -84,7 +84,7 @@ describe('the entries (0376)', () => {
     expect(copySource(key, readWorkspaces(apply(merged, renewed, 3000)), ID)!.src.workspace.secret).toBe('d4'.repeat(32));
   });
 
-  it('are not written over by a computer that cannot tell its other secret to be the newer (1026), which is still said to hold it; sealed again under a new key, as they were', () => {
+  it('are not written over by a computer that cannot tell its other secret to be the newer (1029), which is still said to hold it; sealed again under a new key, as they were', () => {
     const now = held();
     const old = held({ workspace: { ...now.workspace, secret: 'd4'.repeat(32) }, name: 'Thesis, long ago', key: PHONE, device: 'Phone', behind: true });
     const text = apply('', noting([key], {}, [now], { now: 1000 }), 1000);
@@ -617,7 +617,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
 
   // Removed on the laptop, its other workspaces get a new secret (0916): signed in again, the phone looked for them by the
   // one of before, and each was joined again by a link.
-  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one from your list (1026)', async (meanwhile, earlier) => {
+  it.each([['off', false], ['on', false], ['off', true]] as const)('goes on syncing a workspace whose secret was made anew by a device’s removal, once that device (%s meanwhile; another removed before it: %s) signs in again: the new one from your list (1029)', async (meanwhile, earlier) => {
     const laptop = await own('Laptop');
     expect((await laptop.call('/api/person', { name: 'Ada' })).status).toBe(201);
     await until(() => !!laptop.you()?.host, 20_000, 'the laptop to keep Ada’s settings');
@@ -677,7 +677,7 @@ describe('your workspaces between two computers (0376)', { timeout: 240_000 * SL
   });
 
   // The same id, a secret and a genesis of its own (0753): no removal carries that secret, and none is kept as the one before.
-  it('lists a workspace claimed here by its new secret, and takes nothing of the one it was into it (1026)', async () => {
+  it('lists a workspace claimed here by its new secret, and takes nothing of the one it was into it (1029)', async () => {
     const [adas, laptop] = [await own('Studio'), await own('Laptop')];
     for (const [c, name] of [[adas, 'Ada'], [laptop, 'Bo']] as const) {
       expect((await c.call('/api/person', { name })).status).toBe(201);

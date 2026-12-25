@@ -53,7 +53,7 @@ export interface HeldHere extends YourWorkspace {
   signer?: string;
   /** Whether its policy has you in it; false only where it has a policy that does not. */
   inside: boolean;
-  /** Your list has another secret for it, and nothing here says its own is the newer (1026): not written over the one listed. */
+  /** Your list has another secret for it, and nothing here says its own is the newer (1029): not written over the one listed. */
   behind?: boolean;
 }
 
@@ -362,7 +362,7 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
     }
     const key = ring(keys)[0]!;
     const now = openedBy(keys, id, s);
-    // Nothing here says this computer's secret is newer than the one listed (1026): what the entry says stands, sealed
+    // Nothing here says this computer's secret is newer than the one listed (1029): what the entry says stands, sealed
     // again with the key now where it is not, or the secret the others find each other by would be lost from your list.
     const entry: YourWorkspace = h.behind && now ? now.entry : h;
     // Why it is written again, by field, never what they say (0935): two computers of yours that see a workspace
@@ -469,7 +469,7 @@ export interface YourWorkspacesOptions {
   sealKey?: () => Promise<Buffer | null>;
   /** The workspaces this computer holds that sync (shared), each as the hub knows it. */
   held: () => Promise<HeldHere[]>;
-  /** What your list says of a workspace this computer holds, by a secret other than its own, taken by it where it counts (1026): whether its own is now the one to list. */
+  /** What your list says of a workspace this computer holds, by a secret other than its own, taken by it where it counts (1029): whether its own is now the one to list. */
   take?: (w: YourWorkspace['workspace']) => Promise<boolean>;
   /** The ids of the workspaces this computer holds, shared or not. */
   heldIds: () => Promise<Set<string>>;
@@ -543,7 +543,7 @@ export class YourWorkspaces {
 
   /**
    * What this computer holds, to be said in your store, once it has taken what your store says of those listed there
-   * with another secret (1026): said first, this computer's own, of before a removal, would be written over the one
+   * with another secret (1029): said first, this computer's own, of before a removal, would be written over the one
    * your others find each other by. Where it could not be taken, nor its own told to be the newer, the entry stays
    * (`behind`).
    */

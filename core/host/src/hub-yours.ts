@@ -152,7 +152,7 @@ export class HubYours {
   }
 
   /**
-   * What your list says of a workspace open here, taken by it (1026): its records, and its secret where the last
+   * What your list says of a workspace open here, taken by it (1029): its records, and its secret where the last
    * removal among them carries it (PeerNode.handedOn), so that this computer, removed and signed in again, finds the
    * others by the one made anew meanwhile. Whether this computer's own is now the one to list: the one listed, the last
    * removal's, or the one that took the listed one's place here.
@@ -162,7 +162,7 @@ export class HubYours {
     for (const h of this.p.hosts.values()) {
       const node = h.host.peers?.node;
       if ((await node?.identity.workspace())?.id !== w.id) continue;
-      // Claimed here since, or there (0753): another workspace by the same id, nothing of which is taken, and listed as before 1026.
+      // Claimed here since, or there (0753): another workspace by the same id, nothing of which is taken, and listed as before 1029.
       if (!(await node!.identity.sameLog(w))) continue;
       if (!(await node!.handedOn(w)) && (await node!.identity.secretBefore()) !== w.secret) ours = false;
     }

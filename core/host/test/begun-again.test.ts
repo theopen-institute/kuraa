@@ -47,7 +47,7 @@ describe('the log begun again in place (1020)', () => {
     const listed = { genesis: pin0, records: await w.phone.id.records() };
     const genesis = await w.laptop.id.beginInPlace(w.laptop.key as never);
     expect(await w.laptop.id.pin()).toBe(genesis);
-    // Told as the same workspace's by a device on either side of it (1026: what your list says), never by an id alone.
+    // Told as the same workspace's by a device on either side of it (1029: what your list says), never by an id alone.
     expect(await w.laptop.id.sameLog(listed)).toBe(true);
     expect(await w.phone.id.sameLog({ genesis, records: await w.laptop.id.records() })).toBe(true);
     expect(await w.phone.id.sameLog({ genesis: 'ab'.repeat(32), records: [] })).toBe(false);

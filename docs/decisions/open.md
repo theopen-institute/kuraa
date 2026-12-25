@@ -8,8 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-333 not decided and 499 left for later, in 396 records.
-334 not decided and 498 left for later, in 396 records.
+333 not decided and 500 left for later, in 397 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -2281,13 +2280,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Reconnecting makes the device a new signing key, as every sign-in does; the one before stays yours, with no device signing by it, until it is removed.
 
-### [1026](1026-a-workspaces-new-secret-from-your-list.md) A workspace's new secret taken from your list, by a device signed in again
+### [1029](1029-a-workspaces-new-secret-from-your-list.md) A workspace's new secret taken from your list, by a device signed in again
 
-*Not decided* ([Not decided](1026-a-workspaces-new-secret-from-your-list.md#not-decided)):
+*Not decided* ([Not decided](1029-a-workspaces-new-secret-from-your-list.md#not-decided)):
 
 - Two devices of yours, one with a workspace you claimed and one still with the workspace as it was, each write its entry in your list by turns, as before this record.
 
-*Later* ([Later](1026-a-workspaces-new-secret-from-your-list.md#later)):
+*Later* ([Later](1029-a-workspaces-new-secret-from-your-list.md#later)):
 
 - To be tried on devices: a phone removed and signed in again, with a workspace whose secret changed meanwhile.
 - Beside a device on 0.37.0, not tried: it reads a removal the old way.

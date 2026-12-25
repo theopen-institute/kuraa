@@ -1073,7 +1073,7 @@ export class Identity {
   });
 
   /**
-   * Whether what is said of this workspace elsewhere (your list: 1026) is of the log kept here: by the same genesis, or
+   * Whether what is said of this workspace elsewhere (your list: 1029) is of the log kept here: by the same genesis, or
    * one goes on from the other or both from one before (1020), as the genesis records held here and said there tell.
    * Not where one of the two was claimed (0753, forkUnder): the same id, and another workspace since.
    */

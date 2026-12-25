@@ -112,7 +112,7 @@ describe('a secret counts only from a removal that counts (0974)', () => {
     expect(current([byAdmin], [real, byAdmin])).toBe('c4'.repeat(32));
   });
 
-  describe('once the device revoked is back with a new key, whose record takes the place of the one before (1026)', () => {
+  describe('once the device revoked is back with a new key, whose record takes the place of the one before (1029)', () => {
     /** The identity of `p` naming `xwing` for `key`, as each device's is on record (0755). */
     const named = (p: Person, key: Key, xwing: string, n = 1): MemberRecord => {
       const keyProof = sign(xwingKeyMessage(hex(key), xwing), key, 'device');
@@ -141,7 +141,7 @@ describe('a secret counts only from a removal that counts (0974)', () => {
       expect(read(revocation(mal, hex(phone.signing), device(), sealed('d4')))).toBe('a2'.repeat(32));
     });
 
-    it('none where the X-Wing keys do not tell the two computers apart: as before 1026', () => {
+    it('none where the X-Wing keys do not tell the two computers apart: as before 1029', () => {
       const own = revocation(mal, hex(phone.signing), laptop, sealed('e1'));
       expect(read(own, kept)).toBe('a2'.repeat(32));
       expect(read(own, [...kept, named(mal, phone.signing, phoneX)])).toBe('a2'.repeat(32));

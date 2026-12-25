@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0376, 0433, 0916, 0974, 1025]
 ---
-# 1026 · A workspace's new secret taken from your list, by a device signed in again
+# 1029 · A workspace's new secret taken from your list, by a device signed in again
 
 **Status: done**, not yet tried on devices. Asked for by the owner (2026-12-25), after
 [1025](1025-settings-met-again-and-where-each-workspace-is.md) left it open.

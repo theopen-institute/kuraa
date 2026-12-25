@@ -69,7 +69,7 @@ export function currentSecret(order: readonly MemberRecord[], workspace: string,
  * person's or by an admin's. A member's device revoking a key of no one's with a secret of noise made it the one that
  * counts: every join refused, and the devices split between secrets. `records`: those the order was read from.
  *
- * Once the device is signed in again (1026), with a new key, its word for that takes the place of the one before, and no
+ * Once the device is signed in again (1029), with a new key, its word for that takes the place of the one before, and no
  * device signs with the key revoked: that one did is told by the X-Wing key its identity named for it (0755), which
  * stays on record. It tells which computer it was too, as a computer keeps its X-Wing key whatever it signs with: a
  * revocation passed on by that computer itself (a thief's, in its person's words) carries none, as before it was back.

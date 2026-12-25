@@ -82,7 +82,7 @@ test('opened as source, a tab keeps its place and a search’s result is shown',
     await expect(source(page)).toContainText('Plain text here.');
 
     // A search's result, far down: selected, in sight.
-    await page.keyboard.press('ControlOrMeta+Shift+f');
+    await page.keyboard.press('ControlOrMeta+Shift+F');
     await page.getByTestId('search-input').fill('cormorant');
     await page.getByTestId('search-file:long.md').getByTestId('search-match').click();
     const line = source(page).locator('.cm-line', { hasText: 'A cormorant at' });

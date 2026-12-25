@@ -414,7 +414,7 @@ test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views
   await expect(page.getByTestId('settings-close')).toBeHidden();
   // A topic of components' settings (1009).
   await page.getByTestId('settings-tab-editor').tap();
-  await expect(page.getByTestId('topic-card-formatting')).toBeVisible();
+  await expect(page.getByTestId('topic-card-opens-as')).toBeVisible();
   expect(await small(page)).toEqual([]);
   await page.getByTestId('settings-back').tap();
   // Components' boxes.

@@ -34,7 +34,7 @@ describe('fetching pandoc and Typst’s fonts as pnpm install does', () => {
   it('goes on when offline, saying so, with nothing left behind', () => {
     const r = install(`async () => { throw new TypeError('fetch failed'); }`);
     expect(r.status).toBe(0);
-    expect(r.stderr).toContain('Could not fetch pandoc and Typst\'s fonts (fetch failed)');
+    expect(r.stderr).toMatch(/Could not fetch pandoc and Typst's fonts \(https:\S+: fetch failed\)/);
     expect(r.left).toEqual([]);
   });
 

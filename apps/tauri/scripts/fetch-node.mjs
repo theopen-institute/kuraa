@@ -12,7 +12,6 @@
 //   node scripts/fetch-node.mjs mac-arm64 mac-x64
 //
 // Node is MIT-licensed, with the licences of what it includes in its LICENSE (kept beside it).
-import { Buffer } from 'node:buffer';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { argv, stdout } from 'node:process';
+import { download } from '../../../dev/scripts/download.mjs';
 import { TARGETS, hereTarget } from './target.mjs';
 
 export const NODE_VERSION = '24.23.0';
@@ -56,9 +56,7 @@ export async function fetchNode(target) {
   const want = `${NODE_VERSION} ${src.kind} ${src.sha256}\n`;
   if (existsSync(out) && existsSync(stamp) && readFileSync(stamp, 'utf8') === want) return out;
   stdout.write(`node: ${src.url}\n`);
-  const res = await globalThis.fetch(src.url);
-  if (!res.ok) throw new Error(`${src.url}: ${res.status}`);
-  const bytes = Buffer.from(await res.arrayBuffer());
+  const bytes = await download(src.url);
   const got = createHash('sha256').update(bytes).digest('hex');
   if (got !== src.sha256) throw new Error(`${src.url}: checksum ${got}, expected ${src.sha256}`);
   const tmp = mkdtempSync(join(tmpdir(), 'kuraa-node-'));

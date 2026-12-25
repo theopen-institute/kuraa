@@ -5,7 +5,7 @@ area: interface
 # 0342 · A long press is one thing's, and the drawer swiped
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md) and [0994](0994-the-drawers-button-at-the-pages-top.md).
+> Changed by [0347](0347-held-then-moved-a-drag.md), [0992](0992-back-in-settings-by-a-swipe.md), [0994](0994-the-drawers-button-at-the-pages-top.md) and [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md).
 <!-- /made -->
 
 The rest of [0221](0221-a-host-on-phones.md)'s step 6 (the page for touch), after [0309](0309-a-long-press-for-a-right-click.md)

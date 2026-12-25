@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-330 not decided and 496 left for later, in 392 records.
+331 not decided and 496 left for later, in 393 records.
 
 - [Writing in the editor](#writing-in-the-editor): 41
 - [Formats and files](#formats-and-files): 63
@@ -20,7 +20,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Identity, keys and permissions](#identity-keys-and-permissions): 115
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 43
 - [Components and the core](#components-and-the-core): 68
-- [The desktop and phone apps](#the-desktop-and-phone-apps): 60
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 61
 - [How Kuraa is made](#how-kuraa-is-made): 35
 
 ## Writing in the editor
@@ -2869,6 +2869,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Tried on the iPhone: a long press in the file tree let go, held and moved; ⋯ with the keyboard up; a menu near each edge.
 - The desktop app's ⋯ as the system's, once its menus draw headings and notes (macOS has them since 14).
+
+### [1024](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md) The drawer swiped out from anywhere on the page
+
+*Not decided* ([Not decided](1024-the-drawer-swiped-out-from-anywhere-on-the-page.md#not-decided)):
+
+- The sidebar opening behind the page, the page slid aside: left until the lag a tester has on an older iPhone is understood, as it moves the whole page.
 
 ## How Kuraa is made
 

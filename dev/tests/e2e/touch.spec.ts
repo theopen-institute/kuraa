@@ -577,7 +577,7 @@ test('a long press that is a menu\'s is the menu\'s alone (0342): WebKit\'s own 
  * A finger drawn from `from` to `to`. `second`: another finger put down beside it halfway, and both lifted at the end;
  * `cancel`: the touch taken by the system at the end (its own gesture), not lifted.
  */
-async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8, how: { second?: boolean; cancel?: boolean } = {}) {
+async function swipe(page: Page, from: [number, number], to: [number, number], steps = 8, how: { second?: boolean; cancel?: boolean; held?: number } = {}) {
   await page.evaluate(async ({ from, to, steps, how }) => {
     const target = document.elementFromPoint(from[0], from[1]) ?? document.body;
     const finger = (x: number, y: number, identifier = 3) => ({ identifier, clientX: x, clientY: y, target });
@@ -592,6 +592,7 @@ async function swipe(page: Page, from: [number, number], to: [number, number], s
     let second: Finger | null = null;
     const first = finger(from[0], from[1]);
     send('touchstart', [first], first);
+    if (how.held) await new Promise((r) => setTimeout(r, how.held));
     for (let i = 1; i <= steps; i++) {
       await frame();
       const at = finger(from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
@@ -669,6 +670,66 @@ test('the drawer swiped (0342): drawn out from the left edge, back over it to cl
   expect(show.x).toBeLessThan(20);
   expect(Math.abs(show.y - menu.y)).toBeLessThan(2);
   await page.getByTestId('show-navigation').tap();
+  await expect(open).toHaveCount(1);
+});
+
+test('the drawer swiped out from anywhere on the page (1024): not up or down it, held first, in text being edited or selected, or on what scrolls sideways', async ({ page }) => {
+  const path = `swiped-${Date.now().toString(36)}.md`;
+  const wide = Array.from({ length: 14 }, (_, i) => `Column number ${i + 1}`);
+  const content = `The heron came back.\n\n| ${wide.join(' | ')} |\n|${wide.map(() => '---').join('|')}|\n| ${wide.join(' | ')} |\n\n| a | b |\n|---|---|\n| Narrow | table |\n`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  const open = page.locator('.panes.nav-drawer:not(.nav-hidden)');
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toContainText('The heron came back.');
+  await expect(open).toHaveCount(0);
+  const { width, height } = page.viewportSize()!;
+  const middle = async (l: Locator) => {
+    const b = (await l.boundingBox())!;
+    return [Math.min(b.x + b.width / 2, width / 3), b.y + b.height / 2] as [number, number];
+  };
+  const shut = async () => {
+    await page.getByTestId('nav-scrim').tap({ position: { x: width - 10, y: height / 2 } });
+    await expect(open).toHaveCount(0);
+  };
+
+  // On the page's words, not being edited: the drawer, once drawn far enough.
+  const words = await middle(editor.getByText('The heron came back.'));
+  await swipe(page, words, [words[0] + 60, words[1]], 16);
+  await expect(open).toHaveCount(0);
+  await swipe(page, words, [width - 5, words[1] + 10]);
+  await expect(open).toHaveCount(1);
+  await shut();
+  // Slanting, more down than a swipe is; or to the left: nothing.
+  await swipe(page, words, [words[0] + 200, words[1] + 150]);
+  await swipe(page, [width - 20, words[1]], [20, words[1]]);
+  await expect(open).toHaveCount(0);
+  // Held first: a selection's, or a menu's.
+  await swipe(page, words, [width - 5, words[1]], 8, { held: 400 });
+  await expect(open).toHaveCount(0);
+
+  // What scrolls sideways, scrolled to its start or not; a table that fits is the page's.
+  const tables = editor.locator('table');
+  expect(await tables.first().evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(true);
+  const table = await middle(tables.first());
+  await swipe(page, table, [width - 5, table[1]]);
+  await expect(open).toHaveCount(0);
+  const narrow = await middle(tables.nth(1).getByText('Narrow'));
+  await swipe(page, narrow, [width - 5, narrow[1]]);
+  await expect(open).toHaveCount(1);
+  await shut();
+
+  // Typed in, the keyboard up (as the iPhone app says it is): a finger there moves the cursor. From the edge, the
+  // drawer all the same.
+  await editor.getByText('The heron came back.').tap();
+  await expect(editor).toBeFocused();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('kuraa-keyboard', { detail: { covered: 300 } })));
+  await expect(page.locator('html.keyboard')).toHaveCount(1);
+  await swipe(page, words, [width - 5, words[1]]);
+  await expect(open).toHaveCount(0);
+  await swipe(page, [6, words[1]], [width * 0.7, words[1]]);
   await expect(open).toHaveCount(1);
 });
 
